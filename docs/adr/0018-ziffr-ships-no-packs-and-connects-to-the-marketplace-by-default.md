@@ -6,4 +6,4 @@ We give up two things for this. Ziffr no longer works fully by itself: a new Wor
 
 Rejected: keeping built-in Packs as a fallback, which keeps two sources of the same Packs and ties their improvement to releases; leaving the connection off by default, which leaves most Installations without Packs and uncounted; and "Marketplace only", which would end private and offline Packs (spec 0059).
 
-Built-in Packs are removed as soon as the Marketplace is online, as the spec defines it.
+Every release ships the Packs inside the app until the Marketplace is up and running with the same Packs; then they are removed, as the spec defines it.

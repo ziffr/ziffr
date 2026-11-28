@@ -12,7 +12,7 @@ Ziffr's own Packs are part of each release (spec 0052). A better or a new Pack t
 2. **Installing a Pack from a file stays for everyone**, so a company can share private Packs on a file share, and a server without internet access can use a file downloaded elsewhere. Exporting a Pack publishes nothing.
 3. **The Marketplace connection is on by default, openly.** Setup says so and one switch turns it off. Beyond what the Pack requests need, only a random Installation ID and the Ziffr version are sent, daily, so Ziffr can count self-hosted Installations roughly. It is documented for operators. It gives a count and no control over anyone's server. A server updated without anyone seeing a notice connects with the update: the owner knows of no self-hosted server yet.
 4. **When the Marketplace cannot be reached**, the person sees a page saying that the Marketplace is not reachable at the moment and to check back later.
-5. **Nothing of this goes into release 0.21.0.** Built-in Packs are removed as soon as the Marketplace is online. Until then the private Packs of #1410 are built in like the others.
+5. **Nothing of this goes into release 0.21.0.** Until the Marketplace is up and running with the same Packs, every release ships them inside the app, the private Packs of #1410 included. Then they are removed from the app.
 
 Everything below that goes further than these five is proposed. The choices still to confirm are under [Open for the owner](#open-for-the-owner).
 
