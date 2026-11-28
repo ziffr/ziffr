@@ -10,11 +10,11 @@ Ziffr's own Packs are part of each release (spec 0052). A better or a new Pack t
 
 1. **Ziffr ships no built-in Packs.** Packs come from the Marketplace, on self-hosted Ziffr too.
 2. **Installing a Pack from a file stays for everyone**, so a company can share private Packs on a file share, and a server without internet access can use a file downloaded elsewhere. Exporting a Pack publishes nothing.
-3. **The Marketplace connection is on by default, openly.** Setup says so and one switch turns it off. Beyond what the Pack requests need, only a random Installation ID and the Ziffr version are sent, daily, so Ziffr can count self-hosted Installations roughly. It is documented for operators. It gives a count and no control over anyone's server.
+3. **The Marketplace connection is on by default, openly.** Setup says so and one switch turns it off. Beyond what the Pack requests need, only a random Installation ID and the Ziffr version are sent, daily, so Ziffr can count self-hosted Installations roughly. It is documented for operators. It gives a count and no control over anyone's server. A server updated without anyone seeing a notice connects with the update: the owner knows of no self-hosted server yet.
 4. **When the Marketplace cannot be reached**, the person sees a page saying that the Marketplace is not reachable at the moment and to check back later.
-5. **Nothing of this goes into release 0.21.0.** Built-in Packs are removed only after the Marketplace is live and has run reliably.
+5. **Nothing of this goes into release 0.21.0.** Built-in Packs are removed as soon as the Marketplace is online. Until then the private Packs of #1410 are built in like the others.
 
-Everything below that goes further than these five is proposed. The choices to confirm are under [Open for the owner](#open-for-the-owner).
+Everything below that goes further than these five is proposed. The choices still to confirm are under [Open for the owner](#open-for-the-owner).
 
 ## What exists today
 
@@ -31,31 +31,28 @@ Checked on 2026-11-28 against `main` at `544c2e0f5`.
 
 ## The connection
 
-### Its three states
+### Its two states
 
 | State | Meaning | What is sent |
 | --- | --- | --- |
-| **On** | Chosen on the setup screen or in the Installation Settings, or `ZIFFR_MARKETPLACE=on` | The requests below |
-| **Off** | Chosen, or `ZIFFR_MARKETPLACE=off` | Nothing |
-| **Not chosen yet** | Nobody has been told | Nothing. Screens read as for Off, and Installation Admins are asked |
+| **On** | The default: nothing chosen, switched on, or `ZIFFR_MARKETPLACE=on` | The requests below |
+| **Off** | Switched off on the setup screen or in the Installation Settings, or `ZIFFR_MARKETPLACE=off` | Nothing |
 
 The environment wins over the page, as for every Installation Setting. An empty value counts as unset. Today empty means off, so the upgrade notes say it.
 
 ### A new Installation
 
 - The step where the first Installation Admin claims the Installation says what the connection does, in these words or close to them: "Ziffr gets ready-made Packs from the Marketplace. Once a day it also sends a random number for this server and the Ziffr version, so we can count how many servers run Ziffr. Nothing about your people or numbers is sent." A switch, **Connect to the Marketplace**, is on. Finishing the step saves what the switch shows.
-- **Nothing is sent before that step is finished**, or before the environment says `on`.
-- An Installation set up only through its environment never shows the step. With `ZIFFR_MARKETPLACE` unset it is **Not chosen yet**: its Installation Admins see the same text and switch on their next visit, and the server log and the self-hosting guide name the variable.
+- **Nothing is sent before the Installation is in use**: before that step is finished, or, where it is never shown, before there is a Workspace besides the demo.
+- An Installation set up only through its environment never shows the step. It is connected unless `ZIFFR_MARKETPLACE=off`. Its Installation Admins see the same text and switch on their next visit, and the server log and the self-hosting guide name the variable.
 
 ### An existing Installation, after the upgrade
 
-**It is never connected by the upgrade.**
+**It is connected by the upgrade unless it had chosen off.**
 
-- An add-only migration marks an Installation that already has an Installation Admin, or a Workspace besides the demo, as **Not chosen yet**. One that had chosen on or off, on the page or in the environment, keeps that choice. Keeping **On** adds the daily count, so such an Installation shows the new text once, with the same switch; the count starts only after an Admin has seen and confirmed it. With `ZIFFR_MARKETPLACE=on` in the environment, the count is not sent until an Admin confirms or the operator sets `ZIFFR_MARKETPLACE_COUNT=on`.
-- Installation Admins see a notice until they choose: the text above and two equal buttons, **Connect** and **Keep off**. Neither is preselected.
-- An Installation without an Installation Admin stays **Not chosen yet**. Its Packs page says to ask whoever runs this Ziffr.
-- The release notes, the self-hosting guide and one server log line at start say it.
-- Hosted Ziffr sets both variables in its environment, as its operator.
+- A choice of off, on the page or in the environment, is kept. Everything else is on, and the daily message starts with the next scheduled run.
+- Installation Admins see a notice once: the text above and the switch. It does not hold back the message.
+- The release notes, the self-hosting guide and one server log line at start say it, and how to switch it off before upgrading.
 
 ### What is sent
 
@@ -68,7 +65,7 @@ All requests go from Ziffr's server, never a browser, to the Marketplace address
 | `POST v1/updates` | At most daily, when an Owner or Admin opens the Packs page | The Installation's list of installed Marketplace Packs with their oldest versions, and Ziffr's version. Never by Workspace |
 | **`POST v1/installations`** (new) | Once in 24 hours, from the hourly scheduled jobs. An Installation that runs none is not counted | `{ "installation": "<random id>", "ziffr": "<version>" }` and nothing else |
 
-- **The Installation ID** is a random UUID made on the Installation when the connection is first on. It is derived from nothing. The Installation Settings show it. It is kept when the connection is turned off and sent nowhere then. A restored or copied database keeps it, so the count treats copies as one.
+- **The Installation ID** is a random UUID made on the Installation when it first sends. It is derived from nothing. The Installation Settings show it. It is kept when the connection is turned off and sent nowhere then. A restored or copied database keeps it, so the count treats copies as one.
 - **The ID travels only in `v1/installations`.** No search, download or updates request holds it.
 - **The answer is ignored** beyond success or failure: no body is read, nothing is changed by it. A failure is not retried before the next day and shows nowhere but in the Installation Settings.
 - Never sent: a Workspace's name, id or data, a person, an address or domain of the Installation, how many Workspaces or people it has.
@@ -93,7 +90,7 @@ This replaces, in spec 0059, "What the service learns from an Installation", whi
 
 ## Screens
 
-**Unreachable** means the connection is on and a request fails or times out. The words: "**The Marketplace is not reachable at the moment.** Please check back later." with **Check again**. **Off** (and Not chosen yet) never says "check back later": "**The Marketplace connection is off on this Ziffr.** You can add a Pack from a file." Installation Admins also get **Marketplace settings**; others read "Whoever runs this Ziffr can turn it on."
+**Unreachable** means the connection is on and a request fails or times out. The words: "**The Marketplace is not reachable at the moment.** Please check back later." with **Check again**. **Off** never says "check back later": "**The Marketplace connection is off on this Ziffr.** You can add a Pack from a file." Installation Admins also get **Marketplace settings**; others read "Whoever runs this Ziffr can turn it on."
 
 | Screen | Unreachable | Off |
 | --- | --- | --- |
@@ -132,7 +129,7 @@ This replaces, in spec 0059, "What the service learns from an Installation", whi
 
 ## A server without internet access
 
-Keep the connection off. Download a Pack's file on the Marketplace's web pages, without an account (spec 0059), and choose it on the Packs page. Today such a file reads "Uploaded file. The Marketplace did not check it." even when it is Ziffr's own (see open question 3). A company's private Packs travel the same way, and exporting sends nothing anywhere.
+Switch the connection off. Download a Pack's file on the Marketplace's web pages, without an account (spec 0059), and choose it on the Packs page. Today such a file reads "Uploaded file. The Marketplace did not check it." even when it is Ziffr's own (see open question 1). A company's private Packs travel the same way, and exporting sends nothing anywhere.
 
 ## The demo, Practice Workspaces and tests
 
@@ -151,7 +148,7 @@ Not for 0.21.0. Tickets in order; none is open yet.
 | 0 | Spec 0059 step A: the service live, Ziffr's Packs published by the pipeline, both public keys shipped, web download without an account, #1192 to #1197 | the owner's one-time steps |
 | 1 | The contract: audience, topics and the First Steps mark in a listing; `v1/installations`; schemas and the stand-in | 0 (#1192) |
 | 2 | In the Marketplace's repository: `v1/installations`, the retention above, log deletion | 1; privacy notice |
-| 3 | The connection's three states: setup step, upgrade migration and notice, `ZIFFR_MARKETPLACE_COUNT`, Installation ID, daily message, Installation Settings, self-hosting guide | 1, 2 |
+| 3 | The connection's default: setup step, upgrade notice, Installation ID, daily message, Installation Settings, self-hosting guide | 1, 2 |
 | 4 | Unreachable and off states on the Packs page | 1 |
 | 5 | First Steps and Use this pack from the Marketplace and from a file, ranking from listings, behind a server setting that is off | 1, 4 |
 | 6 | Tests and development on the stand-in; `included` installs updated from the Marketplace | 1 |
@@ -160,24 +157,21 @@ Not for 0.21.0. Tickets in order; none is open yet.
 
 ### The gate before built-in Packs are removed
 
-All of these, then the owner says go:
+The Marketplace being online means all of these. No waiting period follows; the owner says go.
 
-- [ ] The Marketplace has been live at its address for 60 days.
-- [ ] Measured from outside every 5 minutes, it answered at least 99.5 % of the time in the last 60 days.
-- [ ] No signing incident is open.
+- [ ] The Marketplace answers at its address.
 - [ ] Every built-in Pack, private ones included, is published, and a fresh self-hosted Installation installs and updates each from the real address.
-- [ ] A release that ships the Marketplace Keys and ticket 3 has been out for 30 days.
-- [ ] Hosted Ziffr's First Steps has used the Marketplace for 30 days.
+- [ ] A release ships the Marketplace Keys.
+- [ ] Hosted Ziffr's First Steps uses the Marketplace.
 - [ ] A downloaded file installs on an Installation without internet access.
 - [ ] Privacy notice, imprint and terms are published.
-- [ ] The release before the removal says in its notes that the next one ships no Packs.
 - [ ] An independent security review of tickets 3, 5 and 6 has passed.
 
 ## Changes to earlier specs
 
 | Spec | It said | Now |
 | --- | --- | --- |
-| 0030, story 13, "Self-hosted Installations", decision 19 | The connection is off by default; no connection unless turned on | On by default for a new Installation, said in setup. Nothing before someone was told; an existing one is asked |
+| 0030, story 13, "Self-hosted Installations", decision 19 | The connection is off by default; no connection unless turned on | On by default, said in setup. An upgrade connects every Installation that had not chosen off |
 | 0030, "The five starting Packs", decision 20 | Kept in `packs/` so they work offline | Still kept there and published; not shipped. Offline means a downloaded file |
 | 0030, "What Ziffr sends" and testing | Only what it asks for and Ziffr's version | Also the daily Installation ID and version |
 | 0031, out of scope | No phone-home to Ziffr by default | One exception: the daily message, only while the connection is on. Usage figures are still never sent |
@@ -199,19 +193,19 @@ Spec 0059's "no Marketplace only rule" stays: files keep working.
 
 ## Threat model changes (with the tickets)
 
-- **Boundary 17:** on by default after being told; the three states; the daily message, its exact body, the ignored answer; what the Marketplace keeps. The sentence "off unless an Installation Admin or the server turns it on" goes.
+- **Boundary 17:** on by default; the two states; the daily message, its exact body, the ignored answer; what the Marketplace keeps. The sentence "off unless an Installation Admin or the server turns it on" goes.
 - **Boundary 16:** the `included` origin, signed without confirmation, goes. Ziffr's own Packs arrive over the network and are trusted only by signature and checks.
 - **New risks to record:**
   - Address, version and Installation ID together show which servers run an old version. Hence no stored addresses, short logs and restricted access.
   - A server learns nothing it must obey, but whoever holds the Marketplace's domain receives the daily message. Signatures still protect files. The domain needs renewal and DNS protection.
   - A Marketplace outage or a stolen Marketplace Key now affects every new Workspace's ready-made sets.
   - The count can be inflated by anyone.
-- **Tests:** off and not chosen send nothing; an upgrade sends nothing; the daily body holds two fields; no other request holds the ID; a large, slow or strange answer changes nothing; the demo sends nothing.
+- **Tests:** off sends nothing; an upgrade keeps a choice of off; an Installation not yet in use sends nothing; the daily body holds two fields; no other request holds the ID; a large, slow or strange answer changes nothing; the demo sends nothing.
 
 ## Testing
 
 - Each row of the screens table, in tests and in a browser at 390 and 320 wide, light and dark.
-- The upgrade test: an Installation with `included` installs and no choice upgrades, records no request, keeps its Packs, and shows the notice.
+- The upgrade test: an Installation with `included` installs upgrades, keeps its Packs, shows the notice, and sends nothing if it had chosen off.
 - A new Installation records no request before the setup step is finished.
 - Two scheduled runs at once send one message.
 
@@ -226,15 +220,10 @@ Spec 0059's "no Marketplace only rule" stays: files keep working.
 
 Each has a proposed default, used above.
 
-1. **Before anyone was told:** nothing is sent until the setup step is finished or the environment says `on`, so an Installation set up only by its environment is not connected by itself. Default: yes. The other reading of "on by default" connects it at first start and says so only in the log and guide, and counts more.
-2. **An existing Installation that had turned the connection on:** the daily message waits for an Admin to confirm, or `ZIFFR_MARKETPLACE_COUNT=on`. Default: yes.
-3. **A downloaded Ziffr Pack on an offline server** reads as unchecked. Default: not a blocker; a later ticket lets the download carry its signature so an upload shows who published it (spec 0030 notes this is not built).
-4. **One switch or two:** one switch for Packs and count, as decided. `ZIFFR_MARKETPLACE_COUNT` exists only for question 2; default: it never turns the count off on its own, so no second switch.
-5. **Unreachable:** installed Packs and file upload stay usable. Default: yes.
-6. **First Steps** always offers "Add my first metric instead". Default: yes.
-7. **Switch off:** the screens say so and offer a file, not "check back later". Default: yes. Should they also link to the Marketplace's web pages for downloading? Default: yes, a link the person's browser opens.
-8. **Retention:** 13 months per ID, 7 days for logs, 24 hours for limit counters. For you and the lawyer.
-9. **"Run reliably":** the gate's 60 days and 99.5 %. Default: as listed.
-10. **Who is counted:** hosted Ziffr sends like any Installation and is subtracted at the Marketplace. Default: yes.
-11. **All built-in Packs are published**, the operator figures included. Default: yes.
-12. **The private Packs of #1410** can merge as built-in ones and move with the others. Default: yes; ticket 1 gives their topics a place in the listing.
+1. **A downloaded Ziffr Pack on an offline server** reads as unchecked. Default: not a blocker; a later ticket lets the download carry its signature so an upload shows who published it (spec 0030 notes this is not built).
+2. **Unreachable:** installed Packs and file upload stay usable. Default: yes.
+3. **First Steps** always offers "Add my first metric instead". Default: yes.
+4. **Switch off:** the screens say so and offer a file, not "check back later". Default: yes. Should they also link to the Marketplace's web pages for downloading? Default: yes, a link the person's browser opens.
+5. **Retention:** 13 months per ID, 7 days for logs, 24 hours for limit counters. For you and the lawyer.
+6. **Who is counted:** hosted Ziffr sends like any Installation and is subtracted at the Marketplace. Default: yes.
+7. **All built-in Packs are published**, the operator figures included. Default: yes.
