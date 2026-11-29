@@ -29,6 +29,7 @@ import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
 
@@ -41,8 +42,9 @@ export type ExportChoice = Partial<Record<keyof ExportOptions, number[]>>;
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
  * uploaded as a data address. Either is checked again by the server before it goes into the file. */
 export type ExportLogo = { themeId: number } | { data: string };
-/** The manifest the person writes for the Pack; the `author` is the publisher the logo is shown with. */
-export type ExportManifest = { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: ExportLogo };
+/** The manifest the person writes for the Pack; the `author` is the publisher the logo is shown with, and `tags` the
+ * Pack Tags as typed, separated by commas. */
+export type ExportManifest = { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: ExportLogo; tags?: string };
 /** The Pack's file and what could not go into it, with why. */
 export type ExportResult = { text: string; fileName: string; leftOut: { name: string; why: string }[] };
 
@@ -339,11 +341,12 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const byKey = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => a.key.localeCompare(b.key));
   const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, widgets, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
   const [major, minor] = ZIFFR_VERSION.split(".");
+  const tags = typedPackTags(manifest?.tags);
   const pack: Pack = {
     format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
     summary: String(manifest?.summary ?? "").replace(/\s+/g, " ").trim(), author: { name: String(manifest?.author ?? "").trim() },
     license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
-    ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
+    ...(tags.length ? { tags } : {}), ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
   holdToContent(pack);
   return { pack, leftOut, picked, sources };
@@ -356,12 +359,14 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
   };
 }
 
-/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: a Widget Template needs
- * ziffr.pack/4 and the first Ziffr that reads it. */
-export function holdToContent(pack: { format: string; ziffr?: string; contents: { widgets?: unknown[] } }): void {
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags need the first Ziffr
+ * that reads them, and a Widget Template needs ziffr.pack/4 and the first Ziffr that reads that. */
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; contents: { widgets?: unknown[] } }): void {
+  const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
+  if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (!pack.contents.widgets?.length) return;
   pack.format = PACK_FORMAT_4;
-  if (!pack.ziffr || versionBelow(pack.ziffr, WIDGETS_SINCE)) pack.ziffr = `>=${WIDGETS_SINCE}`;
+  atLeast(WIDGETS_SINCE);
 }
 
 /** Tags for an entry of a Pack: those that meet the Pack's rules (plain text, the Tag rules), at most 5; what stays out is said. */

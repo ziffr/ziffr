@@ -14,6 +14,7 @@ import { checkPackDescription, describePack } from "@/app/pack-guide-actions";
 import { TEXT_BUTTON } from "@/app/use-pack/parts";
 import { DescribeStep, useDescription } from "./describe";
 import { PackLogoField, type LogoChoice } from "./logo-field";
+import { PackTagsField } from "./tags-field";
 import { TryIt } from "./try-it";
 import { PACK_LICENSES } from "@ziffr/core/pack";
 import type { ExportChoice, ExportOptions } from "@ziffr/core/pack-export";
@@ -26,7 +27,7 @@ const GROUPS: [keyof ExportOptions, string][] = [["metrics", "Metrics, as Metric
 export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }: { options: ExportOptions; defaultAuthor?: string; viewer: string; numberStyle: NumberStyle }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ExportChoice>({});
-  const [m, setM] = useState({ id: "", name: "", version: "1.0.0", summary: "", author: defaultAuthor, license: "CC-BY-4.0" });
+  const [m, setM] = useState({ id: "", name: "", version: "1.0.0", summary: "", author: defaultAuthor, license: "CC-BY-4.0", tags: "" });
   const [leftOut, setLeftOut] = useState<{ name: string; why: string }[]>([]);
   const [withTags, setWithTags] = useState(true);
   // The Pack's logo (spec 0039): the logo of one of the Themes, or a picture from this computer; the server checks it again.
@@ -105,6 +106,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
                   {PACK_LICENSES.map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
               </label>
+              <div className="sm:col-span-2"><PackTagsField value={m.tags} onChange={(tags) => setM({ ...m, tags })} /></div>
             </div>
             {GROUPS.filter(([k]) => options[k].length).map(([k, label]) => (
               <fieldset key={k}>

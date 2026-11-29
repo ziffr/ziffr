@@ -12,6 +12,7 @@ import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
+import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, versionBelow } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
 import { statusIn, type PackDraftStatus } from "./pack-draft-status";
@@ -54,7 +55,8 @@ export function nextPackVersion(published: PackPublished | undefined, parts: str
   return `${major}.${minor}.${patch + 1}`;
 }
 
-/** The first release that reads each format, and the first that reads a Pack's audience and logo. */
+/** The first release that reads each format, and the first that reads a Pack's audience and logo (its Pack Tags came
+ * later still: TAGS_SINCE). */
 const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"]] as const;
 const AUDIENCE_AND_LOGO = "0.16";
 
@@ -66,6 +68,7 @@ export function preparedPackFile(doc: Doc, published?: PackPublished): { file: s
   const version = nextPackVersion(published, partsOf(doc));
   for (const [format, since] of FORMATS) {
     let least = format === PACK_FORMAT && (doc.audience !== undefined || doc.logo !== undefined) ? AUDIENCE_AND_LOGO : since;
+    if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
     const asked = doc.ziffr?.replace(/^>=/, "");
     if (asked && versionBelow(least, asked)) least = asked;
     const next = { ...doc, format, id, version, ziffr: `>=${least}` };

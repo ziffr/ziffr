@@ -1,6 +1,6 @@
 # Marketplace contract
 
-What a **Marketplace** answers, what Ziffr and a person's browser send it, and what it signs (specs 0059 and 0073). This page is for whoever builds or runs a Marketplace. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format; the JSON Schema is [`marketplace.schema.json`](marketplace.schema.json), generated from the definitions the checks run and never edited by hand, with one definition for each answer, request, message and statement.
+What a **Marketplace** answers, what Ziffr and a person's browser send it, and what it signs (specs 0059, 0072 and 0073). This page is for whoever builds or runs a Marketplace. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format; the JSON Schema is [`marketplace.schema.json`](marketplace.schema.json), generated from the definitions the checks run and never edited by hand, with one definition for each answer, request, message and statement.
 
 ## The address
 
@@ -8,12 +8,30 @@ One https address, such as `https://marketplace.ziffr.net`. Everything below is 
 
 | Request | Answer | At most |
 | --- | --- | --- |
-| `GET v1/packs?q=` | definition `packs` | 256 KiB; Ziffr reads the first 50 |
+| `GET v1/packs?q=…`, with definition `searchRequest` as its parameters | definition `packs` | 256 KiB; Ziffr reads the first 50 |
 | `GET v1/packs/{handle}/{slug}/versions/{version}` | definition `version` | the file at most 1 MiB |
 | `POST v1/updates` with definition `updatesRequest` | definition `updates` | 1 MiB; Ziffr reads the first 500 |
 | `POST v1/publish/status` with definition `statusRequest` | definition `status` | 256 KiB |
 
 With an empty `q`, `v1/packs` answers the newest Packs, newest first.
+
+## Search
+
+Every parameter may be left out, and none is sent twice. The definition `searchRequest` names them all.
+
+| Parameter | What it asks |
+| --- | --- |
+| `q` | Words, matched against name, summary, author and tags |
+| `ziffr` | The asker's Ziffr version |
+| `function`, `industry`, `size`, `customer` | One Business Function, industry, employee band and segment, from the lists of a Pack's `audience` |
+| `tag` | One Pack Tag, whatever its capitals |
+| `firstSteps=true` | Only the ready-made sets of First Steps |
+
+- All chosen filters must fit. A Pack whose audience names other values for a chosen filter is left out. A Pack that names nothing for one stays, after the Packs that name every chosen filter; among those after, the ones naming more of the chosen filters come first.
+- Filters and order apply before the list is cut to 50.
+- The list without a search (no parameter but `ziffr`) holds every featured Pack, even one older than the newest 50.
+- **No version an asker cannot read.** A Pack is named in its newest version whose `ziffr` minimum the asker meets, here and in `v1/updates`, and left out when it has none. A search without `ziffr` counts as Ziffr 0.21.0, the last release before Pack Tags. Publishing a version with tags therefore never takes the older one away.
+- An older Ziffr sends none of the new parameters and ignores the listing fields it does not know.
 
 ## Web pages
 
@@ -32,7 +50,20 @@ A third page, `publish`, receives a [Hand-over](#publishing-the-hand-over).
 { "packs": [ { "id": "ziffr/sales-forecast", "name": "Sales forecast", "summary": "A weekly forecast meeting.", "author": "Ziffr", "license": "CC-BY-4.0", "version": "1.0.0" } ] }
 ```
 
-A listing may add `"newCreator": true`. Only free licenses are offered: `CC-BY-4.0` and `MIT`. Ziffr drops a listing that does not pass and ignores fields it does not know.
+A listing may add `"newCreator": true` and, all optional:
+
+| Field | What it holds |
+| --- | --- |
+| `description` | Only when the moderator replaced the Pack's description: their words, plain text, as long as a Pack's `summary` at most and never empty. `summary` and the signed file stay the publisher's |
+| `audience` | The manifest's `audience` |
+| `tags` | The manifest's Pack Tags, at most 5 |
+| `firstSteps` | `true` for a ready-made set of First Steps |
+| `topics` | The First Steps topics the Pack serves |
+| `featured` | `{ "rank": 1, "line": "Why it is featured." }`: rank 1 to 3, each once, the line plain text of at most 140 characters. Never a withdrawn Pack |
+
+Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, a malformed `featured` and any beyond the third, and keeps the Pack. The signed file, not the listing, says what a Pack is.
+
+ Only free licenses are offered: `CC-BY-4.0` and `MIT`. Ziffr drops a listing that does not pass and ignores fields it does not know.
 
 ## A version, and the signed statement
 

@@ -1,16 +1,20 @@
 // The Marketplace connection (spec 0030, GLOSSARY: Marketplace, Pack, Installation Settings): Ziffr's server, never a
 // browser, asks the Marketplace for lists of Packs, a Pack's page, a version's file, and which installed Packs have
 // newer versions. Off unless an Installation Admin turns it on (ZIFFR_MARKETPLACE).
-// Security: what goes out is only what is asked for (a search, a Pack's id and version), the Installation's list of
-// installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. The
+// Security: what goes out is only what is asked for (a search's words and the filters and Pack Tag a person chose, a
+// Pack's id and version), the Installation's list of installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. The
 // address is https, never inside this server's own network (unless ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1), the connection
 // goes to the address that was checked, redirects are not followed, and every answer is held to a size, a time and a
 // shape before it is used. A Pack's file must come with a Signed Statement about exactly that file by a key this Ziffr
 // trusts and has not seen revoked (spec 0059; @ziffr/pack/marketplace), and is then checked in full like any Pack: the
 // signature says where a file came from, the checks are the protection. A Pack counts as withdrawn, or as restored,
 // only by such a statement too; of two, the one with the higher sequence, so leaving one out changes nothing. A
-// statement of a key revoked since is not believed.
-import { checkRevocation, checkWithdrawal, isWholeText, marketplaceKeyId, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+// statement of a key revoked since is not believed. A listing is not signed: it only says what to show, and of what it
+// says beyond the basics (spec 0072) whatever is unknown or malformed is dropped.
+import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+import { knownAudience } from "@ziffr/pack/audience";
+import { isPackTag } from "@ziffr/pack/pack-tag";
+import { TOPICS } from "./first-steps-screens";
 import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
@@ -19,7 +23,7 @@ import { checkSchema } from "./json-check";
 import { checkPack, PACK_LIMITS, versionBelow } from "./pack";
 import { assertManages, installPack, previewPack, type PackOrigin, type PackRead } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
-import { ZIFFR_VERSION } from "./ziffr-version";
+import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { privateMailHost } from "./mail-hosts";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
@@ -120,16 +124,46 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
 
 // The contract's own schemas, so Ziffr holds an answer to exactly what a service is checked against.
 const LISTING = MARKETPLACE_SCHEMAS.packs.properties!.packs.items!;
+// What spec 0072 added is read on its own, so that one part a reader does not take never hides the Pack.
+const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured"];
+const BASE_LISTING = { ...LISTING, properties: Object.fromEntries(Object.entries(LISTING.properties!).filter(([name]) => !ADDED.includes(name))) };
 const NAMED_VERSION = MARKETPLACE_SCHEMAS.updates.properties!.updates.items!;
 
 export type { MarketplaceListing };
 
-/** A listing kept only when every field passes, and only its known fields: the Marketplace's words are untrusted. */
+/** The filters and the Pack Tag a person chose for a search, and whether only First Steps' ready-made sets are asked. */
+export type MarketplaceFilters = { function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
+
+/** A listing kept only when every basic field passes, and only what Ziffr knows of it: the Marketplace's words are
+ * untrusted. Unknown audience keys and topics, malformed tags, a malformed description and a malformed featured place are left out. */
 const listing = (x: unknown): MarketplaceListing | null => {
-  if (checkSchema(LISTING, x).length) return null;
+  if (checkSchema(BASE_LISTING, x).length) return null;
   const o = x as MarketplaceListing;
-  return { id: o.id, name: o.name, summary: o.summary, author: o.author, license: o.license, version: o.version, ...(o.newCreator === true ? { newCreator: true } : {}) };
+  const { topics, ...extras } = listedExtras(x);
+  const known = topics?.filter((t) => (TOPICS as readonly string[]).includes(t));
+  return { id: o.id, name: o.name, summary: o.summary, author: o.author, license: o.license, version: o.version, ...(o.newCreator === true ? { newCreator: true } : {}), ...extras, ...(known?.length ? { topics: known } : {}) };
 };
+
+/** No more Featured Packs than the contract allows, those with the first ranks: the others are shown as any Pack. */
+function holdFeatured(listings: MarketplaceListing[]): MarketplaceListing[] {
+  const featured = new Set(listings.filter((l) => l.featured).sort((a, b) => a.featured!.rank - b.featured!.rank).slice(0, MARKETPLACE_CONTRACT.featured));
+  return listings.map((l) => {
+    if (!l.featured || featured.has(l)) return l;
+    const rest = { ...l };
+    delete rest.featured;
+    return rest;
+  });
+}
+
+/** The parameters of a search from what a browser sent: only values Ziffr knows go out. */
+function chosen(filters: unknown): MarketplaceFilters {
+  const given = (filters && typeof filters === "object" ? filters : {}) as Record<string, unknown>;
+  const known = Object.entries(MARKETPLACE_FILTERS).flatMap(([name, part]) => {
+    const value = knownAudience({ [part]: [given[name]] })?.[part]?.[0];
+    return value ? [[name, value] as const] : [];
+  });
+  return { ...Object.fromEntries(known), ...(isPackTag(given.tag) ? { tag: given.tag } : {}), ...(given.firstSteps === true ? { firstSteps: true } : {}) };
+}
 
 /** Free Packs only: a paid one needs a purchase this Ziffr cannot make yet. */
 const free = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0";
@@ -159,13 +193,15 @@ export async function marketplaceHandOverStatus(statusKey: string): Promise<stri
 }
 
 /** Searches the Marketplace for free Packs (Owners and Admins), the newest ones when no word is given, in the order it
- * answers: the search words are all that is sent. */
-export async function searchMarketplace(actor: Actor, query: string): Promise<MarketplaceListing[]> {
+ * answers. All that is sent is the search words, the filters and Pack Tag chosen, and Ziffr's version, so that each Pack
+ * is named in a version this Ziffr can read; nothing of the Workspace. */
+export async function searchMarketplace(actor: Actor, query: string, filters?: MarketplaceFilters): Promise<MarketplaceListing[]> {
   assertManages(actor);
-  const q = String(query ?? "").replace(/\s+/g, " ").trim().slice(0, MARKETPLACE_CONTRACT.query);
-  const answer = await ask(`v1/packs?q=${encodeURIComponent(q)}`) as { packs?: unknown };
+  // Cut by characters, so that none is cut in half.
+  const q = [...String(query ?? "").slice(0, 4 * MARKETPLACE_CONTRACT.query).replace(/\s+/g, " ").trim()].slice(0, MARKETPLACE_CONTRACT.query).join("");
+  const answer = await ask(marketplaceSearchPath({ q, ziffr: PACK_ZIFFR_VERSION, ...chosen(filters) })) as { packs?: unknown };
   const packs = Array.isArray(answer?.packs) ? answer.packs.slice(0, MARKETPLACE_CONTRACT.results) : [];
-  return packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l));
+  return holdFeatured(packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
 }
 
 /** The keys this Ziffr trusts, by part: the ones it ships, and the server's own (ZIFFR_MARKETPLACE_PUBLIC_KEY,
@@ -333,7 +369,7 @@ export async function checkMarketplaceVersions(force = false, askedIn?: string):
   const claim = db().from("marketplace_checks").update({ checked_at: now.toISOString() }).eq("only_row", true);
   const { data: claimed } = await (force ? claim : claim.lt("checked_at", new Date(now.getTime() - CHECK_EVERY_MS).toISOString())).select("only_row");
   if (!claimed?.length) return;
-  const answer = await ask("v1/updates", { method: "POST", maxBytes: MARKETPLACE_CONTRACT.updatesBytes, body: { ziffr: ZIFFR_VERSION, installed: [...oldest].map(([id, version]) => ({ id, version })) } }) as { updates?: unknown; withdrawals?: unknown; revocations?: unknown } | null;
+  const answer = await ask("v1/updates", { method: "POST", maxBytes: MARKETPLACE_CONTRACT.updatesBytes, body: { ziffr: PACK_ZIFFR_VERSION, installed: [...oldest].map(([id, version]) => ({ id, version })) } }) as { updates?: unknown; withdrawals?: unknown; revocations?: unknown } | null;
   const keys = trustedKeys(await settingsInEffect());
   // Revocations first: one that comes with this very answer already counts for its statements.
   await keepRevocations(answer?.revocations, keys);

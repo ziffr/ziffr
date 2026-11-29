@@ -11,7 +11,7 @@ import { Refused, type Actor } from "./actor";
 import { checkPack, PACK_FORMAT, PACK_FORMAT_2, type Pack } from "./pack";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY, parsed, written, type Doc } from "./pack-draft-items";
 import { readPackDraft, replacePackDraft, type PackDraft } from "./pack-drafts";
-import { exportOptions, themeLogoForExport, type ExportChoice } from "./pack-export";
+import { exportOptions, themeLogoForExport, type ExportChoice, holdToContent } from "./pack-export";
 import { knownOfPicked, type PackGuideDraft } from "./pack-export-guide";
 import { comesFromOf, comesFromProblems, type ComesFromChoice, type ComesFromProblem } from "./pack-export-numbers";
 import { withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
@@ -20,6 +20,7 @@ import { contentsText, guideFromText, guideToText, type GuideProblem, type PackG
 import { previewOfChecked, type PackPreview } from "./packs";
 import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { typedPackTags } from "@ziffr/pack/pack-tag";
 
 /** The two licenses step 2 offers, the first by default; a file that names another keeps it until one is chosen. */
 export const PACK_DRAFT_LICENSES = ["CC-BY-4.0", "MIT"] as const;
@@ -54,6 +55,8 @@ function assertSeen(draft: PackDraft, seen: unknown): void {
  * number is named by its key in the Pack. */
 export type PackDraftAbout = {
   id: string; updatedAt: string; name: string; summary: string; author: string; license: string;
+  /** The Pack Tags the file has, as the Tags field holds them: separated by commas. */
+  tags: string;
   /** The Pack's logo as it may be shown, and the Themes of the Workspace one may be taken from. */
   logo: string | null;
   themes: { id: number; name: string }[];
@@ -77,6 +80,7 @@ export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraf
   }));
   return {
     id: draft.id, updatedAt: draft.updatedAt, name: doc.name, summary: doc.summary, author: doc.author.name, license: doc.license,
+    tags: typedPackTags(doc.tags).join(", "),
     logo: cleanLogo(doc.logo, PACK_LOGO_MAX_BYTES),
     themes: options.themes.filter((t) => t.hasLogo).map(({ id: theme, name }) => ({ id: theme, name })),
     numbers: numbersOf(doc, known.said), comesFrom,
@@ -89,8 +93,8 @@ export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraf
 /** The logo chosen: the one the file has, none, that of a Theme, or a picture sent as a data address. */
 export type PackDraftLogo = { keep: true } | { none: true } | { themeId: number } | { data: string };
 /** What "Tell people" saves. `seen` is the draft's `updatedAt` the form was filled from; `guide` null leaves the Pack
- * without one. */
-export type PackDraftAboutInput = { seen: string; name: string; summary: string; author: string; license: string; logo: PackDraftLogo; comesFrom: ComesFromChoice; guide: PackGuideText | null };
+ * without one; `tags` is the Tags field as typed, empty for none and left out to keep what the file has. */
+export type PackDraftAboutInput = { seen: string; name: string; summary: string; author: string; license: string; tags?: string; logo: PackDraftLogo; comesFrom: ComesFromChoice; guide: PackGuideText | null };
 /** A thing a field may not hold; `field` is empty where no field of the step is meant. */
 export type PackDraftFieldProblem = { field: string; message: string };
 /** What saving "Tell people" did: saved, or nothing saved and why, field by field. */
@@ -114,6 +118,12 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
   doc.author = { ...doc.author, name: text(x.author) };
   if ((PACK_DRAFT_LICENSES as readonly unknown[]).includes(x.license)) doc.license = x.license as Pack["license"];
   else if (x.license !== doc.license) problems.push({ field: "license", message: "Choose one of the licenses." });
+
+  if (typeof x.tags === "string") {
+    const tags = typedPackTags(x.tags);
+    if (tags.length) doc.tags = tags;
+    else delete doc.tags;
+  }
 
   const logo = record(x.logo);
   if (logo.none === true) delete doc.logo;
@@ -144,6 +154,8 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
 
   // What these fields add is part of the second format; a file of a later one stays what it is.
   if (doc.format === PACK_FORMAT && (doc.guide || metricsOf(doc).some((m) => m.comesFrom))) doc.format = PACK_FORMAT_2;
+  // Pack Tags need a later Ziffr than the file may ask for yet.
+  holdToContent(doc);
 
   const next = written(doc);
   const checked = checkPack(next);
@@ -151,7 +163,9 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
     for (const p of checked.problems) {
       const entry = /^contents\.metrics\[(\d+)\]\.comesFrom/.exec(p.path);
       const section = /^guide\.(\w+)/.exec(p.path)?.[1];
+      const tag = /^tags(?:\[(\d+)\])?$/.exec(p.path);
       if (entry) numbers.push({ ref: metricsOf(doc)[Number(entry[1])].key, message: p.message });
+      else if (tag) problems.push({ field: "tags", message: tag[1] === undefined ? p.message : `“${String(doc.tags?.[Number(tag[1])]).slice(0, 40)}” ${p.message}` });
       else if (section || p.path === "guide") guideProblems.push({ section: PACK_GUIDE_SECTIONS.find((s) => s.key === section)?.key ?? null, line: null, message: p.message });
       else if (/^contents\.themes\[\d+\]\.theme\b.*logo/.test(p.path)) problems.push({ field: "logo", message: `A Theme in this Pack uses the Pack’s logo: ${p.message}` });
       else {
