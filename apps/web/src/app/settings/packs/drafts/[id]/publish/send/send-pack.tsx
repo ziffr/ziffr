@@ -12,6 +12,7 @@ import type { PackDraftStatus } from "@ziffr/core/pack-draft-status";
 import { checkDraftStatus, keepDraftStatusKey, prepareDraftHandOver } from "@/app/pack-draft-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
+import { cn } from "@/lib/utils";
 import { LONG_BUTTON, stepPath } from "../../../../draft-steps";
 import { PublishDetails } from "../../../../publish-state";
 import { PublishSteps } from "../../../../publish-steps";
@@ -140,7 +141,7 @@ export function SendPack({ id }: { id: string }) {
     return (
       <div className="max-w-2xl space-y-3 text-sm">
         <p>This Ziffr is reached over plain http, so it cannot hand a Pack to the Marketplace. Download the draft’s file from My Packs and upload it on the Marketplace.</p>
-        <Link href="/settings/packs" className={buttonVariants({ className: LONG_BUTTON })}>Go to My Packs to download the file</Link>
+        <Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Packs to download the file</Link>
       </div>
     );
   }
@@ -166,7 +167,7 @@ export function SendPack({ id }: { id: string }) {
           <p className="text-muted-foreground">No window appeared? Your browser may have blocked it. Allow pop-ups for this site, then press the button again.</p>
         </div>
       ) : (
-        status && status.state !== "waiting-for-person" && <Link href={stepPath(id, 5)} className={buttonVariants({ variant: "outline", className: LONG_BUTTON })}>Back to step 5: Publish</Link>
+        status && status.state !== "waiting-for-person" && <Link href={stepPath(id, 5)} className={cn(buttonVariants({ variant: "outline" }), LONG_BUTTON)}>Back to step 5: Publish</Link>
       )}
       {(at === "ready" || at === "preparing") && (
         <>

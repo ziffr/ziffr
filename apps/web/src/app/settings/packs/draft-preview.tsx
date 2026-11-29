@@ -12,6 +12,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { MadeFor } from "./made-for";
 import { PhoneFrame } from "./phone-frame";
 import { PackPreviewView } from "./preview-view";
+import { cn } from "@/lib/utils";
 import { LONG_BUTTON, stepPath } from "./draft-steps";
 import { ToFinish } from "./to-finish";
 import { TryIt } from "./try-it";
@@ -36,7 +37,7 @@ export function DraftPreview({ draft, viewer, numberStyle }: { draft: PackDraftP
     <div className="max-w-3xl space-y-6 text-sm [overflow-wrap:anywhere]">
       <div className="space-y-3">
         <ToFinish id={draft.id} problems={draft.problems} title="Finish these before you publish" here={4} />
-        <Link href={stepPath(draft.id, 5)} className={buttonVariants({ className: LONG_BUTTON })}>Go to step 5: Publish</Link>
+        <Link href={stepPath(draft.id, 5)} className={cn(buttonVariants(), LONG_BUTTON)}>Go to step 5: Publish</Link>
       </div>
       {preview && (
         <section aria-labelledby="as-installed" className="space-y-3">

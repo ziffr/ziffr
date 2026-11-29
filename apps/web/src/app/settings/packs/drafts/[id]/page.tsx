@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { packDraftItems, packDraftOptions } from "@ziffr/core/pack-draft-items";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { LONG_BUTTON, stepPath } from "../../draft-steps";
 import { WhatsIn } from "../../whats-in";
 import { DraftItems } from "../../draft-items";
@@ -19,7 +20,7 @@ export default async function PackDraftPage({ params }: { params: Promise<{ id: 
       <div className="space-y-8">
         <div className="max-w-2xl space-y-3">
           <p className="text-sm">Whoever installs your Pack gets what is listed here. Removing something changes only the draft, never your Workspace.</p>
-          <Link href={stepPath(draft.id, 2)} className={buttonVariants({ className: LONG_BUTTON })}>Go to step 2: Tell people</Link>
+          <Link href={stepPath(draft.id, 2)} className={cn(buttonVariants(), LONG_BUTTON)}>Go to step 2: Tell people</Link>
         </div>
         <section aria-labelledby="whats-in">
           <h2 id="whats-in" className="mb-2 text-sm font-medium">What&apos;s in it</h2>

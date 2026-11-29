@@ -6,6 +6,7 @@ import { PACK_PUBLISH_OFF, packPublishing } from "@ziffr/core/pack-draft-publish
 import { previewPackDraft } from "@ziffr/core/pack-draft-steps";
 import { listPackDrafts } from "@ziffr/core/pack-drafts";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { LONG_BUTTON, STEP_SAYS, stepPath } from "../../../draft-steps";
 import { HAVE_READY, PublishSteps } from "../../../publish-steps";
 import { publishButton } from "../../../publish-words";
@@ -32,7 +33,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
         {!on ? (
           <>
             <p>{publishing === "practice" ? "This is a Practice Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
-            <Link href="/settings/packs" className={buttonVariants({ className: LONG_BUTTON })}>Go to My Packs to download the file</Link>
+            <Link href="/settings/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Packs to download the file</Link>
           </>
         ) : (
           <>
@@ -45,7 +46,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
               </div>
             ) : (
               // A new tab with no opener: whatever the Marketplace’s window does, this tab stays where it is.
-              <a href={`${stepPath(id, 5)}/send`} target="_blank" rel="noopener" className={buttonVariants({ className: LONG_BUTTON })}>{publishButton(status?.state)}</a>
+              <a href={`${stepPath(id, 5)}/send`} target="_blank" rel="noopener" className={cn(buttonVariants(), LONG_BUTTON)}>{publishButton(status?.state)}</a>
             )}
             <PublishSteps />
             <p>The Marketplace lists your Pack as by <strong>{draft.preview?.manifest.author.name ?? "the author you name"}</strong>. It gets no value.</p>
