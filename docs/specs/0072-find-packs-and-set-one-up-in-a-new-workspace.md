@@ -18,10 +18,20 @@ The Packs page shows Ziffr's built-in Packs and, below them, a second list from 
 8. **No star ratings.** A usage number ("Used by N") may come later, once the figures mean something.
 9. **Card pictures are drawn from each Pack's signed file** ([below](#where-card-pictures-come-from-decided-by-the-owner-2026-11-29)).
 10. **The Marketplace's moderator manages the catalogue** ([below](#managing-the-catalogue)): hide, unpublish, delete, and edit a Pack's description, tags and audience, besides Featured. The moderator account is admin@ziffr.net.
+11. **Packs have their own place in the sidebar** ([below](#where-packs-are-found)). They keep the name Pack.
 
 Kept: **Add a Pack from a file**; installed Packs with their updates and withdrawals; when the Marketplace cannot be reached, a message to check back later, while installed Packs and files keep working.
 
 Everything below the decisions is proposed.
+
+## Where Packs are found
+
+- **Sidebar:** **Packs**, under **Analyze**; on a phone under **More**. For Owners and Admins, and for Members where **My Packs** is switched on. It leaves Settings for them. Whoever gets no sidebar entry but sees the page today keeps today's way to it. Guests and the demo are unchanged.
+- **Address:** `/packs` once the new page is there; old links lead on to it. Until then the entry opens today's page.
+- **Where a person starts something:** the empty Dashboards, Metrics, Decks and Workflows pages show **Start from a Pack** to those who may add one, and their **New** dialogs offer **From a Pack**, as New dashboard does.
+- **Search (⌘K)** finds Packs by name, only in what the Installation already has: built-in and installed Packs, and later the Marketplace list it last fetched. Typing sends nothing to the Marketplace.
+- **Nothing on Home:** no banners or promotions.
+- Under the page title: "Ready-made dashboards, decks and Workflows for your kind of work."
 
 ## The Packs page
 
@@ -176,6 +186,9 @@ Each ticket is a sub-issue of this spec's tracking issue.
 | 11 | Featured row | 1, 2, 10 | None, one and three featured; phone shows one; no Pack twice |
 | 12 | Show the moderator's description on cards and the Pack page | 10, 13 | An edited description shows; contents still come from the signed file |
 | 13 | Marketplace: the catalogue page (its own repository) | 1 | Only a moderator with the second factor changes anything; every action is recorded; unpublish needs their signature |
+| 14 | **Packs** in the sidebar and under More; leaves Settings | none | Each role sees what "Where Packs are found" says; 390 and 320, light and dark |
+| 15 | Offer Packs where a person starts: empty pages and **New** dialogs | 14 | Only those who may add a Pack see the offer |
+| 16 | The page at `/packs`, and search by Pack name | 5, 14 | Old links lead on; searching sends nothing to the Marketplace |
 
 Ticket 5 must not merge before tickets 3 and 4: a connected server running `main` would otherwise lose Packs or the guided set-up.
 
