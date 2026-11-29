@@ -1,6 +1,6 @@
 # 0072 Find a Pack in the Marketplace, and set it up in a new Workspace
 
-**Status:** draft. No tracking issue or tickets are open yet. Builds on specs 0030, 0052, 0059, 0063, 0067, 0068 and 0070, and changes 0070 and ADR 0018 as listed under [Changes to spec 0070 and ADR 0018](#changes-to-spec-0070-and-adr-0018). Screens and Packs read from `main` at `0f8c8eb57`.
+**Status:** draft. No tracking issue or tickets are open yet. Builds on specs 0030, 0052, 0059, 0063, 0067, 0068 and 0070, and changes 0070 and ADR 0018 as listed under [Changes to spec 0070 and ADR 0018](#changes-to-spec-0070-and-adr-0018). Screens and Packs read from `main` at `0f8c8eb57`. The screens below were tried by the owner in a prototype on the local branch `prototype/packs-browse` (built-in Packs only, never merged).
 
 ## Problem
 
@@ -13,6 +13,9 @@ The Packs page shows Ziffr's built-in Packs and, below them, a second list from 
 3. **`ziffr-operations` and `workspace-usage` are published** with the others.
 4. **First Steps takes its ready-made sets from the Marketplace** when connected.
 5. **A Pack can be set up into a new Workspace,** made for it, or into the current one.
+6. **The Marketplace's moderator picks Featured Packs,** shown at the top of Find a Pack. Nobody in Ziffr chooses them. On a phone only one is shown, and a featured card keeps its "Matches your…" line where the Pack fits the Workspace Profile.
+7. **A featured place is never paid for.**
+8. **No star ratings.** A usage number ("Used by N") may come later, once the figures mean something.
 
 Kept: **Add a Pack from a file**; installed Packs with their updates and withdrawals; when the Marketplace cannot be reached, a message to check back later, while installed Packs and files keep working.
 
@@ -27,20 +30,28 @@ Everything below the decisions is proposed.
 | Add a Pack from a file, Export as Pack | Yes | Yes | Yes |
 
 - **Two views** for Owners and Admins: **Find a Pack** (opens first) and **Installed** with its count. A withdrawal or an update shows as a line on both. Members and Viewers see the installed Packs only, as today. Guests and the demo are unchanged.
-- **Find a Pack:** a search field, four filters, the results as cards under **From Ziffr** and **Community**, then **Add a Pack from a file**.
-- **A card** shows name, version, summary, author, licence, **New creator**, whom it is for, its tags, **Installed, version X**, and **See what it adds**.
-- **The preview** is today's: fetched file, signature checked, every item drawn with Sample Data. Its main button is **Use this pack** where the Pack sets something up, else **Add to my Workspace**.
+- **Find a Pack:** a search field, **Business Function** as buttons with counts, the other three filters under **More filters**, one **Clear**, the results as cards, then **Add a Pack from a file**.
+- **Rows, with no search and no filter:** **Featured**, **Suggested for you** (ranked in the Installation, spec 0052), then **More Packs**, divided under **From Ziffr** and **Community** where there are Community Packs. No Pack appears twice.
+- **A card** is led by a small picture of the Pack's dashboard drawn with Sample Data, then its name, one sentence (what its set-up says it does, else its summary) and **Installed** where so. A Community card also shows the author and **New creator**. No version, licence or tags. The whole card opens the Pack.
+- **The Pack page** replaces the preview as a view of its own: name, one sentence, **Use this pack** where the Pack sets something up (else **Add to my Workspace**), **What happens** and **What you need**, the first rows of the dashboard with **Show the whole dashboard**, then **What it adds** (closed: long description, every item, version, author, licence) and the tags. The file is fetched and its signature checked first, as today. Today's confirmations, review and creator lines and **Report this Pack** stay visible; none moves into a closed part where it must be read before installing.
+
+### Featured Packs
+
+- **At most three,** each with the moderator's one line saying why, as larger cards under "Picked by the Marketplace." A phone shows the first; the others appear among the ordinary rows there.
+- **Hidden** while someone searches or filters (the Packs then appear as ordinary cards) and when the Marketplace cannot be reached. With none featured there is no row.
+- A withdrawn Pack is never featured. An installed one still can be, marked **Installed**.
 - **Not reachable:** "**The Marketplace is not reachable at the moment.** Please check back later." with **Check again**, and under it **Add a Pack from a file**. The Installed view works. No built-in Packs stand in.
 - **Installs recorded as `included`** (made from a built-in Pack) stay. Where the connection is on, their updates come from the Marketplace and the button "Version … comes with this Ziffr" goes. Where it is off, that button stays while built-ins ship.
 - The page keeps its Route Tier.
 
 ## Search, filters and tags
 
-- **Search** matches name, summary, author and tags.
+- **Search** matches name, summary, author and tags, and runs while the person types, after a short pause.
+- **Counts** on the Business Function buttons show only while the newest list holds every Pack (no more than 50).
 - **Filters:** one value each for **Business Function**, **Industry**, **Company size** and **Kind of customer**. All chosen filters must fit.
-- **A Pack that names nothing** for a chosen filter stays in the results, after those that name it, under **Not limited to your choice**. A Pack that names other values is left out. Without this, **11 to 50 people** would find one Pack of thirteen.
+- **A Pack that names nothing** for a chosen filter stays in the results, after those that name it, under **Not limited to your choice**. A Pack that names other values is left out. Without this, **11 to 50 people** would find one Pack of thirteen. In that second group, Packs that name more of the chosen filters come first.
 - **Filters start empty.** Ziffr never fills them from the Workspace Profile, so nothing of it is sent. With no search and no filter, the Installation may still order the answer by fit, locally (spec 0052).
-- **Tags:** pressing a tag on a card shows the Packs with that tag. One at a time.
+- **Tags:** pressing a tag on the Pack page shows the Packs with that tag. One at a time.
 - **More than 50 matches:** the page says it shows the first 50 and asks to narrow the search.
 
 ### Pack format: tags
@@ -56,14 +67,23 @@ All additions are optional, so no request or answer that works today stops worki
 
 | Contract part | Addition |
 | --- | --- |
-| Listing (`GET v1/packs`) | `audience` (the parts as in the manifest), `tags`, `firstSteps` (boolean), `topics` (spec 0070) |
+| Listing (`GET v1/packs`) | `audience` (the parts as in the manifest), `tags`, `firstSteps` (boolean), `topics` (spec 0070), `featured` (`rank` 1 to 3 and `line`, at most 140 characters). The list without a search holds every featured Pack, even one older than the newest 50 |
 | Search request | `ziffr` (the asker's version), `function`, `industry`, `size`, `customer`, `tag`, `firstSteps` |
 | Search answer | Applies the filters and the order above **before** the cut to 50 results |
 | Updates request | Nothing new; its `ziffr` field decides which version is named |
 
 - **Older Ziffr keeps working.** It ignores listing fields it does not know and sends no new parameter.
 - **No version an asker cannot read.** The service names the newest version whose `ziffr` minimum the asker meets. A request without `ziffr` counts as the last release before tags: such an Installation keeps being offered the newest version without them. Publishing a tagged version therefore never removes the older one.
-- **Ziffr trusts nothing in a listing.** Unknown audience keys are dropped, not the listing (so the listing schema takes strings, not today's fixed lists, and a key added later does not hide a Pack). Too many or malformed tags are dropped. The signed file decides what the preview shows.
+- **Ziffr trusts nothing in a listing.** Unknown audience keys are dropped, not the listing (so the listing schema takes strings, not today's fixed lists, and a key added later does not hide a Pack). Too many or malformed tags are dropped, as is a malformed `featured` or any beyond the third. The featured line is shown as plain text. The signed file decides what the Pack page shows.
+- **Only the moderator sets Featured,** in the Marketplace service, signed in with the second factor, and the service records each change.
+
+### Where card pictures come from (proposed, to decide)
+
+The listing holds no dashboard, so a card cannot be drawn from it. Proposed: the Installation fetches the signed file of each Pack it shows, checks the signature, and keeps the drawing's source in memory by id and version. A card shows its name and sentence at once and the picture when it is ready; a failed fetch or check leaves a plain card. A file is at most 1 MiB, and fetches are limited in number at a time.
+
+- **For:** the picture comes from the signed file; the contract does not change.
+- **Against:** a first visit fetches up to 50 files, and the service sees fetches for Packs nobody chose.
+- **Other way:** the listing carries a small preview. It would be unsigned, and must fit in the 256 KiB a list may take.
 
 ## First Steps
 
@@ -125,7 +145,7 @@ None of these tickets is opened.
 | # | Ticket | Blocked by | Done when |
 | --- | --- | --- | --- |
 | 1 | Pack format `tags`, Export as Pack field, the contract additions and the stand-in | none | Old and new answers pass the checks; an older reader accepts the new listing |
-| 2 | Marketplace service: the new fields, filters and version rule (its own repository) | 1 | Passes the public contract's checks |
+| 2 | Marketplace service: the new fields, filters, version rule and the moderator's Featured control (its own repository) | 1 | Passes the public contract's checks; only a moderator changes Featured |
 | 3 | Publish all thirteen Packs, with audience, tags and First Steps marks | 2 | The owner's server lists thirteen and installs each |
 | 4 | **Use this pack** for a Marketplace Pack | 1 | The guided set-up runs from a signed file and installs at **Set it up** |
 | 5 | Packs page: Marketplace only when connected, two views, not-reachable state, `included` updates, first list loaded without a press | 3, 4 | Each table cell above, in a browser at 390 and 320, light and dark |
@@ -133,6 +153,8 @@ None of these tickets is opened.
 | 7 | First Steps from the Marketplace when connected | 3, 4 | Connected, unreachable and off, each finishable |
 | 8 | Three Workspaces in a trial (security review; add-only migration) | none | Database tests for every rule under "Changed trial rule", also two requests at once |
 | 9 | Set up into a new Workspace (security review) | 8; none else for built-ins; 4 for Marketplace Packs | Database tests for every rule above, including trials and retry |
+| 10 | Cards with drawn pictures, and the Pack page (security review: fetched files) | 5 | Every published Pack draws or shows a plain card; trust lines and confirmations kept; 1280, 390 and 320, light and dark |
+| 11 | Featured row | 1, 2, 10 | None, one and three featured; phone shows one; no Pack twice |
 
 Ticket 5 must not merge before tickets 3 and 4: a connected server running `main` would otherwise lose Packs or the guided set-up.
 
@@ -150,14 +172,15 @@ On next.ziffr.net the Marketplace cards appeared only after pressing **Search**,
 ## Words, threats and guide (change with the tickets)
 
 - **Pack Tag** (new): one of up to five words a publisher gives a Pack so people can find it. Not a Tag, which a Workspace puts on its Metrics. _Avoid_: Category, label, keyword, hashtag.
+- **Featured Pack** (new): a Pack the Marketplace's moderator puts at the top of Find a Pack, with one line saying why. Never paid for. _Avoid_: Pinned, promoted, sponsored, spotlight.
 - **Pack Audience:** ranking still hides no Pack; a filter a person chooses narrows the list.
 - **Pack:** where the connection is on, Packs come from the Marketplace or a file.
-- **Threat model:** boundaries 16 and 17: the chosen filters, tag and Ziffr version now travel with the search words; listing audience and tags are untrusted; a new path makes a Workspace.
+- **Threat model:** boundaries 16 and 17: the chosen filters, tag and Ziffr version now travel with the search words; listing audience, tags and featured line are untrusted; Pack files are fetched to draw cards; a new path makes a Workspace.
 - **User guide:** Packs (19), First Steps, "Starting a Workspace" (16).
 
 ## Out of scope
 
-Paid Packs; choosing several values in one filter; a list of all tags; copying people or settings into the new Workspace; billing, and more Workspaces for paying customers.
+Paid Packs and paid places; star ratings and reviews; usage or download numbers (spec 0059 rules them out, and "Used by N" later needs a spec that changes that); pins a person keeps; choosing several values in one filter; a list of all tags; copying people or settings into the new Workspace; billing, and more Workspaces for paying customers.
 
 ## Decided by the owner (2026-11-29)
 
