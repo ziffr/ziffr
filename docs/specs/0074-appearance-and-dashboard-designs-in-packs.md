@@ -17,6 +17,11 @@
 3. **Every setting a file can hold is described in detail.**
 4. **A person's own assistant writes the file, or at least 80 % of it,** from what the person describes. Ziffr gives it a schema, a reference in plain language, worked examples and a checker whose messages an assistant can act on. The existing MCP server and API are the way in. **Ziffr runs no model of its own.**
 5. **A private place to try a design:** the person tries their own file on their real dashboards. Only they see it, it is clearly marked, and one click takes them back. Nothing changes for anyone else and nothing is published.
+6. **An Appearance Design is chosen per person.** It follows the person, and no Owner or Admin approves it.
+7. **Each viewer picks a Dashboard Design on a dashboard,** beside Grid and Read. Grid stays the default.
+8. **A Theme file may carry its own dark colours.**
+9. **Experimental from the start,** in the owner's words: "lets start with experimental directly". There is no separate private-only phase first. Ziffr's two Packs ship marked **Experimental** as soon as they work. The private Try-out for a person (decision 5) stays. Whether others may publish Experimental designs from the start is not decided ([open question 1](#open-questions)).
+10. **An assistant may not save a Pack Draft,** for now.
 
 Constraints given with these decisions:
 
@@ -24,17 +29,17 @@ Constraints given with these decisions:
 - A design never hides a warning, where a value came from, or anything else a person must see. It never shows anything the person may not see.
 - Contrast holds, good and bad are never told apart by colour alone, and the rules for screens on a phone hold.
 - Files are untrusted input: no CSS, web addresses, scripts or remote fonts, and every size is bounded.
-- The new formats are **experimental** until Survey and Front page work with them: private trying comes first, publishing by others later.
+- The new formats start as **experimental**. Decision 9 replaces the earlier order of private trying first and publishing later.
 - Headline sentences follow only from the numbers. They can be translated, they respect who may see what, and a Snapshot never rewords itself.
 
 ## Proposals (not yet decided)
 
-Everything from here on is this spec's proposal. The [open questions](#open-questions) mark what needs the owner.
+Everything from here on is this spec's proposal, except where it rests on a decision above. The [open questions](#open-questions) mark what needs the owner.
 
-- **Ziffr's words for the owner's four types.** *Content* is what Packs hold today. *Theme* is the existing Theme. The owner's *Appearance* becomes an **Appearance Design**: a file for the look of Ziffr's own screens, chosen alongside the person's Appearance. The owner's *Layout* becomes a **Dashboard Design**: a third way to read a dashboard, beside Grid and Read. "Layout" is not used as a name, because it would clash with the Free Layout, and the glossary already lists it under _Avoid_ for Deck Design.
+- **Ziffr's words for the owner's four types.** *Content* is what Packs hold today. *Theme* is the existing Theme. The owner's *Appearance* becomes an **Appearance Design**: a file for the look of Ziffr's own screens, chosen by each person alongside their Appearance (decision 6). The owner's *Layout* becomes a **Dashboard Design**: a third way to read a dashboard, beside Grid and Read, which each viewer picks (decision 7). "Layout" is not used as a name, because it would clash with the Free Layout, and the glossary already lists it under _Avoid_ for Deck Design.
 - **A design is a set of choices, not a style.** A file picks named values from lists that Ziffr's renderer already implements, and colours that are checked. It never describes boxes, selectors or positions (ADR 0019).
 - **Survey is two files and Front page is two files:** an Appearance Design and a Theme for Survey, a Dashboard Design and a Theme for Front page. The Theme dresses what shows numbers, as today, so the dashboards look right in both.
-- **Experimental formats end in `/0`.** Ziffr reads `ziffr.appearance/0` and `ziffr.dashboard-design/0` only in a Try-out and in Ziffr's own two Packs. A `/0` format may change without old files being converted. It becomes `/1` once Survey and Front page work. From then on it is held to the usual rule that every published format keeps loading.
+- **Experimental formats end in `/0`.** Ziffr reads `ziffr.appearance/0` and `ziffr.dashboard-design/0` in a Try-out and in Ziffr's own two Packs, which are marked **Experimental** (decision 9). Reading them nowhere else rests on the recommendation in [open question 1](#open-questions). A `/0` format may change without old files being converted. It becomes `/1` once it has settled. From then on it is held to the usual rule that every published format keeps loading.
 
 ## The types of Pack
 
@@ -63,6 +68,8 @@ A Pack's type is **worked out from what it holds,** never declared, so it cannot
 - Sizes of tap targets and fields, the order of anything, or whether anything is shown.
 
 The person's **Appearance** stays as it is (System, Light, Dark, High contrast). Your settings gain **Design: Ziffr / Survey / …**, listing the Appearance Designs the person added. System, Light and Dark pick the design's light or dark set.
+
+**The choice is the person's own** (decision 6). It follows them like the Appearance, and no Owner or Admin approves it. It changes nothing for anyone else. The proposal for how: a person adds a design to themselves from the Pack page, without installing the Pack in a Workspace.
 
 ### Fields
 
@@ -158,7 +165,7 @@ The checker gives this file two notes, and neither stops it. In dark, `good` is 
 
 ## Theme: `ziffr.theme/3`
 
-Both designs need the inside of a dashboard to change with the person's Appearance as designed, not as worked out. Today only a Standard Theme carries a designed dark variant, and a file cannot. `/3` is `/2` plus:
+Both designs need the inside of a dashboard to change with the person's Appearance as designed, not as worked out. Today only a Standard Theme carries a designed dark variant, and a file cannot. From now on a Theme file may carry its own dark colours (decision 8). `/3` is `/2` plus:
 
 | Field | Allowed values | Default | Limits |
 |---|---|---|---|
@@ -169,7 +176,7 @@ A Theme that uses none of this is still written as `/2` or `/1`, so an older Zif
 
 ## Dashboard Design: `ziffr.dashboard-design/0`
 
-**What it is:** a third way of reading a dashboard, beside Grid and Read. Ziffr works out an **Edition** for one period and one viewer. Its rules score each Metric on the dashboard that the viewer may see, place each one as the lead, a story, a brief, a row of the table, or awaited, and word each one with Ziffr's sentence patterns.
+**What it is:** a third way of reading a dashboard, beside Grid and Read. Each viewer picks it for themselves, and Grid stays the default (decision 7). Ziffr works out an **Edition** for one period and one viewer. Its rules score each Metric on the dashboard that the viewer may see, place each one as the lead, a story, a brief, a row of the table, or awaited, and word each one with Ziffr's sentence patterns.
 
 **What the file chooses:** the rules' weights and thresholds, how many places there are, which qualifiers a headline may add, and which charts each place draws, all from bounded lists.
 
@@ -369,7 +376,7 @@ A **Try-out** is a design from the person's own Pack Draft, used on their own re
   Editing the draft applies on the next page load.
 - **Nothing changes for anyone else.** A Try-out writes nothing to a dashboard, the Workspace or anyone else. A Snapshot taken during it keeps the dashboard as it is, not the design. Emails, View Links, exports and other people's screens never see it.
 - **Who can try:** Owners, Admins and Members, the people who may have Pack Drafts (spec 0073). Guests cannot. The demo keeps no drafts, so it has no Try-outs. A Practice Workspace may.
-- **While the formats are experimental,** a Try-out and Ziffr's own two Packs are the only places a `/0` file is drawn. **Publish** in My Packs refuses a draft that holds one, and says why.
+- **While the formats are experimental,** a Try-out and Ziffr's own two Packs are the places a `/0` file is drawn. **Publish** in My Packs refuses a draft that holds one, and says why. This follows the recommendation in [open question 1](#open-questions).
 
 ## Authoring with an assistant
 
@@ -385,7 +392,7 @@ Ziffr runs no model. It makes the person's own assistant good at this:
 - **MCP:**
   - `@ziffr/mcp` gains `check_design_file`. It runs `@ziffr/pack`'s checker on the person's computer, needs no key and sends nothing.
   - The schemas and examples become MCP resources. The hosted MCP server offers the same tool, running the same pure check.
-  - No tool writes a Pack Draft: spec 0073 keeps every Access Key away from drafts, and this spec keeps that ([open question 6](#open-questions)). The person pastes or uploads the file in My Packs.
+  - No tool writes a Pack Draft: for now an assistant may not save one (decision 10), and spec 0073's rule that keeps every Access Key away from drafts stays. The assistant checks the file, and the person pastes or uploads it in My Packs.
 - **Measuring the 80 %:** five plain descriptions, such as "a calm, warm look with dark green for good", each given to an assistant with the brief. It counts when each file passes within three rounds of checker messages and needs at most a fifth of its fields changed by hand (ticket 15).
 
 ## Security and visibility
@@ -400,7 +407,7 @@ Ziffr runs no model. It makes the person's own assistant good at this:
   - A Dashboard Design has no field that hides anything.
   - Its Edition is worked out per viewer, from the Metrics that viewer may see, so a hidden Metric never moves a placement, a rank, a count or a word.
   - No sentence counts or compares across Metrics beyond those the viewer sees. "The highest score this month" in the rules panel means among theirs.
-  - A View Link draws only Grid and Read in this version (open question 5).
+  - A View Link draws only Grid and Read in this version ([open question 4](#open-questions)).
 - **Snapshots never reword themselves.**
   - When a Snapshot of a dashboard read with a Dashboard Design is taken, Ziffr keeps the Edition: every scored Metric's Prominence, Placement and sentence structures, as worked out from all of the Snapshot's values.
   - A viewer sees the Snapshot's Edition without the Metrics they may not see now. The first stored story they may see then leads, with its stored headline. Nothing is worked out again.
@@ -415,10 +422,10 @@ Ziffr runs no model. It makes the person's own assistant good at this:
 ## The Marketplace and older Ziffr
 
 - **The listing** gains `types`, worked out from the file. Ziffr Cloud's closed Marketplace code shows it and filters by it. Its contract change ships with ticket 16.
-- **Ziffr's two Packs,** Survey and Front page, are listed as "Experimental" while their formats are `/0`. Nobody else may publish one until `/1`.
+- **Ziffr's two Packs,** Survey and Front page, are listed as soon as they work, marked **Experimental** while their formats are `/0` (decision 9). Whether others may publish an Experimental design from the start is not decided ([open question 1](#open-questions)); this spec proposes that they may not until `/1`.
 - **An older Ziffr** refuses unknown fields, so a `/5` Pack states its `ziffr` minimum, and the Marketplace offers a Pack only to an Installation at or above it. Ticket 16 checks that spec 0070's version rule already does this, and adds it if not.
 - **Uninstalling or losing a design:**
-  - A person whose chosen Appearance Design is uninstalled falls back to "Ziffr".
+  - A person whose chosen Appearance Design is no longer there falls back to "Ziffr".
   - A dashboard reading whose Dashboard Design is gone falls back to Grid, with one line saying so.
   - Snapshots keep their Edition.
 - **From `/0` to `/1`:** the checker reads a `/0` file and says exactly what to change for `/1`. If nothing changed, that is only `format`.
@@ -442,38 +449,36 @@ Ordered so that something visible works early: Survey on one's own screens after
 | 11 | Sentences as structures, and a catalogue: English, then German | 7 | Changing the language changes the words, not the placements; a Snapshot's sentences render in both |
 | 12 | Snapshots keep their Edition; per viewer without hidden Metrics; "now: …" for corrected values | 7, 11 | Database tests: a Snapshot never re-scores; a viewer without the lead's Metric sees the next stored story lead |
 | 13 | Ziffr's Front page Pack: Dashboard Design and `/3` Theme | 1, 6, 10 | Front page looks like the mock-up in a browser check, except the gaps listed above |
-| 14 | `ziffr.pack/5` with `appearances` and `dashboardDesigns`; Pack Types worked out; Publish refuses `/0` | 3, 9 | A `/4` Pack loads unchanged; a `/5` Pack states its `ziffr` minimum; the refusal names the format |
+| 14 | `ziffr.pack/5` with `appearances` and `dashboardDesigns`; Pack Types worked out; Publish refuses `/0` in anyone else's Pack (open question 1) | 3, 9 | A `/4` Pack loads unchanged; a `/5` Pack states its `ziffr` minimum; the refusal names the format; Ziffr's own two Packs are accepted with `/0` |
 | 15 | Authoring: worked examples, the assistant brief and **Ask your assistant**, `check_design_file` in both MCP servers, MCP resources | 3, 9 | The five-description test from [Authoring with an assistant](#authoring-with-an-assistant) passes |
-| 16 | Marketplace: `types` in the listing and the **What it adds** filter; the version rule checked or added | 14 | An older Installation is not offered a `/5` Pack; the filter finds Survey and Front page |
-| 17 | Using a design for real: Design in Your settings; a Dashboard Design in the reading switch for anyone in the Workspace, from an installed Pack | 5, 13, 14, owner's go | Grid stays the default; the choice is the person's own and follows them |
-| 18 | From `/0` to `/1`: formats frozen, others may publish, the checker explains the change, threat model and glossary final | 17, owner's go | Publish accepts `/1`; a `/0` file gets the message saying what to change |
+| 16 | Marketplace: `types` in the listing and the **What it adds** filter; the version rule checked or added; Ziffr's Packs listed, marked **Experimental** | 14, 17 | An older Installation is not offered a `/5` Pack; each of Survey and Front page is listed, marked Experimental, as soon as it works, and the filter finds it |
+| 17 | Using a design for real: **Design** in Your settings, which a person adds for themselves with no Owner or Admin approval; a Dashboard Design from an installed Pack in the reading switch beside Grid and Read, picked by each viewer | 14, and 5 or 13 | Grid stays the default; a viewer's pick changes nothing for others; a person's Appearance Design follows them; Survey does not wait for Front page, nor the other way round |
+| 18 | From `/0` to `/1`: formats frozen, others may publish (unless open question 1 brings that earlier), the checker explains the change, threat model and glossary final | 16, 17, owner's go | Publish accepts `/1`; a `/0` file gets the message saying what to change |
 
 That is 18 tickets. Survey can be tried after 1 to 4, Front page after 7 and 10.
 
 ## Open questions
 
-1. **Is an Appearance Design the person's own or the Workspace's?** The Appearance is kept with the person and follows them to every Workspace, while Packs are installed into a Workspace by an Owner or Admin. **Recommendation:** the person's own. They add it to themselves from the Pack page, without installing the Pack, and it follows them like the Appearance. It changes nothing for anyone else, so no Owner or Admin needs to agree. An Installation Admin may switch off Appearance Designs for the Installation.
-2. **Who picks a Dashboard Design on a dashboard?** **Recommendation:** each viewer, for themselves, in the reading switch beside Grid and Read. Grid stays the default. Later, the owner or an Editor may set a dashboard's default reading.
-3. **May a Theme file carry a designed dark variant (`/3`)?** Without it, Survey's and Front page's dashboards get a worked-out dark that is not the mock-up's. **Recommendation:** yes.
-4. **The experimental phases.** **Recommendation:** first `/0`, Try-outs only. Then Ziffr's own two Packs on the Marketplace, marked "Experimental", once tickets 5 and 13 pass a browser check. Then `/1` and publishing by anyone, after the owner has used both for a few weeks.
-5. **Front page on View Links and in Snapshots shown outside the Workspace?** **Recommendation:** not in this spec. View Links keep Grid and Read, which avoids a second per-viewer question for a link that has no viewer.
-6. **May an assistant write a Pack Draft through the API or MCP?** That would need an Access Key scope that spec 0073 rules out. **Recommendation:** no, for now. The assistant checks locally, and the person pastes or uploads the file. Revisit after ticket 15's test.
-7. **Are values awaiting Approval scored?** **Recommendation:** no. They stand in the table with their mark, so no headline puts an unapproved number at the top.
-8. **Colours only as hex?** The mock-ups are written in oklch. **Recommendation:** hex only in `/0`: it is one rule, easy to check and well known to assistants. The reference says how to convert.
-9. **Which second language?** **Recommendation:** German, after English, since the team and the first customers read it.
+1. **May others publish Experimental designs from the start?** Not decided. **Recommendation:** no. Ziffr's two Packs and private Try-outs come first, and others publish once the formats are `/1`, after the owner has used both Packs for a few weeks. A `/0` format may change without old files being converted, so someone else's published design could stop working. Waiting also leaves room to narrow the choices a file may make.
+2. **May an Installation Admin switch off Appearance Designs for the Installation?** **Recommendation:** yes. A person still needs no Owner or Admin to choose one (decision 6).
+3. **May a dashboard's owner or an Editor set its default reading?** **Recommendation:** later, not in this spec. Grid stays the default (decision 7).
+4. **Front page on View Links and in Snapshots shown outside the Workspace?** **Recommendation:** not in this spec. View Links keep Grid and Read, which avoids a second per-viewer question for a link that has no viewer.
+5. **Are values awaiting Approval scored?** **Recommendation:** no. They stand in the table with their mark, so no headline puts an unapproved number at the top.
+6. **Colours only as hex?** The mock-ups are written in oklch. **Recommendation:** hex only in `/0`: it is one rule, easy to check and well known to assistants. The reference says how to convert.
+7. **Which second language?** **Recommendation:** German, after English, since the team and the first customers read it.
 
 ## Words for the glossary
 
 New, to add when the first ticket lands:
 
-- **Appearance Design:** a look for Ziffr's own screens written as a file: a light and a dark colour set, fonts Ziffr ships and named choices of Ziffr's renderer. A person chooses one under Design in Your settings; their Appearance then picks its light or dark set. It never changes High contrast, a Theme, or anything sent or shown outside the app. _Avoid_: skin, app theme, CSS theme, look (as a name).
-- **Dashboard Design:** a way of reading a dashboard besides Grid and Read, written as a file: the rules that score its Metrics, the places they go to, and the charts each place draws. Its words are Ziffr's sentence patterns, never the file's. _Avoid_: layout, page template, front page (as the general name; Front page is one Dashboard Design).
+- **Appearance Design:** a look for Ziffr's own screens written as a file: a light and a dark colour set, fonts Ziffr ships and named choices of Ziffr's renderer. A person chooses one for themselves under Design in Your settings, with no Owner or Admin approval, and it follows them; their Appearance then picks its light or dark set. It never changes High contrast, a Theme, or anything sent or shown outside the app. _Avoid_: skin, app theme, CSS theme, look (as a name).
+- **Dashboard Design:** a way of reading a dashboard besides Grid and Read, which each viewer picks for themselves, written as a file: the rules that score its Metrics, the places they go to, and the charts each place draws. Its words are Ziffr's sentence patterns, never the file's. _Avoid_: layout, page template, front page (as the general name; Front page is one Dashboard Design).
 - **Edition:** what a Dashboard Design shows for one period and one viewer, worked out from the values that viewer may see. A Snapshot keeps its Edition as taken. _Avoid_: issue, version.
 - **Usual Change:** the median of a Metric's absolute changes between consecutive periods over a set number of periods. Not an Unusual Value. _Avoid_: volatility, typical deviation.
 - **Prominence:** how far a Metric stands out in an Edition, by its Dashboard Design's rules. _Avoid_: score (in the UI), importance, news value.
 - **Placement:** where an Edition puts a Metric: lead, story, brief, table or awaited. _Avoid_: slot, position (both taken), rank.
 - **Pack Type:** what a Pack adds, as the Marketplace shows it (content, Theme, Appearance Design, Dashboard Design), worked out from its contents. _Avoid_: category, kind (`PackKind` in the code is the kind of item).
 - **Try-out:** a design from a person's own Pack Draft used on their own screens, for them alone, marked by a band with **Stop trying**. _Avoid_: preview mode, sandbox, beta, playground.
-- **Experimental Format:** a format version ending in `/0`, read only in Try-outs and in Ziffr's own Packs, which may change without old files being converted.
+- **Experimental Format:** a format version ending in `/0`, which may change without old files being converted. It is read only in Try-outs and in Ziffr's own Packs, which are marked **Experimental**.
 
 Changed: **Pack** (it may hold Appearance Designs and Dashboard Designs), **Theme** (a file may carry a designed dark variant), **Dashboard** (it reads in Grid, Read or a Dashboard Design), **Appearance** (it works with the chosen Appearance Design).
