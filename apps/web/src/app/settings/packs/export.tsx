@@ -9,10 +9,11 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { exportAsPack, themeLogoPreview, tryAsPack } from "@/app/pack-actions";
+import { exportAsPack, tryAsPack } from "@/app/pack-actions";
 import { checkPackDescription, describePack } from "@/app/pack-guide-actions";
 import { TEXT_BUTTON } from "@/app/use-pack/parts";
 import { DescribeStep, useDescription } from "./describe";
+import { PackLogoField, type LogoChoice } from "./logo-field";
 import { TryIt } from "./try-it";
 import { PACK_LICENSES } from "@ziffr/core/pack";
 import type { ExportChoice, ExportOptions } from "@ziffr/core/pack-export";
@@ -29,23 +30,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
   const [leftOut, setLeftOut] = useState<{ name: string; why: string }[]>([]);
   const [withTags, setWithTags] = useState(true);
   // The Pack's logo (spec 0039): the logo of one of the Themes, or a picture from this computer; the server checks it again.
-  const [logoTheme, setLogoTheme] = useState<number | null>(null);
-  const [upload, setUpload] = useState<string | null>(null);
-  const [themePicture, setThemePicture] = useState<string | null>(null);
-  const themeLogos = options.themes.filter((t) => t.hasLogo);
-  const logoShown = upload ?? (logoTheme !== null ? themePicture : null);
-  // The picture of a Theme is fetched only when picked; the server hands over just the cleaned logo of one's own Theme.
-  const pickTheme = (id: number | null) => {
-    setLogoTheme(id); setUpload(null); setThemePicture(null);
-    if (id !== null) void themeLogoPreview(id).then((r) => { try { setThemePicture(unwrap(r)); } catch { /* the preview is a convenience */ } });
-  };
-  const pickFile = (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > 128_000) { toast.error("Logo too big", { description: "A Pack's logo is at most 128 KB." }); return; }
-    const r = new FileReader();
-    r.onload = () => { setUpload(String(r.result)); setLogoTheme(null); };
-    r.readAsDataURL(f);
-  };
+  const [logo, setLogo] = useState<LogoChoice>({ none: true });
   const [pending, start] = useTransition();
   // The dialog's two steps: what goes in and the Pack's name, then "Describe your Pack".
   const [describing, setDescribing] = useState(false);
@@ -73,7 +58,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
     first?.focus();
     return !above && !setUp.length;
   };
-  const file = () => [{ ...m, ...(upload ? { logo: { data: upload } } : logoTheme !== null ? { logo: { themeId: logoTheme } } : {}) }, picked, withTags, { guide: description.guide, comesFrom: description.comesFrom, setUp: description.setUp }] as const;
+  const file = () => [{ ...m, ...("data" in logo || "themeId" in logo ? { logo } : {}) }, picked, withTags, { guide: description.guide, comesFrom: description.comesFrom, setUp: description.setUp }] as const;
   const tryIt = () => start(async () => {
     try {
       if (await described()) setTried(unwrap(await tryAsPack(...file())));
@@ -131,28 +116,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
                 </ul>
               </fieldset>
             ))}
-            <fieldset>
-              <legend className="mb-1 text-xs font-medium">Logo (optional)</legend>
-              <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Packs page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {themeLogos.length > 0 && (
-                  <select aria-label="Take the logo of a Theme" value={logoTheme ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)} className="h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
-                    <option value="">{upload ? "Uploaded picture" : "No logo"}</option>
-                    {themeLogos.map((t) => <option key={t.id} value={t.id}>Logo of Theme {t.name}</option>)}
-                  </select>
-                )}
-                <label className="text-xs font-medium">Upload a picture<input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => pickFile(e.target.files?.[0])} className="ml-2 text-xs" /></label>
-                {logoShown && <Button variant="outline" size="sm" onClick={() => { setUpload(null); setLogoTheme(null); }}>Remove logo</Button>}
-              </div>
-              {logoShown && (
-                <div className="mt-2 flex items-center gap-3 rounded-[var(--radius-input)] border border-border p-2">
-                  {/* A fixed, bordered box, never Ziffr's own chrome. The picture is an <img>, so no script in it runs. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logoShown} alt={`Logo of ${m.author.trim() || "the author"}`} className="h-12 w-24 object-contain" />
-                  <span className="text-xs text-muted-foreground">By {m.author.trim() || "the author"}. Themes using this logo carry it; other logos stay out of the file.</span>
-                </div>
-              )}
-            </fieldset>
+            <PackLogoField themes={options.themes.filter((t) => t.hasLogo)} value={logo} onChange={setLogo} author={m.author} />
             {options.metrics.length > 0 && (
               <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
             )}

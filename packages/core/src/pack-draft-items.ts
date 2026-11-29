@@ -20,6 +20,10 @@ import { dashboardAsTemplate, deckAsTemplate, workflowAsTemplate } from "./templ
 import type { Metric } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
 
+/** The one sentence a new draft starts with, which its creator replaces before publishing. */
+export const PACK_DRAFT_SUMMARY = "A Pack made with Ziffr.";
+/** The author a new draft names when the person has no display name. */
+export const PACK_DRAFT_NO_AUTHOR = "Unnamed";
 /** The kinds of thing step 1 picks. */
 export const PACK_DRAFT_KINDS = ["dashboards", "decks", "workflows", "themes", "metrics"] as const;
 /** One of the kinds of thing step 1 picks. */
@@ -49,7 +53,8 @@ const KIND = {
 } as const;
 
 type Entry = { key: string } & Record<string, unknown>;
-type Doc = Omit<Pack, "contents"> & { contents: Record<string, Entry[] | undefined> };
+/** A draft's document as the Pack it is, read loosely so that what a form does not know stays. */
+export type Doc = Omit<Pack, "contents"> & { contents: Record<string, Entry[] | undefined> };
 
 const byName = (a: PackDraftOption, b: PackDraftOption) => a.name.localeCompare(b.name) || a.id - b.id;
 
@@ -95,12 +100,12 @@ function checkedPick(pick: unknown): Record<PackDraftKind, number[]> {
   return out;
 }
 
-/** A draft's document read as the Pack it is. */
-function parsed(draft: PackDraft): Doc {
+/** A draft's document read as the Pack it is; `so` says what cannot be done when it does not pass the checks. */
+export function parsed(draft: PackDraft, so = "nothing can be taken into it"): Doc {
   const checked = checkPack(draft.document);
   if (!checked.ok) {
     const [p] = checked.problems;
-    throw new Refused(`This draft does not pass the checks of a Pack, so nothing can be taken into it. ${p.path ? `${p.path}: ` : ""}${p.message}`);
+    throw new Refused(`This draft does not pass the checks of a Pack, so ${so}. ${p.path ? `${p.path}: ` : ""}${p.message}`);
   }
   // The text itself, not what the check answers: what a form does not know stays exactly as it was.
   return JSON.parse(draft.document.replace(/^﻿/, "")) as Doc;
@@ -236,7 +241,8 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
 }
 
 const nothing = (leftOut: ExportResult["leftOut"]) => new Refused(`Nothing could go into the Pack, so nothing was saved. ${leftOut.slice(0, 5).map((l) => `${l.name}: ${l.why}`).join(" ")}`.trim());
-const written = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
+/** A Pack's document as a draft keeps it. */
+export const written = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
 
 /** An id's second part made from a Pack's name. */
 const slugOf = (name: string) => {
@@ -252,7 +258,7 @@ export async function createPackDraftFromWorkspace(actor: Actor, input: { name: 
   if (!name || name.length > PACK_LIMITS.name) throw new Refused(`Give your Pack a name of at most ${PACK_LIMITS.name} characters.`);
   const pick = checkedPick(input.pick);
   const author = (await peopleFor(actor)).find((p) => p.id === actor.personId)?.name?.trim().slice(0, PACK_LIMITS.author);
-  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: "A Pack made with Ziffr.", author: author || "Unnamed", license: "CC-BY-4.0" };
+  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: author || PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
   const t = await take(actor, head, null, new Map(), pick, new Map());
   if (!Object.keys(t.contents).length) throw nothing(t.leftOut);
   // A person's name that a Pack may not hold (an address, markup) must not stop them: they cannot change it here.

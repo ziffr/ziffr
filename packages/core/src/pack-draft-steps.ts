@@ -1,0 +1,272 @@
+// The steps after the pick on a Pack Draft (spec 0073, ticket 4; GLOSSARY: Pack Draft, Pack, Pack Guide, Position,
+// Repeat): "Tell people" (name, one sentence, author, logo, license, where each number comes from, the Pack Guide),
+// "Set-up questions", and what the "Preview" shows. Every function takes the Actor first.
+// Security: only the draft's creator gets here (pack-drafts.ts refuses everyone else, the demo and the switch). What
+// comes from a browser is untrusted: each field is read by its own name, nothing else of the document can be set, and a
+// result that fails the checks of a Pack saves nothing. A draft saved elsewhere meanwhile is not written over.
+// Visibility: a logo is taken only from a Theme of the actor's Workspace or from the picture sent; guides and questions
+// are offered only from installed Packs of that Workspace. A Pack holds no value and no person, and the author's name
+// is what its creator sees and may change.
+import { Refused, type Actor } from "./actor";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, type Pack } from "./pack";
+import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY, parsed, written, type Doc } from "./pack-draft-items";
+import { readPackDraft, replacePackDraft, type PackDraft } from "./pack-drafts";
+import { exportOptions, themeLogoForExport, type ExportChoice } from "./pack-export";
+import { knownOfPicked, type PackGuideDraft } from "./pack-export-guide";
+import { comesFromOf, comesFromProblems, type ComesFromChoice, type ComesFromProblem } from "./pack-export-numbers";
+import { withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
+import { tryOfChecked, type PackExportTry } from "./pack-export-try";
+import { contentsText, guideFromText, guideToText, type GuideProblem, type PackGuideText } from "./pack-guide-text";
+import { previewOfChecked, type PackPreview } from "./packs";
+import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
+import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+
+/** The two licenses step 2 offers, the first by default; a file that names another keeps it until one is chosen. */
+export const PACK_DRAFT_LICENSES = ["CC-BY-4.0", "MIT"] as const;
+
+type Numbers = PackGuideDraft["numbers"];
+type Entry = NonNullable<Pack["contents"]["metrics"]>[number];
+
+const metricsOf = (doc: Doc) => (doc.contents.metrics ?? []) as unknown as Entry[];
+/** The numbers someone or something sends: neither worked out from others nor added up. */
+const isSent = (m: Entry) => m.metric.formula === undefined && !m.total;
+const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** What installed Packs know of the draft's items, by where each was copied from. */
+function knownOfDraft(actor: Actor, draft: PackDraft, doc: Doc) {
+  const sent = new Set(metricsOf(doc).filter(isSent).map((m) => m.key));
+  const taken = Object.entries(draft.takenFrom).map(([key, ref]) => [key, String(ref)] as const);
+  const from = (kind: string) => taken.flatMap(([, ref]) => (ref.startsWith(`${kind}:`) ? [Number(ref.slice(kind.length + 1))] : []));
+  const choice: ExportChoice = { metrics: from("metric"), themes: from("theme") };
+  const numbers = new Map(taken.flatMap(([key, ref]): [string, string][] => (sent.has(key) ? [[ref, key]] : [])));
+  return knownOfPicked(actor, doc.id, choice, numbers, doc);
+}
+
+const numbersOf = (doc: Doc, said: Awaited<ReturnType<typeof knownOfDraft>>["said"]): Numbers =>
+  metricsOf(doc).filter(isSent).map((m) => ({ ref: m.key, name: m.metric.name, period: m.metric.period, said: said.get(m.key) ?? null }));
+
+/** Refuses a save made on a draft that was saved elsewhere since it was read. */
+function assertSeen(draft: PackDraft, seen: unknown): void {
+  if (seen !== draft.updatedAt) throw new Refused("This draft was saved elsewhere in the meantime. Nothing was saved: look again.");
+}
+
+/** What "Tell people" starts with: the draft's own words, and what installed Packs know of its numbers and guide. A
+ * number is named by its key in the Pack. */
+export type PackDraftAbout = {
+  id: string; updatedAt: string; name: string; summary: string; author: string; license: string;
+  /** The Pack's logo as it may be shown, and the Themes of the Workspace one may be taken from. */
+  logo: string | null;
+  themes: { id: number; name: string }[];
+  numbers: Numbers;
+  comesFrom: ComesFromChoice;
+  /** The names of what the file holds, as the guide's "Each part" starts with. */
+  contents: string;
+  /** The guide the file has, as its fields hold it; null when it has none. */
+  guide: PackGuideText | null;
+  installed: PackGuideDraft["installed"];
+};
+
+/** What "Tell people" starts with (the draft's creator); nothing is written. */
+export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraftAbout> {
+  const draft = await readPackDraft(actor, id);
+  const doc = parsed(draft, "it cannot be described");
+  const [known, options] = await Promise.all([knownOfDraft(actor, draft, doc), exportOptions(actor)]);
+  const comesFrom: ComesFromChoice = Object.fromEntries(metricsOf(doc).filter(isSent).flatMap((m) => {
+    const from = m.comesFrom ?? known.said.get(m.key);
+    return from ? [[m.key, from]] : [];
+  }));
+  return {
+    id: draft.id, updatedAt: draft.updatedAt, name: doc.name, summary: doc.summary, author: doc.author.name, license: doc.license,
+    logo: cleanLogo(doc.logo, PACK_LOGO_MAX_BYTES),
+    themes: options.themes.filter((t) => t.hasLogo).map(({ id: theme, name }) => ({ id: theme, name })),
+    numbers: numbersOf(doc, known.said), comesFrom,
+    contents: contentsText(doc.contents),
+    guide: doc.guide ? guideToText(doc.guide) : null,
+    installed: known.installed,
+  };
+}
+
+/** The logo chosen: the one the file has, none, that of a Theme, or a picture sent as a data address. */
+export type PackDraftLogo = { keep: true } | { none: true } | { themeId: number } | { data: string };
+/** What "Tell people" saves. `seen` is the draft's `updatedAt` the form was filled from; `guide` null leaves the Pack
+ * without one. */
+export type PackDraftAboutInput = { seen: string; name: string; summary: string; author: string; license: string; logo: PackDraftLogo; comesFrom: ComesFromChoice; guide: PackGuideText | null };
+/** A thing a field may not hold; `field` is empty where no field of the step is meant. */
+export type PackDraftFieldProblem = { field: string; message: string };
+/** What saving "Tell people" did: saved, or nothing saved and why, field by field. */
+export type PackDraftAboutSaved = { saved: true } | { saved: false; problems: PackDraftFieldProblem[]; guide: GuideProblem[]; numbers: ComesFromProblem[] };
+
+const ABOUT_FIELDS: Record<string, string> = { name: "name", summary: "summary", "author.name": "author", author: "author", license: "license", logo: "logo" };
+const sameGuide = (a: PackGuideText, b: Record<string, unknown>) => PACK_GUIDE_SECTIONS.every(({ key }) => (a[key] ?? "") === (typeof b[key] === "string" ? (b[key] as string) : ""));
+
+/** Saves "Tell people" into the draft (its creator): only these fields change. Nothing is saved when the result would
+ * not pass the checks of a Pack. */
+export async function savePackDraftAbout(actor: Actor, id: string, input: unknown): Promise<PackDraftAboutSaved> {
+  const draft = await readPackDraft(actor, id);
+  const x = record(input);
+  assertSeen(draft, x.seen);
+  const doc = parsed(draft, "it cannot be described");
+  const problems: PackDraftFieldProblem[] = [];
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+  doc.name = text(x.name);
+  doc.summary = text(x.summary);
+  doc.author = { ...doc.author, name: text(x.author) };
+  if ((PACK_DRAFT_LICENSES as readonly unknown[]).includes(x.license)) doc.license = x.license as Pack["license"];
+  else if (x.license !== doc.license) problems.push({ field: "license", message: "Choose one of the licenses." });
+
+  const logo = record(x.logo);
+  if (logo.none === true) delete doc.logo;
+  else if (logo.themeId !== undefined) {
+    const picture = await themeLogoForExport(actor, logo.themeId as number);
+    if (picture) doc.logo = picture;
+    else problems.push({ field: "logo", message: "That Theme has no logo a Pack may carry." });
+  } else if (logo.data !== undefined) {
+    const picture = cleanLogo(logo.data, PACK_LOGO_MAX_BYTES);
+    if (picture) doc.logo = picture;
+    else problems.push({ field: "logo", message: `The logo ${logoProblem(logo.data, PACK_LOGO_MAX_BYTES) ?? "holds something a logo may not, such as a script or an address."}` });
+  } else if (logo.keep !== true) problems.push({ field: "logo", message: "Choose a logo, or none." });
+
+  const numbers = comesFromProblems(x.comesFrom);
+  for (const m of metricsOf(doc).filter(isSent)) {
+    if (!numbers.some((p) => p.ref === m.key)) m.comesFrom = comesFromOf(x.comesFrom, m.key, m.metric.name);
+  }
+
+  let guideProblems: GuideProblem[] = [];
+  if (x.guide === null) delete doc.guide;
+  else if (!doc.guide || !sameGuide(guideToText(doc.guide), record(x.guide))) {
+    // A guide whose words are as they were stays as the file writes it.
+    const made = guideFromText(x.guide);
+    guideProblems = made.problems;
+    if (made.guide) doc.guide = made.guide;
+    else if (!made.problems.length) delete doc.guide;
+  }
+
+  // What these fields add is part of the second format; a file of a later one stays what it is.
+  if (doc.format === PACK_FORMAT && (doc.guide || metricsOf(doc).some((m) => m.comesFrom))) doc.format = PACK_FORMAT_2;
+
+  const next = written(doc);
+  const checked = checkPack(next);
+  if (!checked.ok) {
+    for (const p of checked.problems) {
+      const entry = /^contents\.metrics\[(\d+)\]\.comesFrom/.exec(p.path);
+      const section = /^guide\.(\w+)/.exec(p.path)?.[1];
+      if (entry) numbers.push({ ref: metricsOf(doc)[Number(entry[1])].key, message: p.message });
+      else if (section || p.path === "guide") guideProblems.push({ section: PACK_GUIDE_SECTIONS.find((s) => s.key === section)?.key ?? null, line: null, message: p.message });
+      else if (/^contents\.themes\[\d+\]\.theme\b.*logo/.test(p.path)) problems.push({ field: "logo", message: `A Theme in this Pack uses the Pack’s logo: ${p.message}` });
+      else {
+        const field = ABOUT_FIELDS[p.path] ?? "";
+        problems.push({ field, message: field || !p.path ? p.message : `${p.path}: ${p.message}` });
+      }
+    }
+  }
+  if (problems.length || numbers.length || guideProblems.length) return { saved: false, problems, guide: guideProblems, numbers };
+  await replacePackDraft(actor, draft.id, next, { ifUpdatedAt: draft.updatedAt });
+  return { saved: true };
+}
+
+/** What "Set-up questions" starts with: what the file asks already, the things a question may be about, and the
+ * questions of installed Packs offered again. A number, a Position and a Repeat are named by their key in the Pack. */
+export type PackDraftSetUp = {
+  id: string; updatedAt: string;
+  /** Whether the draft came from a file on GitHub, so that it can be checked there again. */
+  fromGithub: boolean;
+  setUp: PackSetUpChoice;
+  numbers: Numbers;
+  positions: { key: string; name: string }[];
+  repeats: { key: string; name: string }[];
+  setUps: NonNullable<PackGuideDraft["setUps"]>;
+  /** What a try of the installer's screens walks through, of the draft as it is saved. */
+  tried: PackExportTry;
+};
+
+/** The set-up questions a file already has, as the form holds them. */
+function askedOf(doc: Doc): PackSetUpChoice {
+  const some = <T>(list: [string, T][]) => (list.length ? Object.fromEntries(list) : undefined);
+  const positions = some((doc.positions ?? []).flatMap((p): [string, { question?: string; hint?: string }][] =>
+    p.question || p.hint ? [[p.key, { ...(p.question ? { question: p.question } : {}), ...(p.hint ? { hint: p.hint } : {}) }]] : []));
+  const repeats = some((doc.repeats ?? []).flatMap((r): [string, { question: string }][] => (r.question ? [[r.key, { question: r.question }]] : [])));
+  const asks = some(metricsOf(doc).filter(isSent).flatMap((m) => (m.ask ? [[m.key, m.ask] as [string, NonNullable<Entry["ask"]>]] : [])));
+  return { ...(doc.setUp ?? {}), ...(positions ? { positions } : {}), ...(repeats ? { repeats } : {}), ...(asks ? { asks } : {}) };
+}
+
+/** A copy of a part of the file without some of its keys. */
+const without = (part: object, ...keys: string[]) => Object.fromEntries(Object.entries(part).filter(([key]) => !keys.includes(key)));
+
+/** The draft without anything the form asks about, so that a field left empty is gone from the file. */
+function unasked(doc: Doc): Pack {
+  const { positions, repeats, contents } = doc;
+  const metrics = contents.metrics && metricsOf(doc).map((m) => (isSent(m) ? without(m, "ask") : m));
+  return {
+    ...without(doc, "setUp"),
+    ...(positions ? { positions: positions.map((p) => without(p, "question", "hint")) } : {}),
+    ...(repeats ? { repeats: repeats.map((r) => without(r, "question")) } : {}),
+    contents: { ...contents, ...(metrics ? { metrics } : {}) },
+  } as unknown as Pack;
+}
+
+/** What "Set-up questions" starts with (the draft's creator); nothing is written. */
+export async function packDraftSetUp(actor: Actor, id: string): Promise<PackDraftSetUp> {
+  const draft = await readPackDraft(actor, id);
+  const doc = parsed(draft, "its set-up questions cannot be written");
+  const known = await knownOfDraft(actor, draft, doc);
+  const checked = checkPack(draft.document);
+  if (!checked.ok) throw new Refused("This draft does not pass the checks of a Pack.");
+  const named = (list: { key: string; name: string }[] | undefined) => (list ?? []).map(({ key, name }) => ({ key, name }));
+  return {
+    id: draft.id, updatedAt: draft.updatedAt, fromGithub: draft.githubAddress !== null, setUp: askedOf(doc), numbers: numbersOf(doc, known.said),
+    positions: named(doc.positions), repeats: named(doc.repeats), setUps: known.setUps, tried: tryOfChecked(checked),
+  };
+}
+
+/** What saving "Set-up questions" did: saved, or nothing saved and why, field by field. */
+export type PackDraftSetUpSaved = { saved: true } | { saved: false; problems: PackSetUpProblem[] };
+
+/** Saves the set-up questions into the draft (its creator). Nothing is saved when the result would not pass the checks
+ * of a Pack. */
+export async function savePackDraftSetUp(actor: Actor, id: string, input: unknown): Promise<PackDraftSetUpSaved> {
+  const draft = await readPackDraft(actor, id);
+  const x = record(input);
+  assertSeen(draft, x.seen);
+  const doc = parsed(draft, "its set-up questions cannot be written");
+  const picked = new Map(metricsOf(doc).filter(isSent).map((m) => [m.key, m.key]));
+  const made = withSetUp(unasked(doc), picked, x.setUp);
+  const next = written(made.pack);
+  const checked = checkPack(next);
+  if (!checked.ok) {
+    return { saved: false, problems: checked.problems.map((p) => {
+      const field = made.fields.get(p.path);
+      return field ? { field, message: p.message } : { field: "", message: p.path ? `${p.path}: ${p.message}` : p.message };
+    }) };
+  }
+  await replacePackDraft(actor, draft.id, next, { ifUpdatedAt: draft.updatedAt });
+  return { saved: true };
+}
+
+/** Something to finish before the Pack is published, and the step that finishes it. */
+export type PackDraftToDo = { step: 1 | 2 | 3; message: string };
+/** What "Preview" shows: what is left to finish, and, of a file that passes the checks, what the installer sees. */
+export type PackDraftPreviewed = { id: string; name: string; problems: PackDraftToDo[]; preview: PackPreview | null; tried: PackExportTry | null };
+
+const stepOf = (path: string): PackDraftToDo["step"] =>
+  /^(setUp|positions|repeats)\b|^contents\.metrics\[\d+\]\.ask\b/.test(path) ? 3
+    : /^contents\b/.test(path) && !/\.comesFrom\b/.test(path) ? 1 : 2;
+
+/** The name a document gives itself, even when it does not pass the checks. */
+const nameIn = (document: string) => { try { return String(record(JSON.parse(document)).name ?? ""); } catch { return ""; } };
+
+/** The draft as whoever installs it would see it, and what is left to finish (the draft's creator); nothing is
+ * written. */
+export async function previewPackDraft(actor: Actor, id: string): Promise<PackDraftPreviewed> {
+  const draft = await readPackDraft(actor, id);
+  const checked = checkPack(draft.document);
+  if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => ({ step: stepOf(p.path), message: p.path ? `${p.path}: ${p.message}` : p.message })), preview: null, tried: null };
+  const { pack } = checked;
+  const problems: PackDraftToDo[] = [
+    ...(pack.summary === PACK_DRAFT_SUMMARY ? [{ step: 2 as const, message: "Say in one sentence what the Pack is for. It still has the sentence every new draft starts with." }] : []),
+    ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [{ step: 2 as const, message: "Name the author of the Pack." }] : []),
+  ];
+  // Nobody installs it here, so nothing stands in the way of looking.
+  const preview = { ...(await previewOfChecked(actor, checked, { source: "upload", signed: false })), blocked: null };
+  return { id: draft.id, name: pack.name, problems, preview, tried: tryOfChecked(checked) };
+}

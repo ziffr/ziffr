@@ -108,10 +108,11 @@ async function installsOfPicked(actor: Actor, choice: ExportChoice): Promise<Set
 /** A manifest not yet written: only the contents of the gathered Pack are read. */
 const UNNAMED: ExportManifest = { id: "", name: "", version: "", summary: "", author: "", license: "" };
 
-/** What "Describe your Pack" starts with for this pick (anyone who may export); nothing is written. */
-export async function draftPackGuide(actor: Actor, packId: string, choice: ExportChoice): Promise<PackGuideDraft> {
-  // The export's own gathering refuses who may not export, before anything else is read.
-  const { pack, picked: refs } = await gatherPack(actor, UNNAMED, choice);
+/** What the installed Packs know of what was picked: the guides and set-up questions offered again (the install whose
+ * id the Pack has, first, then those the picked items came from), and what they say of where a number comes from.
+ * `numbers` names the numbers asked about, as what was picked to the name the answer is given under. The caller has
+ * already refused who may not export. Only rows of the actor's Workspace. */
+export async function knownOfPicked(actor: Actor, packId: string, choice: ExportChoice, numbers: ReadonlyMap<string, string>, contents: Pick<Pack, "positions" | "repeats">): Promise<{ said: Map<string, PackComesFrom>; installed: PackGuideDraft["installed"]; setUps: NonNullable<PackGuideDraft["setUps"]> }> {
   const picked = await installsOfPicked(actor, choice);
   const { data } = await db().from("pack_installs").select("id, pack_id, version, manifest").eq("workspace_id", actor.workspaceId);
   const offering = (data ?? [])
@@ -122,14 +123,21 @@ export async function draftPackGuide(actor: Actor, packId: string, choice: Expor
     const guide = safeGuide(manifest);
     return guide ? [{ ...from, text: guideToText(guide) }] : [];
   });
-  const sent = (pack.contents.metrics ?? []).filter((m) => m.metric.formula === undefined);
-  const entries = await entriesOfPicked(actor, sent.map((m) => refs.get(m.key)!));
-  const said = saidOf(entries, data ?? []);
-  const numbers = sent.map((m) => ({ ref: refs.get(m.key)!, name: m.metric.name, period: m.metric.period, said: said.get(refs.get(m.key)!) ?? null }));
+  const entries: Entries = new Map([...(await entriesOfPicked(actor, [...numbers.keys()]))].map(([ref, e]) => [numbers.get(ref)!, e]));
   const setUps = offering.flatMap(({ manifest, from }) => {
-    const setUp = setUpOf(from.installId, manifest, entries, pack);
+    const setUp = setUpOf(from.installId, manifest, entries, contents);
     return setUp ? [{ ...from, setUp }] : [];
   });
+  return { said: saidOf(entries, data ?? []), installed, setUps };
+}
+
+/** What "Describe your Pack" starts with for this pick (anyone who may export); nothing is written. */
+export async function draftPackGuide(actor: Actor, packId: string, choice: ExportChoice): Promise<PackGuideDraft> {
+  // The export's own gathering refuses who may not export, before anything else is read.
+  const { pack, picked: refs } = await gatherPack(actor, UNNAMED, choice);
+  const sent = (pack.contents.metrics ?? []).filter((m) => m.metric.formula === undefined);
+  const { said, installed, setUps } = await knownOfPicked(actor, packId, choice, new Map(sent.map((m) => [refs.get(m.key)!, refs.get(m.key)!])), pack);
+  const numbers = sent.map((m) => ({ ref: refs.get(m.key)!, name: m.metric.name, period: m.metric.period, said: said.get(refs.get(m.key)!) ?? null }));
   const named = (list: { key: string; name: string }[] | undefined) => (list ?? []).map(({ key, name }) => ({ key, name }));
   const [positions, repeats] = [named(pack.positions), named(pack.repeats)];
   return { contents: contentsText(pack.contents), numbers, installed, ...(positions.length ? { positions } : {}), ...(repeats.length ? { repeats } : {}), ...(setUps.length ? { setUps } : {}) };

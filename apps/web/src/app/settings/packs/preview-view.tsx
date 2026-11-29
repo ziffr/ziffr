@@ -26,7 +26,7 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { UNSIGNED_WARNING as UNSIGNED } from "@ziffr/core/pack";
 import type { PackPreview, PackPreviewItem } from "@ziffr/core/packs";
 import type { NumberStyle } from "@ziffr/core/number-style";
-import { Publisher } from "./pack-logo";
+import { PackLogo, Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 
 /** What each kind of item in a Pack is called. */
@@ -72,8 +72,9 @@ export function useOpenPackPreview(): (view: InstallProps & { title?: string; de
 }
 
 /** A Pack before it is installed, as the side panel shows it. A file from the Marketplace whose signature held needs no
- * warning about where it came from. */
-export function PackPreviewView({ preview, viewer, numberStyle, install, use }: ViewProps & ({ install: InstallProps["install"]; use?: never } | { use: PackUse; install?: never })) {
+ * warning about where it came from. `draft` is a publisher looking at their own Pack Draft: no one vouches for it yet,
+ * and what it brings and its words for assistants are shown open. */
+export function PackPreviewView({ preview, viewer, numberStyle, install, use, draft = false }: ViewProps & { draft?: boolean } & ({ install: InstallProps["install"]; use?: never } | { use: PackUse; install?: never })) {
   const panel = useSlideOver();
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
@@ -105,7 +106,9 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
             <p className="mb-2 text-muted-foreground">{manifest.summary}</p>
           </>
         )}
-        <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
+        {draft
+          ? <div className="flex flex-wrap items-center gap-3"><PackLogo src={preview.logo} author={manifest.author.name} /><p>by {manifest.author.name}</p></div>
+          : <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />}
       </div>
       {theirs ? use!.drawing : dashboard && (
         <figure className="space-y-1.5">
@@ -115,11 +118,11 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
       )}
       {use?.actions}
       <div className="space-y-3 break-words">
-        {preview.unsigned
+        {draft ? null : preview.unsigned
           ? <p className="flex items-start gap-2 rounded-[var(--radius-input)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>
           // A guided set-up has said above who publishes it; a warning is the one thing it repeats.
           : !use && <p className="rounded-[var(--radius-input)] bg-muted p-2.5">{preview.source === "included" ? "One of Ziffr’s own Packs: it comes with this version of Ziffr. Ziffr checked the whole file as well." : "From the Marketplace: its signature holds. Ziffr checked the whole file as well."}</p>}
-        {!use && preview.assistantTexts.length > 0 && (
+        {(!use || draft) && preview.assistantTexts.length > 0 && (
           <div className="rounded-[var(--radius-input)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>
             <p className="text-xs text-muted-foreground">These texts read like instructions to an assistant. Assistants connected to this Workspace read Metric descriptions; they can do only what their key allows, but read these before you add it.</p>
@@ -152,7 +155,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
           <PackGuideView guide={manifest.guide} author={manifest.author.name} />
         </details>
       )}
-      <Brings closed={Boolean(use)} count={preview.items.length}>
+      <Brings closed={Boolean(use) && !draft} count={preview.items.length}>
         <PackNumbersView overview={preview.overview} />
         {preview.people && <PackPeopleList people={preview.people} />}
         <PackItems items={preview.items} drawn={theirs ? use!.drawn : dashboard?.key} pack={own} viewer={viewer} numberStyle={numberStyle} width={w ? Math.min(ITEM_WIDTH, w - ITEM_FRAME) : ITEM_WIDTH} />
