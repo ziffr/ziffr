@@ -38,7 +38,7 @@ Everything below the decisions is proposed.
 
 - **Search** matches name, summary, author and tags.
 - **Filters:** one value each for **Business Function**, **Industry**, **Company size** and **Kind of customer**. All chosen filters must fit.
-- **A Pack that names nothing** for a chosen filter stays in the results, after those that name it, under **Not limited to your choice** (question 2). A Pack that names other values is left out. Without this, **11 to 50 people** would find one Pack of thirteen.
+- **A Pack that names nothing** for a chosen filter stays in the results, after those that name it, under **Not limited to your choice**. A Pack that names other values is left out. Without this, **11 to 50 people** would find one Pack of thirteen.
 - **Filters start empty.** Ziffr never fills them from the Workspace Profile, so nothing of it is sent. With no search and no filter, the Installation may still order the answer by fit, locally (spec 0052).
 - **Tags:** pressing a tag on a card shows the Packs with that tag. One at a time.
 - **More than 50 matches:** the page says it shows the first 50 and asks to narrow the search.
@@ -82,14 +82,24 @@ All additions are optional, so no request or answer that works today stops worki
 Rules:
 
 1. **Offered** to Owners and Admins, for a Pack from the Marketplace or a built-in one, signed in as a person (not through a Token). Not in the demo. Not for an installed Pack's **Set up**: nothing is carried from one Workspace to another. A chosen file comes later.
-2. **Same permission as New workspace.** Trial, Trial Limits and one-Workspace rules are unchanged. Where Ziffr would refuse, the choice is shown unavailable with the reason in today's words. The server checks again at **Set it up**.
+2. **Same permission as New workspace**, with the changed trial rule below. Where Ziffr would refuse, the choice is shown unavailable with the reason. The server checks again at **Set it up**.
 3. **Nothing is made until Set it up.** Leaving earlier leaves nothing behind.
-4. **At Set it up,** in this order: check the person may make a Workspace; fetch the file and check its signature; check it fits the new Workspace's limits (the 36 Metrics of `ziffr-operations` exceed a trial's 25); make the Workspace; switch the person into it; install; set up. A failed check makes nothing.
-5. **Half-finished:** if a later step fails, the Workspace and what was made stay, and **Try again** continues in that Workspace, making only what is missing (spec 0068). It never makes a second one. On hosted Ziffr it is already the person's trial.
+4. **At Set it up,** in this order: check the person may make a Workspace; fetch the file and check its signature; check it fits the new Workspace's limits (each trial Workspace has its own; the 36 Metrics of `ziffr-operations` exceed a trial's 25); make the Workspace; switch the person into it; install; set up. A failed check makes nothing.
+5. **Half-finished:** if a later step fails, the Workspace and what was made stay, and **Try again** continues in that Workspace, making only what is missing (spec 0068). It never makes another one. On hosted Ziffr it already counts among the trial's three.
 6. **Nothing carries over:** no people, Metrics, Themes, Packs or settings. The person is its Owner and only Member, so Packs that need an Owner work. Time zone, currency and week start come from the browser, shown with **Change**, as in First Steps. It gets the starter Theme like any new Workspace. First Steps does not start.
 7. **From a Practice Workspace** the new Workspace is a real one, under the same rules.
 
-Today, for reference: any signed-in person makes a Workspace with **New workspace**. On hosted Ziffr it is a trial, and anyone who already belongs to a Workspace is refused. Self-hosted has no limit unless the operator allows one default-limit Workspace per person. So on hosted Ziffr, rule 2 makes the new choice unavailable to almost everyone who sees it (question 1).
+Today, for reference: any signed-in person makes a Workspace with **New workspace**. On hosted Ziffr it is a trial, and anyone who already belongs to a Workspace is refused. Self-hosted has no limit unless the operator allows one default-limit Workspace per person.
+
+### Changed trial rule: three Workspaces in a trial
+
+Where an Installation offers trials, one trial may hold **three Workspaces**. It changes the one-per-person rule of specs 0021 and 0040, for **New workspace** everywhere, not only for Packs.
+
+- The Owner of a Trial Workspace may make two more. All three **end at the same moment**: a new one takes the end date of the person's running trial (30 days after it started on ziffr.net). Nobody gains free time.
+- Each has its own Trial Limits and reaches only what a trial reaches. Each counts towards the Installation's cap on trials.
+- Counted under the same database lock as today (`create_trial_workspace`): the person's Trial Workspaces that have not ended, as Owner. Deleting one frees its place; the end date never moves.
+- Refused as today: someone who belongs to a Workspace but owns no running trial (an invited person, or a Member of a full Workspace). Owners of full Workspaces on hosted Ziffr are decided with billing.
+- An ended trial does not make room for a new one.
 
 ## Changes to spec 0070 and ADR 0018
 
@@ -121,7 +131,8 @@ None of these tickets is opened.
 | 5 | Packs page: Marketplace only when connected, two views, not-reachable state, `included` updates, first list loaded without a press | 3, 4 | Each table cell above, in a browser at 390 and 320, light and dark |
 | 6 | Search filters and tags on the page | 1, 5 | Filter and tag tests; nothing of the Workspace Profile in any request |
 | 7 | First Steps from the Marketplace when connected | 3, 4 | Connected, unreachable and off, each finishable |
-| 8 | Set up into a new Workspace (security review) | none for built-ins; 4 for Marketplace Packs | Database tests for every rule above, including trials and retry |
+| 8 | Three Workspaces in a trial (security review; add-only migration) | none | Database tests for every rule under "Changed trial rule", also two requests at once |
+| 9 | Set up into a new Workspace (security review) | 8; none else for built-ins; 4 for Marketplace Packs | Database tests for every rule above, including trials and retry |
 
 Ticket 5 must not merge before tickets 3 and 4: a connected server running `main` would otherwise lose Packs or the guided set-up.
 
@@ -146,13 +157,11 @@ On next.ziffr.net the Marketplace cards appeared only after pressing **Search**,
 
 ## Out of scope
 
-Paid Packs; choosing several values in one filter; a list of all tags; copying people or settings into the new Workspace; changing trial rules.
+Paid Packs; choosing several values in one filter; a list of all tags; copying people or settings into the new Workspace; billing, and more Workspaces for paying customers.
 
-## Open for the owner
+## Decided by the owner (2026-11-29)
 
-Each has a suggested answer, used above.
-
-1. **Hosted Ziffr:** people who already belong to a Workspace may not make another. Suggested: keep that for now, show the reason, and decide about a second Workspace separately. The new choice is then mainly useful on self-hosted Ziffr.
-2. **Filters:** should a Pack that names nothing for a filter stay in the results? Suggested: yes, listed after those that name it.
-3. **Who is offered a new Workspace:** Owners and Admins only, who see the Marketplace, or Members too? Suggested: Owners and Admins.
-4. **When it is made:** at **Set it up**, or as soon as it is named? Suggested: at **Set it up**. It costs more work (the set-up questions must run before the Workspace exists) and leaves no empty Workspaces.
+1. **Hosted Ziffr:** three Workspaces in a trial, all ending together (above).
+2. **Filters:** a Pack that names nothing for a filter stays in the results, listed after those that name it.
+3. **Who is offered a new Workspace:** Owners and Admins. On a trial, only its Owner can make one.
+4. **When it is made:** at **Set it up**.
