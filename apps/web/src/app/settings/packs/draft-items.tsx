@@ -1,0 +1,88 @@
+"use client";
+// What a Pack Draft holds (spec 0073, ticket 3; GLOSSARY: Pack Draft), with "Take it again" for an item that was taken
+// from the Workspace: it shows what would change and saves only that, once confirmed. The browser gets keys, names and
+// what would change in the viewer's own draft.
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { previewRetake, takeItAgain } from "@/app/pack-draft-actions";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { shown, unwrap } from "@/lib/action-error";
+import type { PackDraftRetake } from "@ziffr/core/pack-draft-items";
+
+/** An item as the page lists it. */
+export type ListedItem = { key: string; kind: string; name: string; canRetake: boolean };
+
+const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
+
+/** The items of one draft, by kind. */
+export function DraftItems({ draftId, items }: { draftId: string; items: ListedItem[] }) {
+  const [asked, setAsked] = useState<{ key: string; preview: PackDraftRetake } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const look = (key: string) => start(async () => {
+    setProblem(null);
+    try {
+      setAsked({ key, preview: unwrap(await previewRetake(draftId, key)) });
+    } catch (e) {
+      setProblem(shown(e) ?? "It could not be taken again.");
+    }
+  });
+  const take = () => start(async () => {
+    if (!asked) return;
+    try {
+      const done = unwrap(await takeItAgain(draftId, asked.key, asked.preview.stamp));
+      toast.success(`${done.name} was taken again`);
+      setAsked(null);
+    } catch (e) {
+      setAsked(null);
+      setProblem(shown(e) ?? "It could not be taken again.");
+    }
+  });
+  const p = asked?.preview;
+  const nothing = p && !p.changes.length && !p.cameAlong.length;
+  return (
+    <div className="space-y-4">
+      {problem && <p role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">{problem}</p>}
+      {KINDS.filter(([kind]) => items.some((i) => i.kind === kind)).map(([kind, label]) => (
+        <section key={kind} aria-labelledby={`in-${kind}`}>
+          <h3 id={`in-${kind}`} className="text-sm font-medium">{label}</h3>
+          <ul className="divide-y divide-border">
+            {items.filter((i) => i.kind === kind).map((i) => (
+              <li key={i.key} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1 text-sm">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}</span>
+                {i.canRetake && <Button variant="outline" className="h-11" disabled={pending} aria-label={`Take ${i.name} again`} onClick={() => look(i.key)}>Take it again</Button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <Dialog open={asked !== null} onOpenChange={(open) => { if (!open) setAsked(null); }}>
+        {p && (
+          <DialogContent className="max-h-[85dvh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Take {p.name} again?</DialogTitle>
+              <DialogDescription>{nothing ? "Nothing changed since it was taken." : "This item in the draft is replaced. Everything else in the Pack stays as it is."}</DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2 text-sm [overflow-wrap:anywhere]">
+              {p.changes.map((c, n) => (
+                <li key={n}>
+                  <span className="font-medium">{c.what}</span>
+                  <span className="block text-muted-foreground">Was: {c.before ?? "not there"}</span>
+                  <span className="block">Now: {c.after ?? "not there"}</span>
+                </li>
+              ))}
+              {p.moreChanges > 0 && <li>And {p.moreChanges} more changes.</li>}
+              {!!p.cameAlong.length && <li>Metrics that come along: {p.cameAlong.join(", ")}</li>}
+              {p.leftOut.map((l, n) => <li key={`out-${n}`}>Left out, {l.name}: {l.why}</li>)}
+            </ul>
+            <DialogFooter>
+              <Button variant="outline" className="h-11" onClick={() => setAsked(null)}>{nothing ? "Close" : "Cancel"}</Button>
+              {!nothing && <Button className="h-11" disabled={pending} onClick={take}>Take it again</Button>}
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+    </div>
+  );
+}

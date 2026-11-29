@@ -80,6 +80,12 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `uploadPackDraft` (pack-draft-upload.ts): a creator uploads a Pack file at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraftFromUpload` (pack-draft-upload.ts): a creator replaces their draft at the Packs page after seeing what changes (spec 0073)
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
+- `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
+- `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft
+- `addToPackDraft` (pack-draft-items.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftItems` (pack-draft-items.ts): what is in a Pack Draft is shown to its creator in person (spec 0073), never to an Access Key
+- `previewPackDraftRetake` (pack-draft-items.ts): the changes are shown to the draft's creator before one item is taken again (spec 0073); no Access Key reaches a draft
+- `retakePackDraftItem` (pack-draft-items.ts): a person confirms taking one item of their Pack Draft again (spec 0073); no Access Key reaches a draft
 - `readIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `installIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `readIncludedUpdate` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
@@ -167,6 +173,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveWorkflowTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveDashboardTemplate` (templates.ts): saving and managing templates and slide layouts
+- `deckAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
+- `workflowAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
+- `dashboardAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `renameTemplate` (templates.ts): saving and managing templates and slide layouts
 - `deleteTemplate` (templates.ts): saving and managing templates and slide layouts
 - `nameVersion` (version-history.ts): a page's version history

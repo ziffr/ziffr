@@ -286,6 +286,16 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 
 **My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and **Draft**. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
+### Create a Pack
+
+**Create a Pack** on My Packs opens **What's in it**, with a tab each for **Dashboards**, **Decks**, **Workflows**, **Themes** and **Metrics**. Tick what the Pack takes, give it a name and choose **Save draft**. One thing is enough. You are asked for no id and no version: a new draft is version 1.0.0 with an id that begins with `unpublished/`, a short summary, you as author and the license CC-BY-4.0. You do not need to save anything as a Dashboard, Deck or Workflow Template first, and none is made.
+
+The Metrics that a picked dashboard or deck shows come along, with the Metrics their formulas read, and the window names them. Offered are dashboards you may change and see every Metric on (stories are not offered), your own decks, the Metrics you see, and the Workspace's Workflows and Themes. A Pack holds no values and no people. What stays out is listed with the reason, for example a Total, a formula that reads one, or the people who approve in a Workflow.
+
+**Open** on a draft lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
+
+A computer is the better place for this step.
+
 ### A draft's file
 
 A draft is a Pack's JSON file, which you can change with any editor or AI assistant. A draft holds at most 1 MiB, and you have at most 20 drafts. [Add a role to a Pack file](../guides/add-a-role.md) shows how to add someone who approves a number, and a list such as your shops.
@@ -293,6 +303,8 @@ A draft is a Pack's JSON file, which you can change with any editor or AI assist
 - **Download JSON** saves the draft's file exactly as it is stored.
 - **Upload a JSON file** makes a new draft of a Pack file.
 - **Upload changed JSON**, on a draft, brings a changed file back. Ziffr checks it first and then lists what it **Removes**, **Changes** and **Adds** against your draft: Metrics, templates, View Designs, Analysis Recipes, Themes, Positions, Repeats and what the Pack says about itself, such as its guide. A changed item that loses something beside its description, such as its Repeat, says so. Nothing happens until you choose **Replace my draft**; **Keep my draft** leaves it as it is. Read the list of what goes: an older file you downloaded earlier takes newer work out.
+
+In a draft made with **Create a Pack**, an item you changed or removed in the file no longer counts as the thing in your Workspace it was copied from. It has no **Take it again**, and adding that thing again puts a copy beside what you wrote.
 
 A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft: **Add as a new draft** keeps both.
 
