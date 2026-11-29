@@ -12,9 +12,19 @@ vi.mock("./pack", () => ({ checkPack: (file: string) => ({ ok: file !== "bad", p
 vi.mock("./pack-start", () => ({ startFromPack: (p: unknown) => p, drawingOf: () => drawing.of() }));
 
 import { cardPicture, forgetMarketplaceDrawings, MARKETPLACE_DRAWINGS as LIMITS, marketplaceDrawings } from "./marketplace-drawings";
+import { MARKETPLACE_LISTED, rememberListed } from "./marketplace-listed";
 
-const owner = { role: "owner" } as never;
+const MARKET = "https://market.example.com/";
+const ownerOf = (workspaceId: string) => ({ role: "owner", workspaceId }) as never;
+const owner = ownerOf("w");
 const asked = (n: number, version = "1.0.0") => ({ packId: `someone/pack-${n}`, version });
+/** What a search listed: packs 0 to n-1, and any others named. */
+const list = (numbers: number[]) => rememberListed(MARKET, numbers.map((n) => ({ id: asked(n).packId, version: "1.0.0" })));
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i);
+/** Draws packs `from` to `from + count - 1`, a call at a time, as one Workspace. */
+async function draw(who: never, from: number, count: number) {
+  for (let n = 0; n < count; n += LIMITS.perCall) await marketplaceDrawings(who, upTo(Math.min(LIMITS.perCall, count - n)).map((i) => asked(from + n + i)));
+}
 const widget = (view: string, slot: number, y = 0, x = 0) => ({ view, metricSlots: slot < 0 ? [] : [slot], settings: {}, title: null, x, y, w: 4, h: 4 });
 const drawn = (widgets: unknown[]) => ({ sample: { pack: "someone/pack", metrics: [{ key: "a" }] }, dashboard: { name: "B", slots: [{ label: "A", multiple: false }], body: { widgets } }, deck: null }) as never;
 
@@ -24,6 +34,7 @@ beforeEach(() => {
   market.noLongerHeld.mockReset().mockResolvedValue(new Set());
   market.marketplaceConfig.mockReset().mockReturnValue({ on: true, url: new URL("https://market.example.com/"), problem: null });
   drawing.of.mockReset().mockReturnValue(drawn([widget("number", 0)]));
+  list([...upTo(400), 5000, 9999]);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -44,7 +55,7 @@ describe("cardPicture", () => {
 describe("marketplaceDrawings", () => {
   it("answers only who manages Packs, a kept drawing too, and nothing while the connection is off", async () => {
     await marketplaceDrawings(owner, [asked(1)]);
-    await expect(marketplaceDrawings({ role: "member" } as never, [asked(1)])).rejects.toThrow("Not allowed");
+    await expect(marketplaceDrawings({ role: "member", workspaceId: "w" } as never, [asked(1)])).rejects.toThrow("Not allowed");
     market.marketplaceConfig.mockReturnValue({ on: false, url: null, problem: null });
     expect(await marketplaceDrawings(owner, [asked(1)])).toEqual([null]);
   });
@@ -88,17 +99,50 @@ describe("marketplaceDrawings", () => {
     expect(await marketplaceDrawings(owner, [asked(1)])).toEqual([null]);
   });
 
-  it("stops at its share of the hour's downloads", async () => {
+  it("fetches only a version a search listed lately, of this Marketplace", async () => {
     vi.useFakeTimers();
-    for (let n = 0; n < LIMITS.fetchesAnHour; n += LIMITS.perCall) await marketplaceDrawings(owner, Array.from({ length: LIMITS.perCall }, (_, i) => asked(n + i)));
-    expect(market.signedFile).toHaveBeenCalledTimes(LIMITS.fetchesAnHour);
-    expect(await marketplaceDrawings(owner, [asked(9999)])).toEqual([null]);
+    expect(await marketplaceDrawings(owner, [asked(7000), asked(1, "9.9.9")])).toEqual([null, null]);
+    rememberListed("https://other.example.com/", [{ id: asked(7000).packId, version: "1.0.0" }]);
+    expect(await marketplaceDrawings(owner, [asked(7000)])).toEqual([null]);
+    vi.advanceTimersByTime(MARKETPLACE_LISTED.keptMs);
+    expect(await marketplaceDrawings(owner, [asked(1)])).toEqual([null]);
+    expect(market.signedFile).not.toHaveBeenCalled();
+    list([1]);
+    expect((await marketplaceDrawings(owner, [asked(1)]))[0]).not.toBeNull();
+  });
+
+  it("remembers only so many listed versions, dropping the one listed longest ago", async () => {
+    list(upTo(MARKETPLACE_LISTED.kept).map((n) => 10_000 + n));
+    expect(await marketplaceDrawings(owner, [asked(1), asked(10_000)])).toEqual([null, expect.anything()]);
+    expect(market.signedFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a Workspace at its own share of the hour, and no other", async () => {
+    vi.useFakeTimers();
+    await draw(owner, 0, LIMITS.fetchesAWorkspace + 4);
+    expect(market.signedFile).toHaveBeenCalledTimes(LIMITS.fetchesAWorkspace);
+    // What it may not fetch another Workspace still may, and a drawing kept by then serves the first one too.
+    expect((await marketplaceDrawings(ownerOf("x"), [asked(399)]))[0]).not.toBeNull();
+    expect((await marketplaceDrawings(owner, [asked(399)]))[0]).not.toBeNull();
+    expect(await marketplaceDrawings(owner, [asked(398)])).toEqual([null]);
     vi.advanceTimersByTime(60 * 60 * 1000);
-    expect((await marketplaceDrawings(owner, [asked(9999)]))[0]).not.toBeNull();
+    list([398]);
+    expect((await marketplaceDrawings(owner, [asked(398)]))[0]).not.toBeNull();
+  });
+
+  it("stops at its share of the hour's downloads, all Workspaces together", async () => {
+    vi.useFakeTimers();
+    const workspaces = LIMITS.fetchesAnHour / LIMITS.fetchesAWorkspace;
+    for (let w = 0; w < workspaces; w++) await draw(ownerOf(`w${w}`), w * LIMITS.fetchesAWorkspace, LIMITS.fetchesAWorkspace);
+    expect(market.signedFile).toHaveBeenCalledTimes(LIMITS.fetchesAnHour);
+    expect(await marketplaceDrawings(ownerOf("late"), [asked(399)])).toEqual([null]);
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    list([399]);
+    expect((await marketplaceDrawings(ownerOf("late"), [asked(399)]))[0]).not.toBeNull();
   });
 
   it("keeps only so many drawings, dropping the one used longest ago, and a large one without its picture", async () => {
-    for (let n = 0; n <= LIMITS.kept; n += LIMITS.perCall) await marketplaceDrawings(owner, Array.from({ length: LIMITS.perCall }, (_, i) => asked(n + i)));
+    for (let n = 0; n <= LIMITS.kept; n += LIMITS.fetchesAWorkspace) await draw(ownerOf(`w${n}`), n, Math.min(LIMITS.fetchesAWorkspace, LIMITS.kept + 1 - n));
     market.signedFile.mockClear();
     await marketplaceDrawings(owner, [asked(0)]);
     expect(market.signedFile).toHaveBeenCalledTimes(1);

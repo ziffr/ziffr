@@ -1,0 +1,34 @@
+// Which Pack versions the Marketplace's own search answers named lately (spec 0072, GLOSSARY: Marketplace, Pack). Card
+// drawings (marketplace-drawings.ts) fetch only those.
+// Security: a browser names the Packs to draw, so only a name this server got from the Marketplace itself costs a
+// request; a made-up one costs nothing. Written from searches only, kept in this process's memory, bounded in number and
+// time, and the same for every Workspace. After a restart, or in another process than the one that searched, a name is
+// unknown until a search here lists it again: until then its card is plain.
+
+/** How many listed Pack versions are remembered, and for how long after a search last named one. */
+export const MARKETPLACE_LISTED = { kept: 2000, keptMs: 60 * 60 * 1000 } as const;
+
+const listed = new Map<string, number>();
+const nameOf = (marketplace: string, packId: string, version: string) => `${marketplace} ${packId}@${version}`;
+
+/** Remembers the versions a search answer of this Marketplace (its address) listed, dropping the ones named longest ago. */
+export function rememberListed(marketplace: string, packs: { id: string; version: string }[]): void {
+  for (const p of packs) {
+    const name = nameOf(marketplace, p.id, p.version);
+    listed.delete(name);
+    listed.set(name, Date.now() + MARKETPLACE_LISTED.keptMs);
+  }
+  for (const oldest of listed.keys()) {
+    if (listed.size <= MARKETPLACE_LISTED.kept) break;
+    listed.delete(oldest);
+  }
+}
+
+/** Whether a search of this Marketplace listed this version lately. */
+export const wasListed = (marketplace: string, packId: string, version: string): boolean =>
+  (listed.get(nameOf(marketplace, packId, version)) ?? 0) > Date.now();
+
+/** Forgets every listed version; for tests. */
+export function forgetListed(): void {
+  listed.clear();
+}

@@ -25,6 +25,7 @@ import { assertManages, installPack, previewPack, type PackOrigin, type PackRead
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { privateMailHost } from "./mail-hosts";
+import { rememberListed } from "./marketplace-listed";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
 
@@ -199,9 +200,13 @@ export async function searchMarketplace(actor: Actor, query: string, filters?: M
   assertManages(actor);
   // Cut by characters, so that none is cut in half.
   const q = [...String(query ?? "").slice(0, 4 * MARKETPLACE_CONTRACT.query).replace(/\s+/g, " ").trim()].slice(0, MARKETPLACE_CONTRACT.query).join("");
+  const { url } = await connection();
   const answer = await ask(marketplaceSearchPath({ q, ziffr: PACK_ZIFFR_VERSION, ...chosen(filters) })) as { packs?: unknown };
   const packs = Array.isArray(answer?.packs) ? answer.packs.slice(0, MARKETPLACE_CONTRACT.results) : [];
-  return holdFeatured(packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
+  const found = holdFeatured(packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
+  // Only what is listed here may be fetched for a card's picture (marketplace-drawings.ts).
+  rememberListed(url.href, found);
+  return found;
 }
 
 /** The keys this Ziffr trusts, by part: the ones it ships, and the server's own (ZIFFR_MARKETPLACE_PUBLIC_KEY,

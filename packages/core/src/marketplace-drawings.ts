@@ -3,11 +3,13 @@
 // Security: the file passes the same checks as for a Preview (Signed Statement, revoked keys, Withdrawals, the whole
 // Pack check) and anything that fails leaves a plain card. What is kept and sent is the Pack's own public words,
 // templates and entries, the same for every Workspace: nothing of a Workspace is read into it, and only an Owner or
-// Admin is answered, a kept drawing included. A browser names the Packs, so everything is bounded: Packs per call,
-// fetches at once, waiting and in an hour (the Marketplace limits downloads per address), and what stays in memory.
+// Admin is answered, a kept drawing included. A browser names the Packs, so only a version a search here listed lately
+// (marketplace-listed.ts) is fetched, and everything is bounded: Packs per call, fetches at once, waiting, and in an
+// hour for one Workspace and for all (the Marketplace limits downloads per address), and what stays in memory.
 import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
 import type { Actor } from "./actor";
 import { marketplaceConfig, noLongerHeld, signedFile } from "./marketplace";
+import { forgetListed, wasListed } from "./marketplace-listed";
 import { checkPack } from "./pack";
 import { drawingOf, startFromPack, type PackStartDrawing } from "./pack-start";
 import { assertManages } from "./packs";
@@ -15,12 +17,14 @@ import { settingsInEffect } from "./settings-in-effect";
 import type { DashboardTemplateBody, DashboardTemplateWidget, Slot, TemplateId } from "./types";
 
 /** The limits of fetching and keeping card pictures. The Marketplace allows 600 downloads an hour per address, which a
- * whole Installation shares, so drawings take at most half of them and leave the rest for Previews and installs. */
+ * whole Installation shares, so drawings take at most half of them and leave the rest for Previews and installs. One
+ * Workspace takes at most `fetchesAWorkspace` of those: a first visit with a full search of 50 Packs, and a few more. */
 export const MARKETPLACE_DRAWINGS = {
   perCall: 8,
   atOnce: 4,
   waiting: 100,
   fetchesAnHour: 300,
+  fetchesAWorkspace: 60,
   kept: 200,
   bytesEach: 64 * 1024,
   bytes: 4 * 1024 * 1024,
@@ -71,15 +75,19 @@ const underWay = new Map<string, Promise<Kept | null>>();
 const waiting: (() => void)[] = [];
 let running = 0;
 let bytes = 0;
-let hour = { from: 0, fetches: 0 };
+// One hour's fetches, of all and by Workspace. Only an allowed fetch adds a Workspace, so it holds at most
+// `fetchesAnHour` of them, and the whole of it starts afresh with the next hour.
+const freshHour = (from: number) => ({ from, fetches: 0, by: new Map<string, number>() });
+let hour = freshHour(0);
 
-/** Forgets every kept drawing, failure and count; for tests. */
+/** Forgets every kept drawing, listed version, failure and count; for tests. */
 export function forgetMarketplaceDrawings(): void {
   kept.clear();
   failed.clear();
   underWay.clear();
   bytes = 0;
-  hour = { from: 0, fetches: 0 };
+  hour = freshHour(0);
+  forgetListed();
 }
 
 function drop(name: string): void {
@@ -107,10 +115,11 @@ function remember(name: string): void {
   if (failed.size > MARKETPLACE_DRAWINGS.kept) failed.delete(failed.keys().next().value!);
 }
 
-// Runs `work` when one of the few places is free; null when too many wait already.
-async function inTurn<T>(work: () => Promise<T>): Promise<T | null> {
+const queueFull = () => running >= MARKETPLACE_DRAWINGS.atOnce && waiting.length >= MARKETPLACE_DRAWINGS.waiting;
+
+// Runs `work` when one of the few places is free. Asked only while the queue is not full.
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
   if (running < MARKETPLACE_DRAWINGS.atOnce) running++;
-  else if (waiting.length >= MARKETPLACE_DRAWINGS.waiting) return null;
   else await new Promise<void>((go) => waiting.push(go));
   try {
     return await work();
@@ -122,16 +131,18 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T | null> {
   }
 }
 
-function mayFetch(): boolean {
+// Counts one fetch against the Workspace that asks first, or refuses it.
+function mayFetch(workspaceId: string): boolean {
   const now = Date.now();
-  if (now - hour.from >= 60 * 60 * 1000) hour = { from: now, fetches: 0 };
-  if (hour.fetches >= MARKETPLACE_DRAWINGS.fetchesAnHour) return false;
+  if (now - hour.from >= 60 * 60 * 1000) hour = freshHour(now);
+  const own = hour.by.get(workspaceId) ?? 0;
+  if (hour.fetches >= MARKETPLACE_DRAWINGS.fetchesAnHour || own >= MARKETPLACE_DRAWINGS.fetchesAWorkspace) return false;
   hour.fetches++;
+  hour.by.set(workspaceId, own + 1);
   return true;
 }
 
 async function fetched(name: string, packId: string, version: string): Promise<Kept | null> {
-  if (!mayFetch()) return null;
   try {
     const { file, key } = await signedFile(packId, version);
     const checked = checkPack(file);
@@ -148,7 +159,7 @@ async function fetched(name: string, packId: string, version: string): Promise<K
   }
 }
 
-async function one(from: string, asked: unknown): Promise<Kept | null> {
+async function one(from: string, marketplace: string, workspaceId: string, asked: unknown): Promise<Kept | null> {
   const { packId, version } = (asked ?? {}) as { packId?: unknown; version?: unknown };
   // Only an id and a version that are ones get as far as a name in memory or a request.
   if (typeof packId !== "string" || typeof version !== "string" || !marketplaceVersionPath(packId, version)) return null;
@@ -162,6 +173,8 @@ async function one(from: string, asked: unknown): Promise<Kept | null> {
   if ((failed.get(name) ?? 0) > Date.now()) return null;
   let going = underWay.get(name);
   if (!going) {
+    // Decided before anything waits, so a refusal here is never another Workspace's answer.
+    if (!wasListed(marketplace, packId, version) || queueFull() || !mayFetch(workspaceId)) return null;
     going = inTurn(() => fetched(name, packId, version)).finally(() => underWay.delete(name));
     underWay.set(name, going);
   }
@@ -169,8 +182,9 @@ async function one(from: string, asked: unknown): Promise<Kept | null> {
 }
 
 /** The card drawings of Marketplace Packs (Owners and Admins): one answer for each Pack asked about, in that order, for
- * at most `perCall` of them; null where the card stays plain. Each Pack is `{ packId, version }`, untrusted. Keeps only
- * what a Preview's checks keep too (revoked keys); nothing else is written. */
+ * at most `perCall` of them; null where the card stays plain, as for a version no search here listed lately. Each Pack
+ * is `{ packId, version }`, untrusted. Keeps only what a Preview's checks keep too (revoked keys); nothing else is
+ * written. */
 export async function marketplaceDrawings(actor: Actor, packs: unknown): Promise<(PackCardDrawing | null)[]> {
   assertManages(actor);
   const asked: unknown[] = Array.isArray(packs) ? packs.slice(0, MARKETPLACE_DRAWINGS.perCall) : [];
@@ -179,7 +193,7 @@ export async function marketplaceDrawings(actor: Actor, packs: unknown): Promise
   if (!on || !url) return asked.map(() => null);
   // Another Marketplace or another trusted key starts afresh.
   const from = `${url.href} ${settings.ZIFFR_MARKETPLACE_PUBLIC_KEY ?? ""}`;
-  const found = await Promise.all(asked.map((p) => one(from, p)));
+  const found = await Promise.all(asked.map((p) => one(from, url.href, actor.workspaceId, p)));
   // Asked on every answer: a Withdrawal or a revoked key counts for what is kept already. Unknown is a plain card.
   const gone = await noLongerHeld(found.flatMap((f) => (f ? [{ packId: f.packId, key: f.key }] : []))).catch(() => null);
   return found.map((f) => (f && gone && !gone.has(f.packId) ? f.drawing : null));

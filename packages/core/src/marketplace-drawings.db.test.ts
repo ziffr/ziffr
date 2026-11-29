@@ -7,6 +7,7 @@ import { Forbidden } from "./actor";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { marketplaceTransport } from "./marketplace";
 import { forgetMarketplaceDrawings, marketplaceDrawings } from "./marketplace-drawings";
+import { rememberListed } from "./marketplace-listed";
 import { PACK } from "./pack.test";
 import { workspace } from "./test/db-fixtures";
 import { testKeys } from "./test/marketplace-keys";
@@ -30,6 +31,8 @@ beforeEach(async () => {
   Object.assign(process.env, { ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://market.example.com", ZIFFR_MARKETPLACE_PUBLIC_KEY: `signing:${keys.publicKey}` });
   forgetStoredSettings();
   forgetMarketplaceDrawings();
+  // As after a search that listed the Pack.
+  rememberListed("https://market.example.com/", [{ id: PACK.id, version: PACK.version }]);
   await clear();
   fetches = 0;
   answer = () => keys.version(file);
