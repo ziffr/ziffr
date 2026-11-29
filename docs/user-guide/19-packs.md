@@ -359,7 +359,7 @@ If the file cannot be read, Ziffr says no more than that, and says so too when t
 
 In a draft made with **Create a Pack**, an item you changed or removed in the file no longer counts as the thing in your Workspace it was copied from. It has no **Take it again**, and adding that thing again puts a copy beside what you wrote.
 
-A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft: **Add as a new draft** keeps both.
+A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft, even when both have the same name: Ziffr shows the file's id and the draft's, and **Add as a new draft** keeps both. When an address typed for **Import from GitHub** is refused, or its file cannot be read, the reason stays under the field until you change the address.
 
 ## Export as Pack
 

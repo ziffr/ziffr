@@ -113,7 +113,7 @@ describe("downloading and uploading a Pack Draft", () => {
     const { id } = await createPackDraft(mine, sales);
     const another = other((p) => { p.id = "ziffr/another"; });
     const offer = await comparePackDraftUpload(mine, id, another);
-    expect(offer.kind).toBe("other-pack");
+    expect(offer).toMatchObject({ kind: "other-pack", id: "ziffr/another", draftPackId: JSON.parse(sales).id });
     const { updatedAt } = await readPackDraft(mine, id);
     await expect(replacePackDraftFromUpload(mine, id, another, updatedAt)).rejects.toThrow(Refused);
     const count = (await listPackDrafts(mine)).length;

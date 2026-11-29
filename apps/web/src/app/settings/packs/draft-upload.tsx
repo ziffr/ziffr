@@ -57,19 +57,26 @@ export function NewDraft() {
   const [problems, setProblems] = useState<PackDraftProblems["problems"] | null>(null);
   const [asking, setAsking] = useState(false);
   const [address, setAddress] = useState("");
-  const make = (work: () => Promise<PackDraftUploaded>, added: () => void = () => {}) => start(async () => {
+  // Why the address was not taken, said at its field and kept there until the address changes.
+  const [refused, setRefused] = useState<string | null>(null);
+  const make = (work: () => Promise<PackDraftUploaded>, added: () => void = () => {}, failed: (why: string) => void = (why) => void toast.error("No draft was made", { description: why })) => start(async () => {
     setProblems(null);
+    setRefused(null);
     try {
       const done = await work();
       if (done.kind === "problems") return setProblems(done.problems);
       toast.success("Pack Draft added");
       added();
     } catch (e) {
-      toast.error("No draft was made", { description: shown(e) });
+      failed(shown(e));
     }
   });
   const upload = (text: string) => make(async () => unwrap(await uploadPackDraftFile(text)));
-  const fetchFile = () => make(async () => unwrap(await importDraftFromGithub(address)), () => { setAsking(false); setAddress(""); });
+  const fetchFile = () => make(
+    async () => unwrap(await importDraftFromGithub(address)),
+    () => { setAsking(false); setAddress(""); },
+    setRefused,
+  );
   return (
     <div className="mb-3 space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -79,8 +86,13 @@ export function NewDraft() {
       {asking && (
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); fetchFile(); }}>
           <label htmlFor="pack-github-address" className="w-full text-sm font-medium">Address of the file on github.com</label>
-          <Input id="pack-github-address" type="url" required maxLength={1000} autoComplete="off" spellCheck={false} aria-describedby="pack-github-hint" className="min-w-0 flex-1 basis-64" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <Input id="pack-github-address" type="url" required maxLength={1000} autoComplete="off" spellCheck={false} aria-describedby={refused ? "pack-github-refused pack-github-hint" : "pack-github-hint"} aria-invalid={!!refused} className="min-w-0 flex-1 basis-64" value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} />
           <Button type="submit" disabled={pending || !address.trim()}>Import</Button>
+          {refused && (
+            <p id="pack-github-refused" role="alert" className="flex w-full min-w-0 gap-2 rounded-md border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span className="min-w-0">No draft was made. {refused}</span>
+            </p>
+          )}
           <p id="pack-github-hint" className="w-full text-sm text-muted-foreground">Public files only. Open the file on GitHub and copy the address from your browser.</p>
         </form>
       )}
@@ -152,7 +164,9 @@ export function DraftFile({ id, name, fromGithub, disabled, children }: { id: st
       {found?.kind === "problems" && <Problems problems={found.problems} />}
       {offer && found?.kind === "other-pack" && (
         <div role="region" aria-live="polite" aria-label={`New file for ${name}`} className="w-full min-w-0 space-y-2 rounded-md border p-3 [overflow-wrap:anywhere]">
-          <p>This file is another Pack: {found.name}. {name} stays as it is.</p>
+          <p>This file has a different id, so it counts as another Pack and {name} stays as it is.</p>
+          <p>The file, {found.name}: <code className="text-xs">{found.id}</code></p>
+          <p>Your draft, {name}: <code className="text-xs">{found.draftPackId}</code></p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => add(offer.text)}>Add as a new draft</Button>
             <Button variant="outline" disabled={busy} onClick={() => setOffer(null)}>Cancel</Button>
