@@ -174,6 +174,8 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     await tick(["desktop", "phone"], false);
     expect((await madeFor()).looked).toBe(false);
 
+    // The first save of "Tell people" writes where each number comes from, which is part of the contents: save it first.
+    await savePackDraftAbout(actor, id, await about(actor, id));
     await tick(["phone"]);
     // The name and summary leave it; what the preview shows takes it away, whoever changed the file.
     await savePackDraftAbout(actor, id, await about(actor, id, { summary: "For the board." }));
