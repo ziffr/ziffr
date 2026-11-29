@@ -169,6 +169,8 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
  * questions of installed Packs offered again. A number, a Position and a Repeat are named by their key in the Pack. */
 export type PackDraftSetUp = {
   id: string; updatedAt: string;
+  /** Whether the draft came from a file on GitHub, so that it can be checked there again. */
+  fromGithub: boolean;
   setUp: PackSetUpChoice;
   numbers: Numbers;
   positions: { key: string; name: string }[];
@@ -212,7 +214,7 @@ export async function packDraftSetUp(actor: Actor, id: string): Promise<PackDraf
   if (!checked.ok) throw new Refused("This draft does not pass the checks of a Pack.");
   const named = (list: { key: string; name: string }[] | undefined) => (list ?? []).map(({ key, name }) => ({ key, name }));
   return {
-    id: draft.id, updatedAt: draft.updatedAt, setUp: askedOf(doc), numbers: numbersOf(doc, known.said),
+    id: draft.id, updatedAt: draft.updatedAt, fromGithub: draft.githubAddress !== null, setUp: askedOf(doc), numbers: numbersOf(doc, known.said),
     positions: named(doc.positions), repeats: named(doc.repeats), setUps: known.setUps, tried: tryOfChecked(checked),
   };
 }

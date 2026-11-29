@@ -49,7 +49,7 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
       {draft.positions.length === 0 && draft.repeats.length === 0 && (
         <div className="space-y-2 rounded-[var(--radius-input)] bg-muted p-3">
           <p>This Pack has no roles, such as who approves a number, and no lists, such as your shops. You add them in the file: download it, change it and upload it again. <a href={ADD_A_ROLE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Add a role<span className="sr-only"> (opens in a new tab)</span></a></p>
-          <div className="space-y-2"><DraftFile id={draft.id} name={draft.tried.pack.name} disabled={pending}>{null}</DraftFile></div>
+          <div className="space-y-2"><DraftFile id={draft.id} name={draft.tried.pack.name} fromGithub={draft.fromGithub} disabled={pending}>{null}</DraftFile></div>
         </div>
       )}
       <form ref={form} noValidate className="phone-fields space-y-5" onSubmit={(e) => { e.preventDefault(); save(stepPath(draft.id, 4)); }}>
