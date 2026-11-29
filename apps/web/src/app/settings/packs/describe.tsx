@@ -56,12 +56,25 @@ export function useDescription() {
 
 /** The fields of the step, each problem under the field it is in. */
 export function DescribeStep({ state, setState }: { state: Description; setState: React.Dispatch<React.SetStateAction<Description>> }) {
+  return (
+    <div className="space-y-4 text-sm">
+      <PackNumberFields state={state} setState={setState} />
+      <GuideFields state={state} setState={setState} />
+      <PackSetUpFields state={state} setState={setState} />
+    </div>
+  );
+}
+
+/** What the guide's fields hold. */
+export type GuideState = Pick<Description, "text" | "include" | "problems" | "offers">;
+
+/** The guide: an installed Pack's offered again, whether it goes into the Pack, and a field for each section. */
+export function GuideFields<S extends GuideState>({ state, setState }: { state: S; setState: React.Dispatch<React.SetStateAction<S>> }) {
   const base = useId();
   const write = (key: PackGuideSection, value: string) => setState((s) => ({ ...s, include: true, text: { ...s.text, [key]: value }, problems: s.problems.filter((p) => p.section !== key && p.section !== null) }));
   const whole = state.problems.filter((p) => p.section === null);
   return (
-    <div className="space-y-4 text-sm">
-      <PackNumberFields state={state} setState={setState} />
+    <>
       <h3 className="font-medium">The guide</h3>
       <p className="text-xs text-muted-foreground">One paragraph per line. Start a line with <code>-</code> for a list, <code>1.</code> for numbered steps or <code>#</code> for a heading; an empty line starts a new list. Put <code>**</code> before and after words to show them bold. A guide holds no link, web or email address, or markup. Leave a field empty to leave its section out.</p>
       {state.offers.map((o) => (
@@ -92,7 +105,6 @@ export function DescribeStep({ state, setState }: { state: Description; setState
           </div>
         );
       })}
-      <PackSetUpFields state={state} setState={setState} />
-    </div>
+    </>
   );
 }

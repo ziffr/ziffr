@@ -7,10 +7,13 @@ import { Input } from "@/components/ui/input";
 import { COMES_FROM_BY, COMES_FROM_LIMITS, type PackComesFrom } from "@ziffr/pack/comes-from";
 import type { Description } from "./describe";
 
+/** What these fields hold. */
+export type NumberState = Pick<Description, "numbers" | "comesFrom" | "numberProblems">;
+
 const SAYS: Record<PackComesFrom["by"], string> = { person: "Ask a person", system: "Another system sends it", target: "Set once as a target" };
 
 /** One field set for each number of the file; draws nothing when the file has none. */
-export function PackNumberFields({ state, setState }: { state: Description; setState: React.Dispatch<React.SetStateAction<Description>> }) {
+export function PackNumberFields<S extends NumberState>({ state, setState }: { state: S; setState: React.Dispatch<React.SetStateAction<S>> }) {
   const base = useId();
   if (!state.numbers.length) return null;
   const answer = (ref: string, patch: Partial<PackComesFrom>) => setState((s) => ({

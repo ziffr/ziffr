@@ -252,6 +252,11 @@ export async function previewPack(actor: Actor, text: string, origin: PackOrigin
   assertManages(actor);
   const res = checkPack(typeof text === "string" ? text : "");
   if (!res.ok) return res;
+  return { ok: true, preview: await previewOfChecked(actor, res, origin) };
+}
+
+/** The Preview of a file that passed the checks, for a caller that has already refused who may not read it. */
+export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typeof checkPack>, { ok: true }>, origin: PackOrigin): Promise<PackPreview> {
   const { pack } = res;
   const stored = storedItems(pack);
   const by = <T extends { key: string }>(xs: T[]) => new Map(xs.map((x) => [x.key, x]));
@@ -265,7 +270,7 @@ export async function previewPack(actor: Actor, text: string, origin: PackOrigin
     ...stored.themes.map((t): PackPreviewItem => ({ kind: "theme", key: t.key, name: t.name, tokens: t.tokens, logo: Boolean(t.slides.logo) })),
   ];
   const people = previewPeople(pack, stored);
-  return { ok: true, preview: { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: pack.id, metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack) } };
+  return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: pack.id, metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack) };
 }
 
 /** Installs an uploaded Pack file (Owners and Admins; Owners for one with Themes; never in the demo), after the person
