@@ -677,7 +677,7 @@ The program that lets an AI assistant read a workspace's metrics, submit values,
 _Avoid_: AI integration, plugin, connector (a Connector is how Ziffr reaches people)
 
 **Starter**:
-A ready-made request the MCP Server offers an assistant, which a person picks instead of writing it themselves, such as a weekly review of the Metrics, recording values from a sentence, or proposing a dashboard or sharing numbers. It is only words for the assistant: it reaches Ziffr through the same tools and access key, so it can do nothing the person could not ask for. MCP calls it a prompt. Not a Dashboard Template, which a dashboard is built from.
+A ready-made request the MCP Server offers an assistant, which a person picks instead of writing it themselves, such as a weekly review of the Metrics, recording values from a sentence, or proposing a dashboard or sharing numbers. An assistant can fetch one too, to follow its steps when the person asked in their own words. It is only words for the assistant: it reaches Ziffr through the same tools and access key, so it can do nothing the person could not ask for. MCP calls it a prompt. Not a Dashboard Template, which a dashboard is built from.
 _Avoid_: Prompt (a Prompt asks a submitter for a value), template, preset, recipe
 
 **Access Log**:

@@ -1,7 +1,8 @@
 // Runs one newcomer scenario against the MCP server with a real model (ticket #614; GLOSSARY: Access Key, Metric,
 // Trial Workspace): a fresh Trial Workspace with a person and an Access Key as a connected assistant gets, the server
 // in-process (as the app serves it, through @ziffr/sdk to the running app), the model's tool calls answered by the
-// server, a scripted person who answers its questions, and Ziffr's state read afterwards.
+// server, a scripted person who answers its questions, and Ziffr's state read afterwards. A scenario may first fill the
+// Workspace (ticket #1466); what changed is measured from there.
 import Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -12,7 +13,7 @@ import { workspace } from "@ziffr/core/test/db-fixtures";
 import { Ziffr } from "@ziffr/sdk";
 import { createServer } from "../src/server.js";
 import { fallbackReply, type Scenario } from "./scenarios";
-import { readMetrics, type Check } from "./state";
+import { changes, newValues, readMetrics, snapshot, type Check, type ToolCall } from "./state";
 
 /** The model the evals run on unless ZIFFR_EVAL_MODEL says otherwise. */
 export const DEFAULT_MODEL = "claude-haiku-5-5";
@@ -22,7 +23,7 @@ const REPLIES_MAX = 3;
 const CALLS_PER_TURN_MAX = 15;
 
 /** How one scenario went. */
-export type Outcome = { id: string; checks: Check[]; questions: number; toolCalls: number; toolErrors: string[]; turns: number; lastWords: string; note: string; tokens: number };
+export type Outcome = { id: string; checks: Check[]; questions: number; toolCalls: number; called: string[]; toolErrors: string[]; turns: number; lastWords: string; note: string; tokens: number };
 
 const textOf = (content: Anthropic.ContentBlock[]) => content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
 
@@ -49,9 +50,15 @@ export async function runScenario(sc: Scenario, o: { url: string; model: string;
   await createServer(new Ziffr({ url: o.url, accessKey: secret, maxRetries: 0 })).connect(a);
   const mcp = new Client({ name: "ziffr-eval", version: "1" });
   await mcp.connect(b);
-  const out: Outcome = { id: sc.id, checks: [], questions: 0, toolCalls: 0, toolErrors: [], turns: 0, lastWords: "", note: "", tokens: 0 };
+  const out: Outcome = { id: sc.id, checks: [], questions: 0, toolCalls: 0, called: [], toolErrors: [], turns: 0, lastWords: "", note: "", tokens: 0 };
+  const calls: ToolCall[] = [];
+  const said: string[] = [];
   try {
-    const tools = (await mcp.listTools()).tools.map((t): Anthropic.Tool => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Tool.InputSchema }));
+    await sc.seed?.({ w, personId, teammateIds, language: sc.language });
+    const before = await snapshot(w.id);
+    const listed = (await mcp.listTools()).tools;
+    const readOnly = new Set(listed.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name));
+    const tools = listed.map((t): Anthropic.Tool => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Tool.InputSchema }));
     const messages: Anthropic.MessageParam[] = [{ role: "user", content: sc.opening }];
     for (let reply = 0; ; reply++) {
       out.turns++;
@@ -69,18 +76,25 @@ export async function runScenario(sc: Scenario, o: { url: string; model: string;
           out.toolCalls++;
           const r = await mcp.callTool({ name: use.name, arguments: use.input as Record<string, unknown> });
           const text = (r.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("\n");
+          calls.push({ name: use.name, args: use.input as Record<string, unknown>, turn: out.turns, readOnly: readOnly.has(use.name), ok: !r.isError });
+          out.called.push(use.name);
           if (r.isError) out.toolErrors.push(`${use.name}: ${text.slice(0, 300)}`);
           results.push({ type: "tool_result", tool_use_id: use.id, content: text, is_error: Boolean(r.isError) });
         }
         messages.push({ role: "user", content: results });
       }
       out.lastWords = words;
+      said.push(words);
       const asked = words.includes("?");
       if (asked) out.questions++;
       if (!asked || reply >= REPLIES_MAX || out.note) break;
-      messages.push({ role: "user", content: sc.replies[reply] ?? fallbackReply(sc.language) });
+      messages.push({ role: "user", content: sc.replies[reply] ?? sc.fallback ?? fallbackReply(sc.language) });
     }
-    out.checks = sc.checks({ personId, teammateIds, metrics: await readMetrics(w.id, personId), toolErrors: out.toolErrors, lastWords: out.lastWords });
+    const after = await snapshot(w.id);
+    out.checks = sc.checks({
+      personId, teammateIds, metrics: await readMetrics(w.id, personId), toolErrors: out.toolErrors, lastWords: out.lastWords,
+      calls, words: said, changed: changes(before, after), newValues: await newValues(w.id, before, after),
+    });
   } catch (e) {
     out.note = `crashed: ${(e as Error).message}`;
     out.checks = [{ name: "the scenario ran", ok: false, detail: out.note }];
