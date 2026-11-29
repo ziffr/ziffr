@@ -33,7 +33,7 @@ const NONE: Record<PackDraftKind, string> = {
 };
 
 /** What a save did: what went in, what came along and what stayed out. */
-export function Taken({ taken }: { taken: Pick<PackDraftTaken, "added" | "cameAlong" | "leftOut"> }) {
+function Taken({ taken }: { taken: Pick<PackDraftTaken, "added" | "cameAlong" | "leftOut"> }) {
   return (
     <div role="status" className="stock space-y-2 rounded-[var(--radius-card)] p-4 text-sm [overflow-wrap:anywhere]">
       <p><span className="font-medium">In the Pack:</span> {taken.added.length ? taken.added.join(", ") : "nothing new"}</p>
