@@ -12,14 +12,15 @@ import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
+import { MADE_FOR_SINCE } from "@ziffr/pack";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, versionBelow } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
-import { statusIn, type PackDraftStatus } from "./pack-draft-status";
+import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
+import type { PackDraftStatus } from "./pack-draft-status";
 import { previewPackDraft } from "./pack-draft-steps";
 import { assertMayHaveDrafts, mayHavePackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { assertMayLeave, heldBack } from "./practice";
-import { openRows, sealRow } from "./sealed-columns";
 
 /** How long the Marketplace is left alone about one Hand-over, in seconds: when the person asks, when My Packs is opened,
  * and, once a version is published, either way (only a withdrawal can still change). */
@@ -27,11 +28,6 @@ export const PACK_STATUS_WAIT_SECONDS = { request: 15, open: 60, published: 3600
 
 /** What is said while the Marketplace connection is off. */
 export const PACK_PUBLISH_OFF = "The Marketplace connection is off, so nothing can be published from here. An Installation Admin switches it on in the Settings of the Installation. Until then, download the file and upload it on the Marketplace.";
-
-/** What of a Pack was last published, to tell the next version from. */
-export type PackPublished = { id: string; version: string; parts: string[] };
-type HandedOver = { nonce: string; file: string };
-type Publishing = { pending?: HandedOver; sent?: HandedOver & { statusKey: string; at: string }; published?: PackPublished };
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -56,7 +52,7 @@ export function nextPackVersion(published: PackPublished | undefined, parts: str
 }
 
 /** The first release that reads each format, and the first that reads a Pack's audience and logo (its Pack Tags came
- * later still: TAGS_SINCE). */
+ * later still: TAGS_SINCE, and what it is made for: MADE_FOR_SINCE). */
 const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"]] as const;
 const AUDIENCE_AND_LOGO = "0.16";
 
@@ -69,6 +65,7 @@ export function preparedPackFile(doc: Doc, published?: PackPublished): { file: s
   for (const [format, since] of FORMATS) {
     let least = format === PACK_FORMAT && (doc.audience !== undefined || doc.logo !== undefined) ? AUDIENCE_AND_LOGO : since;
     if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
+    if (doc.madeFor !== undefined && versionBelow(least, MADE_FOR_SINCE)) least = MADE_FOR_SINCE;
     const asked = doc.ziffr?.replace(/^>=/, "");
     if (asked && versionBelow(least, asked)) least = asked;
     const next = { ...doc, format, id, version, ziffr: `>=${least}` };
@@ -97,38 +94,6 @@ async function assertMayPublish(actor: Actor): Promise<URL> {
   return address;
 }
 
-const ID_SHAPE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
-/** What a draft of the actor's own keeps of its publishing. Anyone else's is Forbidden. */
-async function readPublishing(actor: Actor, id: string): Promise<{ publishing: Publishing; status: PackDraftStatus | null; rev: number }> {
-  if (typeof id !== "string" || !ID_SHAPE.test(id)) throw new Forbidden();
-  const { data, error } = await db().from("pack_drafts").select("id, publishing, publish_status, publish_rev")
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", id);
-  if (error) throw error;
-  const [row] = await openRows("pack_drafts", actor.workspaceId, data);
-  if (!row) throw new Forbidden();
-  const publishing = typeof row.publishing === "string" ? (JSON.parse(row.publishing) as Publishing) : {};
-  return { publishing, status: statusIn(row.publish_status), rev: row.publish_rev as number };
-}
-
-type Kept = { publishing: Publishing; status: PackDraftStatus | null };
-
-/** Writes what `next` makes of what is kept, only over what it was made from: of two writes at once one is made again.
- * `next` answers null to write nothing. */
-async function keep(actor: Actor, id: string, next: (was: Kept) => Kept | null): Promise<boolean> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const was = await readPublishing(actor, id);
-    const now = next(was);
-    if (!now) return false;
-    const row = await sealRow("pack_drafts", actor.workspaceId, { id, publishing: JSON.stringify(now.publishing), publish_status: now.status ? JSON.stringify(now.status) : null });
-    const { data, error } = await db().from("pack_drafts").update({ publishing: row.publishing, publish_status: row.publish_status, publish_rev: was.rev + 1 })
-      .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", id).eq("publish_rev", was.rev).select("id");
-    if (error) throw error;
-    if (data?.length) return true;
-  }
-  throw new Refused("This draft was changed elsewhere at the same moment. Try again.");
-}
-
 /** What the browser submits: the Marketplace's address for the form, the file and a fresh nonce. */
 export type PackHandOver = { address: string; file: string; nonce: string; id: string; version: string };
 
@@ -150,7 +115,7 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   if (Buffer.byteLength(file, "utf8") > HAND_OVER_LIMITS.fileBytes) throw new Refused("This Pack is larger than the Marketplace takes.");
   await auditOrRefuse(actor, { kind: "pack.handed_over", object: { type: "pack", id: packId, name: doc.name }, details: { version, marketplace: address.origin } });
   const nonce = newToken();
-  await keep(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, pending: { nonce, file } } }));
+  await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, pending: { nonce, file } } }));
   return { address: address.href, file, nonce, id: packId, version };
 }
 
@@ -162,7 +127,7 @@ export async function keepPackStatusKey(actor: Actor, id: string, input: { nonce
   if (typeof nonce !== "string" || !TOKEN_SHAPE.test(nonce) || typeof statusKey !== "string" || !TOKEN_SHAPE.test(statusKey)) {
     throw new Refused("That is no answer to a Hand-over.");
   }
-  await keep(actor, id, ({ publishing }) => {
+  await keepPublishing(actor, id, ({ publishing }) => {
     const from = publishing.pending?.nonce === nonce ? publishing.pending : publishing.sent?.nonce === nonce ? publishing.sent : null;
     if (!from) throw new Refused("This answer belongs to an earlier Hand-over of this draft. Publish again.");
     if (publishing.sent?.statusKey === statusKey) return null;
@@ -235,7 +200,7 @@ async function askStatus(actor: Actor, id: string, why: "request" | "open"): Pro
   }
   let published: PackPublished | null = null;
   let changed = false;
-  await keep(actor, id, (was) => {
+  await keepPublishing(actor, id, (was) => {
     // A newer Hand-over arrived while this one was asked about.
     if (was.publishing.sent?.statusKey !== sent.statusKey) return null;
     const now = new Date().toISOString();

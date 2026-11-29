@@ -7,6 +7,7 @@ import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { checkPack } from "./pack";
 import { createPackDraftFromWorkspace } from "./pack-draft-items";
+import { savePackDraftMadeFor } from "./pack-draft-made-for";
 import { packDraftAbout, packDraftSetUp, previewPackDraft, savePackDraftAbout, savePackDraftSetUp } from "./pack-draft-steps";
 import { downloadPackDraft } from "./pack-draft-upload";
 import { readPackDraft, replacePackDraft } from "./pack-drafts";
@@ -45,6 +46,9 @@ async function about(actor: Parameters<typeof packDraftAbout>[0], id: string, ch
   return { seen: was.updatedAt, name: was.name, summary: was.summary, author: was.author, license: was.license, tags: was.tags, logo: { keep: true }, comesFrom: was.comesFrom, guide: was.guide, ...change };
 }
 
+/** What is left to fill in, without the tick under Made for. */
+const toFill = async (actor: Parameters<typeof previewPackDraft>[0], id: string) => (await previewPackDraft(actor, id)).problems.filter((p) => p.step !== 4);
+
 describe("steps 2 to 4 of a Pack Draft", () => {
   it("makes, describes, tries and downloads a Pack with no id or version typed", async () => {
     const { actor, id } = await drafted();
@@ -62,7 +66,7 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     expect((await packDraftSetUp(actor, id)).setUp).toMatchObject({ line: "A monthly board meeting, prepared.", asks: { revenue: { name: "Goal" } } });
 
     const looked = await previewPackDraft(actor, id);
-    expect(looked.problems).toEqual([]);
+    expect(looked.problems.map((p) => p.step)).toEqual([4]);
     expect(looked.preview?.items.map((i) => i.name)).toEqual(["Revenue"]);
     expect(looked.tried?.pack.name).toBe("Board Pack");
 
@@ -89,7 +93,7 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     // The rest can be saved with the author still empty, and Publish waits for it.
     expect(await savePackDraftAbout(actor, id, await about(actor, id, { summary: "Numbers of my own." }))).toEqual({ saved: true });
     expect((await packDraftAbout(actor, id)).author).toBe("");
-    expect((await previewPackDraft(actor, id)).problems).toEqual([{ step: 2, message: "Name the author of the Pack." }]);
+    expect(await toFill(actor, id)).toEqual([{ step: 2, message: "Name the author of the Pack." }]);
   });
 
   it("shows no sentence its creator did not write, and does not publish one", async () => {
@@ -97,11 +101,11 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     expect(await packDraftAbout(actor, id)).toMatchObject({ summary: "", author: "" });
     expect(await savePackDraftAbout(actor, id, await about(actor, id, { author: "Northwind" }))).toEqual({ saved: true });
     expect((await packDraftAbout(actor, id)).summary).toBe("");
-    expect((await previewPackDraft(actor, id)).problems).toEqual([{ step: 2, message: "Say in one sentence what the Pack is for." }]);
+    expect(await toFill(actor, id)).toEqual([{ step: 2, message: "Say in one sentence what the Pack is for." }]);
     // Emptied again, it is unfilled again.
     await savePackDraftAbout(actor, id, await about(actor, id, { summary: "For the board." }));
     await savePackDraftAbout(actor, id, await about(actor, id, { summary: "  " }));
-    expect((await previewPackDraft(actor, id)).problems.map((p) => p.message)).toEqual(["Say in one sentence what the Pack is for."]);
+    expect((await toFill(actor, id)).map((p) => p.message)).toEqual(["Say in one sentence what the Pack is for."]);
   });
 
   it("keeps what a form has no field for, and takes out what is left empty", async () => {
@@ -153,11 +157,38 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     expect(JSON.parse((await readPackDraft(actor, id)).document).summary).toBe("Saved first.");
   });
 
+  it("holds the tick under Made for to the contents it was given for, and never puts it into the file", async () => {
+    const { actor, id } = await drafted();
+    const madeFor = async () => (await previewPackDraft(actor, id)).madeFor;
+    const tick = async (sizes: unknown, looked: unknown = true) => savePackDraftMadeFor(actor, id, { seen: (await readPackDraft(actor, id)).updatedAt, sizes, looked });
+    expect(await madeFor()).toMatchObject({ sizes: [], looked: false });
+    for (const sizes of [[], ["watch"], ["phone", "phone"], "phone"]) await expect(tick(sizes)).rejects.toThrow(Refused);
+    await expect(tick(["phone"], "yes")).rejects.toThrow(Refused);
+    await expect(savePackDraftMadeFor(actor, id, { seen: "2000-01-01T00:00:00Z", sizes: ["phone"], looked: true })).rejects.toThrow(Refused);
+
+    await tick(["phone", "desktop"]);
+    expect(await madeFor()).toMatchObject({ sizes: ["desktop", "phone"], looked: true });
+    const doc = JSON.parse((await readPackDraft(actor, id)).document);
+    expect(doc).toMatchObject({ madeFor: ["desktop", "phone"], ziffr: ">=0.22" });
+    expect(doc.looked).toBeUndefined();
+    await tick(["desktop", "phone"], false);
+    expect((await madeFor()).looked).toBe(false);
+
+    await tick(["phone"]);
+    // The name and summary leave it; what the preview shows takes it away, whoever changed the file.
+    await savePackDraftAbout(actor, id, await about(actor, id, { summary: "For the board." }));
+    expect((await madeFor()).looked).toBe(true);
+    await savePackDraftAbout(actor, id, await about(actor, id, { guide: { whatItsFor: "Something else." } }));
+    expect(await madeFor()).toMatchObject({ sizes: ["phone"], looked: false });
+    expect((await previewPackDraft(actor, id)).problems.map((p) => p.step)).toContain(4);
+  });
+
   it("is its creator's alone, and closed while the switch is off", async () => {
     const { actor, other, id } = await drafted();
     const calls = (as: typeof actor) => [
       () => packDraftAbout(as, id), () => savePackDraftAbout(as, id, {}), () => packDraftSetUp(as, id),
       () => savePackDraftSetUp(as, id, {}), () => previewPackDraft(as, id),
+      () => savePackDraftMadeFor(as, id, {}),
     ];
     for (const call of calls(other)) await expect(call()).rejects.toThrow(Forbidden);
     delete process.env.ZIFFR_PACK_DRAFTS;

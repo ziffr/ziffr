@@ -135,7 +135,8 @@ export type { MarketplaceListing };
 export type MarketplaceFilters = { function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
 
 /** A listing kept only when every basic field passes, and only what Ziffr knows of it: the Marketplace's words are
- * untrusted. Unknown audience keys and topics, malformed tags, a malformed description and a malformed featured place are left out. */
+ * untrusted. Unknown audience keys, topics and sizes of screen, malformed tags, a malformed description and a malformed featured
+ * place are left out. */
 const listing = (x: unknown): MarketplaceListing | null => {
   if (checkSchema(BASE_LISTING, x).length) return null;
   const o = x as MarketplaceListing;

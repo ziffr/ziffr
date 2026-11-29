@@ -50,6 +50,13 @@
           "pattern": "^(?!.*  )(?!.* $)(?!.*\\p{M}{4})(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
           "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
         },
+        "madeFor": {
+          "enum": [
+            "desktop",
+            "phone"
+          ],
+          "description": "Only the Packs whose publisher says they made them for this size of screen."
+        },
         "firstSteps": {
           "enum": [
             "true"
@@ -201,6 +208,18 @@
                   "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
                 },
                 "description": "Pack Tags: words that help people find the Pack, 1 to 5, each 2 to 24 characters, none listed twice (capitals are ignored). A Pack that uses it must state a `ziffr` minimum of at least \">=0.22\", since an older Ziffr refuses the field."
+              },
+              "madeFor": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": {
+                  "enum": [
+                    "desktop",
+                    "phone"
+                  ]
+                },
+                "description": "As the manifest’s “madeFor”: the publisher’s own statement. A reader drops what it does not know."
               },
               "firstSteps": {
                 "type": "boolean",

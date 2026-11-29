@@ -174,6 +174,17 @@ A Pack may carry **Pack Tags**, words people can find it by, with an optional `t
 
 Give 1 to 5, each 2 to 24 characters: letters of any language, digits, spaces and hyphens, with a letter or digit first and last and no two spaces in a row. None may repeat another, whatever its capitals. An older Ziffr refuses the field as unknown, so a Pack with tags states a `ziffr` minimum of 0.22 or later. Pack Tags are not the Tags a Workspace puts on its Metrics.
 
+## Made for
+
+A Pack may say which sizes of screen it was made for, with an optional `madeFor`, in every format:
+
+```json
+"ziffr": ">=0.22",
+"madeFor": ["desktop", "phone"]
+```
+
+Give `"desktop"`, `"phone"` or both, each once. It is your statement as the publisher: say only what you looked at. Before installing, Ziffr shows it as "Checked by the publisher on desktop and phone"; neither Ziffr nor the Marketplace tests it. An older Ziffr refuses the field as unknown, so a Pack that uses it states a `ziffr` minimum of 0.22 or later. Publishing from Ziffr asks for it on the **Preview** step.
+
 ## Whom it is for
 
 A Pack may say whom it is for with an optional `audience`, beside `ziffr` and `logo`. Ziffr uses it to suggest the Packs that fit a Workspace first, in First Steps; it never hides a Pack from anyone, and a Pack without one is simply not suggested for a reason. Every part is optional and lists distinct keys from Ziffr's fixed lists, which `@ziffr/pack` exports so your tools check against the same ones:
@@ -386,6 +397,7 @@ Ziffr checks a Pack in full on its server before it shows or installs anything:
 
 - a file over 1 MiB, more than 200 items, or more than 50 of one kind;
 - `tags` that are more than 5, too short or long, with other characters, the same twice or without a `ziffr` minimum of 0.22;
+- a `madeFor` with anything but `desktop` and `phone`, one twice, none at all or without a `ziffr` minimum of 0.22;
 - an `audience` with a key outside Ziffr's lists, a key twice, an empty part, a part Ziffr does not know or no `ziffr` minimum beside it;
 - a field Ziffr does not know, or one given twice. A field called `__proto__` is read as an unknown field, never as anything else;
 - a web address, HTML, a script, a template in braces or a line break in any text of `contents`. Words of widgets may hold the Placeholders Ziffr knows, such as `{metric}` or `{change yoy}`. The text check reads Unicode the way a person does: an address with an accent mark, an invisible character or letters of another width in it is an address too, while ordinary accented words pass;

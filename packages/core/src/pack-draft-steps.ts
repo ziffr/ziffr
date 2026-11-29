@@ -10,6 +10,7 @@
 import { Refused, type Actor } from "./actor";
 import { checkPack, PACK_FORMAT, PACK_FORMAT_2, type Pack } from "./pack";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY, parsed, written, type Doc } from "./pack-draft-items";
+import { madeForOf, type PackDraftMadeFor } from "./pack-draft-made-for";
 import { readPackDraft, replacePackDraft, type PackDraft } from "./pack-drafts";
 import { exportOptions, themeLogoForExport, type ExportChoice, holdToContent } from "./pack-export";
 import { knownOfPicked, type PackGuideDraft } from "./pack-export-guide";
@@ -259,12 +260,12 @@ export async function savePackDraftSetUp(actor: Actor, id: string, input: unknow
 }
 
 /** Something to finish before the Pack is published, and the step that finishes it. */
-export type PackDraftToDo = { step: 1 | 2 | 3; message: string };
+export type PackDraftToDo = { step: 1 | 2 | 3 | 4; message: string };
 /** What "Preview" shows: what is left to finish, and, of a file that passes the checks, what the installer sees. */
-export type PackDraftPreviewed = { id: string; name: string; problems: PackDraftToDo[]; preview: PackPreview | null; tried: PackExportTry | null };
+export type PackDraftPreviewed = { id: string; name: string; problems: PackDraftToDo[]; preview: PackPreview | null; tried: PackExportTry | null; madeFor: PackDraftMadeFor };
 
 const stepOf = (path: string): PackDraftToDo["step"] =>
-  /^(setUp|positions|repeats)\b|^contents\.metrics\[\d+\]\.ask\b/.test(path) ? 3
+  /^madeFor\b/.test(path) ? 4 : /^(setUp|positions|repeats)\b|^contents\.metrics\[\d+\]\.ask\b/.test(path) ? 3
     : /^contents\b/.test(path) && !/\.comesFrom\b/.test(path) ? 1 : 2;
 
 /** The name a document gives itself, even when it does not pass the checks. */
@@ -274,14 +275,17 @@ const nameIn = (document: string) => { try { return String(record(JSON.parse(doc
  * written. */
 export async function previewPackDraft(actor: Actor, id: string): Promise<PackDraftPreviewed> {
   const draft = await readPackDraft(actor, id);
+  const madeFor = await madeForOf(actor, draft);
   const checked = checkPack(draft.document);
-  if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => ({ step: stepOf(p.path), message: p.path ? `${p.path}: ${p.message}` : p.message })), preview: null, tried: null };
+  if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => ({ step: stepOf(p.path), message: p.path ? `${p.path}: ${p.message}` : p.message })), preview: null, tried: null, madeFor };
   const { pack } = checked;
   const problems: PackDraftToDo[] = [
     ...(pack.summary === PACK_DRAFT_SUMMARY ? [{ step: 2 as const, message: "Say in one sentence what the Pack is for." }] : []),
     ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [{ step: 2 as const, message: "Name the author of the Pack." }] : []),
+    // Last: it is about what the rest of the list leaves to look at.
+    ...(madeFor.looked ? [] : [{ step: 4 as const, message: madeFor.sizes.length ? "Look at the preview, then tick “I looked at these sizes” under Made for." : "Say under Made for whether the Pack is for desktop, phone or both, and that you looked." }]),
   ];
   // Nobody installs it here, so nothing stands in the way of looking.
   const preview = { ...(await previewOfChecked(actor, checked, { source: "upload", signed: false })), blocked: null };
-  return { id: draft.id, name: pack.name, problems, preview, tried: tryOfChecked(checked) };
+  return { id: draft.id, name: pack.name, problems, preview, tried: tryOfChecked(checked), madeFor };
 }

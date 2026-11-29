@@ -30,6 +30,7 @@ import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
+import { MADE_FOR_SINCE } from "@ziffr/pack";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
 
@@ -359,11 +360,12 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
   };
 }
 
-/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags need the first Ziffr
- * that reads them, and a Widget Template needs ziffr.pack/4 and the first Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; contents: { widgets?: unknown[] } }): void {
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags and `madeFor` need
+ * the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first Ziffr that reads that. */
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
+  if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (!pack.contents.widgets?.length) return;
   pack.format = PACK_FORMAT_4;
   atLeast(WIDGETS_SINCE);

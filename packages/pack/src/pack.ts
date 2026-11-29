@@ -25,6 +25,7 @@ import { AUDIENCE_SCHEMA, checkAudience, type PackAudience } from "./audience.js
 import { checkGuide, guideAsRead, PACK_GUIDE_SCHEMA, type PackGuide } from "./pack-guide.js";
 import { checkComesFrom, COMES_FROM_FIELD, type PackComesFrom } from "./comes-from.js";
 import { checkPackTags, PACK_TAGS_SCHEMA, TAGS_SINCE } from "./pack-tag.js";
+import { checkMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, type PackSize } from "./made-for.js";
 import { checkPositions, POSITION_FIELDS, WRAPPER_FIELDS, type PackPosition, type PackRepeat } from "./pack-positions.js";
 import { checkTotals, TOTAL_FIELD, type PackTotal } from "./pack-totals.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
@@ -87,6 +88,8 @@ export type Pack = {
   audience?: PackAudience;
   /** Pack Tags: up to five words that help people find the Pack (spec 0072). */
   tags?: string[];
+  /** The sizes of screen its publisher says it was made for and checked (GLOSSARY: Made For; spec 0073). */
+  madeFor?: PackSize[];
   logo?: string;
   listing?: { homepage?: string; support?: string };
   /** Which Automation Templates fill which of its Metric Catalog entries (spec 0043). Installing makes nothing of it. */
@@ -158,6 +161,7 @@ export const PACK_SCHEMA: Schema = {
     ziffr: { type: "string", maxLength: 20, pattern: "^>=(?:0|[1-9][0-9]{0,3})\\.(?:0|[1-9][0-9]{0,3})(?:\\.(?:0|[1-9][0-9]{0,3}))?$", description: "the oldest Ziffr that can install it, such as “>=0.12”" },
     audience: AUDIENCE_SCHEMA,
     tags: PACK_TAGS_SCHEMA,
+    madeFor: MADE_FOR_SCHEMA,
     logo: {
       type: "string",
       // 4 base64 characters per 3 bytes, and the longest prefix a data address has.
@@ -320,6 +324,10 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.tags !== undefined) {
     checkPackTags(p.tags, at);
     if (p.ziffr === undefined || versionBelow(p.ziffr, TAGS_SINCE)) at(p.ziffr === undefined ? "tags" : "ziffr", `Pack Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”: an older Ziffr does not read them.`);
+  }
+  if (p.madeFor !== undefined) {
+    checkMadeFor(p.madeFor, at);
+    if (p.ziffr === undefined || versionBelow(p.ziffr, MADE_FOR_SINCE)) at(p.ziffr === undefined ? "madeFor" : "ziffr", `“madeFor” needs the field “ziffr”, at least “>=${MADE_FOR_SINCE}”: an older Ziffr does not read it.`);
   }
   if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {
