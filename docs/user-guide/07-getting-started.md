@@ -47,7 +47,7 @@ Making a Workspace is part of **First Steps**, which the next section describes.
 
 ## First Steps
 
-**First Steps** is the guided start of a new Workspace: one question to a screen, in three chapters, **About you**, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes.
+**First Steps** is the guided start of a new Workspace: one question to a screen, in three chapters, **About you**, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**.
 
 ### The questions
 

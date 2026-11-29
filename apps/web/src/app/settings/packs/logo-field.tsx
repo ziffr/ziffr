@@ -28,7 +28,8 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
     r.readAsDataURL(f);
   };
   return (
-    <fieldset>
+    // A fieldset is as wide as its widest content unless told otherwise, and the file picker is wide on a phone.
+    <fieldset className="min-w-0">
       <legend className="mb-1 text-xs font-medium">Logo (optional)</legend>
       <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Packs page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -38,7 +39,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
             {themes.map((t) => <option key={t.id} value={t.id}>Logo of Theme {t.name}</option>)}
           </select>
         )}
-        <label className="text-xs font-medium max-md:flex max-md:min-h-11 max-md:items-center">Upload a picture<input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => pickFile(e.target.files?.[0])} className="ml-2 min-w-0 text-xs" /></label>
+        <label className="max-w-full text-xs font-medium max-md:flex max-md:min-h-11 max-md:flex-wrap max-md:items-center">Upload a picture<input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => pickFile(e.target.files?.[0])} className="ml-2 max-w-full min-w-0 text-xs max-md:ml-0" /></label>
         {shown && <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => onChange({ none: true })}>Remove logo</Button>}
       </div>
       {problem && <p role="alert" className="mt-1 text-xs text-destructive">{problem}</p>}

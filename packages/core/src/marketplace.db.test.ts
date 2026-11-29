@@ -4,7 +4,7 @@
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
 import { installIncludedPack } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { listInstalledPacks } from "./packs";
@@ -344,6 +344,12 @@ describe("the Marketplace connection", () => {
     // Updated again from an uploaded file, it is no longer shown as from the Marketplace.
     await updatePackFile(a.actor(ann), ups[0].installId, JSON.stringify({ ...NO_THEMES, version: "1.4.0" }), { unsigned: true, assistantTexts: true });
     expect((await listInstalledPacks(a.actor(ann)))[0]).toMatchObject({ version: "1.4.0", source: "upload", signed: false });
+    // The uploaded Pack is not the Marketplace's: it cannot be read against or replaced by one of its versions.
+    sent = [];
+    await expect(readMarketplaceUpdate(a.actor(ann), ups[0].installId, "1.3.0")).rejects.toThrow("installed from a file");
+    await expect(updateFromMarketplace(a.actor(ann), ups[0].installId, "1.3.0", { assistantTexts: true })).rejects.toThrow("installed from a file");
+    expect(sent).toEqual([]);
+    expect((await listInstalledPacks(a.actor(ann)))[0]).toMatchObject({ version: "1.4.0", source: "upload" });
   });
 
   it("asks about a Pack that came with Ziffr while the connection is on, and records its update as from the Marketplace (spec 0072)", async () => {

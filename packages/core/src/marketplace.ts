@@ -402,10 +402,18 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
   };
 }
 
-/** The Marketplace id of one of this Workspace's installs, or Forbidden. */
+/** The installs the Installation asks the Marketplace about: those installed from it, and those of a Pack that came
+ * with Ziffr (`included`), which take their updates from the Marketplace while the connection is on (spec 0072). An
+ * uploaded file under the same id is not the Marketplace's Pack. */
+const ASKED = ["marketplace", "included"];
+
+/** The Marketplace id of one of this Workspace's installs that the Marketplace may update, or Forbidden. An install of
+ * a source the version check does not ask about, such as an uploaded file under the same id, is not the Marketplace's
+ * Pack and is never replaced by it. */
 async function installedId(actor: Actor, installId: number): Promise<string> {
-  const { data } = await db().from("pack_installs").select("pack_id").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data } = await db().from("pack_installs").select("pack_id, source").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) throw new Forbidden();
+  if (!ASKED.includes(String(data.source))) throw new Forbidden("This Pack was installed from a file, so the Marketplace cannot update it.");
   return String(data.pack_id);
 }
 
@@ -422,11 +430,6 @@ export async function updateFromMarketplace(actor: Actor, installId: number, ver
   const { file, origin } = await signedFile(await installedId(actor, installId), version);
   return updatePack(actor, Number(installId), file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
 }
-
-/** The installs the Installation asks the Marketplace about: those installed from it, and those of a Pack that came
- * with Ziffr (`included`), which take their updates from the Marketplace while the connection is on (spec 0072). An
- * uploaded file under the same id is not the Marketplace's Pack. */
-const ASKED = ["marketplace", "included"];
 
 /** Asks the Marketplace which installed Packs have newer versions, for the whole Installation at once, at most once a
  * day unless `force`: what is sent is the list of Packs installed from the Marketplace or come with Ziffr on any

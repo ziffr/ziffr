@@ -130,8 +130,8 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
         // One tag at a time, and nothing else with it, so that every Pack with the tag shows.
         onTag: (tag) => { panel.close(); ask({ ...NO_CHOICE, tag }); },
         install: async ({ assistantTexts }) => {
-          // A Pack that sets something up is installed by the guided set-up, at "Set it up", which asks for every
-          // confirmation again. The whole page is loaded: the flow is drawn without the app around it.
+          // A Pack that sets something up is installed by the guided set-up, at "Set it up", which is where the person
+          // confirms what it asks. The whole page is loaded: the flow is drawn without the app around it.
           if (setsUp(res.preview.items.map((i) => i.kind))) return window.location.assign(marketplaceSetUpPath(l.id, l.version));
           added(unwrap(await installFromTheMarketplace(l.id, l.version, { assistantTexts })), res.preview);
         },
