@@ -6,9 +6,29 @@ A **Pack** is a file of ready-made things for a Workspace: Metric Catalog entrie
 
 Owners and Admins are also led here from where something new begins: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Pack**, and making a dashboard, a Metric, a deck or a Workflow offers **From a Pack**. Both open this page. The demo offers neither.
 
+## The views of the Packs page
+
+| View | Who has it | What is there |
+| --- | --- | --- |
+| **Find a Pack** | Owners and Admins. It opens first. | [Ziffr's own Packs](#ziffrs-own-packs), [From the Marketplace](#from-the-marketplace) and [Add a Pack from a file](#installing-from-a-file). A line names each installed Pack that was withdrawn or has a newer version, with **See Installed**. |
+| **Installed** | Everyone but Guests. The number says how many Packs there are. | [The installed Packs](#the-installed-packs), new versions offered and, where My Packs is off, [Export as Pack](#export-as-pack). |
+| **My Packs** | Owners, Admins and Members, where [My Packs](#my-packs) is switched on. | Your own Pack Drafts. |
+
+Someone with only one view, such as a Member where My Packs is off, sees the installed Packs without a choice of views.
+
 ## The installed Packs
 
-**Installed in this Workspace** lists each Pack with its version, author and license, whether it was an uploaded file, when and by whom it was installed, and what it added: its Metric Catalog entries, templates, designs and Themes. A Pack's own page and help page open as plain links, when it has them; for a Pack that came as a file, not from the Marketplace, the link names its site and says the Marketplace did not check it. Owners, Admins and Members see the list; Guests see no Packs.
+**Installed** lists one row for each Pack: its name and version, who it is by, what it added as counts (for example "1 dashboard, 6 Metrics, 1 Workflow") and anything that needs attention, such as a newer version or a withdrawal. Owners, Admins and Members see the list; Guests see no Packs.
+
+Each row has one main action. For Owners and Admins that is what comes next with the Pack, such as **Set it up**, **Finish setting up** or **Open dashboard**; where there is nothing of that kind, and for everyone else, it is **Read its guide** (or **What it needs**), and for a Pack with neither, **What it added**. **More** (⋯) holds everything else that applies to the Pack and to you:
+
+- **What it added**: the Pack's sentence, its license, whether it is one of Ziffr's own or from the Marketplace, when and by whom it was installed, and every Metric Catalog entry, template, design and Theme it added.
+- **Read its guide** and **Who does what**.
+- The other things that come after a set-up, [Choose parts yourself](#set-up-with-positions), [Add a line](#add-a-line) and, in a Practice Workspace, **Fill with made-up numbers**.
+- **Its page** and **Help**, as plain links, when the Pack has them; for a Pack that came as a file, not from the Marketplace, the link names its site and says the Marketplace did not check it.
+- **Update from a file…**, **Report this Pack** and **Uninstall…**.
+
+Choose **More** again, or press Escape inside it, to close it.
 
 Each Pack shows "by" its author, with its logo when it has one, in a bordered box next to the name, and says who vouches for both. A Pack installed from the Marketplace says **Published through the Marketplace as @handle. Checked by program. No person reviewed it.** The last sentence is left out only when the Marketplace signed that a person looked at that version. The signature shows where the file came from, and the checks run on every Pack are the protection. A Pack installed from a file says **Uploaded file. The Marketplace did not check it. Its name and logo are what the file says about itself.**, shows the id as the file writes it, and, when the id begins with `ziffr/`, adds **This file says it is from Ziffr. It is not signed by the Marketplace.** There is no badge: read the lines. The logo is shown only here, in the install preview and on the update page, never anywhere else in Ziffr.
 
@@ -30,13 +50,13 @@ Each Pack shows "by" its author, with its logo when it has one, in a bordered bo
 
 The last screen says who is asked and when, and opens the dashboard or slides. In a trial where you have sent no value yet, it asks for your first number, which opens invitations.
 
-**Later, on the installed Pack:** **Set it up** (never set up), **Open dashboard**, **Choose who provides them**, **Add a** line, set a number **for a new quarter**, **Change who approves**, **Invite the people from this set-up**, and [Choose parts yourself](#set-up-with-positions), a form where you pick each part. Only what applies to the Pack and to you is shown.
+**Later, on the installed Pack** (its main action, or under **More**): **Set it up** (never set up), **Open dashboard**, **Choose who provides them**, **Add a** line, set a number **for a new quarter**, **Change who approves**, **Invite the people from this set-up**, and [Choose parts yourself](#set-up-with-positions), a form where you pick each part. Only what applies to the Pack and to you is shown.
 
 ## Who does what in a Pack
 
 A Pack may name **Positions**, such as "Sales lead" or "Salesperson": places that people fill when the Pack is set up. It names no person. It may also have **Repeats**: parts that are made once for each line of a list, such as each salesperson or site.
 
-The preview of such a Pack shows this before you install it, and the installed Pack keeps it under **Who does what**:
+The preview of such a Pack shows this before you install it, and the installed Pack keeps it under **More**, then **Who does what**:
 
 | Section | What it shows |
 | --- | --- |
@@ -48,7 +68,7 @@ An item you removed after installing is left out, and so are the Positions of a 
 
 ## Ziffr's own Packs
 
-**Ziffr's own Packs** lists the thirteen Packs that come with this version of Ziffr, for Owners and Admins. Each shows its name, version and summary and what it brings as counts (for example "13 Metrics, 2 dashboards, 2 Workflows"). It works on any Installation, also a self-hosted one with no Marketplace: nothing is downloaded and nothing leaves your server.
+**Ziffr's own Packs**, under **Find a Pack**, lists the thirteen Packs that come with this version of Ziffr, for Owners and Admins. Each shows its name, version and summary and what it brings as counts (for example "13 Metrics, 2 dashboards, 2 Workflows"). It works on any Installation, also a self-hosted one with no Marketplace: nothing is downloaded and nothing leaves your server.
 
 Choose **Use this pack** to see the Pack and [set it up](#use-this-pack); **Finish later** leads back and installs nothing. A Pack you have not added yet that has nothing to set up offers **Preview with Sample Data** instead: a view of its own beside the list (on a phone it covers the whole screen), which **Back to the list**, the close button or Escape close without adding anything. A Pack's Preview shows, from the top:
 
@@ -64,7 +84,7 @@ When a newer Ziffr brings a newer version of a Pack you installed, that Pack sho
 
 ## Made-up numbers in a Practice Workspace
 
-In a [Practice Workspace](18-installation-settings.md#practice-workspace), a Pack you set up can be filled at once, so its dashboards and slides have something to show. After setting it up choose **Fill with made-up numbers**; the same button stays on the installed Pack. It fills the Metrics your Set ups made, a few at a time, and says how far it is.
+In a [Practice Workspace](18-installation-settings.md#practice-workspace), a Pack you set up can be filled at once, so its dashboards and slides have something to show. After setting it up choose **Fill with made-up numbers**; the same button stays under **More** on the installed Pack. It fills the Metrics your Set ups made, a few at a time, and says how far it is.
 
 - **Values** for every period from the start of the previous Fiscal Year, and never less than 13 months back (at least 8 quarters and 3 years for quarterly and yearly Metrics), so year on year, year to date against last year and the period before all work. They follow a mild trend and season in the Metric's unit, and are marked as imports.
 - **Where a Metric has a Submitter, the latest two periods stay empty:** the one that ended last, which is the one a request asks for, and the running one. So you can try the Workflow: **Run today's steps now** asks for last week's figures, you answer, and the Approver approves. A period a Workflow already asked for is left alone too.
@@ -88,7 +108,7 @@ Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freela
 
 **SaaS metrics** is the fullest: 13 Metrics with Tags, a monthly management report (a dashboard and a deck), a quarterly board deck, Workflows for the monthly and the quarterly close, an Analysis Recipe with its View Design, and a Theme that shows the Pack's logo. It holds a Theme, so an Owner installs it. **Choose parts yourself** makes its Metrics, the monthly dashboard and a close Workflow in one go; the decks start from **From a Deck Template** on the Decks page, with the Pack's Theme already chosen.
 
-**Add a Pack from a file** is for Owners and Admins. A Pack that holds Themes needs an Owner, since only Owners change Themes. The demo installs no Packs and opens none.
+**Add a Pack from a file**, at the end of **Find a Pack**, is for Owners and Admins. A Pack that holds Themes needs an Owner, since only Owners change Themes. The demo installs no Packs and opens none.
 
 1. Choose **Choose a Pack file…** and pick the Pack's file (at most 1 MiB). Ziffr checks the whole file before it shows anything. If something in it is wrong, it lists every problem with its line, and installs nothing.
 2. Ziffr opens the Pack's Preview, laid out as for [Ziffr's own Packs](#ziffrs-own-packs): name, version, summary, author with its logo and who vouches for them, the first dashboard, **Use this pack** (or **Add to my Workspace**) with the license, **How it works** and, under **What it brings**, every item the Pack adds. A Theme that comes with the Pack's logo says so. Dashboard Templates, Widget Templates and View Designs are drawn with Sample Data, never your own values; Themes show their colours. After installing, a Pack's Widget Templates are listed under the Pack's name where you [add a widget](12-dashboards.md#adding-a-widget), in a deck's Pool and in **Change view**.
@@ -200,10 +220,10 @@ It has up to five sections, always under these titles: **What it's for**, **What
 
 The words are the creator's, not Ziffr's. They are headings, paragraphs, lists and bold words only: a guide holds no link, picture or code, and Ziffr refuses a file whose guide has one, before it shows anything. Words in a guide that read like instructions to an AI assistant are listed with the others. A Pack without a guide shows none.
 
-**After installing,** the guide is in Help. The installed Pack shows **Read its guide**, and the message that says a Pack was installed offers the same. In Help, **Guides from your Packs** lists every installed Pack that has one: at the top on the Packs screen and in the list of chapters, further down on other screens. Everyone who sees the installed Packs reads their guides: Owners, Admins and Members, not Guests. A guide changes nobody's rights and is never part of a Snapshot, a View Link or a message. Updating a Pack replaces its guide with the new version's, or removes it when that one has none; uninstalling removes it. A Pack installed before Ziffr kept guides has none until it is updated to a newer version. A Workspace Export does not hold the installed Packs, so it holds no guide.
+**After installing,** the guide is in Help. The installed Pack offers **Read its guide**, on its row or under **More**, and the message that says a Pack was installed offers the same. In Help, **Guides from your Packs** lists every installed Pack that has one: at the top on the Packs screen and in the list of chapters, further down on other screens. Everyone who sees the installed Packs reads their guides: Owners, Admins and Members, not Guests. A guide changes nobody's rights and is never part of a Snapshot, a View Link or a message. Updating a Pack replaces its guide with the new version's, or removes it when that one has none; uninstalling removes it. A Pack installed before Ziffr kept guides has none until it is updated to a newer version. A Workspace Export does not hold the installed Packs, so it holds no guide.
 
 
-Installing adds only entries and templates. [Use this pack](#use-this-pack) turns them into things you use. To pick each part yourself, choose **Choose parts yourself** under an installed Pack. It is for Owners and Admins.
+Installing adds only entries and templates. [Use this pack](#use-this-pack) turns them into things you use. To pick each part yourself, choose **More** on an installed Pack, then **Choose parts yourself**. It is for Owners and Admins.
 
 The form opens with the whole Pack chosen: every Metric ticked, the dashboard and the Workflow picked when the Pack has exactly one of each, and, when you are the only member of the Workspace, you as the Approver when its Approve step asks for just one. Press **Set up** to take it all, or untick and change what you do not want. Setting up sends no request for values unless you tick **Send the first requests now**. When the Workspace has other members, Approvers start empty: you pick them.
 
@@ -237,7 +257,7 @@ Afterwards everything is ordinary: change who does what on each Metric, Workflow
 
 ### Add a line
 
-Once something of a Repeat was set up, the installed Pack offers **Add a …** in the Repeat's own word, such as **Add a Salesperson** or **Add a Site**. It makes only that one line: give it a name no other line has and pick its people. What each line got so far is chosen, and the people of the other Positions are those of your last Set up; change any of it. The check is the same as for Set up, and also lists:
+Once something of a Repeat was set up, **More** on the installed Pack offers **Add a …** in the Repeat's own word, such as **Add a Salesperson** or **Add a Site**. It makes only that one line: give it a name no other line has and pick its people. What each line got so far is chosen, and the people of the other Positions are those of your last Set up; change any of it. The check is the same as for Set up, and also lists:
 
 - **Add to what is set up**, each with its own box: the new Metrics joining the Workflow made for the whole set, when it is yours (ticked), the widgets of several Metrics that show most lines' Metrics, on dashboards you may change, and the Totals of the set that you own. Whoever such a dashboard is shared with sees what a widget shows, so each widget says who would newly see the new Metrics and starts unticked where anyone would, or where the dashboard is shared with a Group, whose later members would see them too. Tick it to add them; **Who will see what** then names those people.
 - A ticked **Total** counts the new Metric from the period of **A day in the first period it counts**, today's to begin with. Earlier totals stay as they were. From then on a period of the Total is shown only to people who also see the new Metric.
@@ -252,7 +272,7 @@ What it makes are ordinary Metrics, a dashboard and a Workflow, as if you made t
 
 ## From the Marketplace
 
-When an Installation Admin turned on the Marketplace connection, Owners and Admins see **From the Marketplace**. It shows the newest free Packs as soon as the page opens, in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. A search by a word narrows both. A Pack says **New creator** while its creator has published only recently (or a report against them was upheld), and **Installed, version …** when your Workspace has it already, also when it came with Ziffr or from a file.
+When an Installation Admin turned on the Marketplace connection, Owners and Admins see **From the Marketplace** under **Find a Pack**. It shows the newest free Packs as soon as the page opens, in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. A search by a word narrows both. A Pack says **New creator** while its creator has published only recently (or a report against them was upheld), and **Installed, version …** when your Workspace has it already, also when it came with Ziffr or from a file.
 
 Choose **See what it adds** to open a Pack's [Preview](#ziffrs-own-packs), drawn with Sample Data. Ziffr first checks that the Marketplace signed exactly that file; a file that fails is not shown. The Preview says who published it, **Checked by program**, and **No person reviewed it** unless one did. It needs no warning about where it came from; texts aimed at assistants are still listed and need a tick. **Use this pack** and **Add to my Workspace** work as for a file.
 
@@ -260,15 +280,15 @@ Opening the page asks the Marketplace for the newest Packs from your server and 
 
 ## Reporting a Pack
 
-While the Marketplace connection is on, a Pack from the Marketplace shows **Report this Pack**, on its Preview and under it in **Installed in this Workspace**. It opens the Marketplace's report form in a new tab, with the Pack and version filled in. The Marketplace is not told which page you came from, and your Ziffr server sends nothing: what you write there goes to the Marketplace from your browser. Use it for content that is illegal, that uses someone else's work or name, that is harmful or misleading, or spam. Reporting changes nothing in your Workspace; to remove a Pack, uninstall it.
+While the Marketplace connection is on, a Pack from the Marketplace shows **Report this Pack**, on its Preview and under **More** on its row under **Installed**. It opens the Marketplace's report form in a new tab, with the Pack and version filled in. The Marketplace is not told which page you came from, and your Ziffr server sends nothing: what you write there goes to the Marketplace from your browser. Use it for content that is illegal, that uses someone else's work or name, that is harmful or misleading, or spam. Reporting changes nothing in your Workspace; to remove a Pack, uninstall it.
 
 ## A withdrawn Pack
 
-A Marketplace can withdraw a Pack, for example when it copied someone's work or turned out to mislead. Ziffr learns this with its daily question about newer versions, which it asks when an Owner or Admin opens the Packs page. The Pack in **Installed in this Workspace** then says **Withdrawn from the Marketplace**, with the reason and **What you installed stays as it is.** Everyone who sees the installed Packs sees the line. Nothing is removed or changed: your Metrics, templates and Themes stay. No update is offered, and the Pack cannot be installed from the Marketplace again. If you no longer want it, **Uninstall…** it as any other Pack. Ziffr believes a withdrawal only when the Marketplace signed it. The line goes when an answer carries the Marketplace's signed word that it takes the withdrawal back; an answer that merely says nothing about the Pack changes nothing.
+A Marketplace can withdraw a Pack, for example when it copied someone's work or turned out to mislead. Ziffr learns this with its daily question about newer versions, which it asks when an Owner or Admin opens the Packs page. The Pack's row under **Installed** then says **Withdrawn from the Marketplace**, with the reason and **What you installed stays as it is.** Everyone who sees the installed Packs sees the line; Owners and Admins see it under **Find a Pack** too. Nothing is removed or changed: your Metrics, templates and Themes stay. No update is offered, and the Pack cannot be installed from the Marketplace again. If you no longer want it, **Uninstall…** it as any other Pack, under **More**. Ziffr believes a withdrawal only when the Marketplace signed it. The line goes when an answer carries the Marketplace's signed word that it takes the withdrawal back; an answer that merely says nothing about the Pack changes nothing.
 
 ## Updating a Pack
 
-Owners and Admins see **Update from a file…** on each installed Pack (an Owner, when it holds Themes). Choose the newer file: its version must be higher than the one installed. Ziffr checks the whole file and lists every item with what the new version does to it (added, changed, removed or the same) and what happens here:
+Owners and Admins find **Update from a file…** under **More** on each installed Pack (an Owner, when it holds Themes). Choose the newer file: its version must be higher than the one installed. Ziffr checks the whole file and lists every item with what the new version does to it (added, changed, removed or the same) and what happens here:
 
 - an item nobody changed is replaced by the new version;
 - an item you changed, such as a renamed Dashboard Template or an edited Theme, stays as you made it, and the new version is offered beside it;
@@ -279,14 +299,14 @@ When the new version has another logo, or none, the update page says **The logo 
 
 A new major version, such as 2.0.0 after 1.4.0, says first that it may change how things look or work. Confirm the same warnings as when installing and choose **Update to …**. The update happens whole or not at all, and the Audit log records it. Metrics, dashboards, decks and Workflows made from the Pack never change.
 
-**New versions offered**, at the top of the page, lists the items you changed that have a newer version waiting. **Take the new version** replaces yours with it; yours stays in its **Versions**, so you can bring it back.
+**New versions offered**, at the top of **Installed**, lists the items you changed that have a newer version waiting. **Take the new version** replaces yours with it; yours stays in its **Versions**, so you can bring it back.
 
 ## Uninstalling a Pack
 
-**Uninstall…** first lists what goes and what stays. It removes every item nobody changed and nothing uses. It keeps, no longer marked as from the Pack, every item you changed and every Theme a dashboard, a deck or the Workspace's default uses. Metrics made from its catalog entries, and everything else made from the Pack, stay as they are. When a kept Theme still shows the Pack's logo, the window says so and offers **Also remove the author's logo from this Theme**, ticked by default: the Pack that brought the logo is gone. A logo you chose yourself always stays. The Audit log records it, with how many Themes lost the logo.
+**Uninstall…**, under **More** on the Pack's row, first lists what goes and what stays. It removes every item nobody changed and nothing uses. It keeps, no longer marked as from the Pack, every item you changed and every Theme a dashboard, a deck or the Workspace's default uses. Metrics made from its catalog entries, and everything else made from the Pack, stay as they are. When a kept Theme still shows the Pack's logo, the window says so and offers **Also remove the author's logo from this Theme**, ticked by default: the Pack that brought the logo is gone. A logo you chose yourself always stays. The Audit log records it, with how many Themes lost the logo.
 ## My Packs
 
-**My Packs** is off unless whoever runs the Installation switches it on. Then it comes first on the Packs page. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and [where it stands](#publish), **Draft** until you publish it. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
+**My Packs** is off unless whoever runs the Installation switches it on. Then it is a view of the Packs page, with the number of your drafts. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and [where it stands](#publish), **Draft** until you publish it. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. Each row shows one main action: **Continue**, **Update** once a version was published, or **Finish publishing** while the Marketplace waits for your confirmation. Everything else about a draft is under **More** (⋯). **Create a Pack** and **Import** stand at the top. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
 ### Create a Pack
 
@@ -296,7 +316,7 @@ The Metrics that a picked dashboard, deck or widget shows come along, with the M
 
 **Widgets** lists the Widget Templates your team saved and the widgets on dashboards you may change, when you see every Metric they show. Widget Templates that came with another Pack are not listed. Nor are widgets without a Metric, notes, free layouts and widgets that show all Metrics with a Tag. One widget is enough for a Pack. Notes tied to one period or row stay out. A widget without a title of its own is called after its Metric, so in what is in the draft Ziffr writes **widget** and its View beside its name, for example **(widget, Line)**, and numbers widgets that would still look alike. Whoever installs the Pack finds the widget under the Pack's name where they add a widget. A Pack with a widget needs Ziffr 0.22 or later.
 
-**Continue** on a draft in **My Packs**, or **Update** once a version of it was published, lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
+**Continue** on a draft in **My Packs**, or **Update** once a version of it was published (under **More** while the row offers **Finish publishing**), lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
 
 **Remove** takes one thing out of the draft; your Workspace stays as it is. It first names what else goes: the Metrics and View Designs that only this thing needed, also ones you had ticked yourself, which you can add again. A Theme stays until you remove it. Something the rest of the Pack uses, such as a Metric on one of its dashboards, cannot be removed before whatever uses it. A Pack holds at least one thing. If it cannot be removed, or the Pack would no longer pass its checks, nothing is saved and the window says why.
 
@@ -328,7 +348,7 @@ While something is left to finish, the step lists it and **Publish** is off. Oth
 - **The id and the version** are set for you. The file goes out with an id that begins with `unpublished/`; the Marketplace gives the Pack its name under yours, and the draft takes it once the Pack is live. The first version is 1.0.0. After that the first number goes up when something was removed (a Metric, template, design, Theme, Position or list), the second when something was added, and the last for any other change.
 - Each press is written to the [Audit Log](16-workspace-settings.md#audit-log), with the Pack's name and version.
 
-**My Packs** shows where each draft stands and asks the Marketplace when you open it. **Check status** asks again.
+**My Packs** shows where each draft stands and asks the Marketplace when you open it. **Check status**, under **More**, asks again.
 
 | It says | What it means |
 | --- | --- |
@@ -342,7 +362,7 @@ While something is left to finish, the step lists it and **Publish** is off. Oth
 | **Withdrawn** | Taken off again, with the reason. |
 | **Expired** | Nobody confirmed it in time. Publish again. |
 
-What is shown is about the file you sent last, not about changes you made since. If your Ziffr is reached over plain `http` (other than on `localhost`), the Marketplace takes no file from it: use **Download JSON** on My Packs and upload the file on the Marketplace.
+What is shown is about the file you sent last, not about changes you made since. If your Ziffr is reached over plain `http` (other than on `localhost`), the Marketplace takes no file from it: use **Download JSON**, under **More** on My Packs, and upload the file on the Marketplace.
 
 A computer is the better place for this step.
 
@@ -350,18 +370,18 @@ A computer is the better place for this step.
 
 A draft is a Pack's JSON file, which you can change with any editor or AI assistant. A draft holds at most 1 MiB, and you have at most 20 drafts. [Add a role to a Pack file](../guides/add-a-role.md) shows how to add someone who approves a number, and a list such as your shops.
 
-- **Download JSON** saves the draft's file exactly as it is stored.
-- **Upload a JSON file** makes a new draft of a Pack file.
-- **Upload changed JSON**, on a draft, brings a changed file back. Ziffr checks it first and then lists what it **Removes**, **Changes** and **Adds** against your draft: Metrics, templates, View Designs, Analysis Recipes, Themes, Positions, Repeats and what the Pack says about itself, such as its guide. A changed item that loses something beside its description, such as its Repeat, says so. Nothing happens until you choose **Replace my draft**; **Keep my draft** leaves it as it is. Read the list of what goes: an older file you downloaded earlier takes newer work out.
+- **Download JSON**, under **More** on a draft, saves the draft's file exactly as it is stored.
+- **Import**, then **From a JSON file**, makes a new draft of a Pack file.
+- **Upload changed JSON**, under **More** on a draft, brings a changed file back. Ziffr checks it first and then lists what it **Removes**, **Changes** and **Adds** against your draft: Metrics, templates, View Designs, Analysis Recipes, Themes, Positions, Repeats and what the Pack says about itself, such as its guide. A changed item that loses something beside its description, such as its Repeat, says so. Nothing happens until you choose **Replace my draft**; **Keep my draft** leaves it as it is. Read the list of what goes: an older file you downloaded earlier takes newer work out.
 
-- **Import from GitHub** makes a new draft of a file you keep in a public repository. Open the file on github.com and paste the address your browser shows, such as `https://github.com/owner/repository/blob/main/my.pack.json`, with nothing after a `?` or `#`. Ziffr stores no GitHub account or token, so for a private file, download it and upload it instead.
-- **Check GitHub for changes**, on a draft made that way, reads the file at that address again. It happens only when you choose it and publishes nothing. You get the same list as for **Upload changed JSON**, and nothing happens until you choose **Replace my draft**.
+- **Import**, then **From GitHub**, makes a new draft of a file you keep in a public repository. Open the file on github.com and paste the address your browser shows, such as `https://github.com/owner/repository/blob/main/my.pack.json`, with nothing after a `?` or `#`. Ziffr stores no GitHub account or token, so for a private file, download it and upload it instead.
+- **Check GitHub for changes**, under **More** on a draft made that way, reads the file at that address again. It happens only when you choose it and publishes nothing. You get the same list as for **Upload changed JSON**, and nothing happens until you choose **Replace my draft**.
 
 If the file cannot be read, Ziffr says no more than that, and says so too when the Installation cannot reach GitHub. You can have 30 files read from GitHub in an hour. The Installation reads 500 an hour for everyone together, and past that says it cannot reach GitHub.
 
 In a draft made with **Create a Pack**, an item you changed or removed in the file no longer counts as the thing in your Workspace it was copied from. It has no **Take it again**, and adding that thing again puts a copy beside what you wrote.
 
-A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft, even when both have the same name: Ziffr shows the file's id and the draft's, and **Add as a new draft** keeps both. When an address typed for **Import from GitHub** is refused, or its file cannot be read, the reason stays under the field until you change the address.
+A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft, even when both have the same name: Ziffr shows the file's id and the draft's, and **Add as a new draft** keeps both. When an address typed for **From GitHub** is refused, or its file cannot be read, the reason stays under the field until you change the address.
 
 ## Export as Pack
 

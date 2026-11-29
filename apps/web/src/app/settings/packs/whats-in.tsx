@@ -79,7 +79,7 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
         <Taken taken={taken} />
         <p className="flex flex-wrap gap-x-4">
           <Link className="inline-flex min-h-11 items-center underline" href={`/settings/packs/drafts/${taken.id}`}>Open the draft</Link>
-          <Link className="inline-flex min-h-11 items-center underline" href="/settings/packs">Back to Packs</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href="/settings/packs?view=mine">Back to Packs</Link>
         </p>
       </div>
     );

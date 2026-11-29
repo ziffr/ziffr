@@ -17,7 +17,7 @@ export default async function NewPackPage() {
   const options = await packDraftOptions(actor);
   return (
     <>
-      <Link href="/settings/packs" className="inline-flex min-h-11 items-center text-sm underline">Back to Packs</Link>
+      <Link href="/settings/packs?view=mine" className="inline-flex min-h-11 items-center text-sm underline">Back to Packs</Link>
       <PageHeader title="Create a Pack" sub="Pick what is in it. Only you see the draft." />
       <DesktopOnly path="/settings/packs/new" />
       <WhatsIn options={options} />

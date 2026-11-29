@@ -18,7 +18,9 @@ import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 
-export default async function PacksPage() {
+export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> } = {}) {
+  // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
+  const view = (await searchParams)?.view;
   const actor = await currentActor();
   const [installed, demo, numberStyle, people, offers] = await Promise.all([listInstalledPacks(actor), isDemo(), numberStyleOf(actor.workspaceId), getProfileMap(), offeredItems(actor)]);
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
@@ -67,6 +69,7 @@ export default async function PacksPage() {
         numberStyle={numberStyle}
         practice={practice}
         after={after}
+        view={typeof view === "string" ? view : undefined}
       />
     </>
   );

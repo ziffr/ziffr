@@ -1,7 +1,8 @@
 "use client";
-// "My Packs" on the Packs page (spec 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its name,
-// version and state (asked of the Marketplace when the list is opened), Continue or Update, Download JSON, Upload changed JSON, Check GitHub for changes and Delete; Create a Pack,
-// Upload a JSON file and Import from GitHub make a new one. The list gets names, versions and ids of the viewer's drafts
+// "My Packs" on the Packs page (specs 0072 and 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its
+// name, version and state (asked of the Marketplace when the list is opened) and one main action: Continue, Update or
+// Finish publishing. Download JSON, Upload changed JSON, Check GitHub for changes, Check status and Delete sit under the
+// row's menu; Create a Pack and Import make a new one. The list gets names, versions and ids of the viewer's drafts
 // only; a draft's file reaches the browser when its creator downloads it.
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -15,6 +16,8 @@ import { shown, unwrap } from "@/lib/action-error";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import { DraftFile, NewDraft } from "./draft-upload";
 import { mayStillChange, PublishDetails, publishStateName } from "./publish-state";
+import { stepPath } from "./draft-steps";
+import { useRowMenu } from "./row-menu";
 
 /** The list of the viewer's Pack Drafts. `publishing` is whether the Marketplace may be asked about them. */
 export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; publishing: boolean }) {
@@ -46,36 +49,48 @@ export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; pu
     });
   };
   return (
-    <section aria-labelledby="my-packs">
-      <h2 id="my-packs" className="text-sm font-medium">My Packs</h2>
-      <p className="mb-2 text-sm text-muted-foreground">Packs you are making. Only you see them.</p>
-      <Link href="/settings/packs/new" className={buttonVariants({ className: "mb-3 h-11" })}>Create a Pack</Link>
-      <NewDraft />
+    <section aria-label="My Packs">
+      <NewDraft lead="Packs you are making. Only you see them.">
+        <Link href="/settings/packs/new" className={buttonVariants({ className: "h-11" })}>Create a Pack</Link>
+      </NewDraft>
       {!left.length ? <p className="text-sm text-muted-foreground">No Pack Draft yet.</p> : (
-        <ul className="space-y-3">
-          {left.map((d) => {
-            const name = d.name ?? "Pack without a name";
-            // Spec 0073: a draft never published is continued, a published one is updated.
-            const open = d.published ? "Update" : "Continue";
-            return (
-              <li key={d.id} className="stock flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-card)] p-4 text-sm">
-                <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                  <span className="min-w-0 break-words font-medium">{name}</span>
-                  {d.version && <span className="fig text-muted-foreground">{d.version}</span>}
-                  <span className="text-xs text-muted-foreground">{publishStateName(d.publish)}</span>
-                </div>
-                {d.publish && <div className="w-full"><PublishDetails status={d.publish} /></div>}
-                <DraftFile id={d.id} name={name} fromGithub={d.fromGithub} disabled={pending}>
-                  <Link href={`/settings/packs/drafts/${d.id}`} aria-label={`${open} ${name}`} className={buttonVariants({ variant: "outline", className: "h-11" })}>{open}</Link>
-                  {publishing && mayStillChange(d.publish) && <Button variant="outline" disabled={pending} aria-label={`Check the status of ${name}`} onClick={() => check(d.id)}>Check status</Button>}
-                  <Button variant="outline" disabled={pending} aria-label={`Delete ${name}`} onClick={() => remove(d.id, name)}><Trash2 aria-hidden /> Delete</Button>
-                </DraftFile>
-              </li>
-            );
-          })}
+        <ul className="stock divide-y divide-[var(--color-rule)] rounded-[var(--radius-card)]">
+          {left.map((d) => <DraftRow key={d.id} draft={d} publishing={publishing} pending={pending} onCheck={check} onDelete={remove} />)}
         </ul>
       )}
       {dialog}
     </section>
+  );
+}
+
+/** One Pack Draft: what it is and where it stands, its main action, and the rest under its menu. */
+function DraftRow({ draft: d, publishing, pending, onCheck, onDelete }: { draft: PackDraftSummary; publishing: boolean; pending: boolean; onCheck: (id: string) => void; onDelete: (id: string, name: string) => void }) {
+  const name = d.name ?? "Pack without a name";
+  const menu = useRowMenu(name);
+  // Spec 0073: a draft never published is continued, a published one is updated.
+  const open = d.published ? "Update" : "Continue";
+  // A Hand-over nobody confirmed yet is finished on the draft's Publish step, where publishing is offered.
+  const waits = publishing && d.publish?.state === "waiting-for-person";
+  const openLink = (variant: "outline" | "ghost") => <Link href={`/settings/packs/drafts/${d.id}`} aria-label={`${open} ${name}`} className={buttonVariants({ variant, className: "h-11" })}>{open}</Link>;
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 text-sm sm:px-5">
+      <div className="min-w-0 flex-1 basis-60 space-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="min-w-0 break-words text-base font-medium">{name}</h2>
+          {d.version && <span className="fig text-muted-foreground">{d.version}</span>}
+          <span className={`rounded-full border px-2 py-0.5 text-xs ${d.publish?.state === "waiting-for-person" ? "border-primary font-semibold" : "border-input text-muted-foreground"}`}>{publishStateName(d.publish)}</span>
+        </div>
+        {d.publish && <PublishDetails status={d.publish} />}
+      </div>
+      <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
+        {waits ? <Link href={stepPath(d.id, 5)} aria-label={`Finish publishing ${name}`} className={buttonVariants({ className: "h-auto min-h-11 whitespace-normal text-center" })}>Finish publishing</Link> : openLink("outline")}
+        {menu.button}
+      </div>
+      <DraftFile id={d.id} name={name} fromGithub={d.fromGithub} disabled={pending} menu={menu.panel}>
+        {waits && openLink("ghost")}
+        {publishing && mayStillChange(d.publish) && <Button variant="ghost" className="h-11" disabled={pending} aria-label={`Check the status of ${name}`} onClick={() => onCheck(d.id)}>Check status</Button>}
+        <Button variant="ghost" className="h-11 text-destructive" disabled={pending} aria-label={`Delete ${name}`} onClick={() => onDelete(d.id, name)}><Trash2 aria-hidden /> Delete</Button>
+      </DraftFile>
+    </li>
   );
 }

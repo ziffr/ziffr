@@ -220,7 +220,7 @@ node packages/pack/dist/cli.js check my.pack.json
 | Step 1 | The Position Area lead | The Workflow Template Weekly takings, and the Pack's version |
 | Step 2 | The Position Shop manager and the Repeat Shop | The Metric Takings, the Position Area lead, and what the Pack says about itself: file format, version, summary and the Ziffr version it needs |
 
-No draft yet? Choose **Upload a JSON file**. Keep the Pack's `id`: a file with another id does not replace the draft.
+No draft yet? On **My Packs**, choose **Import**, then **From a JSON file**. Keep the Pack's `id`: a file with another id does not replace the draft.
 
 **Without My Packs:** an Owner or Admin can, on the Packs page, [choose the file to install it](../user-guide/19-packs.md#installing-from-a-file), or **Update from a file…** on the installed Pack, which takes only a higher `version`. The Preview shows who does what.
 
