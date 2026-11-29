@@ -32,6 +32,8 @@ export function SendPack({ id }: { id: string }) {
     setAt("preparing");
     try {
       const prepared = unwrap(await prepareDraftHandOver(id));
+      // Closed while the file was prepared: posting now would open another window, whose answer nobody listens for.
+      if (marketplaceWindow.closed) return setAt("ready");
       const fields = handOverFields(prepared.file, window.location.origin, prepared.nonce);
       if (!fields.ok) throw new Error(fields.problems[0].message);
       const expected = { marketplace: new URL(prepared.address).origin, window: marketplaceWindow, nonce: prepared.nonce };
