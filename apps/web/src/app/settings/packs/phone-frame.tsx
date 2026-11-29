@@ -7,7 +7,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 
 /** The width of the phone shown, in CSS pixels. */
-export const PHONE_WIDTH = 390;
+const PHONE_WIDTH = 390;
 
 const EMPTY = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>";
 
