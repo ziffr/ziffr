@@ -107,17 +107,19 @@ export async function askToJoin(workspaceId: string) {
   });
 }
 
-/** The Owner ends their trial now (spec 0021): it is deleted with everything in it, and they are signed out. */
+/** The Owner ends this Trial Workspace now (spec 0021): it is deleted with everything in it. They are signed out when
+ * their account went with it, and go Home when they belong to another Workspace (spec 0072). */
 export async function endMyTrial(): Promise<{ error: string } | void> {
+  let accountKept = false;
   try {
-    await coreEndTrialNow(await currentActor());
+    ({ accountKept } = await coreEndTrialNow(await currentActor()));
   } catch (e) {
     // Only the core's refusals say why; a database or programming error is logged and answered with one line.
     const words = forPeople(e);
     if (words === null) console.error("Ending a trial failed:", e);
     return { error: words ?? UNEXPECTED };
   }
-  await (await authClient()).auth.signOut();
+  if (!accountKept) await (await authClient()).auth.signOut();
   (await cookies()).delete(WORKSPACE_COOKIE);
-  redirect("/login");
+  redirect(accountKept ? "/" : "/login");
 }
