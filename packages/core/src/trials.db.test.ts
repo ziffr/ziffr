@@ -1,10 +1,11 @@
 // Trial Workspaces through the core, against the real database (spec 0021, ticket 1; spec 0072, ticket 8): made only
 // with the setting, up to three of one person ending together, never past the cap, and closed to everyone else.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { acceptInvitation, createInviteLink, decideJoinRequest, inviteByEmail, joinableWorkspaces, setJoinDomain } from "./invitations";
+import { deleteMetric } from "./metrics";
 import { createWorkspace } from "./page-data";
 import { endTrialNow } from "./trial-end";
 import { trialUsage } from "./trial-usage";
@@ -395,10 +396,11 @@ describe("what a deleted Trial Workspace sent stays counted (spec 0072)", () => 
     expect(await slot(await trial(t.sara), 6)).toBe(false);
   });
 
+  const queued = async (ws: string, who: string, actionId: number | null = null) => (await db().from("deliveries")
+    .insert({ connector: "email", recipient_id: who, kind: "notice", workspace_id: ws, action_id: actionId, subject: "s", body: "b", mail_state: "queued" }).select("id").single().throwOnError()).data!.id as number;
+  const claimSend = async (id: number, perDay: number) => (await db().rpc("claim_trial_send", { p_id: id, p_per_day: perDay }).throwOnError()).data;
+
   it("counts messages", async () => {
-    const queued = async (ws: string, who: string) => (await db().from("deliveries")
-      .insert({ connector: "email", recipient_id: who, kind: "notice", workspace_id: ws, subject: "s", body: "b", mail_state: "queued" }).select("id").single().throwOnError()).data!.id as number;
-    const claimSend = async (id: number, perDay: number) => (await db().rpc("claim_trial_send", { p_id: id, p_per_day: perDay }).throwOnError()).data;
     const t = await remade(async (ws, who) => {
       for (let i = 0; i < 2; i++) expect(await claimSend(await queued(ws, who), 2)).toBe("ok");
     });
@@ -429,6 +431,48 @@ describe("what a deleted Trial Workspace sent stays counted (spec 0072)", () => 
     expect(kept!.some((k) => String(k.address_hash).includes(address))).toBe(false);
     // These count for all trials of a shared test database: removed again.
     await db().from("trial_spent").delete().eq("sender", t.sara).throwOnError();
+  });
+
+  it("counts the messages of a deleted Metric, once also when its Workspace goes after it", async () => {
+    const sara = await newcomer();
+    const ws = await trial(sara);
+    const actor = { workspaceId: ws, personId: sara, role: "owner" as const };
+    // Inserted directly: creating it through the core may ask its Submitter, which is a message of its own.
+    const metric = (await db().from("metrics").insert({
+      slug: `m-${randomUUID().slice(0, 8)}`, name: "Visits", owner_id: sara, workspace_id: ws, unit: "", format: "number", decimals: 0, period: "month",
+      submission_rule: "overwrite", polarity: "higher", sources: ["web_form"],
+    }).select("id").single().throwOnError()).data!.id as number;
+    const action = (await db().from("actions")
+      .insert({ workspace_id: ws, metric_id: metric, period_start: "2026-01-01", asker_id: sara, assignee_id: sara, question: "Why?", kind: "question" })
+      .select("id").single().throwOnError()).data!.id as number;
+    for (let i = 0; i < 2; i++) expect(await claimSend(await queued(ws, sara, action), 2)).toBe("ok");
+    await deleteMetric(actor, metric, "Visits");
+    // The Deliveries and their send rows are gone with the Metric; the day's count is not.
+    expect((await db().from("trial_sends").select("delivery_id").eq("workspace_id", ws).throwOnError()).data).toEqual([]);
+    expect(await claimSend(await queued(ws, sara), 2)).toBe("wait");
+    expect(await claimSend(await queued(ws, sara), 3)).toBe("ok");
+    const { data } = await db().from("workspaces").select("trial_group").eq("id", ws).single().throwOnError();
+    await db().from("workspaces").delete().eq("id", ws).throwOnError();
+    const kept = await db().from("trial_spent").select("id").eq("trial", (data!.trial_group as string | null) ?? ws).eq("kind", "message").throwOnError();
+    expect(kept.data).toHaveLength(3);
+  });
+
+  it("drops a deleted person's id and keeps what they sent counted", async () => {
+    const address = `a-${randomUUID()}`;
+    const hash = createHash("sha256").update(address).digest("hex");
+    const t = await remade(async (ws, who) => {
+      const id = await invitation(ws, who);
+      await db().from("invitation_emails").insert({ invitation_id: id, workspace_id: ws, sent_by: who, address_key: address, in_trial: true }).throwOnError();
+    });
+    await db().from("workspaces").delete().in("id", [t.first, t.again]).throwOnError();
+    await db().rpc("delete_lone_person", { p_person: t.sara }).throwOnError();
+    const kept = await db().from("trial_spent").select("sender").eq("address_hash", hash).throwOnError();
+    expect(kept.data).toEqual([{ sender: null }]);
+    const noa = await newcomer();
+    const id = await invitation(await trial(noa), noa);
+    expect((await claim(id, noa, address, { workspace: 100, address: 1, sender: 100 })).data).toBe("limit");
+    // It counts for all trials of a shared test database: removed again.
+    await db().from("trial_spent").delete().eq("address_hash", hash).throwOnError();
   });
 
   it("keeps the table closed to the public keys", async () => {
