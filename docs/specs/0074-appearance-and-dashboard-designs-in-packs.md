@@ -23,6 +23,11 @@
 9. **Experimental from the start,** in the owner's words: "lets start with experimental directly". There is no separate private-only phase first. Ziffr's two Packs ship marked **Experimental** as soon as they work. The private Try-out for a person (decision 5) stays.
 10. **An assistant may not save a Pack Draft,** for now.
 11. **Others may publish Experimental designs from the start,** with a clear warning that things might still change, as with an experimental feature or API.
+12. **The warning is shown** to the publisher at **Publish**, and to a person before they try or install a design.
+13. **The Marketplace marks it Experimental.**
+14. **Every publish check applies to `/0` too.**
+15. **A design Ziffr can no longer read falls back safely** to the standard look.
+16. **Publishers get notice before a format change.**
 
 Constraints given with these decisions:
 
@@ -422,14 +427,14 @@ Ziffr runs no model. It makes the person's own assistant good at this:
 
 ## Experimental designs
 
-Others may publish `/0` designs from the start, and people are clearly warned that things might still change (decision 11). How that works is proposed here:
+Others may publish `/0` designs from the start, and people are clearly warned that things might still change (decision 11). The safeguards are decided (decisions 12 to 16). The details under each, such as the wording and the length of the notice, are this spec's proposal:
 
-- **The warning** is Ziffr's own words in Ziffr's own colours, which no design changes: "Experimental. The format of this design may still change. After an update of Ziffr it may look different or stop working, and Ziffr then shows its standard look."
+- **The warning** (decision 12) is Ziffr's own words in Ziffr's own colours, which no design changes: "Experimental. The format of this design may still change. After an update of Ziffr it may look different or stop working, and Ziffr then shows its standard look."
 - **Where it shows:** to the publisher at **Publish**, and to a person before they try a design, install its Pack or add it to themselves.
-- **The mark:** every Pack that holds a `/0` design is marked **Experimental** in the Marketplace, in the list and on the Pack page. Ziffr works the mark out from the file, so a publisher cannot leave it off.
-- **The same checks:** every check at **Publish** and in the Marketplace applies to `/0` as to any other format: contrast, the size and depth limits, unknown fields, and never hiding what a person must see. Experimental lowers no bar.
-- **A design Ziffr can no longer read** gives way to the standard look, with one plain line: "This design no longer works with this version of Ziffr. You see the standard look." An Appearance Design falls back to "Ziffr", a Dashboard Design to Grid. It never breaks a dashboard or the app, and a Snapshot stays readable.
-- **Notice of a format change:** a change to a `/0` format is announced at least 14 days before the release that makes it. The release note and the format's reference page say what changes and what to do, and My Packs shows the publisher the same on a draft that holds the format. The checker then names each field to change. A Pack that uses the changed shape states that release as its `ziffr` minimum. A change that closes a security or visibility hole takes effect at once, with the same information.
+- **The mark** (decision 13): every Pack that holds a `/0` design is marked **Experimental** in the Marketplace, in the list and on the Pack page. Ziffr works the mark out from the file, so a publisher cannot leave it off.
+- **The same checks** (decision 14): every check at **Publish** and in the Marketplace applies to `/0` as to any other format: contrast, the size and depth limits, unknown fields, and never hiding what a person must see. Experimental lowers no bar.
+- **A design Ziffr can no longer read** (decision 15) gives way to the standard look, with one plain line: "This design no longer works with this version of Ziffr. You see the standard look." An Appearance Design falls back to "Ziffr", a Dashboard Design to Grid. It never breaks a dashboard or the app, and a Snapshot stays readable.
+- **Notice of a format change** (decision 16): a change to a `/0` format is announced at least 14 days before the release that makes it. The release note and the format's reference page say what changes and what to do, and My Packs shows the publisher the same on a draft that holds the format. The checker then names each field to change. A Pack that uses the changed shape states that release as its `ziffr` minimum. A change that closes a security or visibility hole takes effect at once, with the same information.
 
 ## The Marketplace and older Ziffr
 
