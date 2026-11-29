@@ -14,6 +14,7 @@ export function reportMarkdown(outcomes: Outcome[], model: string): string {
   }
   for (const o of outcomes.filter((x) => x.checks.some((c) => !c.ok))) {
     out.push("", `### ${o.id}`, "", ...o.checks.filter((c) => !c.ok).map((c) => `- ${c.name}${c.detail ? `: ${c.detail.replace(/\s+/g, " ").slice(0, 300)}` : ""}`));
+    out.push(`- tools called: ${o.called.join(", ") || "none"}`);
     if (o.note) out.push(`- note: ${o.note}`);
     if (o.lastWords) out.push("", `> ${o.lastWords.replace(/\s+/g, " ").slice(0, 400)}`);
   }

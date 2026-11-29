@@ -97,11 +97,13 @@ export async function keepDraftStatusKey(id: string, nonce: string, statusKey: s
   });
 }
 
-/** Asks the Marketplace where one of the viewer's drafts stands. */
+/** Asks the Marketplace where one of the viewer's own drafts stands, and answers what is then kept: only what their
+ * pages show anyway, never the Status Key. */
 export async function checkDraftStatus(id: string) {
   return attempt(async () => {
-    await refreshPackStatus(await currentActor(), String(id ?? ""));
+    const status = await refreshPackStatus(await currentActor(), String(id ?? ""));
     revalidatePath("/settings/packs", "layout");
+    return status;
   });
 }
 

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Play } from "lucide-react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { saveDraftSetUp } from "@/app/pack-draft-actions";
 import { TEXT_BUTTON } from "@/app/use-pack/parts";
@@ -14,7 +15,7 @@ import type { PackDraftSetUp } from "@ziffr/core/pack-draft-steps";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { PackSetUpFields, type SetUpState } from "./describe-set-up";
 import { DraftFile } from "./draft-upload";
-import { stepPath } from "./draft-steps";
+import { LONG_BUTTON, stepPath } from "./draft-steps";
 import { TryIt } from "./try-it";
 
 const ADD_A_ROLE = "https://docs.ziffr.net/packs-and-themes/add-a-role/";
@@ -36,7 +37,7 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
         return;
       }
       setState((s) => ({ ...s, setUpProblems: res.problems }));
-      toast.error("Not saved", { description: "See what to change at the fields." });
+      toast.error("Not saved", { description: "See the list above the buttons." });
       // The first field with a problem takes the focus, once it is marked.
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     } catch (e) {
@@ -47,17 +48,27 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
   return (
     <div className="max-w-2xl space-y-8 text-sm [overflow-wrap:anywhere]">
       {draft.positions.length === 0 && draft.repeats.length === 0 && (
-        <div className="space-y-2 rounded-[var(--radius-input)] bg-muted p-3">
+        <details className="rounded-[var(--radius-input)] bg-muted px-3">
+          <summary className="cursor-pointer py-3 font-medium">Roles and lists are added in the draft’s file</summary>
+          <div className="space-y-2 pb-3">
           <p>This Pack has no roles, such as who approves a number, and no lists, such as your shops. You add them in the file: download it, change it and upload it again. <a href={ADD_A_ROLE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Add a role<span className="sr-only"> (opens in a new tab)</span></a></p>
           <div className="space-y-2"><DraftFile id={draft.id} name={draft.tried.pack.name} fromGithub={draft.fromGithub} disabled={pending}>{null}</DraftFile></div>
-        </div>
+          </div>
+        </details>
       )}
-      <form ref={form} noValidate className="phone-fields space-y-5" onSubmit={(e) => { e.preventDefault(); save(stepPath(draft.id, 4)); }}>
+      <p>Whoever sets your Pack up answers these, so that it fits their own team.</p>
+      <form id="set-up" ref={form} noValidate className="phone-fields space-y-5" onSubmit={(e) => { e.preventDefault(); save(stepPath(draft.id, 4)); }}>
         <PackSetUpFields state={state} setState={setState} />
-        {whole.length > 0 && <ul role="alert" className="space-y-1 font-medium text-destructive">{whole.map((p, i) => <li key={i}>{p.message}</li>)}</ul>}
+        {state.setUpProblems.length > 0 && (
+          <div role="alert" className="space-y-1 text-destructive">
+            <p className="font-medium">Nothing was saved. Change {state.setUpProblems.length === 1 ? "this" : "these"} first:</p>
+            <ul>{state.setUpProblems.map((p, i) => <li key={i}>{p.message}</li>)}</ul>
+            {state.setUpProblems.length > whole.length && <Button type="button" variant="outline" className={TEXT_BUTTON} onClick={() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()}>Go to the first field</Button>}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" className={TEXT_BUTTON} disabled={pending}>Save and go on <ArrowRight aria-hidden /></Button>
-          <Button type="button" variant="outline" className={TEXT_BUTTON} disabled={pending} onClick={() => save()}>Save</Button>
+          <Button type="submit" className={cn(TEXT_BUTTON, LONG_BUTTON)} disabled={pending}>Save and go to step 4: Preview <ArrowRight aria-hidden /></Button>
+          <Button type="button" variant="outline" className={TEXT_BUTTON} disabled={pending} onClick={() => save()}>Save and stay here</Button>
         </div>
       </form>
       <section aria-labelledby="installer-screens" className="space-y-2">

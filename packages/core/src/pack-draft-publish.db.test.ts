@@ -146,6 +146,8 @@ describe("publishing a Pack Draft", () => {
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("while it has problems");
     await replacePackDraft(actor, id, JSON.stringify({ ...doc, author: { name: PACK_DRAFT_NO_AUTHOR } }));
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("Name the author of the Pack.");
+    await replacePackDraft(actor, id, JSON.stringify({ ...doc, summary: "Call 030 1234567 about the forecast." }));
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow("looks like a phone number");
     await replacePackDraft(actor, id, sales);
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("Made for");
     await look(actor, id);
