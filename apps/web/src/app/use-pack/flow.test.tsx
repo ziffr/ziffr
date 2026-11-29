@@ -242,6 +242,16 @@ describe("a Pack without Positions", () => {
     expect(actions.takeStep.mock.calls[0][0].confirmed?.fileMark).toBe("ab12");
   });
 
+  it("keeps the mark of the file first looked at when the page reads another one", async () => {
+    const actions = server(shop);
+    await show(data(shop, { fileMark: "ab12" }), actions);
+    await press("Use this pack");
+    await press("Continue");
+    await show(data(shop, { fileMark: "cd34" }), actions);
+    await press("Set it up");
+    expect(actions.takeStep.mock.calls[0][0].confirmed?.fileMark).toBe("ab12");
+  });
+
   it("without a dashboard draws the deck's slides, preselects the system and offers its template at the end", async () => {
     const actions = server(board, [{ done: true, result: result({ dashboards: [], source: "system", templates: [{ id: "google-sheets", label: "Google Sheets", reads: "", needs: "", rows: true }] }) }]);
     await show(data(board), actions);

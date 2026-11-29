@@ -160,6 +160,9 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const [result, setResult] = useState<PackStartResult | null>(null);
   // Whether "Set it up" added someone who is not in Ziffr yet: nothing can be shared with them for now.
   const [addedPeople, setAddedPeople] = useState(false);
+  // The Marketplace file this page opened with. A later read of the page may bring another one while the answers, the
+  // tick with them, stay: the mark kept here makes the server refuse until the page is loaded again.
+  const [lookedAt] = useState(options.fileMark);
   const { confirm, dialog } = useConfirm();
   // One object for the finished set-up, so the panel that reads with it does not start again on every draw.
   const installed = result?.pack.installId;
@@ -233,7 +236,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
             onSetUp={() => {
               setAddedPeople(plan!.contacts.length > 0);
               // Which Marketplace file was looked at goes along: the server installs that one or none.
-              const looked = options.fileMark ? { confirmed: { ...choices.confirmed, fileMark: options.fileMark } } : {};
+              const looked = lookedAt ? { confirmed: { ...choices.confirmed, fileMark: lookedAt } } : {};
               setSent({ ...choices, shares: tickedShares(plan!.shares, answers), ...looked });
             }}
           />
