@@ -1,7 +1,7 @@
 "use client";
 // The first screen of a guided Pack set-up (spec 0068; GLOSSARY: Pack, Preview, Sample Data): the Pack's name and one
 // sentence, its first dashboard drawn with Sample Data (without one, its deck's first slides), "Use this pack", what
-// happens and what the person needs. For one of Ziffr's own Packs it is the Pack's Preview as the Packs page shows it,
+// happens and what the person needs. For a Pack not installed yet it is the Pack's Preview as the Packs page shows it,
 // with the button in Install's place. The drawing holds made-up numbers only, never the Workspace's.
 import { useMemo } from "react";
 import { ScreenHeading } from "@/app/first-steps/parts";
@@ -45,7 +45,7 @@ function PackDrawing({ drawing, viewer, numberStyle }: Look & { drawing: PackSta
 
 type Props = Look & {
   step: Extract<StartStep, { step: "preview" }>;
-  /** The Pack's whole Preview, where there is one: a Pack of Ziffr's own. */
+  /** The Pack's whole Preview, where there is one: a Pack not installed yet. */
   view: PackPreview | null;
   drawing: PackStartDrawing | null;
   /** The key of the dashboard drawn, so the list below does not draw it again. */

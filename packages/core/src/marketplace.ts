@@ -10,21 +10,25 @@
 // signature says where a file came from, the checks are the protection. A Pack counts as withdrawn, or as restored,
 // only by such a statement too; of two, the one with the higher sequence, so leaving one out changes nothing. A
 // statement of a key revoked since is not believed. A listing is not signed: it only says what to show, and of what it
-// says beyond the basics (spec 0072) whatever is unknown or malformed is dropped.
+// says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
+// preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
+// installs the very bytes it just verified, only when their mark is the one the person looked at.
 import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
 import { knownAudience } from "@ziffr/pack/audience";
 import { isPackTag } from "@ziffr/pack/pack-tag";
+import { createHash } from "node:crypto";
 import { TOPICS } from "./first-steps-screens";
 import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { settingsInEffect } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
-import { checkPack, PACK_LIMITS, versionBelow } from "./pack";
-import { assertManages, installPack, previewPack, type PackOrigin, type PackRead } from "./packs";
+import { checkPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
+import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { privateMailHost } from "./mail-hosts";
+import { rememberListed } from "./marketplace-listed";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
 
@@ -113,7 +117,7 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
     throw new MarketplaceUnavailable();
   }
   if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
-  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not know that Pack or version.");
+  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Pack or version (any more): it may have been withdrawn. Nothing was installed.");
   if (answer.status !== 200) throw new MarketplaceUnavailable();
   try {
     return JSON.parse(answer.body);
@@ -200,9 +204,13 @@ export async function searchMarketplace(actor: Actor, query: string, filters?: M
   assertManages(actor);
   // Cut by characters, so that none is cut in half.
   const q = [...String(query ?? "").slice(0, 4 * MARKETPLACE_CONTRACT.query).replace(/\s+/g, " ").trim()].slice(0, MARKETPLACE_CONTRACT.query).join("");
+  const { url } = await connection();
   const answer = await ask(marketplaceSearchPath({ q, ziffr: PACK_ZIFFR_VERSION, ...chosen(filters) })) as { packs?: unknown };
   const packs = Array.isArray(answer?.packs) ? answer.packs.slice(0, MARKETPLACE_CONTRACT.results) : [];
-  return holdFeatured(packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
+  const found = holdFeatured(packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
+  // Only what is listed here may be fetched for a card's picture (marketplace-drawings.ts).
+  rememberListed(url.href, found);
+  return found;
 }
 
 /** The keys this Ziffr trusts, by part: the ones it ships, and the server's own (ZIFFR_MARKETPLACE_PUBLIC_KEY,
@@ -260,7 +268,7 @@ const REFUSED: Record<StatementRefusal, string> = {
 /** A version's file from the Marketplace, its Signed Statement checked and the file checked to be the Pack and version
  * asked for. A file whose statement does not hold is refused (specs 0030 and 0059), whatever else it holds. `origin`
  * says what the statement proves, and whether a moderator looked. */
-async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin }> {
+export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string }> {
   const path = marketplaceVersionPath(String(packId), String(version));
   if (!path) throw new Forbidden();
   await assertNotWithdrawn(String(packId));
@@ -279,7 +287,7 @@ async function signedFile(packId: string, version: string): Promise<{ file: stri
   const res = checkPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
   if (res.ok && res.pack.license === "Ziffr-Pack-1.0") throw new MarketplaceUnavailable("Paid Packs cannot be installed yet.");
-  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed } };
+  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key };
 }
 
 /** A Marketplace Pack's Preview, as for a file, shown as from the Marketplace (Owners and Admins), with the address of
@@ -318,6 +326,33 @@ export async function installFromMarketplace(actor: Actor, packId: string, versi
   assertManages(actor);
   const { file, origin } = await signedFile(packId, version);
   return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+}
+
+/** A Marketplace Pack the guided set-up starts before it is installed. `mark` tells one file from another. */
+export type MarketplacePackToStart = {
+  pack: Pack;
+  preview: PackPreview;
+  /** The SHA-256 of the file all of this was read from. */
+  mark: string;
+  /** Installs that very file, as `installFromMarketplace` does. */
+  install: (confirmed?: { assistantTexts?: boolean }) => Promise<number>;
+};
+
+/** A Marketplace version's file, fetched now with its signature and every check, for the guided set-up (Owners and
+ * Admins): its Preview and the install of that same file. Nothing is written until `install` is called. */
+export async function marketplacePackToStart(actor: Actor, packId: string, version: string): Promise<MarketplacePackToStart> {
+  assertManages(actor);
+  const { file, origin } = await signedFile(packId, version);
+  const res = checkPack(file);
+  if (!res.ok) throw new Refused(`The Marketplace's file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+  const { url } = await connection();
+  const preview = await previewOfChecked(actor, res, origin);
+  return {
+    pack: res.pack,
+    preview: { ...preview, report: reportAddress(url, packId, version) },
+    mark: createHash("sha256").update(file).digest("hex"),
+    install: (confirmed) => installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }),
+  };
 }
 
 /** The Marketplace id of one of this Workspace's installs, or Forbidden. */
@@ -429,6 +464,16 @@ async function keptWithdrawals(ids: string[]): Promise<{ packId: string; reason:
 
 /** Which of these Packs are kept as withdrawn. */
 const withdrawnAmong = async (ids: string[]): Promise<Set<string>> => new Set((await keptWithdrawals(ids)).map((w) => w.packId));
+
+/** Of files checked earlier and kept (marketplace-drawings.ts), the Pack ids no longer to be shown: kept as withdrawn,
+ * installed here or not, or signed with a key revoked since. Refuses to go on when that cannot be read. */
+export async function noLongerHeld(held: { packId: string; key: string }[]): Promise<Set<string>> {
+  if (!held.length) return new Set();
+  const gone = await withdrawnAmong(held.map((h) => h.packId));
+  const revoked = new Set((await keptRevocations()).map((r) => r.key));
+  for (const h of held) if (revoked.has(h.key)) gone.add(h.packId);
+  return gone;
+}
 
 /** Refuses a version or update of a Pack this Installation holds a withdrawal for, while it has the Pack installed from
  * the Marketplace and so still asks about it: that is how taking the withdrawal back arrives. */

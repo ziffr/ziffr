@@ -1,5 +1,6 @@
-// The Packs page (spec 0030, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for everyone in
-// it but Guests; Owners and Admins install one from a file, after seeing every item drawn with Sample Data.
+// The Packs page (specs 0030 and 0072, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for
+// everyone in it but Guests; Owners and Admins find and install one, after seeing every item drawn with Sample Data;
+// whoever has Pack Drafts has theirs beside them. Which view opens may be named in the address (?view=).
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
@@ -18,7 +19,9 @@ import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 
-export default async function PacksPage() {
+export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> }) {
+  // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
+  const view = (await searchParams)?.view;
   const actor = await currentActor();
   const [installed, demo, numberStyle, people, offers] = await Promise.all([listInstalledPacks(actor), isDemo(), numberStyleOf(actor.workspaceId), getProfileMap(), offeredItems(actor)]);
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
@@ -67,6 +70,7 @@ export default async function PacksPage() {
         numberStyle={numberStyle}
         practice={practice}
         after={after}
+        view={typeof view === "string" ? view : undefined}
       />
     </>
   );

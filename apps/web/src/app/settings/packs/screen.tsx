@@ -1,113 +1,109 @@
 "use client";
-// The Packs page (spec 0030, GLOSSARY: Pack, Preview, Sample Data): installed Packs with what each added, and for
-// Owners and Admins adding one from a file, after its Preview (preview-view.tsx). Everything in a Pack is shown
-// as text; its only links are its listing's, shown as plain links that tell the site nothing.
+// The Packs page (specs 0030 and 0072, GLOSSARY: Pack, Preview, Sample Data): its views. Owners and Admins have Find a
+// Pack (Ziffr's own Packs, the Marketplace, and adding one from a file, after its Preview) and Installed; whoever has
+// Pack Drafts has My Packs beside them; everyone else sees the installed Packs only. What a view holds is decided by
+// what the page was given: nothing here decides who may see or do something.
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { TriangleAlert, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
-import { PackGuideButton } from "@/components/pack-guide-help";
 import { useAfterInstall } from "./after-install";
-import { setsUp } from "@/app/use-pack/paths";
 import { installPack, readPack } from "@/app/pack-actions";
-import { PACK_LIMITS, UNSIGNED_WARNING as UNSIGNED } from "@ziffr/core/pack";
-import type { InstalledPack } from "@ziffr/core/packs";
+import { PACK_LIMITS } from "@ziffr/core/pack";
 import type { OfferedItem } from "@ziffr/core/pack-updates";
-import { Offers, PackActions } from "./manage";
-import { MarketplaceSearch, MarketplaceUpdate } from "./marketplace";
-import { IncludedPacks, IncludedUpdate } from "./included";
+import { Offers } from "./manage";
+import { MarketplaceSearch } from "./marketplace";
+import { IncludedPacks } from "./included";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { ExportOptions } from "@ziffr/core/pack-export";
-import { Publisher } from "./pack-logo";
-import { PackPeopleList } from "./pack-people";
 import { ExportPack } from "./export";
 import { MyPacks } from "./my-packs";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
-import { AddLine, SetUpFromPack } from "./setup";
-import { AfterSetUp } from "./after-set-up";
 import type { PackCard } from "@ziffr/core/pack-after-card";
-import { FillMadeUp } from "./fill-made-up";
-import { KIND_LABEL, ListingLink, ORDER, ReportLink, useOpenPackPreview } from "./preview-view";
+import { InstalledRow, type ShownPack } from "./installed";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useOpenPackPreview } from "./preview-view";
 import type { Problem } from "@ziffr/core/json-check";
 import type { IncludedPackListing } from "@ziffr/core/included-packs";
 
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = false, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [] }: { installed: (Omit<InstalledPack, "installedBy"> & { installedBy: string | null })[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Pack Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackListing[]; marketplace?: boolean; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Pack's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[] }) {
-  return (
+/** The views of the page, by the word the address names them with. */
+export type PacksView = "find" | "installed" | "mine";
+
+const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
+
+/** The Packs page's views, with what the page found the viewer may see. */
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = false, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view }: { installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Pack Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackListing[]; marketplace?: boolean; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Pack's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[]; /** The view the address asks for; one the viewer does not have opens the first. */ view?: string }) {
+  const views: PacksView[] = [...(manages ? ["find" as const] : []), "installed", ...(drafts ? ["mine" as const] : [])];
+  const [asked, setAsked] = useState(view);
+  const open = views.find((v) => v === asked) ?? views[0]!;
+  // Kept in the address, so that coming back to the page opens the same view.
+  const show = (next: PacksView) => {
+    setAsked(next);
+    window.history.replaceState(null, "", next === views[0] ? "/settings/packs" : `/settings/packs?view=${next}`);
+  };
+  const newer = (p: ShownPack) => (manages && included.find((i) => i.installed?.installId === p.id && i.update)?.update) || null;
+  const offered = (p: ShownPack) => updates.filter((u) => u.installId === p.id).map((u) => u.version);
+  const gone = (p: ShownPack) => withdrawn.find((w) => w.installId === p.id)?.reason ?? null;
+  const installedView = (
     <div className="space-y-8">
-      {/* First, where Pack Drafts are switched on: below every installed Pack it is not found on a phone. */}
-      {drafts && <MyPacks drafts={drafts} publishing={publishing} />}
       {manages && <Offers offers={offers} />}
-      <section aria-labelledby="installed-packs">
-        <h2 id="installed-packs" className="mb-2 text-sm font-medium">Installed in this Workspace</h2>
-        {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Packs.</p>
-          : !installed.length ? <p className="text-sm text-muted-foreground">No Pack yet.{manages ? " Use one of Ziffr\u2019s own below, or one from a file." : ""}</p>
-            : (
-              <ul className="space-y-3">
-                {installed.map((p) => (
-                  <li key={p.id} className="stock rounded-[var(--radius-card)] p-4 text-sm">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="font-medium">{p.name}</span>
-                      <span className="fig text-muted-foreground">{p.version}</span>
-                      <span className="text-xs text-muted-foreground">{p.license}</span>
-                    </div>
-                    <div className="mt-2"><Publisher author={p.author} logo={p.logo} id={p.packId} signed={p.signed} fromMarketplace={p.source === "marketplace"} included={p.source === "included"} reviewed={p.reviewed} /></div>
-                    <p className="mt-1 text-muted-foreground">{p.summary}</p>
-                    {withdrawn.filter((w) => w.installId === p.id).map((w) => (
-                      <p key={w.installId} className="mt-2 flex items-start gap-2 rounded-[var(--radius-input)] border border-destructive/40 p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span className="min-w-0 break-words"><span className="font-medium">Withdrawn from the Marketplace:</span> {w.reason} What you installed stays as it is.</span></p>
-                    ))}
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {p.source === "upload" && !p.signed ? `${UNSIGNED} ` : p.source === "included" ? "One of Ziffr\u2019s own Packs. " : "From the Marketplace. "}
-                      Installed {new Date(p.installedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}{p.installedBy ? ` by ${p.installedBy}` : ""}.
-                    </p>
-                    <p className="mt-1 flex gap-3 text-xs"><ListingLink href={p.listing.homepage} unsigned={!p.signed}>Its page</ListingLink><ListingLink href={p.listing.support} unsigned={!p.signed}>Help</ListingLink></p>
-                    <AddedList added={p.added} />
-                    {p.help && <div className="mt-2"><PackGuideButton installId={p.id} name={p.name} guide={p.help === "guide"} /></div>}
-                    {p.people && (
-                      <details className="mt-2">
-                        <summary className="cursor-pointer text-xs font-medium">Who does what</summary>
-                        <div className="mt-2"><PackPeopleList people={p.people} /></div>
-                      </details>
-                    )}
-                    {manages && <PackActions installId={p.id} name={p.name} />}
-                    {manages && included.filter((i) => i.installed?.installId === p.id && i.update).map((i) => <div key={i.update} className="mt-2"><IncludedUpdate installId={p.id} name={p.name} version={i.update!} /></div>)}
-                    {updates.filter((u) => u.installId === p.id).map((u) => <div key={u.version} className="mt-2"><MarketplaceUpdate installId={p.id} name={p.name} version={u.version} /></div>)}
-                    {manages && <AfterSetUp installId={p.id} name={p.name} sets={setsUp(p.added.map((a) => a.kind))} card={after.find((c) => c.installId === p.id) ?? null} />}
-                    {manages && (
-                      <div className="flex flex-wrap items-start gap-x-2">
-                        <div className="max-w-full has-[>div]:w-full"><SetUpFromPack installId={p.id} viewer={viewer} practice={practice} /></div>
-                        {p.addable.map((r) => <div key={r.repeat} className="max-w-full has-[>div]:w-full"><AddLine installId={p.id} repeat={r.repeat} name={r.name} viewer={viewer} practice={practice} /></div>)}
-                      </div>
-                    )}
-                    {practice && <FillMadeUp installId={p.id} />}
-                    {reports.filter((r) => r.installId === p.id).map((r) => <p key={r.installId} className="mt-2"><ReportLink href={r.address} name={p.name} /></p>)}
-                  </li>
-                ))}
-              </ul>
-            )}
-      </section>
-      {manages && included.length > 0 && <IncludedPacks packs={included} viewer={viewer} numberStyle={numberStyle} />}
-      {marketplace && <MarketplaceSearch installed={installed.map((p) => ({ packId: p.packId, version: p.version }))} viewer={viewer} numberStyle={numberStyle} />}
-      {manages && <InstallFromFile viewer={viewer} numberStyle={numberStyle} />}
+      {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Packs.</p>
+        : !installed.length ? <p className="text-sm text-muted-foreground">No Pack yet.{manages ? " Pick one under Find a Pack, or add one from a file there." : ""}</p>
+          : (
+            <ul aria-label="Installed in this Workspace" className="stock divide-y divide-[var(--color-rule)] rounded-[var(--radius-card)]">
+              {installed.map((p) => (
+                <InstalledRow key={p.id} pack={p} manages={manages} card={after.find((c) => c.installId === p.id) ?? null} includedUpdate={newer(p)} marketplaceUpdates={offered(p)}
+                  withdrawn={gone(p)} report={reports.find((r) => r.installId === p.id)?.address ?? null} viewer={viewer} practice={practice} />
+              ))}
+            </ul>
+          )}
       {exportable && <ExportPack options={exportable} defaultAuthor={authorName} viewer={viewer} numberStyle={numberStyle} />}
       {demo && <p className="text-sm text-muted-foreground">The demo installs no Packs: the Workspace is shared by everyone looking at it.</p>}
     </div>
   );
-}
-
-function AddedList({ added }: { added: InstalledPack["added"] }) {
-  const by = ORDER.map((k) => [k, added.filter((a) => a.kind === k).map((a) => a.name)] as const).filter(([, names]) => names.length);
-  if (!by.length) return <p className="mt-2 text-xs text-muted-foreground">Nothing it added is left as it was installed.</p>;
+  if (views.length === 1) return installedView;
+  // What Find a Pack says of the installed Packs that need a look: their rows, with what can be done, are under Installed.
+  const notes = !manages ? [] : [
+    ...installed.flatMap((p) => {
+      const reason = gone(p);
+      const own = newer(p);
+      return [
+        ...(reason === null ? [] : [`${p.name} was withdrawn from the Marketplace: ${reason}`]),
+        ...(own ? [`${p.name}: version ${own} comes with this Ziffr.`] : []),
+        ...offered(p).map((v) => `${p.name}: version ${v} is on the Marketplace.`),
+      ];
+    }),
+    ...(offers.length ? ["New versions are offered for things from your Packs."] : []),
+  ];
   return (
-    <dl className="mt-2 grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[11rem_minmax(0,1fr)]">
-      {by.map(([k, names]) => (
-        <div key={k} className="contents">
-          <dt className="text-muted-foreground">{KIND_LABEL[k]}</dt>
-          <dd>{names.join(", ")}</dd>
-        </div>
-      ))}
-    </dl>
+    <Tabs value={open} onValueChange={(v) => show(v as PacksView)} className="gap-6">
+      <TabsList variant="line" className="w-full flex-wrap justify-start border-b border-[var(--color-rule)] group-data-horizontal/tabs:h-auto">
+        {manages && <TabsTrigger value="find" className={TAB}>Find a Pack</TabsTrigger>}
+        <TabsTrigger value="installed" className={TAB}>Installed ({installed.length})</TabsTrigger>
+        {drafts && <TabsTrigger value="mine" className={TAB}>My Packs ({drafts.length})</TabsTrigger>}
+      </TabsList>
+      {manages && (
+        // Kept while another view is open, so that a search is still there on the way back.
+        <TabsContent value="find" keepMounted className="space-y-8">
+          {notes.length > 0 && (
+            <ul aria-label="Installed Packs to look at" className="space-y-2">
+              {notes.map((note, i) => (
+                <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-input)] border border-input px-3 text-sm">
+                  <span className="min-w-0 py-2 [overflow-wrap:anywhere]">{note}</span>
+                  <Button variant="link" className="h-11 px-0" onClick={() => show("installed")}>See Installed</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {included.length > 0 && <IncludedPacks packs={included} viewer={viewer} numberStyle={numberStyle} />}
+          {marketplace && <MarketplaceSearch installed={installed.map((p) => ({ packId: p.packId, version: p.version }))} viewer={viewer} numberStyle={numberStyle} />}
+          <InstallFromFile viewer={viewer} numberStyle={numberStyle} />
+        </TabsContent>
+      )}
+      <TabsContent value="installed">{installedView}</TabsContent>
+      {drafts && <TabsContent value="mine"><MyPacks drafts={drafts} publishing={publishing} /></TabsContent>}
+    </Tabs>
   );
 }
 

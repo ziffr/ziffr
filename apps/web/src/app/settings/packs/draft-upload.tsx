@@ -1,21 +1,22 @@
 "use client";
-// A Pack Draft's file, out and in (spec 0073; GLOSSARY: Pack Draft): Download JSON, Upload a JSON file and Import from
-// GitHub for a new draft, and Upload changed JSON and Check GitHub for changes, which list what the file adds, changes
+// A Pack Draft's file, out and in (spec 0073; GLOSSARY: Pack Draft): Download JSON, Import (from a JSON file or from
+// GitHub) for a new draft, and Upload changed JSON and Check GitHub for changes, which list what the file adds, changes
 // and removes before anything is replaced.
 // Security: the server checks every file and every address; the size look here only spares sending a file too large.
 // Every name and message that comes from a file is drawn as plain text.
-import { type ReactNode, useRef, useState, useTransition } from "react";
+import { type ComponentProps, type ReactNode, useId, useRef, useState, useTransition } from "react";
 import { Download, FolderGit2, RefreshCw, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { checkDraftOnGithub, comparePackDraftFile, downloadPackDraftFile, importDraftFromGithub, replacePackDraftFile, uploadPackDraftFile } from "@/app/pack-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
+import { MENU_PANEL } from "./row-menu";
 import { PACK_LIMITS } from "@ziffr/core/pack";
 import type { PackDraftOffer, PackDraftProblems, PackDraftUploaded } from "@ziffr/core/pack-draft-upload";
 
 /** A button that asks for a file and hands on its text, exactly as read; a file too large or not UTF-8 text is said. */
-function PickFile({ label, name, disabled, onText }: { label: string; name?: string; disabled: boolean; onText: (text: string) => void }) {
+function PickFile({ label, name, disabled, variant = "outline", onText }: { label: string; name?: string; disabled: boolean; variant?: "outline" | "ghost"; onText: (text: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -32,7 +33,7 @@ function PickFile({ label, name, disabled, onText }: { label: string; name?: str
   return (
     <>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-      <Button variant="outline" disabled={disabled} aria-label={name && `${label} for ${name}`} onClick={() => input.current?.click()}><Upload aria-hidden /> {label}</Button>
+      <Button variant={variant} className="h-11" disabled={disabled} aria-label={name && `${label} for ${name}`} onClick={() => input.current?.click()}><Upload aria-hidden /> {label}</Button>
     </>
   );
 }
@@ -51,8 +52,11 @@ function Problems({ problems }: { problems: PackDraftProblems["problems"] }) {
   );
 }
 
-/** "Upload a JSON file" and "Import from GitHub": each makes a new draft of a file. */
-export function NewDraft() {
+/** The top of My Packs: `lead` says what the list is; "Import" offers a JSON file or a file on GitHub, each making a
+ * new draft, and stands together with `children`, the way to create one. */
+export function NewDraft({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+  const ways = useId();
+  const [importing, setImporting] = useState(false);
   const [pending, start] = useTransition();
   const [problems, setProblems] = useState<PackDraftProblems["problems"] | null>(null);
   const [asking, setAsking] = useState(false);
@@ -79,15 +83,22 @@ export function NewDraft() {
   );
   return (
     <div className="mb-3 space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <PickFile label="Upload a JSON file" disabled={pending} onText={upload} />
-        <Button variant="outline" disabled={pending} aria-expanded={asking} onClick={() => setAsking((open) => !open)}><FolderGit2 aria-hidden /> Import from GitHub</Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="text-sm text-muted-foreground">{lead}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="h-11" aria-expanded={importing} aria-controls={ways} onClick={() => { setImporting((open) => !open); setAsking(false); }}><Upload aria-hidden /> Import</Button>
+          {children}
+        </div>
+      </div>
+      <div id={ways} hidden={!importing} className="flex flex-wrap justify-end gap-2">
+        <PickFile label="From a JSON file" disabled={pending} onText={upload} />
+        <Button variant="outline" className="h-11" disabled={pending} aria-expanded={asking} onClick={() => setAsking((open) => !open)}><FolderGit2 aria-hidden /> From GitHub</Button>
       </div>
       {asking && (
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); fetchFile(); }}>
           <label htmlFor="pack-github-address" className="w-full text-sm font-medium">Address of the file on github.com</label>
-          <Input id="pack-github-address" type="url" required maxLength={1000} autoComplete="off" spellCheck={false} aria-describedby={refused ? "pack-github-refused pack-github-hint" : "pack-github-hint"} aria-invalid={!!refused} className="min-w-0 flex-1 basis-64" value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} />
-          <Button type="submit" disabled={pending || !address.trim()}>Import</Button>
+          <Input id="pack-github-address" type="url" required maxLength={1000} autoComplete="off" spellCheck={false} aria-describedby={refused ? "pack-github-refused pack-github-hint" : "pack-github-hint"} aria-invalid={!!refused} className="h-11 min-w-0 flex-1 basis-64" value={address} onChange={(e) => { setAddress(e.target.value); setRefused(null); }} />
+          <Button type="submit" className="h-11" disabled={pending || !address.trim()}>Import</Button>
           {refused && (
             <p id="pack-github-refused" role="alert" className="flex w-full min-w-0 gap-2 rounded-md border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span className="min-w-0">No draft was made. {refused}</span>
@@ -108,9 +119,11 @@ const UNLISTED = {
   order: "No item is added, changed or removed. Only the order of items, or an empty list, differs.",
 } as const;
 
-/** One draft's file actions, with what a new file would do shown under them. `fromGithub` offers to check the file the
- * draft was imported from; `children` are the draft's other buttons. */
-export function DraftFile({ id, name, fromGithub, disabled, children }: { id: string; name: string; fromGithub: boolean; disabled: boolean; children: ReactNode }) {
+/** One draft's file actions and `children`, the draft's other ones: with `menu` (what a row's menu gives its panel) they
+ * are that panel, else they are always shown. What a new file would do is shown under them and stays when the menu is
+ * closed. `fromGithub` offers to check the file the draft was imported from. */
+export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { id: string; name: string; fromGithub: boolean; disabled: boolean; menu?: ComponentProps<"div">; children?: ReactNode }) {
+  const look = menu ? "ghost" : "outline";
   const [pending, start] = useTransition();
   const [offer, setOffer] = useState<{ text: string; found: PackDraftOffer } | null>(null);
   const busy = disabled || pending;
@@ -155,10 +168,10 @@ export function DraftFile({ id, name, fromGithub, disabled, children }: { id: st
   const found = offer?.found;
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy} aria-label={`Download JSON of ${name}`} onClick={download}><Download aria-hidden /> Download JSON</Button>
-        <PickFile label="Upload changed JSON" name={name} disabled={busy} onText={compare} />
-        {fromGithub && <Button variant="outline" disabled={busy} aria-label={`Check GitHub for changes to ${name}`} onClick={check}><RefreshCw aria-hidden /> Check GitHub for changes</Button>}
+      <div {...menu} className={menu ? MENU_PANEL : "flex flex-wrap gap-2"}>
+        <Button variant={look} className="h-11" disabled={busy} aria-label={`Download JSON of ${name}`} onClick={download}><Download aria-hidden /> Download JSON</Button>
+        <PickFile label="Upload changed JSON" name={name} variant={look} disabled={busy} onText={compare} />
+        {fromGithub && <Button variant={look} className="h-auto min-h-11 whitespace-normal" disabled={busy} aria-label={`Check GitHub for changes to ${name}`} onClick={check}><RefreshCw aria-hidden /> Check GitHub for changes</Button>}
         {children}
       </div>
       {found?.kind === "problems" && <Problems problems={found.problems} />}
@@ -168,8 +181,8 @@ export function DraftFile({ id, name, fromGithub, disabled, children }: { id: st
           <p>The file, {found.name}: <code className="text-xs">{found.id}</code></p>
           <p>Your draft, {name}: <code className="text-xs">{found.draftPackId}</code></p>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={() => add(offer.text)}>Add as a new draft</Button>
-            <Button variant="outline" disabled={busy} onClick={() => setOffer(null)}>Cancel</Button>
+            <Button className="h-11" disabled={busy} onClick={() => add(offer.text)}>Add as a new draft</Button>
+            <Button variant="outline" className="h-11" disabled={busy} onClick={() => setOffer(null)}>Cancel</Button>
           </div>
         </div>
       )}
@@ -195,8 +208,8 @@ export function DraftFile({ id, name, fromGithub, disabled, children }: { id: st
             );
           })}
           <div className="flex flex-wrap gap-2">
-            {found.unlisted !== "nothing" && <Button disabled={busy} onClick={() => replace(offer.text, found.seen)}>Replace my draft</Button>}
-            <Button variant="outline" disabled={busy} onClick={() => setOffer(null)}>{found.unlisted === "nothing" ? "Close" : "Keep my draft"}</Button>
+            {found.unlisted !== "nothing" && <Button className="h-11" disabled={busy} onClick={() => replace(offer.text, found.seen)}>Replace my draft</Button>}
+            <Button variant="outline" className="h-11" disabled={busy} onClick={() => setOffer(null)}>{found.unlisted === "nothing" ? "Close" : "Keep my draft"}</Button>
           </div>
         </div>
       )}
