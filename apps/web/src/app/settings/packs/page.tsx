@@ -46,7 +46,8 @@ export default async function PacksPage() {
         // Only the installer's name goes to the browser, never the rest of a profile.
         installed={installed.map((p) => ({ ...p, installedBy: p.installedBy ? people[p.installedBy]?.name ?? null : null }))}
         manages={manages}
-        exportable={options}
+        // "Export as Pack" gives way to Pack Drafts where those are switched on (spec 0073).
+        exportable={drafts === null ? options : null}
         // Ids, names and versions of the viewer's own drafts, no document.
         drafts={drafts}
         // The exporter's own name, as the editable Author of the Pack they export.
