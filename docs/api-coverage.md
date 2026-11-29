@@ -101,6 +101,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packDraftAbout` (pack-draft-steps.ts): what "Tell people" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
 - `savePackDraftAbout` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `packDraftSetUp` (pack-draft-steps.ts): what "Set-up questions" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftMadeFor` (pack-draft-made-for.ts): the creator's own statement and tick, given in person after looking (spec 0073); no Access Key reaches a draft
+- `madeForOf` (pack-draft-made-for.ts): what a draft says it is made for and whether the tick holds, read for its creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `readPublishing` (pack-draft-record.ts): the sealed record of a draft's publishing, read by the core for its creator (spec 0073); no Access Key reaches a draft
+- `keepPublishing` (pack-draft-record.ts): writes that record for the draft's creator (spec 0073); no Access Key reaches a draft
 - `savePackDraftSetUp` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `previewPackDraft` (pack-draft-steps.ts): a draft is previewed by its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `readIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page

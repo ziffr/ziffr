@@ -171,7 +171,7 @@ describe("finding Packs (spec 0072)", () => {
   });
   it("is read by an older reader, which knows none of the new fields", () => {
     const now = MARKETPLACE_SCHEMA.$defs!.packs!.properties!.packs!.items!;
-    const added = ["description", "audience", "tags", "firstSteps", "topics", "featured"];
+    const added = ["description", "audience", "tags", "madeFor", "firstSteps", "topics", "featured"];
     const properties = Object.fromEntries(Object.entries(now.properties!).filter(([name]) => !added.includes(name)));
     expect(checkSchema({ ...now, properties }, FOUND)).toEqual([]);
   });

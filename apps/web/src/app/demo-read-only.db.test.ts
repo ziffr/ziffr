@@ -286,6 +286,7 @@ const CASES: Record<string, Case> = {
   "pack-draft-actions:previewRemoval": { blocked: () => ["00000000-0000-4000-8000-000000000000", "revenue"] },
   "pack-draft-actions:removeDraftItem": { blocked: () => ["00000000-0000-4000-8000-000000000000", "revenue", "x"] },
   "pack-draft-actions:saveDraftAbout": { blocked: () => ["00000000-0000-4000-8000-000000000000", {}] },
+  "pack-draft-actions:saveDraftMadeFor": { blocked: () => ["00000000-0000-4000-8000-000000000000", {}] },
   "pack-draft-actions:saveDraftSetUp": { blocked: () => ["00000000-0000-4000-8000-000000000000", {}] },
   "pack-draft-actions:prepareDraftHandOver": { blocked: () => ["00000000-0000-4000-8000-000000000000"] },
   "pack-draft-actions:keepDraftStatusKey": { blocked: () => ["00000000-0000-4000-8000-000000000000", "", ""] },

@@ -24,6 +24,7 @@
 10. While Ziffr's own Packs also ship inside the app, `packs/` in the repository is their master, until the built-in Packs go.
 11. Single widgets are in the first release, built last.
 12. A Pack file can also be **imported from GitHub** ([below](#import-from-github)).
+13. A Pack says whether it is **made for** desktop, phone or both, as checked by its publisher (`madeFor` in the file, optional). Step 4 shows the preview at both sizes, the phone size at a phone's real width. **Publish** waits for the choice and the tick **I looked at these sizes**; a later change to the Pack's items, guide, set-up, Positions or Repeats takes the tick away. An uploaded file keeps what it says, and still needs the tick. Before installing, Ziffr shows it as the publisher's statement, never its own. **Export as Pack** and Ziffr's own Packs from the repository do not change.
 
 ## Words
 
@@ -54,7 +55,7 @@ The draft stores the Pack document itself, plus which Workspace thing each item 
 | 1. What's in it | Tabs for Dashboards, Decks, Workflows, Widgets and Themes. Picks the real things, with no **Save as template** first. One item is enough. Needed Metrics come along and are named |
 | 2. Tell people | Name, one sentence, logo, where each number comes from (filled in where Ziffr knows it), license, the Pack Guide |
 | 3. Set-up questions | The words and numbers Export asks today. Where the file has Positions or Repeats, their questions too. Otherwise a note that roles are added in the file, with **Download JSON**, **Upload changed JSON** and the guide. A preview shows the installer's screens |
-| 4. Preview | What the installer sees, for each kind picked, with sample data, and **Try it**. Problems are listed with a link to each, and **Publish** waits for them |
+| 4. Preview | What the installer sees, for each kind picked, with sample data, and **Try it**. Problems are listed with a link to each, and **Publish** waits for them. **Desktop** and **Phone**, then **Made for** and the tick (decision 13) |
 | 5. Publish | The Marketplace window |
 
 The person types no id and no version. The id is the handle and the name's slug, fixed at the first publish. The version is 1.0.0 first; later Ziffr raises the major number when an item, Position or Repeat is gone, the minor when one is added, else the patch.

@@ -51,6 +51,13 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 
 describe("a Pack's Preview", () => {
+  it("says on which sizes the publisher checked it, only where the Pack says so", async () => {
+    await show(preview());
+    expect(dialog()!.textContent).not.toContain("Checked by the publisher");
+    await show(preview({ manifest: { ...preview().manifest, madeFor: ["desktop", "phone"] } }));
+    expect(dialog()!.textContent).toContain("Checked by the publisher on desktop and phone.");
+  });
+
   it("shows name and sentence, the dashboard, the button, the guide, then what it brings, with the guide closed", async () => {
     await show(preview());
     const text = dialog()!.innerHTML;
