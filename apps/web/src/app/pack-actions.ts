@@ -7,6 +7,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
+import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
 import { installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace } from "@ziffr/core/marketplace";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
@@ -48,6 +49,20 @@ export async function replacePackDraftFile(id: string, text: string, seen: strin
     if (done.kind === "replaced") revalidatePath("/settings/packs");
     return done;
   });
+}
+
+/** Makes a new Pack Draft of a public file on GitHub; the core judges the address, which comes from a browser. */
+export async function importDraftFromGithub(address: string) {
+  return attempt(async () => {
+    const done = await importPackDraftFromGithub(await currentActor(), String(address ?? ""));
+    if (done.kind === "added") revalidatePath("/settings/packs");
+    return done;
+  });
+}
+
+/** Reads the file on GitHub of one of the viewer's own drafts again and compares it; changes nothing. */
+export async function checkDraftOnGithub(id: string) {
+  return attempt(async () => checkPackDraftOnGithub(await currentActor(), String(id ?? "")));
 }
 
 /** Reads an uploaded Pack file for its Preview; nothing is written. The problems come back with their lines. */

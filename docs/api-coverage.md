@@ -79,6 +79,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `comparePackDraftUpload` (pack-draft-upload.ts): shows a creator what an uploaded file would do to their draft (spec 0073); no Access Key reaches a draft
 - `uploadPackDraft` (pack-draft-upload.ts): a creator uploads a Pack file at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraftFromUpload` (pack-draft-upload.ts): a creator replaces their draft at the Packs page after seeing what changes (spec 0073)
+- `importPackDraftFromGithub` (pack-draft-github.ts): a creator imports a Pack file from GitHub at the Packs page (spec 0073); no Access Key reaches a draft
+- `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
 - `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
 - `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft

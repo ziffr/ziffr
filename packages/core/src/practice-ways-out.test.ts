@@ -36,8 +36,9 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/installation-settings.ts": "the Installation's own settings checks, of no Workspace",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
-  "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send and marketplace",
+  "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
   "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there",
+  "packages/core/src/pack-draft-github.ts": "reads a public file a person asks for, which a Practice Workspace may; sends nothing of the Workspace",
   "packages/core/src/feedback-github.ts": "feedback is refused from a Practice Workspace when it is written",
   "apps/web/src/lib/turnstile.ts": "the check against bots at sign-in, of no Workspace",
   // In the browser, to Ziffr itself.
