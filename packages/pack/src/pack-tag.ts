@@ -21,8 +21,9 @@ export const PACK_TAG_SCHEMA: Schema = {
   type: "string",
   minLength: PACK_TAG_LIMITS.min,
   maxLength: PACK_TAG_LIMITS.max,
-  pattern: `^(?!.*  )(?!.* $)${SEEN}[\\p{L}\\p{Nd}](?:${SEEN}[\\p{L}\\p{M}\\p{Nd} \\-])*$`,
-  description: "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end and never two in a row",
+  // No four combining marks in a row: a pile of them is drawn as one tall character that spills over the lines nearby.
+  pattern: `^(?!.*  )(?!.* $)(?!.*\\p{M}{4})${SEEN}[\\p{L}\\p{Nd}](?:${SEEN}[\\p{L}\\p{M}\\p{Nd} \\-])*$`,
+  description: "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row",
 };
 
 /** The JSON Schema of the `tags` field of a Pack's manifest. That no tag is listed twice, ignoring capitals, is checked

@@ -47,8 +47,8 @@
           "type": "string",
           "minLength": 2,
           "maxLength": 24,
-          "pattern": "^(?!.*  )(?!.* $)(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
-          "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end and never two in a row"
+          "pattern": "^(?!.*  )(?!.* $)(?!.*\\p{M}{4})(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
+          "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
         },
         "firstSteps": {
           "enum": [
@@ -197,8 +197,8 @@
                   "type": "string",
                   "minLength": 2,
                   "maxLength": 24,
-                  "pattern": "^(?!.*  )(?!.* $)(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
-                  "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end and never two in a row"
+                  "pattern": "^(?!.*  )(?!.* $)(?!.*\\p{M}{4})(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
+                  "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
                 },
                 "description": "Pack Tags: words that help people find the Pack, 1 to 5, each 2 to 24 characters, none listed twice (capitals are ignored). A Pack that uses it must state a `ziffr` minimum of at least \">=0.22\", since an older Ziffr refuses the field."
               },

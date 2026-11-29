@@ -21,6 +21,10 @@ describe("valid Pack Tags", () => {
   it("take letters of any language, with their marks", () => {
     expect(["Zürich", "बिक्री", "売上高", "مبيعات", "Ünite 4"].filter((t) => !isPackTag(t))).toEqual([]);
   });
+  it("refuse a pile of combining marks on one letter", () => {
+    expect(isPackTag("a" + "́".repeat(3))).toBe(true);
+    expect(isPackTag("a" + "́".repeat(4))).toBe(false);
+  });
   it("are optional: a Pack without them passes and has none", () => {
     const r = checkPack(JSON.stringify({ ...base, ziffr: ">=0.12" }));
     expect(r.ok && r.pack.tags).toBeFalsy();
