@@ -1,18 +1,21 @@
-// The Marketplace contract (specs 0059 and 0073, GLOSSARY: Marketplace, Pack, Signed Statement, Status Key): what a
-// Marketplace answers and what Ziffr takes, as JSON Schemas, with the one check of an answer that a service and Ziffr
+// The Marketplace contract (specs 0059, 0072 and 0073, GLOSSARY: Marketplace, Pack, Pack Tag, Featured Pack, Signed
+// Statement, Status Key): what a Marketplace answers and what Ziffr takes, as JSON Schemas, with the one check of an answer that a service and Ziffr
 // share. Node only (it hashes and verifies), so it is `@ziffr/pack/marketplace` and never part of the package's index;
 // what a page needs to publish is in `marketplace-publish.ts`.
 // Security: every answer is untrusted. Each is held to a size, a depth and a shape before it is read; a signature is an
 // Ed25519 signature of a statement's exact bytes; the statement names the file by id, version and SHA-256; a Pack is
 // withdrawn, or a withdrawal taken back, only by a signed statement with a sequence number, so an older one never
 // replaces a newer one; only a reserve key revokes a signing key; web addresses are built here from checked parts and
-// from nothing else. The status of a Hand-over is not signed, so it only says what to show: nothing is installed,
+// from nothing else. A listing is not signed: its audience, tags, First Steps mark and featured line say what to show
+// and decide nothing, and what of them a reader does not take is dropped. The status of a Hand-over is not signed, so it only says what to show: nothing is installed,
 // withdrawn or trusted because of it, and its file must be the one that was handed over.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
+import { AUDIENCE_PARTS, knownAudience, type PackAudience } from "./audience.js";
 import { APP_REFUSED, appText, isWholeText, plainText } from "./file-text.js";
 import { checkSchema, MAX_PROBLEMS, parseJson, under, type FormatCheck, type Problem, type Schema } from "./json-check.js";
 import { HAND_OVER_SCHEMAS, packNaming, packWithHandle, TOKEN, UNCHOSEN_HANDLE } from "./marketplace-publish.js";
 import { checkPack, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
+import { checkPackTags, knownPackTags, PACK_TAG_SCHEMA, PACK_TAGS_SCHEMA } from "./pack-tag.js";
 
 export { isWholeText };
 
@@ -39,6 +42,13 @@ export const MARKETPLACE_CONTRACT = {
   revocations: 10,
   reason: 200,
   query: 100,
+  searchRequestBytes: 4_096,
+  /** Packs featured at once, and the characters of the line that says why. */
+  featured: 3,
+  featuredLine: 140,
+  /** Keys a listing names in one part of its audience or as topics, and the characters of a key, a filter or a version. */
+  keys: 100,
+  key: 40,
   statusRequestBytes: 512,
   /** Room for every finding at its longest, with each character escaped. */
   statusBytes: 262_144,
@@ -68,6 +78,29 @@ const SIGNED_ENTRY = object({ statement: STATEMENT_TEXT, signature: SIGNATURE },
 const SHA256: Schema = { type: "string", pattern: "^[0-9a-f]{64}$", description: "the SHA-256 of the file's bytes, in hex" };
 const REVOCATIONS = list(SIGNED_ENTRY, MARKETPLACE_CONTRACT.revocations, `Keys taken out of use, each a ${REVOCATION_FORMAT} statement signed by the reserve key.`);
 
+/** The release an asker counts as when its search states none: the last one before Pack Tags (spec 0072). A Marketplace
+ * names to each asker the newest version whose `ziffr` minimum it meets. */
+export const UNSTATED_ZIFFR = "0.21.0";
+
+/** The filters of a search by their parameter, each with the part of the Pack Audience it narrows. */
+export const MARKETPLACE_FILTERS = { function: "functions", industry: "industries", size: "employeeBands", customer: "segments" } as const;
+
+// Plain texts, not today's fixed lists: a key added later is dropped by an older reader and never hides the Pack.
+const LISTED_KEY: Schema = { type: "string", minLength: 1, maxLength: MARKETPLACE_CONTRACT.key };
+const LISTED_AUDIENCE = object(
+  Object.fromEntries(AUDIENCE_PARTS.map((part) => [part, list(LISTED_KEY, MARKETPLACE_CONTRACT.keys, `As “${part}” of the manifest’s audience.`)])),
+  [],
+  { description: "Whom the Pack is for, the parts as in the manifest. A reader drops the keys and parts it does not know." },
+);
+const FEATURED = object(
+  {
+    rank: { type: "integer", minimum: 1, maximum: MARKETPLACE_CONTRACT.featured, description: "Its place among the featured Packs; each is used once." },
+    line: { ...plainText(MARKETPLACE_CONTRACT.featuredLine), minLength: 1, description: "Why the moderator features it: plain text with no web address." },
+  },
+  ["rank", "line"],
+  { description: "Set on a Featured Pack, by the Marketplace’s moderator only. A withdrawn Pack is never featured." },
+);
+
 const LISTING = object(
   {
     id: ID_RULE,
@@ -77,6 +110,11 @@ const LISTING = object(
     license: { enum: [...PACK_LICENSES], description: "Only the free licenses are offered until a Marketplace takes payments." },
     version: VERSION_RULE,
     newCreator: { type: "boolean", description: "true while the creator is new (spec 0059)." },
+    audience: LISTED_AUDIENCE,
+    tags: PACK_TAGS_SCHEMA,
+    firstSteps: { type: "boolean", description: "true when First Steps offers the Pack as a ready-made set (spec 0070)." },
+    topics: list(LISTED_KEY, MARKETPLACE_CONTRACT.keys, "The First Steps topics a Pack for private use fits (spec 0070). A reader drops those it does not know."),
+    featured: FEATURED,
   },
   ["id", "name", "summary", "author", "license", "version"],
 );
@@ -129,7 +167,17 @@ const STATUS: Schema = {
  * Answers may hold fields a reader does not know (it ignores them); the signed statements, what Ziffr sends, a status
  * answer and what crosses between a page and the Marketplace's window may not. */
 export const MARKETPLACE_SCHEMAS = {
-  packs: titled("Marketplace: GET v1/packs", "The Packs that match a search, newest first; with an empty search, the newest of all.", object({ packs: list(LISTING, MARKETPLACE_CONTRACT.results, "Listings; Ziffr reads the first of them and drops one that does not pass.") }, ["packs"])),
+  searchRequest: titled("Marketplace: GET v1/packs (request)", "The parameters of a search, each at most once and each optional. Nothing of a Workspace is among them.", object({
+    q: { type: "string", maxLength: MARKETPLACE_CONTRACT.query, description: "Words looked for in name, summary, author and tags." },
+    ziffr: { type: "string", maxLength: MARKETPLACE_CONTRACT.key, description: `The asker’s version, such as “0.22.0”. A request without it counts as ${UNSTATED_ZIFFR}.` },
+    function: { ...LISTED_KEY, description: "One Business Function." },
+    industry: { ...LISTED_KEY, description: "One industry." },
+    size: { ...LISTED_KEY, description: "One employee band: the company size." },
+    customer: { ...LISTED_KEY, description: "One segment: the kind of customer." },
+    tag: PACK_TAG_SCHEMA,
+    firstSteps: { enum: ["true"], description: "Only the Packs First Steps offers." },
+  }, [], { additionalProperties: false })),
+  packs: titled("Marketplace: GET v1/packs", "The Packs that match a search, newest first; with an empty search, the newest of all, and every featured Pack even if it is older than those. With a filter, all chosen filters must fit: a Pack that names other values is left out, and one that names nothing for a filter comes after those that name every chosen one, those naming more of them first. Filters and order are applied before the answer is cut to its length. Each Pack stands with its newest version the asker can read.", object({ packs: list(LISTING, MARKETPLACE_CONTRACT.results, "Listings; Ziffr reads the first of them and drops one that does not pass.") }, ["packs"])),
   version: titled("Marketplace: GET v1/packs/{handle}/{slug}/versions/{version}", "One published version: the Pack's text, the statement about it and the statement's signature.", object({
     file: { type: "string", maxLength: PACK_LIMITS.bytes, description: "The Pack file's exact text, at most 1 MiB in UTF-8." },
     statement: STATEMENT_TEXT,
@@ -176,7 +224,14 @@ export const MARKETPLACE_SCHEMA: Schema = {
 };
 
 /** A Pack as a Marketplace lists it. */
-export type MarketplaceListing = { id: string; name: string; summary: string; author: string; license: string; version: string; newCreator?: boolean };
+export type MarketplaceListing = {
+  id: string; name: string; summary: string; author: string; license: string; version: string; newCreator?: boolean;
+  audience?: PackAudience; tags?: string[]; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
+};
+/** A Featured Pack's place among the featured ones and the moderator's line saying why. */
+export type FeaturedPlace = { rank: number; line: string };
+/** What a search asks for: its words, the asker's version, one value for each filter and one tag. */
+export type MarketplaceSearch = { q?: string; ziffr?: string; function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
 /** The signed statement about one file, as read from its text. */
 export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; version: string; sha256: string; key: string; signed: string; reviewed: boolean };
 /** A statement with its signature, as an answer carries a revocation. */
@@ -277,6 +332,32 @@ export function verifyPackStatement(answer: { file: string } & SignedText, asked
   return { ok: true, statement: s };
 }
 
+/** The path of a search under the Marketplace's address: its words, and each parameter given, every value encoded. */
+export function marketplaceSearchPath(search: MarketplaceSearch): string {
+  const given = (["ziffr", "function", "industry", "size", "customer", "tag"] as const).flatMap((name) => (search[name] ? [[name, search[name]!]] : []));
+  const params = [["q", search.q ?? ""], ...given, ...(search.firstSteps ? [["firstSteps", "true"]] : [])];
+  // Half a character, such as a cut leaves behind, cannot be encoded: it is replaced.
+  return `v1/packs?${params.map(([name, value]) => `${name}=${encodeURIComponent(value.replace(/\p{Cs}/gu, "\uFFFD"))}`).join("&")}`;
+}
+
+/** What a listing says beyond what it must, as a reader takes it from an answer it does not trust: unknown audience
+ * keys, malformed tags and a malformed featured place are dropped, never the listing. That no more than a few Packs are
+ * featured is the reader's to hold over the whole list. */
+export function listedExtras(listing: unknown): Pick<MarketplaceListing, "audience" | "tags" | "firstSteps" | "topics" | "featured"> {
+  const o = (listing && typeof listing === "object" ? listing : {}) as Record<string, unknown>;
+  const audience = knownAudience(o.audience);
+  const tags = knownPackTags(o.tags);
+  const topics = Array.isArray(o.topics) ? [...new Set(o.topics.slice(0, MARKETPLACE_CONTRACT.keys).filter((t): t is string => checkSchema(LISTED_KEY, t).length === 0))] : [];
+  const featured = checkSchema(FEATURED, o.featured).length ? null : (o.featured as FeaturedPlace);
+  return {
+    ...(audience ? { audience } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(o.firstSteps === true ? { firstSteps: true } : {}),
+    ...(topics.length ? { topics } : {}),
+    ...(featured ? { featured: { rank: featured.rank, line: featured.line } } : {}),
+  };
+}
+
 /** The path of a version's answer under the Marketplace's address, or null when the id or version is not one. */
 export const marketplaceVersionPath = (id: string, version: string): string | null =>
   ID.test(id) && VERSION.test(version) ? `v1/packs/${id}/versions/${version}` : null;
@@ -313,7 +394,7 @@ export const statusFindings = (problems: readonly Problem[]): StatusFinding[] =>
   }));
 
 /** The kinds of answers a service sends, and the requests it receives. */
-export type MarketplaceAnswerKind = "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest";
+export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest";
 
 /** The problems of a version answer that a schema cannot say: the file is a free Pack Ziffr installs, and the statement
  * is about it; with trusted keys, also that its signature and every revocation hold. */
@@ -383,7 +464,7 @@ export function checkHandOverStatus(text: string, file: string): { ok: true; val
  * With `keys`, signatures and revocations are verified too. */
 export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind, text: string, keys?: MarketplaceKeys): FormatCheck<T> {
   const c = MARKETPLACE_CONTRACT;
-  const maxBytes = { packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes }[kind];
+  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes }[kind];
   const parsed = parseJson(text, { maxBytes, maxDepth: 6 });
   if (!parsed.ok) return parsed;
   const problems: Problem[] = checkSchema(MARKETPLACE_SCHEMAS[kind], parsed.value, parsed.lines);
@@ -393,7 +474,13 @@ export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind,
   const value = parsed.value as { packs?: MarketplaceListing[]; installed?: { id: string }[] } & Partial<UpdatesAnswer>;
   if (kind === "packs") {
     once("packs", value.packs!.map((p) => p.id));
-    value.packs!.forEach((p, n) => { if (!FREE_LICENSES.includes(p.license)) at(`packs[${n}].license`, "is a paid license; only free Packs are offered."); });
+    const ranks = new Set<number>();
+    value.packs!.forEach((p, n) => {
+      if (!FREE_LICENSES.includes(p.license)) at(`packs[${n}].license`, "is a paid license; only free Packs are offered.");
+      if (p.tags) checkPackTags(p.tags, (path, message) => at(`packs[${n}].${path}`, message));
+      if (p.featured && ranks.has(p.featured.rank)) at(`packs[${n}].featured.rank`, `${p.featured.rank} is given to two Packs.`);
+      if (p.featured) ranks.add(p.featured.rank);
+    });
   } else if (kind === "version") {
     versionProblems(parsed.value as VersionAnswer, keys, at);
   } else if (kind === "updates") {
