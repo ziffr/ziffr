@@ -188,18 +188,17 @@ function askedOf(doc: Doc): PackSetUpChoice {
   return { ...(doc.setUp ?? {}), ...(positions ? { positions } : {}), ...(repeats ? { repeats } : {}), ...(asks ? { asks } : {}) };
 }
 
+/** A copy of a part of the file without some of its keys. */
+const without = (part: object, ...keys: string[]) => Object.fromEntries(Object.entries(part).filter(([key]) => !keys.includes(key)));
+
 /** The draft without anything the form asks about, so that a field left empty is gone from the file. */
 function unasked(doc: Doc): Pack {
-  const { setUp: _setUp, positions, repeats, contents, ...rest } = doc;
-  const metrics = contents.metrics && metricsOf(doc).map((m) => {
-    if (!isSent(m)) return m;
-    const { ask: _ask, ...kept } = m;
-    return kept;
-  });
+  const { positions, repeats, contents } = doc;
+  const metrics = contents.metrics && metricsOf(doc).map((m) => (isSent(m) ? without(m, "ask") : m));
   return {
-    ...rest,
-    ...(positions ? { positions: positions.map(({ question: _q, hint: _h, ...p }) => p) } : {}),
-    ...(repeats ? { repeats: repeats.map(({ question: _q, ...r }) => r) } : {}),
+    ...without(doc, "setUp"),
+    ...(positions ? { positions: positions.map((p) => without(p, "question", "hint")) } : {}),
+    ...(repeats ? { repeats: repeats.map((r) => without(r, "question")) } : {}),
     contents: { ...contents, ...(metrics ? { metrics } : {}) },
   } as unknown as Pack;
 }
