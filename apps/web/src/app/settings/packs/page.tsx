@@ -4,7 +4,7 @@
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
-import { marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
+import { findPacks, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { exportOptions } from "@ziffr/core/pack-export";
 import { listPackDrafts, mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { packPublishing } from "@ziffr/core/pack-draft-publish";
@@ -27,11 +27,15 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
   // What this person may put into a Pack: names only, of what they see. Nothing for a Guest.
   const options = can(actor, "create") ? await exportOptions(actor) : null;
-  // Ziffr's own Packs, with what each brings, for those who install; counts and names from the bundled files only.
-  const included = manages ? await listIncludedPacks(actor) : [];
   // The Marketplace only for those who install, and only when the Installation turned the connection on.
   const market = manages && (await marketplaceOn());
-  const updates = market ? await marketplaceUpdates(actor) : [];
+  // Where Packs come from (spec 0072): the Marketplace's newest list, asked here with a short time limit so that the page
+  // is never held for long; or, while the connection is off, Ziffr's own Packs, from the bundled files only.
+  const [found, included, updates] = await Promise.all([
+    market ? findPacks(actor, "") : null,
+    manages && !market ? listIncludedPacks(actor) : [],
+    market ? marketplaceUpdates(actor) : [],
+  ]);
   // "Report this Pack" on installed Marketplace Packs, for everyone who sees them, while the connection is on.
   const reports = await marketplaceReportLinks(actor);
   // Packs the Marketplace withdrew, as its last answer said: one line for everyone who sees the installed Packs.
@@ -60,7 +64,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         authorName={people[actor.personId]?.name ?? ""}
         offers={offers}
         included={included}
-        marketplace={market}
+        // The newest list, of the Marketplace's public fields, and which of it is suggested and why; null while off.
+        marketplace={found}
         updates={updates}
         reports={reports}
         withdrawn={withdrawn}
