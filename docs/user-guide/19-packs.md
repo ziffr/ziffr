@@ -286,6 +286,16 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 
 **My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and **Draft**. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
+### Create a Pack
+
+**Create a Pack** on My Packs opens **What's in it**, with a tab each for **Dashboards**, **Decks**, **Workflows**, **Themes** and **Metrics**. Tick what the Pack takes, give it a name and choose **Save draft**. One thing is enough. You are asked for no id and no version: a new draft is version 1.0.0 with an id that begins with `unpublished/`, a short summary, you as author and the license CC-BY-4.0. You do not need to save anything as a Dashboard, Deck or Workflow Template first, and none is made.
+
+The Metrics that a picked dashboard or deck shows come along, with the Metrics their formulas read, and the window names them. Offered are dashboards you may change and see every Metric on (stories are not offered), your own decks, the Metrics you see, and the Workspace's Workflows and Themes. A Pack holds no values and no people. What stays out is listed with the reason, for example a Total, a formula that reads one, or the people who approve in a Workflow.
+
+**Open** on a draft lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
+
+A computer is the better place for this step.
+
 ## Export as Pack
 
 **Export as Pack…** is for everyone but Guests. Pick Metrics, Metric Catalog entries from Packs, Dashboard, Deck and Workflow Templates, View Designs and Themes; name the Pack, give it an id such as `northwind/saas-metrics`, a version, a summary, an author and a license; then choose **Next: describe it**, and **Download Pack** (see [Describe your Pack](#describe-your-pack)). The file holds descriptions and layouts, never a value or a person, and only Metrics you see. **How it is calculated** goes with each Metric, on one line and up to 1,000 characters; a longer one, or one with a web address, is left out whole and listed, and the Metric still goes in. A Pack with such a text is read only by a Ziffr that knows it; an older one says which formats it reads. Tags of the Metrics you pick go in too, up to 5 per entry and only Tags you see on those Metrics, never a Tag of a Metric you did not pick; untick **Carry the Tags of the Metrics you pick** to leave them out. Anything a Pack may not hold, such as a description with a web address or a drawing on a slide, stays out, and the window lists it with the reason.

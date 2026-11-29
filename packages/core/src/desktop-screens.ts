@@ -7,6 +7,7 @@
 export type DesktopScreen = { path: RegExp; name: string; why: string };
 
 const ID = "[1-9][0-9]{0,8}";
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const screen = (path: string, name: string, why: string): DesktopScreen => ({ path: new RegExp(`^${path}$`), name, why });
 
 /** Every screen made for a larger screen. The web app's route-tiers.test.ts holds it to the Desktop-first pages of the
@@ -17,11 +18,13 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen(`/workflows(\\?id=${ID})?`, "Workflows", "A Workflow has many settings that need room. On a phone you can read its steps."),
   screen("/connectors/(send|sources|who-gets-what)", "Connectors", "Connecting other tools means copying addresses, keys and settings between them."),
   screen("/settings/packs", "Packs", "Installing a Pack starts with a file and a look at everything it adds."),
+  screen("/settings/packs/new", "Create a Pack", "A Pack is picked from many dashboards, decks and Metrics, which needs room."),
+  screen(`/settings/packs/drafts/${UUID}`, "a Pack Draft", "A Pack is put together from many things, which needs room."),
   screen("/settings/library/playground", "the Playground", "A View Design is written beside its drawing, which needs room."),
   screen("/installation(/feedback)?", "the Installation settings", "These settings are long, with addresses and keys to copy in."),
   screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),
   screen("/metrics/new", "New metric", "A new Metric has many fields to fill in."),
-  screen("/welcome/import(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?", "the import of a Workspace Export", "The file you downloaded from another Ziffr is usually on a computer."),
+  screen(`/welcome/import(/${UUID})?`, "the import of a Workspace Export", "The file you downloaded from another Ziffr is usually on a computer."),
 ];
 
 /** The screen made for a larger screen at this path, or null. The path may come from a browser: anything else is null. */

@@ -41,7 +41,7 @@ export function mayHavePackDrafts(actor: Actor): boolean {
 }
 
 /** Refuses everyone who may have no drafts. The demo keeps none and says so first, whether the switch is on or not. */
-function assertMayHaveDrafts(actor: Actor): void {
+export function assertMayHaveDrafts(actor: Actor): void {
   refuseInDemo(actor);
   if (!mayHavePackDrafts(actor)) throw new Forbidden();
 }
@@ -54,7 +54,7 @@ function draftId(id: unknown): string {
 
 /** An untrusted document held to a draft's rules, size first: text of at most 1 MiB that passes the Pack's checks.
  * Answers the text as it came, with the name and version it says. */
-function checkedDocument(document: unknown): { document: string; name: string; version: string } {
+export function checkedDraftDocument(document: unknown): { document: string; name: string; version: string } {
   if (typeof document !== "string") throw new Refused("A Pack Draft takes the text of a Pack file.");
   // Never more bytes than characters, so a far too long text is refused before its bytes are counted.
   if (document.length > PACK_DRAFT_LIMITS.bytes || Buffer.byteLength(document, "utf8") > PACK_DRAFT_LIMITS.bytes) {
@@ -94,12 +94,13 @@ export async function readPackDraft(actor: Actor, id: string): Promise<PackDraft
   return { id: row.id as string, document: row.document, takenFrom: row.taken_from as PackDraftSources, updatedAt: row.updated_at as string };
 }
 
-/** Makes a draft of the actor's own from the text of a Pack file, checked here on the server. */
-export async function createPackDraft(actor: Actor, document: string): Promise<{ id: string }> {
+/** Makes a draft of the actor's own from the text of a Pack file, checked here on the server. `takenFrom` is written by
+ * the core for items copied from the Workspace (spec 0073, ticket 3), never from what a browser sends. */
+export async function createPackDraft(actor: Actor, document: string, takenFrom: PackDraftSources = {}): Promise<{ id: string }> {
   assertMayHaveDrafts(actor);
-  const checked = checkedDocument(document);
+  const checked = checkedDraftDocument(document);
   const id = randomUUID();
-  const row = await sealRow("pack_drafts", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, ...checked });
+  const row = await sealRow("pack_drafts", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, taken_from: takenFrom, ...checked });
   const { error } = await db().from("pack_drafts").insert(row);
   if (error?.code === TOO_MANY_CODE) {
     throw new Refused(`You have ${PACK_DRAFT_LIMITS.perPerson} Pack Drafts, the most one person may have. Delete one first.`);
@@ -110,16 +111,23 @@ export async function createPackDraft(actor: Actor, document: string): Promise<{
   return { id };
 }
 
-/** Replaces the document of one of the actor's own drafts with another text of a Pack file, checked as a new one. */
-export async function replacePackDraft(actor: Actor, id: string, document: string): Promise<void> {
+/** Replaces the document of one of the actor's own drafts with another text of a Pack file, checked as a new one.
+ * `takenFrom`, when given, replaces the record of where its items came from; `ifUpdatedAt` is the `updatedAt` of the
+ * draft the new text was made from, and a draft saved since is left as it is. */
+export async function replacePackDraft(actor: Actor, id: string, document: string, also: { takenFrom?: PackDraftSources; ifUpdatedAt?: string } = {}): Promise<void> {
   assertMayHaveDrafts(actor);
   const key = draftId(id);
-  const checked = checkedDocument(document);
+  const checked = checkedDraftDocument(document);
   const { document: text, name, version } = await sealRow("pack_drafts", actor.workspaceId, { id: key, ...checked });
-  const { data, error } = await db().from("pack_drafts").update({ document: text, name, version, updated_at: new Date().toISOString() })
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", key).select("id");
+  let update = db().from("pack_drafts").update({ document: text, name, version, updated_at: new Date().toISOString(), ...(also.takenFrom ? { taken_from: also.takenFrom } : {}) })
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", key);
+  if (also.ifUpdatedAt !== undefined) update = update.eq("updated_at", also.ifUpdatedAt);
+  const { data, error } = await update.select("id");
   if (error) throw error;
-  if (!data?.length) throw new Forbidden();
+  if (!data?.length) {
+    if (also.ifUpdatedAt !== undefined) throw new Refused("This draft was saved elsewhere in the meantime. Nothing was saved: look again.");
+    throw new Forbidden();
+  }
 }
 
 /** Deletes one of the actor's own drafts, for good. */

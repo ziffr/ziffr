@@ -1,0 +1,384 @@
+// What's in a Pack Draft (spec 0073, ticket 3; GLOSSARY: Pack Draft, Pack): the first step of making a Pack. A person
+// picks dashboards, decks, Workflows, Themes and Metrics of their Workspace, each is copied into the draft as the Pack
+// file writes it (no team template is saved on the way), the Metrics they need come along, and one item can be taken
+// again from where it came. Every function takes the Actor first.
+// Visibility: what is offered and what is copied needs the sight Export as Pack asks for. A dashboard: one the person
+// may change, with every Metric on it seen. A deck: their own, with every Metric on it seen. A Workflow or Theme: one
+// of the Workspace (anyone who may create reads them), never the words of a Checklist Item they may not read. A Metric:
+// one they see. The templates are built here from what is stored, never from what a browser sends; a browser sends ids.
+// A draft keeps no value and no person, and its creator alone reads it (pack-drafts.ts).
+import { createHash } from "node:crypto";
+import { Forbidden, Refused, type Actor } from "./actor";
+import { peopleFor, visibleDashboards } from "./access";
+import { canonical } from "./api-submissions";
+import { db } from "./db";
+import { checkPack, PACK_LIMITS, type Pack } from "./pack";
+import { assertMayHaveDrafts, checkedDraftDocument, createPackDraft, readPackDraft, replacePackDraft, type PackDraft, type PackDraftSources } from "./pack-drafts";
+import { gatherPack, seenMetrics, type ExportResult, type PackTemplateRow } from "./pack-export";
+import { NOT_IN_DASHBOARD_TEMPLATES } from "./team-templates";
+import { dashboardAsTemplate, deckAsTemplate, workflowAsTemplate } from "./templates";
+import type { Metric } from "./types";
+import { widgetMetricIds } from "./widget-metrics";
+
+/** The kinds of thing step 1 picks. */
+export const PACK_DRAFT_KINDS = ["dashboards", "decks", "workflows", "themes", "metrics"] as const;
+/** One of the kinds of thing step 1 picks. */
+export type PackDraftKind = (typeof PACK_DRAFT_KINDS)[number];
+/** What the person picked, by kind, as ids of their Workspace's things. */
+export type PackDraftPick = Partial<Record<PackDraftKind, number[]>>;
+/** A thing that may be taken into a Pack Draft: its name and no more. */
+export type PackDraftOption = { id: number; name: string; detail: string };
+/** What may be taken, by kind. */
+export type PackDraftOptions = Record<PackDraftKind, PackDraftOption[]>;
+/** What a save did: the names of what was picked and went in, of the Metrics that came along, and what stayed out. */
+export type PackDraftTaken = { id: string; added: string[]; cameAlong: string[]; leftOut: ExportResult["leftOut"] };
+/** An item of a draft; `from` names the Workspace thing it was copied from (“dashboard:12”), if it can be taken again. */
+export type PackDraftItem = { key: string; kind: string; name: string; from: string | null };
+/** One thing that taking an item again changes. Null: not there. */
+export type PackDraftChange = { what: string; before: string | null; after: string | null };
+/** What taking an item again changes. `stamp` goes back with the save, so only what was shown is saved. */
+export type PackDraftRetake = { name: string; changes: PackDraftChange[]; moreChanges: number; cameAlong: string[]; leftOut: ExportResult["leftOut"]; stamp: string };
+
+/** How a kind is named in `taken_from`, and the field of a Pack's entry that holds its document. */
+const KIND = {
+  dashboards: { source: "dashboard", field: "template", one: "Dashboard", may: "A Pack takes a dashboard you may change, when you see every Metric on it." },
+  decks: { source: "deck", field: "template", one: "Deck", may: "A Pack takes a deck of your own, when you see every Metric on it." },
+  workflows: { source: "workflow", field: "template", one: "Workflow", may: "It is not a Workflow of this Workspace." },
+  themes: { source: "theme", field: "theme", one: "Theme", may: "It is not a Theme of this Workspace." },
+  metrics: { source: "metric", field: "metric", one: "Metric", may: "You do not see it." },
+} as const;
+
+type Entry = { key: string } & Record<string, unknown>;
+type Doc = Omit<Pack, "contents"> & { contents: Record<string, Entry[] | undefined> };
+
+const byName = (a: PackDraftOption, b: PackDraftOption) => a.name.localeCompare(b.name) || a.id - b.id;
+
+/** What the actor may take into a Pack Draft: names only, of exactly what taking would accept (a deck's Metrics are
+ * checked when it is taken). */
+export async function packDraftOptions(actor: Actor): Promise<PackDraftOptions> {
+  assertMayHaveDrafts(actor);
+  const ws = actor.workspaceId;
+  const [seen, dashboards, decks, workflows, themes] = await Promise.all([
+    seenMetrics(actor),
+    visibleDashboards(ws, actor.personId),
+    db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId),
+    db().from("workflows").select("id, name").eq("workspace_id", ws),
+    db().from("themes").select("id, name").eq("workspace_id", ws),
+  ]);
+  for (const r of [decks, workflows, themes]) if (r.error) throw r.error;
+  const editable = dashboards.filter((d) => (d.role === "owner" || d.role === "editor") && (d as { kind?: string }).kind !== "story");
+  const widgets = editable.length ? await db().from("widgets").select("dashboard_id, template, metric_ids, settings").eq("workspace_id", ws).in("dashboard_id", editable.map((d) => d.id)) : { data: [], error: null };
+  if (widgets.error) throw widgets.error;
+  // A dashboard showing a Metric the person does not see is not offered.
+  const hidden = new Set((widgets.data ?? []).filter((w) => !NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) && widgetMetricIds(w.metric_ids ?? [], w.settings).some((id) => !seen.has(id))).map((w) => Number(w.dashboard_id)));
+  const named = (rows: { id: unknown; name: unknown }[] | null) => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: "" })).sort(byName);
+  return {
+    dashboards: named(editable.filter((d) => !hidden.has(d.id))),
+    decks: named(decks.data),
+    workflows: named(workflows.data),
+    themes: named(themes.data),
+    metrics: [...seen.values()].map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })).sort(byName),
+  };
+}
+
+/** A pick as a browser sent it: known kinds, whole positive ids, each once, no more than a Pack holds of one kind. */
+function checkedPick(pick: unknown): Record<PackDraftKind, number[]> {
+  const given = (pick && typeof pick === "object" ? pick : {}) as Record<string, unknown>;
+  const out = Object.fromEntries(PACK_DRAFT_KINDS.map((k) => {
+    const list = given[k] ?? [];
+    if (!Array.isArray(list) || list.length > PACK_LIMITS.perKind || !list.every((id) => Number.isSafeInteger(id) && id > 0)) {
+      throw new Refused(`Pick at most ${PACK_LIMITS.perKind} things of one kind.`);
+    }
+    return [k, [...new Set(list as number[])]];
+  })) as Record<PackDraftKind, number[]>;
+  if (!PACK_DRAFT_KINDS.some((k) => out[k].length)) throw new Refused("Pick at least one thing for the Pack.");
+  return out;
+}
+
+/** A draft's document read as the Pack it is. */
+function parsed(draft: PackDraft): Doc {
+  const checked = checkPack(draft.document);
+  if (!checked.ok) {
+    const [p] = checked.problems;
+    throw new Refused(`This draft does not pass the checks of a Pack, so nothing can be taken into it. ${p.path ? `${p.path}: ` : ""}${p.message}`);
+  }
+  // The text itself, not what the check answers: what a form does not know stays exactly as it was.
+  return JSON.parse(draft.document.replace(/^﻿/, "")) as Doc;
+}
+
+/** The sources of the draft's items that are still in its document, as source to key; `without` is left aside. */
+function heldIn(doc: Doc, takenFrom: PackDraftSources, without?: string): Map<string, string> {
+  const held = new Map<string, string>();
+  for (const k of PACK_DRAFT_KINDS) for (const { key } of doc.contents[k] ?? []) {
+    const from = takenFrom[key];
+    if (key !== without && typeof from === "string" && from.startsWith(`${KIND[k].source}:`)) held.set(from, key);
+  }
+  return held;
+}
+
+const allEntries = (doc: Doc) => Object.values(doc.contents).flatMap((x) => x ?? []);
+
+/** What a template cannot keep of the thing it is made from, said as left out. */
+function notKept(name: string, whys: string[], leftOut: ExportResult["leftOut"]) {
+  for (const why of whys) leftOut.push({ name, why });
+}
+
+/** Copies the picked things into Pack entries: each checked for the actor's sight and built as Export as Pack writes it,
+ * with the Metrics it needs. Nothing is stored. */
+async function take(actor: Actor, head: { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: string }, doc: Doc | null, held: Map<string, string>, pick: Record<PackDraftKind, number[]>, preferred: Map<string, string>, without?: string) {
+  const options = await packDraftOptions(actor);
+  const seen = await seenMetrics(actor);
+  const leftOut: ExportResult["leftOut"] = [];
+  /** The picked ids of one kind that may be taken and are not in the Pack already. */
+  const wanted = (k: PackDraftKind) => pick[k].filter((id) => {
+    const name = options[k].find((o) => o.id === id)?.name;
+    if (name === undefined) { leftOut.push({ name: `${KIND[k].one} ${id}`, why: KIND[k].may }); return false; }
+    if (held.has(`${KIND[k].source}:${id}`)) { leftOut.push({ name, why: "It is in the Pack already. Use Take it again to copy it anew." }); return false; }
+    return true;
+  });
+
+  const templates: PackTemplateRow[] = [];
+  const shapesOfDeck = new Map<number, { name: string; shapes: number }>();
+  const needed = new Set<number>();
+  const add = (kind: PackTemplateRow["kind"], id: number, name: string, slots: PackTemplateRow["slots"], body: unknown) => {
+    templates.push({ id, kind, name, description: "", slots, body, pack_key: preferred.get(`${kind}:${id}`) ?? null });
+    for (const s of slots) for (const m of s.exampleIds ?? []) if (seen.has(m)) needed.add(m);
+  };
+  /** One thing built: a refusal of this one thing leaves it out and says why; anything else fails the whole save. */
+  const build = async (k: PackDraftKind, id: number, make: () => Promise<void>) => {
+    try {
+      await make();
+    } catch (e) {
+      if (!(e instanceof Forbidden || e instanceof Refused)) throw e;
+      leftOut.push({ name: options[k].find((o) => o.id === id)!.name, why: e instanceof Refused ? e.message : KIND[k].may });
+    }
+  };
+  for (const id of wanted("dashboards")) await build("dashboards", id, async () => {
+    const t = await dashboardAsTemplate(actor, id);
+    add("dashboard", id, t.name, t.slots, t.body);
+    notKept(t.name, [...t.leftOut.map((w) => `Left out: ${w}.`), ...t.notices], leftOut);
+  });
+  for (const id of wanted("decks")) await build("decks", id, async () => {
+    const t = await deckAsTemplate(actor, { deckId: id });
+    add("deck", id, t.name, t.slots, t.body);
+    shapesOfDeck.set(id, { name: t.name, shapes: t.shapes });
+    notKept(t.name, t.notices, leftOut);
+  });
+  for (const id of wanted("workflows")) await build("workflows", id, async () => {
+    const t = await workflowAsTemplate(actor, id);
+    add("workflow", id, t.name, [], t.body);
+    const steps = t.config.steps ?? [];
+    notKept(t.name, [
+      ...(steps.some((s) => s.type === "approve") ? ["Who approves stays out: only how many people."] : []),
+      ...(steps.some((s) => s.type === "tell") ? ["Tell steps name people, so they stay out."] : []),
+      ...(t.body.steps.filter((s) => s.type === "checklist").length < steps.filter((s) => s.type === "checklist").length ? ["A Checklist Item that only some people may read stays out."] : []),
+    ], leftOut);
+  });
+
+  // The Metrics: those picked and those the templates show, then whatever a formula among them is computed from.
+  const picked = wanted("metrics");
+  const bySlug = new Map<string, Metric>([...seen.values()].map((m) => [m.slug, m]));
+  const inputs = (m: Metric) => (m.formula ? [...m.formula.matchAll(/\{([a-z0-9-]+)\}/g)].map((x) => x[1]) : []);
+  const isHeld = (id: number) => held.has(`metric:${id}`);
+  const metricIds = new Set([...picked, ...needed].filter((id) => !isHeld(id)));
+  // A Set is walked over what is added to it on the way, so inputs of inputs come too.
+  for (const id of metricIds) for (const slug of inputs(seen.get(id)!)) {
+    const input = bySlug.get(slug);
+    if (input && !isHeld(input.id)) metricIds.add(input.id);
+  }
+  // What a Pack cannot hold goes first, and with it whatever is computed from it: a template then suggests neither.
+  const out = (id: number, why: string) => { leftOut.push({ name: seen.get(id)!.name, why }); metricIds.delete(id); };
+  for (const id of metricIds) if (seen.get(id)!.total) out(id, "A Total is not in a Pack yet.");
+  for (let again = true; again;) {
+    again = false;
+    for (const id of metricIds) {
+      const missing = inputs(seen.get(id)!).some((slug) => { const i = bySlug.get(slug); return !i || (!isHeld(i.id) && !metricIds.has(i.id)); });
+      if (missing) { out(id, "It is computed from Metrics that cannot go into the Pack."); again = true; }
+    }
+  }
+  const count = (doc?.contents.metrics?.filter((m) => m.key !== without).length ?? 0) + metricIds.size;
+  if (count > PACK_LIMITS.perKind) throw new Refused(`A Pack holds at most ${PACK_LIMITS.perKind} Metrics, and this would make ${count}. Pick fewer things.`);
+
+  const others = doc ? allEntries(doc).filter((x) => x.key !== without) : [];
+  const made = await gatherPack(actor, { ...head, ...(head.logo ? { logo: { data: head.logo } } : { logo: undefined }) }, {
+    metrics: [...metricIds], themes: wanted("themes"),
+    dashboards: templates.filter((t) => t.kind === "dashboard").map((t) => t.id),
+    decks: templates.filter((t) => t.kind === "deck").map((t) => t.id),
+    workflows: templates.filter((t) => t.kind === "workflow").map((t) => t.id),
+  }, {}, {
+    templates, held, preferred,
+    taken: others.map((x) => x.key),
+    designs: new Map((doc?.contents.views ?? []).map((v) => [canonical(v.design), v.key])),
+  });
+  leftOut.push(...made.leftOut);
+  const sources: PackDraftSources = Object.fromEntries([...made.picked, ...made.sources]);
+  // A deck keeps its Theme only when the Theme is in the Pack.
+  for (const t of templates) {
+    const themeId = t.kind === "deck" ? Number((t.body as { themeId?: unknown }).themeId) : 0;
+    if (themeId && !held.has(`theme:${themeId}`) && !Object.values(sources).includes(`theme:${themeId}`)) {
+      leftOut.push({ name: String(t.name), why: "Its Theme is not in the Pack. Add the Theme, then use Take it again on this deck." });
+    }
+  }
+  // A template keeps widgets, words and simple boxes: say so when a deck had more.
+  for (const [id, deck] of shapesOfDeck) {
+    const entry = made.pack.contents.decks?.find((d) => sources[d.key] === `deck:${id}`);
+    if (entry && entry.template.slides.reduce((n, s) => n + s.shapes.length, 0) < deck.shapes) leftOut.push({ name: deck.name, why: "Pictures, drawings and other shapes a template cannot hold stay out." });
+  }
+  const contents = made.pack.contents as Doc["contents"];
+  const nameOf = (k: PackDraftKind, e: Entry) => String((e[KIND[k].field] as { name?: unknown }).name ?? e.key);
+  const added: string[] = [];
+  const cameAlong: string[] = [];
+  for (const k of PACK_DRAFT_KINDS) for (const e of contents[k] ?? []) {
+    const id = Number(String(sources[e.key]).split(":")[1]);
+    (pick[k].includes(id) ? added : cameAlong).push(nameOf(k, e));
+  }
+  return { pack: made.pack, contents, sources, added, cameAlong, leftOut };
+}
+
+const nothing = (leftOut: ExportResult["leftOut"]) => new Refused(`Nothing could go into the Pack, so nothing was saved. ${leftOut.slice(0, 5).map((l) => `${l.name}: ${l.why}`).join(" ")}`.trim());
+const written = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
+
+/** An id's second part made from a Pack's name. */
+const slugOf = (name: string) => {
+  const s = name.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "");
+  return s || "pack";
+};
+
+/** Makes a Pack Draft of the actor's own from things of their Workspace. They give a name and no more: until they have
+ * a publisher handle the id is `unpublished/<name>`, the version 1.0.0, and they are its author. */
+export async function createPackDraftFromWorkspace(actor: Actor, input: { name: string; pick: PackDraftPick }): Promise<PackDraftTaken> {
+  assertMayHaveDrafts(actor);
+  const name = typeof input?.name === "string" ? input.name.replace(/\s+/g, " ").trim() : "";
+  if (!name || name.length > PACK_LIMITS.name) throw new Refused(`Give your Pack a name of at most ${PACK_LIMITS.name} characters.`);
+  const pick = checkedPick(input.pick);
+  const author = (await peopleFor(actor)).find((p) => p.id === actor.personId)?.name?.trim().slice(0, PACK_LIMITS.author);
+  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: "A Pack made with Ziffr.", author: author || "Unnamed", license: "CC-BY-4.0" };
+  const t = await take(actor, head, null, new Map(), pick, new Map());
+  if (!Object.keys(t.contents).length) throw nothing(t.leftOut);
+  // A person's name that a Pack may not hold (an address, markup) must not stop them: they cannot change it here.
+  const checked = checkPack(written(t.pack));
+  if (!checked.ok && checked.problems.some((p) => p.path.startsWith("author"))) t.pack.author = { name: "Unnamed" };
+  const { id } = await createPackDraft(actor, written(t.pack), t.sources);
+  return { id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
+}
+
+const headOf = (doc: Doc) => ({ id: doc.id, name: doc.name, version: doc.version, summary: doc.summary, author: doc.author.name, license: doc.license, logo: doc.logo });
+
+/** Takes more things of the Workspace into one of the actor's drafts. What it holds already stays exactly as it is. */
+export async function addToPackDraft(actor: Actor, draftId: string, pick: PackDraftPick): Promise<PackDraftTaken> {
+  const draft = await readPackDraft(actor, draftId);
+  const checked = checkedPick(pick);
+  const doc = parsed(draft);
+  const held = heldIn(doc, draft.takenFrom);
+  const t = await take(actor, headOf(doc), doc, held, checked, new Map());
+  if (!Object.keys(t.contents).length) throw nothing(t.leftOut);
+  for (const [kind, entries] of Object.entries(t.contents)) doc.contents[kind] = [...(doc.contents[kind] ?? []), ...entries!];
+  const keys = new Set(allEntries(doc).map((e) => e.key));
+  const takenFrom = Object.fromEntries(Object.entries({ ...draft.takenFrom, ...t.sources }).filter(([key]) => keys.has(key)));
+  await replacePackDraft(actor, draft.id, written(doc), { takenFrom, ifUpdatedAt: draft.updatedAt });
+  return { id: draft.id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
+}
+
+/** The items of one of the actor's own drafts, by name, with where each came from if it can be taken again. */
+export async function packDraftItems(actor: Actor, draftId: string): Promise<{ id: string; name: string; items: PackDraftItem[] }> {
+  const draft = await readPackDraft(actor, draftId);
+  const doc = parsed(draft);
+  const from = new Map([...heldIn(doc, draft.takenFrom)].map(([source, key]) => [key, source]));
+  const items = Object.entries(doc.contents).flatMap(([kind, entries]) => (entries ?? []).map((e) => {
+    const body = (e.metric ?? e.template ?? e.theme ?? e.design ?? e.recipe) as { name?: unknown } | undefined;
+    return { key: e.key, kind, name: String(body?.name ?? e.key), from: from.get(e.key) ?? null };
+  }));
+  return { id: draft.id, name: doc.name, items };
+}
+
+/** The words for one place in an item's document: “Widget 2, title”. */
+function placeOf(path: (string | number)[]): string {
+  const ONE: Record<string, string> = { widgets: "widget", slots: "metric slot", slides: "slide", shapes: "shape", steps: "step", tags: "tag", text: "line", callouts: "callout", panels: "panel" };
+  const words: string[] = [];
+  for (let i = 0; i < path.length; i++) {
+    const part = String(path[i]);
+    if (typeof path[i + 1] === "number") words.push(`${ONE[part] ?? part} ${Number(path[++i]) + 1}`);
+    else words.push(part.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));
+  }
+  const s = words.join(", ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Every single value of a document, by its place. */
+function leaves(value: unknown, path: (string | number)[], into: Map<string, { path: (string | number)[]; text: string }>) {
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) leaves(v, [...path, Array.isArray(value) ? Number(k) : k], into);
+    return into;
+  }
+  const text = String(value);
+  return into.set(JSON.stringify(path), { path, text: text.length > 120 ? `${text.slice(0, 119)}…` : text });
+}
+
+/** Most changes listed one by one. */
+const MAX_CHANGES = 40;
+
+function changesBetween(before: unknown, after: unknown): { changes: PackDraftChange[]; moreChanges: number } {
+  const a = leaves(before, [], new Map()), b = leaves(after, [], new Map());
+  const all = [...new Set([...a.keys(), ...b.keys()])].flatMap((k) => {
+    const was = a.get(k), is = b.get(k);
+    const path = (was ?? is)!.path;
+    // The format's version is the file's business, not a change a person looks for.
+    if (was?.text === is?.text || path[0] === "format") return [];
+    return [{ what: placeOf(path), before: was?.text ?? null, after: is?.text ?? null }];
+  });
+  return { changes: all.slice(0, MAX_CHANGES), moreChanges: Math.max(0, all.length - MAX_CHANGES) };
+}
+
+/** The draft with one item copied anew from the thing it came from, held to every check of a Pack; nothing is stored. */
+async function retaken(actor: Actor, draftId: string, key: string) {
+  const draft = await readPackDraft(actor, draftId);
+  const doc = parsed(draft);
+  const kind = PACK_DRAFT_KINDS.find((k) => doc.contents[k]?.some((e) => e.key === key));
+  const source = typeof key === "string" && Object.hasOwn(draft.takenFrom, key) ? String(draft.takenFrom[key]) : "";
+  const id = kind && source.startsWith(`${KIND[kind].source}:`) ? Number(source.slice(KIND[kind].source.length + 1)) : 0;
+  if (!kind || !Number.isSafeInteger(id) || id <= 0) throw new Refused("This item was not taken from this Workspace, so it cannot be taken again.");
+  const held = heldIn(doc, draft.takenFrom, key);
+  const pick = checkedPick({ [kind]: [id] });
+  const t = await take(actor, headOf(doc), doc, held, pick, new Map([[source, key]]), key);
+  const fresh = t.contents[kind]?.find((e) => e.key === key);
+  if (!fresh) throw new Refused(`It cannot be taken again, so nothing was changed. ${t.leftOut.slice(0, 5).map((l) => `${l.name}: ${l.why}`).join(" ")}`.trim());
+  const { field } = KIND[kind];
+  const list = doc.contents[kind]!;
+  const at = list.findIndex((e) => e.key === key);
+  const before = list[at][field] as Record<string, unknown>;
+  const next = fresh[field] as Record<string, unknown>;
+  // A template made from the Workspace has no description: one written for the Pack stays.
+  const after = field === "template" && next.description === undefined && before.description !== undefined ? { ...next, description: before.description } : next;
+  // Only the item's document: what the Pack says around it (a Position, a Repeat, where a number comes from) stays.
+  list[at] = { ...list[at], [field]: after };
+  const others = Object.entries(t.contents).flatMap(([k, entries]) => entries!.filter((e) => e.key !== key).map((e) => [k, e] as const));
+  for (const [k, e] of others) doc.contents[k] = [...(doc.contents[k] ?? []), e];
+  const keys = new Set(allEntries(doc).map((e) => e.key));
+  const takenFrom = Object.fromEntries(Object.entries({ ...draft.takenFrom, ...t.sources }).filter(([k]) => keys.has(k)));
+  const text = written(doc);
+  checkedDraftDocument(text);
+  const result: PackDraftRetake = {
+    name: String(after.name ?? key),
+    ...changesBetween(before, after),
+    cameAlong: others.map(([, e]) => String(((e.metric ?? e.template ?? e.theme) as { name?: unknown }).name ?? e.key)),
+    // About this item and what comes with it.
+    leftOut: t.leftOut,
+    stamp: createHash("sha256").update(draft.document).update("\0").update(text).digest("hex"),
+  };
+  return { draft, text, takenFrom, result };
+}
+
+/** What taking one item of the actor's draft again would change. Refused, with why, when the Pack would no longer pass
+ * its checks; nothing is stored either way. */
+export async function previewPackDraftRetake(actor: Actor, draftId: string, key: string): Promise<PackDraftRetake> {
+  return (await retaken(actor, draftId, key)).result;
+}
+
+/** Takes one item of the actor's draft again from the thing it came from, replacing that item and nothing else. The
+ * `stamp` of the preview comes back: when the draft or the thing changed since, nothing is saved. */
+export async function retakePackDraftItem(actor: Actor, draftId: string, key: string, stamp: string): Promise<PackDraftRetake> {
+  const { draft, text, takenFrom, result } = await retaken(actor, draftId, key);
+  if (stamp !== result.stamp) throw new Refused("The draft, or the thing in your Workspace, changed since you looked. Nothing was saved: look again.");
+  await replacePackDraft(actor, draft.id, text, { takenFrom, ifUpdatedAt: draft.updatedAt });
+  return result;
+}
