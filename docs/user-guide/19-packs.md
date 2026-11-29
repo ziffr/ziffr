@@ -312,7 +312,7 @@ The words whoever gets your Pack reads before anything is made, and numbers to a
 
 ### Preview
 
-**Preview** shows the Pack as whoever installs it sees it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
+**Preview** shows the Pack as whoever installs it sees it, starting with your one sentence about it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
 
 On every step, only what the step asks about changes; the rest of the file stays as it is. If the result would not pass the checks of a Pack, or the draft was saved elsewhere in the meantime, nothing is saved and you are told why.
 
