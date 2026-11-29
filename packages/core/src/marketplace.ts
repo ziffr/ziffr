@@ -259,7 +259,7 @@ const REFUSED: Record<StatementRefusal, string> = {
 /** A version's file from the Marketplace, its Signed Statement checked and the file checked to be the Pack and version
  * asked for. A file whose statement does not hold is refused (specs 0030 and 0059), whatever else it holds. `origin`
  * says what the statement proves, and whether a moderator looked. */
-async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin }> {
+export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string }> {
   const path = marketplaceVersionPath(String(packId), String(version));
   if (!path) throw new Forbidden();
   await assertNotWithdrawn(String(packId));
@@ -278,7 +278,7 @@ async function signedFile(packId: string, version: string): Promise<{ file: stri
   const res = checkPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
   if (res.ok && res.pack.license === "Ziffr-Pack-1.0") throw new MarketplaceUnavailable("Paid Packs cannot be installed yet.");
-  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed } };
+  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key };
 }
 
 /** A Marketplace Pack's Preview, as for a file, shown as from the Marketplace (Owners and Admins), with the address of
@@ -428,6 +428,16 @@ async function keptWithdrawals(ids: string[]): Promise<{ packId: string; reason:
 
 /** Which of these Packs are kept as withdrawn. */
 const withdrawnAmong = async (ids: string[]): Promise<Set<string>> => new Set((await keptWithdrawals(ids)).map((w) => w.packId));
+
+/** Of files checked earlier and kept (marketplace-drawings.ts), the Pack ids no longer to be shown: kept as withdrawn,
+ * installed here or not, or signed with a key revoked since. Refuses to go on when that cannot be read. */
+export async function noLongerHeld(held: { packId: string; key: string }[]): Promise<Set<string>> {
+  if (!held.length) return new Set();
+  const gone = await withdrawnAmong(held.map((h) => h.packId));
+  const revoked = new Set((await keptRevocations()).map((r) => r.key));
+  for (const h of held) if (revoked.has(h.key)) gone.add(h.packId);
+  return gone;
+}
 
 /** Refuses a version or update of a Pack this Installation holds a withdrawal for, while it has the Pack installed from
  * the Marketplace and so still asks about it: that is how taking the withdrawal back arrives. */
