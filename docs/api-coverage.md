@@ -86,6 +86,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packDraftItems` (pack-draft-items.ts): what is in a Pack Draft is shown to its creator in person (spec 0073), never to an Access Key
 - `previewPackDraftRetake` (pack-draft-items.ts): the changes are shown to the draft's creator before one item is taken again (spec 0073); no Access Key reaches a draft
 - `retakePackDraftItem` (pack-draft-items.ts): a person confirms taking one item of their Pack Draft again (spec 0073); no Access Key reaches a draft
+- `packDraftAbout` (pack-draft-steps.ts): what "Tell people" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftAbout` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftSetUp` (pack-draft-steps.ts): what "Set-up questions" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftSetUp` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `previewPackDraft` (pack-draft-steps.ts): a draft is previewed by its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `readIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `installIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `readIncludedUpdate` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
@@ -173,6 +178,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveWorkflowTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveDashboardTemplate` (templates.ts): saving and managing templates and slide layouts
+- `knownOfPicked` (pack-export-guide.ts): what installed Packs say of things already picked, a part of Export as Pack and of a Pack Draft's steps; not a read of its own
+- `previewOfChecked` (packs.ts): the preview of a file already checked, a part of previewing a Pack and a Pack Draft; not a read of its own
 - `deckAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `workflowAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `dashboardAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own

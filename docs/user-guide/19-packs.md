@@ -296,6 +296,22 @@ The Metrics that a picked dashboard or deck shows come along, with the Metrics t
 
 A computer is the better place for this step.
 
+### Tell people
+
+A draft has four steps, shown as links above it: **What's in it**, **Tell people**, **Set-up questions** and **Preview**. Go to any of them. **Save** keeps what you wrote in the draft; **Save and go on** also opens the next step.
+
+**Tell people** asks for the **Name**, one sentence, the **Author**, a logo, **Where the numbers come from**, the license and [the guide](#a-packs-guide). The **Author** travels with the Pack: it starts as your name, so change it if the Pack is your team's or your company's. For the license choose **CC BY 4.0** (anyone may use, change and share it, and names you as its author) or **MIT**. A file that names another license keeps it unless you choose one of the two. The logo, the numbers and the guide are asked as in [Describe your Pack](#describe-your-pack).
+
+### Set-up questions
+
+The words whoever gets your Pack reads before anything is made, and numbers to ask them for. All of it is optional. A draft with roles or lists also asks their questions; without any, the page says that you add them in [the draft's file](#a-drafts-file), with **Download JSON** and **Upload changed JSON** there. **Try it** walks through the installer's screens of what is saved, with made-up people. Nothing is made or sent.
+
+### Preview
+
+**Preview** shows the Pack as whoever installs it sees it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
+
+On every step, only what the step asks about changes; the rest of the file stays as it is. If the result would not pass the checks of a Pack, or the draft was saved elsewhere in the meantime, nothing is saved and you are told why.
+
 ### A draft's file
 
 A draft is a Pack's JSON file, which you can change with any editor or AI assistant. A draft holds at most 1 MiB, and you have at most 20 drafts. [Add a role to a Pack file](../guides/add-a-role.md) shows how to add someone who approves a number, and a list such as your shops.
@@ -309,6 +325,8 @@ In a draft made with **Create a Pack**, an item you changed or removed in the fi
 A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft: **Add as a new draft** keeps both.
 
 ## Export as Pack
+
+Where [My Packs](#my-packs) is switched on, it takes the place of **Export as Pack**, and the steps of a draft ask the same things.
 
 **Export as Pack…** is for everyone but Guests. Pick Metrics, Metric Catalog entries from Packs, Dashboard, Deck and Workflow Templates, View Designs and Themes; name the Pack, give it an id such as `northwind/saas-metrics`, a version, a summary, an author and a license; then choose **Next: describe it**, and **Download Pack** (see [Describe your Pack](#describe-your-pack)). The file holds descriptions and layouts, never a value or a person, and only Metrics you see. **How it is calculated** goes with each Metric, on one line and up to 1,000 characters; a longer one, or one with a web address, is left out whole and listed, and the Metric still goes in. A Pack with such a text is read only by a Ziffr that knows it; an older one says which formats it reads. Tags of the Metrics you pick go in too, up to 5 per entry and only Tags you see on those Metrics, never a Tag of a Metric you did not pick; untick **Carry the Tags of the Metrics you pick** to leave them out. Anything a Pack may not hold, such as a description with a web address or a drawing on a slide, stays out, and the window lists it with the reason.
 

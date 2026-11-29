@@ -34,6 +34,8 @@
 
 **Workspace → Packs → My Packs** replaces **Export as Pack**. Owners, Admins and Members; Guests see nothing of it.
 
+While My Packs is switched off (`ZIFFR_PACK_DRAFTS`, the default), **Export as Pack** stays as it is. It is hidden only where the switch is on, and its dialog is removed when the switch goes. Both use the same fields and the same core for the logo, where numbers come from, the guide, the set-up questions and **Try it**.
+
 It lists the person's Pack Drafts with one state each: **Draft**, **Waiting for release** (Ziffr's own), **Taking a closer look** (held), **Live**, **Withdrawn**. Actions: **Create a Pack**, **Upload a JSON file**, and on each draft **Continue** or **Update**, **Download JSON**, **Upload changed JSON**, **Delete**.
 
 ## A Pack Draft is the file
