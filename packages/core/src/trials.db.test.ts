@@ -1,6 +1,8 @@
 // Trial Workspaces through the core, against the real database (spec 0021, ticket 1; spec 0072, ticket 8): made only
 // with the setting, up to three of one person ending together, never past the cap, and closed to everyone else.
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -34,6 +36,23 @@ async function trial(personId: string, settings = { days: 7, max: 100_000 }) {
   const id = await createTrialWorkspace(personId, "My trial", settings);
   made.workspaces.push(id);
   return id;
+}
+/** A client with the key a browser gets (`supabase status` names it, as for the service key in test/db-env.ts). It
+ * fails where there is none: a test of what the public keys cannot do never passes by not asking. */
+function publicClient() {
+  let key = process.env.SUPABASE_ANON_KEY;
+  for (let attempt = 0; !key && attempt < 30; attempt++) {
+    let out = "";
+    try {
+      out = execFileSync("supabase", ["status", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch (e) {
+      out = String((e as { stdout?: string }).stdout ?? "");
+    }
+    try { key = JSON.parse(out.slice(out.indexOf("{"))).ANON_KEY; } catch { /* Not JSON yet: asked again. */ }
+    if (!key) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  }
+  if (!key) throw new Error("The local Supabase names no public key.");
+  return createClient(process.env.SUPABASE_URL!, key, { auth: { persistSession: false } });
 }
 const liveTrials = async () => (await db().from("workspaces").select("id", { count: "exact", head: true }).gt("trial_ends_at", new Date().toISOString())).count ?? 0;
 
@@ -243,7 +262,15 @@ describe("three Workspaces in a trial (spec 0072)", () => {
 
 describe("what New workspace says beforehand (spec 0072)", () => {
   it("says nothing where no trials are offered", async () => {
-    expect(await newWorkspaceOffer(await newcomer())).toEqual({ refused: false, words: null });
+    const sara = await newcomer();
+    const nothing = { refused: false, words: null };
+    // Hosted Ziffr with trials switched off (without the days it offers them).
+    process.env.ZIFFR_TRIAL_DAYS = "0";
+    expect(await newWorkspaceOffer(sara)).toEqual(nothing);
+    // An Installation of one's own.
+    delete process.env.ZIFFR_TRIAL_DAYS;
+    delete process.env.ZIFFR_CLOUD_KEY;
+    expect(await newWorkspaceOffer(sara)).toEqual(nothing);
   });
 
   it("says what the next one is, or why there is none", async () => {
@@ -274,8 +301,7 @@ describe("what New workspace says beforehand (spec 0072)", () => {
     // The core gets one record, with nothing held for a newcomer.
     const { data } = await db().rpc("trial_workspace_place", { p_person: sara, p_max: 100_000 }).throwOnError();
     expect(data).toMatchObject({ answer: "ok", trial: null, ends_at: null, holds: 0 });
-    const { createClient } = await import("@supabase/supabase-js");
-    const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
+    const anon = publicClient();
     // The key itself is good, so the refusals below are the grants.
     expect((await anon.from("workspaces").select("id").limit(1)).error?.message ?? "").not.toMatch(/api key/i);
     expect((await anon.rpc("trial_workspace_place", { p_person: sara, p_max: 10 })).error).not.toBeNull();
@@ -366,7 +392,14 @@ describe("what a deleted Trial Workspace sent stays counted (spec 0072)", () => 
   const slot = async (ws: string, cap: number) => (await db().rpc("take_webhook_send_slot", { p_workspace: ws, p_cap: cap }).throwOnError()).data;
   const personal = async (ws: string, person: string, cap: number) =>
     (await db().rpc("take_personal_webhook_send_slot", { p_workspace: ws, p_person: person, p_person_cap: 100, p_workspace_cap: cap }).throwOnError()).data;
+  const newMetric = async (ws: string, owner: string) => (await db().from("metrics").insert({
+    slug: `m-${randomUUID().slice(0, 8)}`, name: "Visits", owner_id: owner, workspace_id: ws, unit: "", format: "number", decimals: 0, period: "month",
+    submission_rule: "overwrite", polarity: "higher", sources: ["web_form"],
+  }).select("id").single().throwOnError()).data!.id as number;
+  /** An open invitation by the Owner, who first records a value of their own: a trial invites nobody before (spec 0040). */
   async function invitation(ws: string, by: string) {
+    const metric = await newMetric(ws, by);
+    await db().from("observations").insert({ metric_id: metric, period_start: "2026-11-01", value: 1, submitter_id: by, source: "web_form", workspace_id: ws }).throwOnError();
     await inviteByEmail({ workspaceId: ws, personId: by, role: "owner" }, { email: `g-${randomUUID().slice(0, 8)}@example.test`, role: "member" }, undefined, false);
     return (await db().from("invitations").select("id").eq("workspace_id", ws).limit(1).single().throwOnError()).data!.id as number;
   }
@@ -438,10 +471,7 @@ describe("what a deleted Trial Workspace sent stays counted (spec 0072)", () => 
     const ws = await trial(sara);
     const actor = { workspaceId: ws, personId: sara, role: "owner" as const };
     // Inserted directly: creating it through the core may ask its Submitter, which is a message of its own.
-    const metric = (await db().from("metrics").insert({
-      slug: `m-${randomUUID().slice(0, 8)}`, name: "Visits", owner_id: sara, workspace_id: ws, unit: "", format: "number", decimals: 0, period: "month",
-      submission_rule: "overwrite", polarity: "higher", sources: ["web_form"],
-    }).select("id").single().throwOnError()).data!.id as number;
+    const metric = await newMetric(ws, sara);
     const action = (await db().from("actions")
       .insert({ workspace_id: ws, metric_id: metric, period_start: "2026-01-01", asker_id: sara, assignee_id: sara, question: "Why?", kind: "question" })
       .select("id").single().throwOnError()).data!.id as number;
@@ -476,10 +506,15 @@ describe("what a deleted Trial Workspace sent stays counted (spec 0072)", () => 
   });
 
   it("keeps the table closed to the public keys", async () => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
-    const { data, error } = await anon.from("trial_spent").select("id").limit(1);
+    const anon = publicClient();
+    // The key itself is good, so the refusals below are the policies and grants.
+    expect((await anon.from("workspaces").select("id").limit(1)).error?.message ?? "").not.toMatch(/api key/i);
+    // A row is there to be seen, so an empty answer is a closed table.
+    const trial = randomUUID();
+    await db().from("trial_spent").insert({ trial, kind: "webhook", spent_at: new Date().toISOString() }).throwOnError();
+    const { data, error } = await anon.from("trial_spent").select("id").eq("trial", trial);
     expect(error ? [] : data).toEqual([]);
     expect((await anon.rpc("trial_spent_since", { p_workspace: randomUUID(), p_kind: "webhook", p_since: new Date().toISOString() })).error).not.toBeNull();
+    await db().from("trial_spent").delete().eq("trial", trial).throwOnError();
   });
 });
