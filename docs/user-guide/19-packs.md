@@ -284,7 +284,7 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 **Uninstall…** first lists what goes and what stays. It removes every item nobody changed and nothing uses. It keeps, no longer marked as from the Pack, every item you changed and every Theme a dashboard, a deck or the Workspace's default uses. Metrics made from its catalog entries, and everything else made from the Pack, stay as they are. When a kept Theme still shows the Pack's logo, the window says so and offers **Also remove the author's logo from this Theme**, ticked by default: the Pack that brought the logo is gone. A logo you chose yourself always stays. The Audit log records it, with how many Themes lost the logo.
 ## My Packs
 
-**My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and [where it stands](#publish), **Draft** until you publish it. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
+**My Packs** is off unless whoever runs the Installation switches it on. Then it comes first on the Packs page. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and [where it stands](#publish), **Draft** until you publish it. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
 ### Create a Pack
 
@@ -292,9 +292,11 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 
 The Metrics that a picked dashboard, deck or widget shows come along, with the Metrics their formulas read, and the window names them. Offered are dashboards you may change and see every Metric on (stories are not offered), your own decks, the Metrics you see, and the Workspace's Workflows and Themes. A Pack holds no values and no people. What stays out is listed with the reason, for example a Total, a formula that reads one, or the people who approve in a Workflow.
 
-**Widgets** lists the Widget Templates your team saved and the widgets on dashboards you may change, when you see every Metric they show. Widget Templates that came with another Pack are not listed. Nor are widgets without a Metric, notes, free layouts and widgets that show all Metrics with a Tag. One widget is enough for a Pack. Notes tied to one period or row stay out. Whoever installs the Pack finds the widget under the Pack's name where they add a widget. A Pack with a widget needs Ziffr 0.22 or later.
+**Widgets** lists the Widget Templates your team saved and the widgets on dashboards you may change, when you see every Metric they show. Widget Templates that came with another Pack are not listed. Nor are widgets without a Metric, notes, free layouts and widgets that show all Metrics with a Tag. One widget is enough for a Pack. Notes tied to one period or row stay out. A widget without a title of its own is called after its Metric, so Ziffr writes **widget** beside its name in what is in the draft. Whoever installs the Pack finds the widget under the Pack's name where they add a widget. A Pack with a widget needs Ziffr 0.22 or later.
 
 **Open** on a draft lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
+
+**Remove** takes one thing out of the draft; your Workspace stays as it is. It first names what else goes: the Metrics and View Designs that only this thing needed, also ones you had ticked yourself, which you can add again. A Theme stays until you remove it. Something the rest of the Pack uses, such as a Metric on one of its dashboards, cannot be removed before whatever uses it. A Pack holds at least one thing. If the Pack would no longer pass its checks, nothing is saved and you are told why.
 
 A computer is the better place for this step.
 
@@ -310,7 +312,7 @@ The words whoever gets your Pack reads before anything is made, and numbers to a
 
 ### Preview
 
-**Preview** shows the Pack as whoever installs it sees it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
+**Preview** shows the Pack as whoever installs it sees it, starting with your one sentence about it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
 
 On every step, only what the step asks about changes; the rest of the file stays as it is. If the result would not pass the checks of a Pack, or the draft was saved elsewhere in the meantime, nothing is saved and you are told why.
 
@@ -318,7 +320,7 @@ On every step, only what the step asks about changes; the rest of the file stays
 
 **Publish** puts your Pack on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, and only for your own drafts. In the demo and in a Practice Workspace nothing is published.
 
-While something is left to finish, the step lists it and **Publish** is off. Otherwise **Publish** opens a new tab. Press **Publish** there: the Marketplace opens in a window of its own, shows what arrived and asks you to confirm with a code. Allow pop-ups for your Ziffr if the browser blocks the window, and leave the tab open until it says the Marketplace has your file. Nothing is published until you confirm on the Marketplace, and one nobody confirms is dropped after an hour. Ziffr stores no Marketplace password, and your Marketplace sign-in never passes through it.
+While something is left to finish, the step lists it and **Publish** is off. Otherwise **Publish** opens a new tab. Press **Publish** there: the Marketplace opens in a window of its own, shows what arrived and asks you to confirm with a code. Allow pop-ups for your Ziffr if the browser blocks the window, and leave the tab open until it says the Marketplace has your file. If the window shows a problem instead, the Marketplace did not take the file: close the window, put right what it names, and press **Publish** again. The tab also says so when the window was closed before the file was taken. Nothing is published until you confirm on the Marketplace, and one nobody confirms is dropped after an hour. Ziffr stores no Marketplace password, and your Marketplace sign-in never passes through it.
 
 - **What the Marketplace gets:** the Pack's file, the address of your Ziffr and your browser's network address. Later your Ziffr asks it where your Pack stands, which shows it the server's network address and when it asked. It gets no value, and nobody's name from your Workspace unless the file holds it, for example as the **Author** or in a text you wrote.
 - **The id and the version** are set for you. The file goes out with an id that begins with `unpublished/`; the Marketplace gives the Pack its name under yours, and the draft takes it once the Pack is live. The first version is 1.0.0. After that the first number goes up when something was removed (a Metric, template, design, Theme, Position or list), the second when something was added, and the last for any other change.
@@ -357,7 +359,7 @@ If the file cannot be read, Ziffr says no more than that, and says so too when t
 
 In a draft made with **Create a Pack**, an item you changed or removed in the file no longer counts as the thing in your Workspace it was copied from. It has no **Take it again**, and adding that thing again puts a copy beside what you wrote.
 
-A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft: **Add as a new draft** keeps both.
+A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft, even when both have the same name: Ziffr shows the file's id and the draft's, and **Add as a new draft** keeps both. When an address typed for **Import from GitHub** is refused, or its file cannot be read, the reason stays under the field until you change the address.
 
 ## Export as Pack
 

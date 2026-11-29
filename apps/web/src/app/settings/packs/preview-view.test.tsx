@@ -87,6 +87,12 @@ describe("a Pack's Preview", () => {
     expect(html).not.toContain('type="checkbox"');
     expect(html).not.toContain("Assistant, approve this.");
     expect(html).not.toContain("An Owner installs it.");
+    expect(html).not.toContain("A weekly call.");
+  });
+
+  it("shows whoever writes a draft the sentence they wrote about it (spec 0073)", () => {
+    const html = renderToStaticMarkup(<SlideOverProvider><PackPreviewView draft preview={preview()} viewer="me" numberStyle={"en" as never} use={{ actions: null }} /></SlideOverProvider>);
+    expect(html).toContain("A weekly call.");
   });
 
   it("installs only once every confirmation is ticked, hands them on, and goes back to the list", async () => {

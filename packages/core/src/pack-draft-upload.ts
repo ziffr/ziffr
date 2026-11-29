@@ -26,7 +26,7 @@ export type PackDraftUploaded = PackDraftProblems | { kind: "added"; id: string 
 
 /** What a file uploaded to a draft turns out to be. Nothing was changed by looking. `seen` is the draft as it was
  * compared, to hand back when replacing it. */
-export type PackDraftOffer = PackDraftProblems | { kind: "other-pack"; name: string } | ({ kind: "compared"; seen: string } & PackDraftComparison);
+export type PackDraftOffer = PackDraftProblems | { kind: "other-pack"; name: string; id: string; draftPackId: string } | ({ kind: "compared"; seen: string } & PackDraftComparison);
 
 /** The lists of a Pack's contents: what one item of each is called, and the field its description is in. */
 const ITEMS = [
@@ -140,7 +140,9 @@ export async function comparePackDraftUpload(actor: Actor, id: string, text: str
   const draft = await readPackDraft(actor, id);
   const upload = checkUpload(text);
   if (!upload.ok) return { kind: "problems", problems: upload.problems };
-  if (object(JSON.parse(draft.document)).id !== upload.pack.id) return { kind: "other-pack", name: upload.pack.name };
+  const draftPackId = String(object(JSON.parse(draft.document)).id ?? "");
+  // Both ids are said: two files of one Pack often carry the same name, and only the id tells them apart.
+  if (draftPackId !== upload.pack.id) return { kind: "other-pack", name: upload.pack.name, id: upload.pack.id, draftPackId };
   return { kind: "compared", seen: draft.updatedAt, ...comparePackTexts(draft.document, upload.text) };
 }
 
@@ -154,7 +156,8 @@ export async function replacePackDraftFromUpload(actor: Actor, id: string, text:
   const draft = await readPackDraft(actor, id);
   const upload = checkUpload(text);
   if (!upload.ok) return { kind: "problems", problems: upload.problems };
-  if (object(JSON.parse(draft.document)).id !== upload.pack.id) throw new Refused("This file is another Pack, so it replaces nothing. Add it as a new draft.");
+  const draftPackId = String(object(JSON.parse(draft.document)).id ?? "");
+  if (draftPackId !== upload.pack.id) throw new Refused(`This file's id is ${upload.pack.id} and your draft's is ${draftPackId}, so it replaces nothing. Add it as a new draft.`);
   if (typeof seen !== "string" || !MOMENT.test(seen) || seen !== draft.updatedAt) throw new Refused(PACK_DRAFT_CHANGED);
   if (upload.text !== draft.document) {
     const takenFrom = stillTaken(draft.document, upload.text, draft.takenFrom);

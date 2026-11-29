@@ -106,6 +106,8 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
             <p className="mb-2 text-muted-foreground">{manifest.summary}</p>
           </>
         )}
+        {/* The publisher reads the sentence they wrote; the name heads their draft's page. */}
+        {use && draft && <p className="mb-2">{manifest.summary}</p>}
         {draft
           ? <div className="flex flex-wrap items-center gap-3"><PackLogo src={preview.logo} author={manifest.author.name} /><p>by {manifest.author.name}</p></div>
           : <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />}

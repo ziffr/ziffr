@@ -244,11 +244,13 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   }
   const contents = made.pack.contents as Doc["contents"];
   const nameOf = (k: PackDraftKind, e: Entry) => String((e[KIND[k].field] as { name?: unknown }).name ?? e.key);
+  // A widget without a title is named by its Metric, so the list of what went in says which names are widgets.
+  const said = (k: PackDraftKind, e: Entry) => (KIND[k].list === "widgets" ? `${nameOf(k, e)} (widget)` : nameOf(k, e));
   const added: string[] = [];
   const cameAlong: string[] = [];
   for (const k of PACK_DRAFT_KINDS) for (const e of contents[KIND[k].list] ?? []) {
     const [from, id] = String(sources[e.key]).split(":");
-    if (from === KIND[k].source) (pick[k].includes(Number(id)) ? added : cameAlong).push(nameOf(k, e));
+    if (from === KIND[k].source) (pick[k].includes(Number(id)) ? added : cameAlong).push(said(k, e));
   }
   return { pack: made.pack, contents, sources, added, cameAlong, leftOut };
 }
