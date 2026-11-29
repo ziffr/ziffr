@@ -104,15 +104,17 @@ describe("creating from the answers", () => {
     expect(await owned(person)).toEqual([]);
   });
 
-  it("keeps one trial per person and sets its end", async () => {
+  it("adds up to two more Workspaces to a trial and sets their end", async () => {
     process.env.ZIFFR_CLOUD_KEY = "k".repeat(32);
     process.env.ZIFFR_TRIAL_DAYS = "7";
     process.env.ZIFFR_TRIAL_MAX = "100000";
     const { person, workspaceId, owner } = await made();
     expect(await trialEndsAt(workspaceId)).not.toBeNull();
     expect((await firstStepsState(owner))!.resume).toBe("start");
+    // New workspace again, twice: both join the trial and end with it (spec 0072). A fourth is refused.
+    for (let i = 0; i < 2; i++) expect(await trialEndsAt((await createFirstStepsWorkspace(person, TEAM)).workspaceId)).toEqual(await trialEndsAt(workspaceId));
     await expect(createFirstStepsWorkspace(person, TEAM)).rejects.toBeInstanceOf(TrialRefused);
-    expect(await owned(person)).toEqual([workspaceId]);
+    expect(await owned(person)).toHaveLength(3);
   });
 
   it("keeps the limit of one Workspace per person on the default limit", async () => {

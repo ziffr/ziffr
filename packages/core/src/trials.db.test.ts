@@ -1,12 +1,14 @@
-// Trial Workspaces through the core, against the real database (spec 0021, ticket 1): made only with the setting,
-// one per person, never past the cap, and closed to everyone but their Owner.
+// Trial Workspaces through the core, against the real database (spec 0021, ticket 1; spec 0072, ticket 8): made only
+// with the setting, up to three of one person ending together, never past the cap, and closed to everyone else.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { acceptInvitation, createInviteLink, decideJoinRequest, inviteByEmail, joinableWorkspaces, setJoinDomain } from "./invitations";
 import { createWorkspace } from "./page-data";
-import { createTrialWorkspace, TrialRefused, trialEndsAt } from "./trials";
+import { endTrialNow } from "./trial-end";
+import { trialDay } from "./trial-words";
+import { createTrialWorkspace, newWorkspaceOffer, TrialRefused, trialEndsAt } from "./trials";
 
 const made: { workspaces: string[]; people: string[] } = { workspaces: [], people: [] };
 const ENV = ["ZIFFR_TRIAL_DAYS", "ZIFFR_TRIAL_MAX", "ZIFFR_CLOUD_KEY"] as const;
@@ -58,15 +60,6 @@ describe("making a Trial Workspace", () => {
     expect(await trialEndsAt(id)).toBeNull();
   });
 
-  it("is one per person, also when two sign-ups race", async () => {
-    const sara = await newcomer();
-    const both = await Promise.allSettled([trial(sara), trial(sara)]);
-    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const refused = both.find((r) => r.status === "rejected") as PromiseRejectedResult;
-    expect(refused.reason).toBeInstanceOf(TrialRefused);
-    expect(refused.reason.reason).toBe("taken");
-  });
-
   it("is refused to someone who already belongs to a workspace", async () => {
     const sara = await newcomer();
     const other = randomUUID();
@@ -89,6 +82,202 @@ describe("making a Trial Workspace", () => {
   it("refuses settings out of range in the database too", async () => {
     const { error } = await db().rpc("create_trial_workspace", { p_person: await newcomer(), p_name: "x", p_days: 365, p_max: 10 });
     expect(error).not.toBeNull();
+  });
+});
+
+const DAY = 86_400_000;
+const endOf = async (id: string) => (await trialEndsAt(id))!.getTime();
+const setEnd = (id: string, ms: number) => db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + ms).toISOString() }).eq("id", id).throwOnError();
+const join = (id: string, personId: string, role: "owner" | "member") => db().from("memberships").insert({ workspace_id: id, user_id: personId, role }).throwOnError();
+const memberOf = async (personId: string) => (await db().from("memberships").select("workspace_id").eq("user_id", personId).throwOnError()).data!.map((m) => m.workspace_id as string);
+/** A person whose trial holds this many Workspaces. */
+async function holding(n: number) {
+  const person = await newcomer();
+  const ids: string[] = [];
+  for (let i = 0; i < n; i++) ids.push(await trial(person));
+  return { person, ids };
+}
+
+describe("three Workspaces in a trial (spec 0072)", () => {
+  it("lets the Owner make two more, which end when the first does whatever the days are by then, and no fourth", async () => {
+    const sara = await newcomer();
+    const first = await trial(sara);
+    // Three days into the trial: the next one still ends with it, and the days set now give nothing.
+    await setEnd(first, 4 * DAY);
+    const second = await trial(sara, { days: 30, max: 100_000 });
+    const third = await trial(sara, { days: 1, max: 100_000 });
+    expect(await endOf(second)).toBe(await endOf(first));
+    expect(await endOf(third)).toBe(await endOf(first));
+    const { data } = await db().from("memberships").select("workspace_id, role").eq("user_id", sara).throwOnError();
+    expect(data!.map((m) => m.role)).toEqual(["owner", "owner", "owner"]);
+    const fourth = trial(sara);
+    await expect(fourth).rejects.toBeInstanceOf(TrialRefused);
+    await expect(trial(sara)).rejects.toMatchObject({ reason: "three" });
+    expect(await memberOf(sara)).toHaveLength(3);
+  });
+
+  it("makes exactly one of two requests at once for the last place", async () => {
+    const { person } = await holding(2);
+    const both = await Promise.allSettled([trial(person), trial(person)]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ reason: "three" });
+    expect(await memberOf(person)).toHaveLength(3);
+  });
+
+  it("makes three of many first sign-ups at once, all ending together", async () => {
+    const sara = await newcomer();
+    const all = await Promise.allSettled(Array.from({ length: 6 }, () => trial(sara)));
+    expect(all.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    for (const r of all) if (r.status === "rejected") expect(r.reason).toMatchObject({ reason: "three" });
+    const ids = await memberOf(sara);
+    expect(ids).toHaveLength(3);
+    expect(new Set(await Promise.all(ids.map(endOf))).size).toBe(1);
+  });
+
+  it("counts each of them towards the Installation's cap, also for requests at once", async () => {
+    const max = (await liveTrials()) + 2;
+    const sara = await newcomer();
+    await trial(sara, { days: 7, max });
+    const both = await Promise.allSettled([trial(sara, { days: 7, max }), trial(sara, { days: 7, max })]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ reason: "full" });
+  });
+
+  it("frees a place when one is deleted, the first too, and never moves the end", async () => {
+    const { person, ids } = await holding(3);
+    const end = await endOf(ids[0]);
+    expect(await endTrialNow({ personId: person, workspaceId: ids[0], role: "owner" })).toEqual({ accountKept: true });
+    const again = await trial(person, { days: 30, max: 100_000 });
+    expect(await endOf(again)).toBe(end);
+    await expect(trial(person)).rejects.toMatchObject({ reason: "three" });
+    // The account goes with the last of them only.
+    const kept: boolean[] = [];
+    for (const id of [ids[1], ids[2], again]) kept.push((await endTrialNow({ personId: person, workspaceId: id, role: "owner" })).accountKept);
+    expect(kept).toEqual([true, true, false]);
+  });
+
+  it("makes no room when one has ended, even where an Installation Admin moved another one's end", async () => {
+    const { person, ids } = await holding(3);
+    await setEnd(ids[0], -1000);
+    await setEnd(ids[1], -1000);
+    await setEnd(ids[2], 10 * DAY);
+    await expect(trial(person)).rejects.toMatchObject({ reason: "three" });
+  });
+
+  it("gives a new one the end of the running trial that ends first", async () => {
+    const { person, ids } = await holding(2);
+    await setEnd(ids[0], -1000);
+    await setEnd(ids[1], 2 * DAY);
+    expect(await endOf(await trial(person))).toBe(await endOf(ids[1]));
+  });
+
+  it("makes none once every one has ended, or while the only one is being deleted", async () => {
+    const { person, ids } = await holding(1);
+    await db().from("workspaces").update({ deleting_at: new Date().toISOString() }).eq("id", ids[0]).throwOnError();
+    await expect(trial(person)).rejects.toMatchObject({ reason: "taken" });
+    await db().from("workspaces").update({ deleting_at: null }).eq("id", ids[0]).throwOnError();
+    await setEnd(ids[0], -1000);
+    await expect(trial(person)).rejects.toMatchObject({ reason: "taken" });
+  });
+
+  it("is refused to a Member or Admin of someone's trial, who owns none", async () => {
+    const { ids } = await holding(1);
+    const nia = await newcomer();
+    await join(ids[0], nia, "member");
+    await expect(trial(nia)).rejects.toMatchObject({ reason: "taken" });
+    await db().from("memberships").update({ role: "admin" }).eq("workspace_id", ids[0]).eq("user_id", nia).throwOnError();
+    await expect(trial(nia)).rejects.toMatchObject({ reason: "taken" });
+  });
+
+  it("keeps a trial at three when it has a second Owner", async () => {
+    const { person: sara, ids } = await holding(1);
+    const nia = await newcomer();
+    await join(ids[0], nia, "owner");
+    const hers = await trial(nia);
+    expect(await endOf(hers)).toBe(await endOf(ids[0]));
+    await trial(sara);
+    await expect(trial(sara)).rejects.toMatchObject({ reason: "three" });
+    await expect(trial(nia)).rejects.toMatchObject({ reason: "three" });
+  });
+
+  it("makes no room by handing a Workspace over", async () => {
+    const { person: sara, ids } = await holding(3);
+    const nia = await newcomer();
+    await join(ids[1], nia, "owner");
+    await db().from("memberships").delete().eq("workspace_id", ids[1]).eq("user_id", sara).throwOnError();
+    await expect(trial(sara)).rejects.toMatchObject({ reason: "three" });
+    await expect(trial(nia)).rejects.toMatchObject({ reason: "three" });
+  });
+
+  it("lets an Owner of two trials hold three in all", async () => {
+    const { person: sara, ids } = await holding(1);
+    const { ids: other } = await holding(1);
+    await join(other[0], sara, "owner");
+    expect(await endOf(await trial(sara))).toBe(await endOf(ids[0]));
+    await expect(trial(sara)).rejects.toMatchObject({ reason: "three" });
+  });
+
+  it("frees a place when one is subscribed, and counts a cancelled one nowhere", async () => {
+    const { person, ids } = await holding(3);
+    const end = await endOf(ids[1]);
+    // What keeping a trial leaves behind (keep_trial): no end any more.
+    await db().from("workspaces").update({ trial_ends_at: null }).eq("id", ids[0]).throwOnError();
+    expect(await endOf(await trial(person))).toBe(end);
+    await expect(trial(person)).rejects.toMatchObject({ reason: "three" });
+    // What closing a cancelled Size leaves behind (close_cancelled_workspace).
+    await db().from("workspaces").update({ closed_because: "cancelled", trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("id", ids[1]).throwOnError();
+    expect(await endOf(await trial(person))).toBe(end);
+  });
+
+  it("holds the same through createWorkspace, which every way to a new Workspace uses", async () => {
+    process.env.ZIFFR_TRIAL_DAYS = "7";
+    process.env.ZIFFR_TRIAL_MAX = "100000";
+    const sara = await newcomer();
+    for (let i = 0; i < 3; i++) made.workspaces.push(await createWorkspace(sara, `Number ${i + 1}`));
+    expect(new Set(await Promise.all(made.workspaces.map(endOf))).size).toBe(1);
+    await expect(createWorkspace(sara, "Number 4")).rejects.toMatchObject({ reason: "three" });
+  });
+});
+
+describe("what New workspace says beforehand (spec 0072)", () => {
+  it("says nothing where no trials are offered", async () => {
+    expect(await newWorkspaceOffer(await newcomer())).toEqual({ refused: false, words: null });
+  });
+
+  it("says what the next one is, or why there is none", async () => {
+    process.env.ZIFFR_TRIAL_DAYS = "7";
+    process.env.ZIFFR_TRIAL_MAX = "100000";
+    const sara = await newcomer();
+    expect(await newWorkspaceOffer(sara)).toEqual({ refused: false, words: "This is a trial. It ends after 7 days and is then deleted." });
+    const first = await trial(sara);
+    const day = trialDay((await trialEndsAt(first))!.toISOString());
+    expect(await newWorkspaceOffer(sara)).toEqual({ refused: false, words: `This Workspace joins your trial, as number 2 of the 3 it may hold. It ends on ${day}, when your trial does, and is then deleted.` });
+    await trial(sara);
+    await trial(sara);
+    expect(await newWorkspaceOffer(sara)).toMatchObject({ refused: true, words: expect.stringContaining("already holds three Workspaces") });
+    const nia = await newcomer();
+    await join(first, nia, "member");
+    expect(await newWorkspaceOffer(nia)).toMatchObject({ refused: true, words: expect.stringContaining("only the Owner of a running trial") });
+  });
+
+  it("says beforehand that every trial is taken", async () => {
+    await holding(1);
+    process.env.ZIFFR_TRIAL_DAYS = "7";
+    process.env.ZIFFR_TRIAL_MAX = "1";
+    expect(await newWorkspaceOffer(await newcomer())).toMatchObject({ refused: true, words: expect.stringContaining("All trials on this Ziffr are taken") });
+  });
+
+  it("is only for the server: the public keys can call neither function", async () => {
+    const sara = await newcomer();
+    // The core gets one record, with nothing held for a newcomer.
+    const { data } = await db().rpc("trial_workspace_place", { p_person: sara, p_max: 100_000 }).throwOnError();
+    expect(data).toMatchObject({ answer: "ok", trial: null, ends_at: null, holds: 0 });
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+    const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? "anon", { auth: { persistSession: false } });
+    expect((await anon.rpc("trial_workspace_place", { p_person: sara, p_max: 10 })).error).not.toBeNull();
+    expect((await anon.rpc("create_trial_workspace", { p_person: sara, p_name: "x", p_days: 7, p_max: 10 })).error).not.toBeNull();
+    expect(await memberOf(sara)).toEqual([]);
   });
 });
 
