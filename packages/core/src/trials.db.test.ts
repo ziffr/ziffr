@@ -7,6 +7,7 @@ import { db } from "./db";
 import { acceptInvitation, createInviteLink, decideJoinRequest, inviteByEmail, joinableWorkspaces, setJoinDomain } from "./invitations";
 import { createWorkspace } from "./page-data";
 import { endTrialNow } from "./trial-end";
+import { trialUsage } from "./trial-usage";
 import { trialDay } from "./trial-words";
 import { createTrialWorkspace, newWorkspaceOffer, TrialRefused, trialEndsAt } from "./trials";
 
@@ -273,8 +274,9 @@ describe("what New workspace says beforehand (spec 0072)", () => {
     const { data } = await db().rpc("trial_workspace_place", { p_person: sara, p_max: 100_000 }).throwOnError();
     expect(data).toMatchObject({ answer: "ok", trial: null, ends_at: null, holds: 0 });
     const { createClient } = await import("@supabase/supabase-js");
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
-    const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? "anon", { auth: { persistSession: false } });
+    const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
+    // The key itself is good, so the refusals below are the grants.
+    expect((await anon.from("workspaces").select("id").limit(1)).error?.message ?? "").not.toMatch(/api key/i);
     expect((await anon.rpc("trial_workspace_place", { p_person: sara, p_max: 10 })).error).not.toBeNull();
     expect((await anon.rpc("create_trial_workspace", { p_person: sara, p_name: "x", p_days: 7, p_max: 10 })).error).not.toBeNull();
     expect(await memberOf(sara)).toEqual([]);
@@ -355,5 +357,85 @@ describe("trials belong to Ziffr Cloud (spec 0040)", () => {
     await expect(createTrialWorkspace(bob, "Direct", { days: 7, max: 100_000 })).rejects.toThrow(/only on hosted Ziffr/);
     const { count } = await db().from("memberships").select("user_id", { count: "exact", head: true }).eq("user_id", bob);
     expect(count).toBe(0);
+  });
+});
+
+describe("what a deleted Trial Workspace sent stays counted (spec 0072)", () => {
+  const today = () => new Date().toISOString().slice(0, 10);
+  const slot = async (ws: string, cap: number) => (await db().rpc("take_webhook_send_slot", { p_workspace: ws, p_cap: cap }).throwOnError()).data;
+  const personal = async (ws: string, person: string, cap: number) =>
+    (await db().rpc("take_personal_webhook_send_slot", { p_workspace: ws, p_person: person, p_person_cap: 100, p_workspace_cap: cap }).throwOnError()).data;
+  async function invitation(ws: string, by: string) {
+    await inviteByEmail({ workspaceId: ws, personId: by, role: "owner" }, { email: `g-${randomUUID().slice(0, 8)}@example.test`, role: "member" }, undefined, false);
+    return (await db().from("invitations").select("id").eq("workspace_id", ws).limit(1).single().throwOnError()).data!.id as number;
+  }
+  const claim = async (id: number, by: string, address: string, caps = { workspace: 100, address: 100, sender: 100 }) =>
+    db().rpc("claim_invitation_email", { p_invitation: id, p_sender: by, p_address_key: address, p_per_workspace: caps.workspace, p_per_address: caps.address, p_per_sender: caps.sender });
+  /** An Owner of two Workspaces of one trial; `spend` uses allowance in the second, which is then deleted and made again. */
+  async function remade(spend: (ws: string, owner: string) => Promise<unknown>) {
+    const sara = await newcomer();
+    const first = await trial(sara);
+    const second = await trial(sara);
+    await spend(second, sara);
+    await db().from("workspaces").delete().eq("id", second).throwOnError();
+    return { sara, first, again: await trial(sara) };
+  }
+
+  it("counts Webhook sends against every Workspace of that trial, and no other trial", async () => {
+    const t = await remade(async (ws) => { await db().from("webhook_send_days").insert({ workspace_id: ws, day: today(), n: 5 }).throwOnError(); });
+    for (const ws of [t.again, t.first]) {
+      expect(await slot(ws, 5)).toBe(false);
+      expect(await personal(ws, t.sara, 5)).toBe(false);
+    }
+    expect(await slot(t.again, 6)).toBe(true);
+    expect(await slot(t.again, 6)).toBe(false);
+    expect(await slot(await trial(await newcomer()), 5)).toBe(true);
+    // Deleting again keeps both: five from the first deletion and one from this one.
+    await db().from("workspaces").delete().eq("id", t.again).throwOnError();
+    expect(await slot(await trial(t.sara), 6)).toBe(false);
+  });
+
+  it("counts messages", async () => {
+    const queued = async (ws: string, who: string) => (await db().from("deliveries")
+      .insert({ connector: "email", recipient_id: who, kind: "notice", workspace_id: ws, subject: "s", body: "b", mail_state: "queued" }).select("id").single().throwOnError()).data!.id as number;
+    const claimSend = async (id: number, perDay: number) => (await db().rpc("claim_trial_send", { p_id: id, p_per_day: perDay }).throwOnError()).data;
+    const t = await remade(async (ws, who) => {
+      for (let i = 0; i < 2; i++) expect(await claimSend(await queued(ws, who), 2)).toBe("ok");
+    });
+    expect(await claimSend(await queued(t.again, t.sara), 2)).toBe("wait");
+    expect(await claimSend(await queued(t.again, t.sara), 3)).toBe("ok");
+  });
+
+  it("counts invitation emails: the trial's day, the address and the sender, and shows them as used", async () => {
+    const address = `a-${randomUUID()}`;
+    // The default Trial Limit of 10 a day, all used in the Workspace that is then deleted.
+    const t = await remade(async (ws, who) => {
+      const id = await invitation(ws, who);
+      const rows = Array.from({ length: 10 }, (_, i) => ({ invitation_id: id, workspace_id: ws, sent_by: who, address_key: i ? `${address}-${i}` : address, in_trial: true }));
+      await db().from("invitation_emails").insert(rows).throwOnError();
+    });
+    const id = await invitation(t.again, t.sara);
+    expect((await claim(id, t.sara, `${address}-new`)).error).toMatchObject({ code: "ZF436", message: "invitations_per_trial_day" });
+    const usage = await trialUsage({ workspaceId: t.again, personId: t.sara, role: "owner" });
+    expect(usage!.find((r) => r.key === "invitations")).toMatchObject({ used: 10, reached: true });
+    // Another trial has its own day, but the address and the sender stay counted.
+    const noa = await newcomer();
+    const other = await invitation(await trial(noa), noa);
+    expect((await claim(other, noa, address, { workspace: 100, address: 1, sender: 100 })).data).toBe("limit");
+    expect((await claim(other, t.sara, `${address}-else`, { workspace: 100, address: 100, sender: 10 })).data).toBe("limit");
+    // Only a hash of the address is kept.
+    const { data: kept } = await db().from("trial_spent").select("address_hash").eq("sender", t.sara).throwOnError();
+    expect(kept).toHaveLength(10);
+    expect(kept!.some((k) => String(k.address_hash).includes(address))).toBe(false);
+    // These count for all trials of a shared test database: removed again.
+    await db().from("trial_spent").delete().eq("sender", t.sara).throwOnError();
+  });
+
+  it("keeps the table closed to the public keys", async () => {
+    const { createClient } = await import("@supabase/supabase-js");
+    const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
+    const { data, error } = await anon.from("trial_spent").select("id").limit(1);
+    expect(error ? [] : data).toEqual([]);
+    expect((await anon.rpc("trial_spent_since", { p_workspace: randomUUID(), p_kind: "webhook", p_since: new Date().toISOString() })).error).not.toBeNull();
   });
 });

@@ -341,6 +341,8 @@ export async function sendWaitingWebhooks(limit = 50, onlyWorkspaceId?: string):
   const keep = await daysStrict("ZIFFR_KEEP_WEBHOOK_LOG_DAYS").catch(() => null);
   if (keep !== null) await db().from("webhook_sends").delete().in("state", ["delivered", "failed", "dropped"]).lt("created_at", new Date(Date.now() - keep * 86_400_000).toISOString());
   await db().from("webhook_send_days").delete().lt("day", new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10));
+  // What deleted Trial Workspaces had sent counts for a day only (spec 0072).
+  await db().from("trial_spent").delete().lt("spent_at", new Date(Date.now() - 2 * 86_400_000).toISOString());
   // Personal Webhooks the database ended (a deleted account, a membership gone another way) get their Audit Log entry here.
   await recordPersonalWebhookEnds().catch(() => {});
   await db().from("webhook_person_send_days").delete().lt("day", new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10));
