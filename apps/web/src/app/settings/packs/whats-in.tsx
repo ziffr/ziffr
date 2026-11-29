@@ -15,21 +15,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { shown, unwrap } from "@/lib/action-error";
 import type { PackDraftKind, PackDraftOptions, PackDraftPick, PackDraftTaken } from "@ziffr/core/pack-draft-items";
 
-const TABS: { kind: PackDraftKind; label: string; source: string }[] = [
-  { kind: "dashboards", label: "Dashboards", source: "dashboard" },
-  { kind: "decks", label: "Decks", source: "deck" },
-  { kind: "workflows", label: "Workflows", source: "workflow" },
-  { kind: "themes", label: "Themes", source: "theme" },
-  { kind: "metrics", label: "Metrics", source: "metric" },
+/** A tab lists one kind of thing, or two that go into the Pack alike. `source` is how `held` names one. */
+const TABS: { label: string; kinds: { kind: PackDraftKind; source: string }[] }[] = [
+  { label: "Dashboards", kinds: [{ kind: "dashboards", source: "dashboard" }] },
+  { label: "Decks", kinds: [{ kind: "decks", source: "deck" }] },
+  { label: "Workflows", kinds: [{ kind: "workflows", source: "workflow" }] },
+  { label: "Widgets", kinds: [{ kind: "savedWidgets", source: "saved-widget" }, { kind: "widgets", source: "widget" }] },
+  { label: "Themes", kinds: [{ kind: "themes", source: "theme" }] },
+  { label: "Metrics", kinds: [{ kind: "metrics", source: "metric" }] },
 ];
 
 /** What a tab says when the viewer has nothing of its kind to take. */
-const NONE: Record<PackDraftKind, string> = {
-  dashboards: "No dashboard here. A Pack takes a dashboard you may change, when you see every Metric on it.",
-  decks: "No deck here. A Pack takes a deck of your own.",
-  workflows: "No Workflow in this Workspace yet.",
-  themes: "No Theme in this Workspace yet.",
-  metrics: "You see no Metric yet.",
+const NONE: Record<string, string> = {
+  Dashboards: "No dashboard here. A Pack takes a dashboard you may change, when you see every Metric on it.",
+  Decks: "No deck here. A Pack takes a deck of your own.",
+  Workflows: "No Workflow in this Workspace yet.",
+  Widgets: "No widget here. A Pack takes a saved Widget Template, or a widget on a dashboard you may change, when you see every Metric it shows.",
+  Themes: "No Theme in this Workspace yet.",
+  Metrics: "You see no Metric yet.",
 };
 
 /** What a save did: what went in, what came along and what stayed out. */
@@ -90,32 +93,36 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
           <Input id="pack-name" className="h-11" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
       )}
-      <Tabs defaultValue="dashboards">
+      <Tabs defaultValue="Dashboards">
         <TabsList className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
-          {TABS.map((t) => <TabsTrigger key={t.kind} value={t.kind} className="h-11 flex-none px-3">{t.label}{pick[t.kind]?.length ? ` (${pick[t.kind]!.length})` : ""}</TabsTrigger>)}
+          {TABS.map((t) => {
+            const n = t.kinds.reduce((sum, k) => sum + (pick[k.kind]?.length ?? 0), 0);
+            return <TabsTrigger key={t.label} value={t.label} className="h-11 flex-none px-3">{t.label}{n ? ` (${n})` : ""}</TabsTrigger>;
+          })}
         </TabsList>
         {TABS.map((t) => (
-          <TabsContent key={t.kind} value={t.kind}>
-            {!options[t.kind].length ? <p className="py-2 text-muted-foreground">{NONE[t.kind]}</p> : (
+          <TabsContent key={t.label} value={t.label}>
+            {!t.kinds.some((k) => options[k.kind].length) ? <p className="py-2 text-muted-foreground">{NONE[t.label]}</p> : (
               <ul>
-                {options[t.kind].map((o) => {
-                  const inIt = held.includes(`${t.source}:${o.id}`);
+                {t.kinds.flatMap(({ kind, source }) => options[kind].map((o) => {
+                  const inIt = held.includes(`${source}:${o.id}`);
+                  const detail = inIt ? "In the Pack" : o.detail || (kind === "savedWidgets" ? "Saved Widget Template" : "");
                   return (
-                    <li key={o.id}>
+                    <li key={`${kind}:${o.id}`}>
                       <label className="flex min-h-11 items-center gap-3 py-1">
-                        <Checkbox disabled={inIt || pending} checked={inIt || (pick[t.kind]?.includes(o.id) ?? false)} onCheckedChange={(on) => toggle(t.kind, o.id, on === true)} />
+                        <Checkbox disabled={inIt || pending} checked={inIt || (pick[kind]?.includes(o.id) ?? false)} onCheckedChange={(on) => toggle(kind, o.id, on === true)} />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{o.name}</span>
-                        {(inIt || o.detail) && <span className="text-xs text-muted-foreground">{inIt ? "In the Pack" : o.detail}</span>}
+                        {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
                       </label>
                     </li>
                   );
-                })}
+                }))}
               </ul>
             )}
           </TabsContent>
         ))}
       </Tabs>
-      <p className="text-sm text-muted-foreground">One thing is enough. The Metrics a dashboard or deck shows come along. A Pack holds no values and no people.</p>
+      <p className="text-sm text-muted-foreground">One thing is enough. The Metrics a dashboard, deck or widget shows come along. A Pack holds no values and no people.</p>
       <Button type="submit" className="h-11" disabled={pending || !count || (!draftId && !name.trim())}>{draftId ? "Add to the Pack" : "Save the draft"}</Button>
     </form>
   );

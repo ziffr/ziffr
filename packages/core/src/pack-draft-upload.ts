@@ -102,7 +102,9 @@ export function comparePackTexts(before: string, after: string): PackDraftCompar
 export function stillTaken(before: string, after: string, takenFrom: PackDraftSources): PackDraftSources {
   const [old, now] = [before, after].map((text) => object(object(JSON.parse(text)).contents));
   return Object.fromEntries(Object.entries(takenFrom).filter(([key, from]) => {
-    const list = `${String(from).split(":")[0]}s`;
+    const kind = String(from).split(":")[0];
+    // A saved Widget Template and a widget of a dashboard are listed together.
+    const list = kind === "saved-widget" ? "widgets" : `${kind}s`;
     const [was, is] = [byKey(old[list]).get(key), byKey(now[list]).get(key)];
     return was !== undefined && is !== undefined && same(was, is);
   }));

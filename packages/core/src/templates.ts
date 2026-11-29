@@ -14,6 +14,7 @@ import { askedList, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
 import { getCanvasData, getGroups } from "./access";
 import { widgetMetricIds } from "./widget-metrics";
 import { breakdownRowNames } from "./typed-words";
+import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { isTagWidget } from "./tag-widgets";
 import { visibleTags } from "./tag-sight";
 import { isView, TEMPLATES } from "./widget-templates";
@@ -216,6 +217,27 @@ export async function saveTemplate(actor: Actor, input: { widgetId: number; name
   if (isTagWidget(w)) throw new Refused("A widget that shows all Metrics with a Tag is saved as part of its dashboard: save the dashboard as a template.");
   const t = toTemplate(w, await getMetrics(actor.workspaceId), cleanChoices(input.choices), cleanLabels(actor, input.labels));
   return store(actor, "widget", input.replaceId, { ...names(actor, input.name, input.description, "Untitled template"), view: w.template, slots: t.slots, body: t.body, w: w.w, h: w.h, updated_at: new Date().toISOString() });
+}
+
+/** Whether a widget can become a Widget Template of its own: a view a template holds, with at least one Metric, and not
+ * all Metrics with a Tag (that is kept only as part of a dashboard, spec 0038). */
+export const fitsWidgetTemplate = (w: Pick<Widget, "template" | "metric_ids" | "settings">): boolean =>
+  (TEMPLATE_VIEWS as readonly string[]).includes(w.template) && !isTagWidget(w) && widgetMetricIds(w.metric_ids ?? [], w.settings).length > 0;
+
+/** A widget of a dashboard as a Widget Template of a Pack keeps it, made in memory: nothing is stored. Only for someone
+ * who may change the dashboard, never a story, and sees every Metric the widget names; anyone else is Forbidden. Notes
+ * tied to one period or row stay behind. For a Pack Draft (spec 0073); `widget` is the stored one, not to be sent on. */
+export async function widgetAsTemplate(actor: Actor, widgetId: number) {
+  if (!Number.isInteger(widgetId)) throw new Forbidden();
+  const widget = await editableWidget(actor, widgetId);
+  const { data: d } = widget.dashboard_id === null ? { data: null } : await db().from("dashboards").select("kind").eq("id", widget.dashboard_id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!d || d.kind === "story") throw new Forbidden();
+  await assertSeesMetrics(actor, widgetMetricIds(widget.metric_ids, widget.settings));
+  if (!fitsWidgetTemplate(widget)) throw new Refused("A Widget Template cannot keep this widget.");
+  const t = toTemplate(widget, await getMetrics(actor.workspaceId), {});
+  // A widget drawn by a View Design is nothing without it. The design names no Metric: it draws what fills the Slots.
+  const settings = widget.template === "design" && widget.settings.design ? { ...t.body.settings, design: widget.settings.design } : t.body.settings;
+  return { widget, slots: t.slots, body: { ...t.body, settings, view: widget.template, w: widget.w, h: widget.h }, notices: t.notices };
 }
 
 /** Most widgets and bytes a Dashboard Template keeps, so one cannot fill the database. */

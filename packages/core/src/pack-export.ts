@@ -10,7 +10,8 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_LICENSES, type Pack } from "./pack";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
 import { guideFromText, type PackGuideText } from "./pack-guide-text";
 import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
 import { setUpProblems, withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
@@ -168,7 +169,9 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
 }
 
 /** A template a Pack is gathered from, as a row of `team_templates` has it. */
-export type PackTemplateRow = { id: number; kind: "dashboard" | "deck" | "workflow"; name: string; description: string; slots: Slot[]; body: unknown; pack_key: string | null };
+export type PackTemplateRow = { id: number; kind: "dashboard" | "deck" | "workflow" | "widget"; name: string; description: string; slots: Slot[]; body: unknown; pack_key: string | null; /** For a widget, what it was taken from, as `taken_from` names it. */ source?: "widget" | "saved-widget" };
+/** The `body` of a widget's row: what its Widget Template draws, and its size. */
+export type PackWidgetBody = { view: string; metricSlots: number[]; settings: WidgetSettings; title: string | null; w: number; h: number };
 
 /** What a Pack Draft brings to a gathering that Export as Pack has not (spec 0073). Made by the core only, never from a
  * browser: `templates` stand for the team templates picked (made in memory from the real things); `held` are the Metrics
@@ -291,6 +294,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const dashboards: Pack["contents"]["dashboards"] = [];
   const decks: Pack["contents"]["decks"] = [];
   const workflows: Pack["contents"]["workflows"] = [];
+  const widgets: Pack["contents"]["widgets"] = [];
   for (const r of tpl) {
     const name = plain(r.name, 80);
     if (!name) { leftOut.push({ name: String(r.name), why: "Its name holds something a Pack may not, such as a web address." }); continue; }
@@ -315,6 +319,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       const b = r.body as WorkflowTemplateBody;
       const file: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", ...head, dueWorkingDays: b.dueWorkingDays, steps: b.steps.map((s) => (s.type === "approve" ? { type: "approve", approvers: s.approvers, ...(s.values ? { values: s.values } : {}), ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) } : s)) };
       if (keep(file, checkWorkflowTemplateFileValue(file), name, leftOut)) { workflows.push({ key, template: file }); sources.set(key, `workflow:${r.id}`); }
+    } else if (r.kind === "widget" && from.templates) {
+      // Only rows built by the caller (a Pack Draft): Export as Pack offers no widgets, and reads none by id.
+      const file = widgetFile(head, slotsOf(r.slots as Slot[]), r.body as PackWidgetBody, designKey);
+      if (keep(file, checkWidgetTemplateFileValue(file), name, leftOut)) { widgets.push({ key, template: file }); sources.set(key, `${r.source}:${r.id}`); }
     }
   }
   const views: Pack["contents"]["views"] = [];
@@ -329,7 +337,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   }
 
   const byKey = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => a.key.localeCompare(b.key));
-  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
+  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, widgets, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
   const [major, minor] = ZIFFR_VERSION.split(".");
   const pack: Pack = {
     format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
@@ -337,7 +345,23 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
     ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
+  holdToContent(pack);
   return { pack, leftOut, picked, sources };
+}
+
+function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
+  return {
+    format: WIDGET_TEMPLATE_FORMAT, ...head, slots,
+    widget: { view: b.view as WidgetTemplateFile["widget"]["view"], slots: b.metricSlots, ...titleOf(b.title), w: b.w, h: b.h, ...settingsOf(b.settings, designKey) },
+  };
+}
+
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: a Widget Template needs
+ * ziffr.pack/4 and the first Ziffr that reads it. */
+export function holdToContent(pack: { format: string; ziffr?: string; contents: { widgets?: unknown[] } }): void {
+  if (!pack.contents.widgets?.length) return;
+  pack.format = PACK_FORMAT_4;
+  if (!pack.ziffr || versionBelow(pack.ziffr, WIDGETS_SINCE)) pack.ziffr = `>=${WIDGETS_SINCE}`;
 }
 
 /** Tags for an entry of a Pack: those that meet the Pack's rules (plain text, the Tag rules), at most 5; what stays out is said. */
