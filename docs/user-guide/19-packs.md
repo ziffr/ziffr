@@ -304,6 +304,8 @@ A draft is a Pack's JSON file, which you can change with any editor or AI assist
 - **Upload a JSON file** makes a new draft of a Pack file.
 - **Upload changed JSON**, on a draft, brings a changed file back. Ziffr checks it first and then lists what it **Removes**, **Changes** and **Adds** against your draft: Metrics, templates, View Designs, Analysis Recipes, Themes, Positions, Repeats and what the Pack says about itself, such as its guide. A changed item that loses something beside its description, such as its Repeat, says so. Nothing happens until you choose **Replace my draft**; **Keep my draft** leaves it as it is. Read the list of what goes: an older file you downloaded earlier takes newer work out.
 
+In a draft made with **Create a Pack**, an item you changed or removed in the file no longer counts as the thing in your Workspace it was copied from. It has no **Take it again**, and adding that thing again puts a copy beside what you wrote.
+
 A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft: **Add as a new draft** keeps both.
 
 ## Export as Pack
