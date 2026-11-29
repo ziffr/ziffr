@@ -2,7 +2,8 @@
 // The Marketplace on the Packs page (specs 0030 and 0059, GLOSSARY: Marketplace, Pack, New creator): the newest free
 // Packs and a search, From Ziffr and Community, one drawn with Sample Data before installing it, and taking a newer
 // version of an installed one. Every request goes from Ziffr's server; the browser only names a search, a Pack and a
-// version, and the core checks the file and its signature.
+// version, and the core checks the file and its signature. A Pack that sets something up opens the guided set-up, which
+// installs it at "Set it up"; any other is added from its Preview here.
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, RefreshCw, Search } from "lucide-react";
@@ -18,6 +19,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { LogoChange } from "./pack-logo";
 import { useOpenPackPreview } from "./preview-view";
 import { useAfterInstall } from "./after-install";
+import { marketplaceSetUpPath, setsUp } from "@/app/use-pack/paths";
 
 /** Browsing and searching the Marketplace, and installing a Pack from it. `installed` marks what the Workspace has. */
 export function MarketplaceSearch({ installed, viewer, numberStyle }: { installed: { packId: string; version: string }[]; viewer: string; numberStyle: NumberStyle }) {
@@ -44,6 +46,8 @@ export function MarketplaceSearch({ installed, viewer, numberStyle }: { installe
     try {
       const res = unwrap(await readFromMarketplace(l.id, l.version));
       if (!res.ok) throw new Refused(`The Marketplace's file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+      // The whole page is loaded: the flow is drawn without the app around it. A blocked Pack stays here and says why.
+      if (!res.preview.blocked && setsUp(res.preview.items.map((i) => i.kind))) return window.location.assign(marketplaceSetUpPath(l.id, l.version));
       openPreview({
         preview: res.preview, viewer, numberStyle,
         install: async ({ assistantTexts }) => {

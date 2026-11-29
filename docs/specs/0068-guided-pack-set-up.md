@@ -99,7 +99,7 @@ Only Owners and Admins run the flow. A person is found by email first (a Member,
 
 ## Starting: order, half failures, leaving
 
-Nothing is written before **Set it up** (for a Marketplace or uploaded file, installing happens on the preview, as today, with today's confirmations).
+Nothing is written before **Set it up** (an uploaded file is installed on the preview, with today's confirmations; since spec 0072 a Marketplace Pack is installed at **Set it up**, as Ziffr's own are).
 
 1. Check everything that can be checked: rights, limits, addresses, duplicates, confirmations.
 2. Install, if the Workspace does not have the Pack.
@@ -124,7 +124,7 @@ A Pack with **no Dashboard, Deck or Workflow Template** (only catalog entries, T
 
 ## Who, and what stays
 
-Owners and Admins, never through a key, never in the demo. A Pack with Themes still needs an Owner to install (an Admin may use one that is installed); others read "Ask an Owner". The confirmation for an unsigned file and the box for texts aimed at assistants, with the texts, stay: on the preview for a file or Marketplace Pack, on the check screen for Ziffr's own.
+Owners and Admins, never through a key, never in the demo. A Pack with Themes still needs an Owner to install (an Admin may use one that is installed); others read "Ask an Owner". The confirmation for an unsigned file and the box for texts aimed at assistants, with the texts, stay: on the preview for a file, on the check screen for Ziffr's own and (spec 0072) a Marketplace Pack.
 
 ## Pack authors
 
@@ -158,7 +158,7 @@ A browser names ids, keys, typed names, addresses and numbers, all checked on th
 5. A typed quota is written to every week of the quarter; a new quarter is set by hand on the Pack's page, without a reminder.
 6. A flow makes the first dashboard and Workflow; the rest, and picking single Metrics, stay under "Choose parts yourself".
 7. Answers stay in the browser tab, not on the server.
-8. Marketplace and uploaded Packs are installed on the preview, Ziffr's own at "Set it up".
+8. Marketplace and uploaded Packs are installed on the preview, Ziffr's own at "Set it up". Spec 0072 moved Marketplace Packs to "Set it up".
 9. "Try it" writes nothing and uses no Practice Workspace.
 10. Shipped guides lose "First steps" and "Each part"; the user guide holds the detail.
 11. One answer to "Who provides these numbers?" holds for the whole Pack; no choice per group of Metrics.

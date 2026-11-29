@@ -4,7 +4,7 @@ What a **Marketplace** answers, what Ziffr and a person's browser send it, and w
 
 ## The address
 
-One https address, such as `https://marketplace.ziffr.net`. Everything below is under it. Ziffr follows no redirect, waits at most 10 seconds and takes only status 200: a 404 reads as "does not know that Pack or version", anything else as "cannot be reached".
+One https address, such as `https://marketplace.ziffr.net`. Everything below is under it. Ziffr follows no redirect, waits at most 10 seconds and takes only status 200: a 404 reads as "does not offer that Pack or version (any more)", which is also the answer for a withdrawn version, anything else as "cannot be reached".
 
 | Request | Answer | At most |
 | --- | --- | --- |

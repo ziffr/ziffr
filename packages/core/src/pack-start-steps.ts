@@ -102,7 +102,8 @@ export type StartChoices = {
   source?: "typed" | "system";
   /** The ids of the proposed Shares that are ticked. */
   shares?: string[];
-  confirmed?: { assistantTexts?: boolean };
+  /** Said with "Set it up"; `fileMark` is the one the offer gave for a Marketplace file not installed yet. */
+  confirmed?: { assistantTexts?: boolean; fileMark?: string };
 };
 
 const SPAN_LENGTH: Record<Period, number> = { day: 1, week: 7, month: 31, quarter: 92, year: 366 };

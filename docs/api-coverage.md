@@ -67,6 +67,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
+- `marketplacePackToStart` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace
 - `updateFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplaceUpdates` (marketplace.ts): the Marketplace
@@ -128,6 +129,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `startPackStep` (pack-start.ts): Packs
 - `checkStart` (pack-start.ts): Packs
 - `startDrawing` (pack-start.ts): Packs
+- `startScreen` (pack-start.ts): Packs
 - `packAfter` (pack-after.ts): Packs
 - `packCards` (pack-after-card.ts): after a guided set-up, on the Pack's own screens
 - `holderPositions` (pack-after-holder.ts): after a guided set-up, on the Pack's own screens
