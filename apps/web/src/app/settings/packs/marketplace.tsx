@@ -65,7 +65,7 @@ export function MarketplaceSearch({ installed, viewer, numberStyle }: { installe
     <section aria-labelledby="marketplace" className="space-y-3">
       <div>
         <h2 id="marketplace" className="text-sm font-medium">From the Marketplace</h2>
-        <p className="text-sm text-muted-foreground">Free Packs from Ziffr and from others, newest first. Ziffr checks each file&rsquo;s signature and every item before it shows one.</p>
+        <p className="text-sm text-muted-foreground">Free Packs from Ziffr and from others, newest first. Ziffr checks each file&rsquo;s signature and every item before it shows one. Pictures are drawn with Sample Data.</p>
       </div>
       <form className="flex max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); search(q); }}>
         <Input value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="e.g. SaaS, shop, club" aria-label="Search the Marketplace" />
