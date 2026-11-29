@@ -17,7 +17,7 @@ export default async function PackDraftPage({ params }: { params: Promise<{ id: 
         <section aria-labelledby="whats-in">
           <h2 id="whats-in" className="mb-2 text-sm font-medium">What&apos;s in it</h2>
           {/* The list learns only whether an item can be taken again, not what it was copied from. */}
-          <DraftItems draftId={draft.id} items={draft.items.map((i) => ({ key: i.key, kind: i.kind, name: i.name, canRetake: i.from !== null }))} />
+          <DraftItems draftId={draft.id} items={draft.items.map((i) => ({ key: i.key, kind: i.kind, name: i.name, detail: i.detail, canRetake: i.from !== null }))} />
         </section>
         <section aria-labelledby="add-more">
           <h2 id="add-more" className="mb-2 text-sm font-medium">Add more</h2>

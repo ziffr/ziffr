@@ -12,12 +12,12 @@ import type { PackDraftRetake } from "@ziffr/core/pack-draft-items";
 import type { PackDraftRemoval } from "@ziffr/core/pack-draft-remove";
 
 /** An item as the page lists it. */
-export type ListedItem = { key: string; kind: string; name: string; canRetake: boolean };
+export type ListedItem = { key: string; kind: string; name: string; detail: string | null; canRetake: boolean };
 
 const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["widgets", "Widgets"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
 
-// A widget is often called like its Metric, so words about one say what it is.
-const said = (i: ListedItem) => (i.kind === "widgets" ? `the widget ${i.name}` : i.name);
+// A widget is often called like its Metric, so words about one say what it is and how it is drawn.
+const said = (i: ListedItem) => (i.kind === "widgets" ? `the widget ${i.name}${i.detail ? ` (${i.detail})` : ""}` : i.name);
 
 /** The items of one draft, by kind. */
 export function DraftItems({ draftId, items }: { draftId: string; items: ListedItem[] }) {
@@ -74,7 +74,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
           <ul className="divide-y divide-border">
             {items.filter((i) => i.kind === kind).map((i) => (
               <li key={i.key} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1 text-sm">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}{i.kind === "widgets" && <span className="text-muted-foreground"> (widget)</span>}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}{i.kind === "widgets" && <span className="text-muted-foreground"> (widget{i.detail ? `, ${i.detail}` : ""})</span>}</span>
                 <span className="ml-auto flex flex-wrap justify-end gap-2">
                   {i.canRetake && <Button variant="outline" className="h-11" disabled={pending} aria-label={`Take ${said(i)} again`} onClick={() => look(i.key)}>Take it again</Button>}
                   <Button variant="outline" className="h-11" disabled={pending} aria-label={`Remove ${said(i)}`} onClick={() => lookRemoval(i.key)}>Remove</Button>

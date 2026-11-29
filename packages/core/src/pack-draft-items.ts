@@ -20,6 +20,7 @@ import { NOT_IN_DASHBOARD_TEMPLATES } from "./team-templates";
 import { dashboardAsTemplate, deckAsTemplate, workflowAsTemplate } from "./templates";
 import type { Metric } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
+import { TEMPLATES } from "./widget-templates";
 
 /** The one sentence a new draft holds until its creator writes one, because a Pack needs one. It is nobody's words: step
  * 2 shows the field empty and a draft that still has it is not published. */
@@ -40,7 +41,8 @@ export type PackDraftOptions = Record<PackDraftKind, PackDraftOption[]>;
 /** What a save did: the names of what was picked and went in, of the Metrics that came along, and what stayed out. */
 export type PackDraftTaken = { id: string; added: string[]; cameAlong: string[]; leftOut: ExportResult["leftOut"] };
 /** An item of a draft; `from` names the Workspace thing it was copied from (“dashboard:12”), if it can be taken again. */
-export type PackDraftItem = { key: string; kind: string; name: string; from: string | null };
+/** One item of a draft as its page lists it; `detail` tells a widget apart from another of the same name. */
+export type PackDraftItem = { key: string; kind: string; name: string; detail: string | null; from: string | null };
 /** One thing that taking an item again changes. Null: not there. */
 export type PackDraftChange = { what: string; before: string | null; after: string | null };
 /** What taking an item again changes. `stamp` goes back with the save, so only what was shown is saved. */
@@ -300,6 +302,15 @@ export async function addToPackDraft(actor: Actor, draftId: string, pick: PackDr
   return { id: draft.id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
 }
 
+/** What the View a widget is drawn with is called: a built-in View's label, or the name of the Pack's View Design. */
+function viewName(e: Entry, views: Entry[] = []): string {
+  const widget = (e.template as { widget?: { view?: unknown; settings?: { design?: unknown } } } | undefined)?.widget;
+  const view = String(widget?.view ?? "");
+  if (view !== "design") return Object.hasOwn(TEMPLATES, view) ? TEMPLATES[view as keyof typeof TEMPLATES].label : view;
+  const design = views.find((v) => v.key === widget?.settings?.design)?.design as { name?: unknown } | undefined;
+  return String(design?.name ?? "View Design");
+}
+
 /** The items of one of the actor's own drafts, by name, with where each came from if it can be taken again. */
 export async function packDraftItems(actor: Actor, draftId: string): Promise<{ id: string; name: string; items: PackDraftItem[] }> {
   const draft = await readPackDraft(actor, draftId);
@@ -307,8 +318,16 @@ export async function packDraftItems(actor: Actor, draftId: string): Promise<{ i
   const from = new Map([...heldIn(doc, draft.takenFrom)].map(([source, key]) => [key, source]));
   const items = Object.entries(doc.contents).flatMap(([kind, entries]) => (entries ?? []).map((e) => {
     const body = (e.metric ?? e.template ?? e.theme ?? e.design ?? e.recipe) as { name?: unknown } | undefined;
-    return { key: e.key, kind, name: String(body?.name ?? e.key), from: from.get(e.key) ?? null };
+    const detail = kind === "widgets" ? viewName(e, doc.contents.views) : null;
+    return { key: e.key, kind, name: String(body?.name ?? e.key), detail, from: from.get(e.key) ?? null };
   }));
+  // Widgets that still look alike are numbered in the order the draft holds them.
+  const alike = new Map<string, typeof items>();
+  for (const i of items) if (i.kind === "widgets") {
+    const looks = JSON.stringify([i.name, i.detail]);
+    alike.set(looks, [...(alike.get(looks) ?? []), i]);
+  }
+  for (const same of alike.values()) if (same.length > 1) same.forEach((i, n) => (i.detail = `${i.detail}, ${n + 1} of ${same.length}`));
   return { id: draft.id, name: doc.name, items };
 }
 
