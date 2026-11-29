@@ -96,6 +96,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packDraftItems` (pack-draft-items.ts): what is in a Pack Draft is shown to its creator in person (spec 0073), never to an Access Key
 - `previewPackDraftRetake` (pack-draft-items.ts): the changes are shown to the draft's creator before one item is taken again (spec 0073); no Access Key reaches a draft
 - `retakePackDraftItem` (pack-draft-items.ts): a person confirms taking one item of their Pack Draft again (spec 0073); no Access Key reaches a draft
+- `previewPackDraftRemoval` (pack-draft-remove.ts): the draft's creator sees what else would go before confirming a removal (spec 0073); no Access Key reaches a draft
 - `removePackDraftItem` (pack-draft-remove.ts): a person confirms removing one item from their Pack Draft (spec 0073); no Access Key reaches a draft
 - `packDraftAbout` (pack-draft-steps.ts): what "Tell people" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
 - `savePackDraftAbout` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
