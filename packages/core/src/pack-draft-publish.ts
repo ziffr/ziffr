@@ -7,7 +7,7 @@
 // Marketplace's answers are untrusted: held to the contract and to the file that was handed over, and display only.
 import { checkHandOverStatus, packSha256, type HandOverStatus } from "@ziffr/pack/marketplace";
 import { HAND_OVER_LIMITS, newToken, packNaming, UNCHOSEN_HANDLE } from "@ziffr/pack/marketplace-publish";
-import { type Actor, Forbidden, Refused } from "./actor";
+import { type Actor, Refused } from "./actor";
 import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
