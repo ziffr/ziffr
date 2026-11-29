@@ -61,16 +61,21 @@ export function marketplaceStandIn({ handle = "someone", now = Date.now }: { han
   /** The published versions of each Pack, and the Featured Packs. */
   const packs = new Map<string, Published[]>();
   const featured = new Map<string, { rank: number; line: string }>();
+  const descriptions = new Map<string, string>();
   let published = 0;
   // Each Pack in the newest version an asker of this Ziffr version can read, the newest first.
   function readable(ziffr: string): MarketplaceListing[] {
     return [...packs.values()]
       .flatMap((versions) => {
-        const newest = versions.findLast((v) => !v.withdrawn && !versionBelow(ziffr, v.minimum));
+        const newest = [...versions].reverse().find((v) => !v.withdrawn && !versionBelow(ziffr, v.minimum));
         return newest ? [newest] : [];
       })
       .sort((a, b) => b.order - a.order)
-      .map(({ listing }) => (featured.has(listing.id) ? { ...listing, featured: featured.get(listing.id)! } : listing));
+      .map(({ listing }) => ({
+        ...listing,
+        ...(descriptions.has(listing.id) ? { description: descriptions.get(listing.id)! } : {}),
+        ...(featured.has(listing.id) ? { featured: featured.get(listing.id)! } : {}),
+      }));
   }
   function search(query: URLSearchParams): { status: number; body: string } {
     const asked: Record<string, string> = Object.fromEntries(query);
@@ -123,6 +128,11 @@ export function marketplaceStandIn({ handle = "someone", now = Date.now }: { han
       const { id, name, summary, author, license, version, audience, tags, ziffr } = checked.pack;
       const listing: MarketplaceListing = { id, name, summary, author: author.name, license, version, ...(audience ? { audience } : {}), ...(tags ? { tags } : {}), ...said };
       packs.set(id, [...(packs.get(id) ?? []), { listing, minimum: ziffr?.replace(/^>=/, "") ?? "0", order: ++published, withdrawn: false }]);
+    },
+    /** The moderator replaces a Pack's description in the list; the signed file stays as it is. */
+    replaceDescription(id: string, description: string): void {
+      if (!packs.has(id)) throw new Error("Only a published Pack can be described.");
+      descriptions.set(id, description);
     },
     /** The moderator features a Pack at this rank, in the place of whichever had it. */
     feature(id: string, rank: number, line: string): void {

@@ -1,6 +1,7 @@
 // The Marketplace contract (spec 0059, #1192): answers a service may send, and a table of answers it may not, held to
 // the check a service and Ziffr share; and the published schema, generated from the definitions the checks run.
 // UPDATE_REFERENCE=1 writes it.
+import { PACK_LIMITS } from "./pack.js";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -158,7 +159,7 @@ describe("the Marketplace's answers", () => {
 
 /** A listing with everything spec 0072 added. */
 const FOUND = {
-  ...LISTING, audience: { functions: ["sales"], industries: ["saas"] }, tags: ["Sales", "B2B"], firstSteps: true, topics: ["money"],
+  ...LISTING, description: "The moderator’s words.", audience: { functions: ["sales"], industries: ["saas"] }, tags: ["Sales", "B2B"], firstSteps: true, topics: ["money"],
   featured: { rank: 1, line: "A good place to start." },
 };
 const listings = (...packs: unknown[]) => checkMarketplaceAnswer("packs", JSON.stringify({ packs }));
@@ -169,12 +170,16 @@ describe("finding Packs (spec 0072)", () => {
     expect(listings({ ...LISTING, audience: { industries: ["added-later"], laterPart: ["x"] }, topics: ["added-later"] }).ok).toBe(true);
   });
   it("is read by an older reader, which knows none of the new fields", () => {
-    const now = MARKETPLACE_SCHEMA.$defs.packs.properties!.packs!.items!;
-    const { audience: _a, tags: _t, firstSteps: _f, topics: _o, featured: _p, ...properties } = now.properties!;
+    const now = MARKETPLACE_SCHEMA.$defs!.packs!.properties!.packs!.items!;
+    const added = ["description", "audience", "tags", "firstSteps", "topics", "featured"];
+    const properties = Object.fromEntries(Object.entries(now.properties!).filter(([name]) => !added.includes(name)));
     expect(checkSchema({ ...now, properties }, FOUND)).toEqual([]);
   });
   it.each([
     ["too many tags", { tags: ["aa", "bb", "cc", "dd", "ee", "ff"] }, "tags"],
+    ["a description that is too long", { description: "x".repeat(PACK_LIMITS.summary + 1) }, "description"],
+    ["a description with a web address", { description: "See https://example.com" }, "description"],
+    ["an empty description", { description: "" }, "description"],
     ["a tag twice", { tags: ["Sales", "sales"] }, "tags[1]"],
     ["a fourth rank", { featured: { rank: 4, line: "x" } }, "featured.rank"],
     ["a featured line that is too long", { featured: { rank: 1, line: "x".repeat(141) } }, "featured.line"],
@@ -188,11 +193,12 @@ describe("finding Packs (spec 0072)", () => {
     expect(listings(FOUND, { ...FOUND, id: "someone/other" }).ok).toBe(false);
   });
   it("a reader keeps what it knows and drops the rest, never the listing", () => {
-    expect(listedExtras(FOUND)).toEqual({ audience: FOUND.audience, tags: FOUND.tags, firstSteps: true, topics: ["money"], featured: FOUND.featured });
+    expect(listedExtras(FOUND)).toEqual({ description: FOUND.description, audience: FOUND.audience, tags: FOUND.tags, firstSteps: true, topics: ["money"], featured: FOUND.featured });
     expect(listedExtras({
       audience: { industries: ["saas", "added-later", 3], functions: "sales", laterPart: ["x"] }, tags: ["<b>", "ok tag"], firstSteps: "yes",
       topics: [1, "x".repeat(41), "money", "money"], featured: { rank: 1, line: "Read https://example.com" },
     })).toEqual({ audience: { industries: ["saas"] }, tags: ["ok tag"], topics: ["money"] });
+    for (const description of ["", "<b>x</b>", "x".repeat(PACK_LIMITS.summary + 1), 7, null]) expect(listedExtras({ description })).toEqual({});
     for (const odd of [null, 3, "x", [], { audience: null, tags: {}, topics: "money", featured: [] }]) expect(listedExtras(odd)).toEqual({});
   });
   it("a search is a request of its own, with nothing but its parameters", () => {

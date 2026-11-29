@@ -93,12 +93,12 @@ describe("the Marketplace connection", () => {
     const base = { name: "N", summary: "S.", author: "A", license: "MIT", version: "1.0.0" };
     const place = (rank: number) => ({ featured: { rank, line: "Why." } });
     answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [
-      { ...base, id: "a/all", audience: { industries: ["saas", "later"], later: ["x"] }, tags: ["Sales", "<b>"], firstSteps: true, topics: ["money", "later"], ...place(2) },
-      { ...base, id: "a/odd", audience: "all", tags: "Sales", firstSteps: "yes", topics: 1, featured: { rank: 1, line: "See https://evil.example" } },
+      { ...base, id: "a/all", description: "Moderated.", audience: { industries: ["saas", "later"], later: ["x"] }, tags: ["Sales", "<b>"], firstSteps: true, topics: ["money", "later"], ...place(2) },
+      { ...base, id: "a/odd", description: "<b>x</b>", audience: "all", tags: "Sales", firstSteps: "yes", topics: 1, featured: { rank: 1, line: "See https://evil.example" } },
       { ...base, id: "a/4", ...place(3) }, { ...base, id: "a/1", ...place(1) }, { ...base, id: "a/2", ...place(2) },
     ] }) });
     expect(await searchMarketplace(w.actor(ann), "")).toEqual([
-      { ...base, id: "a/all", audience: { industries: ["saas"] }, tags: ["Sales"], firstSteps: true, topics: ["money"], ...place(2) },
+      { ...base, id: "a/all", description: "Moderated.", audience: { industries: ["saas"] }, tags: ["Sales"], firstSteps: true, topics: ["money"], ...place(2) },
       { ...base, id: "a/odd" }, { ...base, id: "a/4" }, { ...base, id: "a/1", ...place(1) }, { ...base, id: "a/2", ...place(2) },
     ]);
   });

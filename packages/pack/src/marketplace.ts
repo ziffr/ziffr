@@ -6,7 +6,7 @@
 // Ed25519 signature of a statement's exact bytes; the statement names the file by id, version and SHA-256; a Pack is
 // withdrawn, or a withdrawal taken back, only by a signed statement with a sequence number, so an older one never
 // replaces a newer one; only a reserve key revokes a signing key; web addresses are built here from checked parts and
-// from nothing else. A listing is not signed: its audience, tags, First Steps mark and featured line say what to show
+// from nothing else. A listing is not signed: its description, audience, tags, First Steps mark and featured line say what to show
 // and decide nothing, and what of them a reader does not take is dropped. The status of a Hand-over is not signed, so it only says what to show: nothing is installed,
 // withdrawn or trusted because of it, and its file must be the one that was handed over.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
@@ -110,6 +110,7 @@ const LISTING = object(
     license: { enum: [...PACK_LICENSES], description: "Only the free licenses are offered until a Marketplace takes payments." },
     version: VERSION_RULE,
     newCreator: { type: "boolean", description: "true while the creator is new (spec 0059)." },
+    description: { ...plainText(PACK_LIMITS.summary), minLength: 1, description: "Set only when the Marketplace’s moderator replaced the Pack’s description: plain text with no web address." },
     audience: LISTED_AUDIENCE,
     tags: PACK_TAGS_SCHEMA,
     firstSteps: { type: "boolean", description: "true when First Steps offers the Pack as a ready-made set (spec 0070)." },
@@ -226,6 +227,8 @@ export const MARKETPLACE_SCHEMA: Schema = {
 /** A Pack as a Marketplace lists it. */
 export type MarketplaceListing = {
   id: string; name: string; summary: string; author: string; license: string; version: string; newCreator?: boolean;
+  /** The moderator's words in the place of the Pack's own description, when they replaced it. */
+  description?: string;
   audience?: PackAudience; tags?: string[]; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
 };
 /** A Featured Pack's place among the featured ones and the moderator's line saying why. */
@@ -341,15 +344,17 @@ export function marketplaceSearchPath(search: MarketplaceSearch): string {
 }
 
 /** What a listing says beyond what it must, as a reader takes it from an answer it does not trust: unknown audience
- * keys, malformed tags and a malformed featured place are dropped, never the listing. That no more than a few Packs are
+ * keys, malformed tags, a malformed description and a malformed featured place are dropped, never the listing. That no more than a few Packs are
  * featured is the reader's to hold over the whole list. */
-export function listedExtras(listing: unknown): Pick<MarketplaceListing, "audience" | "tags" | "firstSteps" | "topics" | "featured"> {
+export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "tags" | "firstSteps" | "topics" | "featured"> {
   const o = (listing && typeof listing === "object" ? listing : {}) as Record<string, unknown>;
   const audience = knownAudience(o.audience);
   const tags = knownPackTags(o.tags);
   const topics = Array.isArray(o.topics) ? [...new Set(o.topics.slice(0, MARKETPLACE_CONTRACT.keys).filter((t): t is string => checkSchema(LISTED_KEY, t).length === 0))] : [];
   const featured = checkSchema(FEATURED, o.featured).length ? null : (o.featured as FeaturedPlace);
+  const description = o.description !== undefined && checkSchema(LISTING.properties!.description!, o.description).length === 0 ? (o.description as string) : null;
   return {
+    ...(description ? { description } : {}),
     ...(audience ? { audience } : {}),
     ...(tags.length ? { tags } : {}),
     ...(o.firstSteps === true ? { firstSteps: true } : {}),

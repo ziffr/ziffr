@@ -196,6 +196,14 @@ describe("the stand-in's list (spec 0072)", () => {
     expect(marketplace.answer("v1/packs?tag=aa&tag=bb").status).toBe(400);
   });
 
+  it("sends a description only for a Pack whose description the moderator replaced", () => {
+    const { marketplace, add } = stocked();
+    add("a/kept");
+    add("a/replaced");
+    marketplace.replaceDescription("a/replaced", "Orders, week by week.");
+    expect(list(marketplace).map((l) => [l.id, l.description, l.summary])).toEqual([["a/replaced", "Orders, week by week.", "Orders and revenue."], ["a/kept", undefined, "Orders and revenue."]]);
+  });
+
   it("holds every Featured Pack in the list without a search, and never a withdrawn one", () => {
     const { marketplace, add } = stocked();
     for (let i = 0; i < 52; i++) add(`a/p${i}`);

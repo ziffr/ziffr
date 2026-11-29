@@ -125,8 +125,8 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
 // The contract's own schemas, so Ziffr holds an answer to exactly what a service is checked against.
 const LISTING = MARKETPLACE_SCHEMAS.packs.properties!.packs.items!;
 // What spec 0072 added is read on its own, so that one part a reader does not take never hides the Pack.
-const { audience: _audience, tags: _tags, firstSteps: _firstSteps, topics: _topics, featured: _featured, ...BASICS } = LISTING.properties!;
-const BASE_LISTING = { ...LISTING, properties: BASICS };
+const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured"];
+const BASE_LISTING = { ...LISTING, properties: Object.fromEntries(Object.entries(LISTING.properties!).filter(([name]) => !ADDED.includes(name))) };
 const NAMED_VERSION = MARKETPLACE_SCHEMAS.updates.properties!.updates.items!;
 
 export type { MarketplaceListing };
@@ -135,7 +135,7 @@ export type { MarketplaceListing };
 export type MarketplaceFilters = { function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
 
 /** A listing kept only when every basic field passes, and only what Ziffr knows of it: the Marketplace's words are
- * untrusted. Unknown audience keys and topics, malformed tags and a malformed featured place are left out. */
+ * untrusted. Unknown audience keys and topics, malformed tags, a malformed description and a malformed featured place are left out. */
 const listing = (x: unknown): MarketplaceListing | null => {
   if (checkSchema(BASE_LISTING, x).length) return null;
   const o = x as MarketplaceListing;
@@ -149,7 +149,8 @@ function holdFeatured(listings: MarketplaceListing[]): MarketplaceListing[] {
   const featured = new Set(listings.filter((l) => l.featured).sort((a, b) => a.featured!.rank - b.featured!.rank).slice(0, MARKETPLACE_CONTRACT.featured));
   return listings.map((l) => {
     if (!l.featured || featured.has(l)) return l;
-    const { featured: _beyond, ...rest } = l;
+    const rest = { ...l };
+    delete rest.featured;
     return rest;
   });
 }
