@@ -5,7 +5,10 @@ import { dueValueCount, getPeopleIn, getProfiles } from "@/lib/data";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo-mode";
-import { settingsGroups, workspaceTree } from "@/lib/settings-links";
+import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
+import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
+import { mayAddPack } from "@ziffr/core/packs";
+import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
 import { AppShell } from "@/components/app-shell";
 import { sidebarCollapsed } from "@/lib/sidebar-state";
@@ -142,6 +145,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [shown, viewer] = await Promise.all([getProfiles(), viewerId()]);
   const [workspaceId, actor] = await Promise.all([currentWorkspaceId(), currentActor()]);
   const { role } = actor;
+  const packs = packsInSidebar(role, { demo, packDrafts: mayHavePackDrafts(actor) });
   // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
   const profiles = demo ? await getPeopleIn(workspaceId) : shown;
   // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -210,9 +214,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <PrefsScope visit={visitPrefs}>
-        <AppShell workspace={workspaceTree(role)} settings={settingsGroups(role)} pinned={pinned} due={due} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={await sidebarCollapsed()} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
+        <PackOffers may={mayAddPack(actor)}>
+        <AppShell workspace={workspaceTree(role)} settings={settingsGroups(role, packs)} packs={packs} pinned={pinned} due={due} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={await sidebarCollapsed()} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
+        </PackOffers>
         </PrefsScope>
         <LegalFooter className="border-t border-border" />
         {demo && offersTrials && <DemoRefusalLinks />}

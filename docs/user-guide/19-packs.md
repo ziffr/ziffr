@@ -2,7 +2,9 @@
 <!-- screens: apps/web/src/app/settings/packs/** -->
 # Packs
 
-A **Pack** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes. It holds no code. Open **Workspace → Packs**.
+A **Pack** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes. It holds no code. Open **Packs** in the sidebar, under **Analyze**; on a phone it is under **More**. Owners and Admins have it there, and Members while [My Packs](#my-packs) is switched on. Other Members, and anyone looking at the demo, open it under **Workspace → Settings → Packs**. Guests have no way to it.
+
+Owners and Admins are also led here from where something new begins: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Pack**, and making a dashboard, a Metric, a deck or a Workflow offers **From a Pack**. Both open this page. The demo offers neither.
 
 ## The installed Packs
 

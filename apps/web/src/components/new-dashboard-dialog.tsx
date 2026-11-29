@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { LayoutDashboard, LayoutTemplate } from "lucide-react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { FromAPack } from "@/components/from-a-pack";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
               {option(null, "Empty dashboard", "Add widgets yourself with Add widget.")}
               {templates.map((x) => option(x, x.name, `${x.description ? `${x.description} ` : ""}${x.widgets} widget${x.widgets === 1 ? "" : "s"}${x.owner_id ? "" : ", from Ziffr"}.`))}
             </ul>
+            <FromAPack className="mt-1" />
           </fieldset>
           {t && (
             <div className="space-y-3">

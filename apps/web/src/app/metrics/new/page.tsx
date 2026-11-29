@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FromAPackCard } from "@/components/from-a-pack";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, PenLine, Sigma } from "lucide-react";
 import { metricCatalog } from "@ziffr/core/page-data";
@@ -119,6 +120,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             <div className="text-xs text-muted-foreground">Describe every dimension yourself.</div>
           </div>
         </Link>
+        <FromAPackCard />
         <Link href="/metrics/new?derived=1" className="mb-8 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
           <Sigma className="size-5 text-muted-foreground" />
           <div>
