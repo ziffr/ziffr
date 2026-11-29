@@ -76,7 +76,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
       {field("name", "Name")}
       {field("summary", "One sentence: what is it for?")}
       <PackTagsField value={words.tags} onChange={(tags) => { setWords({ ...words, tags }); setProblems(problems.filter((p) => p.field !== "tags")); }} problem={problemsOf("tags").map((p) => p.message)} />
-      {field("author", "Author, as everyone sees it", "This travels with the Pack. It starts as your name; change it if the Pack comes from a team or a company.")}
+      {field("author", "Author, as everyone sees it", "Everyone who sees the Pack reads this. Type your name, your team’s or your company’s.")}
       <PackLogoField themes={about.themes} value={logo} onChange={(next) => { setLogo(next); setProblems(problems.filter((p) => p.field !== "logo")); }} author={words.author} kept={about.logo} problem={problemsOf("logo").map((p) => p.message).join(" ") || undefined} />
       <PackNumberFields state={numbers} setState={setNumbers} />
       <fieldset>

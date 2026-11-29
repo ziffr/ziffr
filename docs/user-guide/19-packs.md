@@ -290,7 +290,7 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 
 ### Create a Pack
 
-**Create a Pack** on My Packs opens **What's in it**, with a tab each for **Dashboards**, **Decks**, **Workflows**, **Widgets**, **Themes** and **Metrics**. Tick what the Pack takes, give it a name and choose **Save draft**. One thing is enough. You are asked for no id and no version: a new draft is version 1.0.0 with an id that begins with `unpublished/`, a short summary, you as author and the license CC-BY-4.0. You do not need to save anything as a Dashboard, Deck or Workflow Template first, and none is made.
+**Create a Pack** on My Packs opens **What's in it**, with a tab each for **Dashboards**, **Decks**, **Workflows**, **Widgets**, **Themes** and **Metrics**. Tick what the Pack takes, give it a name and choose **Save draft**. One thing is enough. You are asked for no id and no version: a new draft is version 1.0.0 with an id that begins with `unpublished/` and the license CC-BY-4.0. Its sentence and its **Author** are yours to type in [Tell people](#tell-people); Ziffr never fills in your name or your address. You do not need to save anything as a Dashboard, Deck or Workflow Template first, and none is made.
 
 The Metrics that a picked dashboard, deck or widget shows come along, with the Metrics their formulas read, and the window names them. Offered are dashboards you may change and see every Metric on (stories are not offered), your own decks, the Metrics you see, and the Workspace's Workflows and Themes. A Pack holds no values and no people. What stays out is listed with the reason, for example a Total, a formula that reads one, or the people who approve in a Workflow.
 
@@ -306,7 +306,7 @@ A computer is the better place for this step.
 
 A draft has five steps, shown as links above it: **What's in it**, **Tell people**, **Set-up questions**, **Preview** and [**Publish**](#publish). Go to any of them. **Save** keeps what you wrote in the draft; **Save and go on** also opens the next step.
 
-**Tell people** asks for the **Name**, one sentence, the **Author**, a logo, **Tags** if you like (see [Export as Pack](#export-as-pack)), **Where the numbers come from**, the license and [the guide](#a-packs-guide). The **Author** travels with the Pack: it starts as your name, so change it if the Pack is your team's or your company's. For the license choose **CC BY 4.0** (anyone may use, change and share it, and names you as its author) or **MIT**. A file that names another license keeps it unless you choose one of the two. The tags, the logo, the numbers and the guide are asked as in [Describe your Pack](#describe-your-pack).
+**Tell people** asks for the **Name**, one sentence, the **Author**, a logo, **Tags** if you like (see [Export as Pack](#export-as-pack)), **Where the numbers come from**, the license and [the guide](#a-packs-guide). The **Author** travels with the Pack and everyone who sees it reads it: type your name, your team's or your company's. It starts empty in a new draft; you can save without it, but [**Publish**](#publish) waits for it. For the license choose **CC BY 4.0** (anyone may use, change and share it, and names you as its author) or **MIT**. A file that names another license keeps it unless you choose one of the two. The tags, the logo, the numbers and the guide are asked as in [Describe your Pack](#describe-your-pack).
 
 ### Set-up questions
 
@@ -314,7 +314,7 @@ The words whoever gets your Pack reads before anything is made, and numbers to a
 
 ### Preview
 
-**Preview** shows the Pack as whoever installs it sees it, starting with your one sentence about it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
+**Preview** shows the Pack as whoever installs it sees it, starting with your one sentence about it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft does not have yet. Nothing here installs or publishes your Pack.
 
 On every step, only what the step asks about changes; the rest of the file stays as it is. If the result would not pass the checks of a Pack, or the draft was saved elsewhere in the meantime, nothing is saved and you are told why.
 
@@ -324,7 +324,7 @@ On every step, only what the step asks about changes; the rest of the file stays
 
 While something is left to finish, the step lists it and **Publish** is off. Otherwise **Publish** opens a new tab. Press **Publish** there: the Marketplace opens in a window of its own, shows what arrived and asks you to confirm with a code. Allow pop-ups for your Ziffr if the browser blocks the window, and leave the tab open until it says the Marketplace has your file. If the window shows a problem instead, the Marketplace did not take the file: close the window, put right what it names, and press **Publish** again. The tab also says so when the window was closed before the file was taken. Nothing is published until you confirm on the Marketplace, and one nobody confirms is dropped after an hour. Ziffr stores no Marketplace password, and your Marketplace sign-in never passes through it.
 
-- **What the Marketplace gets:** the Pack's file, the address of your Ziffr and your browser's network address. Later your Ziffr asks it where your Pack stands, which shows it the server's network address and when it asked. It gets no value, and nobody's name from your Workspace unless the file holds it, for example as the **Author** or in a text you wrote.
+- **What the Marketplace gets:** the Pack's file, the address of your Ziffr and your browser's network address. The file holds the **Author**, which the Marketplace lists the Pack with, and every text in the Pack, so a name you typed in one goes with it. Later your Ziffr asks the Marketplace where your Pack stands, which shows it the server's network address and when it asked. It gets no value.
 - **The id and the version** are set for you. The file goes out with an id that begins with `unpublished/`; the Marketplace gives the Pack its name under yours, and the draft takes it once the Pack is live. The first version is 1.0.0. After that the first number goes up when something was removed (a Metric, template, design, Theme, Position or list), the second when something was added, and the last for any other change.
 - Each press is written to the [Audit Log](16-workspace-settings.md#audit-log), with the Pack's name and version.
 

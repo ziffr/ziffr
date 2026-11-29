@@ -9,7 +9,7 @@ import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { marketplaceTransport } from "./marketplace";
 import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
-import { PACK_DRAFT_SUMMARY } from "./pack-draft-items";
+import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { PracticeRefused } from "./practice";
 import { workspace } from "./test/db-fixtures";
@@ -136,6 +136,8 @@ describe("publishing a Pack Draft", () => {
     const doc = JSON.parse(sales);
     await replacePackDraft(actor, id, JSON.stringify({ ...doc, summary: PACK_DRAFT_SUMMARY }));
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("while it has problems");
+    await replacePackDraft(actor, id, JSON.stringify({ ...doc, author: { name: PACK_DRAFT_NO_AUTHOR } }));
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow("Name the author of the Pack.");
     await replacePackDraft(actor, id, sales);
     process.env.ZIFFR_MARKETPLACE = "off";
     try {

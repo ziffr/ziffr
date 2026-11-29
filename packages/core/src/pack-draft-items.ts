@@ -9,7 +9,7 @@
 // A draft keeps no value and no person, and its creator alone reads it (pack-drafts.ts).
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { peopleFor, visibleDashboards } from "./access";
+import { visibleDashboards } from "./access";
 import { canonical } from "./api-submissions";
 import { db } from "./db";
 import { checkPack, PACK_LIMITS, type Pack } from "./pack";
@@ -23,7 +23,8 @@ import { widgetMetricIds } from "./widget-metrics";
 
 /** The one sentence a new draft starts with, which its creator replaces before publishing. */
 export const PACK_DRAFT_SUMMARY = "A Pack made with Ziffr.";
-/** The author a new draft names when the person has no display name. */
+/** The author a new draft names until its creator types one. A Pack needs one, and Ziffr never takes it from the
+ * account: a person without a name is called by their sign-in address, and the author is listed for everyone. */
 export const PACK_DRAFT_NO_AUTHOR = "Unnamed";
 /** The kinds of thing step 1 picks. */
 export const PACK_DRAFT_KINDS = ["dashboards", "decks", "workflows", "widgets", "savedWidgets", "themes", "metrics"] as const;
@@ -266,19 +267,16 @@ export const slugOf = (name: string) => {
 };
 
 /** Makes a Pack Draft of the actor's own from things of their Workspace. They give a name and no more: until they have
- * a publisher handle the id is `unpublished/<name>`, the version 1.0.0, and they are its author. */
+ * a publisher handle the id is `unpublished/<name>` and the version 1.0.0. Nothing about the person goes in: the author
+ * stays unfilled until they type one. */
 export async function createPackDraftFromWorkspace(actor: Actor, input: { name: string; pick: PackDraftPick }): Promise<PackDraftTaken> {
   assertMayHaveDrafts(actor);
   const name = typeof input?.name === "string" ? input.name.replace(/\s+/g, " ").trim() : "";
   if (!name || name.length > PACK_LIMITS.name) throw new Refused(`Give your Pack a name of at most ${PACK_LIMITS.name} characters.`);
   const pick = checkedPick(input.pick);
-  const author = (await peopleFor(actor)).find((p) => p.id === actor.personId)?.name?.trim().slice(0, PACK_LIMITS.author);
-  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: author || PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
+  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
   const t = await take(actor, head, null, new Map(), pick, new Map());
   if (!Object.keys(t.contents).length) throw nothing(t.leftOut);
-  // A person's name that a Pack may not hold (an address, markup) must not stop them: they cannot change it here.
-  const checked = checkPack(written(t.pack));
-  if (!checked.ok && checked.problems.some((p) => p.path.startsWith("author"))) t.pack.author = { name: "Unnamed" };
   const { id } = await createPackDraft(actor, written(t.pack), t.sources);
   return { id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
 }

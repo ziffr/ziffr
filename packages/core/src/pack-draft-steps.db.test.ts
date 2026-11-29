@@ -4,6 +4,7 @@
 // creator alone reaches any of it.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
+import { db } from "./db";
 import { checkPack } from "./pack";
 import { createPackDraftFromWorkspace } from "./pack-draft-items";
 import { packDraftAbout, packDraftSetUp, previewPackDraft, savePackDraftAbout, savePackDraftSetUp } from "./pack-draft-steps";
@@ -71,6 +72,24 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     expect(JSON.parse(file.document)).toMatchObject({ id: "unpublished/board-pack", version: "1.0.0", author: { name: "Northwind" }, license: "MIT", contents: { metrics: [{ comesFrom: { by: "system", system: "CRM" } }] } });
     expect(file.fileName).toBe("board-pack.pack.json");
     expect(file.document).not.toMatch(/987654|@/);
+  });
+
+  it("takes no author from the account: a person without a name has nothing of their address in the draft", async () => {
+    const w = await workspace("Nameless");
+    cleanups.push(async () => { forgetWorkspaceKey(w.id); await w.cleanup(); });
+    // An account without a name is called by the first part of its sign-in address.
+    const local = `quill.${w.id.slice(0, 8)}`;
+    const nameless = await w.person("owner", { email: `${local}@example.com` });
+    await db().from("profiles").update({ name: local }).eq("id", nameless).throwOnError();
+    const actor = w.actor(nameless);
+    const revenue = await w.metric(nameless, { name: "Revenue", aggregation: "sum" });
+    const { id } = await createPackDraftFromWorkspace(actor, { name: "Own Pack", pick: { metrics: [revenue.id] } });
+    expect((await readPackDraft(actor, id)).document).not.toMatch(/quill|@|example\.com/);
+    expect((await packDraftAbout(actor, id)).author).toBe("");
+    // The rest can be saved with the author still empty, and Publish waits for it.
+    expect(await savePackDraftAbout(actor, id, await about(actor, id, { summary: "Numbers of my own." }))).toEqual({ saved: true });
+    expect((await packDraftAbout(actor, id)).author).toBe("");
+    expect((await previewPackDraft(actor, id)).problems).toEqual([{ step: 2, message: "Name the author of the Pack." }]);
   });
 
   it("keeps what a form has no field for, and takes out what is left empty", async () => {
