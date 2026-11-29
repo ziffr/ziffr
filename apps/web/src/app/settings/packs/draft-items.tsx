@@ -16,12 +16,16 @@ export type ListedItem = { key: string; kind: string; name: string; canRetake: b
 
 const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["widgets", "Widgets"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
 
+// A widget is often called like its Metric, so words about one say what it is.
+const said = (i: ListedItem) => (i.kind === "widgets" ? `the widget ${i.name}` : i.name);
+
 /** The items of one draft, by kind. */
 export function DraftItems({ draftId, items }: { draftId: string; items: ListedItem[] }) {
   const [asked, setAsked] = useState<{ key: string; preview: PackDraftRetake } | null>(null);
   const [removing, setRemoving] = useState<{ key: string; preview: PackDraftRemoval } | null>(null);
   const [problem, setProblem] = useState<{ key: string; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const named = (key: string, name: string) => said({ ...items.find((i) => i.key === key)!, name });
   const lookRemoval = (key: string) => start(async () => {
     setProblem(null);
     try {
@@ -34,7 +38,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
     if (!removing) return;
     try {
       const done = unwrap(await removeDraftItem(draftId, removing.key, removing.preview.stamp));
-      toast.success(`${done.name} was removed from the Pack`);
+      toast.success(`${named(removing.key, done.name)} was removed from the Pack`);
       setRemoving(null);
     } catch (e) {
       setRemoving(null);
@@ -53,7 +57,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
     if (!asked) return;
     try {
       const done = unwrap(await takeItAgain(draftId, asked.key, asked.preview.stamp));
-      toast.success(`${done.name} was taken again`);
+      toast.success(`${named(asked.key, done.name)} was taken again`);
       setAsked(null);
     } catch (e) {
       setAsked(null);
@@ -70,10 +74,10 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
           <ul className="divide-y divide-border">
             {items.filter((i) => i.kind === kind).map((i) => (
               <li key={i.key} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1 text-sm">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}{i.kind === "widgets" && <span className="text-muted-foreground"> (widget)</span>}</span>
                 <span className="ml-auto flex flex-wrap justify-end gap-2">
-                  {i.canRetake && <Button variant="outline" className="h-11" disabled={pending} aria-label={`Take ${i.name} again`} onClick={() => look(i.key)}>Take it again</Button>}
-                  <Button variant="outline" className="h-11" disabled={pending} aria-label={`Remove ${i.name}`} onClick={() => lookRemoval(i.key)}>Remove</Button>
+                  {i.canRetake && <Button variant="outline" className="h-11" disabled={pending} aria-label={`Take ${said(i)} again`} onClick={() => look(i.key)}>Take it again</Button>}
+                  <Button variant="outline" className="h-11" disabled={pending} aria-label={`Remove ${said(i)}`} onClick={() => lookRemoval(i.key)}>Remove</Button>
                 </span>
                 {problem?.key === i.key && <p role="alert" className="w-full text-destructive [overflow-wrap:anywhere]">{problem.text}</p>}
               </li>
@@ -85,7 +89,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
         {p && (
           <DialogContent className="max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Take {p.name} again?</DialogTitle>
+              <DialogTitle className="[overflow-wrap:anywhere]">Take {named(asked.key, p.name)} again?</DialogTitle>
               <DialogDescription>{nothing ? "Nothing changed since it was taken." : "This item in the draft is replaced. Everything else in the Pack stays as it is."}</DialogDescription>
             </DialogHeader>
             <ul className="space-y-2 text-sm [overflow-wrap:anywhere]">
@@ -111,7 +115,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
         {removing && (
           <DialogContent className="max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="[overflow-wrap:anywhere]">Remove {removing.preview.name} from the Pack?</DialogTitle>
+              <DialogTitle className="[overflow-wrap:anywhere]">Remove {named(removing.key, removing.preview.name)} from the Pack?</DialogTitle>
               <DialogDescription>Only the draft changes. Everything in your Workspace stays.</DialogDescription>
             </DialogHeader>
             {removing.preview.alsoGoes.length > 0 && <p className="text-sm [overflow-wrap:anywhere]">Also goes, because nothing else in the Pack needs it: {removing.preview.alsoGoes.join(", ")}</p>}

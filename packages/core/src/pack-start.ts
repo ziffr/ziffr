@@ -149,7 +149,9 @@ export function startFromPack(pack: Pack): Pick<Source, "pack" | "declarations" 
   const entries = stored.catalog.map((e): DrawnEntry => ({ ...(e as unknown as DrawnEntry), pack_key: e.key, total: "total" in e ? e.total : null }));
   // A Widget Template is nothing a set-up fills or draws: it waits where a widget is added.
   const templates = stored.templates.filter((t) => t.kind !== "widget").map((t) => ({ kind: t.kind, pack_key: t.key, name: t.name, slots: t.slots, body: t.body }) as DeclaredTemplate);
-  return { pack: { id: pack.id, name: pack.name, version: pack.version }, declarations: declarationsFrom(installManifest(pack, stored), entries, templates), entries, templates };
+  const widgets = stored.templates.length - templates.length;
+  const declarations = { ...declarationsFrom(installManifest(pack, stored), entries, templates), ...(widgets ? { widgets } : {}) };
+  return { pack: { id: pack.id, name: pack.name, version: pack.version }, declarations, entries, templates };
 }
 
 function sourceOf(actor: Actor, ref: PackStartRef): Promise<Source> {

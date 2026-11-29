@@ -46,6 +46,8 @@ export type StartDeclarations = {
   dashboards?: StartDashboard[];
   decks?: StartDeck[];
   workflows?: StartWorkflow[];
+  /** How many Widget Templates setting up adds; none where the Pack is installed already. */
+  widgets?: number;
   /** The n8n templates the Pack says fill its entries. */
   feeds?: { template: string; fills: string[] }[];
 };

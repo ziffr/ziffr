@@ -21,6 +21,9 @@ type Listed = { list: string; entry: Entry };
 
 const nameOf = (e: Entry) => String(((e.metric ?? e.template ?? e.theme ?? e.design ?? e.recipe) as { name?: unknown } | undefined)?.name ?? e.key);
 
+/** An item as a refusal names it: a widget is often called like its Metric, so it is said to be one. */
+const called = ({ list, entry }: Listed) => `${list === "widgets" ? "the widget " : ""}“${nameOf(entry)}”`;
+
 /** What one entry names of the same Pack, each as “list/key”. */
 function needs({ list, entry }: Listed): string[] {
   if (list === "metrics") {
@@ -57,7 +60,7 @@ async function removed(actor: Actor, draftId: string, key: string) {
   if (!target) throw new Refused("It is not in the Pack any more. Load the page again.");
   const [id, item] = target;
   const name = nameOf(item.entry);
-  const users = [...all].filter(([other, x]) => other !== id && needs(x).includes(id)).map(([, x]) => `“${nameOf(x.entry)}”`);
+  const users = [...all].filter(([other, x]) => other !== id && needs(x).includes(id)).map(([, x]) => called(x));
   if (users.length) throw new Refused(`“${name}” cannot be removed, so nothing was changed: ${users.slice(0, 5).join(", ")}${users.length > 5 ? " and more" : ""} ${users.length === 1 ? "uses" : "use"} it. Remove ${users.length === 1 ? "that" : "those"} first.`);
   // Only a Metric or a View Design comes along, so only they go along; a Theme is picked, and stays.
   const along = [...reached([id], all)].filter((x) => x !== id && (x.startsWith("metrics/") || x.startsWith("views/")));

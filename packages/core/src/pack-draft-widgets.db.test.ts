@@ -89,7 +89,7 @@ describe("a Pack with one widget", () => {
 
     const template = await saveTemplate(s.actor, { widgetId: s.widgetOf(s.revenue.id), name: "Money", description: "How much came in.", labels: [], choices: {} });
     const added = await addToPackDraft(s.actor, made.id, { savedWidgets: [template] });
-    expect(added.added).toEqual(["Money"]);
+    expect(added.added).toEqual(["Money (widget)"]);
     const { draft, pack } = await packOf(s.actor, made.id);
     expect(pack.format).toBe("ziffr.pack/4");
     expect(pack.contents.widgets[0].template.description).toBe("How much came in.");

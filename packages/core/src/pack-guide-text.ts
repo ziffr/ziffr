@@ -105,7 +105,7 @@ export function guideToText(guide: PackGuide): PackGuideText {
 }
 
 /** The kinds of things a Pack holds, with the heading each gets in the list of contents. */
-const KINDS = [["metrics", "metric", "Metrics"], ["dashboards", "template", "Dashboards"], ["decks", "template", "Decks"], ["workflows", "template", "Workflows"], ["views", "design", "View Designs"], ["themes", "theme", "Themes"]] as const;
+const KINDS = [["metrics", "metric", "Metrics"], ["dashboards", "template", "Dashboards"], ["decks", "template", "Decks"], ["workflows", "template", "Workflows"], ["widgets", "template", "Widgets"], ["views", "design", "View Designs"], ["themes", "theme", "Themes"]] as const;
 
 /** The most entries one list of the contents has, as the format allows, and the most bytes of names the whole list is
  * given, which leaves the person room to write within a guide's size. */
