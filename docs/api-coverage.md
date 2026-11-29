@@ -83,6 +83,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
 - `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
+- `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
+- `widgetAsTemplate` (templates.ts): a widget read as a Widget Template for a Pack Draft, in memory (spec 0073); no Access Key reaches a draft
 - `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft
 - `addToPackDraft` (pack-draft-items.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `packDraftItems` (pack-draft-items.ts): what is in a Pack Draft is shown to its creator in person (spec 0073), never to an Access Key

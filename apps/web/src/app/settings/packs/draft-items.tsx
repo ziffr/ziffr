@@ -13,7 +13,7 @@ import type { PackDraftRetake } from "@ziffr/core/pack-draft-items";
 /** An item as the page lists it. */
 export type ListedItem = { key: string; kind: string; name: string; canRetake: boolean };
 
-const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
+const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["widgets", "Widgets"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
 
 /** The items of one draft, by kind. */
 export function DraftItems({ draftId, items }: { draftId: string; items: ListedItem[] }) {
