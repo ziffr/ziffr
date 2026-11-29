@@ -57,10 +57,10 @@ export const SEALED_COLUMNS = {
   // pack-setup-record.ts into its row.
   pack_setup_lines: ["name"],
   value_notes: ["words"],
-  // A Pack Draft's document as exact text (spec 0073): it copies Metrics' names and descriptions; and the Pack's name,
-  // kept beside it for the list. Written by pack-drafts.ts with its id (a uuid) made first; the re-encryption job
-  // writes both through seal_pack_draft.
-  pack_drafts: ["document", "name"],
+  // A Pack Draft's document as exact text (spec 0073): it copies Metrics' names and descriptions; the Pack's name,
+  // kept beside it for the list; and the address of the file on GitHub it was imported from. Written by pack-drafts.ts
+  // with its id (a uuid) made first; the re-encryption job writes all three through seal_pack_draft.
+  pack_drafts: ["document", "name", "github_address"],
 } as const;
 
 /** Columns sealed together with a blind index, beside the table above on purpose: the re-encryption job seals every

@@ -62,7 +62,7 @@ describe("a creator's own Pack Draft", () => {
     const w = await ws();
     const me = w.actor(await w.person(role), role);
     const { id } = await createPackDraft(me, PACK);
-    expect(await listPackDrafts(me)).toEqual([{ id, name: NAME, version: VERSION, updatedAt: expect.any(String) }]);
+    expect(await listPackDrafts(me)).toEqual([{ id, name: NAME, version: VERSION, fromGithub: false, updatedAt: expect.any(String) }]);
     expect((await readPackDraft(me, id)).document).toBe(PACK);
     expect((await readPackDraft(me, id)).takenFrom).toEqual({});
     const next = named("Büro Süd");
@@ -81,9 +81,9 @@ describe("a creator's own Pack Draft", () => {
     const { id } = await createPackDraft(me, PACK);
     let listed: unknown;
     const requests = await asked(async () => { listed = await listPackDrafts(me); });
-    expect(listed).toEqual([{ id, name: NAME, version: VERSION, updatedAt: expect.any(String) }]);
+    expect(listed).toEqual([{ id, name: NAME, version: VERSION, fromGithub: false, updatedAt: expect.any(String) }]);
     const reads = requests.filter((r) => r.url.pathname.endsWith("/pack_drafts"));
-    expect(reads.map((r) => r.url.searchParams.get("select")?.replace(/ /g, ""))).toEqual(["id,name,version,updated_at"]);
+    expect(reads.map((r) => r.url.searchParams.get("select")?.replace(/ /g, ""))).toEqual(["id,name,version,github_address,updated_at"]);
   });
 
   it("is stored sealed with the Workspace Key", async () => {
@@ -131,13 +131,13 @@ describe("a creator's own Pack Draft", () => {
     // Twelve rows in fives: at least three reads, none for more.
     expect(batches.length).toBeGreaterThanOrEqual(3);
     expect([...new Set(batches.map((b) => b.p_limit))]).toEqual([5]);
-    // The check that every sealed value opens reads as few: at least three pages for each of the two columns.
+    // The check that every sealed value opens reads as few: at least three pages for each of the two columns that hold something.
     const checks = requests.filter((r) => r.url.pathname.endsWith("/pack_drafts") && r.url.searchParams.has("limit"));
     expect(checks.length).toBeGreaterThanOrEqual(6);
     expect([...new Set(checks.map((r) => r.url.searchParams.get("limit")))]).toEqual(["5"]);
     for (const row of await rows(w.id)) expect([isSealed(row.document as string), isSealed(row.name as string)]).toEqual([true, true]);
     const { data: progress } = await db().from("workspace_seal_progress").select("column_name, unopenable, done_at").eq("workspace_id", w.id).eq("table_name", "pack_drafts").order("column_name").throwOnError();
-    expect(progress!.map((p) => [p.column_name, p.unopenable, p.done_at !== null])).toEqual([["document", 0, true], ["name", 0, true]]);
+    expect(progress!.map((p) => [p.column_name, p.unopenable, p.done_at !== null])).toEqual([["document", 0, true], ["github_address", 0, true], ["name", 0, true]]);
   });
 });
 

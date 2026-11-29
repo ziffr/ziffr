@@ -550,7 +550,7 @@ The optional part of a Pack's manifest that says whom the Pack is for: industrie
 _Avoid_: Target group, persona, category
 
 **Pack Draft**:
-A Pack a person is making, kept in the Workspace until and after it is published: the Pack's file as it stands. It is that person's own: nobody else reads or changes it, an Owner included. Owners, Admins and Members may have drafts, Guests none, and no Access Key reaches one; each is at most 1 MiB, and a person has at most 20. It holds no value and no person, is deleted with its creator's account, with the Workspace and when its creator's membership of the Workspace ends (a change to Guest keeps it, hidden until they may have drafts again), is left out of a Workspace Export, and the demo keeps none. Listed under **My Packs** on the Packs page.
+A Pack a person is making, kept in the Workspace until and after it is published: the Pack's file as it stands. It is that person's own: nobody else reads or changes it, an Owner included. Owners, Admins and Members may have drafts, Guests none, and no Access Key reaches one; each is at most 1 MiB, and a person has at most 20. It holds no value and no person, is deleted with its creator's account, with the Workspace and when its creator's membership of the Workspace ends (a change to Guest keeps it, hidden until they may have drafts again), is left out of a Workspace Export, and the demo keeps none. Listed under **My Packs** on the Packs page. A draft imported from a public file on GitHub keeps that file's address, and **Check GitHub for changes** reads it again only when its creator asks.
 _Avoid_: Project, template pack, package
 
 **Position**:
