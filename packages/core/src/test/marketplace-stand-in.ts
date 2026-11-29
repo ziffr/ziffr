@@ -1,10 +1,13 @@
-// A stand-in for a Marketplace's side of publishing, for tests (spec 0073, GLOSSARY: Marketplace, Hand-over, Status
-// Key): it takes a Hand-over, gives the window's message and answers the status question, as the contract says
+// A stand-in for a Marketplace, for tests (specs 0072 and 0073, GLOSSARY: Marketplace, Hand-over, Status Key, Pack
+// Tag, Featured Pack). It serves the search and the update check from the Packs a test publishes to it, each in the
+// newest version the asker can read. Of publishing it takes a Hand-over, gives the window's message and answers the status question, as the contract says
 // (docs/reference/marketplace.md). Only a browser with the cookie of a Hand-over's answer continues it. It keeps
 // everything in memory, knows one publisher and asks for no code: a test confirms and moves a Hand-over itself. It says nothing about how a real service works.
 import { checkPack } from "@ziffr/pack";
-import { checkMarketplaceAnswer, packSha256, STATUS_PATH, statusFindings, type HandOverStatus } from "@ziffr/pack/marketplace";
+import { checkMarketplaceAnswer, MARKETPLACE_CONTRACT, MARKETPLACE_FILTERS, packSha256, STATUS_PATH, statusFindings, UNSTATED_ZIFFR, type HandOverStatus, type MarketplaceListing, type MarketplaceSearch } from "@ziffr/pack/marketplace";
+import { packTagKey } from "@ziffr/pack/pack-tag";
 import { HAND_OVER_LIMITS, newToken, packNaming, packWithHandle, readHandOver, statusKeyMessage, UNCHOSEN_HANDLE } from "@ziffr/pack/marketplace-publish";
+import { versionBelow } from "../pack";
 
 /** A state a test moves a confirmed Hand-over to, with what the state says. */
 export type StandInMove =
@@ -15,11 +18,84 @@ export type StandInMove =
 
 type Kept = { file: string; origin: string; data: string; cookie: string; move: StandInMove | null; at: number };
 
+/** What the Marketplace says of a published version beyond what its file says. */
+export type StandInListed = Pick<MarketplaceListing, "firstSteps" | "topics" | "newCreator">;
+
+type Published = { listing: MarketplaceListing; minimum: string; order: number; withdrawn: boolean };
+
+// The Packs of one search, filtered and ordered as the contract says, before the list is cut. A Pack naming nothing for
+// a chosen filter stays, after those that name it, those naming more of the chosen filters first.
+function found(all: MarketplaceListing[], search: MarketplaceSearch): MarketplaceListing[] {
+  const words = (search.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const chosen = Object.entries(MARKETPLACE_FILTERS).flatMap(([name, part]) => {
+    const value = search[name as keyof typeof MARKETPLACE_FILTERS];
+    return value ? [{ part, value }] : [];
+  });
+  return all
+    .filter((l) => {
+      const text = [l.name, l.summary, l.author, ...(l.tags ?? [])].join("\n").toLowerCase();
+      return words.every((w) => text.includes(w))
+        && (!search.tag || (l.tags ?? []).some((t) => packTagKey(t) === packTagKey(search.tag!)))
+        && (!search.firstSteps || l.firstSteps === true);
+    })
+    .flatMap((l) => {
+      let named = 0;
+      for (const { part, value } of chosen) {
+        const values: string[] | undefined = l.audience?.[part];
+        if (!values?.length) continue;
+        if (!values.includes(value)) return [];
+        named++;
+      }
+      return [{ l, named }];
+    })
+    // A stable sort: within one place the newest stay first.
+    .sort((a, b) => Number(a.named < chosen.length) - Number(b.named < chosen.length) || b.named - a.named)
+    .map((x) => x.l);
+}
+
 /** A stand-in Marketplace for one publisher with this handle; `now` is the clock, in milliseconds. */
 export function marketplaceStandIn({ handle = "someone", now = Date.now }: { handle?: string; now?: () => number } = {}) {
   const kept = new Map<string, Kept>();
   /** The Status Key of each Hand-over, under the address its window's later steps name it by. */
   const pages = new Map<string, string>();
+  /** The published versions of each Pack, and the Featured Packs. */
+  const packs = new Map<string, Published[]>();
+  const featured = new Map<string, { rank: number; line: string }>();
+  let published = 0;
+  // Each Pack in the newest version an asker of this Ziffr version can read, the newest first.
+  function readable(ziffr: string): MarketplaceListing[] {
+    return [...packs.values()]
+      .flatMap((versions) => {
+        const newest = versions.findLast((v) => !v.withdrawn && !versionBelow(ziffr, v.minimum));
+        return newest ? [newest] : [];
+      })
+      .sort((a, b) => b.order - a.order)
+      .map(({ listing }) => (featured.has(listing.id) ? { ...listing, featured: featured.get(listing.id)! } : listing));
+  }
+  function search(query: URLSearchParams): { status: number; body: string } {
+    const asked: Record<string, string> = Object.fromEntries(query);
+    const read = checkMarketplaceAnswer<MarketplaceSearch>("searchRequest", JSON.stringify(asked));
+    if (!read.ok || Object.keys(asked).length !== [...query].length) return { status: 400, body: "" };
+    const all = found(readable(read.value.ziffr ?? UNSTATED_ZIFFR), read.value);
+    let listed = all.slice(0, MARKETPLACE_CONTRACT.results);
+    // The list without a search holds every Featured Pack, also one older than the newest that fit.
+    if (!Object.entries(read.value).some(([name, value]) => name !== "ziffr" && value)) {
+      const older = all.slice(MARKETPLACE_CONTRACT.results).filter((l) => l.featured);
+      if (older.length) {
+        const others = listed.filter((l) => !l.featured);
+        const dropped = new Set(others.slice(others.length - older.length));
+        listed = [...listed.filter((l) => !dropped.has(l)), ...older];
+      }
+    }
+    return { status: 200, body: JSON.stringify({ packs: listed }) };
+  }
+  function updates(body: string): { status: number; body: string } {
+    const read = checkMarketplaceAnswer<{ ziffr: string; installed: { id: string; version: string }[] }>("updatesRequest", body);
+    if (!read.ok) return { status: 400, body: "" };
+    const now = new Map(readable(read.value.ziffr).map((l) => [l.id, l.version]));
+    const newer = read.value.installed.flatMap(({ id, version }) => (now.has(id) && versionBelow(version, now.get(id)!) ? [{ id, version: now.get(id)! }] : []));
+    return { status: 200, body: JSON.stringify({ updates: newer }) };
+  }
   const known = (statusKey: string) => {
     const one = kept.get(statusKey);
     if (!one) throw new Error("The stand-in knows no such Hand-over.");
@@ -40,6 +116,25 @@ export function marketplaceStandIn({ handle = "someone", now = Date.now }: { han
     return { ...(move as Exclude<StandInMove, { state: "expired" }>), ...about };
   }
   return {
+    /** Puts a version into the list, as if signed and released; later calls are later versions. */
+    publish(file: string, said: StandInListed = {}): void {
+      const checked = checkPack(file);
+      if (!checked.ok) throw new Error(`${checked.problems[0].path}: ${checked.problems[0].message}`);
+      const { id, name, summary, author, license, version, audience, tags, ziffr } = checked.pack;
+      const listing: MarketplaceListing = { id, name, summary, author: author.name, license, version, ...(audience ? { audience } : {}), ...(tags ? { tags } : {}), ...said };
+      packs.set(id, [...(packs.get(id) ?? []), { listing, minimum: ziffr?.replace(/^>=/, "") ?? "0", order: ++published, withdrawn: false }]);
+    },
+    /** The moderator features a Pack at this rank, in the place of whichever had it. */
+    feature(id: string, rank: number, line: string): void {
+      if (!packs.get(id)?.some((v) => !v.withdrawn)) throw new Error("Only a published Pack can be featured.");
+      for (const [other, place] of featured) if (place.rank === rank) featured.delete(other);
+      featured.set(id, { rank, line });
+    },
+    /** Withdraws one version, or every version; a Pack with none left is no longer featured. */
+    withdraw(id: string, version?: string): void {
+      for (const v of packs.get(id) ?? []) if (!version || v.listing.version === version) v.withdrawn = true;
+      if (!packs.get(id)?.some((v) => !v.withdrawn)) featured.delete(id);
+    },
     /** `POST publish`: the form's body and its `Origin` header. A sound Pack gives the message the window sends, the
      * only origin it goes to, the address of the window's later steps and the `Set-Cookie` header of the answer;
      * anything else gives what the window shows, and no Status Key. */
@@ -85,8 +180,11 @@ export function marketplaceStandIn({ handle = "someone", now = Date.now }: { han
       if (!one.move && to.state !== "expired") throw new Error("Nothing moves before the person confirmed.");
       one.move = to;
     },
-    /** `POST v1/publish/status`: 400 for a request outside the contract, 404 for a key it does not know. */
-    answer(path: string, body: string): { status: number; body: string } {
+    /** `GET v1/packs?…`, `POST v1/updates` and `POST v1/publish/status`: 400 for a request outside the contract, 404
+     * for another path or a Status Key it does not know. */
+    answer(path: string, body = ""): { status: number; body: string } {
+      if (path === "v1/packs" || path.startsWith("v1/packs?")) return search(new URLSearchParams(path.slice("v1/packs".length)));
+      if (path === "v1/updates") return updates(body);
       if (path !== STATUS_PATH) return { status: 404, body: "" };
       const asked = checkMarketplaceAnswer<{ statusKey: string }>("statusRequest", body);
       if (!asked.ok) return { status: 400, body: "" };

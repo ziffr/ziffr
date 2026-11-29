@@ -16,6 +16,7 @@ import type { PackDraftAbout, PackDraftFieldProblem } from "@ziffr/core/pack-dra
 import { GuideFields, type GuideState } from "./describe";
 import { PackNumberFields, type NumberState } from "./describe-numbers";
 import { PackLogoField, type LogoChoice } from "./logo-field";
+import { PackTagsField } from "./tags-field";
 import { stepPath } from "./draft-steps";
 
 const LICENSES = [
@@ -27,7 +28,7 @@ const LICENSES = [
 export function DraftAbout({ about }: { about: PackDraftAbout }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [words, setWords] = useState({ name: about.name, summary: about.summary, author: about.author, license: about.license });
+  const [words, setWords] = useState({ name: about.name, summary: about.summary, author: about.author, license: about.license, tags: about.tags });
   const [logo, setLogo] = useState<LogoChoice>(about.logo ? { keep: true } : { none: true });
   const [numbers, setNumbers] = useState<NumberState>({ numbers: about.numbers, comesFrom: about.comesFrom, numberProblems: [] });
   const [guide, setGuide] = useState<GuideState>({ text: about.guide ?? { eachPart: about.contents }, include: about.guide !== null, problems: [], offers: about.installed });
@@ -74,6 +75,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
     <form ref={form} noValidate className="phone-fields max-w-2xl space-y-5 text-sm [overflow-wrap:anywhere]" onSubmit={(e) => { e.preventDefault(); save(stepPath(about.id, 3)); }}>
       {field("name", "Name")}
       {field("summary", "One sentence: what is it for?")}
+      <PackTagsField value={words.tags} onChange={(tags) => { setWords({ ...words, tags }); setProblems(problems.filter((p) => p.field !== "tags")); }} problem={problemsOf("tags").map((p) => p.message)} />
       {field("author", "Author, as everyone sees it", "This travels with the Pack. It starts as your name; change it if the Pack comes from a team or a company.")}
       <PackLogoField themes={about.themes} value={logo} onChange={(next) => { setLogo(next); setProblems(problems.filter((p) => p.field !== "logo")); }} author={words.author} kept={about.logo} problem={problemsOf("logo").map((p) => p.message).join(" ") || undefined} />
       <PackNumberFields state={numbers} setState={setNumbers} />

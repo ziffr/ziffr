@@ -1,6 +1,6 @@
 // Publishing from end to end against the stand-in (spec 0073): what a page and a server send, and what comes back, pass
 // the checks both sides share.
-import { checkHandOverStatus, checkMarketplaceAnswer, STATUS_PATH, type HandOverStatus } from "@ziffr/pack/marketplace";
+import { checkHandOverStatus, checkMarketplaceAnswer, marketplaceSearchPath, STATUS_PATH, type HandOverStatus, type MarketplaceListing, type MarketplaceSearch } from "@ziffr/pack/marketplace";
 import { HAND_OVER_LIMITS, handOverFields, newToken, readStatusKeyMessage } from "@ziffr/pack/marketplace-publish";
 import { marketplaceStandIn, type StandInMove } from "./test/marketplace-stand-in";
 
@@ -140,5 +140,71 @@ describe("publishing against the stand-in Marketplace", () => {
     expect(marketplace.answer(STATUS_PATH, JSON.stringify({ statusKey: newToken() })).status).toBe(404);
     expect(marketplace.answer(STATUS_PATH, JSON.stringify({ statusKey: newToken(), workspace: "Acme" })).status).toBe(400);
     expect(marketplace.answer("v1/publish", "{}").status).toBe(404);
+  });
+});
+
+describe("the stand-in's list (spec 0072)", () => {
+  const stocked = () => {
+    const marketplace = marketplaceStandIn();
+    const add = (id: string, change: Record<string, unknown> = {}, said = {}) => marketplace.publish(file(id, change), said);
+    return { marketplace, add };
+  };
+  const list = (marketplace: ReturnType<typeof marketplaceStandIn>, search: MarketplaceSearch = {}) => {
+    const answer = marketplace.answer(marketplaceSearchPath(search));
+    expect(answer.status).toBe(200);
+    const read = checkMarketplaceAnswer<{ packs: MarketplaceListing[] }>("packs", answer.body);
+    expect(read.ok ? [] : read.problems).toEqual([]);
+    return read.ok ? read.value.packs : [];
+  };
+  const ids = (listed: MarketplaceListing[]) => listed.map((l) => l.id);
+  const tagged = { tags: ["Retail"], ziffr: ">=0.22" };
+
+  it("names each Pack in the newest version the asker can read", () => {
+    const { marketplace, add } = stocked();
+    add("a/shop");
+    add("a/shop", { version: "1.1.0", ...tagged });
+    add("a/new", tagged);
+    expect(list(marketplace, { ziffr: "0.22.0" }).map((l) => [l.id, l.version, l.tags])).toEqual([["a/new", "1.0.0", ["Retail"]], ["a/shop", "1.1.0", ["Retail"]]]);
+    // A request that states no Ziffr is from before Pack Tags.
+    expect(list(marketplace).map((l) => [l.id, l.version, l.tags])).toEqual([["a/shop", "1.0.0", undefined]]);
+    const updates = (ziffr: string) => JSON.parse(marketplace.answer("v1/updates", JSON.stringify({ ziffr, installed: [{ id: "a/shop", version: "1.0.0" }] })).body).updates;
+    expect(updates("0.22.0")).toEqual([{ id: "a/shop", version: "1.1.0" }]);
+    expect(updates("0.21.0")).toEqual([]);
+    marketplace.withdraw("a/shop", "1.1.0");
+    expect(list(marketplace, { ziffr: "0.22.0" }).map((l) => l.version)).toEqual(["1.0.0", "1.0.0"]);
+  });
+
+  it("leaves out Packs that name other values, and lists those naming nothing after the others", () => {
+    const { marketplace, add } = stocked();
+    const forWhom = (audience: object) => ({ audience, ziffr: ">=0.22" });
+    add("a/both", forWhom({ industries: ["saas"], functions: ["sales"] }));
+    add("a/none");
+    add("a/one", forWhom({ functions: ["sales"] }));
+    add("a/other", forWhom({ industries: ["saas"], functions: ["finance"] }));
+    expect(ids(list(marketplace, { ziffr: "0.22.0", industry: "saas", function: "sales" }))).toEqual(["a/both", "a/one", "a/none"]);
+  });
+
+  it("matches words and one Pack Tag, and answers only First Steps' sets when asked", () => {
+    const { marketplace, add } = stocked();
+    add("a/tagged", tagged, { firstSteps: true, topics: ["money"] });
+    add("a/plain", { summary: "Retail numbers." });
+    const asks = { ziffr: "0.22.0" };
+    expect(ids(list(marketplace, { ...asks, q: "retail" }))).toEqual(["a/plain", "a/tagged"]);
+    expect(ids(list(marketplace, { ...asks, tag: "retail" }))).toEqual(["a/tagged"]);
+    expect(list(marketplace, { ...asks, firstSteps: true })).toMatchObject([{ id: "a/tagged", firstSteps: true, topics: ["money"] }]);
+    expect(marketplace.answer("v1/packs?workspace=Acme").status).toBe(400);
+    expect(marketplace.answer("v1/packs?tag=aa&tag=bb").status).toBe(400);
+  });
+
+  it("holds every Featured Pack in the list without a search, and never a withdrawn one", () => {
+    const { marketplace, add } = stocked();
+    for (let i = 0; i < 52; i++) add(`a/p${i}`);
+    marketplace.feature("a/p0", 1, "A good start.");
+    const listed = list(marketplace);
+    expect(listed).toHaveLength(50);
+    expect(listed.at(-1)).toMatchObject({ id: "a/p0", featured: { rank: 1, line: "A good start." } });
+    expect(ids(list(marketplace, { q: "shop" }))).not.toContain("a/p0");
+    marketplace.withdraw("a/p0");
+    expect(list(marketplace).filter((l) => l.featured)).toEqual([]);
   });
 });

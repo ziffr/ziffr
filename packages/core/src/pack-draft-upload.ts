@@ -49,7 +49,7 @@ const BESIDE: Record<string, string> = {
 /** What a Pack says of itself, outside its items, Positions and Repeats. */
 const ABOUT: Record<string, string> = {
   format: "File format", name: "Name", version: "Version", summary: "Summary", author: "Author", license: "License",
-  ziffr: "Ziffr version it needs", audience: "Audience", logo: "Logo", listing: "Listing", feeds: "Feeds",
+  ziffr: "Ziffr version it needs", audience: "Audience", tags: "Tags", logo: "Logo", listing: "Listing", feeds: "Feeds",
   basedOn: "Based on", guide: "Guide", setUp: "Set-up questions",
 };
 

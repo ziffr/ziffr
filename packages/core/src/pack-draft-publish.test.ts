@@ -2,7 +2,9 @@
 // the lowest format and the Ziffr it needs.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { checkPack } from "./pack";
+import { holdToContent } from "./pack-export";
 import type { Doc } from "./pack-draft-items";
 import { nextPackVersion, preparedPackFile } from "./pack-draft-publish";
 import { repoFile } from "./test/repo-file";
@@ -17,6 +19,20 @@ describe("the next version", () => {
   it("raises the patch number otherwise", () => expect(nextPackVersion(published, ["positions:boss", "metrics:a"])).toBe("2.3.5"));
 });
 
+describe("what a Pack's content asks of its file", () => {
+  const pack = (change: object) => ({ format: "ziffr.pack/1", ziffr: ">=0.11", contents: {}, ...change });
+  it.each([
+    ["nothing new", {}, "ziffr.pack/1", ">=0.11"],
+    ["Pack Tags raise the Ziffr and keep the format", { tags: ["Sales"] }, "ziffr.pack/1", ">=0.22"],
+    ["a later minimum stays", { tags: ["Sales"], ziffr: ">=1.0" }, "ziffr.pack/1", ">=1.0"],
+    ["a widget and Pack Tags", { tags: ["Sales"], contents: { widgets: [{}] } }, "ziffr.pack/4", ">=0.22"],
+  ])("%s", (_name, change, format, ziffr) => {
+    const held = pack(change);
+    holdToContent(held);
+    expect(held).toMatchObject({ format, ziffr });
+  });
+});
+
 describe("the prepared file", () => {
   it("is under no handle at 1.0.0 before the first publish, and passes the checks", () => {
     const prepared = preparedPackFile({ ...doc("finance"), id: "someone/else", version: "9.9.9" });
@@ -29,5 +45,10 @@ describe("the prepared file", () => {
     const metrics = doc("finance").contents.metrics!.slice(0, 1).map((m) => ({ key: m.key, metric: (m as unknown as { metric: unknown }).metric }));
     const { file } = preparedPackFile({ ...bare, contents: { metrics } } as unknown as Doc);
     expect(JSON.parse(file)).toMatchObject({ format: "ziffr.pack/1", ziffr: ">=0.12" });
+  });
+  it("asks for the first Ziffr that reads Pack Tags when it has some", () => {
+    const { file } = preparedPackFile({ ...doc("finance"), ziffr: ">=0.12", tags: ["Finance"] });
+    expect(JSON.parse(file)).toMatchObject({ tags: ["Finance"], ziffr: `>=${TAGS_SINCE}` });
+    expect(checkPack(file).ok).toBe(true);
   });
 });
