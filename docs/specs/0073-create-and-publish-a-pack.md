@@ -116,6 +116,8 @@ A hacked Marketplace server then cannot publish as Ziffr on its own. The release
 - An uploaded file is untrusted: size first, then the checks, on the server; shown as plain text.
 - The hand-over is untrusted and needs no account: size and rate limits, expiry, and publishing only by a confirmed step on the Marketplace's own page. A page that hands over someone else's file still needs the person to read the contents and enter a code.
 - Drafts are deleted with their owner's account and Workspace, are left out of a Workspace Export, and are classified for the demo, which publishes nothing.
+- A person's drafts are deleted when their membership of that Workspace ends, by the database, as their Personal Webhooks are. A new invitation brings none back.
+- A change to Guest keeps the drafts and hides them. They show again when the person is a Member, Admin or Owner again. They count towards the 20 all along.
 - Creating a hand-over is recorded in the Audit log.
 - A security review covers upload, the import from GitHub, drafts, the hand-over, 2FA and recovery, and the release workflow.
 

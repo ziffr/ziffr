@@ -284,7 +284,7 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 **Uninstall…** first lists what goes and what stays. It removes every item nobody changed and nothing uses. It keeps, no longer marked as from the Pack, every item you changed and every Theme a dashboard, a deck or the Workspace's default uses. Metrics made from its catalog entries, and everything else made from the Pack, stay as they are. When a kept Theme still shows the Pack's logo, the window says so and offers **Also remove the author's logo from this Theme**, ticked by default: the Pack that brought the logo is gone. A logo you chose yourself always stays. The Audit log records it, with how many Themes lost the logo.
 ## My Packs
 
-**My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and **Draft**. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace.
+**My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and **Draft**. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
 ## Export as Pack
 

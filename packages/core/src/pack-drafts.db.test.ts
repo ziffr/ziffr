@@ -1,12 +1,15 @@
 // Pack Drafts in the core against the real database (spec 0073, ticket 1; GLOSSARY: Pack Draft): a draft is its creator's
 // alone (not an Owner's, a Guest's, another Workspace's or an Access Key's), the demo keeps none, the limits hold (also
-// under parallel requests), the document comes back exactly, is sealed, and goes with the person and the Workspace.
+// under parallel requests), the document comes back exactly, is sealed with the Pack's name and sealed a few rows at a
+// time, the list reads no document, and a draft goes with the creator's membership, their person and the Workspace.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Actor, Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { DemoReadOnly } from "./demo";
+import { removeMember } from "./handover";
+import { setRole } from "./invitations";
 import { createPackDraft, deletePackDraft, listPackDrafts, PACK_DRAFT_LIMITS, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
@@ -28,6 +31,7 @@ beforeEach(() => {
   process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 73).toString("base64");
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const c of cleanups.splice(0)) await c().catch(() => {});
   if (savedKey === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = savedKey;
   if (savedSwitch === undefined) delete process.env.ZIFFR_PACK_DRAFTS; else process.env.ZIFFR_PACK_DRAFTS = savedSwitch;
@@ -38,7 +42,15 @@ async function ws() {
   cleanups.push(async () => { forgetWorkspaceKey(w.id); await w.cleanup(); });
   return w;
 }
-const rows = async (workspaceId: string) => (await db().from("pack_drafts").select("id, person_id, document, updated_at").eq("workspace_id", workspaceId).order("id").throwOnError()).data!;
+const rows = async (workspaceId: string) => (await db().from("pack_drafts").select("id, person_id, document, name, version, updated_at").eq("workspace_id", workspaceId).order("id").throwOnError()).data!;
+/** What the database is asked while `work` runs: each request's address and body. */
+async function asked(work: () => Promise<unknown>) {
+  const spy = vi.spyOn(globalThis, "fetch");
+  await work();
+  const requests = spy.mock.calls.map(([input, init]) => ({ url: new URL(String(input)), body: typeof init?.body === "string" ? init.body : "" }));
+  spy.mockRestore();
+  return requests;
+}
 /** Every operation on one draft, as one actor. */
 const everything = (actor: Actor, id: string) => [
   () => listPackDrafts(actor), () => readPackDraft(actor, id), () => createPackDraft(actor, PACK),
@@ -63,12 +75,26 @@ describe("a creator's own Pack Draft", () => {
     await expect(deletePackDraft(me, id)).rejects.toThrow(Forbidden);
   });
 
+  it("is listed from its name and version, without its document being read", async () => {
+    const w = await ws();
+    const me = w.actor(await w.person("member"), "member");
+    const { id } = await createPackDraft(me, PACK);
+    let listed: unknown;
+    const requests = await asked(async () => { listed = await listPackDrafts(me); });
+    expect(listed).toEqual([{ id, name: NAME, version: VERSION, updatedAt: expect.any(String) }]);
+    const reads = requests.filter((r) => r.url.pathname.endsWith("/pack_drafts"));
+    expect(reads.map((r) => r.url.searchParams.get("select")?.replace(/ /g, ""))).toEqual(["id,name,version,updated_at"]);
+  });
+
   it("is stored sealed with the Workspace Key", async () => {
     const w = await ws();
     await createPackDraft(w.actor(await w.person("member"), "member"), named("Marker words"));
     const [row] = await rows(w.id);
     expect(isSealed(row.document as string)).toBe(true);
     expect(row.document).not.toContain("Marker");
+    expect(isSealed(row.name as string)).toBe(true);
+    expect(row.name).not.toContain("Marker");
+    expect(row.version).toBe(VERSION);
   });
 
   it("written in clear before the Installation had a key is sealed by the job, however long, and reads the same", async () => {
@@ -78,13 +104,40 @@ describe("a creator's own Pack Draft", () => {
     delete process.env.ZIFFR_SECRETS_KEY;
     const long = padded(PACK_DRAFT_LIMITS.bytes);
     const { id } = await createPackDraft(me, long);
-    expect((await rows(w.id))[0].document).toBe(long);
+    expect((await rows(w.id))[0]).toMatchObject({ document: long, name: NAME });
     process.env.ZIFFR_SECRETS_KEY = key;
     forgetWorkspaceKey(w.id);
     const run = await reencryptionJob({ only: [w.id] });
     expect(run.errors).toBe(0);
-    expect(isSealed((await rows(w.id))[0].document as string)).toBe(true);
+    const [row] = await rows(w.id);
+    expect(isSealed(row.document as string)).toBe(true);
+    expect(isSealed(row.name as string)).toBe(true);
     expect((await readPackDraft(me, id)).document).toBe(long);
+    expect((await listPackDrafts(me))[0].name).toBe(NAME);
+  });
+
+  it("is sealed and checked off by the job a few rows at a time", async () => {
+    const w = await ws();
+    const me = w.actor(await w.person("member"), "member");
+    const key = process.env.ZIFFR_SECRETS_KEY;
+    delete process.env.ZIFFR_SECRETS_KEY;
+    for (let i = 0; i < 12; i++) await createPackDraft(me, PACK);
+    process.env.ZIFFR_SECRETS_KEY = key;
+    forgetWorkspaceKey(w.id);
+    let errors = -1;
+    const requests = await asked(async () => { errors = (await reencryptionJob({ only: [w.id] })).errors; });
+    expect(errors).toBe(0);
+    const batches = requests.filter((r) => r.url.pathname.endsWith("/rpc/seal_candidates")).map((r) => JSON.parse(r.body) as { p_table: string; p_limit: number }).filter((b) => b.p_table === "pack_drafts");
+    // Twelve rows in fives: at least three reads, none for more.
+    expect(batches.length).toBeGreaterThanOrEqual(3);
+    expect([...new Set(batches.map((b) => b.p_limit))]).toEqual([5]);
+    // The check that every sealed value opens reads as few: at least three pages for each of the two columns.
+    const checks = requests.filter((r) => r.url.pathname.endsWith("/pack_drafts") && r.url.searchParams.has("limit"));
+    expect(checks.length).toBeGreaterThanOrEqual(6);
+    expect([...new Set(checks.map((r) => r.url.searchParams.get("limit")))]).toEqual(["5"]);
+    for (const row of await rows(w.id)) expect([isSealed(row.document as string), isSealed(row.name as string)]).toEqual([true, true]);
+    const { data: progress } = await db().from("workspace_seal_progress").select("column_name, unopenable, done_at").eq("workspace_id", w.id).eq("table_name", "pack_drafts").order("column_name").throwOnError();
+    expect(progress!.map((p) => [p.column_name, p.unopenable, p.done_at !== null])).toEqual([["document", 0, true], ["name", 0, true]]);
   });
 });
 
@@ -209,7 +262,46 @@ describe("the limits", () => {
 });
 
 describe("what takes a draft with it", () => {
-  it("is the deletion of its Workspace and of its creator's person, and nobody else's", async () => {
+  it("is the end of the creator's membership of that Workspace, and a new invitation brings none back", async () => {
+    const w = await ws();
+    const other = await ws();
+    const gone = await w.person("member");
+    const stays = await w.person("member");
+    await db().from("memberships").insert({ workspace_id: other.id, user_id: gone, role: "member" }).throwOnError();
+    const before = w.actor(gone, "member");
+    const { id } = await createPackDraft(before, PACK);
+    const { id: theirs } = await createPackDraft(w.actor(stays, "member"), PACK);
+    const { id: elsewhere } = await createPackDraft(other.actor(gone, "member"), PACK);
+    await removeMember(w.actor(await w.person("owner"), "owner"), gone, stays);
+    expect((await rows(w.id)).map((r) => r.id)).toEqual([theirs]);
+    expect((await rows(other.id)).map((r) => r.id)).toEqual([elsewhere]);
+    // A request that began before the removal writes nothing.
+    await expect(createPackDraft(before, PACK)).rejects.toThrow(Forbidden);
+    await expect(replacePackDraft(before, id, PACK)).rejects.toThrow(Forbidden);
+    await db().from("memberships").insert({ workspace_id: w.id, user_id: gone, role: "member" }).throwOnError();
+    expect(await listPackDrafts(before)).toEqual([]);
+    await expect(readPackDraft(before, id)).rejects.toThrow(Forbidden);
+    expect((await rows(w.id)).map((r) => r.id)).toEqual([theirs]);
+  });
+
+  it("is not a change to Guest, which hides it until the creator is a Member again", async () => {
+    const w = await ws();
+    const personId = await w.person("member");
+    const me = w.actor(personId, "member");
+    const owner = w.actor(await w.person("owner"), "owner");
+    const { id } = await createPackDraft(me, PACK);
+    const before = await rows(w.id);
+    await setRole(owner, personId, "guest");
+    await expect(listPackDrafts(w.actor(personId, "guest"))).rejects.toThrow(Forbidden);
+    // Also a request that began while they were a Member makes no further draft.
+    await expect(createPackDraft(me, PACK)).rejects.toThrow(Forbidden);
+    expect(await rows(w.id)).toEqual(before);
+    await setRole(owner, personId, "member");
+    expect((await listPackDrafts(me)).map((d) => d.id)).toEqual([id]);
+    expect((await readPackDraft(me, id)).document).toBe(PACK);
+  });
+
+  it("is the deletion of its creator's person and of its Workspace, and nobody else's", async () => {
     const w = await ws();
     const gone = await w.person("member");
     const stays = await w.person("member");
