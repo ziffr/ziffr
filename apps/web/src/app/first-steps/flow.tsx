@@ -100,7 +100,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
 
   const Screen = SCREENS[screen];
   return (
-    <Shell screen={screen} answers={answers} made={made !== null} onBack={screen === "who" ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
+    <Shell screen={screen} answers={answers} made={made !== null} home={context.hasWorkspace} onBack={screen === "who" ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
       <Screen key={screen} context={context} answers={answers} update={update} go={go} next={next} leave={leave} />
       {dialog}
     </Shell>
