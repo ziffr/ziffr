@@ -150,8 +150,9 @@ describe("publishing a Pack Draft", () => {
     const actor = await member();
     const { id } = await createPackDraft(actor, sales);
     const owner = w.actor(await w.person("owner"), "owner");
-    for (const call of [preparePackHandOver(owner, id), refreshPackStatus(owner, id), keepPackStatusKey(owner, id, { nonce: "x".repeat(43), statusKey: "y".repeat(43) })]) {
-      await expect(call).rejects.toThrow(Forbidden);
+    // One at a time: a promise made before it is awaited rejects with nobody listening.
+    for (const call of [() => preparePackHandOver(owner, id), () => refreshPackStatus(owner, id), () => keepPackStatusKey(owner, id, { nonce: "x".repeat(43), statusKey: "y".repeat(43) })]) {
+      await expect(call()).rejects.toThrow(Forbidden);
     }
     const practice = await workspace("Practice publishing", { practice: true });
     try {
