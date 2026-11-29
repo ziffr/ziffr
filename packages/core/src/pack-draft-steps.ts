@@ -21,6 +21,7 @@ import { contentsText, guideFromText, guideToText, type GuideProblem, type PackG
 import { previewOfChecked, type PackPreview } from "./packs";
 import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { privateDataIn } from "@ziffr/pack/private-data";
 import { typedPackTags } from "@ziffr/pack/pack-tag";
 
 /** The two licenses step 2 offers, the first by default; a file that names another keeps it until one is chosen. */
@@ -259,14 +260,47 @@ export async function savePackDraftSetUp(actor: Actor, id: string, input: unknow
   return { saved: true };
 }
 
-/** Something to finish before the Pack is published, and the step that finishes it. */
-export type PackDraftToDo = { step: 1 | 2 | 3 | 4; message: string };
+/** Something to finish before the Pack is published, the step that finishes it and, where one is meant, the id on that
+ * step's page of the place to finish it at. */
+export type PackDraftToDo = { step: 1 | 2 | 3 | 4; message: string; at?: string };
 /** What "Preview" shows: what is left to finish, and, of a file that passes the checks, what the installer sees. */
 export type PackDraftPreviewed = { id: string; name: string; problems: PackDraftToDo[]; preview: PackPreview | null; tried: PackExportTry | null; madeFor: PackDraftMadeFor };
 
 const stepOf = (path: string): PackDraftToDo["step"] =>
   /^madeFor\b/.test(path) ? 4 : /^(setUp|positions|repeats)\b|^contents\.metrics\[\d+\]\.ask\b/.test(path) ? 3
     : /^contents\b/.test(path) && !/\.comesFrom\b/.test(path) ? 1 : 2;
+
+/** The id on a step's page that something at this path of the file is put right at. */
+const anchorOf = (path: string): string | undefined => {
+  const step = stepOf(path);
+  if (step === 4) return "made-for";
+  if (step === 3) return "set-up";
+  if (step === 1) {
+    const list = /^contents\.(\w+)/.exec(path)?.[1];
+    return list && `in-${list}`;
+  }
+  if (/\.comesFrom\b/.test(path)) return "field-numbers";
+  const field = /^(name|summary|author|tags|license|logo|guide)\b/.exec(path)?.[1];
+  return field && `field-${field}`;
+};
+
+const toDo = (path: string, message: string): PackDraftToDo => ({ step: stepOf(path), message, at: anchorOf(path) });
+
+const PLACES: Record<string, string> = { name: "The name", summary: "The one sentence", author: "The author", tags: "The Tags", guide: "The guide", setUp: "A set-up question", positions: "A role", repeats: "A list" };
+
+/** A place of a Pack in words: the field, or the name of the thing in it. */
+function placeOf(pack: Pack, path: string): string {
+  const entry = /^contents\.(\w+)\[(\d+)\]/.exec(path);
+  if (!entry) return PLACES[/^\w+/.exec(path)?.[0] ?? ""] ?? path;
+  const list: unknown = record(pack.contents)[entry[1]];
+  const e = record(Array.isArray(list) ? list[Number(entry[2])] : null);
+  const name = [e.name, record(e.metric).name, record(e.template).name, record(e.theme).name, e.key].find((n) => typeof n === "string" && n);
+  return name ? `“${String(name).slice(0, 60)}” in the Pack` : path;
+}
+
+/** The texts that look like a person's own data, which the Marketplace refuses; the same rules as there. */
+const privateToDos = (pack: Pack): PackDraftToDo[] => privateDataIn(pack).slice(0, 50).map(({ path, what }) =>
+  toDo(path, `${placeOf(pack, path)} holds what looks like ${what} (${path}). A published Pack holds no person’s data: take it out${stepOf(path) === 1 ? " in your Workspace and take the item again, or in the draft’s file" : ""}.`));
 
 /** The name a document gives itself, even when it does not pass the checks. */
 const nameIn = (document: string) => { try { return String(record(JSON.parse(document)).name ?? ""); } catch { return ""; } };
@@ -277,13 +311,14 @@ export async function previewPackDraft(actor: Actor, id: string): Promise<PackDr
   const draft = await readPackDraft(actor, id);
   const madeFor = await madeForOf(actor, draft);
   const checked = checkPack(draft.document);
-  if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => ({ step: stepOf(p.path), message: p.path ? `${p.path}: ${p.message}` : p.message })), preview: null, tried: null, madeFor };
+  if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => toDo(p.path, p.path ? `${p.path}: ${p.message}` : p.message)), preview: null, tried: null, madeFor };
   const { pack } = checked;
   const problems: PackDraftToDo[] = [
-    ...(pack.summary === PACK_DRAFT_SUMMARY ? [{ step: 2 as const, message: "Say in one sentence what the Pack is for." }] : []),
-    ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [{ step: 2 as const, message: "Name the author of the Pack." }] : []),
+    ...(pack.summary === PACK_DRAFT_SUMMARY ? [toDo("summary", "Say in one sentence what the Pack is for.")] : []),
+    ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [toDo("author", "Name the author of the Pack.")] : []),
+    ...privateToDos(pack),
     // Last: it is about what the rest of the list leaves to look at.
-    ...(madeFor.looked ? [] : [{ step: 4 as const, message: madeFor.sizes.length ? "Look at the preview, then tick “I looked at these sizes” under Made for." : "Say under Made for whether the Pack is for desktop, phone or both, and that you looked." }]),
+    ...(madeFor.looked ? [] : [toDo("madeFor", madeFor.sizes.length ? "Look at the preview, then tick “I looked at these sizes” under Made for." : "Say under Made for whether the Pack is for desktop, phone or both, and that you looked.")]),
   ];
   // Nobody installs it here, so nothing stands in the way of looking.
   const preview = { ...(await previewOfChecked(actor, checked, { source: "upload", signed: false })), blocked: null };

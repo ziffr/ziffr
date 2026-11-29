@@ -19,19 +19,36 @@ export const stepPath = (id: string, step: DraftStep) => `/settings/packs/drafts
 /** What a step is called. */
 export const stepName = (step: DraftStep) => STEPS[step - 1].name;
 
-/** The five steps, the one open marked. */
-export function DraftSteps({ id, step }: { id: string; step: DraftStep }) {
+/** What a step's page says to do now, and what comes after it. */
+export type StepSays = { todo: string; next: string };
+
+/** The heading and the "what comes next" line of each step. */
+export const STEP_SAYS: Record<DraftStep, StepSays> = {
+  1: { todo: "Check what is in your Pack", next: "Next: step 2, where you say what it is for." },
+  2: { todo: "Say what your Pack is, for the people who find it", next: "Next: step 3, the questions asked when someone sets it up." },
+  3: { todo: "Choose what is asked when someone sets your Pack up", next: "Next: step 4, a look at your Pack as others will see it." },
+  4: { todo: "Look at your Pack, then say what it is made for", next: "Next: step 5, publishing it." },
+  5: { todo: "Publish your Pack", next: "Next: a new tab with one button, which opens the Marketplace window." },
+};
+
+/** A button with a whole sentence on it: it wraps on a narrow screen. */
+export const LONG_BUTTON = "h-auto min-h-11 max-w-full py-2 text-center whitespace-normal";
+
+/** The five steps, the one open marked. With `stay` they are names only, for a tab that must not be left. */
+export function DraftSteps({ id, step, stay }: { id: string; step: DraftStep; stay?: boolean }) {
   return (
     <nav aria-label="Steps" className="mb-5">
       <ol className="flex flex-wrap gap-2 text-sm">
-        {STEPS.map((s) => (
-          <li key={s.step}>
-            <Link href={stepPath(id, s.step)} aria-current={s.step === step ? "step" : undefined}
-              className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] border px-3 md:min-h-9", s.step === step ? "border-foreground font-medium" : "border-border text-muted-foreground")}>
-              {s.step}. {s.name}
-            </Link>
-          </li>
-        ))}
+        {STEPS.map((s) => {
+          const current = s.step === step ? ("step" as const) : undefined;
+          const look = cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] border px-3 md:min-h-9", current ? "border-foreground font-medium" : "border-border text-muted-foreground");
+          const words = `${s.step}. ${s.name}`;
+          return (
+            <li key={s.step}>
+              {stay ? <span aria-current={current} className={look}>{words}</span> : <Link href={stepPath(id, s.step)} aria-current={current} className={look}>{words}</Link>}
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );

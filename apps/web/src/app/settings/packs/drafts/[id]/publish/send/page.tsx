@@ -7,13 +7,15 @@ import { readPackDraft } from "@ziffr/core/pack-drafts";
 import { draftViewer, DraftFrame, DraftRefused, readOrSay } from "../../frame";
 import { SendPack } from "./send-pack";
 
+const SAYS = { todo: "Publish in the Marketplace window", next: "Next: the Marketplace asks for your email address there, and this tab then says what happened." };
+
 export default async function PackDraftSendPage({ params }: { params: Promise<{ id: string }> }) {
   const { id, actor } = await draftViewer(params);
   const { read: draft, says } = await readOrSay(readPackDraft(actor, id));
   if (!draft) return <DraftRefused says={says!} />;
   const publishing = await packPublishing(actor);
   return (
-    <DraftFrame id={draft.id} name="Publish to the Marketplace" step={5}>
+    <DraftFrame id={draft.id} name="Publish to the Marketplace" step={5} says={SAYS} stay>
       {publishing === "on" ? <SendPack id={draft.id} /> : <p className="text-sm">{publishing === "practice" ? "This is a Practice Workspace, which sends nothing out." : PACK_PUBLISH_OFF}</p>}
     </DraftFrame>
   );
