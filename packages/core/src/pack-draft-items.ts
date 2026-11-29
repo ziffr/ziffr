@@ -21,7 +21,8 @@ import { dashboardAsTemplate, deckAsTemplate, workflowAsTemplate } from "./templ
 import type { Metric } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
 
-/** The one sentence a new draft starts with, which its creator replaces before publishing. */
+/** The one sentence a new draft holds until its creator writes one, because a Pack needs one. It is nobody's words: step
+ * 2 shows the field empty and a draft that still has it is not published. */
 export const PACK_DRAFT_SUMMARY = "A Pack made with Ziffr.";
 /** The author a new draft names until its creator types one. A Pack needs one, and Ziffr never takes it from the
  * account: a person without a name is called by their sign-in address, and the author is listed for everyone. */

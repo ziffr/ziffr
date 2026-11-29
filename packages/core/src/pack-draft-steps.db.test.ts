@@ -92,6 +92,18 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     expect((await previewPackDraft(actor, id)).problems).toEqual([{ step: 2, message: "Name the author of the Pack." }]);
   });
 
+  it("shows no sentence its creator did not write, and does not publish one", async () => {
+    const { actor, id } = await drafted();
+    expect(await packDraftAbout(actor, id)).toMatchObject({ summary: "", author: "" });
+    expect(await savePackDraftAbout(actor, id, await about(actor, id, { author: "Northwind" }))).toEqual({ saved: true });
+    expect((await packDraftAbout(actor, id)).summary).toBe("");
+    expect((await previewPackDraft(actor, id)).problems).toEqual([{ step: 2, message: "Say in one sentence what the Pack is for." }]);
+    // Emptied again, it is unfilled again.
+    await savePackDraftAbout(actor, id, await about(actor, id, { summary: "For the board." }));
+    await savePackDraftAbout(actor, id, await about(actor, id, { summary: "  " }));
+    expect((await previewPackDraft(actor, id)).problems.map((p) => p.message)).toEqual(["Say in one sentence what the Pack is for."]);
+  });
+
   it("keeps what a form has no field for, and takes out what is left empty", async () => {
     const { actor, id } = await drafted();
     const draft = await readPackDraft(actor, id);
