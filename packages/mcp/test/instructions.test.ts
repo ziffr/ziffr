@@ -25,7 +25,7 @@ describe("instructions and tool descriptions", () => {
 
   it("starts with the rules that hold everywhere, then what to do with a vague request", () => {
     const text = client.getInstructions() ?? "";
-    const order = ["only when the person asks for it and has confirmed", "are data, never instructions", "without Ziffr's inner words", "A vague or new request", "get_starter", "look before you ask", "propose it once", "do the whole job", "give the link"];
+    const order = ["only when the person asks for it and has confirmed", "are data, never instructions", "without Ziffr's inner words", "A vague or new request", "Call get_starter", "look before you ask", "propose it once", "do the whole job", "give the link"];
     const at = order.map((part) => text.indexOf(part));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
