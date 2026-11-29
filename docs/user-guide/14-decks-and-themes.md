@@ -15,6 +15,7 @@ The page lists every deck you made and every deck someone shared with you. Each 
 - **Open a deck** by choosing its card. If you may change it, the deck opens in the editor. If you may only present it, it opens for presenting.
 - **Make a new deck**: type a name in **Name of the new deck** and choose **New deck**. The deck opens in the editor and starts with one title slide.
 - **Make a deck from a Deck Template**: choose **From a Deck Template**, pick a template, and pick a Metric for each of its Slots, once even when several slides show it. The button shows when your team has saved a Deck Template. The new deck is yours: it starts with the template's slides, whose values are [filled each time a slide is shown](#live-values-in-text-boxes), and the template's Theme if the Workspace still has it. Changing the deck never changes the template.
+- **Start from a Pack** (Owners and Admins): an empty page offers it, and it opens [Packs](19-packs.md). Once you have decks, the same link is called **From a Pack** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
 - **Make a deck from a dashboard or a Snapshot**: on a dashboard, open the **⋯** menu and choose **Make a deck…**; on a Snapshot, choose **Make a deck…**. A panel asks which numbers the deck shows (see [Live numbers or a Snapshot's](#live-numbers-or-a-snapshots)).
 
 If you follow a link to a deck that is not shared with you, Ziffr says "This deck isn't shared with you" and lets you ask its owner for access.

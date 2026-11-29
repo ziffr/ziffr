@@ -20,6 +20,7 @@ import type { Metric, PeriodState, Profile, Workflow, WorkflowConfig, WorkflowSt
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DemoControls } from "@/components/demo-controls";
+import { FromAPack } from "@/components/from-a-pack";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import type { WorkflowTemplateSummary } from "@ziffr/core/workflow-templates";
 import { NewWorkflowFromTemplate, SaveWorkflowTemplate } from "./templates";
@@ -106,8 +107,11 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
           </Link>
         ))}
         <Button variant="ghost" className="w-full justify-start" disabled={pending} onClick={() => run(async () => { const id = unwrap(await saveWorkflow(null, "New workflow", BLANK)); router.push(`/workflows?id=${id}`); })}><Plus aria-hidden /> New workflow</Button>
-        {canCreate && templates.length > 0 && <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name }))} />}
+        {/* With no Workflow Template there is no window to offer a Pack in; an empty page offers it beside this list. */}
+        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
       </nav>
+
+      {!current && <FromAPack start className="self-start justify-self-start" />}
 
       {current && (
         <div className={cn("grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]", !picked && "max-md:hidden")}>

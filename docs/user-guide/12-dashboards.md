@@ -22,7 +22,7 @@ At the top, if you may create dashboards:
 | **Dashboard name** and **New dashboard** | Makes an empty dashboard with that name and opens it, ready to fill. If Ziffr refuses, for example because your role may no longer create, the reason shows below the field. |
 | **From a template…** | Opens the **New dashboard** window, where you can start from a Dashboard Template (see [Creating a dashboard](#creating-a-dashboard)). |
 
-If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you."
+If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Owners and Admins also see **Start from a Pack** on an empty list, which opens [Packs](19-packs.md).
 
 ### Your Home dashboard
 
@@ -111,6 +111,8 @@ Two ways in lead to the same cards. Start from a Metric: pick it at the top and 
 2. **Start from**: pick one choice. **Empty dashboard** means you add Widgets yourself with [Add widget](#adding-a-widget). Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its description and how many Widgets it has; "from Ziffr" marks the built-in ones. (A [Pack's Preview](19-packs.md#ziffrs-own-packs), before you install it, draws the Pack's Dashboard Templates under the Pack's own Metric names. On a phone the first of them shows its first three Widgets, one below the other.) Ziffr ships eight (Overview, One metric in depth, Two metrics side by side, Scorecard, Trends board, Target tracker, Weekly check-in and Board pack), described in [Templates](05-templates.md#dashboard-templates). Charts inside a small Preview, such as a Finding's period bars, are drawn like the rest.
 3. When you pick a template, it asks for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
 4. Press **Create dashboard**. Ziffr makes the dashboard and opens it.
+
+Under **Start from**, Owners and Admins also have **From a Pack**, which leaves the window and opens [Packs](19-packs.md).
 
 The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
 

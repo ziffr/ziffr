@@ -1,6 +1,7 @@
 // The dashboards list (spec 0010, ticket #146; GLOSSARY: Dashboard): every dashboard the person may open, theirs
 // first, then those shared with them, and which one is their Home. The core decides what is listed.
 import Link from "next/link";
+import { FromAPack } from "@/components/from-a-pack";
 import { Home, LayoutDashboard } from "lucide-react";
 import { getNumberStyle, getProfileMap } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
@@ -57,6 +58,7 @@ export default async function DashboardsPage() {
           <LayoutDashboard aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No dashboards yet" : "Nothing has been shared with you yet"}</p>
           <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Name one above, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</p>
+          <FromAPack start className="mt-4" />
         </div>
       ) : (
         <div className="space-y-8">

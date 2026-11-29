@@ -81,6 +81,17 @@ export function assertManages(actor: Actor) {
   refuseInDemo(actor);
 }
 
+/** Whether this person may add a Pack, by `assertManages`' own rule: for offering it, never instead of the check. */
+export function mayAddPack(actor: Actor): boolean {
+  try {
+    assertManages(actor);
+    return true;
+  } catch (e) {
+    if (e instanceof Forbidden) return false;
+    throw e;
+  }
+}
+
 /** The hash of an item as installed: of what is stored, with its fields in a fixed order, so an unchanged copy hashes
  * the same and a changed one does not (updating, #276). */
 export const itemHash = (stored: unknown) => createHash("sha256").update(canonical(stored)).digest("hex");

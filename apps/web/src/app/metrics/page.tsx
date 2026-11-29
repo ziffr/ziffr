@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FromAPack } from "@/components/from-a-pack";
 import { ClipboardPaste, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -96,7 +97,10 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center">
           <p className="font-medium">{creates ? "No metrics yet" : "Nothing has been shared with you yet"}</p>
           <p className="mt-1 text-sm text-muted-foreground">{creates ? "Describe your first one, or ask a colleague to share theirs." : "Ask whoever invited you."}</p>
-          {creates && <Link href="/metrics/new" className={buttonVariants({ className: "mt-4" })}>New metric</Link>}
+          <div className="mt-4 flex flex-wrap justify-center gap-2 empty:hidden">
+            {creates && <Link href="/metrics/new" className={buttonVariants()}>New metric</Link>}
+            <FromAPack start />
+          </div>
         </div>
       ) : (
         <>

@@ -10,6 +10,7 @@ import { createDeck } from "@/app/deck-actions";
 import { AnsweredForm } from "@/components/answered-form";
 import { deckTemplateChoices } from "@ziffr/core/deck-templates";
 import { NewDeckFromTemplate } from "@/components/new-deck-dialog";
+import { FromAPack } from "@/components/from-a-pack";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,13 +34,15 @@ export default async function DecksPage() {
             <Button type="submit">New deck</Button>
           </AnsweredForm>
         )}
-        {choices.templates.length > 0 && <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} />}
+        {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
+        {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
       </PageHeader>
       {!decks?.length ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center">
           <Presentation aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No decks yet" : "Nothing has been shared with you yet"}</p>
           <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Name one above. It starts with a title slide." : "Ask whoever invited you."}</p>
+          <FromAPack start className="mt-4" />
         </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
