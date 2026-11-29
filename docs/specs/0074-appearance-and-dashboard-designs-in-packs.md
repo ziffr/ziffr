@@ -28,6 +28,8 @@
 14. **Every publish check applies to `/0` too.**
 15. **A design Ziffr can no longer read falls back safely** to the standard look.
 16. **Publishers get notice before a format change.**
+17. **A change to a `/0` format is announced at least 14 days before the release that makes it.**
+18. **A fix for a security or visibility problem applies at once**, without that notice.
 
 Constraints given with these decisions:
 
@@ -434,7 +436,7 @@ Others may publish `/0` designs from the start, and people are clearly warned th
 - **The mark** (decision 13): every Pack that holds a `/0` design is marked **Experimental** in the Marketplace, in the list and on the Pack page. Ziffr works the mark out from the file, so a publisher cannot leave it off.
 - **The same checks** (decision 14): every check at **Publish** and in the Marketplace applies to `/0` as to any other format: contrast, the size and depth limits, unknown fields, and never hiding what a person must see. Experimental lowers no bar.
 - **A design Ziffr can no longer read** (decision 15) gives way to the standard look, with one plain line: "This design no longer works with this version of Ziffr. You see the standard look." An Appearance Design falls back to "Ziffr", a Dashboard Design to Grid. It never breaks a dashboard or the app, and a Snapshot stays readable.
-- **Notice of a format change** (decision 16): a change to a `/0` format is announced at least 14 days before the release that makes it. The release note and the format's reference page say what changes and what to do, and My Packs shows the publisher the same on a draft that holds the format. The checker then names each field to change. A Pack that uses the changed shape states that release as its `ziffr` minimum. A change that closes a security or visibility hole takes effect at once, with the same information.
+- **Notice of a format change** (decisions 16 and 17; the exception for fixes is decision 18): a change to a `/0` format is announced at least 14 days before the release that makes it. The release note and the format's reference page say what changes and what to do, and My Packs shows the publisher the same on a draft that holds the format. The checker then names each field to change. A Pack that uses the changed shape states that release as its `ziffr` minimum. A change that closes a security or visibility hole takes effect at once, with the same information.
 
 ## The Marketplace and older Ziffr
 
