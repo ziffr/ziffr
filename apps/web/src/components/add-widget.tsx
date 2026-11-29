@@ -14,6 +14,7 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { sampleDesignWidget } from "@ziffr/core/design-files";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import type { CanvasData, Widget, WidgetTemplate } from "@ziffr/core/types";
+import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { placedAtOnce } from "@/app/gallery/widget-with";
 import { SeriesProvider, useCanvasSeries, useSeriesReady } from "@/canvas/series-store";
@@ -92,9 +93,17 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
   const metrics = choices.filter((m) => match(m.name));
   const widgets = saved.filter((w) => !gone.includes(`w${w.id}`) && (freeLayouts || w.template !== "canvas") && match(w.title ?? "", templateOf(w).label));
   const templates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && !gone.includes(`t${t.id}`) && match(t.name, t.description));
+  const { own, packs } = widgetTemplatesByPack(templates);
   const designs = (data.designs ?? []).filter((d) => match(d.name, d.body.description ?? ""));
   const nothing = !!q && !note && !styles.length && !metrics.length && !widgets.length && !templates.length && !designs.length;
   const startWith = metric ? [metric.id] : [];
+  /** One Widget Template's card, in the team's section and in each Pack's. */
+  const templateCard = (t: WidgetTemplate) => card({
+    id: `t${t.id}`, name: t.name, source: { type: "template", id: t.id },
+    blurb: [t.description, `${t.slots.length} slot${t.slots.length === 1 ? "" : "s"}, by ${t.owner_id === data.viewer ? "you" : firstName(t.owner_id)}.`].filter(Boolean).join(" "),
+    picture: () => <ViewPicture template={t} data={data} reflow={phone} maxHeight={PICTURE} />,
+    more: <TemplateMenu t={t} mine={t.owner_id === data.viewer} people={data.people} shown onDeleted={() => setGone((g) => [...g, `t${t.id}`])} />,
+  });
 
   /** What makes something draggable where it can be dragged. */
   const drag = (source: DropSource) => (onDrag ? {
@@ -230,18 +239,16 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
           </ul>
         </Section>
       )}
-      {(templates.length > 0 || !q) && (
-        <Section title="The team’s templates" hint={templates.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Template”."}>
-          <ul className={CARDS}>
-            {templates.map((t) => card({
-              id: `t${t.id}`, name: t.name, source: { type: "template", id: t.id },
-              blurb: [t.description, `${t.slots.length} slot${t.slots.length === 1 ? "" : "s"}, by ${t.owner_id === data.viewer ? "you" : firstName(t.owner_id)}.`].filter(Boolean).join(" "),
-              picture: () => <ViewPicture template={t} data={data} reflow={phone} maxHeight={PICTURE} />,
-              more: <TemplateMenu t={t} mine={t.owner_id === data.viewer} people={data.people} shown onDeleted={() => setGone((g) => [...g, `t${t.id}`])} />,
-            }))}
-          </ul>
+      {(own.length > 0 || !q) && (
+        <Section title="The team’s templates" hint={own.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Template”."}>
+          <ul className={CARDS}>{own.map(templateCard)}</ul>
         </Section>
       )}
+      {packs.map((p) => (
+        <Section key={p.pack} title={p.title}>
+          <ul className={CARDS}>{p.items.map(templateCard)}</ul>
+        </Section>
+      ))}
       {designs.length > 0 && (
         <Section title="The Workspace’s View Designs">
           <ul className={CARDS}>

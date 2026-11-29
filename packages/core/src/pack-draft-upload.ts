@@ -32,6 +32,7 @@ export type PackDraftOffer = PackDraftProblems | { kind: "other-pack"; name: str
 const ITEMS = [
   ["metrics", "Metric", "metric"],
   ["dashboards", "Dashboard Template", "template"],
+  ["widgets", "Widget Template", "template"],
   ["decks", "Deck Template", "template"],
   ["workflows", "Workflow Template", "template"],
   ["views", "View Design", "design"],

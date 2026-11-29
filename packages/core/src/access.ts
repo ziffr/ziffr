@@ -233,6 +233,18 @@ export async function systemTextFor(actor: Pick<Actor, "workspaceId" | "personId
   return (text, system) => (system ? hide(text) : text);
 }
 
+/** Widget and slide templates as the canvas offers them: one a Pack installed carries the Pack's name, and nothing else
+ * of the install. Only for people who are not Guests; the name is what the Pack's installer saw and confirmed. */
+async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_id: number | null })[]): Promise<TeamTemplate[]> {
+  const ids = [...new Set(rows.flatMap((r) => (r.pack_install_id === null ? [] : [r.pack_install_id])))];
+  const { data } = ids.length ? await db().from("pack_installs").select("id, manifest").eq("workspace_id", ws).in("id", ids) : { data: [] };
+  const names = new Map((data ?? []).map((i) => [Number(i.id), String((i.manifest as { name?: unknown } | null)?.name ?? "")]));
+  return rows.map(({ pack_install_id, ...t }) => {
+    const pack = pack_install_id === null ? undefined : names.get(Number(pack_install_id));
+    return (pack ? { ...t, pack } : t) as TeamTemplate;
+  });
+}
+
 /** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
 export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf } = {}): Promise<CanvasData> {
@@ -245,7 +257,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     ),
     db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws),
     // Dashboard Templates stay out: a canvas never uses them, and their widgets can be large.
-    db().from("team_templates").select("id, owner_id, kind, name, description, view, slots, body, w, h, updated_at").eq("workspace_id", ws).in("kind", ["widget", "slide"]).order("name"),
+    db().from("team_templates").select("id, owner_id, kind, name, description, view, slots, body, w, h, updated_at, pack_install_id").eq("workspace_id", ws).in("kind", ["widget", "slide"]).order("name"),
     db().from("themes").select("id, owner_id, name, tokens, slides, is_default, updated_at").eq("workspace_id", ws).order("id"),
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle(),
     getGroups(ws),
@@ -282,7 +294,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     projections,
     condensed,
     ...(totalLists ? { totalLists } : {}),
-    templates: guest ? [] : ((templates ?? []) as TeamTemplate[]),
+    templates: guest ? [] : await underPackNames(ws, (templates ?? []) as (TeamTemplate & { pack_install_id: number | null })[]),
     // Guests place nothing; a row that no longer passes the checks is never sent.
     designs: me && me.role !== "guest" ? (designRows ?? []).flatMap((r) => { const c = checkViewDesignValue(r.body); return c.ok ? [{ id: Number(r.id), name: String(r.name), body: c.design }] : []; }) : [],
     // A stored logo that fails today's logo checks is shown as no logo (never deleted): the canvas draws it in an img.

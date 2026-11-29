@@ -147,7 +147,8 @@ async function includedSource(actor: Actor, packId: string): Promise<Source> {
 export function startFromPack(pack: Pack): Pick<Source, "pack" | "declarations" | "entries" | "templates"> {
   const stored = storedItems(pack);
   const entries = stored.catalog.map((e): DrawnEntry => ({ ...(e as unknown as DrawnEntry), pack_key: e.key, total: "total" in e ? e.total : null }));
-  const templates = stored.templates.map((t) => ({ kind: t.kind, pack_key: t.key, name: t.name, slots: t.slots, body: t.body }) as DeclaredTemplate);
+  // A Widget Template is nothing a set-up fills or draws: it waits where a widget is added.
+  const templates = stored.templates.filter((t) => t.kind !== "widget").map((t) => ({ kind: t.kind, pack_key: t.key, name: t.name, slots: t.slots, body: t.body }) as DeclaredTemplate);
   return { pack: { id: pack.id, name: pack.name, version: pack.version }, declarations: declarationsFrom(installManifest(pack, stored), entries, templates), entries, templates };
 }
 

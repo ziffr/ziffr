@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { hasPackGuide, PackGuideView } from "@/components/pack-guide";
 import { PackNumbersView } from "@/components/pack-numbers";
 import { setsUp } from "@/app/use-pack/paths";
-import { DashboardTemplatePreview, Preview } from "@/components/preview";
+import { DashboardTemplatePreview, PackWidgetPreview, Preview } from "@/components/preview";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useBoxSize } from "@/views/use-box-size";
 import { packSample } from "@ziffr/core/pack-sample";
@@ -30,9 +30,9 @@ import { PackLogo, Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 
 /** What each kind of item in a Pack is called. */
-export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
+export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", widget: "Widget Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
 /** The order the kinds are listed in. */
-export const ORDER: PackPreviewItem["kind"][] = ["metric", "dashboard", "deck", "workflow", "view", "theme"];
+export const ORDER: PackPreviewItem["kind"][] = ["metric", "dashboard", "widget", "deck", "workflow", "view", "theme"];
 
 // Narrower than this, a whole dashboard drawn to scale cannot be read: its first widgets are shown one below the other.
 const SCALED_FROM = 520;
@@ -224,6 +224,7 @@ function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { items: 
               {of.map((i) => (
                 <li key={i.key} className="min-w-0 rounded-[var(--radius-input)] border border-input p-2.5">
                   {i.kind === "dashboard" && i.key !== drawn && <div className="mb-2 overflow-hidden rounded bg-[var(--color-paper-2)] p-1.5"><DashboardTemplatePreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
+                  {i.kind === "widget" && <div className="mb-2 overflow-hidden rounded bg-[var(--color-paper-2)] p-1.5"><PackWidgetPreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
                   {i.kind === "view" && <div className="mb-2"><Preview widget={sampleDesignWidget(i.body)} data={data} size={i.body.size} width={width} sample /></div>}
                   {i.kind === "theme" && <div className="mb-2 flex gap-1" aria-hidden>{[i.tokens.canvas, i.tokens.surface, i.tokens.ink, i.tokens.accent, ...i.tokens.data].map((c, k) => <span key={k} className="size-5 rounded-sm border border-input" style={{ background: /^#[0-9a-fA-F]{6}$/.test(c) ? c : "transparent" }} />)}</div>}
                   <div className="break-words">
@@ -248,6 +249,7 @@ const detail = (i: PackPreviewItem): string => {
   switch (i.kind) {
     case "metric": return `${i.total ? "A Total, " : i.derived ? "A Derived Metric, " : ""}by ${i.period}${i.unit ? `, in ${i.unit}` : ""}`;
     case "dashboard": return `${plural(i.body.widgets.length, "widget")}, ${plural(i.slots.length, "Slot")}`;
+    case "widget": return `A widget of ${plural(i.slots.length, "Slot")}`;
     case "deck": return `${plural(i.slides, "slide")}, ${plural(i.slots.length, "Slot")}`;
     case "workflow": return `Due ${i.body.dueWorkingDays ? `${plural(i.body.dueWorkingDays, "working day")} after the period` : "on the last day of the period"}, ${plural(i.body.steps.length, "step")}`;
     case "view": return `A View Design of ${plural(i.body.slots.length, "Slot")}`;

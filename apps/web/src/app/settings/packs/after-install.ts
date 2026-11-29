@@ -8,7 +8,7 @@ import type { PackPreview, PackPreviewItem } from "@ziffr/core/packs";
 
 const ADDED: Record<PackPreviewItem["kind"], [one: string, many: string]> = {
   metric: ["Metric Catalog entry", "Metric Catalog entries"], dashboard: ["Dashboard Template", "Dashboard Templates"], deck: ["Deck Template", "Deck Templates"],
-  workflow: ["Workflow Template", "Workflow Templates"], view: ["View Design", "View Designs"], theme: ["Theme", "Themes"],
+  widget: ["Widget Template", "Widget Templates"], workflow: ["Workflow Template", "Workflow Templates"], view: ["View Design", "View Designs"], theme: ["Theme", "Themes"],
 };
 
 /** What a Pack added, in words, and where to find it. */
@@ -18,7 +18,8 @@ function addedWords(items: readonly Pick<PackPreviewItem, "kind">[]): string {
     return n ? [`${n} ${ADDED[kind][n === 1 ? 0 : 1]}`] : [];
   });
   const added = parts.length ? `Added: ${parts.join(", ")}. ` : "";
-  return `${added}Entries are in the Metric Catalog; designs and Themes are where you start from them.`;
+  const widgets = items.some((i) => i.kind === "widget") ? " Widgets are listed under the Pack’s name where you add a widget." : "";
+  return `${added}Entries are in the Metric Catalog; designs and Themes are where you start from them.${widgets}`;
 }
 
 /** What to call with the new install once the Preview's button added the Pack. The guided set-up draws its own frame,
