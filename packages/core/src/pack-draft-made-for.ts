@@ -16,8 +16,8 @@ import { holdToContent } from "./pack-export";
 const SHOWN = ["contents", "guide", "setUp", "positions", "repeats", "madeFor"] as const;
 
 /** Which contents a tick was given for: a hash of the parts of the draft's file that are shown. */
-function fingerprintOf(draft: PackDraft): string {
-  const doc = JSON.parse(draft.document) as Record<string, unknown>;
+function fingerprintOf(document: string): string {
+  const doc = JSON.parse(document) as Record<string, unknown>;
   return createHash("sha256").update(JSON.stringify(SHOWN.map((key) => doc[key] ?? null))).digest("base64url");
 }
 
@@ -31,7 +31,7 @@ export async function madeForOf(actor: Actor, draft: PackDraft): Promise<PackDra
   let looked = false;
   try {
     sizes = knownMadeFor((JSON.parse(draft.document) as Doc).madeFor);
-    looked = sizes.length > 0 && publishing.looked === fingerprintOf(draft);
+    looked = sizes.length > 0 && publishing.looked === fingerprintOf(draft.document);
   } catch {
     // A file that cannot be read says nothing, and nothing was looked at.
   }
@@ -49,13 +49,14 @@ export async function savePackDraftMadeFor(actor: Actor, id: string, input: unkn
   if (typeof looked !== "boolean") throw new Refused("Say whether you looked at these sizes.");
   if (seen !== draft.updatedAt) throw new Refused("This draft was saved elsewhere in the meantime. Nothing was saved: look again.");
   const doc = parsed(draft, "it cannot say what it is made for");
-  let now = draft;
+  // The text the tick is for: the one seen, or the one written from it here, never one read afterwards.
+  let text = draft.document;
   if (JSON.stringify(doc.madeFor) !== JSON.stringify(known)) {
     const next = { ...doc, madeFor: known };
     holdToContent(next);
-    await replacePackDraft(actor, id, written(next), { ifUpdatedAt: draft.updatedAt });
-    now = await readPackDraft(actor, id);
+    text = written(next);
+    await replacePackDraft(actor, id, text, { ifUpdatedAt: draft.updatedAt });
   }
-  const fingerprint = looked ? fingerprintOf(now) : undefined;
+  const fingerprint = looked ? fingerprintOf(text) : undefined;
   await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, looked: fingerprint } }));
 }
