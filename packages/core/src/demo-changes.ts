@@ -175,6 +175,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:readPack",
     "pack-actions:readUninstallPlan",
     "pack-actions:readUpdate",
+    "pack-actions:removePackDraft",
     "pack-actions:searchPacks",
     "pack-actions:takeOffer",
     "pack-actions:uninstall",

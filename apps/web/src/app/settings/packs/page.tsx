@@ -5,6 +5,7 @@ import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
 import { marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { exportOptions } from "@ziffr/core/pack-export";
+import { listPackDrafts, mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { can } from "@ziffr/core/actor";
 import { offeredItems } from "@ziffr/core/pack-updates";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
@@ -35,6 +36,8 @@ export default async function PacksPage() {
   const practice = manages && (await offersMadeUpNumbers(actor));
   // What is left to do after a Pack's set-up, while "Use this pack" is switched on (spec 0068).
   const after = manages ? await packCards(actor) : [];
+  // The viewer's own Pack Drafts (spec 0073), while the Installation has them switched on; never in the demo.
+  const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
   return (
     <>
       <PageHeader title="Packs" sub="Ready-made Metric Catalog entries, templates, View Designs and Themes, each a file with no code. Installing one adds them to the Workspace; it makes no Metric until you use them." />
@@ -44,6 +47,8 @@ export default async function PacksPage() {
         installed={installed.map((p) => ({ ...p, installedBy: p.installedBy ? people[p.installedBy]?.name ?? null : null }))}
         manages={manages}
         exportable={options}
+        // Ids, names and versions of the viewer's own drafts, no document.
+        drafts={drafts}
         // The exporter's own name, as the editable Author of the Pack they export.
         authorName={people[actor.personId]?.name ?? ""}
         offers={offers}

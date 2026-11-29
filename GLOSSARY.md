@@ -549,12 +549,16 @@ _Avoid_: Plugin, add-on, integration, app, bundle
 The optional part of a Pack's manifest that says whom the Pack is for: industries, segments, Business Functions, employee bands, revenue bands and countries, each from Ziffr's fixed lists. Ziffr ranks Packs by it and never hides one for it.
 _Avoid_: Target group, persona, category
 
+**Pack Draft**:
+A Pack a person is making, kept in the Workspace until and after it is published: the Pack's file as it stands. It is that person's own: nobody else reads or changes it, an Owner included. Owners, Admins and Members may have drafts, Guests none, and no Access Key reaches one; each is at most 1 MiB, and a person has at most 20. It holds no value and no person, is deleted with its creator's account, with the Workspace and when its creator's membership of the Workspace ends (a change to Guest keeps it, hidden until they may have drafts again), is left out of a Workspace Export, and the demo keeps none. Listed under **My Packs** on the Packs page.
+_Avoid_: Project, template pack, package
+
 **Position**:
-A named place in a Pack that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric.
-_Avoid_: Role, seat, persona, job title
+A named place in a Pack that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric. It stays Position in the file and here; a screen for making a Pack may call it a "role" where "Position" would confuse.
+_Avoid_: Role (except so on such a screen), seat, persona, job title
 
 **Repeat**:
-A named part of a Pack that Set up makes once for each entry of a list a person types, such as each salesperson, site or company: its own Metrics, and its own Positions, Workflow or dashboard where the Pack says so.
+A named part of a Pack that Set up makes once for each entry of a list a person types, such as each salesperson, site or company: its own Metrics, and its own Positions, Workflow or dashboard where the Pack says so. It stays Repeat in the file and here; a screen for making a Pack may call it a "list" where "Repeat" would confuse.
 _Avoid_: Instance, copy, segment, dimension
 
 **Total**:

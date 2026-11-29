@@ -6,11 +6,20 @@ import { notFound } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
+import { deletePackDraft } from "@ziffr/core/pack-drafts";
 import { installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace } from "@ziffr/core/marketplace";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
 import { readPackUpdate, readUninstall, takeNewVersion, uninstallPack, updatePackFile } from "@ziffr/core/pack-updates";
+
+/** Deletes one of the viewer's own Pack Drafts (spec 0073); the core refuses anyone else's. */
+export async function removePackDraft(id: string) {
+  return attempt(async () => {
+    await deletePackDraft(await currentActor(), String(id ?? ""));
+    revalidatePath("/settings/packs");
+  });
+}
 
 /** Reads an uploaded Pack file for its Preview; nothing is written. The problems come back with their lines. */
 export async function readPack(text: string) {

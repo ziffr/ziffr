@@ -23,6 +23,8 @@ import type { ExportOptions } from "@ziffr/core/pack-export";
 import { Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 import { ExportPack } from "./export";
+import { MyPacks } from "./my-packs";
+import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import { AddLine, SetUpFromPack } from "./setup";
 import { AfterSetUp } from "./after-set-up";
 import type { PackCard } from "@ziffr/core/pack-after-card";
@@ -31,7 +33,7 @@ import { KIND_LABEL, ListingLink, ORDER, ReportLink, useOpenPackPreview } from "
 import type { Problem } from "@ziffr/core/json-check";
 import type { IncludedPackListing } from "@ziffr/core/included-packs";
 
-export function PacksScreen({ installed, manages, exportable = null, authorName = "", offers = [], included = [], marketplace = false, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [] }: { installed: (Omit<InstalledPack, "installedBy"> & { installedBy: string | null })[]; manages: boolean; exportable?: ExportOptions | null; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackListing[]; marketplace?: boolean; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Pack's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[] }) {
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = false, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [] }: { installed: (Omit<InstalledPack, "installedBy"> & { installedBy: string | null })[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Pack Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackListing[]; marketplace?: boolean; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Pack's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[] }) {
   return (
     <div className="space-y-8">
       {manages && <Offers offers={offers} />}
@@ -86,6 +88,7 @@ export function PacksScreen({ installed, manages, exportable = null, authorName 
       {manages && included.length > 0 && <IncludedPacks packs={included} viewer={viewer} numberStyle={numberStyle} />}
       {marketplace && <MarketplaceSearch installed={installed.map((p) => ({ packId: p.packId, version: p.version }))} viewer={viewer} numberStyle={numberStyle} />}
       {manages && <InstallFromFile viewer={viewer} numberStyle={numberStyle} />}
+      {drafts && <MyPacks drafts={drafts} />}
       {exportable && <ExportPack options={exportable} defaultAuthor={authorName} viewer={viewer} numberStyle={numberStyle} />}
       {demo && <p className="text-sm text-muted-foreground">The demo installs no Packs: the Workspace is shared by everyone looking at it.</p>}
     </div>
