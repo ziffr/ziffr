@@ -212,7 +212,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
               toast.success(`${current.name} is now the team default`);
             })}><Star aria-hidden /> Make team default</Button>}
             {can && <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => act(async () => { const id = unwrap(await duplicateTheme(current.id)); router.push(`/themes?id=${id}`); })}><Copy aria-hidden /> Duplicate</Button>}
-            <Button type="button" variant="ghost" size="sm" onClick={() => downloadTheme(draft.name, draft.tokens, draft.slides)}><FileDown aria-hidden /> Export as file</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { const why = downloadTheme(draft.name, draft.tokens, draft.slides); if (why) toast.error(why); }}><FileDown aria-hidden /> Export as file</Button>
             {!standardKey && <Button type="button" variant="ghost" size="sm" onClick={() => setVersions(true)}><GitBranch aria-hidden /> Versions</Button>}
             {can && !current.is_default && <Button type="button" variant="ghost" size="sm" className="text-destructive" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete the theme ${current.name}?`, description: "Dashboards and decks that use it switch to the team default.", confirmLabel: "Delete theme" })) act(async () => { unwrap(await deleteTheme(current.id)); router.push("/themes"); }); }}><Trash2 aria-hidden /> Delete</Button>}
           </div>

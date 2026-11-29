@@ -459,7 +459,7 @@ export type ThemeSlides = {
 export type SlideDesign = ThemeSlides & { background_color: string; text_color: string };
 
 /** GLOSSARY: Theme. Colours are hex so the PowerPoint export can use them as they are. */
-export type FontId = "general-sans" | "inter" | "ibm-plex-sans" | "libre-franklin" | "source-serif" | "playfair" | "georgia" | "arial" | "geist-mono" | "ibm-plex-mono";
+export type FontId = "general-sans" | "inter" | "ibm-plex-sans" | "libre-franklin" | "source-serif" | "playfair" | "georgia" | "arial" | "geist-mono" | "ibm-plex-mono" | "geologica" | "geologica-sharp" | "bricolage-grotesque" | "bricolage-condensed" | "newsreader";
 /** The colours, fonts and card style of a Theme. Colours are hex so the PowerPoint export can use them as they are. */
 export type ThemeTokens = {
   /** Behind the cards: the dashboard desk. */
