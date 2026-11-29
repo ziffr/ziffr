@@ -1,6 +1,6 @@
 # 0073 Create a Pack and publish it from Ziffr
 
-**Status:** in progress. No tracking issue or tickets are open yet. Builds on specs 0030, 0039, 0058, 0059, 0068 and 0072. Screens read from `main` at `0f8c8eb57`. Clickable mock-up (private, never tried in a browser by its author): <https://claude.ai/artifact/2RUWXGzyQWw86ZMwKH2TL7>.
+**Status:** in progress. Tracking issue #1422. Builds on specs 0030, 0039, 0058, 0059 and 0068. Screens read from `main` at `0f8c8eb57`.
 
 ## Problem
 
@@ -21,7 +21,7 @@
 7. A person who lost phone and backup codes is checked by a moderator.
 8. The license is two plain choices: CC BY 4.0 first, MIT second.
 9. The Marketplace window confirms the email address with a mailed code, not a sign-in link.
-10. While Ziffr's own Packs also ship inside the app, `packs/` in the repository is their master, until the built-in Packs go (spec 0070).
+10. While Ziffr's own Packs also ship inside the app, `packs/` in the repository is their master, until the built-in Packs go.
 11. Single widgets are in the first release, built last.
 12. A Pack file can also be **imported from GitHub** ([below](#import-from-github)).
 
@@ -50,7 +50,7 @@ The draft stores the Pack document itself, plus which Workspace thing each item 
 | Step | What the person does |
 | --- | --- |
 | 1. What's in it | Tabs for Dashboards, Decks, Workflows, Widgets and Themes. Picks the real things, with no **Save as template** first. One item is enough. Needed Metrics come along and are named |
-| 2. Tell people | Name, one sentence, logo, tags (spec 0072), where each number comes from (filled in where Ziffr knows it), license, the Pack Guide |
+| 2. Tell people | Name, one sentence, logo, where each number comes from (filled in where Ziffr knows it), license, the Pack Guide |
 | 3. Set-up questions | The words and numbers Export asks today. Where the file has Positions or Repeats, their questions too. Otherwise a note that roles are added in the file, with **Download JSON**, **Upload changed JSON** and the guide. A preview shows the installer's screens |
 | 4. Preview | What the installer sees, for each kind picked, with sample data, and **Try it**. Problems are listed with a link to each, and **Publish** waits for them |
 | 5. Publish | The Marketplace window |
@@ -82,7 +82,7 @@ For a person who keeps the Pack file in a repository.
 No file format holds a single widget today.
 
 - New `ziffr.widget-template/1`: a Widget Template as a file (view, settings, words, Slots), checked like the other formats.
-- New Pack format `ziffr.pack/4` with a list of widgets; older Packs read as before. Coordinate with the `tags` field of spec 0072.
+- New Pack format `ziffr.pack/4` with a list of widgets; older Packs read as before.
 - Step 1 offers saved Widget Templates and any widget on a dashboard the person may change.
 - After installing, it is listed under the Pack where a widget is added.
 - The Marketplace's copy of the Pack kit is updated before such a Pack can be published.
@@ -95,7 +95,9 @@ No file format holds a single widget today.
 2. The window runs the publication checks **before** asking for a code, and shows problems.
 3. **Once only:** confirm the email address with a mailed code, choose a handle, set up an authenticator app and save backup codes.
 4. It shows name, version and contents as received, and asks for the 6-digit code. Every publish asks again, also an upload on the Marketplace's own page.
-5. The window answers with a **status key** for this one submission. Ziffr keeps it with the draft and uses it to read the state and the reason of a hold, nothing else.
+5. Once the checks pass, and so before the code, the window answers with a **status key** for this one submission. Ziffr keeps it with the draft and uses it to read the state and the reason of a hold, nothing else.
+
+Before the first publish Ziffr knows no handle: the file's id is `unpublished/<slug>`. The Marketplace puts the publisher's handle in place of `unpublished`, changes nothing else, and gives that handle to nobody. The exact rules are in `docs/reference/marketplace.md`.
 
 A lost phone: a backup code, then a new set-up. Without backup codes, a moderator checks the request.
 
@@ -129,7 +131,7 @@ A hacked Marketplace server then cannot publish as Ziffr on its own. The release
 | 2 | Download and upload with problems by line and the list of changes | 1 | Sales forecast round-trips unchanged; a broken file changes nothing |
 | 3 | Step 1 from real dashboards, decks, Workflows, Themes and Metrics | 1 | A dashboard goes in without **Save as template** |
 | 4 | Steps 2 to 4 on a draft; Export as Pack removed | 2, 3 | A Pack is made, tried and downloaded without typing an id or version |
-| 5 | Widget file format, `ziffr.pack/4`, installing it | spec 0072 ticket 1 | A widget installs and can be added to a dashboard |
+| 5 | Widget file format, `ziffr.pack/4`, installing it | none | A widget installs and can be added to a dashboard |
 | 6 | Widgets tab in step 1 | 3, 5 | A Pack with one widget is made |
 | 7 | Contract for hand-over and status, with a stand-in | none | Both sides pass the same checks |
 | 8 | Marketplace: hand-over, publisher 2FA, backup codes, status | 7 | Publishing without a code is refused |
