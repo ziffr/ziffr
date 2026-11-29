@@ -10,6 +10,7 @@ import { deletePackDraft } from "@ziffr/core/pack-drafts";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
 import { installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace } from "@ziffr/core/marketplace";
+import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
@@ -137,6 +138,12 @@ export async function takeOffer(table: "templates" | "themes", id: number) {
 /** Free Packs on the Marketplace matching the search words; only the words are sent. */
 export async function searchPacks(query: string) {
   return attempt(async () => searchMarketplace(await currentActor(), String(query ?? "")));
+}
+
+/** What the cards of these Marketplace Packs are drawn from, each file's signature checked; null for a plain card. */
+export async function drawMarketplacePacks(packs: { packId: string; version: string }[]) {
+  // Untrusted as it comes: the core checks each id and version, and how many there are.
+  return attempt(async () => marketplaceDrawings(await currentActor(), packs));
 }
 
 /** A Marketplace Pack's Preview, its signature checked; nothing is written. */

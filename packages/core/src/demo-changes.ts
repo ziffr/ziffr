@@ -165,6 +165,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feedback-actions:sendFeedback",
     "key-actions:createKey",
     "key-actions:revokeKey",
+    "pack-actions:drawMarketplacePacks",
     "pack-actions:installFromTheMarketplace",
     "pack-actions:installIncludedPackFile",
     "pack-actions:installPack",
