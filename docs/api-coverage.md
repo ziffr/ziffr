@@ -82,6 +82,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `importPackDraftFromGithub` (pack-draft-github.ts): a creator imports a Pack file from GitHub at the Packs page (spec 0073); no Access Key reaches a draft
 - `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
+- `packPublishing` (pack-draft-publish.ts): whether the Packs page offers a creator to publish (spec 0073); publishing needs a person in a browser
+- `preparePackHandOver` (pack-draft-publish.ts): a creator publishes their draft in a browser, where the Marketplace asks for a code (spec 0073); no Access Key reaches a draft
+- `keepPackStatusKey` (pack-draft-publish.ts): keeps what the Marketplace's window answered in the creator's browser (spec 0073); no Access Key reaches a draft
+- `refreshPackStatus` (pack-draft-publish.ts): a creator asks at the Packs page where their draft stands (spec 0073); no Access Key reaches a draft
+- `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
 - `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft

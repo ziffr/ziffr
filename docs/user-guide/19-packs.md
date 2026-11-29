@@ -284,7 +284,7 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 **Uninstall…** first lists what goes and what stays. It removes every item nobody changed and nothing uses. It keeps, no longer marked as from the Pack, every item you changed and every Theme a dashboard, a deck or the Workspace's default uses. Metrics made from its catalog entries, and everything else made from the Pack, stay as they are. When a kept Theme still shows the Pack's logo, the window says so and offers **Also remove the author's logo from this Theme**, ticked by default: the Pack that brought the logo is gone. A logo you chose yourself always stays. The Audit log records it, with how many Themes lost the logo.
 ## My Packs
 
-**My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and **Draft**. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
+**My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and [where it stands](#publish), **Draft** until you publish it. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
 ### Create a Pack
 
@@ -300,7 +300,7 @@ A computer is the better place for this step.
 
 ### Tell people
 
-A draft has four steps, shown as links above it: **What's in it**, **Tell people**, **Set-up questions** and **Preview**. Go to any of them. **Save** keeps what you wrote in the draft; **Save and go on** also opens the next step.
+A draft has five steps, shown as links above it: **What's in it**, **Tell people**, **Set-up questions**, **Preview** and [**Publish**](#publish). Go to any of them. **Save** keeps what you wrote in the draft; **Save and go on** also opens the next step.
 
 **Tell people** asks for the **Name**, one sentence, the **Author**, a logo, **Where the numbers come from**, the license and [the guide](#a-packs-guide). The **Author** travels with the Pack: it starts as your name, so change it if the Pack is your team's or your company's. For the license choose **CC BY 4.0** (anyone may use, change and share it, and names you as its author) or **MIT**. A file that names another license keeps it unless you choose one of the two. The logo, the numbers and the guide are asked as in [Describe your Pack](#describe-your-pack).
 
@@ -313,6 +313,34 @@ The words whoever gets your Pack reads before anything is made, and numbers to a
 **Preview** shows the Pack as whoever installs it sees it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft starts with. Nothing here installs or publishes your Pack.
 
 On every step, only what the step asks about changes; the rest of the file stays as it is. If the result would not pass the checks of a Pack, or the draft was saved elsewhere in the meantime, nothing is saved and you are told why.
+
+### Publish
+
+**Publish** puts your Pack on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, and only for your own drafts. In the demo and in a Practice Workspace nothing is published.
+
+While something is left to finish, the step lists it and **Publish** is off. Otherwise **Publish** opens a new tab. Press **Publish** there: the Marketplace opens in a window of its own, shows what arrived and asks you to confirm with a code. Allow pop-ups for your Ziffr if the browser blocks the window, and leave the tab open until it says the Marketplace has your file. Nothing is published until you confirm on the Marketplace, and one nobody confirms is dropped after an hour. Ziffr stores no Marketplace password, and your Marketplace sign-in never passes through it.
+
+- **What the Marketplace gets:** the Pack's file, the address of your Ziffr and your browser's network address. Later your Ziffr asks it where your Pack stands, which shows it the server's network address and when it asked. It gets no value, and nobody's name from your Workspace unless the file holds it, for example as the **Author** or in a text you wrote.
+- **The id and the version** are set for you. The file goes out with an id that begins with `unpublished/`; the Marketplace gives the Pack its name under yours, and the draft takes it once the Pack is live. The first version is 1.0.0. After that the first number goes up when something was removed (a Metric, template, design, Theme, Position or list), the second when something was added, and the last for any other change.
+- Each press is written to the [Audit Log](16-workspace-settings.md#audit-log), with the Pack's name and version.
+
+**My Packs** shows where each draft stands and asks the Marketplace when you open it. **Check status** asks again.
+
+| It says | What it means |
+| --- | --- |
+| **Draft** | Not handed over. |
+| **Waiting for you** | The Marketplace has the file. Confirm it there with your code. |
+| **Waiting** | Confirmed, and not signed yet. |
+| **Waiting for release** | For a Pack of Ziffr's own (`ziffr/`): one more step, a release on GitHub. Check there that name, version and fingerprint are the ones shown here. |
+| **Taking a closer look** | Not listed yet; the reasons are shown. |
+| **Refused** | Not published; what was found is shown. Change the draft and publish again. |
+| **Live** | Listed on the Marketplace. |
+| **Withdrawn** | Taken off again, with the reason. |
+| **Expired** | Nobody confirmed it in time. Publish again. |
+
+What is shown is about the file you sent last, not about changes you made since. If your Ziffr is reached over plain `http` (other than on `localhost`), the Marketplace takes no file from it: use **Download JSON** on My Packs and upload the file on the Marketplace.
+
+A computer is the better place for this step.
 
 ### A draft's file
 

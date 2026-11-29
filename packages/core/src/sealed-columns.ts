@@ -60,7 +60,7 @@ export const SEALED_COLUMNS = {
   // A Pack Draft's document as exact text (spec 0073): it copies Metrics' names and descriptions; the Pack's name,
   // kept beside it for the list; and the address of the file on GitHub it was imported from. Written by pack-drafts.ts
   // with its id (a uuid) made first; the re-encryption job writes all three through seal_pack_draft.
-  pack_drafts: ["document", "name", "github_address"],
+  pack_drafts: ["document", "name", "github_address", "publishing", "publish_status"],
 } as const;
 
 /** Columns sealed together with a blind index, beside the table above on purpose: the re-encryption job seals every

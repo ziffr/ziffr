@@ -160,12 +160,16 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }
   // A Pack Draft's document is too long to compare in the request's address: the database compares it as it writes,
-  // with the name and the address on GitHub. A column that needs no change is passed as it was read.
+  // with every other sealed column. A column that needs no change is passed as it was read.
   if (table === "pack_drafts") {
     const document = String(row.document);
-    const name = typeof row.name === "string" ? row.name : null;
-    const address = typeof row.github_address === "string" ? row.github_address : null;
-    const { data, error } = await db().rpc("seal_pack_draft", { p_workspace: workspaceId, p_id: key, p_was: document, p_document: set.document ?? document, p_name_was: name, p_name: set.name ?? name, p_address_was: address, p_address: set.github_address ?? address });
+    const read = (column: string) => (typeof row[column] === "string" ? (row[column] as string) : null);
+    const kept = (column: string) => set[column] ?? read(column);
+    const { data, error } = await db().rpc("seal_pack_draft", {
+      p_workspace: workspaceId, p_id: key, p_was: document, p_document: set.document ?? document,
+      p_name_was: read("name"), p_name: kept("name"), p_address_was: read("github_address"), p_address: kept("github_address"),
+      p_publishing_was: read("publishing"), p_publishing: kept("publishing"), p_status_was: read("publish_status"), p_status: kept("publish_status"),
+    });
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }

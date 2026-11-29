@@ -1,0 +1,169 @@
+// Publishing a Pack Draft against the database and the stand-in Marketplace (spec 0073, ticket 9; GLOSSARY: Hand-over,
+// Status Key): the file goes as the contract says, the Status Key stays sealed on the server, live, held and refused
+// each show on the draft, and nothing is anyone's but the creator's.
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { packSha256 } from "@ziffr/pack/marketplace";
+import { handOverFields } from "@ziffr/pack/marketplace-publish";
+import { Forbidden, Refused } from "./actor";
+import { db } from "./db";
+import { marketplaceTransport } from "./marketplace";
+import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
+import { PACK_DRAFT_SUMMARY } from "./pack-draft-items";
+import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
+import { PracticeRefused } from "./practice";
+import { workspace } from "./test/db-fixtures";
+import { marketplaceStandIn } from "./test/marketplace-stand-in";
+import { repoFile } from "./test/repo-file";
+import { forgetWorkspaceKey, isSealed } from "./workspace-keys";
+
+process.env.ZIFFR_PACK_DRAFTS = "1";
+process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 73).toString("base64");
+
+const SITE = "https://ziffr.example.test";
+const sales = readFileSync(repoFile("packs/sales-forecast.pack.json"), "utf8");
+const real = marketplaceTransport.request;
+const before = { ZIFFR_MARKETPLACE: process.env.ZIFFR_MARKETPLACE, ZIFFR_MARKETPLACE_URL: process.env.ZIFFR_MARKETPLACE_URL };
+let market = marketplaceStandIn();
+let sent: { url: string; body: string }[] = [];
+
+let w: Awaited<ReturnType<typeof workspace>>;
+const member = async () => w.actor(await w.person("member"), "member");
+type Member = Awaited<ReturnType<typeof member>>;
+/** Lets the next question go out at once. */
+const later = async (id: string) => { const { error } = await db().from("pack_drafts").update({ status_asked_at: null }).eq("id", id); if (error) throw error; };
+
+/** Prepares, hands over as the browser does, and keeps the Status Key the window answers with. */
+async function publish(actor: Member, id: string) {
+  const prepared = await preparePackHandOver(actor, id);
+  const fields = handOverFields(prepared.file, SITE, prepared.nonce);
+  if (!fields.ok) throw new Error(fields.problems[0].message);
+  const answer = market.handOver(new URLSearchParams(fields.value).toString(), SITE);
+  if (!answer.ok) throw new Error(answer.findings[0].message);
+  await keepPackStatusKey(actor, id, { nonce: prepared.nonce, statusKey: answer.statusKey });
+  return { prepared, answer, confirm: () => market.confirm(answer.page, answer.setCookie.split(";")[0]) };
+}
+const shown = async (actor: Member, id: string) => (await listPackDrafts(actor)).find((d) => d.id === id)!;
+
+beforeAll(async () => {
+  w = await workspace("Publishing Packs");
+  Object.assign(process.env, { ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://market.example.com" });
+  marketplaceTransport.request = async (url, init) => {
+    sent.push({ url: url.href, body: String(init.body) });
+    return { ...market.answer(url.pathname.slice(1), String(init.body)), tooBig: false };
+  };
+});
+beforeEach(() => { market = marketplaceStandIn(); sent = []; });
+afterAll(async () => {
+  marketplaceTransport.request = real;
+  for (const [key, value] of Object.entries(before)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  forgetWorkspaceKey(w.id);
+  await w.cleanup();
+});
+
+describe("publishing a Pack Draft", () => {
+  it("shows a held and then a live version, sealed on the server, and the draft takes the published name", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    const { prepared, answer, confirm } = await publish(actor, id);
+    expect(prepared).toMatchObject({ address: "https://market.example.com/publish", id: "unpublished/sales-forecast", version: "1.0.0" });
+    expect((await shown(actor, id)).publish).toMatchObject({ state: "waiting-for-person", version: "1.0.0" });
+
+    const { data } = await db().from("pack_drafts").select("publishing, publish_status").eq("id", id).single();
+    expect(isSealed(data!.publishing as string) && isSealed(data!.publish_status as string)).toBe(true);
+    // The key goes to no browser.
+    expect(JSON.stringify(await listPackDrafts(actor))).not.toContain(answer.statusKey);
+
+    confirm();
+    market.move(answer.statusKey, { state: "held", reasons: ["A moderator looks at the logo."] });
+    expect(await refreshPackStatus(actor, id)).toMatchObject({ state: "held", reasons: ["A moderator looks at the logo."], id: "someone/sales-forecast" });
+    expect(sent).toEqual([{ url: "https://market.example.com/v1/publish/status", body: JSON.stringify({ statusKey: answer.statusKey }) }]);
+    // Not asked again at once.
+    await refreshPackStatus(actor, id);
+    expect(sent).toHaveLength(1);
+
+    market.move(answer.statusKey, { state: "published" });
+    await later(id);
+    expect(await refreshPackStatuses(actor)).toBe(true);
+    expect(await shown(actor, id)).toMatchObject({ version: "1.0.0", publish: { state: "published", id: "someone/sales-forecast" } });
+    expect(JSON.parse((await readPackDraft(actor, id)).document).id).toBe("someone/sales-forecast");
+
+    // The next one is a patch under the published id.
+    expect(await preparePackHandOver(actor, id)).toMatchObject({ id: "someone/sales-forecast", version: "1.0.1" });
+    const { data: events } = await db().from("audit_events").select("kind, object_name, details").eq("workspace_id", w.id).eq("kind", "pack.handed_over").eq("actor_id", actor.personId);
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain(answer.statusKey);
+  });
+
+  it("shows what the Marketplace refused", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    const { answer, confirm } = await publish(actor, id);
+    confirm();
+    market.move(answer.statusKey, { state: "refused", findings: [{ path: "summary", message: "Says too little." }] });
+    await later(id);
+    await refreshPackStatus(actor, id);
+    expect((await shown(actor, id)).publish).toMatchObject({ state: "refused", findings: [{ path: "summary", message: "Says too little." }] });
+    // Nothing can change it, so it is not asked about again.
+    await later(id);
+    sent = [];
+    await refreshPackStatuses(actor);
+    expect(sent.filter((r) => r.body.includes(answer.statusKey))).toHaveLength(0);
+  });
+
+  it("waits for a release under ziffr/ with the fingerprint of the file held", async () => {
+    market = marketplaceStandIn({ handle: "ziffr" });
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    const { prepared, confirm } = await publish(actor, id);
+    confirm();
+    const held = prepared.file.replace("unpublished/", "ziffr/");
+    expect(await refreshPackStatus(actor, id)).toMatchObject({ state: "waiting-for-release", fingerprint: packSha256(held) });
+  });
+
+  it("keeps a Status Key only for a Hand-over of this draft, and in its shape", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    const { nonce } = await preparePackHandOver(actor, id);
+    await expect(keepPackStatusKey(actor, id, { nonce: "x".repeat(43), statusKey: "y".repeat(43) })).rejects.toThrow(Refused);
+    await expect(keepPackStatusKey(actor, id, { nonce, statusKey: "https://example.com/" })).rejects.toThrow(Refused);
+    expect((await shown(actor, id)).publish).toBeNull();
+  });
+
+  it("prepares nothing while the draft has problems or the connection is off", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    const doc = JSON.parse(sales);
+    await replacePackDraft(actor, id, JSON.stringify({ ...doc, summary: PACK_DRAFT_SUMMARY }));
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow("while it has problems");
+    await replacePackDraft(actor, id, sales);
+    process.env.ZIFFR_MARKETPLACE = "off";
+    try {
+      expect(await packPublishing(actor)).toBe("off");
+      await expect(preparePackHandOver(actor, id)).rejects.toThrow(Refused);
+    } finally {
+      process.env.ZIFFR_MARKETPLACE = "on";
+    }
+  });
+
+  it("is the creator's alone, and nothing leaves a Practice Workspace", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    const owner = w.actor(await w.person("owner"), "owner");
+    // One at a time: a promise made before it is awaited rejects with nobody listening.
+    for (const call of [() => preparePackHandOver(owner, id), () => refreshPackStatus(owner, id), () => keepPackStatusKey(owner, id, { nonce: "x".repeat(43), statusKey: "y".repeat(43) })]) {
+      await expect(call()).rejects.toThrow(Forbidden);
+    }
+    const practice = await workspace("Practice publishing", { practice: true });
+    try {
+      const own = practice.actor(await practice.person("owner", { id: practice.practiceFor! }), "owner");
+      const draft = await createPackDraft(own, sales);
+      expect(await packPublishing(own)).toBe("practice");
+      await expect(preparePackHandOver(own, draft.id)).rejects.toThrow(PracticeRefused);
+      expect(sent).toHaveLength(0);
+    } finally {
+      forgetWorkspaceKey(practice.id);
+      await practice.cleanup();
+    }
+  });
+});

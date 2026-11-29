@@ -1,0 +1,33 @@
+// The file a Pack Draft is handed over as (spec 0073, ticket 9; GLOSSARY: Pack Draft): Ziffr sets the id, the version,
+// the lowest format and the Ziffr it needs.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { checkPack } from "./pack";
+import type { Doc } from "./pack-draft-items";
+import { nextPackVersion, preparedPackFile } from "./pack-draft-publish";
+import { repoFile } from "./test/repo-file";
+
+const doc = (name: string) => JSON.parse(readFileSync(repoFile(`packs/${name}.pack.json`), "utf8")) as Doc;
+
+describe("the next version", () => {
+  const published = { id: "someone/pack", version: "2.3.4", parts: ["metrics:a", "positions:boss"] };
+  it("starts at 1.0.0", () => expect(nextPackVersion(undefined, ["metrics:a"])).toBe("1.0.0"));
+  it("raises the major number when something is gone, even if something is new", () => expect(nextPackVersion(published, ["metrics:a", "metrics:b"])).toBe("3.0.0"));
+  it("raises the minor number when something is added", () => expect(nextPackVersion(published, ["metrics:a", "positions:boss", "repeats:team"])).toBe("2.4.0"));
+  it("raises the patch number otherwise", () => expect(nextPackVersion(published, ["positions:boss", "metrics:a"])).toBe("2.3.5"));
+});
+
+describe("the prepared file", () => {
+  it("is under no handle at 1.0.0 before the first publish, and passes the checks", () => {
+    const prepared = preparedPackFile({ ...doc("finance"), id: "someone/else", version: "9.9.9" });
+    expect(prepared).toMatchObject({ id: "unpublished/finance", version: "1.0.0" });
+    expect(checkPack(prepared.file).ok).toBe(true);
+    expect(JSON.parse(prepared.file)).toMatchObject({ id: "unpublished/finance", version: "1.0.0" });
+  });
+  it("takes the lowest format its content fits", () => {
+    const bare = { format: "ziffr.pack/3", id: "unpublished/bare", name: "Bare", version: "1.0.0", summary: "One number.", author: { name: "Someone" }, license: "CC-BY-4.0" } as const;
+    const metrics = doc("finance").contents.metrics!.slice(0, 1).map((m) => ({ key: m.key, metric: (m as unknown as { metric: unknown }).metric }));
+    const { file } = preparedPackFile({ ...bare, contents: { metrics } } as unknown as Doc);
+    expect(JSON.parse(file)).toMatchObject({ format: "ziffr.pack/1", ziffr: ">=0.12" });
+  });
+});

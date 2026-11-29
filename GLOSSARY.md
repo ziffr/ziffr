@@ -450,7 +450,7 @@ One of the numbers that bound every Trial Workspace: people, invitation emails a
 _Avoid_: Plan limit, quota, entitlement
 
 **Practice Workspace**:
-A private Workspace an Installation Admin makes for themself to try Ziffr on made-up numbers (spec 0063). They are its Owner and its only real person; the others are Made-up People. Nothing reaches anyone but that person, or an address they entered themselves: messages to them arrive only by a way they switched on under Send to yourself, every other message stays in the Outbox, they may make View Links, Calendar Links and Webhooks, and nobody can be invited or added as a Contact. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
+A private Workspace an Installation Admin makes for themself to try Ziffr on made-up numbers (spec 0063). They are its Owner and its only real person; the others are Made-up People. Nothing reaches anyone but that person, or an address they entered themselves: messages to them arrive only by a way they switched on under Send to yourself, every other message stays in the Outbox, they may make View Links, Calendar Links and Webhooks, nobody can be invited or added as a Contact, and no Pack is published from it. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
 _Avoid_: Sandbox, test workspace, playground, demo copy
 
 **Made-up Person**:
@@ -590,11 +590,11 @@ A Pack its Marketplace no longer offers: no new installs and no updates. Workspa
 _Avoid_: Banned, removed, recalled, deleted Pack
 
 **Hand-over**:
-A person's browser giving one Pack file to a Marketplace to be published, from the page they are on into a window of the Marketplace's own. It carries no sign-in of Ziffr's and publishes nothing by itself: the person reads what arrived and confirms with a code on the Marketplace's page. One nobody confirms is dropped after an hour.
+A person's browser giving one Pack file to a Marketplace to be published, from a page into a window of the Marketplace's own (Ziffr uses a tab that holds only this). It carries no sign-in of Ziffr's and publishes nothing by itself: the person reads what arrived and confirms with a code on the Marketplace's page. One nobody confirms is dropped after an hour.
 _Avoid_: Submission, upload, push, sync
 
 **Status Key**:
-What a Marketplace's window gives back for one Hand-over, so that Ziffr can ask where it stands and why a version is held or refused. It reads that one Hand-over and allows nothing else: it publishes, changes and withdraws nothing.
+What a Marketplace's window gives back for one Hand-over, so that Ziffr can ask where it stands and why a version is held or refused. It reads that one Hand-over and allows nothing else: it publishes, changes and withdraws nothing. Ziffr keeps it with the Pack Draft, sealed, on the server.
 _Avoid_: Token, API key, publisher key, session
 
 **Webhook**:

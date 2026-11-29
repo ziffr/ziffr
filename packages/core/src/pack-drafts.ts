@@ -10,6 +10,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { checkPack, PACK_LIMITS } from "./pack";
 import { GITHUB_ADDRESS_WORDS, parseGithubFileAddress } from "./pack-draft-github-address";
+import { statusIn, type PackDraftStatus } from "./pack-draft-status";
 import { openRows, sealRow } from "./sealed-columns";
 
 /** The bounds of Pack Drafts: bytes of one draft's text, and drafts one person has (the database holds the count too). */
@@ -33,8 +34,9 @@ export function packDraftsOn(env: Record<string, string | undefined> = process.e
 export type PackDraftSources = Record<string, number | string>;
 
 /** A draft as My Packs lists it: no more of the document than its name and version, either null when it cannot be read,
- * and whether it can be checked on GitHub (the address itself stays on the server). */
-export type PackDraftSummary = { id: string; name: string | null; version: string | null; fromGithub: boolean; updatedAt: string };
+ * whether it can be checked on GitHub (the address itself stays on the server), and where its publishing stands (null for
+ * one never handed over; the Status Key stays on the server). */
+export type PackDraftSummary = { id: string; name: string | null; version: string | null; fromGithub: boolean; updatedAt: string; publish: PackDraftStatus | null };
 
 /** A whole draft, for its creator only: the document is exactly the text last saved, `githubAddress` the file it was
  * imported from, or null. */
@@ -84,19 +86,19 @@ export function checkedDraftDocument(input: unknown): { document: string; name: 
   return { document, name: checked.pack.name, version: checked.pack.version };
 }
 
-/** The actor's own Pack Drafts in this Workspace, newest first. Only name, version, time and whether it
- * came from GitHub leave: see PackDraftSummary. */
+/** The actor's own Pack Drafts in this Workspace, newest first. Only name, version, time, whether it came from GitHub
+ * and where publishing stands leave: see PackDraftSummary. */
 export async function listPackDrafts(actor: Actor): Promise<PackDraftSummary[]> {
   assertMayHaveDrafts(actor);
   // The documents are not read at all.
-  const { data, error } = await db().from("pack_drafts").select("id, name, version, github_address, updated_at")
+  const { data, error } = await db().from("pack_drafts").select("id, name, version, github_address, publish_status, updated_at")
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId)
     .order("created_at", { ascending: false }).order("id");
   if (error) throw error;
   const rows = await openRows("pack_drafts", actor.workspaceId, data);
   return rows.map((r) => ({
     id: r.id as string, name: r.name as string | null, version: r.version as string | null,
-    fromGithub: typeof r.github_address === "string", updatedAt: r.updated_at as string,
+    fromGithub: typeof r.github_address === "string", updatedAt: r.updated_at as string, publish: statusIn(r.publish_status),
   }));
 }
 

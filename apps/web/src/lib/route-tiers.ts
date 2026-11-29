@@ -89,6 +89,8 @@ export const ROUTE_TIERS = {
   "/settings/packs/drafts/[id]/about": "desktop-first",
   "/settings/packs/drafts/[id]/questions": "desktop-first",
   "/settings/packs/drafts/[id]/preview": "desktop-first",
+  "/settings/packs/drafts/[id]/publish": "desktop-first",
+  "/settings/packs/drafts/[id]/publish/send": "desktop-first",
   "/settings/library/playground": "desktop-first",
   "/installation": "desktop-first",
   "/installation/feedback": "desktop-first",

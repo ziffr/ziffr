@@ -71,6 +71,7 @@ export const AUDIT_KINDS = {
   "pack.updated": "updated the Pack",
   "pack.uninstalled": "uninstalled the Pack",
   "pack.set_up": "set up Metrics, a dashboard or a Workflow from the Pack",
+  "pack.handed_over": "handed over to the Marketplace the Pack",
   "dashboard.created": "created the dashboard",
   "dashboard.deleted": "deleted the dashboard",
   "metric.created": "created the Metric",
