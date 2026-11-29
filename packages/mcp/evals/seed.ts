@@ -7,7 +7,7 @@ import { ask, reply } from "@ziffr/core/questions";
 import type { workspace } from "@ziffr/core/test/db-fixtures";
 
 /** The Workspace a seed fills; `teammateIds` follow the scenario's `teammates` (here: Anna, then Chris). */
-export type SeedContext = { w: Awaited<ReturnType<typeof workspace>>; personId: string; teammateIds: string[]; language: "de" | "en" };
+type SeedContext = { w: Awaited<ReturnType<typeof workspace>>; personId: string; teammateIds: string[]; language: "de" | "en" };
 /** Fills a scenario's Workspace. */
 export type Seed = (c: SeedContext) => Promise<void>;
 
