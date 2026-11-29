@@ -296,7 +296,7 @@ The Metrics that a picked dashboard, deck or widget shows come along, with the M
 
 **Widgets** lists the Widget Templates your team saved and the widgets on dashboards you may change, when you see every Metric they show. Widget Templates that came with another Pack are not listed. Nor are widgets without a Metric, notes, free layouts and widgets that show all Metrics with a Tag. One widget is enough for a Pack. Notes tied to one period or row stay out. A widget without a title of its own is called after its Metric, so in what is in the draft Ziffr writes **widget** and its View beside its name, for example **(widget, Line)**, and numbers widgets that would still look alike. Whoever installs the Pack finds the widget under the Pack's name where they add a widget. A Pack with a widget needs Ziffr 0.22 or later.
 
-**Continue** on a draft in **My Packs**, or **Update** once a version of it was published, lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
+**Continue** on a draft in **My Packs**, or **Update** once a version of it was published, lists what is in it. Open **Add more to the Pack** below the list to add things. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
 
 **Remove** takes one thing out of the draft; your Workspace stays as it is. It first names what else goes: the Metrics and View Designs that only this thing needed, also ones you had ticked yourself, which you can add again. A Theme stays until you remove it. Something the rest of the Pack uses, such as a Metric on one of its dashboards, cannot be removed before whatever uses it. A Pack holds at least one thing. If it cannot be removed, or the Pack would no longer pass its checks, nothing is saved and the window says why.
 
@@ -304,21 +304,21 @@ A computer is the better place for this step.
 
 ### Tell people
 
-A draft has five steps, shown as links above it: **What's in it**, **Tell people**, **Set-up questions**, **Preview** and [**Publish**](#publish). Go to any of them. **Save** keeps what you wrote in the draft; **Save and go on** also opens the next step.
+A draft has five steps, shown as links above it: **What's in it**, **Tell people**, **Set-up questions**, **Preview** and [**Publish**](#publish). Go to any of them. Under the links each step says what to do now and what comes next, and its main button names where it takes you. **Save and stay here** keeps what you wrote in the draft; **Save and go to step 3: Set-up questions** (or **step 4: Preview**) also opens the next step. When something stops the save, it is listed above the buttons.
 
-**Tell people** asks for the **Name**, one sentence, the **Author**, a logo, **Tags** if you like (see [Export as Pack](#export-as-pack)), **Where the numbers come from**, the license and [the guide](#a-packs-guide). The **Author** travels with the Pack and everyone who sees it reads it: type your name, your team's or your company's. The sentence and the **Author** start empty in a new draft; you can save without them, but [**Publish**](#publish) waits for both. For the license choose **CC BY 4.0** (anyone may use, change and share it, and names you as its author) or **MIT**. A file that names another license keeps it unless you choose one of the two. The tags, the logo, the numbers and the guide are asked as in [Describe your Pack](#describe-your-pack).
+**Tell people** asks for the **Name**, one sentence and the **Author**. Under **Logo, Tags, number sources, license and guide**, which you can leave as they are, are a logo, **Tags** (see [Export as Pack](#export-as-pack)), **Where the numbers come from**, the license and [the guide](#a-packs-guide). The **Author** travels with the Pack and everyone who sees it reads it: type your name, your team's or your company's. The sentence and the **Author** start empty in a new draft; you can save without them, but [**Publish**](#publish) waits for both. For the license choose **CC BY 4.0** (anyone may use, change and share it, and names you as its author) or **MIT**. A file that names another license keeps it unless you choose one of the two. The tags, the logo, the numbers and the guide are asked as in [Describe your Pack](#describe-your-pack).
 
 ### Set-up questions
 
-The words whoever gets your Pack reads before anything is made, and numbers to ask them for. All of it is optional. A draft with roles or lists also asks their questions; without any, the page says that you add them in [the draft's file](#a-drafts-file), with **Download JSON** and **Upload changed JSON** there. **Try it** walks through the installer's screens of what is saved, with made-up people. Nothing is made or sent.
+The words whoever gets your Pack reads before anything is made, and numbers to ask them for. All of it is optional. A draft with roles or lists also asks their questions; without any, open **Roles and lists are added in the draft's file**: you add them in [the draft's file](#a-drafts-file), with **Download JSON** and **Upload changed JSON** there. **Try it** walks through the installer's screens of what is saved, with made-up people. Nothing is made or sent.
 
 ### Preview
 
-**Preview** shows the Pack as whoever installs it sees it, starting with your one sentence about it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its step, for example the sentence and the author a new draft does not have yet. Nothing here installs or publishes your Pack.
+**Preview** shows the Pack as whoever installs it sees it, starting with your one sentence about it, drawn with Sample Data, with **Try it**. What is left to finish is listed first, each with a link to its place, for example the sentence and the author a new draft does not have yet, followed by **Go to step 5: Publish**. Nothing here installs or publishes your Pack.
 
 **Desktop** and **Phone** switch the size. **Phone** draws the preview in a frame as wide as a phone (390 pixels), laid out as a screen of that width lays it out. It does not show everything a phone would: of a dashboard only the first widgets, decks and Workflows only listed, and not the set-up under **Try it**. A line above the frame names what to look at on a phone. For the desktop size, open the page on a computer.
 
-Under **Made for**, choose **Desktop**, **Phone** or **Both**, then tick **I looked at these sizes**. Both are needed before **Publish** works. Choosing another size takes the tick away, and so does changing what the Pack brings, its guide, set-up questions, roles or lists. Whoever installs the Pack reads your choice as your statement. A file you upload keeps what it says it is made for, and still needs your tick.
+Under **Made for**, choose **Desktop**, **Phone** or **Both**, then tick **I looked at these sizes**. Both are needed before you can publish. Choosing another size takes the tick away, and so does changing what the Pack brings, its guide, set-up questions, roles or lists. Whoever installs the Pack reads your choice as your statement. A file you upload keeps what it says it is made for, and still needs your tick.
 
 On every step, only what the step asks about changes; the rest of the file stays as it is. If the result would not pass the checks of a Pack, or the draft was saved elsewhere in the meantime, nothing is saved and you are told why.
 
@@ -326,11 +326,27 @@ On every step, only what the step asks about changes; the rest of the file stays
 
 **Publish** puts your Pack on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, and only for your own drafts. In the demo and in a Practice Workspace nothing is published.
 
-While something is left to finish, the step lists it and **Publish** is off. Otherwise **Publish** opens a new tab. Press **Publish** there: the Marketplace opens in a window of its own, shows what arrived and asks you to confirm with a code. Allow pop-ups for your Ziffr if the browser blocks the window, and leave the tab open until it says the Marketplace has your file. If the window shows a problem instead, the Marketplace did not take the file: close the window, put right what it names, and press **Publish** again. The tab also says so when the window was closed before the file was taken. Nothing is published until you confirm on the Marketplace, and one nobody confirms is dropped after an hour. Ziffr stores no Marketplace password, and your Marketplace sign-in never passes through it.
+Have ready your email inbox and your phone with an authenticator app. It takes about 3 minutes.
+
+The step shows, from the top:
+
+- **Your last try**, once you have tried: where it stands in plain words, and what to do now. The step asks the Marketplace when you open it and when you come back to the tab; **Check again** asks once more.
+- **Still missing**: everything that stops publishing, each with a link to its place. The button works once nothing is missing. A published Pack holds no email address, phone number or bank account number in any text, so one found in a text is listed here too.
+- **Open the publishing tab**, and under **What will happen** the numbered steps.
+
+Publishing goes like this:
+
+1. The button opens a new Ziffr tab. Ziffr uses this extra tab so that the Marketplace can never reach the tab you work in.
+2. Press **Open the Marketplace window** there. A small window shows what arrived. Allow pop-ups for your Ziffr if the browser blocks it, and press the button again.
+3. In that window, enter your email address and then the code mailed to you. If you are signed in already, you skip this.
+4. The first time only: choose your publisher name, set up your authenticator app and keep the backup codes.
+5. Tick that you may publish it, enter the code from your authenticator app and press **Publish**.
+
+Keep both windows open until the Ziffr tab says what happened: **Published**, **Held for a person: not listed yet** (with the reasons), **Refused: nothing was published** (with what was found), confirmed and waiting, or a window closed before you finished. A window closed early leaves the button to open it again. If the window says the file was not taken, nothing was handed over: close it, put right what it names, and open it again. Nothing is published until you confirm on the Marketplace, and a file nobody confirms is dropped after an hour. Ziffr stores no Marketplace password, and your Marketplace sign-in never passes through it.
 
 - **What the Marketplace gets:** the Pack's file, the address of your Ziffr and your browser's network address. The file holds the **Author**, which the Marketplace lists the Pack with, and every text in the Pack, so a name you typed in one goes with it. Later your Ziffr asks the Marketplace where your Pack stands, which shows it the server's network address and when it asked. It gets no value.
 - **The id and the version** are set for you. The file goes out with an id that begins with `unpublished/`; the Marketplace gives the Pack its name under yours, and the draft takes it once the Pack is live. The first version is 1.0.0. After that the first number goes up when something was removed (a Metric, template, design, Theme, Position or list), the second when something was added, and the last for any other change.
-- Each press is written to the [Audit Log](16-workspace-settings.md#audit-log), with the Pack's name and version.
+- Each time you open the Marketplace window, it is written to the [Audit Log](16-workspace-settings.md#audit-log), with the Pack's name and version.
 
 **My Packs** shows where each draft stands and asks the Marketplace when you open it. **Check status** asks again.
 
@@ -344,7 +360,7 @@ While something is left to finish, the step lists it and **Publish** is off. Oth
 | **Refused** | Not published; what was found is shown. Change the draft and publish again. |
 | **Live** | Listed on the Marketplace. |
 | **Withdrawn** | Taken off again, with the reason. |
-| **Expired** | Nobody confirmed it in time. Publish again. |
+| **Expired** | Nobody confirmed it in time. Open the window again from step 5. |
 
 What is shown is about the file you sent last, not about changes you made since. If your Ziffr is reached over plain `http` (other than on `localhost`), the Marketplace takes no file from it: use **Download JSON** on My Packs and upload the file on the Marketplace.
 

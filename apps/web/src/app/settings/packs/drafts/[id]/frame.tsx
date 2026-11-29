@@ -10,7 +10,7 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { DesktopOnly } from "@/components/desktop-only";
-import { DraftSteps, stepPath, type DraftStep } from "../../draft-steps";
+import { DraftSteps, STEP_SAYS, stepPath, type DraftStep, type StepSays } from "../../draft-steps";
 
 /** The person on a draft's page and the draft's id; not found for whoever may have no drafts, and in the demo. */
 export async function draftViewer(params: Promise<{ id: string }>): Promise<{ id: string; actor: Actor }> {
@@ -43,14 +43,20 @@ export function DraftRefused({ says }: { says: string }) {
   );
 }
 
-/** One step of a draft: the way back, the draft's name, the steps and the step itself. */
-export function DraftFrame({ id, name, step, children }: { id: string; name: string; step: DraftStep; children: React.ReactNode }) {
+/** One step of a draft: the way back, the draft's name, the steps, what to do now and what comes next, and the step
+ * itself. `says` replaces the step's own words; `stay` leaves out every way off the page. */
+export function DraftFrame({ id, name, step, says = STEP_SAYS[step], stay, children }: { id: string; name: string; step: DraftStep; says?: StepSays; stay?: boolean; children: React.ReactNode }) {
   return (
     <>
-      {back}
+      {!stay && back}
       <PageHeader title={name} sub="A Pack Draft. Only you see it." />
       <DesktopOnly path={stepPath(id, step)} />
-      <DraftSteps id={id} step={step} />
+      <DraftSteps id={id} step={step} stay={stay} />
+      <div className="mb-5 max-w-2xl space-y-1 [overflow-wrap:anywhere]">
+        <p className="text-xs text-muted-foreground">Step {step} of 5</p>
+        <h2 className="text-lg font-semibold">{says.todo}</h2>
+        <p className="text-sm text-muted-foreground">{says.next}</p>
+      </div>
       {children}
     </>
   );
