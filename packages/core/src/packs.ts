@@ -1,5 +1,5 @@
 // Installing Packs from an uploaded file (spec 0030, GLOSSARY: Pack, Metric Catalog, Dashboard Template, Deck
-// Template, Workflow Template, View Design, Analysis Recipe, Theme). Every function takes the Actor first.
+// Template, Widget Template, Workflow Template, View Design, Analysis Recipe, Theme). Every function takes the Actor first.
 // Security: a Pack is untrusted input. It is checked in full on the server (checkPack) before anything is shown or
 // written, by Owners and Admins only (Owners for a Pack with Themes), never in the demo. Installing copies each item
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
@@ -15,6 +15,7 @@ import { checkPack, type Pack } from "./pack";
 import { describePlaces, packPlaces, readPlaces, type PackPeople, type PackPlaces } from "./pack-places";
 import { dashboardTemplateFromFile, templateSlots } from "./dashboard-template-file";
 import { deckTemplateFromFile } from "./deck-template-file";
+import { widgetTemplateFromFile } from "./widget-template-file";
 import { workflowTemplateFromFile } from "./workflow-template-file";
 import { themeFromFile } from "./theme-file";
 import { packLogoAddress } from "./brand-logo";
@@ -26,13 +27,14 @@ import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
 import { MAX_WORKSPACE_DESIGNS } from "./view-designs";
-import type { DashboardTemplateBody, DeckTemplateBody, Slot, ThemeSlides, ThemeTokens, WorkflowTemplateBody } from "./types";
+import type { DashboardTemplateBody, DeckTemplateBody, Slot, ThemeSlides, ThemeTokens, WidgetTemplate, WorkflowTemplateBody } from "./types";
 
 /** One item of a Pack as the Packs page lists it before installing, already in the form it would be stored in, so its
  * Preview draws exactly what installing adds (with Sample Data, never a Workspace's values). */
 export type PackPreviewItem =
   | { kind: "metric"; key: string; name: string; description: string; /** How it is calculated, as the Pack says it. */ calculationNote: string; period: string; unit: string; derived: boolean; /** A Total, which is a Derived Metric that adds up one entry of every line of a Repeat. */ total?: boolean }
   | { kind: "dashboard"; key: string; name: string; description: string; slots: Slot[]; body: DashboardTemplateBody }
+  | { kind: "widget"; key: string; name: string; description: string; slots: Slot[]; view: WidgetTemplate["view"]; body: WidgetTemplate["body"]; w: number; h: number }
   | { kind: "deck"; key: string; name: string; description: string; slots: Slot[]; slides: number }
   | { kind: "workflow"; key: string; name: string; description: string; body: WorkflowTemplateBody }
   | { kind: "view"; key: string; name: string; description: string; body: ViewDesign }
@@ -131,14 +133,21 @@ export function storedItems(pack: Pack) {
     };
     return { key, ...row, hash: itemHash(row) };
   });
-  const template = (kind: "dashboard" | "deck" | "workflow", key: string, name: string, description: string, slots: Slot[], body: unknown, extra: Record<string, unknown> = {}) => {
-    const row = { kind, name, description, slots, body };
+  // `own` is what a kind keeps beyond the others, hashed with the rest: a Widget Template's view and size.
+  const template = (kind: "dashboard" | "deck" | "workflow" | "widget", key: string, name: string, description: string, slots: Slot[], body: unknown, extra: Record<string, unknown> = {}, own: Partial<Pick<WidgetTemplate, "view" | "w" | "h">> = {}) => {
+    const row = { kind, name, description, slots, body, ...own };
     return { key, ...row, ...extra, hash: itemHash(row) };
   };
   const templates = [
     ...(c.dashboards ?? []).map(({ key, template: t }) => { const made = dashboardTemplateFromFile(t, designs); return template("dashboard", key, t.name, t.description ?? "", made.slots, made.body); }),
     ...(c.decks ?? []).map(({ key, template: t }) => template("deck", key, t.name, t.description ?? "", templateSlots(t.slots), deckTemplateFromFile(t, designs, null) as DeckTemplateBody, t.theme ? { theme_key: t.theme } : {})),
     ...(c.workflows ?? []).map(({ key, template: t }) => template("workflow", key, t.name, t.description ?? "", [], workflowTemplateFromFile(t))),
+    ...(c.widgets ?? []).map(({ key, template: t }) => {
+      const made = widgetTemplateFromFile(t, designs);
+      // The checks have held every design a widget names to this Pack.
+      if (!made) throw new Error(`The widget “${key}” names a View Design this Pack does not hold.`);
+      return template("widget", key, t.name, t.description ?? "", made.slots, made.body, {}, { view: made.view, w: made.w, h: made.h });
+    }),
   ];
   const views = [...(c.views ?? []).map((v) => ({ key: v.key, body: v.design })), ...recipeDesigns].map(({ key, body }) => ({ key, name: body.name, body, hash: itemHash({ name: body.name, body }) }));
   const packLogo = packLogoOf(pack);
@@ -163,9 +172,9 @@ async function blockedFor(actor: Actor, pack: Pack): Promise<string | null> {
     db().from("team_templates").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
   ]);
   if (!data && (installs.count ?? 0) >= PACK_CAPS.installs) return `A Workspace keeps at most ${PACK_CAPS.installs} Packs; uninstall one first.`;
-  const adds = (k: "metrics" | "dashboards" | "decks" | "workflows") => pack.contents[k]?.length ?? 0;
+  const adds = (k: "metrics" | "dashboards" | "decks" | "workflows" | "widgets") => pack.contents[k]?.length ?? 0;
   if ((entries.count ?? 0) + adds("metrics") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Packs; uninstall a Pack first.`;
-  if ((templates.count ?? 0) + adds("dashboards") + adds("decks") + adds("workflows") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; delete some first.`;
+  if ((templates.count ?? 0) + adds("dashboards") + adds("decks") + adds("workflows") + adds("widgets") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; delete some first.`;
   if (data) return `${pack.name} ${data.version} is installed already. Updating an installed Pack comes in a later version of Ziffr.`;
   const views = (pack.contents.views?.length ?? 0) + (pack.contents.analyses?.length ?? 0);
   if (views) {
@@ -264,6 +273,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
   const items: PackPreviewItem[] = [
     ...(pack.contents.metrics ?? []).map(({ key, metric: m, total }): PackPreviewItem => ({ kind: "metric", key, name: m.name, description: m.description ?? "", calculationNote: m.calculationNote ?? "", period: m.period, unit: m.unit ?? "", derived: m.formula !== undefined || Boolean(total), ...(total ? { total: true } : {}) })),
     ...(pack.contents.dashboards ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "dashboard", key, name: t.name, description: t.description, slots: t.slots, body: t.body as DashboardTemplateBody }; }),
+    ...(pack.contents.widgets ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key) as (typeof stored.templates)[number] & Pick<WidgetTemplate, "view" | "body" | "w" | "h">; return { kind: "widget", key, name: t.name, description: t.description, slots: t.slots, view: t.view, body: t.body, w: t.w, h: t.h }; }),
     ...(pack.contents.decks ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "deck", key, name: t.name, description: t.description, slots: t.slots, slides: (t.body as DeckTemplateBody).slides.length }; }),
     ...(pack.contents.workflows ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "workflow", key, name: t.name, description: t.description, body: t.body as WorkflowTemplateBody }; }),
     ...[...(pack.contents.views ?? []), ...(pack.contents.analyses ?? [])].map(({ key }): PackPreviewItem => { const v = views.get(key)!; return { kind: "view", key, name: v.name, description: v.body.description ?? "", body: v.body }; }),
@@ -322,7 +332,7 @@ export type InstalledPack = {
   logo: string | null;
   /** What Help has of it (installed-pack-guides.ts): its guide, only where its numbers come from, or nothing. */
   help: PackHelp;
-  added: { kind: "metric" | "dashboard" | "deck" | "workflow" | "view" | "theme"; name: string }[];
+  added: { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme"; name: string }[];
   /** Its Positions, Repeats and proposed Shares in words (spec 0058), of the items it still has, or null. */
   people: PackPeople | null;
   /** The Repeats a line can be added to, as something of them was set up here: for Owners and Admins only. */
@@ -351,7 +361,7 @@ export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]>
     for (const r of rows ?? []) added.get(Number(r.pack_install_id))?.push({ kind: kind(r), name: String(r.name) });
   };
   add(cat.data, () => "metric");
-  add(tpl.data, (r) => r.kind as "dashboard" | "deck" | "workflow");
+  add(tpl.data, (r) => r.kind as "dashboard" | "widget" | "deck" | "workflow");
   add(des.data, () => "view");
   add(thm.data, () => "theme");
   // What each install still has, by install, kind and key: its Positions are said of these.
