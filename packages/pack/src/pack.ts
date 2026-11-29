@@ -24,6 +24,7 @@ import { textsAimedAtAssistants } from "./assistant-words.js";
 import { AUDIENCE_SCHEMA, checkAudience, type PackAudience } from "./audience.js";
 import { checkGuide, guideAsRead, PACK_GUIDE_SCHEMA, type PackGuide } from "./pack-guide.js";
 import { checkComesFrom, COMES_FROM_FIELD, type PackComesFrom } from "./comes-from.js";
+import { checkPackTags, PACK_TAGS_SCHEMA, TAGS_SINCE } from "./pack-tag.js";
 import { checkPositions, POSITION_FIELDS, WRAPPER_FIELDS, type PackPosition, type PackRepeat } from "./pack-positions.js";
 import { checkTotals, TOTAL_FIELD, type PackTotal } from "./pack-totals.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
@@ -84,6 +85,8 @@ export type Pack = {
   ziffr?: string;
   /** Whom the Pack is for (spec 0052): ranks it in the Setup Guide, never hides it. Needs `ziffr` beside it. */
   audience?: PackAudience;
+  /** Pack Tags: up to five words that help people find the Pack (spec 0072). */
+  tags?: string[];
   logo?: string;
   listing?: { homepage?: string; support?: string };
   /** Which Automation Templates fill which of its Metric Catalog entries (spec 0043). Installing makes nothing of it. */
@@ -154,6 +157,7 @@ export const PACK_SCHEMA: Schema = {
     license: LICENSE,
     ziffr: { type: "string", maxLength: 20, pattern: "^>=(?:0|[1-9][0-9]{0,3})\\.(?:0|[1-9][0-9]{0,3})(?:\\.(?:0|[1-9][0-9]{0,3}))?$", description: "the oldest Ziffr that can install it, such as “>=0.12”" },
     audience: AUDIENCE_SCHEMA,
+    tags: PACK_TAGS_SCHEMA,
     logo: {
       type: "string",
       // 4 base64 characters per 3 bytes, and the longest prefix a data address has.
@@ -302,7 +306,7 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
     needsOwner: (pack.contents.themes?.length ?? 0) > 0,
     // Only the texts people and assistants read: names, descriptions and words, the guide's as a person reads them. Keys,
     // formats and enums cannot hold a sentence, and `listing` holds only addresses.
-    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, guide: pack.guide && guideAsRead(pack.guide), contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
+    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, guide: pack.guide && guideAsRead(pack.guide), contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
   };
 }
 
@@ -313,6 +317,10 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
     return;
   }
   if (p.audience !== undefined) checkAudience(p.audience, p.ziffr, at);
+  if (p.tags !== undefined) {
+    checkPackTags(p.tags, at);
+    if (p.ziffr === undefined || versionBelow(p.ziffr, TAGS_SINCE)) at(p.ziffr === undefined ? "tags" : "ziffr", `Pack Tags need the field “ziffr”, at least “>=${TAGS_SINCE}”: an older Ziffr does not read them.`);
+  }
   if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);

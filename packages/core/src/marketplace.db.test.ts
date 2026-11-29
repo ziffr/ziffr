@@ -11,6 +11,10 @@ import { forgetStoredSettings } from "./settings-in-effect";
 import { PACK } from "./pack.test";
 import { testKeys } from "./test/marketplace-keys";
 import { opened, workspace } from "./test/db-fixtures";
+import { PACK_ZIFFR_VERSION } from "./ziffr-version";
+
+/** The address of a search for these (encoded) words. */
+const search = (q: string) => `https://market.example.com/v1/packs?q=${q}&ziffr=${PACK_ZIFFR_VERSION}`;
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -69,11 +73,34 @@ describe("the Marketplace connection", () => {
     expect(sent).toEqual([]);
   });
 
-  it("lists free Packs whose every field passes, and sends only the search words", async () => {
+  it("lists free Packs whose every field passes, and sends only the search words and Ziffr's version", async () => {
     const w = await ws("Northwind"); const ann = await w.person("owner");
     const found = await searchMarketplace(w.actor(ann), "  saas   metrics ");
     expect(found.map((p) => p.id)).toEqual(["ziffr/saas-metrics"]);
-    expect(sent).toEqual([{ method: "GET", url: "https://market.example.com/v1/packs?q=saas%20metrics", body: undefined }]);
+    expect(sent).toEqual([{ method: "GET", url: search("saas%20metrics"), body: undefined }]);
+  });
+
+  it("sends the filters and Pack Tag a person chose, only values Ziffr knows, and nothing else", async () => {
+    const w = await ws("Northwind"); const ann = await w.person("owner");
+    await searchMarketplace(w.actor(ann), "a&industry=saas", { function: "sales", industry: "saas", size: "11-50", customer: "b2b", tag: "B2B SaaS", firstSteps: true });
+    expect(sent.at(-1)!.url).toBe(`${search("a%26industry%3Dsaas")}&function=sales&industry=saas&size=11-50&customer=b2b&tag=B2B%20SaaS&firstSteps=true`);
+    await searchMarketplace(w.actor(ann), "", { function: "everything", industry: "saas&q=x", size: 12, tag: "<b>", firstSteps: "yes", workspace: w.id } as never);
+    expect(sent.at(-1)!.url).toBe(search(""));
+  });
+
+  it("keeps what it knows of a listing, drops the rest without dropping the Pack, and features three at most", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const base = { name: "N", summary: "S.", author: "A", license: "MIT", version: "1.0.0" };
+    const place = (rank: number) => ({ featured: { rank, line: "Why." } });
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [
+      { ...base, id: "a/all", description: "Moderated.", audience: { industries: ["saas", "later"], later: ["x"] }, tags: ["Sales", "<b>"], firstSteps: true, topics: ["money", "later"], ...place(2) },
+      { ...base, id: "a/odd", description: "<b>x</b>", audience: "all", tags: "Sales", firstSteps: "yes", topics: 1, featured: { rank: 1, line: "See https://evil.example" } },
+      { ...base, id: "a/4", ...place(3) }, { ...base, id: "a/1", ...place(1) }, { ...base, id: "a/2", ...place(2) },
+    ] }) });
+    expect(await searchMarketplace(w.actor(ann), "")).toEqual([
+      { ...base, id: "a/all", description: "Moderated.", audience: { industries: ["saas"] }, tags: ["Sales"], firstSteps: true, topics: ["money"], ...place(2) },
+      { ...base, id: "a/odd" }, { ...base, id: "a/4" }, { ...base, id: "a/1", ...place(1) }, { ...base, id: "a/2", ...place(2) },
+    ]);
   });
 
   const PACK_ID = "ziffr/saas-metrics";
@@ -195,7 +222,7 @@ describe("the Marketplace connection", () => {
     const base = { name: "N", summary: "S.", author: "A", license: "MIT", version: "1.0.0" };
     answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [{ ...base, id: "a/new", newCreator: true, more: "ignored" }, { ...base, id: "a/old", newCreator: false }, { ...base, id: "a/odd", newCreator: "yes" }] }) });
     expect(await searchMarketplace(w.actor(ann), "")).toEqual([{ ...base, id: "a/new", newCreator: true }, { ...base, id: "a/old" }]);
-    expect(sent.at(-1)!.url).toBe("https://market.example.com/v1/packs?q=");
+    expect(sent.at(-1)!.url).toBe(search(""));
   });
 
   it("remembers whether the statement says a moderator looked, from the Preview to the installed Pack and its updates", async () => {

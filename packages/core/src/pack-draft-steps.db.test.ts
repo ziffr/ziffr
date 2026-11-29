@@ -41,7 +41,7 @@ async function drafted() {
 /** What "Tell people" sends back when the person changes nothing but what is given. */
 async function about(actor: Parameters<typeof packDraftAbout>[0], id: string, change: Record<string, unknown> = {}) {
   const was = await packDraftAbout(actor, id);
-  return { seen: was.updatedAt, name: was.name, summary: was.summary, author: was.author, license: was.license, logo: { keep: true }, comesFrom: was.comesFrom, guide: was.guide, ...change };
+  return { seen: was.updatedAt, name: was.name, summary: was.summary, author: was.author, license: was.license, tags: was.tags, logo: { keep: true }, comesFrom: was.comesFrom, guide: was.guide, ...change };
 }
 
 describe("steps 2 to 4 of a Pack Draft", () => {
@@ -86,6 +86,24 @@ describe("steps 2 to 4 of a Pack Draft", () => {
     const after = JSON.parse((await readPackDraft(actor, id)).document);
     expect(after).toMatchObject({ summary: "Numbers for the board.", author: { name: "Northwind" }, listing: { homepage: "https://northwind.example/pack" } });
     expect(after.setUp).toBeUndefined();
+  });
+
+  it("keeps Pack Tags as typed, tidied, names the ones a Pack may not hold, and takes them out when emptied", async () => {
+    const { actor, id } = await drafted();
+    const held = async () => JSON.parse((await readPackDraft(actor, id)).document);
+    const words = { summary: "Numbers for the board.", author: "Northwind" };
+    expect(await savePackDraftAbout(actor, id, await about(actor, id, { ...words, tags: " Finance ,  board   pack, finance" }))).toEqual({ saved: true });
+    expect(await held()).toMatchObject({ tags: ["Finance", "board pack"], ziffr: expect.stringMatching(/^>=/) });
+    expect((await packDraftAbout(actor, id)).tags).toBe("Finance, board pack");
+    expect(checkPack((await downloadPackDraft(actor, id)).document).ok).toBe(true);
+
+    const refused = await savePackDraftAbout(actor, id, await about(actor, id, { tags: "Finance, example.com" }));
+    expect(refused.saved ? [] : refused.problems).toEqual([{ field: "tags", message: expect.stringContaining("example.com") }]);
+    const many = await savePackDraftAbout(actor, id, await about(actor, id, { tags: "aa, bb, cc, dd, ee, ff" }));
+    expect(many.saved ? [] : many.problems.map((p) => p.field)).toEqual(["tags"]);
+
+    await savePackDraftAbout(actor, id, await about(actor, id, { tags: "" }));
+    expect((await held()).tags).toBeUndefined();
   });
 
   it("saves nothing that does not pass, and does not overwrite a draft saved elsewhere", async () => {

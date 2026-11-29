@@ -546,7 +546,7 @@ A file of things to add to a Workspace, with no code: Metric Catalog entries, Da
 _Avoid_: Plugin, add-on, integration, app, bundle
 
 **Pack Audience**:
-The optional part of a Pack's manifest that says whom the Pack is for: industries, segments, Business Functions, employee bands, revenue bands and countries, each from Ziffr's fixed lists. Ziffr ranks Packs by it and never hides one for it.
+The optional part of a Pack's manifest that says whom the Pack is for: industries, segments, Business Functions, employee bands, revenue bands and countries, each from Ziffr's fixed lists. Ziffr ranks Packs by it and never hides one for it; a filter a person chooses for a search narrows the list.
 _Avoid_: Target group, persona, category
 
 **Pack Draft**:
@@ -568,6 +568,14 @@ _Avoid_: Roll-up, consolidation, group sum
 **Pack Guide**:
 What a Pack's creator tells people about it, in five set sections whose titles Ziffr writes: What it's for, What you need, First steps, Each part, and Questions. Headings, paragraphs, lists and bold words only; read before installing and, with the installed Pack, in Help. Not the user guide, which is Ziffr's own, not the Setup Guide, and not the summary of one or two sentences.
 _Avoid_: Readme, manual, documentation, tutorial
+
+**Pack Tag**:
+One of up to five words a publisher gives a Pack so people can find it, in the Pack's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
+_Avoid_: Category, label, keyword, hashtag
+
+**Featured Pack**:
+A Pack the Marketplace's moderator puts at the top of Find a Pack, with one line saying why; at most three at a time, never a withdrawn one. Never paid for.
+_Avoid_: Pinned, promoted, sponsored, spotlight
 
 **Marketplace**:
 Ziffr's catalogue of Packs, checked before they are listed, and of programs outside Ziffr that work with it, such as Feeds. Packs are installed from it into a Workspace; programs outside Ziffr are only listed, and their creators bill for them themselves.
