@@ -25,6 +25,7 @@ Every parameter may be left out, and none is sent twice. The definition `searchR
 | `ziffr` | The asker's Ziffr version |
 | `function`, `industry`, `size`, `customer` | One Business Function, industry, employee band and segment, from the lists of a Pack's `audience` |
 | `tag` | One Pack Tag, whatever its capitals |
+| `madeFor` | `desktop` or `phone`: only the Packs whose publisher says they made them for that size of screen |
 | `firstSteps=true` | Only the ready-made sets of First Steps |
 
 - All chosen filters must fit. A Pack whose audience names other values for a chosen filter is left out. A Pack that names nothing for one stays, after the Packs that name every chosen filter; among those after, the ones naming more of the chosen filters come first.
@@ -57,11 +58,12 @@ A listing may add `"newCreator": true` and, all optional:
 | `description` | Only when the moderator replaced the Pack's description: their words, plain text, as long as a Pack's `summary` at most and never empty. `summary` and the signed file stay the publisher's |
 | `audience` | The manifest's `audience` |
 | `tags` | The manifest's Pack Tags, at most 5 |
+| `madeFor` | As the manifest's `madeFor`: the publisher's own statement, which nobody checks |
 | `firstSteps` | `true` for a ready-made set of First Steps |
 | `topics` | The First Steps topics the Pack serves |
 | `featured` | `{ "rank": 1, "line": "Why it is featured." }`: rank 1 to 3, each once, the line plain text of at most 140 characters. Never a withdrawn Pack |
 
-Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, a malformed `featured` and any beyond the third, and keeps the Pack. The signed file, not the listing, says what a Pack is.
+Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, an unknown size in `madeFor`, a malformed `featured` and any beyond the third, and keeps the Pack. The signed file, not the listing, says what a Pack is.
 
  Only free licenses are offered: `CC-BY-4.0` and `MIT`. Ziffr drops a listing that does not pass and ignores fields it does not know.
 

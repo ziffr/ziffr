@@ -26,6 +26,7 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { UNSIGNED_WARNING as UNSIGNED } from "@ziffr/core/pack";
 import type { PackPreview, PackPreviewItem } from "@ziffr/core/packs";
 import type { NumberStyle } from "@ziffr/core/number-style";
+import { checkedByPublisher } from "./made-for-words";
 import { PackLogo, Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 
@@ -147,6 +148,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
         )}
         <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground max-md:[&_a]:inline-flex max-md:[&_a]:min-h-11 max-md:[&_a]:min-w-11 max-md:[&_a]:items-center">
           <span>Under {manifest.license}.</span>
+          {manifest.madeFor && <span>{checkedByPublisher(manifest.madeFor)}</span>}
           <ListingLink href={manifest.listing?.homepage} unsigned={preview.unsigned}>Its page</ListingLink>
           {preview.report && <ReportLink href={preview.report} name={manifest.name} />}
         </p>

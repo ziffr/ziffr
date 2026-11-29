@@ -6,13 +6,14 @@
 // Ed25519 signature of a statement's exact bytes; the statement names the file by id, version and SHA-256; a Pack is
 // withdrawn, or a withdrawal taken back, only by a signed statement with a sequence number, so an older one never
 // replaces a newer one; only a reserve key revokes a signing key; web addresses are built here from checked parts and
-// from nothing else. A listing is not signed: its description, audience, tags, First Steps mark and featured line say what to show
+// from nothing else. A listing is not signed: its description, audience, tags, sizes it says it was made for, First Steps mark and featured line say what to show
 // and decide nothing, and what of them a reader does not take is dropped. The status of a Hand-over is not signed, so it only says what to show: nothing is installed,
 // withdrawn or trusted because of it, and its file must be the one that was handed over.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 import { AUDIENCE_PARTS, knownAudience, type PackAudience } from "./audience.js";
 import { APP_REFUSED, appText, isWholeText, plainText } from "./file-text.js";
 import { checkSchema, MAX_PROBLEMS, parseJson, under, type FormatCheck, type Problem, type Schema } from "./json-check.js";
+import { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, PACK_SIZE_SCHEMA, type PackSize } from "./made-for.js";
 import { HAND_OVER_SCHEMAS, packNaming, packWithHandle, TOKEN, UNCHOSEN_HANDLE } from "./marketplace-publish.js";
 import { checkPack, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
 import { checkPackTags, knownPackTags, PACK_TAG_SCHEMA, PACK_TAGS_SCHEMA } from "./pack-tag.js";
@@ -113,6 +114,7 @@ const LISTING = object(
     description: { ...plainText(PACK_LIMITS.summary), minLength: 1, description: "Set only when the Marketplace’s moderator replaced the Pack’s description: plain text with no web address." },
     audience: LISTED_AUDIENCE,
     tags: PACK_TAGS_SCHEMA,
+    madeFor: { ...MADE_FOR_SCHEMA, description: "As the manifest’s “madeFor”: the publisher’s own statement. A reader drops what it does not know." },
     firstSteps: { type: "boolean", description: "true when First Steps offers the Pack as a ready-made set (spec 0070)." },
     topics: list(LISTED_KEY, MARKETPLACE_CONTRACT.keys, "The First Steps topics a Pack for private use fits (spec 0070). A reader drops those it does not know."),
     featured: FEATURED,
@@ -176,6 +178,7 @@ export const MARKETPLACE_SCHEMAS = {
     size: { ...LISTED_KEY, description: "One employee band: the company size." },
     customer: { ...LISTED_KEY, description: "One segment: the kind of customer." },
     tag: PACK_TAG_SCHEMA,
+    madeFor: { ...PACK_SIZE_SCHEMA, description: "Only the Packs whose publisher says they made them for this size of screen." },
     firstSteps: { enum: ["true"], description: "Only the Packs First Steps offers." },
   }, [], { additionalProperties: false })),
   packs: titled("Marketplace: GET v1/packs", "The Packs that match a search, newest first; with an empty search, the newest of all, and every featured Pack even if it is older than those. With a filter, all chosen filters must fit: a Pack that names other values is left out, and one that names nothing for a filter comes after those that name every chosen one, those naming more of them first. Filters and order are applied before the answer is cut to its length. Each Pack stands with its newest version the asker can read.", object({ packs: list(LISTING, MARKETPLACE_CONTRACT.results, "Listings; Ziffr reads the first of them and drops one that does not pass.") }, ["packs"])),
@@ -229,12 +232,12 @@ export type MarketplaceListing = {
   id: string; name: string; summary: string; author: string; license: string; version: string; newCreator?: boolean;
   /** The moderator's words in the place of the Pack's own description, when they replaced it. */
   description?: string;
-  audience?: PackAudience; tags?: string[]; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
+  audience?: PackAudience; tags?: string[]; madeFor?: PackSize[]; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
 };
 /** A Featured Pack's place among the featured ones and the moderator's line saying why. */
 export type FeaturedPlace = { rank: number; line: string };
-/** What a search asks for: its words, the asker's version, one value for each filter and one tag. */
-export type MarketplaceSearch = { q?: string; ziffr?: string; function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
+/** What a search asks for: its words, the asker's version, one value for each filter, one tag and one size of screen. */
+export type MarketplaceSearch = { q?: string; ziffr?: string; function?: string; industry?: string; size?: string; customer?: string; tag?: string; madeFor?: PackSize; firstSteps?: boolean };
 /** The signed statement about one file, as read from its text. */
 export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; version: string; sha256: string; key: string; signed: string; reviewed: boolean };
 /** A statement with its signature, as an answer carries a revocation. */
@@ -337,19 +340,20 @@ export function verifyPackStatement(answer: { file: string } & SignedText, asked
 
 /** The path of a search under the Marketplace's address: its words, and each parameter given, every value encoded. */
 export function marketplaceSearchPath(search: MarketplaceSearch): string {
-  const given = (["ziffr", "function", "industry", "size", "customer", "tag"] as const).flatMap((name) => (search[name] ? [[name, search[name]!]] : []));
+  const given = (["ziffr", "function", "industry", "size", "customer", "tag", "madeFor"] as const).flatMap((name) => (search[name] ? [[name, search[name]!]] : []));
   const params = [["q", search.q ?? ""], ...given, ...(search.firstSteps ? [["firstSteps", "true"]] : [])];
   // Half a character, such as a cut leaves behind, cannot be encoded: it is replaced.
   return `v1/packs?${params.map(([name, value]) => `${name}=${encodeURIComponent(value.replace(/\p{Cs}/gu, "\uFFFD"))}`).join("&")}`;
 }
 
 /** What a listing says beyond what it must, as a reader takes it from an answer it does not trust: unknown audience
- * keys, malformed tags, a malformed description and a malformed featured place are dropped, never the listing. That no more than a few Packs are
+ * keys, malformed tags, unknown sizes of screen, a malformed description and a malformed featured place are dropped, never the listing. That no more than a few Packs are
  * featured is the reader's to hold over the whole list. */
-export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "tags" | "firstSteps" | "topics" | "featured"> {
+export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured"> {
   const o = (listing && typeof listing === "object" ? listing : {}) as Record<string, unknown>;
   const audience = knownAudience(o.audience);
   const tags = knownPackTags(o.tags);
+  const madeFor = knownMadeFor(o.madeFor);
   const topics = Array.isArray(o.topics) ? [...new Set(o.topics.slice(0, MARKETPLACE_CONTRACT.keys).filter((t): t is string => checkSchema(LISTED_KEY, t).length === 0))] : [];
   const featured = checkSchema(FEATURED, o.featured).length ? null : (o.featured as FeaturedPlace);
   const description = o.description !== undefined && checkSchema(LISTING.properties!.description!, o.description).length === 0 ? (o.description as string) : null;
@@ -357,6 +361,7 @@ export function listedExtras(listing: unknown): Pick<MarketplaceListing, "descri
     ...(description ? { description } : {}),
     ...(audience ? { audience } : {}),
     ...(tags.length ? { tags } : {}),
+    ...(madeFor.length ? { madeFor } : {}),
     ...(o.firstSteps === true ? { firstSteps: true } : {}),
     ...(topics.length ? { topics } : {}),
     ...(featured ? { featured: { rank: featured.rank, line: featured.line } } : {}),
@@ -483,6 +488,7 @@ export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind,
     value.packs!.forEach((p, n) => {
       if (!FREE_LICENSES.includes(p.license)) at(`packs[${n}].license`, "is a paid license; only free Packs are offered.");
       if (p.tags) checkPackTags(p.tags, (path, message) => at(`packs[${n}].${path}`, message));
+      if (p.madeFor) checkMadeFor(p.madeFor, (path, message) => at(`packs[${n}].${path}`, message));
       if (p.featured && ranks.has(p.featured.rank)) at(`packs[${n}].featured.rank`, `${p.featured.rank} is given to two Packs.`);
       if (p.featured) ranks.add(p.featured.rank);
     });

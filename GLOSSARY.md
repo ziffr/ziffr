@@ -573,6 +573,10 @@ _Avoid_: Readme, manual, documentation, tutorial
 One of up to five words a publisher gives a Pack so people can find it, in the Pack's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
 _Avoid_: Category, label, keyword, hashtag
 
+**Made For**:
+The sizes of screen a Pack was made for, desktop, phone or both, as its publisher says in the Pack's manifest after looking at them. Always the publisher's statement, never Ziffr's: nothing tests it. Shown before installing as "Checked by the publisher on desktop and phone". Not a Route Tier, which says how one of Ziffr's own screens works on a phone.
+_Avoid_: Mobile-ready, responsive, compatible, certified, supported devices
+
 **Featured Pack**:
 A Pack the Marketplace's moderator puts at the top of Find a Pack, with one line saying why; at most three at a time, never a withdrawn one. Never paid for.
 _Avoid_: Pinned, promoted, sponsored, spotlight

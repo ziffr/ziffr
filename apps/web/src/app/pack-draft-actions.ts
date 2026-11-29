@@ -7,6 +7,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, retakePackDraftItem, type PackDraftPick } from "@ziffr/core/pack-draft-items";
 import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
+import { savePackDraftMadeFor } from "@ziffr/core/pack-draft-made-for";
 import { keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
 import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
 import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
@@ -72,6 +73,14 @@ export async function saveDraftSetUp(id: string, input: { seen: string; setUp: P
     const done = await savePackDraftSetUp(await currentActor(), String(id ?? ""), input);
     if (done.saved) revalidatePath("/settings/packs", "layout");
     return done;
+  });
+}
+
+/** Saves what the creator says under "Made for": the sizes, and whether they looked at them. */
+export async function saveDraftMadeFor(id: string, input: { seen: string; sizes: string[]; looked: boolean }) {
+  return attempt(async () => {
+    await savePackDraftMadeFor(await currentActor(), String(id ?? ""), input);
+    revalidatePath("/settings/packs", "layout");
   });
 }
 

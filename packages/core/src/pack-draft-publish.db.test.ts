@@ -8,6 +8,7 @@ import { handOverFields } from "@ziffr/pack/marketplace-publish";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { marketplaceTransport } from "./marketplace";
+import { savePackDraftMadeFor } from "./pack-draft-made-for";
 import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
@@ -33,8 +34,12 @@ type Member = Awaited<ReturnType<typeof member>>;
 /** Lets the next question go out at once. */
 const later = async (id: string) => { const { error } = await db().from("pack_drafts").update({ status_asked_at: null }).eq("id", id); if (error) throw error; };
 
+/** Says what the draft is made for and ticks that it was looked at, without which nothing is prepared. */
+const look = async (actor: Member, id: string) => savePackDraftMadeFor(actor, id, { seen: (await readPackDraft(actor, id)).updatedAt, sizes: ["desktop", "phone"], looked: true });
+
 /** Prepares, hands over as the browser does, and keeps the Status Key the window answers with. */
 async function publish(actor: Member, id: string) {
+  await look(actor, id);
   const prepared = await preparePackHandOver(actor, id);
   const fields = handOverFields(prepared.file, SITE, prepared.nonce);
   if (!fields.ok) throw new Error(fields.problems[0].message);
@@ -126,6 +131,7 @@ describe("publishing a Pack Draft", () => {
   it("keeps a Status Key only for a Hand-over of this draft, and in its shape", async () => {
     const actor = await member();
     const { id } = await createPackDraft(actor, sales);
+    await look(actor, id);
     const { nonce } = await preparePackHandOver(actor, id);
     await expect(keepPackStatusKey(actor, id, { nonce: "x".repeat(43), statusKey: "y".repeat(43) })).rejects.toThrow(Refused);
     await expect(keepPackStatusKey(actor, id, { nonce, statusKey: "https://example.com/" })).rejects.toThrow(Refused);
@@ -141,6 +147,8 @@ describe("publishing a Pack Draft", () => {
     await replacePackDraft(actor, id, JSON.stringify({ ...doc, author: { name: PACK_DRAFT_NO_AUTHOR } }));
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("Name the author of the Pack.");
     await replacePackDraft(actor, id, sales);
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow("Made for");
+    await look(actor, id);
     process.env.ZIFFR_MARKETPLACE = "off";
     try {
       expect(await packPublishing(actor)).toBe("off");
