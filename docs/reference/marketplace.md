@@ -127,15 +127,27 @@ The reasons for these rules:
 | The body is at most 1,399,126 bytes (`HAND_OVER_LIMITS.bodyBytes`). A larger one is refused (413) before it is read whole, and too many Hand-overs are refused (429) | The request needs no account |
 | The request needs no cookie and no Ziffr credential, and publishes nothing | It comes from another site, from an Installation the Marketplace does not know, and any site can send one |
 | `origin` is `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]` | On a plain `http` page elsewhere, anyone on the way could change the file or take the key. An Installation reached that way cannot publish: its owner downloads the file and uploads it on the Marketplace |
-| The request's `Origin` header equals `origin`. A missing or `null` header is refused | The Status Key then goes only to the site that sent the file. The sending page's referrer policy must send its origin: under `no-referrer` or `same-origin` the browser sends `null` |
+| The request's `Origin` header equals `origin`. A missing or `null` header is refused | In a browser, the Status Key then goes only to the site that sent the file. This holds for browsers only: a program can write any header and post a file under any origin. The check protects people's browsers, and the [window's cookie](#the-window) keeps a program's Hand-over from reaching anyone else. The sending page's referrer policy must send its origin: under `no-referrer` or `same-origin` the browser sends `null` |
 
 ### The window
 
-What a person and the sending page can count on:
+**Only the browser that posted continues a Hand-over.** The Marketplace answers `POST publish` with the page itself, not a redirect, and sets a cookie on that answer:
+
+```text
+Set-Cookie: __Host-hand-over-<id>=<value>; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600
+```
+
+- `<value>` is 32 new random bytes, kept with that one Hand-over. `<id>` is the Hand-over's own, so that two windows do not replace each other's cookie. The cookie has no `Domain`, nothing else sets or renews it, and its value stands in no address and no page.
+- A browser keeps this cookie from the answer to a form that another site posted into a window, and sends it with every later step, which comes from the Marketplace's own pages. `SameSite=Strict` may leave it out on a page reached from another site, and `__Host-` stops another subdomain from planting one.
+- Every later step checks that the request carries the cookie of the Hand-over it names, with the value kept: showing the file, asking for and entering the mailed code, signing in, choosing the handle, setting up the authenticator app, confirming, and every page that sends the Status Key message. Without it the Marketplace answers as for a Hand-over it never had.
+- So a waiting Hand-over is never reachable by a link that works in another browser, also not after a reload or the email-code step. The mailed code is typed into this window and the email holds no link to the Hand-over. Being signed in does not replace the cookie, and no account lists a Hand-over nobody confirmed.
+
+What else a person and the sending page can count on:
 
 - The Marketplace keeps a file nobody confirmed for one hour. It lists nothing and sends nobody a message.
 - It runs the publication checks first. A file that fails them gets its problems shown, no code is asked for and no Status Key is sent.
 - It shows which site sent the file, and the Pack's id, name, version and contents as received.
+- Before the person confirms, it says that the sending site will learn their handle: from then on the status answer's `id` holds it.
 - The first time, it confirms the email address with a mailed code, lets the person choose a handle and sets up an authenticator app with backup codes.
 - It publishes only after a 6-digit code, every time. Being signed in never confirms anything by itself, so a page that hands over somebody's file still needs that person to read it and enter a code.
 - Its pages refuse to be shown in a frame (`frame-ancestors 'none'`), so no other site can lay its own page over the code field.

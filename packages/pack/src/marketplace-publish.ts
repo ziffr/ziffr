@@ -112,10 +112,12 @@ export function handOverFields(file: string, origin: string, nonce: string): For
 }
 
 /** What a Marketplace reads from a hand-over request: its body (urlencoded) and its `Origin` header. The header must be
- * the origin the form names, so the Status Key can go only to the site that sent the file. This holds the transport
- * only; the file is still to be checked (`checkPack`). */
+ * the origin the form names, so that in a browser the Status Key can go only to the site that sent the file. A program
+ * can write any header: who may continue a Hand-over is decided by the cookie the Marketplace sets on its answer (see
+ * the contract). This holds the transport only; the file is still to be checked (`checkPack`). */
 export function readHandOver(body: string, originHeader: string | null): FormatCheck<HandOver> {
-  if (body.length > HAND_OVER_LIMITS.bodyBytes) return refuse("", `The form is more than ${HAND_OVER_LIMITS.bodyBytes.toLocaleString("en")} bytes.`);
+  // Bytes, not characters. The length comes first, as it is never more than the bytes and costs nothing.
+  if (body.length > HAND_OVER_LIMITS.bodyBytes || new TextEncoder().encode(body).length > HAND_OVER_LIMITS.bodyBytes) return refuse("", `The form is more than ${HAND_OVER_LIMITS.bodyBytes.toLocaleString("en")} bytes.`);
   // Counted before the body is taken apart, so a body of very many fields costs nothing.
   const names = Object.keys(HAND_OVER_SCHEMAS.handOver.properties);
   if (body.split("&", names.length + 1).length > names.length) return refuse("", "The form has too many fields.");

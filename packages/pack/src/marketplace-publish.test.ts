@@ -78,6 +78,11 @@ describe("a hand-over", () => {
     expect(res.ok).toBe(false);
     if (!res.ok && path) expect(res.problems[0].path).toBe(path);
   });
+  it("counts the body in bytes, not characters", () => {
+    const sent = `pack=${"\u00fc".repeat(HAND_OVER_LIMITS.bodyBytes / 2)}`;
+    expect(sent.length).toBeLessThanOrEqual(HAND_OVER_LIMITS.bodyBytes);
+    expect(readHandOver(sent, ORIGIN)).toMatchObject({ ok: false, problems: [{ path: "", message: expect.stringContaining("bytes") }] });
+  });
 });
 
 describe("the Status Key message", () => {

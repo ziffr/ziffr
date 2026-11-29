@@ -17,16 +17,18 @@ const file = (id = "unpublished/shop", change: Record<string, unknown> = {}) =>
     2,
   );
 
-/** The page's part: hands `sent` over and takes the Status Key from the window's message. */
+/** The page's part: hands `sent` over and takes the Status Key from the window's message. `browser` is what the window
+ * holds afterwards: the address of its later steps and its `Cookie` header. */
 function publish(marketplace: ReturnType<typeof marketplaceStandIn>, sent: string, origin = ZIFFR) {
   const nonce = newToken();
   const fields = handOverFields(sent, origin, nonce);
   if (!fields.ok) throw new Error(fields.problems[0].message);
   const window = {};
   const result = marketplace.handOver(new URLSearchParams(fields.value).toString(), origin);
-  if (!result.ok) return { result, statusKey: null };
+  if (!result.ok) return { result, statusKey: null, browser: null };
   expect(result.targetOrigin).toBe(origin);
-  return { result, statusKey: readStatusKeyMessage({ origin: MARKETPLACE, source: window, data: result.data }, { marketplace: MARKETPLACE, window, nonce }) };
+  const browser = [result.page, result.setCookie.split(";")[0]] as const;
+  return { result, browser, statusKey: readStatusKeyMessage({ origin: MARKETPLACE, source: window, data: result.data }, { marketplace: MARKETPLACE, window, nonce }) };
 }
 
 /** The server's part: asks for the status and holds the answer to the contract and to the file handed over. */
@@ -44,10 +46,11 @@ describe("publishing against the stand-in Marketplace", () => {
   it("takes a first version through every state", () => {
     const marketplace = marketplaceStandIn();
     const sent = file();
-    const statusKey = publish(marketplace, sent).statusKey!;
+    const handedOver = publish(marketplace, sent);
+    const statusKey = handedOver.statusKey!;
     expect(ask(marketplace, statusKey, sent)).toMatchObject({ status: { state: "waiting-for-person", id: "unpublished/shop" }, file: sent });
 
-    marketplace.confirm(statusKey);
+    marketplace.confirm(...handedOver.browser!);
     const named = file("someone/shop");
     expect(ask(marketplace, statusKey, sent)).toMatchObject({ status: { state: "waiting-for-signer", id: "someone/shop" }, file: named });
 
@@ -70,21 +73,46 @@ describe("publishing against the stand-in Marketplace", () => {
   it("makes Ziffr's own Packs wait for their release", () => {
     const marketplace = marketplaceStandIn({ handle: "ziffr" });
     const sent = file("ziffr/shop");
-    const statusKey = publish(marketplace, sent).statusKey!;
-    marketplace.confirm(statusKey);
-    expect(ask(marketplace, statusKey, sent).status.state).toBe("waiting-for-release");
+    const { statusKey, browser } = publish(marketplace, sent);
+    marketplace.confirm(...browser!);
+    expect(ask(marketplace, statusKey!, sent).status.state).toBe("waiting-for-release");
   });
 
   it("drops a Hand-over nobody confirmed after an hour", () => {
     let clock = 0;
     const marketplace = marketplaceStandIn({ now: () => clock });
     const sent = file();
-    const statusKey = publish(marketplace, sent).statusKey!;
+    const handedOver = publish(marketplace, sent);
+    const statusKey = handedOver.statusKey!;
     clock = HAND_OVER_LIMITS.unconfirmedSeconds * 1000 - 1;
     expect(ask(marketplace, statusKey, sent).status.state).toBe("waiting-for-person");
     clock += 1;
     expect(ask(marketplace, statusKey, sent).status.state).toBe("expired");
-    expect(() => marketplace.confirm(statusKey)).toThrow();
+    expect(marketplace.open(...handedOver.browser!)).toBeNull();
+    expect(() => marketplace.confirm(...handedOver.browser!)).toThrow();
+  });
+
+  it("lets only the browser that posted continue a Hand-over", () => {
+    const marketplace = marketplaceStandIn();
+    // A program posts a file and writes the Origin header itself, then sends its window's address to a publisher.
+    const fields = handOverFields(file(), ZIFFR, newToken());
+    if (!fields.ok) throw new Error(fields.problems[0].message);
+    const forged = marketplace.handOver(new URLSearchParams(fields.value).toString(), ZIFFR);
+    if (!forged.ok) throw new Error("The stand-in refused it.");
+    expect(forged.setCookie).toMatch(/^__Host-[^=;]+=[A-Za-z0-9_-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600$/);
+    const [name] = forged.setCookie.split("=");
+    // The publisher's browser holds the cookie of a Hand-over of its own, which opens that one only.
+    const own = publish(marketplace, file("unpublished/club")).browser!;
+    for (const cookies of ["", own[1], `${name}=${newToken()}`]) {
+      expect(marketplace.open(forged.page, cookies)).toBeNull();
+      expect(() => marketplace.confirm(forged.page, cookies)).toThrow();
+    }
+    expect(ask(marketplace, forged.statusKey, file()).status.state).toBe("waiting-for-person");
+    // The browser that posted continues, also on a later step and beside other cookies.
+    const cookie = forged.setCookie.split(";")[0];
+    expect(marketplace.open(forged.page, `${own[1]}; ${cookie}`)).toMatchObject({ origin: ZIFFR, data: forged.data });
+    marketplace.confirm(forged.page, cookie);
+    expect(ask(marketplace, forged.statusKey, file()).status.state).toBe("waiting-for-signer");
   });
 
   it("gives each Hand-over a key of its own, which reads that one only", () => {
