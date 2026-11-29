@@ -20,7 +20,7 @@ vi.mock("./installation-admins", () => ({ isInstallationAdmin: async () => fake.
 const SETTINGS = { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 vi.mock("./settings-in-effect", async (actual) => ({ ...(await actual<object>()), settingsInEffect: async () => SETTINGS }));
 
-const NEVER: WayOut[] = ["invitation", "billing", "feedback", "marketplace_report"];
+const NEVER: WayOut[] = ["invitation", "billing", "feedback", "marketplace_report", "marketplace_publish"];
 const ALWAYS: WayOut[] = ["view_link", "calendar_link"];
 const TO_ONESELF: WayOut[] = ["email", "slack", "telegram"];
 const WAYS: WayOut[] = [...NEVER, ...ALWAYS, ...TO_ONESELF, "webhook"];

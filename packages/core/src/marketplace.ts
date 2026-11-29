@@ -10,7 +10,8 @@
 // signature says where a file came from, the checks are the protection. A Pack counts as withdrawn, or as restored,
 // only by such a statement too; of two, the one with the higher sequence, so leaving one out changes nothing. A
 // statement of a key revoked since is not believed.
-import { checkRevocation, checkWithdrawal, isWholeText, marketplaceKeyId, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+import { checkRevocation, checkWithdrawal, isWholeText, marketplaceKeyId, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { settingsInEffect } from "./settings-in-effect";
@@ -132,6 +133,30 @@ const listing = (x: unknown): MarketplaceListing | null => {
 
 /** Free Packs only: a paid one needs a purchase this Ziffr cannot make yet. */
 const free = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0";
+
+/** Where a Pack's hand-over form is posted (spec 0073), or null while the connection is off or its address refused. The
+ * person's browser posts it, never this server. */
+export async function marketplaceHandOverAddress(): Promise<URL | null> {
+  const c = marketplaceConfig(await settingsInEffect());
+  return c.on && c.url ? new URL(HAND_OVER_PATH, c.url) : null;
+}
+
+/** Asks the Marketplace what became of a hand-over and answers its text, not yet checked; null when it does not know the
+ * Status Key. The Status Key goes in the request's body, to the Marketplace's status address and nowhere else; nothing
+ * else is sent. Asked by pack-draft-publish only, which says who may. */
+export async function marketplaceHandOverStatus(statusKey: string): Promise<string | null> {
+  const { url, env } = await connection();
+  let answer: Answer;
+  try {
+    answer = await marketplaceTransport.request(new URL(STATUS_PATH, url), { method: "POST", body: JSON.stringify({ statusKey }), maxBytes: MARKETPLACE_CONTRACT.statusBytes, env });
+  } catch {
+    throw new MarketplaceUnavailable();
+  }
+  if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
+  if (answer.status === 404) return null;
+  if (answer.status !== 200) throw new MarketplaceUnavailable();
+  return answer.body;
+}
 
 /** Searches the Marketplace for free Packs (Owners and Admins), the newest ones when no word is given, in the order it
  * answers: the search words are all that is sent. */

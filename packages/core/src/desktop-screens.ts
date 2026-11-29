@@ -19,7 +19,7 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/connectors/(send|sources|who-gets-what)", "Connectors", "Connecting other tools means copying addresses, keys and settings between them."),
   screen("/settings/packs", "Packs", "Installing a Pack starts with a file and a look at everything it adds."),
   screen("/settings/packs/new", "Create a Pack", "A Pack is picked from many dashboards, decks and Metrics, which needs room."),
-  screen(`/settings/packs/drafts/${UUID}(/(about|questions|preview))?`, "a Pack Draft", "A Pack is put together from many things, which needs room."),
+  screen(`/settings/packs/drafts/${UUID}(/(about|questions|preview|publish(/send)?))?`, "a Pack Draft", "A Pack is put together from many things, which needs room."),
   screen("/settings/library/playground", "the Playground", "A View Design is written beside its drawing, which needs room."),
   screen("/installation(/feedback)?", "the Installation settings", "These settings are long, with addresses and keys to copy in."),
   screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),

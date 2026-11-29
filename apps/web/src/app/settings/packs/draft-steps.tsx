@@ -4,13 +4,14 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /** The number of a step. */
-export type DraftStep = 1 | 2 | 3 | 4;
+export type DraftStep = 1 | 2 | 3 | 4 | 5;
 
 const STEPS: { step: DraftStep; name: string; at: string }[] = [
   { step: 1, name: "What’s in it", at: "" },
   { step: 2, name: "Tell people", at: "/about" },
   { step: 3, name: "Set-up questions", at: "/questions" },
   { step: 4, name: "Preview", at: "/preview" },
+  { step: 5, name: "Publish", at: "/publish" },
 ];
 
 /** Where a step of a draft is. */
@@ -18,7 +19,7 @@ export const stepPath = (id: string, step: DraftStep) => `/settings/packs/drafts
 /** What a step is called. */
 export const stepName = (step: DraftStep) => STEPS[step - 1].name;
 
-/** The four steps, the one open marked. */
+/** The five steps, the one open marked. */
 export function DraftSteps({ id, step }: { id: string; step: DraftStep }) {
   return (
     <nav aria-label="Steps" className="mb-5">
