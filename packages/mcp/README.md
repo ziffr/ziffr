@@ -40,7 +40,7 @@ Restart the assistant, then pick a Starter (below) or ask it, for example, "What
 The server's tools and Starters, generated from the code (`pnpm test` fails when this list is out of date):
 
 <!-- generated:mcp-tools -->
-**54 tools:** `create_metric`, `update_metric`, `set_metric_workflow`, `propose_share`, `list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `delete_workflow`, `list_alerts`, `create_alert`, `update_alert`, `delete_alert`, `list_snapshots`, `get_snapshot`, `take_snapshot`, `list_actions`, `reply_to_action`, `set_action_status`, `mark_task_done`, `self_check`, `list_metrics`, `list_tags`, `find`, `get_metric`, `get_thread`, `submit_value`, `delete_metric`, `archive_metric`, `restore_metric`, `list_submitters`, `set_submitters`, `list_feeds`, `list_target_series`, `set_target_series`, `list_projections`, `set_projections`, `get_unusual_value_check`, `set_unusual_value_check`, `get_workspace`, `my_schedule`, `period_status`, `list_people`, `list_dashboards`, `get_dashboard`, `list_templates`, `create_dashboard_from_template`, `create_dashboard`, `add_widget`, `update_widget`, `remove_widget`, `update_dashboard`, `add_finding`, `update_finding`.
+**55 tools:** `create_metric`, `update_metric`, `set_metric_workflow`, `get_starter`, `propose_share`, `list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `delete_workflow`, `list_alerts`, `create_alert`, `update_alert`, `delete_alert`, `list_snapshots`, `get_snapshot`, `take_snapshot`, `list_actions`, `reply_to_action`, `set_action_status`, `mark_task_done`, `self_check`, `list_metrics`, `list_tags`, `find`, `get_metric`, `get_thread`, `submit_value`, `delete_metric`, `archive_metric`, `restore_metric`, `list_submitters`, `set_submitters`, `list_feeds`, `list_target_series`, `set_target_series`, `list_projections`, `set_projections`, `get_unusual_value_check`, `set_unusual_value_check`, `get_workspace`, `my_schedule`, `period_status`, `list_people`, `list_dashboards`, `get_dashboard`, `list_templates`, `create_dashboard_from_template`, `create_dashboard`, `add_widget`, `update_widget`, `remove_widget`, `update_dashboard`, `add_finding`, `update_finding`.
 
 **10 Starters:** `what_can_i_do`, `my_week`, `weekly_review`, `record_values`, `build_dashboard`, `explain_metric`, `start_tracking`, `set_targets`, `alert_me`, `share_numbers`.
 <!-- /generated:mcp-tools -->
@@ -83,6 +83,7 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 | `reply_to_action` | Answer questions and tasks | Replies in an Action's Thread as the creator, with a Correction if given; only words, it never approves or confirms |
 | `set_action_status`, `mark_task_done` | Answer questions and tasks | Closes or reopens an Action the creator asked; marks the creator's own Task done |
 | `self_check` | Submit values | Confirms or corrects the creator's own value in a Self-check |
+| `get_starter` | none | The steps of one [Starter](#starters), by its name, for the assistant to follow when the person asked in their own words. Ziffr's own fixed text: no workspace data, and no call to Ziffr |
 | `list_snapshots`, `get_snapshot` | Read dashboards | A dashboard's Snapshots, and one with the values it kept for the Metrics you see now; drafts only if you may open drafts |
 | `propose_share` | Propose sharing; Read dashboards | Prepares sharing a dashboard you own: a View Link to an email address (end date within 90 days, optional message) or a Share to a Member or Group. Shares and sends nothing: it waits in your Actions for 7 days and only you can confirm it in Ziffr; hosts with MCP Apps show a read-only preview in the chat (`ui://ziffr/share-proposal.html`) |
 | `take_snapshot` | Build dashboards | Takes a Snapshot of a dashboard you own or edit for a week, month, quarter, half-year or year that is over; a draft until you show it in Ziffr |
@@ -97,6 +98,8 @@ Each Metric is also a read-only resource, `ziffr://metrics/{slug}`, that you can
 The server also offers ready-made requests as MCP prompts, called Starters in Ziffr (a Ziffr Prompt asks a submitter for a value). A Starter is only text for the assistant: it works through the same tools and key, so it can do nothing the user could not ask for in their own words.
 
 A Starter needs no scope itself; the tools it leads to do.
+
+An assistant can also fetch a Starter's steps itself, with the tool `get_starter`, when the person did not pick it: for a vague or new request, or on a client that does not show prompts. It answers the same text as the prompt without an argument, from the same table in the server, and asks the assistant to take what the person already said and to ask only for what is missing. It takes one of the names below and nothing else, so no free text goes in, and it answers nothing from a workspace, a Pack or an Extension.
 
 | Prompt | Argument (optional) | Needs, to change anything | What the assistant is asked to do |
 | --- | --- | --- | --- |
