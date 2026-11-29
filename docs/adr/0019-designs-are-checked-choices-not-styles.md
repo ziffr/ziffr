@@ -1,0 +1,9 @@
+# Designs are checked choices for Ziffr's renderer, not styles
+
+Proposed (2026-11-29), for [spec 0074](../specs/0074-appearance-and-dashboard-designs-in-packs.md). An Appearance Design or a Dashboard Design in a Pack is data that picks from what Ziffr's renderer already draws: colours as `#RRGGBB` checked for contrast, fonts from the list Ziffr ships, and named choices such as `frames: "ticks"` or `stories.max: 3`. A file never holds CSS, selectors, positions, web addresses, font files or words of its own. The headline and sentences of a Dashboard Design come only from Ziffr's sentence patterns, worked out by the core for each viewer from the values that viewer may see.
+
+We give up two things for this. Designers cannot express everything their mock-ups show: a mask-drawn corner, a font axis or a headline fitted to its box needs a release of Ziffr before any file can choose it, and every new choice is work on the renderer. And Ziffr carries the cost of every choice it offers, in tests and on phones, for good.
+
+Rejected: a CSS file limited by an allow-list. It is the shortest way to the mock-ups, but no list keeps a style from hiding a warning, imitating Ziffr's own messages or making a mark unreadable, and every browser feature added later widens it (ADR 0013). Rejected: a free layout of boxes on a dashboard, which is the Free Layout widget already and would make the reading of a dashboard depend on its author rather than its numbers. Rejected: headlines written by a model or by the file, which would put words on a dashboard that the values do not support, differ between viewers who may see different Metrics, and change a Snapshot after it was taken.
+
+The new formats start as `/0`, read only in Try-outs and in Ziffr's own two Packs, so this decision can still be narrowed before anyone else publishes a design.
