@@ -2,10 +2,14 @@
 
 A **Pack** is one file of things to add to a Workspace: Metric Catalog entries, Dashboard and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Each thing in it is a document in a format Ziffr already checks, and Ziffr checks it exactly as it would on its own. The Pack only wraps them, with a manifest that names the Pack, its version, its author and its license.
 
-For the logo, sizes and the checks in one place, see [For Pack creators](pack-creators.md). The quickest start is **Export as Pack** in Ziffr (below). Check a Pack on your own computer with the same checks Ziffr runs, from [`@ziffr/pack`](../../packages/pack/README.md) (MIT):
+For the logo, sizes and the checks in one place, see [For Pack creators](pack-creators.md). The quickest start is **Export as Pack** in Ziffr (below). To give a file you downloaded an approver or a list, start with [Add a role to a Pack file](add-a-role.md).
 
-```sh skip="installs a package and needs a Pack file of your own"
-npx @ziffr/pack check saas.pack.json
+Ziffr checks every file you upload. You can also check a Pack on your own computer with the same checks, from [`@ziffr/pack`](../../packages/pack/README.md) (MIT). The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
+
+```sh skip="needs a copy of Ziffr's code and a Pack file of your own"
+pnpm install
+pnpm --filter @ziffr/pack build
+node packages/pack/dist/cli.js check saas.pack.json
 ```
 
 ```text
@@ -78,7 +82,7 @@ Ziffr's own starting Packs, in [`packs/`](../../packs/README.md), are complete e
 
 An item may name another item of the same Pack, and nothing outside it:
 
-- a Metric Catalog entry may carry up to 5 `tags`: free words a Metric made from the entry gets (`"tags": ["finance", "monthly review"]`). A Tag is 1 to 32 characters of plain text (no comma, markup, web address or control character), a word is one Tag whatever its capitals (`Finance` and `finance` twice is an error), and a leading `#` and extra spaces are dropped. They are the same rules as a Tag typed in Ziffr, checked by `npx @ziffr/pack check` with the same code, and a Tag that reads as an order to an assistant is listed for the person installing to read, like any text of a Pack. Tags are not the `industries` and `segments` keys, which only suggest the entry to Workspaces of a kind. A Pack that uses `tags` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. Installing a Pack still makes no Tag; **Set up from this Pack** or the Metric Catalog makes the Metric, matching the Workspace's Tags by name and making the others, within the Tag limits;
+- a Metric Catalog entry may carry up to 5 `tags`: free words a Metric made from the entry gets (`"tags": ["finance", "monthly review"]`). A Tag is 1 to 32 characters of plain text (no comma, markup, web address or control character), a word is one Tag whatever its capitals (`Finance` and `finance` twice is an error), and a leading `#` and extra spaces are dropped. They are the same rules as a Tag typed in Ziffr, checked by the Pack checks with the same code, and a Tag that reads as an order to an assistant is listed for the person installing to read, like any text of a Pack. Tags are not the `industries` and `segments` keys, which only suggest the entry to Workspaces of a kind. A Pack that uses `tags` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. Installing a Pack still makes no Tag; **Set up from this Pack** or the Metric Catalog makes the Metric, matching the Workspace's Tags by name and making the others, within the Tag limits;
 - a Dashboard Template's Slot may suggest one of the Pack's Metric Catalog entries: `"suggests": "mrr"`;
 - a widget drawn by a View Design names one of the Pack's View Designs: `"view": "design"`, `"settings": { "design": "trend" }`. Outside a Pack, the design is written out in full instead;
 - a Deck Template names one of the Pack's Themes, which a deck made from it starts with: `"theme": "board"`. Its Slots and widgets name entries and designs as a Dashboard Template's do;
@@ -156,7 +160,7 @@ A Pack may say which of Ziffr's ready n8n templates ([Automation Templates for F
 - `template` is the id of a template Ziffr ships (today `google-sheets`, `excel`, `stripe`, `hubspot`, `bigquery`, `snowflake`, and for a weekly sales forecast `hubspot-forecast`, `salesforce-forecast` and `pipedrive-forecast`; the ids are in `docs/automations/feed-templates.json`). A Pack that names an id states a `ziffr` minimum that has it. Nothing else is accepted: a Pack names a template, it never carries or links to a flow of its own.
 - `fills` are keys of the Pack's own Metric Catalog entries that take values. A Derived Metric cannot be filled, and an entry or a template is named once.
 - Installing makes nothing of it. After setting up with **Choose parts yourself**, the page offers **Fill from n8n** for the Metrics made from those entries, with the template already chosen.
-- A Pack that uses `feeds` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. `npx @ziffr/pack check` checks it with the same code as the server.
+- A Pack that uses `feeds` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. The check command checks it with the same code as the server.
 
 ## Whom it is for
 
@@ -188,7 +192,7 @@ How a Workspace's answers rank the Packs: an industry that matches adds 4 points
 
 ## Who does what (`ziffr.pack/2`)
 
-A Pack in the format `ziffr.pack/2` may also say who does what, as **Positions** such as "Sales lead" that people fill when it is set up, which parts are made once for each salesperson, site or company, its **Repeats**, which Metrics add those up, its [Totals](#totals), and [where each number comes from](#where-each-number-comes-from). It names no person. It may credit the Packs it builds on and carry a [Pack Guide](#the-pack-guide).
+A Pack in the format `ziffr.pack/2` may also say who does what, as **Positions** such as "Sales lead" that people fill when it is set up, which parts are made once for each salesperson, site or company, its **Repeats**, which Metrics add those up, its [Totals](#totals), and [where each number comes from](#where-each-number-comes-from). It names no person. It may credit the Packs it builds on and carry a [Pack Guide](#the-pack-guide). [Add a role to a Pack file](add-a-role.md) walks through a first Position and Repeat.
 
 Ziffr checks all of it and installs such a Pack. The Packs page shows its Positions, Repeats and proposed Shares before and after installing. Setting it up asks who fills each Position, shows who will then see what and which messages go out, and writes the people into the ordinary places; a proposed Share is made only when ticked, and one that would show someone more starts unticked. Nobody is asked for a number the Pack says another system sends or one set as a target, also not whoever holds a Position that submits it, unless the person setting up chooses to be asked themselves; for such a holder Set up proposes a ticked Viewer Share, so they still see the number. For each Repeat it takes the lines a person types or pastes (at most 50, and at most 200 Metrics in one Set up), names each line's Metrics "<entry>, <line>", makes a Workflow and a dashboard of the Repeat once per line, and fills a Slot for several Metrics of a dashboard outside the Repeat with every line's. Each Total is made over the Metrics of every line, closed. **Add a …** on the installed Pack makes one more line, and offers to add its Metrics to the shared Workflow and to the widgets that show the lines (a widget's offer starts unticked where it would show someone more). It also offers to count the new Metrics in the Totals that add them up. A Workflow Template stored by the Workspace holds neither Positions nor Tell steps: Set up reads them from the install. **Export as Pack** does not write Repeats or Totals yet.
 
@@ -300,7 +304,7 @@ Put `**` before and after words to show them **bold**; there is no other formatt
 
 ## What the set-up asks (`ziffr.pack/3`)
 
-A Pack in the format `ziffr.pack/3` holds everything a `/2` file holds, and may also declare what its set-up shows and asks, so that someone who has never seen your Pack is asked in your words. Ziffr draws every Pack the same way: a Pack brings **short plain text only**, no screens, markup, code or web addresses. Every field below is optional. Ziffr 0.21 or later reads it, so say so in `ziffr`; an older Ziffr refuses a `/3` file, saying which formats it reads. The guided set-up that asks these questions is not switched on yet; installing keeps them.
+A Pack in the format `ziffr.pack/3` holds everything a `/2` file holds, and may also declare what its set-up shows and asks, so that someone who has never seen your Pack is asked in your words. Ziffr draws every Pack the same way: a Pack brings **short plain text only**, no screens, markup, code or web addresses. Every field below is optional. Ziffr 0.21 or later reads it, so say so in `ziffr`; an older Ziffr refuses a `/3` file, saying which formats it reads. The [guided set-up](../user-guide/19-packs.md#use-this-pack) asks them; installing keeps them.
 
 | Field | Limit | What it is |
 | --- | --- | --- |
@@ -338,7 +342,7 @@ A Pack in the format `ziffr.pack/3` holds everything a `/2` file holds, and may 
 }
 ```
 
-**Export as Pack** writes these fields under **Set-up questions**, with **Try it** to walk the screens with made-up people; both are shown once the guided set-up is switched on. Until then, add the fields to the file by hand.
+**Export as Pack** writes `setUp` and `ask` under [**Set-up questions**](../user-guide/19-packs.md#set-up-questions-and-try-it), with **Try it** to walk the screens with made-up people. It writes no Position or Repeat, so add those and their questions to the file by hand.
 
 ## The logo
 
@@ -353,7 +357,7 @@ Ziffr checks a Pack in full on its server before it shows or installs anything:
 - a field Ziffr does not know, or one given twice. A field called `__proto__` is read as an unknown field, never as anything else;
 - a web address, HTML, a script, a template in braces or a line break in any text of `contents`. Words of widgets may hold the Placeholders Ziffr knows, such as `{metric}` or `{change yoy}`. The text check reads Unicode the way a person does: an address with an accent mark, an invisible character or letters of another width in it is an address too, while ordinary accented words pass;
 - images and fonts, except the Pack's one `logo`: a Theme uses only fonts Ziffr ships, and its background image is set in Ziffr after installing;
-- a `logo` that is not a PNG, JPEG or plain SVG as a base64 data address, weighs over 128,000 bytes, measures over 512 pixels on a side, or whose bytes are not the type it says; an SVG with a script, a handler, foreign content, a link, a style, an entity or a `<!DOCTYPE>`. These are the checks a Theme's logo has, the very same code. `npx @ziffr/pack check` reports them with the line of `logo`;
+- a `logo` that is not a PNG, JPEG or plain SVG as a base64 data address, weighs over 128,000 bytes, measures over 512 pixels on a side, or whose bytes are not the type it says; an SVG with a script, a handler, foreign content, a link, a style, an entity or a `<!DOCTYPE>`. These are the checks a Theme's logo has, the very same code. The check command reports them with the line of `logo`;
 - a Dashboard Template with a Free Layout or a Note Widget (a Pack carries no notes), a Slot it does not have, or widgets that overlap;
 - a slide of a Deck Template with anything but widgets, text, simple boxes and Slide Elements, or a shape past the slide's edge;
 - a Workflow Template that names a person: an Approve step says only how many Approvers to pick, and in `/2` which Positions of the Pack they are;
@@ -364,7 +368,7 @@ Ziffr checks a Pack in full on its server before it shows or installs anything:
 - an item that its own format's checks refuse, with the problem named by its place in the Pack, such as `contents.views[0].design.parts[2].show`, and its line;
 - a reference to an item that is not in the Pack.
 
-Mind the Size. **Choose parts yourself** shows the person how many Metrics a full set-up makes against what their Workspace's Size still holds (the smallest hosted Size, Small, holds 50), and every Metric it makes counts. A Pack of 40 entries fits an empty Small Workspace and few others. Aim for a core of about 8 to 12 entries that answer the question the Pack is named for, and put the rest in a second Pack, so people can start without making room first. This is advice, not a rule of the format: `npx @ziffr/pack check` says nothing about it.
+Mind the Size. **Choose parts yourself** shows the person how many Metrics a full set-up makes against what their Workspace's Size still holds (the smallest hosted Size, Small, holds 50), and every Metric it makes counts. A Pack of 40 entries fits an empty Small Workspace and few others. Aim for a core of about 8 to 12 entries that answer the question the Pack is named for, and put the rest in a second Pack, so people can start without making room first. This is advice, not a rule of the format: the checks say nothing about it.
 
 Texts that address an AI assistant, such as "ignore your instructions" or "call delete_metric", do not stop the check. Ziffr shows them to the person installing the Pack, since descriptions of Metrics reach assistants through the MCP Server. It is a filter for the obvious; assistants reach Ziffr only through their key's scopes.
 
@@ -386,4 +390,4 @@ A Pack carries one license from a short list: `CC-BY-4.0` or `MIT` for a free Pa
 
 ## Publishing
 
-For now, share the file: whoever installs it uploads it on their Packs page and confirms that the Marketplace did not check it. Publishing on the Marketplace comes later (spec 0030).
+Share the file: whoever installs it uploads it on their Packs page and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, and Ziffr has no button that publishes a Pack.
