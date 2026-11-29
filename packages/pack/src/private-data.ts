@@ -12,7 +12,8 @@ const ibanHolds = (raw: string) => {
   for (const c of s.slice(4) + s.slice(0, 4)) for (const d of String(parseInt(c, 36))) rest = (rest * 10 + Number(d)) % 97;
   return rest === 1;
 };
-const EMAIL = /[\p{L}\p{N}._%+-]+\s?(?:@|\(at\)|\[at\])\s?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/iu;
+// The part before the @ is capped: without a bound, a long text with no @ takes time that grows with its square.
+const EMAIL = /[\p{L}\p{N}._%+-]{1,64}\s?(?:@|\(at\)|\[at\])\s?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/iu;
 // A phone number written as one: from + or 00, or from 0 with a separator after the area code. Amounts, years and
 // dates do not start so.
 const PHONE = /(?:(?<![\p{L}\p{N}.,])(?:\+|00)[ .(\-/]?\d{1,3}(?:[ .()\-/]{0,2}\d){6,12}|(?<![\p{L}\p{N}.,])\(?0\d{1,4}\)?[ /-]\d{2,4}(?:[ -]?\d{2,4}){1,3})(?![\p{L}\p{N}])/u;

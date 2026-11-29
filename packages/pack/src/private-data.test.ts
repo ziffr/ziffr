@@ -11,6 +11,14 @@ describe("a person's own data in a Pack's text", () => {
     expect(privateData("1,200,000 in 2026, up from 900000 on 2025-01-31")).toBeNull();
   });
 
+  it("takes no longer for a long text with no @, and still finds an address after a long run", () => {
+    const run = "a".repeat(40_000);
+    const from = performance.now();
+    expect(privateData(run)).toBeNull();
+    expect(performance.now() - from).toBeLessThan(500);
+    expect(privateData(`${"a".repeat(200)}@example.com`)).toBe("an email address");
+  });
+
   it("names where it is, leaves the logo out and counts only an address of a person in a listing", () => {
     expect(privateDataIn({ logo: "jo@example.com", listing: { site: "https://example.com/030-1234567" }, contents: { metrics: [{ name: "Call 030 1234567" }] } }))
       .toEqual([{ path: "contents.metrics[0].name", what: "a phone number" }]);
