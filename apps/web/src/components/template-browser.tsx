@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DropSource } from "@/app/canvas-actions";
 import type { CanvasData, WidgetTemplate } from "@ziffr/core/types";
+import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { TemplatePreview } from "./preview";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 
@@ -18,6 +19,12 @@ export const BROWSE_TEMPLATES = { title: "Browse templates", description: "Drawn
 export function TemplateBrowser({ data, onUse }: { data: CanvasData; onUse: (s: DropSource) => void }) {
   const [q, setQ] = useState("");
   const match = (...s: string[]) => s.some((x) => x.toLowerCase().includes(q.toLowerCase()));
+  const { own, packs } = widgetTemplatesByPack(data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && match(t.name, t.description)));
+  const teamCard = (t: WidgetTemplate): Card => ({
+    key: `t${t.id}`, name: t.name, blurb: t.description,
+    draw: () => <TemplatePreview template={t} viewer={data.viewer} numberStyle={data.numberStyle} width={232} />,
+    source: { type: "template", id: t.id },
+  });
   const groups: { title: string; cards: Card[] }[] = [
     ...TEMPLATE_GROUPS.map((g) => ({
       title: g.title,
@@ -27,14 +34,8 @@ export function TemplateBrowser({ data, onUse }: { data: CanvasData; onUse: (s: 
         source: { type: "spec", template: t.id, metricIds: [] },
       })),
     })),
-    {
-      title: "The team's",
-      cards: data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && match(t.name, t.description)).map((t): Card => ({
-        key: `t${t.id}`, name: t.name, blurb: t.description,
-        draw: () => <TemplatePreview template={t} viewer={data.viewer} numberStyle={data.numberStyle} width={232} />,
-        source: { type: "template", id: t.id },
-      })),
-    },
+    { title: "The team's", cards: own.map(teamCard) },
+    ...packs.map((p) => ({ title: p.title, cards: p.items.map(teamCard) })),
   ].filter((g) => g.cards.length);
 
   return (

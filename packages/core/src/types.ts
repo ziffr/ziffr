@@ -381,7 +381,8 @@ export type CanvasData = {
 /** exampleIds: the metrics it was made with; each viewer sees only the names of those they can see. */
 /** suggests: in a template from a Pack, the key of the Pack's Metric Catalog entry it suggests. */
 export type Slot = { label: string; multiple: boolean; exampleIds?: number[]; suggests?: string };
-type TemplateBase = { id: number; owner_id: string; name: string; description: string; slots: Slot[]; w: number; h: number; updated_at: string };
+/** pack: the name of the installed Pack a template came with, offered under that name. */
+type TemplateBase = { id: number; owner_id: string; name: string; description: string; slots: Slot[]; w: number; h: number; updated_at: string; pack?: string };
 /** A widget saved with its metrics left open: settings keep Panel.slot instead of metric ids. */
 export type WidgetTemplate = TemplateBase & { kind: "widget"; view: TemplateId; body: { metricSlots: number[]; settings: WidgetSettings; title?: string | null } };
 /** One shape on a slide, in slide coordinates. In a template, widget shapes carry their template part instead of

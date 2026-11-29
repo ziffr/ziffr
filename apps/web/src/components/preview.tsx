@@ -129,6 +129,15 @@ export function DashboardTemplatePreview({ template, viewer, numberStyle, width 
   );
 }
 
+/** A Pack's Widget Template at its own size, its Slots filled with the Pack's Sample Data. */
+export function PackWidgetPreview({ template, viewer, numberStyle, width, pack }: { template: Pick<WidgetTemplate, "view" | "body" | "slots" | "w" | "h">; viewer: string; numberStyle: NumberStyle; width: number; pack: ReturnType<typeof packSample> }) {
+  const data = useMemo(() => withPackSample(sampleCanvasData(viewer, numberStyle), pack), [viewer, numberStyle, pack]);
+  const { view, body, slots, w, h } = template;
+  const widget = useMemo(() => sampleDashboard({ slots, body: { widgets: [{ ...body, title: body.title ?? null, view, x: 0, y: 0, w, h }] } }, "month", pack.fills(slots))[0], [view, body, slots, w, h, pack]);
+  if (TEMPLATES[widget.template]?.kind === "layout") return <LayoutSketch />;
+  return <Preview widget={widget} data={data} size={{ w, h }} width={width} sample />;
+}
+
 function LayoutSketch() {
   return (
     <div className="stock flex h-full items-center justify-center rounded-[var(--radius-card)] p-6">
