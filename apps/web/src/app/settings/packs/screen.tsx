@@ -88,8 +88,8 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
         <TabsContent value="find" keepMounted className="space-y-8">
           {notes.length > 0 && (
             <ul aria-label="Installed Packs to look at" className="space-y-2">
-              {notes.map((note) => (
-                <li key={note} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-input)] border border-input px-3 text-sm">
+              {notes.map((note, i) => (
+                <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-input)] border border-input px-3 text-sm">
                   <span className="min-w-0 py-2 [overflow-wrap:anywhere]">{note}</span>
                   <Button variant="link" className="h-11 px-0" onClick={() => show("installed")}>See Installed</Button>
                 </li>

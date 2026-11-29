@@ -213,7 +213,7 @@ node packages/pack/dist/cli.js check my.pack.json
 
 ## Upload it
 
-**With My Packs switched on:** open **Packs → My Packs**. On the draft, choose **Upload changed JSON** and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
+**With My Packs switched on:** open **Packs → My Packs**. On the draft, choose **More**, then **Upload changed JSON**, and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
 
 | Upload | Adds | Changes |
 | --- | --- | --- |

@@ -1,5 +1,6 @@
-// The Packs page (spec 0030, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for everyone in
-// it but Guests; Owners and Admins install one from a file, after seeing every item drawn with Sample Data.
+// The Packs page (specs 0030 and 0072, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for
+// everyone in it but Guests; Owners and Admins find and install one, after seeing every item drawn with Sample Data;
+// whoever has Pack Drafts has theirs beside them. Which view opens may be named in the address (?view=).
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";

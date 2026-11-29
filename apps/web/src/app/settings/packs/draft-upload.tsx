@@ -119,10 +119,11 @@ const UNLISTED = {
   order: "No item is added, changed or removed. Only the order of items, or an empty list, differs.",
 } as const;
 
-/** One draft's menu panel: its file actions and `children`, the draft's other ones. What a new file would do is shown
- * under the panel and stays when the menu is closed. `fromGithub` offers to check the file the draft was imported from;
- * `menu` is what the row's menu gives its panel. */
-export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { id: string; name: string; fromGithub: boolean; disabled: boolean; menu: ComponentProps<"div">; children: ReactNode }) {
+/** One draft's file actions and `children`, the draft's other ones: with `menu` (what a row's menu gives its panel) they
+ * are that panel, else they are always shown. What a new file would do is shown under them and stays when the menu is
+ * closed. `fromGithub` offers to check the file the draft was imported from. */
+export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { id: string; name: string; fromGithub: boolean; disabled: boolean; menu?: ComponentProps<"div">; children?: ReactNode }) {
+  const look = menu ? "ghost" : "outline";
   const [pending, start] = useTransition();
   const [offer, setOffer] = useState<{ text: string; found: PackDraftOffer } | null>(null);
   const busy = disabled || pending;
@@ -167,10 +168,10 @@ export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { 
   const found = offer?.found;
   return (
     <>
-      <div {...menu} className={MENU_PANEL}>
-        <Button variant="ghost" className="h-11" disabled={busy} aria-label={`Download JSON of ${name}`} onClick={download}><Download aria-hidden /> Download JSON</Button>
-        <PickFile label="Upload changed JSON" name={name} variant="ghost" disabled={busy} onText={compare} />
-        {fromGithub && <Button variant="ghost" className="h-auto min-h-11 whitespace-normal" disabled={busy} aria-label={`Check GitHub for changes to ${name}`} onClick={check}><RefreshCw aria-hidden /> Check GitHub for changes</Button>}
+      <div {...menu} className={menu ? MENU_PANEL : "flex flex-wrap gap-2"}>
+        <Button variant={look} className="h-11" disabled={busy} aria-label={`Download JSON of ${name}`} onClick={download}><Download aria-hidden /> Download JSON</Button>
+        <PickFile label="Upload changed JSON" name={name} variant={look} disabled={busy} onText={compare} />
+        {fromGithub && <Button variant={look} className="h-auto min-h-11 whitespace-normal" disabled={busy} aria-label={`Check GitHub for changes to ${name}`} onClick={check}><RefreshCw aria-hidden /> Check GitHub for changes</Button>}
         {children}
       </div>
       {found?.kind === "problems" && <Problems problems={found.problems} />}

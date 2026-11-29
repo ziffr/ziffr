@@ -18,7 +18,7 @@ Someone with only one view, such as a Member where My Packs is off, sees the ins
 
 ## The installed Packs
 
-**Installed** lists one row for each Pack: its name and version, who it is by, what it added as counts (for example "1 dashboard, 6 Metrics, 1 Workflow") and anything that needs attention, such as a newer version or a withdrawal. Owners, Admins and Members see the list; Guests see no Packs.
+**Installed** lists one row for each Pack: its name and version, who it is by, what it added as counts (for example "6 Metrics, 1 dashboard, 1 Workflow") and anything that needs attention, such as a newer version or a withdrawal. Owners, Admins and Members see the list; Guests see no Packs.
 
 Each row has one main action. For Owners and Admins that is what comes next with the Pack, such as **Set it up**, **Finish setting up** or **Open dashboard**; where there is nothing of that kind, and for everyone else, it is **Read its guide** (or **What it needs**), and for a Pack with neither, **What it added**. **More** (⋯) holds everything else that applies to the Pack and to you:
 
