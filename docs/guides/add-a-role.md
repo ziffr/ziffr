@@ -4,7 +4,7 @@ You have your Pack as a file and want someone to approve its figures, then figur
 
 ## Get the file
 
-**Export as Pack…** under **Workspace → Packs** gives you the file. It writes no Position, Repeat or [Total](packs.md#totals), so add them again after each new export.
+**Export as Pack…** under **Packs** gives you the file. It writes no Position, Repeat or [Total](packs.md#totals), so add them again after each new export.
 
 Where whoever runs the Installation has switched on **My Packs** (it is off unless they did), you can also keep the Pack as a [draft](../user-guide/19-packs.md#a-drafts-file) and choose **Download JSON** on it.
 
@@ -213,7 +213,7 @@ node packages/pack/dist/cli.js check my.pack.json
 
 ## Upload it
 
-**With My Packs switched on:** open **Workspace → Packs → My Packs**. On the draft, choose **Upload changed JSON** and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
+**With My Packs switched on:** open **Packs → My Packs**. On the draft, choose **Upload changed JSON** and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
 
 | Upload | Adds | Changes |
 | --- | --- | --- |

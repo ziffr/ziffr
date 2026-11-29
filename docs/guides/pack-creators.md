@@ -4,7 +4,7 @@ This is the short version for people who make Packs to share or publish. [Writin
 
 ## Make the file
 
-The easiest way is **Workspace → Packs → Export as Pack…**: pick what goes in, name the Pack, choose an **Author** (it starts as your name; use your company's if the Pack is theirs) and download it. The file holds descriptions and layouts, never a value or a person.
+The easiest way is **Packs → Export as Pack…**: pick what goes in, name the Pack, choose an **Author** (it starts as your name; use your company's if the Pack is theirs) and download it. The file holds descriptions and layouts, never a value or a person.
 
 An export writes no roles or lists. To have someone approve a number, or to make it once per shop, see [Add a role to a Pack file](add-a-role.md).
 

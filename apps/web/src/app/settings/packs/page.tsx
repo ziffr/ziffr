@@ -42,7 +42,7 @@ export default async function PacksPage() {
   const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
     <>
-      <PageHeader title="Packs" sub="Ready-made Metric Catalog entries, templates, View Designs and Themes, each a file with no code. Installing one adds them to the Workspace; it makes no Metric until you use them." />
+      <PageHeader title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work." />
       <DesktopOnly path="/settings/packs" />
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.
