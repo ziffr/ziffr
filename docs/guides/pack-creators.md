@@ -6,6 +6,8 @@ This is the short version for people who make Packs to share or publish. [Writin
 
 The easiest way is **Workspace → Packs → Export as Pack…**: pick what goes in, name the Pack, choose an **Author** (it starts as your name; use your company's if the Pack is theirs) and download it. The file holds descriptions and layouts, never a value or a person.
 
+An export writes no roles or lists. To have someone approve a number, or to make it once per shop, see [Add a role to a Pack file](add-a-role.md).
+
 ## Explain it
 
 Say **where each number comes from** (`comesFrom`): a person types it, another system sends it, or it is set once as a target. Ziffr shows it before installing, and the Marketplace lists a Pack only when every number that takes values has it; [the format](packs.md#where-each-number-comes-from) says how.
@@ -25,12 +27,16 @@ A Pack may bring **one logo**, shown with the author's name on the Packs page an
 
 ## Check it before you share it
 
-```sh skip="installs a package and needs a Pack file of your own"
-npx @ziffr/pack check my.pack.json
+Ziffr checks every file you upload and names the line of anything it refuses. To check a file on your own computer, you need a copy of [Ziffr's code](https://github.com/ziffr/ziffr), since the check command is not on npm:
+
+```sh skip="needs a copy of Ziffr's code and a Pack file of your own"
+pnpm install
+pnpm --filter @ziffr/pack build
+node packages/pack/dist/cli.js check my.pack.json
 ```
 
-This runs the very same checks Ziffr runs when someone installs the Pack, logo included, and names the line of anything it refuses. Add `--ziffr 0.12.0` to also check that the Pack installs on that Ziffr.
+This runs the very same checks Ziffr runs when someone installs the Pack, logo included. Add `--ziffr 0.21.0` to also check that the Pack installs on that Ziffr.
 
 ## Then
 
-Share the file, or publish it on the Marketplace when that is open to you. Whoever installs an uploaded file is told that nobody vouches for it; a signed one says the Marketplace does.
+Share the file. Publishing on the Marketplace is not open to other people yet. Whoever installs an uploaded file is told that nobody vouches for it; a signed one says the Marketplace does.

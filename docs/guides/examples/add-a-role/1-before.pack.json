@@ -1,0 +1,33 @@
+{
+  "format": "ziffr.pack/2",
+  "id": "northwind/shop-takings",
+  "name": "Shop takings",
+  "version": "1.0.0",
+  "summary": "Takings, reported every week and approved.",
+  "author": { "name": "Northwind" },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.20",
+  "contents": {
+    "metrics": [
+      {
+        "key": "takings",
+        "comesFrom": { "by": "person" },
+        "metric": { "format": "ziffr.metric/1", "name": "Takings", "period": "week", "aggregation": "sum", "polarity": "higher" }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "weekly",
+        "template": {
+          "format": "ziffr.workflow-template/1",
+          "name": "Weekly takings",
+          "dueWorkingDays": 2,
+          "steps": [
+            { "type": "approve", "approvers": 1 },
+            { "type": "publish", "lock": false }
+          ]
+        }
+      }
+    ]
+  }
+}
