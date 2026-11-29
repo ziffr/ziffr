@@ -10,7 +10,7 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { DesktopOnly } from "@/components/desktop-only";
-import { DraftSteps, type DraftStep } from "../../draft-steps";
+import { DraftSteps, stepPath, type DraftStep } from "../../draft-steps";
 
 /** The person on a draft's page and the draft's id; not found for whoever may have no drafts, and in the demo. */
 export async function draftViewer(params: Promise<{ id: string }>): Promise<{ id: string; actor: Actor }> {
@@ -45,12 +45,11 @@ export function DraftRefused({ says }: { says: string }) {
 
 /** One step of a draft: the way back, the draft's name, the steps and the step itself. */
 export function DraftFrame({ id, name, step, children }: { id: string; name: string; step: DraftStep; children: React.ReactNode }) {
-  const path = `/settings/packs/drafts/${id}`;
   return (
     <>
       {back}
       <PageHeader title={name} sub="A Pack Draft. Only you see it." />
-      <DesktopOnly path={step === 1 ? path : `${path}/${["about", "questions", "preview"][step - 2]}`} />
+      <DesktopOnly path={stepPath(id, step)} />
       <DraftSteps id={id} step={step} />
       {children}
     </>

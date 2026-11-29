@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, retakePackDraftItem, type PackDraftPick } from "@ziffr/core/pack-draft-items";
-import { savePackDraftAbout, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
+import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
+import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
 
 /** Makes a Pack Draft of the viewer's own from what they picked. */
 export async function createDraftFromPick(name: string, pick: PackDraftPick) {
@@ -44,6 +45,15 @@ export async function takeItAgain(id: string, key: string, stamp: string) {
 export async function saveDraftAbout(id: string, input: PackDraftAboutInput) {
   return attempt(async () => {
     const done = await savePackDraftAbout(await currentActor(), String(id ?? ""), input);
+    if (done.saved) revalidatePath("/settings/packs", "layout");
+    return done;
+  });
+}
+
+/** Saves "Set-up questions" into one of the viewer's drafts, or says why nothing was saved. */
+export async function saveDraftSetUp(id: string, input: { seen: string; setUp: PackSetUpChoice }) {
+  return attempt(async () => {
+    const done = await savePackDraftSetUp(await currentActor(), String(id ?? ""), input);
     if (done.saved) revalidatePath("/settings/packs", "layout");
     return done;
   });
