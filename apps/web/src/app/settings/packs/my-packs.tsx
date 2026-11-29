@@ -1,25 +1,39 @@
 "use client";
 // "My Packs" on the Packs page (spec 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its name,
-// version and state, Open, Download JSON, Upload changed JSON, Check GitHub for changes and Delete; Create a Pack,
+// version and state (asked of the Marketplace when the list is opened), Open, Download JSON, Upload changed JSON, Check GitHub for changes and Delete; Create a Pack,
 // Upload a JSON file and Import from GitHub make a new one. The list gets names, versions and ids of the viewer's drafts
 // only; a draft's file reaches the browser when its creator downloads it.
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { removePackDraft } from "@/app/pack-actions";
+import { checkDraftStatus, checkDraftStatuses } from "@/app/pack-draft-actions";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import { DraftFile, NewDraft } from "./draft-upload";
+import { mayStillChange, PublishDetails, publishStateName } from "./publish-state";
 
-/** The list of the viewer's Pack Drafts. */
-export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
+/** The list of the viewer's Pack Drafts. `publishing` is whether the Marketplace may be asked about them. */
+export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; publishing: boolean }) {
   const { confirm, dialog } = useConfirm();
   const [pending, start] = useTransition();
   const [deleted, setDeleted] = useState<string[]>([]);
   const left = drafts.filter((d) => !deleted.includes(d.id));
+  const asks = publishing && drafts.some((d) => mayStillChange(d.publish));
+  // Asked once as the list opens; what cannot be asked stays as it was, with nothing said.
+  useEffect(() => {
+    if (asks) void checkDraftStatuses().catch(() => undefined);
+  }, [asks]);
+  const check = (id: string) => start(async () => {
+    try {
+      unwrap(await checkDraftStatus(id));
+    } catch (e) {
+      toast.error("The Marketplace could not be asked", { description: shown(e) });
+    }
+  });
   const remove = async (id: string, name: string) => {
     if (!(await confirm({ title: `Delete ${name}?`, description: "The draft is gone for good. Nothing in the Workspace changes.", confirmLabel: "Delete draft" }))) return;
     start(async () => {
@@ -46,10 +60,12 @@ export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
                 <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                   <span className="min-w-0 break-words font-medium">{name}</span>
                   {d.version && <span className="fig text-muted-foreground">{d.version}</span>}
-                  <span className="text-xs text-muted-foreground">Draft</span>
+                  <span className="text-xs text-muted-foreground">{publishStateName(d.publish)}</span>
                 </div>
+                {d.publish && <div className="w-full"><PublishDetails status={d.publish} /></div>}
                 <DraftFile id={d.id} name={name} fromGithub={d.fromGithub} disabled={pending}>
                   <Link href={`/settings/packs/drafts/${d.id}`} aria-label={`Open ${name}`} className={buttonVariants({ variant: "outline", className: "h-11" })}>Open</Link>
+                  {publishing && mayStillChange(d.publish) && <Button variant="outline" disabled={pending} aria-label={`Check the status of ${name}`} onClick={() => check(d.id)}>Check status</Button>}
                   <Button variant="outline" disabled={pending} aria-label={`Delete ${name}`} onClick={() => remove(d.id, name)}><Trash2 aria-hidden /> Delete</Button>
                 </DraftFile>
               </li>

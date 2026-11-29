@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, retakePackDraftItem, type PackDraftPick } from "@ziffr/core/pack-draft-items";
+import { keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
 import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
 import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
 
@@ -56,5 +57,34 @@ export async function saveDraftSetUp(id: string, input: { seen: string; setUp: P
     const done = await savePackDraftSetUp(await currentActor(), String(id ?? ""), input);
     if (done.saved) revalidatePath("/settings/packs", "layout");
     return done;
+  });
+}
+
+/** Prepares one Hand-over of the viewer's own draft: the file, a nonce and the Marketplace's address for the form. */
+export async function prepareDraftHandOver(id: string) {
+  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? "")));
+}
+
+/** Keeps the Status Key the Marketplace's window answered with. It goes to the server and never comes back. */
+export async function keepDraftStatusKey(id: string, nonce: string, statusKey: string) {
+  return attempt(async () => {
+    await keepPackStatusKey(await currentActor(), String(id ?? ""), { nonce: String(nonce ?? ""), statusKey: String(statusKey ?? "") });
+    revalidatePath("/settings/packs", "layout");
+  });
+}
+
+/** Asks the Marketplace where one of the viewer's drafts stands. */
+export async function checkDraftStatus(id: string) {
+  return attempt(async () => {
+    await refreshPackStatus(await currentActor(), String(id ?? ""));
+    revalidatePath("/settings/packs", "layout");
+  });
+}
+
+/** Asks about each of the viewer's drafts that waits for an answer, when My Packs is opened. */
+export async function checkDraftStatuses() {
+  return attempt(async () => {
+    const changed = await refreshPackStatuses(await currentActor());
+    if (changed) revalidatePath("/settings/packs", "layout");
   });
 }

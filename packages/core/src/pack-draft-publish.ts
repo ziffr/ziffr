@@ -10,6 +10,7 @@ import { HAND_OVER_LIMITS, newToken, packNaming, UNCHOSEN_HANDLE } from "@ziffr/
 import { type Actor, Forbidden, Refused } from "./actor";
 import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
+import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
 import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, versionBelow } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
@@ -182,6 +183,8 @@ export async function refreshPackStatus(actor: Actor, id: string): Promise<PackD
 /** Asks about each of the actor's own drafts that waits for an answer, when My Packs is opened. True when something
  * changed. A Marketplace that cannot be asked changes nothing and is not asked about the rest. */
 export async function refreshPackStatuses(actor: Actor): Promise<boolean> {
+  // Said outright, though nothing would be sent anyway: the demo is closed to every call here.
+  refuseInDemo(actor);
   if ((await packPublishing(actor)) !== "on") return false;
   const { data, error } = await db().from("pack_drafts").select("id")
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).not("publishing", "is", null);
