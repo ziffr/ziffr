@@ -307,7 +307,7 @@ A draft is a Pack's JSON file, which you can change with any editor or AI assist
 - **Import from GitHub** makes a new draft of a file you keep in a public repository. Open the file on github.com and paste the address your browser shows, such as `https://github.com/owner/repository/blob/main/my.pack.json`, with nothing after a `?` or `#`. Ziffr stores no GitHub account or token, so for a private file, download it and upload it instead.
 - **Check GitHub for changes**, on a draft made that way, reads the file at that address again. It happens only when you choose it and publishes nothing. You get the same list as for **Upload changed JSON**, and nothing happens until you choose **Replace my draft**.
 
-If the file cannot be read, Ziffr says no more than that, and says so too when the Installation cannot reach GitHub. You can have 30 files read from GitHub in an hour.
+If the file cannot be read, Ziffr says no more than that, and says so too when the Installation cannot reach GitHub. You can have 30 files read from GitHub in an hour. The Installation reads 500 an hour for everyone together, and past that says it cannot reach GitHub.
 
 In a draft made with **Create a Pack**, an item you changed or removed in the file no longer counts as the thing in your Workspace it was copied from. It has no **Take it again**, and adding that thing again puts a copy beside what you wrote.
 

@@ -1,13 +1,14 @@
 // A Pack file from GitHub against the database (spec 0073, ticket 12; GLOSSARY: Pack Draft), with a stand-in for the
 // outbound request: a public file imports and is checked again on request, another address sends nothing, a failed read
 // says no more than that, and the draft is its creator's alone.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { outboundRequest } from "./outbound-request";
 import { PACK_LIMITS } from "./pack";
-import { checkPackDraftOnGithub, GITHUB_READS_PER_HOUR, GITHUB_UNREACHABLE, GITHUB_UNREADABLE, importPackDraftFromGithub } from "./pack-draft-github";
+import { checkPackDraftOnGithub, GITHUB_READS_PER_HOUR, GITHUB_READS_PER_HOUR_ALL, GITHUB_UNREACHABLE, GITHUB_UNREADABLE, importPackDraftFromGithub } from "./pack-draft-github";
 import { replacePackDraftFromUpload } from "./pack-draft-upload";
 import { createPackDraft, listPackDrafts, readPackDraft } from "./pack-drafts";
 import { workspace } from "./test/db-fixtures";
@@ -26,16 +27,26 @@ const newer = JSON.stringify({ ...JSON.parse(sales), summary: "A newer summary."
 const fetched = vi.mocked(outboundRequest);
 const serve = (body: string, status = 200, tooBig = false) => fetched.mockResolvedValue({ status, body, tooBig });
 
+// The key under which the whole Installation's reads are counted.
+const ALL = createHash("sha256").update("ziffr-pack-github:all").digest("hex");
+/** Forgets the Installation's count, which every run of these tests adds to. */
+async function forgetAllReads() {
+  const { error } = await db().from("inbound_requests").delete().eq("key", ALL);
+  if (error) throw error;
+}
+
 let w: Awaited<ReturnType<typeof workspace>>;
 const member = async () => w.actor(await w.person("member"), "member");
 
 beforeAll(async () => {
   w = await workspace("Drafts from GitHub");
+  await forgetAllReads();
 });
 beforeEach(() => {
   fetched.mockReset();
 });
 afterAll(async () => {
+  await forgetAllReads();
   forgetWorkspaceKey(w.id);
   await w.cleanup();
 });
@@ -139,5 +150,16 @@ describe("a Pack file from GitHub", () => {
     await expect(importPackDraftFromGithub(me, ADDRESS)).rejects.toThrow(/in the last hour/);
     expect(fetched).not.toHaveBeenCalled();
     await expect(importPackDraftFromGithub(await member(), ADDRESS)).rejects.toThrow(new Refused(GITHUB_UNREADABLE).message);
+  });
+
+  it(`is read at most ${GITHUB_READS_PER_HOUR_ALL} times an hour for the whole Installation`, async () => {
+    await forgetAllReads();
+    const { error } = await db().from("inbound_requests").insert(Array.from({ length: GITHUB_READS_PER_HOUR_ALL - 1 }, () => ({ key: ALL })));
+    if (error) throw error;
+    serve("", 404);
+    await expect(importPackDraftFromGithub(await member(), ADDRESS)).rejects.toThrow(new Refused(GITHUB_UNREADABLE).message);
+    fetched.mockClear();
+    await expect(importPackDraftFromGithub(await member(), ADDRESS)).rejects.toThrow(new Refused(GITHUB_UNREACHABLE).message);
+    expect(fetched).not.toHaveBeenCalled();
   });
 });

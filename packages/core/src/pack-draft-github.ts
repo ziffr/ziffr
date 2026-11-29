@@ -5,8 +5,8 @@
 // Security: who may have drafts is checked before anything else, so the demo and a switched-off Installation send
 // nothing. The address is untrusted: pack-draft-github-address.ts judges it and builds the one address that is read, on
 // one host, through the guarded outbound request (https, public addresses, no redirect, size and time limits). A failed
-// read says no more than that the file could not be read. A person's reads are counted by the hour. The file and the
-// offer go only to the draft's creator.
+// read says no more than that the file could not be read. Reads are counted by the hour, for each person and for the
+// whole Installation. The file and the offer go only to the draft's creator.
 import { createHash } from "node:crypto";
 import { type Actor, Refused } from "./actor";
 import { db } from "./db";
@@ -18,23 +18,35 @@ import { assertMayHaveDrafts, readPackDraft } from "./pack-drafts";
 
 /** How many files one person may have read from GitHub in an hour. */
 export const GITHUB_READS_PER_HOUR = 30;
+/** How many files the whole Installation reads from GitHub in an hour, so that many accounts together stay bounded. */
+export const GITHUB_READS_PER_HOUR_ALL = 500;
 
 /** What is said when GitHub answered but gave no file Ziffr takes. */
 export const GITHUB_UNREADABLE = "The file could not be read. It has to be a public file of at most 1 MiB on GitHub.";
-/** What is said when the request got no answer at all. */
+/** What is said when the request got no answer at all, or the Installation's reads for the hour are used up. */
 export const GITHUB_UNREACHABLE = "The file could not be read: this Installation could not reach GitHub.";
 
 /** What GitHub's file turns out to be for a draft, with its text to hand back when replacing it or adding it as a new
  * draft; a file with problems comes with no text. */
 export type PackDraftFromGithub = { offer: PackDraftOffer; text: string };
 
-/** Counts one more read for the person, or refuses. Counted in the table of hourly limits the database already has
- * (claim_inbound_email), under a key of its own; a database that does not answer reads nothing. */
-async function claimRead(actor: Actor): Promise<void> {
-  const key = createHash("sha256").update(`ziffr-pack-github:${actor.personId}`).digest("hex");
-  const { data, error } = await db().rpc("claim_inbound_email", { p_key: key, p_limit: GITHUB_READS_PER_HOUR });
+/** Whether one more read may be counted against this key this hour, and counts it if so. Counted in the table of hourly
+ * limits the database already has (claim_inbound_email), under keys of its own; a database that does not answer reads
+ * nothing. */
+async function claim(what: string, limit: number): Promise<boolean> {
+  const key = createHash("sha256").update(`ziffr-pack-github:${what}`).digest("hex");
+  const { data, error } = await db().rpc("claim_inbound_email", { p_key: key, p_limit: limit });
   if (error) throw new Error("GitHub cannot be asked right now. Try again in a minute.");
-  if (data !== true) throw new Refused(`You had ${GITHUB_READS_PER_HOUR} files read from GitHub in the last hour. Try again later.`);
+  return data === true;
+}
+
+/** Counts one more read, or refuses. The person's own count comes first, so that a person past it uses up nothing of
+ * the Installation's; the Installation's refusal says nothing of what others do. */
+async function claimRead(actor: Actor): Promise<void> {
+  if (!(await claim(actor.personId, GITHUB_READS_PER_HOUR))) {
+    throw new Refused(`You had ${GITHUB_READS_PER_HOUR} files read from GitHub in the last hour. Try again later.`);
+  }
+  if (!(await claim("all", GITHUB_READS_PER_HOUR_ALL))) throw new Refused(GITHUB_UNREACHABLE);
 }
 
 /** The text of the file at an address this module built. */
