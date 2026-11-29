@@ -71,6 +71,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `updateFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplaceUpdates` (marketplace.ts): the Marketplace
 - `marketplaceReportLinks` (marketplace.ts): the Marketplace
+- `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
+- `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
+- `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
+- `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
 - `readIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `installIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `readIncludedUpdate` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
