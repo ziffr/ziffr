@@ -296,6 +296,8 @@ The Metrics that a picked dashboard, deck or widget shows come along, with the M
 
 **Open** on a draft lists what is in it and lets you add more. **Take it again** copies one thing from your Workspace anew: it first shows what would change, **Was** and **Now**, and saves only when you confirm. The rest of the Pack stays as it is, including what this step has no field for, such as Positions, Repeats, Totals, the guide and the set-up. If the result no longer passes the checks of a Pack, or the draft or the thing changed since you looked, nothing is saved and you are told why. Something that did not come from your Workspace has no **Take it again**.
 
+**Remove** takes one thing out of the draft; your Workspace stays as it is. It first names what else goes: the Metrics and View Designs that only this thing needed, also ones you had ticked yourself, which you can add again. A Theme stays until you remove it. Something the rest of the Pack uses, such as a Metric on one of its dashboards, cannot be removed before whatever uses it. A Pack holds at least one thing. If the Pack would no longer pass its checks, nothing is saved and you are told why.
+
 A computer is the better place for this step.
 
 ### Tell people

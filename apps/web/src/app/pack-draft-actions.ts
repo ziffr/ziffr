@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, retakePackDraftItem, type PackDraftPick } from "@ziffr/core/pack-draft-items";
+import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
 import { keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
 import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
 import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
@@ -37,6 +38,20 @@ export async function previewRetake(id: string, key: string) {
 export async function takeItAgain(id: string, key: string, stamp: string) {
   return attempt(async () => {
     const done = await retakePackDraftItem(await currentActor(), String(id ?? ""), String(key ?? ""), String(stamp ?? ""));
+    revalidatePath("/settings/packs", "layout");
+    return done;
+  });
+}
+
+/** What removing one item of a draft would take out. */
+export async function previewRemoval(id: string, key: string) {
+  return attempt(async () => previewPackDraftRemoval(await currentActor(), String(id ?? ""), String(key ?? "")));
+}
+
+/** Removes one item, as the preview with this stamp showed it. */
+export async function removeDraftItem(id: string, key: string, stamp: string) {
+  return attempt(async () => {
+    const done = await removePackDraftItem(await currentActor(), String(id ?? ""), String(key ?? ""), String(stamp ?? ""));
     revalidatePath("/settings/packs", "layout");
     return done;
   });

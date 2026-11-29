@@ -8,6 +8,7 @@ import { db } from "./db";
 import { createDeck } from "./decks";
 import { checkPack } from "./pack";
 import { addToPackDraft, createPackDraftFromWorkspace, packDraftItems, packDraftOptions, previewPackDraftRetake, retakePackDraftItem } from "./pack-draft-items";
+import { previewPackDraftRemoval, removePackDraftItem } from "./pack-draft-remove";
 import { listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
@@ -193,4 +194,55 @@ describe("taking one item again", () => {
     await expect(retakePackDraftItem(actor, id, "revenue", "any")).rejects.toThrow(Refused);
     expect((await readPackDraft(actor, id)).document).toBe(document);
   });
+});
+
+describe("removing an item", () => {
+  it("takes out the dashboard and the Metrics only it needed, and keeps the rest", async () => {
+    const { actor, orders, dash } = await setUp();
+    const theme = Number((await db().from("themes").insert({ workspace_id: actor.workspaceId, name: "House", tokens: STARTER_THEME.tokens, slides: STARTER_THEME.slides }).select("id").single().throwOnError()).data!.id);
+    const { id } = await createPackDraftFromWorkspace(actor, { name: "Removal", pick: { dashboards: [dash], themes: [theme] } });
+    // A second dashboard needs one of the inputs, which therefore stays.
+    const other = await createDashboard(actor, "Daily");
+    await placeWidget(actor, other, { type: "metric", id: orders.id });
+    await addToPackDraft(actor, id, { dashboards: [other] });
+    const key = (await packDraftItems(actor, id)).items.find((i) => i.name === "Monthly")!.key;
+
+    const shown = await previewPackDraftRemoval(actor, id, key);
+    expect(shown.name).toBe("Monthly");
+    expect([...shown.alsoGoes].sort()).toEqual(["Average order", "Revenue"]);
+    expect((await packDraftItems(actor, id)).items.map((i) => i.name)).toContain("Monthly");
+
+    await removePackDraftItem(actor, id, key, shown.stamp);
+    await packOf(actor, id);
+    expect((await packDraftItems(actor, id)).items.map((i) => i.name).sort()).toEqual(["Daily", "House", "Orders"]);
+    const { takenFrom } = await readPackDraft(actor, id);
+    expect(Object.values(takenFrom).sort()).toEqual([`dashboard:${other}`, `metric:${orders.id}`, `theme:${theme}`].sort());
+  }, 120_000);
+
+  it("refuses what is used, the last thing, a stale look and anyone else, and saves nothing", async () => {
+    const { actor, other, dash } = await setUp();
+    const { id } = await createPackDraftFromWorkspace(actor, { name: "Refusals", pick: { dashboards: [dash] } });
+    const { items } = await packDraftItems(actor, id);
+    const board = items.find((i) => i.name === "Monthly")!.key;
+    const input = items.find((i) => i.name === "Revenue")!.key;
+    const before = (await readPackDraft(actor, id)).document;
+
+    await expect(previewPackDraftRemoval(actor, id, input)).rejects.toThrow("uses it");
+    await expect(previewPackDraftRemoval(actor, id, board)).rejects.toThrow("holds at least one thing");
+    await expect(previewPackDraftRemoval(actor, id, "nothing")).rejects.toThrow(Refused);
+    await expect(previewPackDraftRemoval(other, id, board)).rejects.toThrow(Forbidden);
+    await expect(removePackDraftItem(other, id, board, "x")).rejects.toThrow(Forbidden);
+    expect((await readPackDraft(actor, id)).document).toBe(before);
+
+    const second = await createDashboard(actor, "Daily");
+    await placeWidget(actor, second, { type: "metric", id: (await packDraftOptions(actor)).metrics.find((m) => m.name === "Orders")!.id });
+    await addToPackDraft(actor, id, { dashboards: [second] });
+    const shown = await previewPackDraftRemoval(actor, id, board);
+    await replacePackDraft(actor, id, (await readPackDraft(actor, id)).document.replace('"Refusals"', '"Changed"'));
+    await expect(removePackDraftItem(actor, id, board, shown.stamp)).rejects.toThrow("changed since you looked");
+    expect((await packDraftItems(actor, id)).items.map((i) => i.name)).toContain("Monthly");
+
+    delete process.env.ZIFFR_PACK_DRAFTS;
+    await expect(previewPackDraftRemoval(actor, id, board)).rejects.toThrow(Forbidden);
+  }, 120_000);
 });

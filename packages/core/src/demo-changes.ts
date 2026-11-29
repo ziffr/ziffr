@@ -192,6 +192,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-draft-actions:createDraftFromPick",
     "pack-draft-actions:previewRetake",
     "pack-draft-actions:takeItAgain",
+    "pack-draft-actions:previewRemoval",
+    "pack-draft-actions:removeDraftItem",
     "pack-draft-actions:saveDraftAbout",
     "pack-draft-actions:saveDraftSetUp",
     "pack-draft-actions:prepareDraftHandOver",
