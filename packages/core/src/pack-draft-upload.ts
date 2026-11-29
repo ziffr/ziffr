@@ -110,12 +110,13 @@ export async function downloadPackDraft(actor: Actor, id: string): Promise<{ doc
   return { document, fileName: `${slug || "pack"}.pack.json` };
 }
 
-/** Makes a new draft of an uploaded file, or says what is wrong with it and makes none. */
-export async function uploadPackDraft(actor: Actor, text: string): Promise<PackDraftUploaded> {
+/** Makes a new draft of an uploaded file, or says what is wrong with it and makes none. A file imported from GitHub
+ * (pack-draft-github.ts) comes with its address, which the draft keeps. */
+export async function uploadPackDraft(actor: Actor, text: string, githubAddress?: string): Promise<PackDraftUploaded> {
   assertMayHaveDrafts(actor);
   const upload = checkUpload(text);
   if (!upload.ok) return { kind: "problems", problems: upload.problems };
-  const { id } = await createPackDraft(actor, upload.text);
+  const { id } = await createPackDraft(actor, upload.text, githubAddress);
   return { kind: "added", id };
 }
 

@@ -1,6 +1,7 @@
 "use client";
 // "My Packs" on the Packs page (spec 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its name,
-// version and state, Download JSON, Upload changed JSON and Delete, and Upload a JSON file for a new one. The list gets
+// version and state, Download JSON, Upload changed JSON, Check GitHub for changes and Delete, and for a new one Upload a
+// JSON file and Import from GitHub. The list gets
 // names, versions and ids of the viewer's drafts only; a draft's file reaches the browser when its creator downloads it.
 import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
@@ -10,7 +11,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
-import { DraftFile, UploadNewDraft } from "./draft-upload";
+import { DraftFile, NewDraft } from "./draft-upload";
 
 /** The list of the viewer's Pack Drafts. */
 export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
@@ -33,7 +34,7 @@ export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
     <section aria-labelledby="my-packs">
       <h2 id="my-packs" className="text-sm font-medium">My Packs</h2>
       <p className="mb-2 text-sm text-muted-foreground">Packs you are making. Only you see them.</p>
-      <UploadNewDraft />
+      <NewDraft />
       {!left.length ? <p className="text-sm text-muted-foreground">No Pack Draft yet.</p> : (
         <ul className="space-y-3">
           {left.map((d) => {
@@ -45,7 +46,7 @@ export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
                   {d.version && <span className="fig text-muted-foreground">{d.version}</span>}
                   <span className="text-xs text-muted-foreground">Draft</span>
                 </div>
-                <DraftFile id={d.id} name={name} disabled={pending}>
+                <DraftFile id={d.id} name={name} fromGithub={d.fromGithub} disabled={pending}>
                   <Button variant="outline" disabled={pending} aria-label={`Delete ${name}`} onClick={() => remove(d.id, name)}><Trash2 aria-hidden /> Delete</Button>
                 </DraftFile>
               </li>

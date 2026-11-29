@@ -180,6 +180,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:removePackDraft",
     "pack-actions:replacePackDraftFile",
     "pack-actions:uploadPackDraftFile",
+    "pack-actions:importDraftFromGithub",
+    "pack-actions:checkDraftOnGithub",
     "pack-actions:searchPacks",
     "pack-actions:takeOffer",
     "pack-actions:uninstall",
