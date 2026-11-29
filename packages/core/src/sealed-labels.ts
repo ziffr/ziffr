@@ -15,4 +15,5 @@ export const SEALED_LABELS: Record<string, string> = {
   "period_states.note": "Period notes", "slack_installations.bot_token": "Slack bot tokens", "tags.name": "Tag names", "pack_setup_lines.name": "Names of Set up lines",
   "value_notes.words": "Value Notes", "value_notes.said_of": "Values notes were said of",
   "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",
+  "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts",
 };

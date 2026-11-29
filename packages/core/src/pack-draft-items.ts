@@ -245,7 +245,7 @@ const nothing = (leftOut: ExportResult["leftOut"]) => new Refused(`Nothing could
 export const written = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
 
 /** An id's second part made from a Pack's name. */
-const slugOf = (name: string) => {
+export const slugOf = (name: string) => {
   const s = name.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "");
   return s || "pack";
 };
