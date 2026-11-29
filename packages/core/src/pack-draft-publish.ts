@@ -104,9 +104,11 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   // A version published since it was last asked decides the next one. A Marketplace that cannot be asked stops nothing:
   // its own checks refuse a version it already holds.
   await askStatus(actor, id, "request").catch((e) => { if (!(e instanceof MarketplaceUnavailable)) throw e; });
+  const draft = await readPackDraft(actor, id);
   const previewed = await previewPackDraft(actor, id);
   if (previewed.problems.length) throw new Refused(`This draft cannot be published while it has problems. ${previewed.problems[0].message}`);
-  const draft = await readPackDraft(actor, id);
+  // The file is made of the text the checks and the creator's tick were about: a save in between stops it.
+  if ((await readPackDraft(actor, id)).updatedAt !== draft.updatedAt) throw new Refused("This draft was changed just now. Press Publish again.");
   const { publishing } = await readPublishing(actor, id);
   const doc = parsed(draft, "it cannot be published");
   const { file, id: packId, version } = preparedPackFile(doc, publishing.published);
