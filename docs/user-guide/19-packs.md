@@ -288,7 +288,7 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 
 ### A draft's file
 
-A draft is a Pack's JSON file, which you can change with any editor or AI assistant. A draft holds at most 1 MiB, and you have at most 20 drafts.
+A draft is a Pack's JSON file, which you can change with any editor or AI assistant. A draft holds at most 1 MiB, and you have at most 20 drafts. [Add a role to a Pack file](../guides/add-a-role.md) shows how to add someone who approves a number, and a list such as your shops.
 
 - **Download JSON** saves the draft's file exactly as it is stored.
 - **Upload a JSON file** makes a new draft of a Pack file.
@@ -300,7 +300,7 @@ A file with a problem changes nothing, and each problem is named with its line. 
 
 **Export as Pack…** is for everyone but Guests. Pick Metrics, Metric Catalog entries from Packs, Dashboard, Deck and Workflow Templates, View Designs and Themes; name the Pack, give it an id such as `northwind/saas-metrics`, a version, a summary, an author and a license; then choose **Next: describe it**, and **Download Pack** (see [Describe your Pack](#describe-your-pack)). The file holds descriptions and layouts, never a value or a person, and only Metrics you see. **How it is calculated** goes with each Metric, on one line and up to 1,000 characters; a longer one, or one with a web address, is left out whole and listed, and the Metric still goes in. A Pack with such a text is read only by a Ziffr that knows it; an older one says which formats it reads. Tags of the Metrics you pick go in too, up to 5 per entry and only Tags you see on those Metrics, never a Tag of a Metric you did not pick; untick **Carry the Tags of the Metrics you pick** to leave them out. Anything a Pack may not hold, such as a description with a web address or a drawing on a slide, stays out, and the window lists it with the reason.
 
-The **Author** starts as your name; change it to your company's if the Pack is theirs. It is the publisher the Pack is shown with. Under **Logo (optional)** you can take the logo of one of your Themes or upload a picture (PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side); the window shows it in a box, as the Packs page will. Themes that use that logo carry it into the Pack; a Theme with another logo keeps it out of the file, and the window says so. Use only a logo you may share: it stays yours, and the Pack's license does not cover it. See [Writing a Pack](../guides/packs.md) and [For creators](../guides/pack-creators.md).
+The **Author** starts as your name; change it to your company's if the Pack is theirs. It is the publisher the Pack is shown with. Under **Logo (optional)** you can take the logo of one of your Themes or upload a picture (PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side); the window shows it in a box, as the Packs page will. Themes that use that logo carry it into the Pack; a Theme with another logo keeps it out of the file, and the window says so. Use only a logo you may share: it stays yours, and the Pack's license does not cover it. See [Writing a Pack](../guides/packs.md), [For creators](../guides/pack-creators.md) and, since an export writes no roles or lists, [Add a role to a Pack file](../guides/add-a-role.md).
 
 ### Describe your Pack
 

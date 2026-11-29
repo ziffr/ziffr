@@ -4,8 +4,12 @@ Write and check a [Ziffr](https://github.com/ziffr/ziffr) Pack: Metric Catalog e
 
 ## Check a Pack
 
-```sh skip="installs a package and needs a Pack file of your own"
-npx @ziffr/pack check saas.pack.json
+The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
+
+```sh skip="needs a copy of Ziffr's code and a Pack file of your own"
+pnpm install
+pnpm --filter @ziffr/pack build
+node packages/pack/dist/cli.js check saas.pack.json
 ```
 
 ```text

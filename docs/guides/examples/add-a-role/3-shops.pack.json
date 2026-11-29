@@ -1,0 +1,42 @@
+{
+  "format": "ziffr.pack/3",
+  "id": "northwind/shop-takings",
+  "name": "Shop takings",
+  "version": "2.0.0",
+  "summary": "Takings per shop, reported every week and approved.",
+  "author": { "name": "Northwind" },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.21",
+  "positions": [
+    { "key": "area-lead", "name": "Area lead", "people": "one", "question": "Who approves the takings?" },
+    { "key": "shop-manager", "name": "Shop manager", "people": "one", "per": "shop" }
+  ],
+  "repeats": [
+    { "key": "shop", "name": "Shop", "max": 20, "question": "Which shops do you have?" }
+  ],
+  "contents": {
+    "metrics": [
+      {
+        "key": "takings",
+        "per": "shop",
+        "submitters": ["shop-manager"],
+        "comesFrom": { "by": "person" },
+        "metric": { "format": "ziffr.metric/1", "name": "Takings", "period": "week", "aggregation": "sum", "polarity": "higher" }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "weekly",
+        "template": {
+          "format": "ziffr.workflow-template/2",
+          "name": "Weekly takings",
+          "dueWorkingDays": 2,
+          "steps": [
+            { "type": "approve", "approvers": 1, "by": ["area-lead"] },
+            { "type": "publish", "lock": false }
+          ]
+        }
+      }
+    ]
+  }
+}
