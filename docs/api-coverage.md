@@ -66,6 +66,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
+- `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace
 - `updateFromMarketplace` (marketplace.ts): the Marketplace

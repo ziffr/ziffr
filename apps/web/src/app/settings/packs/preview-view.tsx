@@ -212,7 +212,7 @@ export function ListingLink({ href, children, unsigned = false }: { href?: strin
 
 /** Every item of a Pack before it is installed: templates and designs drawn with Sample Data, the rest as text. The
  * dashboard already `drawn` above is only named. */
-function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { items: PackPreviewItem[]; drawn?: string; pack: ReturnType<typeof packSample>; viewer: string; numberStyle: NumberStyle; width: number }) {
+export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { items: PackPreviewItem[]; drawn?: string; pack: ReturnType<typeof packSample>; viewer: string; numberStyle: NumberStyle; width: number }) {
   const data = useMemo(() => sampleCanvasData(viewer, numberStyle), [viewer, numberStyle]);
   return (
     <div className="space-y-4">
