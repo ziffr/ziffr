@@ -51,8 +51,8 @@ export function MarketplaceSearch({ installed, viewer, numberStyle }: { installe
       openPack({
         preview: res.preview, listing: l, installed: have.has(l.id), viewer, numberStyle,
         install: async ({ assistantTexts }) => {
-          // A Pack that sets something up is installed by the guided set-up, at "Set it up", which asks for every
-          // confirmation again. The whole page is loaded: the flow is drawn without the app around it.
+          // A Pack that sets something up is installed by the guided set-up, at "Set it up", which is where the person
+          // confirms what it asks. The whole page is loaded: the flow is drawn without the app around it.
           if (setsUp(res.preview.items.map((i) => i.kind))) return window.location.assign(marketplaceSetUpPath(l.id, l.version));
           added(unwrap(await installFromTheMarketplace(l.id, l.version, { assistantTexts })), res.preview);
         },

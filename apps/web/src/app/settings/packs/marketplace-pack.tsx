@@ -1,11 +1,12 @@
 "use client";
 // A Marketplace Pack's own page (spec 0072; GLOSSARY: Marketplace, Pack, Preview, Sample Data, New creator, Slide-over),
 // opened over the list it came from. In this order: name and one sentence, who publishes it and what was checked,
-// everything to confirm, the button, "What happens" and "What you need", the first rows of the dashboard, "What it adds"
+// the words aimed at assistants and, for a Pack that is added from this page, what to confirm, the button, "What happens" and "What you need", the first rows of the dashboard, "What it adds"
 // closed, then the tags. Nothing that must be read before adding the Pack is behind a closed part.
 // What the Pack adds comes from the signed file; only the sentence (where a moderator edited it), the tags and "New
 // creator" come from the listing, which is not signed. All of it is shown as text or drawn by Ziffr's own renderer.
-// The button only asks: the core checks the file, who installs and every confirmation again.
+// The button only asks: the core checks the file, who installs and every confirmation again. A Pack that sets something
+// up is confirmed once, in the guided set-up that installs it, so this page asks it for no tick.
 import { useMemo, useState, useTransition } from "react";
 import { ArrowLeft, Check, ChevronDown, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -70,7 +71,10 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
   const first = widgets.filter((x) => x.y < FIRST_ROWS);
   const tall = stacked ? widgets.length > STACKED_WIDGETS : first.length < widgets.length;
   const drawn = dashboard && (stacked || whole || !tall ? dashboard : { slots: dashboard.slots, body: { widgets: first } });
-  const ready = !preview.blocked && (okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length);
+  const guided = setsUp(preview.items.map((i) => i.kind));
+  // What is ticked here goes with the install from this page; the guided set-up asks for its own at "Set it up".
+  const asks = !guided && (preview.unsigned || preview.assistantTexts.length > 0);
+  const ready = !preview.blocked && (!asks || ((okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length)));
   const press = () => start(async () => {
     const view = box.current;
     try {
@@ -103,14 +107,14 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             <ul className="mt-1 space-y-1 text-xs">{preview.assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>
           </div>
         )}
-        {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : (preview.unsigned || preview.assistantTexts.length > 0) && (
+        {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : asks && (
           <div className="space-y-2">
             {preview.unsigned && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="accent-[var(--color-ink)]" /> I add a file the Marketplace did not check.</label>}
             {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="accent-[var(--color-ink)]" /> I read the words aimed at assistants.</label>}
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button size="lg" className="h-11 px-6" disabled={!ready || pending} onClick={press}>{setsUp(preview.items.map((i) => i.kind)) ? "Use this pack" : "Add to my Workspace"}</Button>
+          <Button size="lg" className="h-11 px-6" disabled={!ready || pending} onClick={press}>{guided ? "Use this pack" : "Add to my Workspace"}</Button>
           <Button size="lg" variant="outline" className="h-11" onClick={panel.back}><ArrowLeft aria-hidden /> Back to the list</Button>
         </div>
       </div>

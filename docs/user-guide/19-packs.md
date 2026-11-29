@@ -280,7 +280,7 @@ Choose a card to open the Pack's page. Ziffr first checks that the Marketplace s
 
 - The name and one sentence.
 - Who published it, **Checked by program**, **No person reviewed it** unless one did, and **New creator** where it applies. It needs no warning about where it came from.
-- Texts aimed at AI assistants, when the file has any. They are listed, and you tick that you read them before you can go on.
+- Texts aimed at AI assistants, when the file has any. They are listed. Before **Add to my Workspace** you tick **I read the words aimed at assistants.** A Pack with **Use this pack** asks for no tick here: you tick it once in the set-up, before **Set it up**.
 - **Use this pack** when the Pack sets something up, otherwise **Add to my Workspace**. **Add to my Workspace** adds it at once. **Use this pack** adds nothing yet: it opens the first screen of [Use this pack](#use-this-pack), and the Pack is added when you press **Set it up**; **Finish later** leads back and installs nothing. A Pack that cannot be added here says why, and the button stays off.
 - **What happens** and **What you need**, when the Pack says so.
 - The first part of its dashboard, drawn with Sample Data, with **Show the whole dashboard**.
