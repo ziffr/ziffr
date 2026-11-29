@@ -127,7 +127,7 @@ export function marketplaceStandIn({ handle = "someone", now = Date.now }: { han
       const checked = checkPack(file);
       if (!checked.ok) throw new Error(`${checked.problems[0].path}: ${checked.problems[0].message}`);
       const { id, name, summary, author, license, version, audience, tags, madeFor, ziffr } = checked.pack;
-      const listing: MarketplaceListing = { id, name, summary, author: author.name, license, version, ...(audience ? { audience } : {}), ...(tags ? { tags } : {}), ...said };
+      const listing: MarketplaceListing = { id, name, summary, author: author.name, license, version, ...(audience ? { audience } : {}), ...(tags ? { tags } : {}), ...(madeFor ? { madeFor } : {}), ...said };
       packs.set(id, [...(packs.get(id) ?? []), { listing, minimum: ziffr?.replace(/^>=/, "") ?? "0", order: ++published, withdrawn: false }]);
     },
     /** The moderator replaces a Pack's description in the list; the signed file stays as it is. */
