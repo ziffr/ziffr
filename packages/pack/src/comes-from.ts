@@ -87,6 +87,8 @@ export type PackOverview = {
   numbers: PackNumber[];
   workflows: PackWorkflowSummary[];
   dashboards: string[];
+  /** The names of its Widget Templates; left out when it has none. */
+  widgets?: string[];
   decks: string[];
   views: string[];
   themes: string[];
@@ -141,6 +143,7 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
     numbers,
     workflows,
     dashboards: (c.dashboards ?? []).map((d) => d.template.name),
+    ...(c.widgets?.length ? { widgets: c.widgets.map((w) => w.template.name) } : {}),
     decks: (c.decks ?? []).map((d) => d.template.name),
     views: [...(c.views ?? []).map((v) => v.design.name), ...(c.analyses ?? []).map((a) => String((a.recipe as { name?: unknown }).name ?? ""))].filter(Boolean),
     themes: (c.themes ?? []).map((t) => t.theme.name),
@@ -233,6 +236,7 @@ export function includedAndNeeded(o: PackOverview, targets: string[] = []): { in
   const say = (one: string, many: string, names: string[]) => { if (names.length) included.push(`${names.length === 1 ? one : many}: ${list(names)}`); };
   say("Metric", "Metrics", o.numbers.map((n) => n.name));
   say("Dashboard", "Dashboards", o.dashboards);
+  say("Widget", "Widgets", o.widgets ?? []);
   say("Deck", "Decks", o.decks);
   for (const w of o.workflows) included.push(`Workflow ${w.name}: ${list(w.does.map((d) => DOES[d]))}`);
   say("View Design", "View Designs", o.views);
@@ -286,6 +290,7 @@ export const PACK_OVERVIEW_SCHEMA: Schema = {
     },
     workflows: { type: "array", maxItems: L.entries, items: { type: "object", properties: { name: name(80), does: { type: "array", maxItems: WORKFLOW_DOES.length, items: { enum: [...WORKFLOW_DOES] } }, approvers: { type: "integer", minimum: 0, maximum: 99 } }, required: ["name", "does", "approvers"], additionalProperties: false } },
     dashboards: names(L.entries, 80),
+    widgets: names(L.entries, 80),
     decks: names(L.entries, 80),
     views: names(2 * L.entries, 120),
     themes: names(L.entries, 80),

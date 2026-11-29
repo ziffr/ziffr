@@ -12,6 +12,7 @@ import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { EXAMPLE as VIEW } from "./view-design.test";
 import { checkDeckTemplateFile, checkDeckTemplateFileValue, deckTemplateFromFile, DECK_TEMPLATE_SCHEMA, type DeckTemplateFile } from "./deck-template-file";
 import { checkWorkflowTemplateFile, checkWorkflowTemplateFileValue, workflowTemplateFromFile, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file";
+import { checkWidgetTemplateFile, checkWidgetTemplateFileValue, WIDGET_TEMPLATE_SCHEMA } from "./widget-template-file";
 import { dashboardTemplateFromFile } from "./dashboard-template-file";
 import { fromDashboardTemplate, fromDeckTemplate, fromWorkflowTemplate, toWorkflowTemplate } from "./team-templates";
 import type { FormatCheck, Schema } from "./json-check";
@@ -212,9 +213,18 @@ const WORKFLOW_HOSTILE: Case[] = [
   ["a Send Snapshot step with no Publish step", { ...WORKFLOW, steps: [{ type: "send_snapshot" }] }, "needs a “publish” step with “lock”: true"],
 ];
 
+/** A good Widget Template: one widget with a Slot. */
+const WIDGET = { format: "ziffr.widget-template/1", name: "Revenue line", slots: [{ label: "Revenue" }], widget: { view: "line", slots: [0], w: 6, h: 4 } };
+const WIDGET_HOSTILE: Case[] = [
+  ["a Slot it lacks", { ...WIDGET, widget: { ...WIDGET.widget, slots: [1] } }, "the template has Slots 0 to 0"],
+  ["a Metric id", { ...WIDGET, widget: { ...WIDGET.widget, metricIds: [1] } }, "metricIds"],
+  ["a __proto__ field", JSON.parse(`{"__proto__":{},${JSON.stringify(WIDGET).slice(1)}`), "__proto__"],
+];
+
 const formats: [string, Case[], (v: unknown) => FormatCheck<unknown>, (t: string) => FormatCheck<unknown>, unknown, Schema][] = [
   ["ziffr.metric/1", METRIC_HOSTILE, checkMetricFileValue, checkMetricFile, METRIC, METRIC_FILE_SCHEMA],
   ["ziffr.dashboard-template/1", DASHBOARD_HOSTILE, checkDashboardTemplateFileValue, checkDashboardTemplateFile, DASHBOARD, DASHBOARD_TEMPLATE_SCHEMA],
+  ["ziffr.widget-template/1", WIDGET_HOSTILE, checkWidgetTemplateFileValue, checkWidgetTemplateFile, WIDGET, WIDGET_TEMPLATE_SCHEMA],
   ["ziffr.theme/1", THEME_HOSTILE, checkThemeFileValue, checkThemeFile, THEME, THEME_FILE_SCHEMA],
   ["ziffr.deck-template/1", DECK_HOSTILE, checkDeckTemplateFileValue, checkDeckTemplateFile, DECK, DECK_TEMPLATE_SCHEMA],
   ["ziffr.workflow-template/1", WORKFLOW_HOSTILE, checkWorkflowTemplateFileValue, checkWorkflowTemplateFile, WORKFLOW, WORKFLOW_TEMPLATE_SCHEMA],

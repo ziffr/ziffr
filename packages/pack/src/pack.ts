@@ -3,8 +3,8 @@
 // by exactly that format's checks; this file only wraps them. docs/reference is generated from the schemas below.
 // Format /2 (spec 0058) adds Positions and Repeats, the places and repeated parts Set up fills; Totals, which add up
 // a Repeat; the Packs an item came from (`basedOn`, `from`); and the Pack Guide. Format /3 (spec 0068) adds what a Pack
-// declares for its set-up: words, questions and numbers asked. /1 and /2 are read for ever and mean what they always
-// meant.
+// declares for its set-up: words, questions and numbers asked. Format /4 (spec 0073) adds Widget Templates. /1, /2 and
+// /3 are read for ever and mean what they always meant.
 // The one image it may bring is `logo` (spec 0039), held to the shared logo checks. Security: a Pack is untrusted input. Its size, depth and number of items are limited before anything is walked,
 // unknown and repeated fields are refused, "__proto__" is read as data, web addresses appear only in `listing`, an
 // item may name only items of the same Pack, and texts that address an assistant are reported for a person to see.
@@ -14,6 +14,7 @@ import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./met
 import { checkDashboardTemplateFileValue, dashboardTemplateReferences, DASHBOARD_TEMPLATE_LIMITS, type DashboardTemplateFile } from "./dashboard-template-file.js";
 import { checkThemeFileValue, THEME_FILE_LIMITS, type ThemeFile } from "./theme-file.js";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "./logo.js";
+import { checkWidgetTemplateFileValue, widgetTemplateReferences, WIDGET_TEMPLATE_LIMITS, type WidgetTemplateFile } from "./widget-template-file.js";
 import { checkDeckTemplateFileValue, deckTemplateReferences, DECK_TEMPLATE_LIMITS, type DeckTemplateFile } from "./deck-template-file.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_FORMAT_2, WORKFLOW_TEMPLATE_LIMITS, type WorkflowTemplateFile } from "./workflow-template-file.js";
 import { checkViewDesignValue, VIEW_LIMITS, type ViewDesign } from "./view-design.js";
@@ -34,8 +35,12 @@ export const PACK_FORMAT = "ziffr.pack/1";
 export const PACK_FORMAT_2 = "ziffr.pack/2";
 /** The format with what a Pack declares for its set-up (spec 0068). */
 export const PACK_FORMAT_3 = "ziffr.pack/3";
+/** The format with Widget Templates (spec 0073). */
+export const PACK_FORMAT_4 = "ziffr.pack/4";
 /** Every Pack format Ziffr ever published, oldest first. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3] as const;
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4] as const;
+/** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
+export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
  * format's limits. */
 export const PACK_LIMITS = { bytes: 1_048_576, depth: 20, items: 200, perKind: 50, name: 80, summary: 300, author: 80, address: 200, logoBytes: PACK_LOGO_MAX_BYTES, feeds: 10, feedFills: 50, basedOn: 10 } as const;
@@ -55,9 +60,12 @@ const KINDS = {
   themes: { field: "theme", what: "Themes", format: "ziffr.theme/1 or ziffr.theme/2", bytes: THEME_FILE_LIMITS.bytes, check: checkThemeFileValue },
   decks: { field: "template", what: "Deck Templates", format: "ziffr.deck-template/1, ziffr.deck-template/2 or ziffr.deck-template/3", bytes: DECK_TEMPLATE_LIMITS.bytes, check: checkDeckTemplateFileValue },
   workflows: { field: "template", what: "Workflow Templates", format: "ziffr.workflow-template/1", bytes: WORKFLOW_TEMPLATE_LIMITS.bytes, check: checkWorkflowTemplateFileValue },
+  widgets: { field: "template", what: "Widget Templates", format: "ziffr.widget-template/1", bytes: WIDGET_TEMPLATE_LIMITS.bytes, check: checkWidgetTemplateFileValue },
 } as const;
 /** A kind of thing in a Pack, as its manifest names the list. */
 export type PackKind = keyof typeof KINDS;
+/** The kinds ziffr.pack/1, /2 and /3 hold: every one but those a later format added. */
+const KINDS_UP_TO_3 = (Object.keys(KINDS) as PackKind[]).filter((k) => k !== "widgets");
 
 /** One item of a Pack: its key, unique in the Pack and kept across versions, and its document. In /2, `from` is the id
  * of the Pack in `basedOn` it came from. */
@@ -98,6 +106,8 @@ export type Pack = {
     themes?: PackItem<"theme", ThemeFile>[];
     decks?: PackItem<"template", DeckTemplateFile>[];
     workflows?: (PackItem<"template", WorkflowTemplateFile> & { per?: string })[];
+    /** /4: Widget Templates. */
+    widgets?: PackItem<"template", WidgetTemplateFile>[];
   };
 };
 
@@ -174,7 +184,7 @@ export const PACK_SCHEMA: Schema = {
     contents: {
       type: "object",
       description: "What installing adds. Nothing in it may hold a web address.",
-      properties: Object.fromEntries((Object.keys(KINDS) as PackKind[]).map((k) => [k, item(k)])),
+      properties: Object.fromEntries(KINDS_UP_TO_3.map((k) => [k, item(k)])),
       additionalProperties: false,
     },
   },
@@ -188,7 +198,7 @@ const FROM: Schema = { ...PACK_ID, description: "the id of the Pack in “basedO
  * wrappers gain. */
 function packSchema2(base: Schema): Schema {
   const wrappers: Partial<Record<PackKind, Record<string, Schema>>> = { ...WRAPPER_FIELDS, metrics: { ...WRAPPER_FIELDS.metrics, total: TOTAL_FIELD, comesFrom: COMES_FROM_FIELD } };
-  const kinds = (Object.keys(KINDS) as PackKind[]).map((k) => [k, item(k, k === "workflows" ? `${KINDS[k].format} or ${WORKFLOW_TEMPLATE_FORMAT_2}` : KINDS[k].format, { ...wrappers[k], from: FROM })]);
+  const kinds = KINDS_UP_TO_3.map((k) => [k, item(k, k === "workflows" ? `${KINDS[k].format} or ${WORKFLOW_TEMPLATE_FORMAT_2}` : KINDS[k].format, { ...wrappers[k], from: FROM })]);
   return {
     ...base,
     $id: "https://ziffr.net/schemas/ziffr.pack-2.json",
@@ -232,6 +242,25 @@ function packSchema3(base: Schema): Schema {
 /** The JSON Schema of ziffr.pack/3. */
 export const PACK_3_SCHEMA: Schema = packSchema3(PACK_2_SCHEMA);
 
+/** Schema /4 made from schema /3: the same file with Widget Templates among its contents. */
+function packSchema4(base: Schema): Schema {
+  const contents = base.properties!.contents;
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.pack-4.json",
+    title: "Ziffr Pack (ziffr.pack/4)",
+    description: `A Pack as ziffr.pack/3, which may also hold Widget Templates. It states “ziffr”, at least “>=${WIDGETS_SINCE}”.`,
+    properties: {
+      ...base.properties,
+      format: { const: PACK_FORMAT_4, description: "The format and its version." },
+      contents: { ...contents, properties: { ...contents.properties, widgets: item("widgets", KINDS.widgets.format, { from: FROM }) } },
+    },
+  };
+}
+
+/** The JSON Schema of ziffr.pack/4. */
+export const PACK_4_SCHEMA: Schema = packSchema4(PACK_3_SCHEMA);
+
 /** The result of checking a Pack: the Pack with what a person must see before installing it, or every problem found. */
 export type PackCheck =
   | { ok: true; pack: Pack; items: number; needsOwner: boolean; assistantTexts: { path: string; line: number | null; text: string }[] }
@@ -258,7 +287,8 @@ export function checkPack(textIn: string, ziffr?: string): PackCheck {
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr?: string): PackCheck {
   const format = (value as { format?: unknown } | null)?.format;
   // A format this Ziffr does not read is refused by name before any schema is looked at.
-  const schema = format === PACK_FORMAT_3 ? PACK_3_SCHEMA : format === PACK_FORMAT_2 ? PACK_2_SCHEMA : PACK_SCHEMA;
+  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA };
+  const schema = typeof format === "string" && Object.hasOwn(schemas, format) ? schemas[format] : PACK_SCHEMA;
   const res = checkFormat({ family: "ziffr.pack", reads: PACK_FORMATS, schema, meaning: (p: Pack, at) => meaning(p, lines, ziffr, at) }, value, lines);
   if (!res.ok) return res;
   // The logo leaves as Ziffr wrote it out itself (an SVG is serialized again from what was parsed): what was checked is
@@ -283,6 +313,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
     return;
   }
   if (p.audience !== undefined) checkAudience(p.audience, p.ziffr, at);
+  if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);
     if (why) at("logo", why);
@@ -364,6 +395,7 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
   });
   (p.contents.dashboards ?? []).forEach((d, i) => sound(d) && named(`contents.dashboards[${i}].template`, dashboardTemplateReferences(d.template)));
   (p.contents.decks ?? []).forEach((d, i) => sound(d) && named(`contents.decks[${i}].template`, deckTemplateReferences(d.template)));
+  (p.contents.widgets ?? []).forEach((w, i) => sound(w) && named(`contents.widgets[${i}].template`, widgetTemplateReferences(w.template)));
   // A Derived Metric's formula names the Pack's other entries by key, held to every rule a formula in a Workspace is.
   const inputs: FormulaEntry[] = metrics.map((m) => ({ key: m.key, name: m.metric.name, period: m.metric.period, aggregation: m.metric.aggregation, derived: m.metric.formula !== undefined }));
   metrics.forEach((m, i) => {
