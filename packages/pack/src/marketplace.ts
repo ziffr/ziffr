@@ -1,15 +1,20 @@
-// The Marketplace contract (spec 0059, GLOSSARY: Marketplace, Pack, Signed Statement): what a Marketplace answers and
-// what Ziffr takes, as JSON Schemas, with the one check of an answer that a service and Ziffr share. Node only (it
-// hashes and verifies), so it is `@ziffr/pack/marketplace` and never part of the package's index.
+// The Marketplace contract (specs 0059 and 0073, GLOSSARY: Marketplace, Pack, Signed Statement, Status Key): what a
+// Marketplace answers and what Ziffr takes, as JSON Schemas, with the one check of an answer that a service and Ziffr
+// share. Node only (it hashes and verifies), so it is `@ziffr/pack/marketplace` and never part of the package's index;
+// what a page needs to publish is in `marketplace-publish.ts`.
 // Security: every answer is untrusted. Each is held to a size, a depth and a shape before it is read; a signature is an
 // Ed25519 signature of a statement's exact bytes; the statement names the file by id, version and SHA-256; a Pack is
 // withdrawn, or a withdrawal taken back, only by a signed statement with a sequence number, so an older one never
 // replaces a newer one; only a reserve key revokes a signing key; web addresses are built here from checked parts and
-// from nothing else.
+// from nothing else. The status of a Hand-over is not signed, so it only says what to show: nothing is installed,
+// withdrawn or trusted because of it, and its file must be the one that was handed over.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
-import { plainText } from "./file-text.js";
-import { checkSchema, parseJson, under, type FormatCheck, type Problem, type Schema } from "./json-check.js";
+import { APP_REFUSED, appText, isWholeText, plainText } from "./file-text.js";
+import { checkSchema, MAX_PROBLEMS, parseJson, under, type FormatCheck, type Problem, type Schema } from "./json-check.js";
+import { HAND_OVER_SCHEMAS, packNaming, packWithHandle, TOKEN, UNCHOSEN_HANDLE } from "./marketplace-publish.js";
 import { checkPack, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
+
+export { isWholeText };
 
 /** The format of the statement a Marketplace signs about one file. */
 export const STATEMENT_FORMAT = "ziffr.pack-signature/1";
@@ -17,6 +22,8 @@ export const STATEMENT_FORMAT = "ziffr.pack-signature/1";
 export const WITHDRAWAL_FORMAT = "ziffr.pack-withdrawal/1";
 /** The format of the statement that takes a signing key out of use. */
 export const REVOCATION_FORMAT = "ziffr.key-revocation/1";
+/** The path, under the Marketplace's address, that a Hand-over's status is asked at. */
+export const STATUS_PATH = "v1/publish/status";
 
 /** The limits of the contract: bytes of an answer, entries of a list, and characters of a text. */
 export const MARKETPLACE_CONTRACT = {
@@ -32,6 +39,13 @@ export const MARKETPLACE_CONTRACT = {
   revocations: 10,
   reason: 200,
   query: 100,
+  statusRequestBytes: 512,
+  /** Room for every finding at its longest, with each character escaped. */
+  statusBytes: 262_144,
+  reasons: 10,
+  findings: MAX_PROBLEMS,
+  findingPath: 200,
+  findingMessage: 300,
 } as const;
 
 /** The licenses a Marketplace offers until it takes payments: the free ones. */
@@ -51,6 +65,7 @@ const object = (properties: Record<string, Schema>, required: string[], extra: P
 const list = (items: Schema, maxItems: number, description: string): Schema => ({ type: "array", maxItems, items, description });
 const NAMED_VERSION = object({ id: ID_RULE, version: VERSION_RULE }, ["id", "version"]);
 const SIGNED_ENTRY = object({ statement: STATEMENT_TEXT, signature: SIGNATURE }, ["statement", "signature"]);
+const SHA256: Schema = { type: "string", pattern: "^[0-9a-f]{64}$", description: "the SHA-256 of the file's bytes, in hex" };
 const REVOCATIONS = list(SIGNED_ENTRY, MARKETPLACE_CONTRACT.revocations, `Keys taken out of use, each a ${REVOCATION_FORMAT} statement signed by the reserve key.`);
 
 const LISTING = object(
@@ -83,8 +98,36 @@ const withdrawalSchema = (state: "withdrawn" | "restored"): Schema => {
   }, ["state", "format", "id", ...Object.keys(reason), "sequence", "key", "signed"], { additionalProperties: false });
 };
 
+// One state a Hand-over can be in, with what is said about the file in it. `state` stands first: it tells them apart.
+const statusOf = (state: string, extra: Record<string, Schema> = {}): Schema =>
+  object({ state: { const: state }, id: ID_RULE, version: VERSION_RULE, sha256: SHA256, ...extra }, ["state", "id", "version", "sha256", ...Object.keys(extra)], { additionalProperties: false });
+const REASON: Schema = { ...plainText(MARKETPLACE_CONTRACT.reason), minLength: 1, description: "Why, in plain words with no web address." };
+const FINDING = object(
+  {
+    path: appText(MARKETPLACE_CONTRACT.findingPath),
+    line: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+    message: { ...appText(MARKETPLACE_CONTRACT.findingMessage), minLength: 1 },
+  },
+  ["path", "message"],
+  { additionalProperties: false },
+);
+const STATUS: Schema = {
+  oneOf: [
+    statusOf("waiting-for-person"),
+    statusOf("waiting-for-signer"),
+    statusOf("waiting-for-release"),
+    statusOf("held", { reasons: { ...list(REASON, MARKETPLACE_CONTRACT.reasons, "Why the version is held for a closer look."), minItems: 1 } }),
+    statusOf("refused", { findings: { ...list(FINDING, MARKETPLACE_CONTRACT.findings, "What the publication checks found."), minItems: 1 } }),
+    statusOf("published"),
+    statusOf("withdrawn", { reason: REASON }),
+    // Nothing is left to say about a file the Marketplace no longer keeps.
+    object({ state: { const: "expired" } }, ["state"], { additionalProperties: false }),
+  ],
+};
+
 /** The JSON Schemas of the contract, by name: the one definition the checks run and docs/reference is generated from.
- * Answers may hold fields a reader does not know (it ignores them); the signed statements may not. */
+ * Answers may hold fields a reader does not know (it ignores them); the signed statements, what Ziffr sends, a status
+ * answer and what crosses between a page and the Marketplace's window may not. */
 export const MARKETPLACE_SCHEMAS = {
   packs: titled("Marketplace: GET v1/packs", "The Packs that match a search, newest first; with an empty search, the newest of all.", object({ packs: list(LISTING, MARKETPLACE_CONTRACT.results, "Listings; Ziffr reads the first of them and drops one that does not pass.") }, ["packs"])),
   version: titled("Marketplace: GET v1/packs/{handle}/{slug}/versions/{version}", "One published version: the Pack's text, the statement about it and the statement's signature.", object({
@@ -106,7 +149,7 @@ export const MARKETPLACE_SCHEMAS = {
     format: { const: STATEMENT_FORMAT },
     id: ID_RULE,
     version: VERSION_RULE,
-    sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "the SHA-256 of the file's bytes, in hex" },
+    sha256: SHA256,
     key: KEY_ID,
     signed: MOMENT,
     reviewed: { type: "boolean", description: "true only when a moderator looked at this version" },
@@ -117,6 +160,10 @@ export const MARKETPLACE_SCHEMAS = {
     key: KEY_ID,
     signed: MOMENT,
   }, ["format", "key", "signed"], { additionalProperties: false })),
+  handOver: HAND_OVER_SCHEMAS.handOver,
+  statusKeyMessage: HAND_OVER_SCHEMAS.statusKeyMessage,
+  statusRequest: titled(`Marketplace: POST ${STATUS_PATH} (request)`, "The Status Key of one Hand-over. Nothing else.", object({ statusKey: TOKEN }, ["statusKey"], { additionalProperties: false })),
+  status: titled(`Marketplace: POST ${STATUS_PATH} (answer)`, "Where that Hand-over stands. Not signed: it says what to show and decides nothing else.", STATUS),
 } as const satisfies Record<string, Schema>;
 
 /** The contract as one JSON Schema document, a definition for each answer and statement. */
@@ -124,7 +171,7 @@ export const MARKETPLACE_SCHEMA: Schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://ziffr.net/schemas/marketplace.json",
   title: "Marketplace contract",
-  description: "What a Marketplace answers, what Ziffr sends it, and what it signs (spec 0059). Check an answer against the definition of its kind.",
+  description: "What a Marketplace answers, what Ziffr and a person's browser send it, and what it signs (specs 0059 and 0073). Check each against the definition of its kind.",
   $defs: MARKETPLACE_SCHEMAS,
 };
 
@@ -158,10 +205,6 @@ function readKey(base64: string): { id: string; key: KeyObject } | null {
     return null;
   }
 }
-
-/** Whether a text is whole: no half of a character (a lone surrogate), which UTF-8 cannot hold and hashing would
- * replace, so that two different texts would share one SHA-256. */
-export const isWholeText = (text: string): boolean => !/\p{Cs}/u.test(text);
 
 /** A public key's id, as statements name it, or null when the text is not a key. */
 export const marketplaceKeyId = (publicKey: string): string | null => readKey(publicKey)?.id ?? null;
@@ -245,8 +288,32 @@ export const marketplacePackPath = (id: string): string | null => (ID.test(id) ?
 export const marketplaceReportPath = (id: string, version: string): string | null =>
   ID.test(id) && VERSION.test(version) ? `packs/${id}/report?version=${version}` : null;
 
-/** The kinds of answers a service sends, and the request it receives. */
-export type MarketplaceAnswerKind = "packs" | "version" | "updates" | "updatesRequest";
+/** One thing the publication checks found in a file. */
+export type StatusFinding = { path: string; line?: number; message: string };
+/** Where a Hand-over stands, with what is said about its file in each state. */
+export type HandOverStatus =
+  | ({ id: string; version: string; sha256: string } & (
+      | { state: "waiting-for-person" | "waiting-for-signer" | "waiting-for-release" | "published" }
+      | { state: "held"; reasons: string[] }
+      | { state: "refused"; findings: StatusFinding[] }
+      | { state: "withdrawn"; reason: string }
+    ))
+  | { state: "expired" };
+
+const CONTROLS = new RegExp(`[${APP_REFUSED}]`, "gu");
+const clipped = (text: string, max: number) => [...text.replace(CONTROLS, " ")].slice(0, max).join("");
+
+/** Problems of a file as a status answer carries them: the first ones, each cut to the contract's lengths, with
+ * characters it refuses turned into spaces. */
+export const statusFindings = (problems: readonly Problem[]): StatusFinding[] =>
+  problems.slice(0, MARKETPLACE_CONTRACT.findings).map((p) => ({
+    path: clipped(p.path, MARKETPLACE_CONTRACT.findingPath),
+    ...(p.line ? { line: p.line } : {}),
+    message: clipped(p.message, MARKETPLACE_CONTRACT.findingMessage),
+  }));
+
+/** The kinds of answers a service sends, and the requests it receives. */
+export type MarketplaceAnswerKind = "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest";
 
 /** The problems of a version answer that a schema cannot say: the file is a free Pack Ziffr installs, and the statement
  * is about it; with trusted keys, also that its signature and every revocation hold. */
@@ -285,10 +352,38 @@ function withdrawalProblems(v: UpdatesAnswer, keys: MarketplaceKeys | undefined,
   }
 }
 
-/** Holds one answer, or the updates request, to the contract: what a service runs on what it sends, so Ziffr takes it.
+/** The problems of a status answer that a schema cannot say: which states a Pack without a handle may be in, and
+ * that only Ziffr's own Packs wait for a release. */
+function statusProblems(v: HandOverStatus, at: (path: string, message: string) => void): void {
+  if (v.state === "expired") return;
+  const handle = v.id.split("/")[0];
+  if (handle === UNCHOSEN_HANDLE && v.state !== "waiting-for-person" && v.state !== "refused") at("id", "has no handle yet, which only a version nobody confirmed or a refused one may.");
+  if (v.state === "waiting-for-release" && handle !== "ziffr") at("state", "is for Packs under “ziffr/” only.");
+}
+
+/** Reads a status answer for the Hand-over of `file`, the exact text that was handed over. Beyond the contract it must
+ * be about that file: the same version, the same id (or a handle put in the place of `UNCHOSEN_HANDLE`) and the
+ * SHA-256 of the bytes that follow from it. `file` in the result is the text as the Marketplace now holds it. */
+export function checkHandOverStatus(text: string, file: string): { ok: true; value: HandOverStatus; file: string } | { ok: false; problems: Problem[] } {
+  const read = checkMarketplaceAnswer<HandOverStatus>("status", text);
+  if (!read.ok) return read;
+  const s = read.value;
+  if (s.state === "expired") return { ok: true, value: s, file };
+  const refused = (path: string, message: string) => ({ ok: false as const, problems: [{ path, line: null, message }] });
+  const sent = packNaming(file);
+  if (!sent) return refused("", "The file handed over names no id and version.");
+  const held = s.id === sent.id ? file : packWithHandle(file, s.id.split("/")[0]);
+  if (held === null || packNaming(held)?.id !== s.id) return refused("id", "is not the id of the file handed over.");
+  if (s.version !== sent.version) return refused("version", "is not the version of the file handed over.");
+  if (s.sha256 !== packSha256(held)) return refused("sha256", "is not the SHA-256 of the file handed over.");
+  return { ok: true, value: s, file: held };
+}
+
+/** Holds one answer, or a request, to the contract: what a service runs on what it sends, so Ziffr takes it.
  * With `keys`, signatures and revocations are verified too. */
 export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind, text: string, keys?: MarketplaceKeys): FormatCheck<T> {
-  const maxBytes = kind === "version" ? MARKETPLACE_CONTRACT.versionBytes : kind === "updates" ? MARKETPLACE_CONTRACT.updatesBytes : MARKETPLACE_CONTRACT.listBytes;
+  const c = MARKETPLACE_CONTRACT;
+  const maxBytes = { packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes }[kind];
   const parsed = parseJson(text, { maxBytes, maxDepth: 6 });
   if (!parsed.ok) return parsed;
   const problems: Problem[] = checkSchema(MARKETPLACE_SCHEMAS[kind], parsed.value, parsed.lines);
@@ -305,8 +400,10 @@ export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind,
     once("updates", value.updates!.map((p) => p.id));
     withdrawalProblems(value as UpdatesAnswer, keys, at);
     if (keys) for (const [n, r] of (value.revocations ?? []).entries()) if (!checkRevocation(r, keys)) at(`revocations[${n}]`, "is not a revocation signed by a reserve key.");
-  } else {
+  } else if (kind === "updatesRequest") {
     once("installed", value.installed!.map((p) => p.id));
+  } else if (kind === "status") {
+    statusProblems(parsed.value as HandOverStatus, at);
   }
   return problems.length ? { ok: false, problems } : { ok: true, value: parsed.value as T };
 }

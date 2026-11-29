@@ -1,6 +1,6 @@
 # Marketplace contract
 
-What a **Marketplace** answers, what Ziffr sends it, and what it signs (spec 0059). This page is for whoever builds or runs a Marketplace. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format; the JSON Schema is [`marketplace.schema.json`](marketplace.schema.json), generated from the definitions the checks run and never edited by hand, with one definition for each answer and statement.
+What a **Marketplace** answers, what Ziffr and a person's browser send it, and what it signs (specs 0059 and 0073). This page is for whoever builds or runs a Marketplace. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format; the JSON Schema is [`marketplace.schema.json`](marketplace.schema.json), generated from the definitions the checks run and never edited by hand, with one definition for each answer, request, message and statement.
 
 ## The address
 
@@ -11,6 +11,7 @@ One https address, such as `https://marketplace.ziffr.net`. Everything below is 
 | `GET v1/packs?q=` | definition `packs` | 256 KiB; Ziffr reads the first 50 |
 | `GET v1/packs/{handle}/{slug}/versions/{version}` | definition `version` | the file at most 1 MiB |
 | `POST v1/updates` with definition `updatesRequest` | definition `updates` | 1 MiB; Ziffr reads the first 500 |
+| `POST v1/publish/status` with definition `statusRequest` | definition `status` | 256 KiB |
 
 With an empty `q`, `v1/packs` answers the newest Packs, newest first.
 
@@ -22,6 +23,8 @@ A Marketplace also serves two pages that people open in a browser.
 | --- | --- |
 | A Pack's page | `packs/{handle}/{slug}` |
 | The form that reports a Pack | `packs/{handle}/{slug}/report?version={version}` |
+
+A third page, `publish`, receives a [Hand-over](#publishing-the-hand-over).
 
 ## Listings
 
@@ -101,6 +104,105 @@ Ziffr keeps the statement with the highest sequence it has seen for each Pack it
 
 A withdrawn Pack has no update, and its version requests answer 404.
 
+## Publishing: the Hand-over
+
+A person publishes from Ziffr without giving Ziffr a Marketplace password or session. The page hands the Pack file to the Marketplace in a new window, the person confirms there, and the page gets a **Status Key** to follow that one Hand-over. What a page and a service need for this is in `@ziffr/pack/marketplace-publish`, which also runs in a browser.
+
+On the person's click the page opens a window under a new name and submits a form into it:
+
+`POST publish`, `application/x-www-form-urlencoded`, these four fields, each once and no other (definition `handOver`):
+
+| Field | What it is |
+| --- | --- |
+| `format` | `ziffr.pack-hand-over/1` |
+| `pack` | The Pack file's bytes in UTF-8, in base64url without padding. The file is at most 1 MiB |
+| `origin` | The origin of the sending page, as `location.origin` gives it |
+| `nonce` | 32 new random bytes in base64url (43 characters) |
+
+The reasons for these rules:
+
+| Rule | Why |
+| --- | --- |
+| The file travels in base64url | A browser rewrites the line breaks of a form's text, which would change the file and its SHA-256 |
+| The body is at most 1,399,126 bytes (`HAND_OVER_LIMITS.bodyBytes`). A larger one is refused (413) before it is read whole, and too many Hand-overs are refused (429) | The request needs no account |
+| The request needs no cookie and no Ziffr credential, and publishes nothing | It comes from another site, from an Installation the Marketplace does not know, and any site can send one |
+| `origin` is `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]` | On a plain `http` page elsewhere, anyone on the way could change the file or take the key. An Installation reached that way cannot publish: its owner downloads the file and uploads it on the Marketplace |
+| The request's `Origin` header equals `origin`. A missing or `null` header is refused | The Status Key then goes only to the site that sent the file. The sending page's referrer policy must send its origin: under `no-referrer` or `same-origin` the browser sends `null` |
+
+### The window
+
+What a person and the sending page can count on:
+
+- The Marketplace keeps a file nobody confirmed for one hour. It lists nothing and sends nobody a message.
+- It runs the publication checks first. A file that fails them gets its problems shown, no code is asked for and no Status Key is sent.
+- It shows which site sent the file, and the Pack's id, name, version and contents as received.
+- The first time, it confirms the email address with a mailed code, lets the person choose a handle and sets up an authenticator app with backup codes.
+- It publishes only after a 6-digit code, every time. Being signed in never confirms anything by itself, so a page that hands over somebody's file still needs that person to read it and enter a code.
+- Its pages refuse to be shown in a frame (`frame-ancestors 'none'`), so no other site can lay its own page over the code field.
+- Its pages send no `Cross-Origin-Opener-Policy` other than `unsafe-none`, which would cut the window off from the page that opened it.
+
+A window opened this way can send the page that opened it to another address. A sender that wants to be safe from a Marketplace that was broken into submits the form from a page of its own that holds nothing.
+
+### The Status Key message
+
+Once the checks pass, and before the code, the window sends the opening page a message with `postMessage`: a JSON text (definition `statusKeyMessage`), sent to the checked `origin` and never to `*`.
+
+```json
+{ "format": "ziffr.pack-status-key/1", "nonce": "…", "statusKey": "…" }
+```
+
+The window may send it again, for example after the person confirmed. It is sent early so that a page can show that a version waits for the person, also when they close the window.
+
+The page takes a message only when all of this holds (`readStatusKeyMessage`):
+
+1. `event.source` is the window it opened;
+2. `event.origin` is the origin of the Marketplace's address;
+3. `event.data` is a string of at most 512 bytes that reads as this message, with no other field and none twice;
+4. `nonce` is the one of the Hand-over that waits.
+
+The nonce ties a key to one click, so a message from an earlier window counts for nothing. Of several messages that hold, the latest counts: reloading the window sends the form again, which is a new Hand-over with a new key. The page stops listening when the window closes.
+
+A **Status Key** is 32 random bytes in base64url (43 characters), new for each Hand-over. It reads the status of that one Hand-over and allows nothing else: it publishes, changes and withdraws nothing. It never stands in an address, so it does not reach logs and browser history that way. A sender's server checks its shape again before it keeps it.
+
+## Publishing: a handle not chosen yet
+
+A person's first Pack is made before they have a handle. Its id is `unpublished/<slug>`. When the person confirms, the Marketplace puts their handle in the place of `unpublished` and **changes no other byte**, so both sides compute the same SHA-256 (`packWithHandle`). The id is written once in the file, as plain JSON. The Marketplace gives `unpublished` to nobody. Every other handle in a handed-over file must be the publisher's own.
+
+## Publishing: the status
+
+The sender's server asks, with the key in the body and nothing else about the person or their Workspace:
+
+```json
+{ "statusKey": "…" }
+```
+
+The answer (definition `status`) names the state, and the file it is about:
+
+| `state` | Meaning | Also holds |
+| --- | --- | --- |
+| `waiting-for-person` | The person has not confirmed yet | |
+| `waiting-for-signer` | Confirmed, not signed yet | |
+| `waiting-for-release` | A `ziffr/` Pack that waits for its release on GitHub | |
+| `held` | Held for a closer look | `reasons`: 1 to 10, plain text of at most 200 characters, with no markup and no web address |
+| `refused` | Not published | `findings`: 1 to 50, each `path` (at most 200 characters), `message` (at most 300) and, when known, `line` |
+| `published` | Signed and listed | |
+| `withdrawn` | Withdrawn after it was published | `reason`: plain text of at most 200 characters |
+| `expired` | Nobody confirmed in time, and the file is gone | Nothing else |
+
+Every state but `expired` holds `id`, `version` and `sha256`.
+
+```json
+{ "state": "held", "id": "someone/club", "version": "1.0.0", "sha256": "…", "reasons": ["The first Pack of a new creator."] }
+```
+
+The answer holds no other field. A status 404 means the Marketplace does not know the key, or no longer does.
+
+`checkHandOverStatus(answer, file)` holds an answer to the contract and to the exact text that was handed over: the same version, the same id or a handle put in the place of `unpublished`, and the SHA-256 that follows from it. It also answers with the file as the Marketplace now holds it.
+
+- **The status is not signed.** It says what to show and decides nothing else: nothing is installed, withdrawn or trusted because of it. Installing and withdrawing still take a [signed statement](#a-version-and-the-signed-statement).
+- **No answer holds an address.** Ziffr links to the release page under an address of its own. The fingerprint the owner compares there is the one Ziffr computes from its own file.
+- **Findings and reasons are text.** A finding may quote the file, so it is shown as plain text and nothing in it becomes a link.
+
 ## Check your answers
 
 The same checks run in a program and on the command line:
@@ -115,4 +217,4 @@ const result = checkMarketplaceAnswer("version", body, { signing: [signingKey], 
 npx @ziffr/pack check-answer version answer.json --key <base64> --reserve-key <base64>
 ```
 
-The kinds are `packs`, `version`, `updates` and `updates-request`. With keys, signatures and revocations are checked too.
+The kinds are `packs`, `version`, `updates`, `updates-request`, `status` and `status-request`. With keys, signatures and revocations are checked too. `readHandOver` holds a Hand-over's form and `Origin` header to the contract; the file in it is then checked as every Pack (`checkPack`).
