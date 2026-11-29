@@ -12,17 +12,17 @@ import type { PackDraftRetake } from "@ziffr/core/pack-draft-items";
 import type { PackDraftRemoval } from "@ziffr/core/pack-draft-remove";
 
 /** An item as the page lists it. */
-export type ListedItem = { key: string; kind: string; name: string; canRetake: boolean };
+export type ListedItem = { key: string; kind: string; name: string; detail: string | null; canRetake: boolean };
 
 const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["widgets", "Widgets"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
 
-// A widget is often called like its Metric, so words about one say what it is.
-const said = (i: ListedItem) => (i.kind === "widgets" ? `the widget ${i.name}` : i.name);
+// A widget is often called like its Metric, so words about one say what it is and how it is drawn.
+const said = (i: ListedItem) => (i.kind === "widgets" ? `the widget ${i.name}${i.detail ? ` (${i.detail})` : ""}` : i.name);
 
 /** The items of one draft, by kind. */
 export function DraftItems({ draftId, items }: { draftId: string; items: ListedItem[] }) {
   const [asked, setAsked] = useState<{ key: string; preview: PackDraftRetake } | null>(null);
-  const [removing, setRemoving] = useState<{ key: string; preview: PackDraftRemoval } | null>(null);
+  const [removing, setRemoving] = useState<{ key: string; preview: PackDraftRemoval } | { key: string; refused: string } | null>(null);
   const [problem, setProblem] = useState<{ key: string; text: string } | null>(null);
   const [pending, start] = useTransition();
   const named = (key: string, name: string) => said({ ...items.find((i) => i.key === key)!, name });
@@ -31,18 +31,17 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
     try {
       setRemoving({ key, preview: unwrap(await previewRemoval(draftId, key)) });
     } catch (e) {
-      setProblem({ key, text: shown(e) ?? "It could not be removed." });
+      setRemoving({ key, refused: shown(e) ?? "It could not be removed." });
     }
   });
   const remove = () => start(async () => {
-    if (!removing) return;
+    if (!removing || !("preview" in removing)) return;
     try {
       const done = unwrap(await removeDraftItem(draftId, removing.key, removing.preview.stamp));
       toast.success(`${named(removing.key, done.name)} was removed from the Pack`);
       setRemoving(null);
     } catch (e) {
-      setRemoving(null);
-      setProblem({ key: removing.key, text: shown(e) ?? "It could not be removed." });
+      setRemoving({ key: removing.key, refused: shown(e) ?? "It could not be removed." });
     }
   });
   const look = (key: string) => start(async () => {
@@ -74,7 +73,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
           <ul className="divide-y divide-border">
             {items.filter((i) => i.kind === kind).map((i) => (
               <li key={i.key} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1 text-sm">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}{i.kind === "widgets" && <span className="text-muted-foreground"> (widget)</span>}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}{i.kind === "widgets" && <span className="text-muted-foreground"> (widget{i.detail ? `, ${i.detail}` : ""})</span>}</span>
                 <span className="ml-auto flex flex-wrap justify-end gap-2">
                   {i.canRetake && <Button variant="outline" className="h-11" disabled={pending} aria-label={`Take ${said(i)} again`} onClick={() => look(i.key)}>Take it again</Button>}
                   <Button variant="outline" className="h-11" disabled={pending} aria-label={`Remove ${said(i)}`} onClick={() => lookRemoval(i.key)}>Remove</Button>
@@ -112,7 +111,7 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
         )}
       </Dialog>
       <Dialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
-        {removing && (
+        {removing && ("preview" in removing ? (
           <DialogContent className="max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="[overflow-wrap:anywhere]">Remove {named(removing.key, removing.preview.name)} from the Pack?</DialogTitle>
@@ -124,7 +123,17 @@ export function DraftItems({ draftId, items }: { draftId: string; items: ListedI
               <Button variant="destructive" className="h-11" disabled={pending} onClick={remove}>Remove</Button>
             </DialogFooter>
           </DialogContent>
-        )}
+        ) : (
+          <DialogContent className="max-h-[85dvh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="[overflow-wrap:anywhere]">Not removed: {named(removing.key, items.find((i) => i.key === removing.key)?.name ?? removing.key)}</DialogTitle>
+              <DialogDescription role="alert" className="text-destructive [overflow-wrap:anywhere]">{removing.refused}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" className="h-11" onClick={() => setRemoving(null)}>Close</Button>
+            </DialogFooter>
+          </DialogContent>
+        ))}
       </Dialog>
     </div>
   );

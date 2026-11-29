@@ -82,6 +82,18 @@ describe("a Pack with one widget", () => {
     expect((await packOf(s.actor, taken.id)).pack.contents.widgets[0].template.widget.h).toBe(7);
   });
 
+  it("tells two widgets of one Metric apart by their View, then by a number", async () => {
+    const s = await setUp();
+    const id = s.widgetOf(s.revenue.id);
+    const first = await saveTemplate(s.actor, { widgetId: id, name: "Money", description: "", labels: [], choices: {} });
+    const second = await saveTemplate(s.actor, { widgetId: id, name: "Money", description: "", labels: [], choices: {} });
+    const taken = await createPackDraftFromWorkspace(s.actor, { name: "Twins", pick: { widgets: [id], savedWidgets: [first, second] } });
+    const widgets = (await packDraftItems(s.actor, taken.id)).items.filter((i) => i.kind === "widgets");
+    const said = widgets.map((i) => `${i.name} (${i.detail})`);
+    expect(new Set(said).size).toBe(3);
+    expect(widgets.filter((i) => i.name === "Money").map((i) => i.detail?.endsWith("of 2"))).toEqual([true, true]);
+  });
+
   it("raises a draft's format when a saved Widget Template is added, and keeps one that is in it", async () => {
     const s = await setUp();
     const made = await createPackDraftFromWorkspace(s.actor, { name: "Metrics first", pick: { metrics: [s.orders.id] } });

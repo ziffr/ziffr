@@ -9,7 +9,7 @@ import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { marketplaceTransport } from "./marketplace";
 import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
-import { PACK_DRAFT_SUMMARY } from "./pack-draft-items";
+import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { PracticeRefused } from "./practice";
 import { workspace } from "./test/db-fixtures";
@@ -67,7 +67,8 @@ describe("publishing a Pack Draft", () => {
     const { id } = await createPackDraft(actor, sales);
     const { prepared, answer, confirm } = await publish(actor, id);
     expect(prepared).toMatchObject({ address: "https://market.example.com/publish", id: "unpublished/sales-forecast", version: "1.0.0" });
-    expect((await shown(actor, id)).publish).toMatchObject({ state: "waiting-for-person", version: "1.0.0" });
+    // Never published yet, so My Packs offers to continue it.
+    expect(await shown(actor, id)).toMatchObject({ published: false, publish: { state: "waiting-for-person", version: "1.0.0" } });
 
     const { data } = await db().from("pack_drafts").select("publishing, publish_status").eq("id", id).single();
     expect(isSealed(data!.publishing as string) && isSealed(data!.publish_status as string)).toBe(true);
@@ -85,11 +86,12 @@ describe("publishing a Pack Draft", () => {
     market.move(answer.statusKey, { state: "published" });
     await later(id);
     expect(await refreshPackStatuses(actor)).toBe(true);
-    expect(await shown(actor, id)).toMatchObject({ version: "1.0.0", publish: { state: "published", id: "someone/sales-forecast" } });
+    expect(await shown(actor, id)).toMatchObject({ version: "1.0.0", published: true, publish: { state: "published", id: "someone/sales-forecast" } });
     expect(JSON.parse((await readPackDraft(actor, id)).document).id).toBe("someone/sales-forecast");
 
     // The next one is a patch under the published id.
     expect(await preparePackHandOver(actor, id)).toMatchObject({ id: "someone/sales-forecast", version: "1.0.1" });
+    expect((await shown(actor, id)).published).toBe(true);
     const { data: events } = await db().from("audit_events").select("kind, object_name, details").eq("workspace_id", w.id).eq("kind", "pack.handed_over").eq("actor_id", actor.personId);
     expect(events).toHaveLength(2);
     expect(JSON.stringify(events)).not.toContain(answer.statusKey);
@@ -136,6 +138,8 @@ describe("publishing a Pack Draft", () => {
     const doc = JSON.parse(sales);
     await replacePackDraft(actor, id, JSON.stringify({ ...doc, summary: PACK_DRAFT_SUMMARY }));
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("while it has problems");
+    await replacePackDraft(actor, id, JSON.stringify({ ...doc, author: { name: PACK_DRAFT_NO_AUTHOR } }));
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow("Name the author of the Pack.");
     await replacePackDraft(actor, id, sales);
     process.env.ZIFFR_MARKETPLACE = "off";
     try {

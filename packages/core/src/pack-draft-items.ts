@@ -9,7 +9,7 @@
 // A draft keeps no value and no person, and its creator alone reads it (pack-drafts.ts).
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { peopleFor, visibleDashboards } from "./access";
+import { visibleDashboards } from "./access";
 import { canonical } from "./api-submissions";
 import { db } from "./db";
 import { checkPack, PACK_LIMITS, type Pack } from "./pack";
@@ -20,10 +20,13 @@ import { NOT_IN_DASHBOARD_TEMPLATES } from "./team-templates";
 import { dashboardAsTemplate, deckAsTemplate, workflowAsTemplate } from "./templates";
 import type { Metric } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
+import { TEMPLATES } from "./widget-templates";
 
-/** The one sentence a new draft starts with, which its creator replaces before publishing. */
+/** The one sentence a new draft holds until its creator writes one, because a Pack needs one. It is nobody's words: step
+ * 2 shows the field empty and a draft that still has it is not published. */
 export const PACK_DRAFT_SUMMARY = "A Pack made with Ziffr.";
-/** The author a new draft names when the person has no display name. */
+/** The author a new draft names until its creator types one. A Pack needs one, and Ziffr never takes it from the
+ * account: a person without a name is called by their sign-in address, and the author is listed for everyone. */
 export const PACK_DRAFT_NO_AUTHOR = "Unnamed";
 /** The kinds of thing step 1 picks. */
 export const PACK_DRAFT_KINDS = ["dashboards", "decks", "workflows", "widgets", "savedWidgets", "themes", "metrics"] as const;
@@ -38,7 +41,8 @@ export type PackDraftOptions = Record<PackDraftKind, PackDraftOption[]>;
 /** What a save did: the names of what was picked and went in, of the Metrics that came along, and what stayed out. */
 export type PackDraftTaken = { id: string; added: string[]; cameAlong: string[]; leftOut: ExportResult["leftOut"] };
 /** An item of a draft; `from` names the Workspace thing it was copied from (“dashboard:12”), if it can be taken again. */
-export type PackDraftItem = { key: string; kind: string; name: string; from: string | null };
+/** One item of a draft as its page lists it; `detail` tells a widget apart from another of the same name. */
+export type PackDraftItem = { key: string; kind: string; name: string; detail: string | null; from: string | null };
 /** One thing that taking an item again changes. Null: not there. */
 export type PackDraftChange = { what: string; before: string | null; after: string | null };
 /** What taking an item again changes. `stamp` goes back with the save, so only what was shown is saved. */
@@ -171,7 +175,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
     notKept(t.name, [...t.leftOut.map((w) => `Left out: ${w}.`), ...t.notices], leftOut);
   });
   for (const id of wanted("decks")) await build("decks", id, async () => {
-    const t = await deckAsTemplate(actor, { deckId: id });
+    const t = await deckAsTemplate(actor, { deckId: id, forPack: true });
     add("deck", id, t.name, t.slots, t.body);
     shapesOfDeck.set(id, { name: t.name, shapes: t.shapes });
     notKept(t.name, t.notices, leftOut);
@@ -266,19 +270,16 @@ export const slugOf = (name: string) => {
 };
 
 /** Makes a Pack Draft of the actor's own from things of their Workspace. They give a name and no more: until they have
- * a publisher handle the id is `unpublished/<name>`, the version 1.0.0, and they are its author. */
+ * a publisher handle the id is `unpublished/<name>` and the version 1.0.0. Nothing about the person goes in: the author
+ * stays unfilled until they type one. */
 export async function createPackDraftFromWorkspace(actor: Actor, input: { name: string; pick: PackDraftPick }): Promise<PackDraftTaken> {
   assertMayHaveDrafts(actor);
   const name = typeof input?.name === "string" ? input.name.replace(/\s+/g, " ").trim() : "";
   if (!name || name.length > PACK_LIMITS.name) throw new Refused(`Give your Pack a name of at most ${PACK_LIMITS.name} characters.`);
   const pick = checkedPick(input.pick);
-  const author = (await peopleFor(actor)).find((p) => p.id === actor.personId)?.name?.trim().slice(0, PACK_LIMITS.author);
-  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: author || PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
+  const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
   const t = await take(actor, head, null, new Map(), pick, new Map());
   if (!Object.keys(t.contents).length) throw nothing(t.leftOut);
-  // A person's name that a Pack may not hold (an address, markup) must not stop them: they cannot change it here.
-  const checked = checkPack(written(t.pack));
-  if (!checked.ok && checked.problems.some((p) => p.path.startsWith("author"))) t.pack.author = { name: "Unnamed" };
   const { id } = await createPackDraft(actor, written(t.pack), t.sources);
   return { id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
 }
@@ -301,6 +302,15 @@ export async function addToPackDraft(actor: Actor, draftId: string, pick: PackDr
   return { id: draft.id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
 }
 
+/** What the View a widget is drawn with is called: a built-in View's label, or the name of the Pack's View Design. */
+function viewName(e: Entry, views: Entry[] = []): string {
+  const widget = (e.template as { widget?: { view?: unknown; settings?: { design?: unknown } } } | undefined)?.widget;
+  const view = String(widget?.view ?? "");
+  if (view !== "design") return Object.hasOwn(TEMPLATES, view) ? TEMPLATES[view as keyof typeof TEMPLATES].label : view;
+  const design = views.find((v) => v.key === widget?.settings?.design)?.design as { name?: unknown } | undefined;
+  return String(design?.name ?? "View Design");
+}
+
 /** The items of one of the actor's own drafts, by name, with where each came from if it can be taken again. */
 export async function packDraftItems(actor: Actor, draftId: string): Promise<{ id: string; name: string; items: PackDraftItem[] }> {
   const draft = await readPackDraft(actor, draftId);
@@ -308,8 +318,16 @@ export async function packDraftItems(actor: Actor, draftId: string): Promise<{ i
   const from = new Map([...heldIn(doc, draft.takenFrom)].map(([source, key]) => [key, source]));
   const items = Object.entries(doc.contents).flatMap(([kind, entries]) => (entries ?? []).map((e) => {
     const body = (e.metric ?? e.template ?? e.theme ?? e.design ?? e.recipe) as { name?: unknown } | undefined;
-    return { key: e.key, kind, name: String(body?.name ?? e.key), from: from.get(e.key) ?? null };
+    const detail = kind === "widgets" ? viewName(e, doc.contents.views) : null;
+    return { key: e.key, kind, name: String(body?.name ?? e.key), detail, from: from.get(e.key) ?? null };
   }));
+  // Widgets that still look alike are numbered in the order the draft holds them.
+  const alike = new Map<string, typeof items>();
+  for (const i of items) if (i.kind === "widgets") {
+    const looks = JSON.stringify([i.name, i.detail]);
+    alike.set(looks, [...(alike.get(looks) ?? []), i]);
+  }
+  for (const same of alike.values()) if (same.length > 1) same.forEach((i, n) => (i.detail = `${i.detail}, ${n + 1} of ${same.length}`));
   return { id: draft.id, name: doc.name, items };
 }
 

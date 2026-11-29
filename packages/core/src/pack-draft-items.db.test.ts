@@ -76,6 +76,20 @@ describe("taking real things into a Pack Draft", () => {
     expect(Object.values(takenFrom).sort()).toEqual([`dashboard:${dash}`, `metric:${average.id}`, `metric:${orders.id}`, `metric:${revenue.id}`].sort());
   });
 
+  it("leaves out a deck that shows no Metric, saved or not, and says what to do", async () => {
+    const { actor, revenue } = await setUp();
+    const unsaved = await createDeck(actor, "Never saved");
+    const titled = await createDeck(actor, "Title only");
+    const frame = { id: "shape:f0", typeName: "shape", type: "frame", parentId: "page:page", index: "a1", x: 0, y: 0, rotation: 0, opacity: 1, props: { w: 1280, h: 720 } };
+    const words = { id: "shape:t", typeName: "shape", type: "text", parentId: "shape:f0", index: "a1", x: 64, y: 56, rotation: 0, opacity: 1, props: { richText: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "This quarter" }] }] }, w: 400 } };
+    await db().from("decks").update({ document: { store: { "page:page": { id: "page:page", typeName: "page", index: "a1" }, "shape:f0": frame, "shape:t": words }, schema: {} } }).eq("id", titled).throwOnError();
+    const taken = await createPackDraftFromWorkspace(actor, { name: "Decks", pick: { decks: [unsaved, titled], metrics: [revenue.id] } });
+    expect(taken.added).toEqual(["Revenue"]);
+    expect(taken.leftOut.map((l) => l.name).sort()).toEqual(["Never saved", "Title only"]);
+    for (const l of taken.leftOut) expect(l.why).toContain("Add a widget to one of its slides");
+    expect((await packOf(actor, taken.id)).contents.decks).toBeUndefined();
+  });
+
   it("makes a Pack of one thing, and adds a deck, a Workflow, a Theme and a Metric to it", async () => {
     const { w, ann, actor, revenue } = await setUp();
     const theme = (await db().from("themes").insert({ ...STARTER_THEME, name: "Board", owner_id: ann, workspace_id: w.id }).select("id").single().throwOnError()).data!.id as number;

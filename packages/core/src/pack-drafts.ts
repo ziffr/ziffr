@@ -34,9 +34,9 @@ export function packDraftsOn(env: Record<string, string | undefined> = process.e
 export type PackDraftSources = Record<string, number | string>;
 
 /** A draft as My Packs lists it: no more of the document than its name and version, either null when it cannot be read,
- * whether it can be checked on GitHub (the address itself stays on the server), and where its publishing stands (null for
- * one never handed over; the Status Key stays on the server). */
-export type PackDraftSummary = { id: string; name: string | null; version: string | null; fromGithub: boolean; updatedAt: string; publish: PackDraftStatus | null };
+ * whether it can be checked on GitHub (the address itself stays on the server), whether a version of it was ever
+ * published, and where its publishing stands (null for one never handed over; the Status Key stays on the server). */
+export type PackDraftSummary = { id: string; name: string | null; version: string | null; fromGithub: boolean; updatedAt: string; published: boolean; publish: PackDraftStatus | null };
 
 /** A whole draft, for its creator only: the document is exactly the text last saved, `githubAddress` the file it was
  * imported from, or null. */
@@ -86,19 +86,29 @@ export function checkedDraftDocument(input: unknown): { document: string; name: 
   return { document, name: checked.pack.name, version: checked.pack.version };
 }
 
-/** The actor's own Pack Drafts in this Workspace, newest first. Only name, version, time, whether it came from GitHub
- * and where publishing stands leave: see PackDraftSummary. */
+/** Whether a draft's record of its publishing names a published version. Only this yes or no leaves the server. */
+function wasPublished(publishing: unknown): boolean {
+  if (typeof publishing !== "string") return false;
+  try {
+    return !!(JSON.parse(publishing) as { published?: unknown } | null)?.published;
+  } catch {
+    return false;
+  }
+}
+
+/** The actor's own Pack Drafts in this Workspace, newest first. Only name, version, time, whether it came from GitHub,
+ * whether it was published and where publishing stands leave: see PackDraftSummary. */
 export async function listPackDrafts(actor: Actor): Promise<PackDraftSummary[]> {
   assertMayHaveDrafts(actor);
   // The documents are not read at all.
-  const { data, error } = await db().from("pack_drafts").select("id, name, version, github_address, publish_status, updated_at")
+  const { data, error } = await db().from("pack_drafts").select("id, name, version, github_address, publishing, publish_status, updated_at")
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId)
     .order("created_at", { ascending: false }).order("id");
   if (error) throw error;
   const rows = await openRows("pack_drafts", actor.workspaceId, data);
   return rows.map((r) => ({
     id: r.id as string, name: r.name as string | null, version: r.version as string | null,
-    fromGithub: typeof r.github_address === "string", updatedAt: r.updated_at as string, publish: statusIn(r.publish_status),
+    fromGithub: typeof r.github_address === "string", updatedAt: r.updated_at as string, published: wasPublished(r.publishing), publish: statusIn(r.publish_status),
   }));
 }
 

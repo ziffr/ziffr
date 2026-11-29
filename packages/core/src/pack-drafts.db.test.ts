@@ -62,7 +62,7 @@ describe("a creator's own Pack Draft", () => {
     const w = await ws();
     const me = w.actor(await w.person(role), role);
     const { id } = await createPackDraft(me, PACK);
-    expect(await listPackDrafts(me)).toEqual([{ id, name: NAME, version: VERSION, fromGithub: false, updatedAt: expect.any(String), publish: null }]);
+    expect(await listPackDrafts(me)).toEqual([{ id, name: NAME, version: VERSION, fromGithub: false, updatedAt: expect.any(String), published: false, publish: null }]);
     expect((await readPackDraft(me, id)).document).toBe(PACK);
     expect((await readPackDraft(me, id)).takenFrom).toEqual({});
     const next = named("Büro Süd");
@@ -81,9 +81,9 @@ describe("a creator's own Pack Draft", () => {
     const { id } = await createPackDraft(me, PACK);
     let listed: unknown;
     const requests = await asked(async () => { listed = await listPackDrafts(me); });
-    expect(listed).toEqual([{ id, name: NAME, version: VERSION, fromGithub: false, updatedAt: expect.any(String), publish: null }]);
+    expect(listed).toEqual([{ id, name: NAME, version: VERSION, fromGithub: false, updatedAt: expect.any(String), published: false, publish: null }]);
     const reads = requests.filter((r) => r.url.pathname.endsWith("/pack_drafts"));
-    expect(reads.map((r) => r.url.searchParams.get("select")?.replace(/ /g, ""))).toEqual(["id,name,version,github_address,publish_status,updated_at"]);
+    expect(reads.map((r) => r.url.searchParams.get("select")?.replace(/ /g, ""))).toEqual(["id,name,version,github_address,publishing,publish_status,updated_at"]);
   });
 
   it("is stored sealed with the Workspace Key", async () => {

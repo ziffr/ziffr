@@ -6,7 +6,7 @@
 // result that fails the checks of a Pack saves nothing. A draft saved elsewhere meanwhile is not written over.
 // Visibility: a logo is taken only from a Theme of the actor's Workspace or from the picture sent; guides and questions
 // are offered only from installed Packs of that Workspace. A Pack holds no value and no person, and the author's name
-// is what its creator sees and may change.
+// is what its creator typed, or what the file they brought says: never the account's name.
 import { Refused, type Actor } from "./actor";
 import { checkPack, PACK_FORMAT, PACK_FORMAT_2, type Pack } from "./pack";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY, parsed, written, type Doc } from "./pack-draft-items";
@@ -79,7 +79,7 @@ export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraf
     return from ? [[m.key, from]] : [];
   }));
   return {
-    id: draft.id, updatedAt: draft.updatedAt, name: doc.name, summary: doc.summary, author: doc.author.name, license: doc.license,
+    id: draft.id, updatedAt: draft.updatedAt, name: doc.name, summary: doc.summary === PACK_DRAFT_SUMMARY ? "" : doc.summary, author: doc.author.name === PACK_DRAFT_NO_AUTHOR ? "" : doc.author.name, license: doc.license,
     tags: typedPackTags(doc.tags).join(", "),
     logo: cleanLogo(doc.logo, PACK_LOGO_MAX_BYTES),
     themes: options.themes.filter((t) => t.hasLogo).map(({ id: theme, name }) => ({ id: theme, name })),
@@ -114,8 +114,9 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
   doc.name = text(x.name);
-  doc.summary = text(x.summary);
-  doc.author = { ...doc.author, name: text(x.author) };
+  // A sentence or an author left empty stays unfilled, so the rest can be saved; Publish waits for both.
+  doc.summary = text(x.summary) || PACK_DRAFT_SUMMARY;
+  doc.author = { ...doc.author, name: text(x.author) || PACK_DRAFT_NO_AUTHOR };
   if ((PACK_DRAFT_LICENSES as readonly unknown[]).includes(x.license)) doc.license = x.license as Pack["license"];
   else if (x.license !== doc.license) problems.push({ field: "license", message: "Choose one of the licenses." });
 
@@ -277,7 +278,7 @@ export async function previewPackDraft(actor: Actor, id: string): Promise<PackDr
   if (!checked.ok) return { id: draft.id, name: nameIn(draft.document), problems: checked.problems.map((p) => ({ step: stepOf(p.path), message: p.path ? `${p.path}: ${p.message}` : p.message })), preview: null, tried: null };
   const { pack } = checked;
   const problems: PackDraftToDo[] = [
-    ...(pack.summary === PACK_DRAFT_SUMMARY ? [{ step: 2 as const, message: "Say in one sentence what the Pack is for. It still has the sentence every new draft starts with." }] : []),
+    ...(pack.summary === PACK_DRAFT_SUMMARY ? [{ step: 2 as const, message: "Say in one sentence what the Pack is for." }] : []),
     ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [{ step: 2 as const, message: "Name the author of the Pack." }] : []),
   ];
   // Nobody installs it here, so nothing stands in the way of looking.

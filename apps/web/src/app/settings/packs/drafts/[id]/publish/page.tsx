@@ -44,7 +44,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
         ) : (
           <>
             <p>Publish opens the Marketplace. There you read what arrived and confirm it with a code. Ziffr sets the version number and holds no Marketplace password.</p>
-            <p className="text-muted-foreground">The Marketplace gets the Pack’s file, the address of this Ziffr and your browser’s network address. It gets no value and nobody’s name from your Workspace.</p>
+            <p className="text-muted-foreground [overflow-wrap:anywhere]">The Marketplace gets the Pack’s file and lists it as by {draft.preview?.manifest.author.name}. The file holds that name and every text in the Pack. The Marketplace also gets the address of this Ziffr and your browser’s network address. It gets no value.</p>
             {/* A new tab with no opener: whatever the Marketplace’s window does, this tab stays where it is. */}
             <a href={`${stepPath(id, 5)}/send`} target="_blank" rel="noopener" className={buttonVariants({ className: "h-11" })}>Publish</a>
           </>
