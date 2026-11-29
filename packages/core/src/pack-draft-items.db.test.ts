@@ -199,7 +199,7 @@ describe("taking one item again", () => {
 describe("removing an item", () => {
   it("takes out the dashboard and the Metrics only it needed, and keeps the rest", async () => {
     const { actor, orders, dash } = await setUp();
-    const theme = Number((await db().from("themes").insert({ workspace_id: actor.workspaceId, name: "House", tokens: STARTER_THEME.tokens, slides: STARTER_THEME.slides }).select("id").single().throwOnError()).data!.id);
+    const theme = Number((await db().from("themes").insert({ ...STARTER_THEME, name: "House", owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single().throwOnError()).data!.id);
     const { id } = await createPackDraftFromWorkspace(actor, { name: "Removal", pick: { dashboards: [dash], themes: [theme] } });
     // A second dashboard needs one of the inputs, which therefore stays.
     const other = await createDashboard(actor, "Daily");
