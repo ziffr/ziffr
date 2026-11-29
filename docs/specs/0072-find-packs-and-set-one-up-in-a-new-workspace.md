@@ -16,6 +16,7 @@ The Packs page shows Ziffr's built-in Packs and, below them, a second list from 
 6. **The Marketplace's moderator picks Featured Packs,** shown at the top of Find a Pack. Nobody in Ziffr chooses them. On a phone only one is shown, and a featured card keeps its "Matches your…" line where the Pack fits the Workspace Profile.
 7. **A featured place is never paid for.**
 8. **No star ratings.** A usage number ("Used by N") may come later, once the figures mean something.
+9. **Card pictures are drawn from each Pack's signed file** ([below](#where-card-pictures-come-from-decided-by-the-owner-2026-11-29)).
 
 Kept: **Add a Pack from a file**; installed Packs with their updates and withdrawals; when the Marketplace cannot be reached, a message to check back later, while installed Packs and files keep working.
 
@@ -77,13 +78,14 @@ All additions are optional, so no request or answer that works today stops worki
 - **Ziffr trusts nothing in a listing.** Unknown audience keys are dropped, not the listing (so the listing schema takes strings, not today's fixed lists, and a key added later does not hide a Pack). Too many or malformed tags are dropped, as is a malformed `featured` or any beyond the third. The featured line is shown as plain text. The signed file decides what the Pack page shows.
 - **Only the moderator sets Featured,** in the Marketplace service, signed in with the second factor, and the service records each change.
 
-### Where card pictures come from (proposed, to decide)
+### Where card pictures come from (decided by the owner, 2026-11-29)
 
-The listing holds no dashboard, so a card cannot be drawn from it. Proposed: the Installation fetches the signed file of each Pack it shows, checks the signature, and keeps the drawing's source in memory by id and version. A card shows its name and sentence at once and the picture when it is ready; a failed fetch or check leaves a plain card. A file is at most 1 MiB, and fetches are limited in number at a time.
+The listing holds no dashboard, so a card cannot be drawn from it. The Installation fetches the signed file of each Pack it shows, checks the signature, and keeps the drawing's source in memory by id and version. A card shows its name and sentence at once and the picture when it is ready; a failed fetch or check leaves a plain card. A file is at most 1 MiB, and fetches are limited in number at a time.
 
 - **For:** the picture comes from the signed file; the contract does not change.
 - **Against:** a first visit fetches up to 50 files, and the service sees fetches for Packs nobody chose.
-- **Other way:** the listing carries a small preview. It would be unsigned, and must fit in the 256 KiB a list may take.
+- **To check:** that the service's limit on downloads per address allows a first visit.
+- **Rejected for now:** a small preview in the listing. It would be unsigned and must fit in the 256 KiB a list may take.
 
 ## First Steps
 
