@@ -228,9 +228,14 @@ function Flow({ data, actions, keep, tryOut }: Props) {
         return (
           <CheckScreen
             steps={steps} answers={answers} onChange={change} plan={plan} failed={failed} declarations={declarations} clock={clock} room={room} blocked={options.blocked}
-            // Ziffr's own Packs are installed by "Set it up", so their confirmations stand here.
+            // A Pack not installed yet is installed by "Set it up", so its confirmations stand here.
             assistantTexts={options.pack.installId === null ? options.assistantTexts : []}
-            onSetUp={() => { setAddedPeople(plan!.contacts.length > 0); setSent({ ...choices, shares: tickedShares(plan!.shares, answers) }); }}
+            onSetUp={() => {
+              setAddedPeople(plan!.contacts.length > 0);
+              // Which Marketplace file was looked at goes along: the server installs that one or none.
+              const looked = options.fileMark ? { confirmed: { ...choices.confirmed, fileMark: options.fileMark } } : {};
+              setSent({ ...choices, shares: tickedShares(plan!.shares, answers), ...looked });
+            }}
           />
         );
     }

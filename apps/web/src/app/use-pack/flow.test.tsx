@@ -56,7 +56,7 @@ const data = (declarations: StartDeclarations, over: Partial<PackFlowData["optio
   options: {
     pack: { id: "ziffr/x", name: declarations.name, version: "1.0.0", installId: null }, declarations, room,
     me: { id: "me-id", name: "Mia" }, people: [{ id: "lee", name: "Lee", kind: "member" }, { id: "cy", name: "Cy", kind: "contact" }],
-    assistantTexts: [], clock, unfinished: null, blocked: null, ...over,
+    assistantTexts: [], fileMark: null, clock, unfinished: null, blocked: null, ...over,
   },
   view: null,
   drawing: {
@@ -231,6 +231,15 @@ describe("a Pack without Positions", () => {
     await act(async () => field(/^I read the words/).click());
     await press("Set it up");
     expect(actions.takeStep.mock.calls[0][0].confirmed).toEqual({ assistantTexts: true });
+  });
+
+  it("sends back which Marketplace file was looked at, with Set it up", async () => {
+    const actions = server(shop);
+    await show(data(shop, { fileMark: "ab12" }), actions);
+    await press("Use this pack");
+    await press("Continue");
+    await press("Set it up");
+    expect(actions.takeStep.mock.calls[0][0].confirmed?.fileMark).toBe("ab12");
   });
 
   it("without a dashboard draws the deck's slides, preselects the system and offers its template at the end", async () => {

@@ -10,18 +10,21 @@
 // signature says where a file came from, the checks are the protection. A Pack counts as withdrawn, or as restored,
 // only by such a statement too; of two, the one with the higher sequence, so leaving one out changes nothing. A
 // statement of a key revoked since is not believed. A listing is not signed: it only says what to show, and of what it
-// says beyond the basics (spec 0072) whatever is unknown or malformed is dropped.
+// says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
+// preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
+// installs the very bytes it just verified, only when their mark is the one the person looked at.
 import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
 import { knownAudience } from "@ziffr/pack/audience";
 import { isPackTag } from "@ziffr/pack/pack-tag";
+import { createHash } from "node:crypto";
 import { TOPICS } from "./first-steps-screens";
 import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { settingsInEffect } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
-import { checkPack, PACK_LIMITS, versionBelow } from "./pack";
-import { assertManages, installPack, previewPack, type PackOrigin, type PackRead } from "./packs";
+import { checkPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
+import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { privateMailHost } from "./mail-hosts";
@@ -113,7 +116,7 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
     throw new MarketplaceUnavailable();
   }
   if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
-  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not know that Pack or version.");
+  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Pack or version (any more): it may have been withdrawn. Nothing was installed.");
   if (answer.status !== 200) throw new MarketplaceUnavailable();
   try {
     return JSON.parse(answer.body);
@@ -317,6 +320,33 @@ export async function installFromMarketplace(actor: Actor, packId: string, versi
   assertManages(actor);
   const { file, origin } = await signedFile(packId, version);
   return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+}
+
+/** A Marketplace Pack the guided set-up starts before it is installed. `mark` tells one file from another. */
+export type MarketplacePackToStart = {
+  pack: Pack;
+  preview: PackPreview;
+  /** The SHA-256 of the file all of this was read from. */
+  mark: string;
+  /** Installs that very file, as `installFromMarketplace` does. */
+  install: (confirmed?: { assistantTexts?: boolean }) => Promise<number>;
+};
+
+/** A Marketplace version's file, fetched now with its signature and every check, for the guided set-up (Owners and
+ * Admins): its Preview and the install of that same file. Nothing is written until `install` is called. */
+export async function marketplacePackToStart(actor: Actor, packId: string, version: string): Promise<MarketplacePackToStart> {
+  assertManages(actor);
+  const { file, origin } = await signedFile(packId, version);
+  const res = checkPack(file);
+  if (!res.ok) throw new Refused(`The Marketplace's file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+  const { url } = await connection();
+  const preview = await previewOfChecked(actor, res, origin);
+  return {
+    pack: res.pack,
+    preview: { ...preview, report: reportAddress(url, packId, version) },
+    mark: createHash("sha256").update(file).digest("hex"),
+    install: (confirmed) => installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }),
+  };
 }
 
 /** The Marketplace id of one of this Workspace's installs, or Forbidden. */

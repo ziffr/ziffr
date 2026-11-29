@@ -26,6 +26,7 @@ import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
+import { madeUpPackId } from "./practice-relations";
 import { MAX_WORKSPACE_DESIGNS } from "./view-designs";
 import type { DashboardTemplateBody, DeckTemplateBody, Slot, ThemeSlides, ThemeTokens, WidgetTemplate, WorkflowTemplateBody } from "./types";
 
@@ -48,7 +49,8 @@ export type PackPreview = {
   overview: KeptOverview;
   /** What the Sample Data of its Dashboard Templates' Previews is made from (pack-sample.ts): the Pack's own entries,
    * so a Preview shows its Metrics by their names. */
-  sample: { pack: string; metrics: PackSampleEntry[] };
+  /** What its Sample Data is made from; `pack` is the id only for a signed `ziffr/` Pack (`madeUpPackId`). */
+  sample: { pack: string | null; metrics: PackSampleEntry[] };
   /** Its Positions, Repeats and proposed Shares in words (spec 0058), or null when it has none. */
   people: PackPeople | null;
   /** The Pack's logo, checked again and written out as Ziffr keeps it (a data address), or null. It is drawn only in an
@@ -291,7 +293,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...stored.themes.map((t): PackPreviewItem => ({ kind: "theme", key: t.key, name: t.name, tokens: t.tokens, logo: Boolean(t.slides.logo) })),
   ];
   const people = previewPeople(pack, stored);
-  return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: pack.id, metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack) };
+  return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack) };
 }
 
 /** Installs an uploaded Pack file (Owners and Admins; Owners for one with Themes; never in the demo), after the person

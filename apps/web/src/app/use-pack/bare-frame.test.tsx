@@ -32,6 +32,6 @@ describe("the frame of Use this pack", () => {
     const page = readFileSync(`${HERE}[ref]/page.tsx`, "utf8");
     const ended = page.indexOf('if (await trialEnded(actor.workspaceId)) redirect("/");');
     expect(ended).toBeGreaterThan(0);
-    expect(ended).toBeLessThan(page.indexOf("startOptions(actor, ref)"));
+    expect(ended).toBeLessThan(page.indexOf("startScreen(actor, ref)"));
   });
 });

@@ -2,8 +2,10 @@
 // Target Series, Deck Template, Workflow, Trial Workspace, Practice Workspace): what starting a Pack offers, and setting
 // it up from the answers in steps: check everything, install, add the Contacts that are missing, set up as any Set up,
 // join Metrics without a Pack Workflow to one for their period, write the numbers asked as targets, make the decks.
+// A Marketplace Pack not installed yet is started from the file fetched at that moment, its signature checked; "Set it
+// up" fetches and checks it again and installs only the file the person looked at.
 // Security: only Owners and Admins, never through a key, never in the demo, only in their Workspace. A browser names
-// ids, keys, typed names, addresses and numbers: their shape and size are checked here, an address is looked up among
+// ids, versions, keys, typed names, addresses and numbers: their shape and size are checked here, an address is looked up among
 // the people of this Workspace only, and pack-start-plan.ts and the Set up check every id again. Everything is made
 // through the operation a person uses by hand (addContact, setUpStep, saveSeriesRows, createFilledDeck,
 // joinPeriodWorkflows), so rights, limits and the Audit Log apply. No invitation is made, no first request is sent
@@ -20,9 +22,11 @@ import { yearStartFor } from "./fiscal-year";
 import { bundledPacks, installIncludedPack, readIncludedPack } from "./included-packs";
 import { ownerHasOwnValue } from "./invite-gate";
 import { mailOn } from "./mail";
+import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
+import { marketplacePackToStart } from "./marketplace";
 import { saveSeriesRows } from "./metrics";
 import type { Pack } from "./pack";
-import { installManifest, itemHash, storedItems } from "./packs";
+import { installManifest, itemHash, storedItems, type PackPreview } from "./packs";
 import { listed } from "./pack-places";
 import { setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
@@ -30,6 +34,7 @@ import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type 
 import { claimGuidedRecord, dropIdleGuided, heldKey, setupStates, stillMade, type GuidedRecord, type MadeThing, type SetupState } from "./pack-setup-record";
 import { entryTotal, isComputed } from "./pack-setup-totals";
 import type { PackSampleEntry } from "./pack-sample";
+import { madeUpPackId } from "./practice-relations";
 import { declarationsFrom, type DeclaredEntry, type DeclaredTemplate } from "./pack-start-declarations";
 import { asAddress, planStart, targetPeriods, type StartContext, type StartPickable, type StartPlan } from "./pack-start-plan";
 import { START_METRICS_MAX, startSelection, startSteps, type StartChoices, type StartDeclarations, type StartPerson, type StartRoom } from "./pack-start-steps";
@@ -47,8 +52,9 @@ import { workflowSchedule } from "./workflows";
 import { getMetrics } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 
-/** Which Pack to start: one of Ziffr's own by its id, or one the Workspace has installed by the install's number. */
-export type PackStartRef = { included: string } | { install: number };
+/** Which Pack to start: one of Ziffr's own by its id, a Marketplace Pack by id and version, or one the Workspace has
+ * installed by the install's number. */
+export type PackStartRef = { included: string } | { marketplace: string; version: string } | { install: number };
 
 /** What starting a Pack offers. `startSteps(declarations, room)` makes its screens; `checkStart` its check screen. */
 export type PackStartOptions = {
@@ -58,8 +64,10 @@ export type PackStartOptions = {
   me: { id: string; name: string };
   /** Everyone else already here who may be picked: names and what they are, no addresses. */
   people: StartPickable[];
-  /** The texts aimed at assistants to be confirmed before a Pack of Ziffr's own is installed. */
+  /** The texts aimed at assistants to be confirmed before "Set it up" installs the Pack. */
   assistantTexts: { path: string; text: string }[];
+  /** For a Marketplace Pack not installed yet, the mark of the file this was read from; "Set it up" sends it back. */
+  fileMark: string | null;
   /** The Workspace's day, and when its daily run asks next. */
   clock: { today: string; hour: number; timeZone: string; runHour: number; todayRan: boolean };
   /** A set-up of this person's that stopped half way: what it made, which is kept. */
@@ -102,10 +110,24 @@ export type PackStartStep = { done: false; run: SetupRun; made: number; of: numb
 const AGAIN = "Answer the questions again.";
 const SET_UP = "This Pack is set up here already. Open the Packs page to see it or add to it.";
 const GONE = "This set-up cannot go on from here. Press Try again.";
+const OTHER_SOURCE = "This Workspace has this Pack from another source: open it on the Packs page.";
+const CHANGED = "The Marketplace's file for this Pack is not the one you looked at. Reload this page and look at it again. Nothing was installed.";
 
 // ---- The Pack ----
 
-type Source = { installId: number | null; included: string | null; pack: { id: string; name: string; version: string }; declarations: StartDeclarations; entries: DrawnEntry[]; templates: DeclaredTemplate[]; assistantTexts: { path: string; text: string }[]; blocked: string | null };
+type Source = {
+  installId: number | null; pack: { id: string; name: string; version: string }; declarations: StartDeclarations; entries: DrawnEntry[]; templates: DeclaredTemplate[]; assistantTexts: { path: string; text: string }[]; blocked: string | null;
+  /** The Preview of a Pack not installed yet. */
+  view: PackPreview | null;
+  /** For a Pack not installed yet: installing what was just read, and reading it again as the Workspace then has it. */
+  add: { install: (confirmed: StartChoices["confirmed"]) => Promise<number>; again: () => Promise<Source> } | null;
+  /** The mark of a Marketplace file not installed yet. */
+  fileMark: string | null;
+  /** Its signature holds, or held when it was installed. */
+  signed: boolean;
+};
+/** What a Source that is installed already has nothing of. */
+const INSTALLED = { view: null, add: null, fileMark: null } as const;
 /** A Metric Catalog entry with what Sample Data reads of it. */
 type DrawnEntry = DeclaredEntry & Pick<EntryRow, "aggregation" | "unit" | "unit_position" | "format" | "decimals" | "polarity" | "target_min" | "target_max">;
 
@@ -114,16 +136,26 @@ export async function installedSource(actor: Actor, installId: number): Promise<
   const p = await installedForSetup(actor, installId);
   const ws = actor.workspaceId;
   const [{ data: row, error }, { data: decks, error: unread }] = await Promise.all([
-    db().from("pack_installs").select("pack_id, manifest").eq("id", p.install.id).eq("workspace_id", ws).single(),
+    db().from("pack_installs").select("pack_id, manifest, signed").eq("id", p.install.id).eq("workspace_id", ws).single(),
     db().from("team_templates").select("id, kind, pack_key, name, slots, body").eq("workspace_id", ws).eq("pack_install_id", p.install.id).eq("kind", "deck").order("id"),
   ]);
   if (error || unread) throw new Error("The Pack could not be read.");
   const templates = [...p.dashboards.values(), ...(decks as TemplateRow[] as DeclaredTemplate[]), ...p.workflows.values()] as DeclaredTemplate[];
   const entries = [...p.entries.values()];
   return {
-    installId: p.install.id, included: null, pack: { id: String(row.pack_id), name: p.install.name, version: p.install.version },
+    installId: p.install.id, pack: { id: String(row.pack_id), name: p.install.name, version: p.install.version },
     declarations: declarationsFrom(row.manifest, entries, templates), entries, templates, assistantTexts: [], blocked: null,
+    signed: row.signed === true, ...INSTALLED,
   };
+}
+
+/** The Workspace's install of a Pack under this id, if it has one, as a set-up reads it; blocked where it came from
+ * somewhere else than the set-up was started from. */
+async function installedAs(actor: Actor, packId: string, from: "included" | "marketplace"): Promise<Source | null> {
+  const { data: has, error } = await db().from("pack_installs").select("id, source").eq("workspace_id", actor.workspaceId).eq("pack_id", packId).maybeSingle();
+  if (error) throw new Error("The Pack could not be read.");
+  if (!has) return null;
+  return { ...(await installedSource(actor, Number(has.id))), blocked: has.source !== from ? OTHER_SOURCE : null };
 }
 
 /** One of Ziffr's own Packs: its install when the Workspace has it, else what installing it would keep. */
@@ -133,14 +165,26 @@ async function includedSource(actor: Actor, packId: string): Promise<Source> {
   const bundled = bundledPacks().get(packId);
   if (!read.ok || !bundled) throw new Forbidden("Ziffr has no such Pack of its own.");
   const { pack } = bundled;
-  const { data: has, error } = await db().from("pack_installs").select("id, source").eq("workspace_id", actor.workspaceId).eq("pack_id", pack.id).maybeSingle();
-  if (error) throw new Error("The Pack could not be read.");
-  if (has) {
-    const source = await installedSource(actor, Number(has.id));
-    const other = has.source !== "included" ? "This Workspace has this Pack from another source: open it on the Packs page." : null;
-    return { ...source, included: packId, blocked: other };
-  }
-  return { installId: null, included: packId, ...startFromPack(pack), assistantTexts: read.preview.assistantTexts, blocked: read.preview.blocked };
+  return (await installedAs(actor, pack.id, "included")) ?? {
+    installId: null, ...startFromPack(pack), assistantTexts: read.preview.assistantTexts, blocked: read.preview.blocked,
+    view: read.preview, fileMark: null, signed: true,
+    add: { install: (confirmed) => installIncludedPack(actor, packId, confirmed), again: () => includedSource(actor, packId) },
+  };
+}
+
+/** A Marketplace Pack by id and version: its install when the Workspace has it (the Marketplace is not asked then), else
+ * what installing the file fetched now would keep. */
+async function marketplaceSource(actor: Actor, packId: string, version: string): Promise<Source> {
+  // Both come from a browser: refused unless they are an id and a version, before anything is read or asked.
+  if (!marketplaceVersionPath(packId, version)) throw new Forbidden();
+  const has = await installedAs(actor, packId, "marketplace");
+  if (has) return has;
+  const read = await marketplacePackToStart(actor, packId, version);
+  return {
+    installId: null, ...startFromPack(read.pack), assistantTexts: read.preview.assistantTexts, blocked: read.preview.blocked,
+    view: read.preview, fileMark: read.mark, signed: true,
+    add: { install: read.install, again: () => marketplaceSource(actor, packId, version) },
+  };
 }
 
 /** What the set-up reads of a checked Pack that is not installed: what installing it would keep. Nothing is written. */
@@ -155,8 +199,9 @@ export function startFromPack(pack: Pack): Pick<Source, "pack" | "declarations" 
 }
 
 function sourceOf(actor: Actor, ref: PackStartRef): Promise<Source> {
-  const r = (ref ?? {}) as { included?: unknown; install?: unknown };
+  const r = (ref ?? {}) as { included?: unknown; marketplace?: unknown; version?: unknown; install?: unknown };
   if (typeof r.included === "string") return includedSource(actor, r.included);
+  if (typeof r.marketplace === "string" && typeof r.version === "string") return marketplaceSource(actor, r.marketplace, r.version);
   if (typeof r.install === "number") return installedSource(actor, r.install);
   throw new Forbidden();
 }
@@ -239,7 +284,19 @@ function madeWords(d: StartDeclarations, made: MadeThing[]): string[] {
  * made nothing is taken away. */
 export async function startOptions(actor: Actor, ref: PackStartRef): Promise<PackStartOptions> {
   assertSetsUp(actor);
+  return optionsOf(actor, await sourceOf(actor, ref));
+}
+
+/** The whole first screen from one reading of the Pack, so a Marketplace file is fetched once and what is offered, drawn
+ * and previewed is one file: `startOptions`, `startDrawing` and, for a Pack not installed yet, its Preview. */
+export async function startScreen(actor: Actor, ref: PackStartRef): Promise<{ options: PackStartOptions; drawing: PackStartDrawing; view: PackPreview | null }> {
+  assertSetsUp(actor);
   const source = await sourceOf(actor, ref);
+  return { options: await optionsOf(actor, source), drawing: drawingOf(source), view: source.view };
+}
+
+/** What a read Pack offers this person here. The caller has checked who asks. */
+async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions> {
   const stands = await standing(actor, source.installId);
   const made = stands.open ? await stillMade(actor, stands.open.id) : [];
   const [room, people, clock, over] = await Promise.all([roomOf(actor, made.filter((m) => m.kind === "metric").length), setupPeople(actor), workflowSchedule(actor), ended(actor)]);
@@ -252,6 +309,7 @@ export async function startOptions(actor: Actor, ref: PackStartRef): Promise<Pac
     me: { id: me.id, name: me.name },
     people: [...people.values()].filter((p) => p.id !== actor.personId).map(pickable),
     assistantTexts: source.assistantTexts,
+    fileMark: source.fileMark,
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
     blocked: source.blocked ?? stands.blocked ?? over ?? (preview.step === "preview" ? preview.blocked : null),
@@ -308,7 +366,7 @@ function cleanChoices(input: unknown): StartChoices {
   return {
     ...(lines ? { lines } : {}), ...(who ? { who } : {}), ...(providers ? { providers } : {}), ...(numbers ? { numbers } : {}), ...(shares ? { shares } : {}),
     ...(c.source === undefined ? {} : { source: c.source as "typed" | "system" }),
-    ...(confirmed ? { confirmed: { assistantTexts: confirmed.assistantTexts === true } } : {}),
+    ...(confirmed ? { confirmed: { assistantTexts: confirmed.assistantTexts === true, ...(confirmed.fileMark === undefined ? {} : { fileMark: word(confirmed.fileMark, 64) }) } } : {}),
   };
 }
 
@@ -522,7 +580,8 @@ export async function checkStart(actor: Actor, ref: PackStartRef, choices: Start
 /** What the preview of a Pack draws: its entries for Sample Data, and its first dashboard, or, for a Pack without one,
  * the first slides of its first deck. */
 export type PackStartDrawing = {
-  sample: { pack: string; metrics: PackSampleEntry[] };
+  /** `pack` is the id only for a signed `ziffr/` Pack (`madeUpPackId`). */
+  sample: { pack: string | null; metrics: PackSampleEntry[] };
   dashboard: { name: string; slots: Slot[]; body: DashboardTemplateBody } | null;
   deck: { name: string; slots: Slot[]; slides: SlideBody[] } | null;
 };
@@ -538,7 +597,7 @@ export async function startDrawing(actor: Actor, ref: PackStartRef): Promise<Pac
 }
 
 /** What a preview draws of a Pack's own templates and entries. */
-export function drawingOf(source: Pick<Source, "pack" | "declarations" | "entries" | "templates">): PackStartDrawing {
+export function drawingOf(source: Pick<Source, "pack" | "declarations" | "entries" | "templates"> & { signed?: boolean }): PackStartDrawing {
   const { declarations: d } = source;
   const [preview] = startSteps(d, { metrics: null, trial: null, practice: false });
   const draws = preview.step === "preview" ? preview.draws : null;
@@ -563,19 +622,21 @@ export function drawingOf(source: Pick<Source, "pack" | "declarations" | "entrie
     assertWidgetDesigns(slides);
     deck = { name: template.name, slots, slides };
   }
-  return { sample: { pack: source.pack.id, metrics }, dashboard, deck };
+  return { sample: { pack: madeUpPackId(source.pack.id, source.signed === true), metrics }, dashboard, deck };
 }
 
-/** Installs one of Ziffr's own Packs for the set-up; one installed a moment ago is used. */
-async function install(actor: Actor, packId: string, choices: StartChoices): Promise<Source> {
+/** Installs a Pack that is not installed yet and reads it as the Workspace then has it. A second press or tab that
+ * installed it meanwhile is used. */
+async function install(add: NonNullable<Source["add"]>, choices: StartChoices): Promise<Source> {
   try {
-    await installIncludedPack(actor, packId, choices.confirmed);
+    await add.install(choices.confirmed);
   } catch (e) {
-    const now = await includedSource(actor, packId);
-    if (now.installId === null) throw e;
+    // Reading again can fail itself (the Marketplace is gone): the first reason is the one to give.
+    const now = await add.again().catch(() => null);
+    if (!now || now.installId === null) throw e;
     return now;
   }
-  return includedSource(actor, packId);
+  return add.again();
 }
 
 /** What to say when the set-up stops: Ziffr's own words, and what was added before. Anything else goes to the log. */
@@ -610,6 +671,8 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
   if (done && done.by === actor.personId && done.mark === mark) return { done: true, result: await resultOf(actor, source, source.installId!, done.id, answers) };
   const refused = source.blocked ?? stands.blocked ?? (await ended(actor));
   if (refused) throw new Refused(refused);
+  // What is about to be installed is the file the person looked at and confirmed, or nothing is.
+  if (source.fileMark !== null && answers.confirmed?.fileMark !== source.fileMark) throw new Refused(CHANGED);
   const { open } = stands;
   if (run && (!open || run.id !== open.id || run.step !== open.step)) throw new Refused(GONE);
 
@@ -619,8 +682,8 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
 
   // 2. Install, if the Workspace does not have the Pack.
   let installedNow: string | null = null;
-  if (source.installId === null) {
-    source = await install(actor, source.included!, answers);
+  if (source.add) {
+    source = await install(source.add, answers);
     installedNow = source.pack.name;
     if (source.blocked) throw new Refused(source.blocked);
   }
