@@ -173,7 +173,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
     notKept(t.name, [...t.leftOut.map((w) => `Left out: ${w}.`), ...t.notices], leftOut);
   });
   for (const id of wanted("decks")) await build("decks", id, async () => {
-    const t = await deckAsTemplate(actor, { deckId: id });
+    const t = await deckAsTemplate(actor, { deckId: id, forPack: true });
     add("deck", id, t.name, t.slots, t.body);
     shapesOfDeck.set(id, { name: t.name, shapes: t.shapes });
     notKept(t.name, t.notices, leftOut);

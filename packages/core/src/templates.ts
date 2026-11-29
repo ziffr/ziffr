@@ -161,19 +161,24 @@ export async function saveDeckTemplate(actor: Actor, input: { deckId: number; na
   return store(actor, "deck", input.replaceId, { ...names(actor, input.name, input.description, "Untitled deck template"), view: "deck", slots: t.slots, body: t.body, w: 0, h: 0, updated_at: new Date().toISOString() });
 }
 
+/** Why a Pack Draft leaves out a deck that shows no Metric. */
+export const PACK_DECK_NEEDS_METRIC = "A Pack takes a deck only when a slide shows a Metric, so a title slide alone stays out. Add a widget to one of its slides, then add the deck again.";
+
 /** The actor's own deck as a Deck Template keeps it, made in memory: nothing is stored. Only the deck's owner who sees
- * every Metric on it gets it; anyone else is Forbidden. For saving a template, and for a Pack Draft (spec 0073). */
-export async function deckAsTemplate(actor: Actor, input: { deckId: number; labels?: string[]; choices?: Choices; keepTyped?: boolean }) {
+ * every Metric on it gets it; anyone else is Forbidden. For saving a template, and for a Pack Draft (spec 0073), which
+ * sets `forPack`: a Deck Template in a Pack needs a Metric, so a deck that shows none is refused with what to do. */
+export async function deckAsTemplate(actor: Actor, input: { deckId: number; labels?: string[]; choices?: Choices; keepTyped?: boolean; forPack?: boolean }) {
   const { data: deck } = await db().from("decks").select("name, owner_id, theme_id, document").eq("id", Number(input.deckId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!deck || deck.owner_id !== actor.personId) throw new Forbidden();
   const slides = storedSlides(deck.document);
-  if (!slides.length) throw new Refused("This deck has no slides to keep.");
+  if (!slides.length) throw new Refused(input.forPack ? PACK_DECK_NEEDS_METRIC : "This deck has no slides to keep.");
   if (slides.length > MAX_DECK_TEMPLATE.slides || JSON.stringify(slides).length > MAX_DECK_TEMPLATE.bytes) throw new Refused("This deck is too large to save as a template.");
   const cleaned = slides.map(cleanSlideShapes);
   const metricIds = [...new Set(cleaned.flatMap((c) => c.metricIds))];
   await assertSeesMetrics(actor, metricIds);
   const typed = { rows: await breakdownRows(actor, metricIds), keep: input.keepTyped === true };
   const t = toDeckTemplate(cleaned.map((c) => c.shapes), await getMetrics(actor.workspaceId), cleanChoices(input.choices ?? {}), cleanLabels(actor, input.labels), storedCovers(deck.document), typed);
+  if (input.forPack && !t.slots.length) throw new Refused(PACK_DECK_NEEDS_METRIC);
   /** How many shapes the stored slides have, so a caller can say that some were not kept. */
   const shapes = slides.reduce((n, s) => n + s.length, 0);
   return { name: String(deck.name), slots: t.slots, body: { ...t.body, themeId: deck.theme_id ?? null }, notices: t.notices, shapes };
