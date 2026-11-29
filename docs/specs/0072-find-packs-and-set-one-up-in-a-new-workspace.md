@@ -1,6 +1,6 @@
 # 0072 Find a Pack in the Marketplace, and set it up in a new Workspace
 
-**Status:** draft. No tracking issue or tickets are open yet. Builds on specs 0030, 0052, 0059, 0063, 0067, 0068 and 0070, and changes 0070 and ADR 0018 as listed under [Changes to spec 0070 and ADR 0018](#changes-to-spec-0070-and-adr-0018). Screens and Packs read from `main` at `0f8c8eb57`. The screens below were tried by the owner in a prototype on the local branch `prototype/packs-browse` (built-in Packs only, never merged).
+**Status:** draft. Builds on specs 0030, 0052, 0059, 0063, 0067, 0068, 0070 and 0073, and changes 0070 and ADR 0018 as listed under [Changes to spec 0070 and ADR 0018](#changes-to-spec-0070-and-adr-0018). Screens and Packs read from `main` at `0f8c8eb57`. The screens below were tried by the owner in a prototype on the local branch `prototype/packs-browse` (built-in Packs only, never merged). Spec 0073 (**My Packs**) landed on `main` the same day, after those screens were read.
 
 ## Problem
 
@@ -27,9 +27,9 @@ Everything below the decisions is proposed.
 | --- | --- | --- | --- |
 | Find a Pack | The Marketplace only | Ziffr's own (built-in) Packs, as today | A line saying the connection is off (spec 0070) |
 | Installed Packs, updates, withdrawals | Yes | Yes | Yes |
-| Add a Pack from a file, Export as Pack | Yes | Yes | Yes |
+| Add a Pack from a file; Export as Pack, or **My Packs** where switched on (spec 0073) | Yes | Yes | Yes |
 
-- **Two views** for Owners and Admins: **Find a Pack** (opens first) and **Installed** with its count. A withdrawal or an update shows as a line on both. Members and Viewers see the installed Packs only, as today. Guests and the demo are unchanged.
+- **Views** for Owners and Admins: **Find a Pack** (opens first) and **Installed** with its count. A withdrawal or an update shows as a line on both. Where **My Packs** is switched on (spec 0073) it is a view beside them, for Owners, Admins and Members. Otherwise Members, and always Viewers, see the installed Packs only. Guests and the demo are unchanged.
 - **Find a Pack:** a search field, **Business Function** as buttons with counts, the other three filters under **More filters**, one **Clear**, the results as cards, then **Add a Pack from a file**.
 - **Rows, with no search and no filter:** **Featured**, **Suggested for you** (ranked in the Installation, spec 0052), then **More Packs**, divided under **From Ziffr** and **Community** where there are Community Packs. No Pack appears twice.
 - **A card** is led by a small picture of the Pack's dashboard drawn with Sample Data, then its name, one sentence (what its set-up says it does, else its summary) and **Installed** where so. A Community card also shows the author and **New creator**. No version, licence or tags. The whole card opens the Pack.
@@ -56,10 +56,10 @@ Everything below the decisions is proposed.
 
 ### Pack format: tags
 
-- A new optional field `tags` in the manifest, for all three formats: 1 to 5 entries, each 2 to 24 characters (letters of any language, digits, spaces, hyphens), unique ignoring case.
+- A new optional field `tags` in the manifest, for every Pack format: 1 to 5 entries, each 2 to 24 characters (letters of any language, digits, spaces, hyphens), unique ignoring case.
 - A file with `tags` must state a `ziffr` minimum of the release that adds them (`TAGS_SINCE`), because an older Ziffr refuses unknown fields. The same rule applied to `audience`.
 - Tags are text from a stranger: shown as plain text, checked with the other texts aimed at assistants, never used to build a query by string joining.
-- **Export as Pack** gains a **Tags** field.
+- **Export as Pack** and the **Tell people** step of My Packs (spec 0073) gain a **Tags** field, from the same core.
 
 ### What the Marketplace must send and accept
 
@@ -138,13 +138,13 @@ An Installation that turned the connection on but is not yet admitted sees "not 
 
 ## Order of work
 
-None of these tickets is opened.
+Each ticket is a sub-issue of this spec's tracking issue.
 
 **Can ship before the Marketplace is open** (takes effect only where the connection is on):
 
 | # | Ticket | Blocked by | Done when |
 | --- | --- | --- | --- |
-| 1 | Pack format `tags`, Export as Pack field, the contract additions and the stand-in | none | Old and new answers pass the checks; an older reader accepts the new listing |
+| 1 | Pack format `tags`, the **Tags** field in Export and My Packs, the contract additions and the stand-in | none | Old and new answers pass the checks; an older reader accepts the new listing |
 | 2 | Marketplace service: the new fields, filters, version rule and the moderator's Featured control (its own repository) | 1 | Passes the public contract's checks; only a moderator changes Featured |
 | 3 | Publish all thirteen Packs, with audience, tags and First Steps marks | 2 | The owner's server lists thirteen and installs each |
 | 4 | **Use this pack** for a Marketplace Pack | 1 | The guided set-up runs from a signed file and installs at **Set it up** |
