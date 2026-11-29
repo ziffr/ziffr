@@ -14,6 +14,9 @@ import { openRows, sealRow } from "./sealed-columns";
 /** The bounds of Pack Drafts: bytes of one draft's text, and drafts one person has (the database holds the count too). */
 export const PACK_DRAFT_LIMITS = { bytes: PACK_LIMITS.bytes, perPerson: 20 } as const;
 
+/** What is said when a draft is no longer as it was when someone looked at what would replace it. */
+export const PACK_DRAFT_CHANGED = "Your draft changed since you saw this list, so nothing was replaced. Upload the file again.";
+
 /** The database's code for a draft over the count a person may have (migration 20270303090000). */
 const TOO_MANY_CODE = "ZF4Q1";
 /** The database's code for a draft of someone who may have none by now (migration 20270303090100). */
@@ -41,7 +44,7 @@ export function mayHavePackDrafts(actor: Actor): boolean {
 }
 
 /** Refuses everyone who may have no drafts. The demo keeps none and says so first, whether the switch is on or not. */
-function assertMayHaveDrafts(actor: Actor): void {
+export function assertMayHaveDrafts(actor: Actor): void {
   refuseInDemo(actor);
   if (!mayHavePackDrafts(actor)) throw new Forbidden();
 }
@@ -52,16 +55,25 @@ function draftId(id: unknown): string {
   return id;
 }
 
-/** An untrusted document held to a draft's rules, size first: text of at most 1 MiB that passes the Pack's checks.
- * Answers the text as it came, with the name and version it says. */
-function checkedDocument(document: unknown): { document: string; name: string; version: string } {
-  if (typeof document !== "string") throw new Refused("A Pack Draft takes the text of a Pack file.");
+/** Why a text can be no draft whatever it says, or null: it is no text, too large, or not made of whole characters. The
+ * size is looked at before anything reads the text. */
+export function draftTextFault(document: unknown): string | null {
+  if (typeof document !== "string") return "A Pack Draft takes the text of a Pack file.";
   // Never more bytes than characters, so a far too long text is refused before its bytes are counted.
   if (document.length > PACK_DRAFT_LIMITS.bytes || Buffer.byteLength(document, "utf8") > PACK_DRAFT_LIMITS.bytes) {
-    throw new Refused("A Pack Draft holds at most 1 MiB.");
+    return "A Pack Draft holds at most 1 MiB.";
   }
   // Half of a surrogate pair would not come back as it went in.
-  if (/\p{Cs}/u.test(document)) throw new Refused("This file holds characters that are no text.");
+  if (/\p{Cs}/u.test(document)) return "This file holds characters that are no text.";
+  return null;
+}
+
+/** An untrusted document held to a draft's rules, size first: text of at most 1 MiB that passes the Pack's checks.
+ * Answers the text as it came, with the name and version it says. */
+function checkedDocument(input: unknown): { document: string; name: string; version: string } {
+  const fault = draftTextFault(input);
+  if (fault) throw new Refused(fault);
+  const document = input as string;
   const checked = checkPack(document);
   if (!checked.ok) {
     const first = checked.problems[0];
@@ -110,16 +122,20 @@ export async function createPackDraft(actor: Actor, document: string): Promise<{
   return { id };
 }
 
-/** Replaces the document of one of the actor's own drafts with another text of a Pack file, checked as a new one. */
-export async function replacePackDraft(actor: Actor, id: string, document: string): Promise<void> {
+/** Replaces the document of one of the actor's own drafts with another text of a Pack file, checked as a new one. With
+ * `seen`, the draft's `updatedAt` as someone read it, only a draft unchanged since then is replaced. */
+export async function replacePackDraft(actor: Actor, id: string, document: string, seen?: string): Promise<void> {
   assertMayHaveDrafts(actor);
   const key = draftId(id);
   const checked = checkedDocument(document);
   const { document: text, name, version } = await sealRow("pack_drafts", actor.workspaceId, { id: key, ...checked });
-  const { data, error } = await db().from("pack_drafts").update({ document: text, name, version, updated_at: new Date().toISOString() })
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", key).select("id");
+  let update = db().from("pack_drafts").update({ document: text, name, version, updated_at: new Date().toISOString() })
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", key);
+  // In the same statement, so that nothing saved in between is written over.
+  if (seen !== undefined) update = update.eq("updated_at", seen);
+  const { data, error } = await update.select("id");
   if (error) throw error;
-  if (!data?.length) throw new Forbidden();
+  if (!data?.length) throw seen === undefined ? new Forbidden() : new Refused(PACK_DRAFT_CHANGED);
 }
 
 /** Deletes one of the actor's own drafts, for good. */

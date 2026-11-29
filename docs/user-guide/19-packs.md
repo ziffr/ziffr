@@ -286,6 +286,16 @@ A new major version, such as 2.0.0 after 1.4.0, says first that it may change ho
 
 **My Packs** is off unless whoever runs the Installation switches it on. It lists your own **Pack Drafts**, which are Packs being made, each with its name, version and **Draft**. Owners, Admins and Members have it, Guests and the demo do not. Only you see your drafts, not even an Owner. **Delete** removes a draft for good and changes nothing else in the Workspace. Your drafts are also deleted when you are removed from the Workspace. As a Guest you do not see them, and they are back when you are a Member again.
 
+### A draft's file
+
+A draft is a Pack's JSON file, which you can change with any editor or AI assistant. A draft holds at most 1 MiB, and you have at most 20 drafts.
+
+- **Download JSON** saves the draft's file exactly as it is stored.
+- **Upload a JSON file** makes a new draft of a Pack file.
+- **Upload changed JSON**, on a draft, brings a changed file back. Ziffr checks it first and then lists what it **Removes**, **Changes** and **Adds** against your draft: Metrics, templates, View Designs, Analysis Recipes, Themes, Positions, Repeats and what the Pack says about itself, such as its guide. A changed item that loses something beside its description, such as its Repeat, says so. Nothing happens until you choose **Replace my draft**; **Keep my draft** leaves it as it is. Read the list of what goes: an older file you downloaded earlier takes newer work out.
+
+A file with a problem changes nothing, and each problem is named with its line. If your draft changed after the list was shown, for example in another window, nothing is replaced and you upload the file again. A file with another Pack id does not replace the draft: **Add as a new draft** keeps both.
+
 ## Export as Pack
 
 **Export as Pack…** is for everyone but Guests. Pick Metrics, Metric Catalog entries from Packs, Dashboard, Deck and Workflow Templates, View Designs and Themes; name the Pack, give it an id such as `northwind/saas-metrics`, a version, a summary, an author and a license; then choose **Next: describe it**, and **Download Pack** (see [Describe your Pack](#describe-your-pack)). The file holds descriptions and layouts, never a value or a person, and only Metrics you see. **How it is calculated** goes with each Metric, on one line and up to 1,000 characters; a longer one, or one with a web address, is left out whole and listed, and the Metric still goes in. A Pack with such a text is read only by a Ziffr that knows it; an older one says which formats it reads. Tags of the Metrics you pick go in too, up to 5 per entry and only Tags you see on those Metrics, never a Tag of a Metric you did not pick; untick **Carry the Tags of the Metrics you pick** to leave them out. Anything a Pack may not hold, such as a description with a web address or a drawing on a slide, stays out, and the window lists it with the reason.
