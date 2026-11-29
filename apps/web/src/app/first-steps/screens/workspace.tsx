@@ -91,7 +91,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
           </>
         )}
       </div>
-      {!made && context.trialDays !== null && <p className="mt-4 text-sm">This is a trial. It ends after {context.trialDays} {context.trialDays === 1 ? "day" : "days"} and is then deleted.</p>}
+      {!made && context.offer?.words && <p className="mt-4 text-sm">{context.offer.words}</p>}
       <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>
       <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy || !answers.name.trim()}>
         {made ? (busy ? "Saving…" : "Save") : busy ? "Creating…" : "Create Workspace"}

@@ -462,7 +462,7 @@ export async function createWorkspace(personId: string, name: string): Promise<s
 /** An ordinary workspace with its Owner. */
 async function plainWorkspace(personId: string, title: string): Promise<{ id: string }> {
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
-  // by create_trial_workspace, which allows one per person anyway.
+  // by create_trial_workspace, which keeps a trial's own limit of three.
   await assertMayOwnDefault(personId);
   const { data: ws, error } = await db().from("workspaces").insert({ name: title }).select("id").single();
   if (error || !ws) throw new Error("The workspace could not be created.");

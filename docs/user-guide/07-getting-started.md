@@ -102,6 +102,8 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 | A **Guest** | Nothing. |
 | The demo and a Practice Workspace | Never. |
 
+Where a new Workspace is a trial, **New workspace** first says whether you can make another one. One trial holds [three Workspaces](16-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (**Sign out** if you have no Workspace yet) and any Workspace you may ask to join.
+
 ## The Setup Guide
 
 The **Setup Guide** is a short list of two steps for a **Member** who joins a Workspace: **About you** and **Ways in and out**. It lives at **Set up your account** (the address `/setup`), shows the steps in a bar at the top with each one's state in words (Done, Skipped, To do, Comes next), and each can be skipped. On a phone the bar is one line, "Step 1 of 2", over a strip with one segment per step; tap a segment to open that step. **Go to Ziffr** leaves it at any time, and the guide never blocks the app. The first time you open the guide on a phone, one short note comes before the first step: it says that Ziffr was written with the desktop in mind, where most work happens, so some screens are roomier there, and that the Dashboards are the screens tuned for phones. **Continue to set up** and **Skip** both lead to the first step, and the note does not come back on that phone (it is remembered in that browser only; on a desktop or tablet width it never shows).

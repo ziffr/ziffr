@@ -1,13 +1,12 @@
 // First Steps (spec 0067; GLOSSARY: First Steps): the questions that make a person's Workspace, and where its Owner comes
 // back to. It is for someone signed in who has no Workspace or asked for another (`?another=1`), and for the Owner of
 // a Workspace it made and has not finished. Anyone else goes Home. The browser gets that person's own id, their Workspace's answers, the name of its first Metric, a few entries
-// of the Metric Catalog to suggest and what they may ask to join, nothing more.
+// of the Metric Catalog to suggest, what they may ask to join and whether one more Workspace may be made, nothing more.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
-import { trialEnded } from "@ziffr/core/trials";
-import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
+import { newWorkspaceOffer, trialEnded } from "@ziffr/core/trials";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
 import { currentActor, myWorkspaces } from "@/lib/viewer";
@@ -47,7 +46,9 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     workspace,
     clean,
     joinable: who ? await joinableWorkspaces(who) : [],
-    trialDays: workspace ? null : ((await whatThisZiffrOffers()).trial?.days ?? null),
+    // Words only, about this person's own place (spec 0072); making the Workspace checks the rule again.
+    offer: workspace ? null : await newWorkspaceOffer(personId),
+    hasWorkspace: workspace !== null || (await myWorkspaces(personId)).length > 0,
     importOffered: !workspace && importOffered(),
     unsaved: query.unsaved === "1",
   };

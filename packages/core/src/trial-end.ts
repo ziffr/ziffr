@@ -304,12 +304,16 @@ export async function trialCleanup(now = new Date()): Promise<{ reminded: number
   return { reminded: await remindEndingTrials(now), closed: await closeEndedTrials(now), deleted: await deleteExpiredTrials(now) };
 }
 
-/** The Owner ends their trial now: it is deleted at once with everything in it, and they with it. */
-export async function endTrialNow(actor: Actor): Promise<void> {
+/** The Owner ends this Trial Workspace now: it is deleted at once with everything in it, and they with it unless they
+ * belong to another Workspace, such as another of the same trial. `accountKept` says which. */
+export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean }> {
   if (actor.role !== "owner" || !(await trialEndsAt(actor.workspaceId))) throw new Forbidden("Only a trial's Owner can end it.");
   // Fail closed like the cleanup: with the setting unreadable, an ended trial might be one to keep.
   if (trialThen(await settingsInEffectStrict()) === "keep") throw new Forbidden("Trials are kept here, not deleted.");
   await deleteTrial(actor.workspaceId);
+  const { count, error } = await db().from("memberships").select("workspace_id", { count: "exact", head: true }).eq("user_id", actor.personId);
+  if (error) throw new Error("The Workspace is deleted. Sign in again to go on.");
+  return { accountKept: (count ?? 0) > 0 };
 }
 
 /** A trial's Metrics and values as CSV, for its Owner to keep: one row per value, oldest first per Metric. Every
