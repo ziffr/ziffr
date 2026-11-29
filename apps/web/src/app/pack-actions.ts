@@ -7,6 +7,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
+import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
 import { installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace } from "@ziffr/core/marketplace";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
@@ -18,6 +19,34 @@ export async function removePackDraft(id: string) {
   return attempt(async () => {
     await deletePackDraft(await currentActor(), String(id ?? ""));
     revalidatePath("/settings/packs");
+  });
+}
+
+/** The file of one of the viewer's own Pack Drafts, to save: the exact stored text, for its creator only. */
+export async function downloadPackDraftFile(id: string) {
+  return attempt(async () => downloadPackDraft(await currentActor(), String(id ?? "")));
+}
+
+/** Makes a new Pack Draft of an uploaded file; the core checks the text, which comes from a browser. */
+export async function uploadPackDraftFile(text: string) {
+  return attempt(async () => {
+    const done = await uploadPackDraft(await currentActor(), text);
+    if (done.kind === "added") revalidatePath("/settings/packs");
+    return done;
+  });
+}
+
+/** What an uploaded file would do to one of the viewer's own drafts; changes nothing. */
+export async function comparePackDraftFile(id: string, text: string) {
+  return attempt(async () => comparePackDraftUpload(await currentActor(), String(id ?? ""), text));
+}
+
+/** Replaces one of the viewer's own drafts with the file they compared it with, unless the draft changed since. */
+export async function replacePackDraftFile(id: string, text: string, seen: string) {
+  return attempt(async () => {
+    const done = await replacePackDraftFromUpload(await currentActor(), String(id ?? ""), text, String(seen ?? ""));
+    if (done.kind === "replaced") revalidatePath("/settings/packs");
+    return done;
   });
 }
 
