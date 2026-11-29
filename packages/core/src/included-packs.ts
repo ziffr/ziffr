@@ -54,7 +54,7 @@ function bundled(id: unknown): Bundled {
 }
 
 /** What one of Ziffr's own Packs brings, by kind: how many and the first names. Taken from the Pack file only. */
-export type IncludedBrings = { kind: "metric" | "dashboard" | "deck" | "workflow" | "view" | "theme" | "recipe"; count: number; names: string[] };
+export type IncludedBrings = { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "recipe"; count: number; names: string[] };
 
 /** One of Ziffr's own Packs as the Packs page lists it. */
 export type IncludedPackListing = {
@@ -77,6 +77,7 @@ export function bringsOf(pack: Pack, names = 5): IncludedBrings[] {
   return [
     ...of("metric", c.metrics?.map((m) => m.metric)),
     ...of("dashboard", c.dashboards?.map((d) => d.template)),
+    ...of("widget", c.widgets?.map((w) => w.template)),
     ...of("deck", c.decks?.map((d) => d.template)),
     ...of("workflow", c.workflows?.map((w) => w.template)),
     ...of("view", c.views?.map((v) => v.design)),

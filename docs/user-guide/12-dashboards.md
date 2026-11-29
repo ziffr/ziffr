@@ -146,6 +146,7 @@ On a phone, edit mode shows a note at the top that this is easier on a larger sc
 - **Metrics**: every Metric you can see, except **Archived Metrics**, to add on its own. A derived Metric has a Σ mark. **ⓘ** shows what a Metric is before you add it: how often it is counted and in which unit, its description, its latest value with the period, and a small line of its recent values. If you see no Metric yet, the panel links to **Describe your first one**.
 - **My Widgets**: the Widgets you saved (see [Saving a widget](#saving-a-widget)), drawn with your own values. The bin on a card deletes it from your saved Widgets, without asking; Widgets already placed from it stay.
 - **The team's templates**: Widget Templates colleagues saved, drawn with Sample Data. Each has its own **⋯** menu. Everyone sees **Versions…**, which opens the versions in a panel beside the page. Only the person who saved it sees **Rename…** (its name and "What it is for") and **Delete**. Deleting asks first; Widgets made from it stay as they are.
+- **From the Pack “…”**: the Widget Templates an installed [Pack](19-packs.md) brought, in a group of their own for each Pack, under the Pack's name. They work like the team's templates. One that stays when the Pack is [uninstalled](19-packs.md#uninstalling-a-pack) moves to the team's templates.
 - **The Workspace's View Designs**, when Owners or Admins added some (see [View Designs](13-analyze.md#view-designs)).
 - **Layout**: the [Free layout](#free-layout), only where this Ziffr has a license key for the slide editor.
 
@@ -306,7 +307,7 @@ A Widget that takes a list of Metrics, such as the Correlation matrix, can show 
 | **Slots** | Each Metric becomes a Slot, filled in when the template is used. Give each a name; the line says whether it takes one Metric or one or more, and which Metric it holds now. The Metric's name in the text becomes the Placeholder {metric}. |
 | **Notes tied to one period or row** | A callout or Annotation fixed to "March" or "France" would not fit another Metric. For each, choose a rule it follows instead (**Latest period**, **Highest value**, **Lowest value**, **Biggest change**, **First period shown**; for rows **Largest row**, **Smallest row**), or **Leave out**. |
 
-Press **Save template**. You find it under **The team's templates** in **Add widget**, under **Templates** in a deck's Pool, and in **Change view**.
+Press **Save template**. You find it under **The team's templates** in **Add widget**, under **Templates** in a deck's Pool, and in **Change view**. Widget Templates from a Pack are listed beside them, under the Pack's name.
 
 The same panel saves a slide as a layout and a deck as a Deck Template. There it also leaves out numbers typed into text boxes, unless you tick to keep them (see [Saving a slide as a layout](14-decks-and-themes.md#saving-a-slide-as-a-layout)).
 

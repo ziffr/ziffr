@@ -22,9 +22,10 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 
 | What | Format | Schema |
 | --- | --- | --- |
-| The Pack and its manifest | `ziffr.pack/1`, `/2` or `/3` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json) and [`pack-3.schema.json`](../reference/pack-3.schema.json), see [Who does what](#who-does-what-ziffrpack2) and [What the set-up asks](#what-the-set-up-asks-ziffrpack3) |
+| The Pack and its manifest | `ziffr.pack/1`, `/2`, `/3` or `/4` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) and [`pack-4.schema.json`](../reference/pack-4.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) and [Widgets](#widgets-ziffrpack4) |
 | A Metric Catalog entry | `ziffr.metric/1` or `ziffr.metric/2` | [`metric.schema.json`](../reference/metric.schema.json) and [`metric-2.schema.json`](../reference/metric-2.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated) |
 | A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
+| A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
 | A Deck Template | `ziffr.deck-template/1`, `/2` or `/3` | [`deck-template.schema.json`](../reference/deck-template.schema.json), [`deck-template-2.schema.json`](../reference/deck-template-2.schema.json) and [`deck-template-3.schema.json`](../reference/deck-template-3.schema.json), see [Slides that look designed](#slides-that-look-designed) and [Live values in text and boxes](#live-values-in-text-and-boxes) |
 | A Workflow Template | `ziffr.workflow-template/1` or `ziffr.workflow-template/2` | [`workflow-template.schema.json`](../reference/workflow-template.schema.json) and [`workflow-template-2.schema.json`](../reference/workflow-template-2.schema.json), see [Who does what](#who-does-what-ziffrpack2) |
 | A View Design | `ziffr.view/1` | [`view-design.schema.json`](../reference/view-design.schema.json), see [Writing a View Design](view-designs.md) |
@@ -189,6 +190,26 @@ A Pack may say whom it is for with an optional `audience`, beside `ziffr` and `l
 A key that is not on its list, a key listed twice, an empty part, an empty `audience` and a part Ziffr does not know are refused with the part named. An older Ziffr refuses the whole field as unknown, so a Pack that uses it states a `ziffr` minimum (Ziffr 0.16 or later), and the check refuses an `audience` without one. Be sparing: name the industries and functions the Pack is really made for, and leave a part out when the Pack suits everyone. The more a Pack names, the more often it is suggested where it does not fit.
 
 How a Workspace's answers rank the Packs: an industry that matches adds 4 points, a function 3, a segment 2, and an employee band, a revenue band or a country 1 each. A part you did not list, or that the Workspace did not answer, adds nothing, and a Pack is never ranked lower for being specific. The order is the same every time for the same answers.
+
+## Widgets (`ziffr.pack/4`)
+
+A Pack in the format `ziffr.pack/4` holds everything a `/3` file holds, and may also list single widgets in `contents.widgets`. Each is a **Widget Template** (`ziffr.widget-template/1`): a name, an optional description, its **Slots** and one `widget`, written as a widget of a Dashboard Template with a size (`w` of 1 to 12, `h` of 2 to 24) and no place on the grid. A Slot may suggest one of the Pack's Metric Catalog entries, and a widget may be drawn with one of its View Designs, named by its key. A `/4` Pack states a `ziffr` minimum of 0.22 or later.
+
+```json
+"widgets": [
+  {
+    "key": "revenue-trend",
+    "template": {
+      "format": "ziffr.widget-template/1",
+      "name": "Revenue trend",
+      "slots": [{ "label": "Revenue", "suggests": "mrr" }],
+      "widget": { "view": "line", "slots": [0], "w": 6, "h": 4 }
+    }
+  }
+]
+```
+
+After installing, the widget is listed under the Pack's name wherever a widget is added. It is updated and uninstalled like a Dashboard Template. Ziffr's export does not write widgets into a Pack yet: add them to the file yourself.
 
 ## Who does what (`ziffr.pack/2`)
 

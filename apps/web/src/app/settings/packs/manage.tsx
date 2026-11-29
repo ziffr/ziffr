@@ -15,7 +15,7 @@ import type { OfferedItem, UninstallPlan, UpdateItem, UpdatePlan } from "@ziffr/
 import { LogoChange } from "./pack-logo";
 import type { Problem } from "@ziffr/core/json-check";
 
-const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
+const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
 const OUTCOME: Record<UpdateItem["outcome"], string> = {
   add: "Added", replace: "Replaced by the new version", offer: "Changed here: kept, the new version is offered beside it",
   delete: "Removed", unmark: "Kept, no longer from the Pack", skip: "Removed here: not added again", none: "Stays as it is",
