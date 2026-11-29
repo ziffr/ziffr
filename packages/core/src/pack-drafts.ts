@@ -1,0 +1,134 @@
+// Pack Drafts (spec 0073, ticket 1; GLOSSARY: Pack Draft): a Pack a person is making. A draft keeps the Pack's file as
+// exact text, sealed with the Workspace Key (spec 0028), so that what comes out is what went in.
+// Visibility: a draft is its creator's alone. Every operation picks rows by the actor's Workspace AND the actor as their
+// creator, so for anyone else, an Owner included, a draft does not exist. Nothing for Access Keys, Guests or the demo.
+import { randomUUID } from "node:crypto";
+import { type Actor, can, Forbidden, Refused } from "./actor";
+import { db } from "./db";
+import { refuseInDemo } from "./demo";
+import { checkPack, PACK_LIMITS } from "./pack";
+import { openRows, sealRow } from "./sealed-columns";
+
+/** The bounds of Pack Drafts: bytes of one draft's text, and drafts one person has (the database holds the count too). */
+export const PACK_DRAFT_LIMITS = { bytes: PACK_LIMITS.bytes, perPerson: 20 } as const;
+
+/** The database's code for a draft over the count a person may have (migration 20270303090000). */
+const TOO_MANY_CODE = "ZF4Q1";
+
+/** Whether this Installation has Pack Drafts: a server switch, off unless `ZIFFR_PACK_DRAFTS` is "1", until spec 0073 is
+ * whole. */
+export function packDraftsOn(env: Record<string, string | undefined> = process.env): boolean {
+  return env.ZIFFR_PACK_DRAFTS === "1";
+}
+
+/** Which Workspace thing each item of a draft's document was copied from, by the item's key: ids only. */
+export type PackDraftSources = Record<string, number | string>;
+
+/** A draft as My Packs lists it: no more of the document than its name and version. Both are null when the stored text
+ * cannot be read. */
+export type PackDraftSummary = { id: string; name: string | null; version: string | null; updatedAt: string };
+
+/** A whole draft, for its creator only: the document is exactly the text last saved. */
+export type PackDraft = { id: string; document: string; takenFrom: PackDraftSources; updatedAt: string };
+
+/** Whether the actor may have Pack Drafts at all: an Owner, Admin or Member in person, on an Installation that has them. */
+export function mayHavePackDrafts(actor: Actor): boolean {
+  return packDraftsOn() && !(actor as { key?: unknown }).key && can(actor, "create");
+}
+
+/** Refuses everyone who may have no drafts. The demo keeps none and says so first, whether the switch is on or not. */
+function assertMayHaveDrafts(actor: Actor): void {
+  refuseInDemo(actor);
+  if (!mayHavePackDrafts(actor)) throw new Forbidden();
+}
+
+/** A draft's id as it came from a browser, held to the shape of one before it reaches the database. */
+function draftId(id: unknown): string {
+  if (typeof id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) throw new Forbidden();
+  return id;
+}
+
+/** An untrusted document held to a draft's rules, size first: text of at most 1 MiB that passes the Pack's checks. */
+function checkedDocument(document: unknown): string {
+  if (typeof document !== "string") throw new Refused("A Pack Draft takes the text of a Pack file.");
+  // Never more bytes than characters, so a far too long text is refused before its bytes are counted.
+  if (document.length > PACK_DRAFT_LIMITS.bytes || Buffer.byteLength(document, "utf8") > PACK_DRAFT_LIMITS.bytes) {
+    throw new Refused("A Pack Draft holds at most 1 MiB.");
+  }
+  // Half of a surrogate pair would not come back as it went in.
+  if (/\p{Cs}/u.test(document)) throw new Refused("This file holds characters that are no text.");
+  const checked = checkPack(document);
+  if (!checked.ok) {
+    const first = checked.problems[0];
+    throw new Refused(`This is no Pack Ziffr can keep. ${first.path ? `${first.path}: ` : ""}${first.message}`);
+  }
+  return document;
+}
+
+/** The name and version a stored document says, or nulls when it cannot be read. */
+function heading(document: unknown): Pick<PackDraftSummary, "name" | "version"> {
+  try {
+    const { name, version } = JSON.parse(document as string) as { name?: unknown; version?: unknown };
+    return { name: typeof name === "string" ? name : null, version: typeof version === "string" ? version : null };
+  } catch {
+    return { name: null, version: null };
+  }
+}
+
+/** The actor's own Pack Drafts in this Workspace, newest first. Only name, version and time leave: see PackDraftSummary. */
+export async function listPackDrafts(actor: Actor): Promise<PackDraftSummary[]> {
+  assertMayHaveDrafts(actor);
+  const { data, error } = await db().from("pack_drafts").select("id, document, updated_at")
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId)
+    .order("created_at", { ascending: false }).order("id");
+  if (error) throw error;
+  const rows = await openRows("pack_drafts", actor.workspaceId, data);
+  return rows.map((r) => ({ id: r.id as string, ...heading(r.document), updatedAt: r.updated_at as string }));
+}
+
+/** One of the actor's own drafts, whole. Anyone else's is Forbidden, as one that does not exist. */
+export async function readPackDraft(actor: Actor, id: string): Promise<PackDraft> {
+  assertMayHaveDrafts(actor);
+  const { data, error } = await db().from("pack_drafts").select("id, document, taken_from, updated_at")
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", draftId(id));
+  if (error) throw error;
+  const [row] = await openRows("pack_drafts", actor.workspaceId, data);
+  if (!row) throw new Forbidden();
+  if (typeof row.document !== "string") throw new Refused("This Pack Draft cannot be read.");
+  return { id: row.id as string, document: row.document, takenFrom: row.taken_from as PackDraftSources, updatedAt: row.updated_at as string };
+}
+
+/** Makes a draft of the actor's own from the text of a Pack file, checked here on the server. */
+export async function createPackDraft(actor: Actor, document: string): Promise<{ id: string }> {
+  assertMayHaveDrafts(actor);
+  const text = checkedDocument(document);
+  const id = randomUUID();
+  const row = await sealRow("pack_drafts", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, document: text });
+  const { error } = await db().from("pack_drafts").insert(row);
+  if (error?.code === TOO_MANY_CODE) {
+    throw new Refused(`You have ${PACK_DRAFT_LIMITS.perPerson} Pack Drafts, the most one person may have. Delete one first.`);
+  }
+  if (error) throw error;
+  return { id };
+}
+
+/** Replaces the document of one of the actor's own drafts with another text of a Pack file, checked as a new one. */
+export async function replacePackDraft(actor: Actor, id: string, document: string): Promise<void> {
+  assertMayHaveDrafts(actor);
+  const key = draftId(id);
+  const text = checkedDocument(document);
+  const { document: sealed } = await sealRow("pack_drafts", actor.workspaceId, { id: key, document: text });
+  const { data, error } = await db().from("pack_drafts").update({ document: sealed, updated_at: new Date().toISOString() })
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", key).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Forbidden();
+}
+
+/** Deletes one of the actor's own drafts, for good. */
+export async function deletePackDraft(actor: Actor, id: string): Promise<void> {
+  assertMayHaveDrafts(actor);
+  const { data, error } = await db().from("pack_drafts").delete()
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("id", draftId(id)).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Forbidden();
+}

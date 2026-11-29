@@ -14,4 +14,5 @@ export const SEALED_LABELS: Record<string, string> = {
   "breakdown_history.value": "Replaced Breakdown row values", "series_values.value": "Targets and Projections",
   "period_states.note": "Period notes", "slack_installations.bot_token": "Slack bot tokens", "tags.name": "Tag names", "pack_setup_lines.name": "Names of Set up lines",
   "value_notes.words": "Value Notes", "value_notes.said_of": "Values notes were said of",
+  "pack_drafts.document": "Pack Drafts",
 };

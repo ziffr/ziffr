@@ -152,6 +152,12 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }
+  // A Pack Draft's document is too long to compare in the request's address: the database compares it as it writes.
+  if (table === "pack_drafts") {
+    const { data, error } = await db().rpc("seal_pack_draft", { p_workspace: workspaceId, p_id: key, p_was: String(row.document), p_document: String(set.document) });
+    if (error) return "error";
+    return data === true ? (plainRow ? "sealed" : "moved") : "changed";
+  }
   let q = db().from(table).update(set).eq(ROW_KEY[table], key);
   q = q.eq("workspace_id", workspaceId);
   for (const [column, text] of was) q = q.eq(column, text);
