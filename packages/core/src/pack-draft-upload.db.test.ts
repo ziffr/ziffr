@@ -86,7 +86,7 @@ describe("downloading and uploading a Pack Draft", () => {
     await replacePackDraft(mine, id, meanwhile);
     await expect(replacePackDraftFromUpload(mine, id, newer, offer.seen)).rejects.toThrow(Refused);
     // The condition is in the write itself, too.
-    await expect(replacePackDraft(mine, id, newer, offer.seen)).rejects.toThrow(Refused);
+    await expect(replacePackDraft(mine, id, newer, { ifUpdatedAt: offer.seen })).rejects.toThrow(Refused);
     await expect(replacePackDraftFromUpload(mine, id, newer, "now")).rejects.toThrow(Refused);
     expect((await readPackDraft(mine, id)).document).toBe(meanwhile);
 
@@ -94,6 +94,19 @@ describe("downloading and uploading a Pack Draft", () => {
     if (again.kind !== "compared") throw new Error(again.kind);
     await replacePackDraftFromUpload(mine, id, newer, again.seen);
     expect((await readPackDraft(mine, id)).document).toBe(newer);
+  });
+
+  it("forgets where an item came from once the file changes it", async () => {
+    const [kept, rewritten] = (JSON.parse(sales) as { contents: { metrics: { key: string }[] } }).contents.metrics.map((m) => m.key);
+    const { id } = await createPackDraft(mine, sales, { [kept]: "metric:1", [rewritten]: "metric:2" });
+    const next = other((p) => {
+      const { metrics } = p.contents as { metrics: { key: string; metric: { description?: string } }[] };
+      metrics.find((m) => m.key === rewritten)!.metric.description = "Written by hand.";
+    });
+    const offer = await comparePackDraftUpload(mine, id, next);
+    if (offer.kind !== "compared") throw new Error(offer.kind);
+    expect(await replacePackDraftFromUpload(mine, id, next, offer.seen)).toEqual({ kind: "replaced" });
+    expect((await readPackDraft(mine, id)).takenFrom).toEqual({ [kept]: "metric:1" });
   });
 
   it("never replaces a draft with another Pack; that file becomes a new draft", async () => {

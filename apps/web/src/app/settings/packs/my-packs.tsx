@@ -1,14 +1,15 @@
 "use client";
 // "My Packs" on the Packs page (spec 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its name,
-// version and state, Download JSON, Upload changed JSON, Check GitHub for changes and Delete, and for a new one Upload a
-// JSON file and Import from GitHub. The list gets
-// names, versions and ids of the viewer's drafts only; a draft's file reaches the browser when its creator downloads it.
+// version and state, Open, Download JSON, Upload changed JSON, Check GitHub for changes and Delete; Create a Pack,
+// Upload a JSON file and Import from GitHub make a new one. The list gets names, versions and ids of the viewer's drafts
+// only; a draft's file reaches the browser when its creator downloads it.
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { removePackDraft } from "@/app/pack-actions";
 import { useConfirm } from "@/components/confirm-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import { DraftFile, NewDraft } from "./draft-upload";
@@ -34,6 +35,7 @@ export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
     <section aria-labelledby="my-packs">
       <h2 id="my-packs" className="text-sm font-medium">My Packs</h2>
       <p className="mb-2 text-sm text-muted-foreground">Packs you are making. Only you see them.</p>
+      <Link href="/settings/packs/new" className={buttonVariants({ className: "mb-3 h-11" })}>Create a Pack</Link>
       <NewDraft />
       {!left.length ? <p className="text-sm text-muted-foreground">No Pack Draft yet.</p> : (
         <ul className="space-y-3">
@@ -47,6 +49,7 @@ export function MyPacks({ drafts }: { drafts: PackDraftSummary[] }) {
                   <span className="text-xs text-muted-foreground">Draft</span>
                 </div>
                 <DraftFile id={d.id} name={name} fromGithub={d.fromGithub} disabled={pending}>
+                  <Link href={`/settings/packs/drafts/${d.id}`} aria-label={`Open ${name}`} className={buttonVariants({ variant: "outline", className: "h-11" })}>Open</Link>
                   <Button variant="outline" disabled={pending} aria-label={`Delete ${name}`} onClick={() => remove(d.id, name)}><Trash2 aria-hidden /> Delete</Button>
                 </DraftFile>
               </li>

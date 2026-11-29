@@ -8,7 +8,7 @@ import { type Actor, Refused } from "./actor";
 import { canonical } from "./api-submissions";
 import type { Problem } from "./json-check";
 import { checkPack, type Pack } from "./pack";
-import { assertMayHaveDrafts, createPackDraft, draftTextFault, PACK_DRAFT_CHANGED, readPackDraft, replacePackDraft } from "./pack-drafts";
+import { assertMayHaveDrafts, createPackDraft, draftTextFault, PACK_DRAFT_CHANGED, readPackDraft, replacePackDraft, type PackDraftSources } from "./pack-drafts";
 
 /** One thing the uploaded file does to a draft. `takesOut` names what a changed item no longer has beside its own
  * description, such as its Repeat. */
@@ -95,6 +95,18 @@ export function comparePackTexts(before: string, after: string): PackDraftCompar
   return { changes, unlisted: changes.length ? null : same(old, now) ? "layout" : "order" };
 }
 
+/** Which items of a new text are still what was copied from the Workspace: those that both texts hold, in the list
+ * their source names (“metric:5” in `metrics`), saying the same. Anything else under an old key is someone's own writing,
+ * which a later copy must not take for that Workspace thing: a formula or a Slot would then point at it. */
+export function stillTaken(before: string, after: string, takenFrom: PackDraftSources): PackDraftSources {
+  const [old, now] = [before, after].map((text) => object(object(JSON.parse(text)).contents));
+  return Object.fromEntries(Object.entries(takenFrom).filter(([key, from]) => {
+    const list = `${String(from).split(":")[0]}s`;
+    const [was, is] = [byKey(old[list]).get(key), byKey(now[list]).get(key)];
+    return was !== undefined && is !== undefined && same(was, is);
+  }));
+}
+
 /** The Pack an uploaded text is, or every problem it has: the size first, then the Pack's checks. */
 function checkUpload(text: unknown): { ok: true; text: string; pack: Pack } | { ok: false; problems: Problem[] } {
   const fault = draftTextFault(text);
@@ -116,7 +128,7 @@ export async function uploadPackDraft(actor: Actor, text: string, githubAddress?
   assertMayHaveDrafts(actor);
   const upload = checkUpload(text);
   if (!upload.ok) return { kind: "problems", problems: upload.problems };
-  const { id } = await createPackDraft(actor, upload.text, githubAddress);
+  const { id } = await createPackDraft(actor, upload.text, {}, githubAddress);
   return { kind: "added", id };
 }
 
@@ -134,13 +146,16 @@ const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{
 
 /** Replaces a draft with an uploaded file of the same Pack, only if the draft is still the one it was compared with
  * (`seen`). The file is checked again: what was compared stayed in the browser. A text that is the draft's already
- * changes nothing. */
+ * changes nothing. Where an item came from is kept only for items the file leaves as they were (`stillTaken`). */
 export async function replacePackDraftFromUpload(actor: Actor, id: string, text: string, seen: string): Promise<PackDraftProblems | { kind: "replaced" }> {
   const draft = await readPackDraft(actor, id);
   const upload = checkUpload(text);
   if (!upload.ok) return { kind: "problems", problems: upload.problems };
   if (object(JSON.parse(draft.document)).id !== upload.pack.id) throw new Refused("This file is another Pack, so it replaces nothing. Add it as a new draft.");
   if (typeof seen !== "string" || !MOMENT.test(seen) || seen !== draft.updatedAt) throw new Refused(PACK_DRAFT_CHANGED);
-  if (upload.text !== draft.document) await replacePackDraft(actor, id, upload.text, seen);
+  if (upload.text !== draft.document) {
+    const takenFrom = stillTaken(draft.document, upload.text, draft.takenFrom);
+    await replacePackDraft(actor, id, upload.text, { takenFrom, ifUpdatedAt: seen, changed: PACK_DRAFT_CHANGED });
+  }
   return { kind: "replaced" };
 }

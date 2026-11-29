@@ -63,7 +63,8 @@ describe("what makes a deck, or puts onto one, besides decks.ts", () => {
     expect(b).toContain("visitorSlideShapes(actor, input.shapes)");
     expect(b.indexOf("visitorSlideShapes(")).toBeLessThan(b.indexOf("store("));
     // A Deck Template is built from the deck as stored, which passed the gate when it was saved.
-    expect(body("templates.ts", "saveDeckTemplate")).toContain("storedSlides(deck.document)");
+    expect(body("templates.ts", "saveDeckTemplate")).toContain("const t = await deckAsTemplate(actor, input);");
+    expect(body("templates.ts", "deckAsTemplate")).toContain("storedSlides(deck.document)");
     expect(body("templates.ts", "store")).toContain("visitorSize(");
   });
 

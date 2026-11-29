@@ -116,7 +116,7 @@ describe("a Pack file from GitHub", () => {
     const before = await rows();
     fetched.mockClear();
     await expect(importPackDraftFromGithub(me, "https://evil.test/a.json")).rejects.toThrow(Refused);
-    await expect(createPackDraft(me, sales, "https://evil.test/a.json")).rejects.toThrow(Refused);
+    await expect(createPackDraft(me, sales, {}, "https://evil.test/a.json")).rejects.toThrow(Refused);
     await expect(checkPackDraftOnGithub(me, uploaded)).rejects.toThrow(Refused);
     await expect(checkPackDraftOnGithub(w.actor(await w.person("owner"), "owner"), done.id)).rejects.toThrow(Forbidden);
     await expect(importPackDraftFromGithub(w.actor(await w.person("guest"), "guest"), ADDRESS)).rejects.toThrow(Forbidden);

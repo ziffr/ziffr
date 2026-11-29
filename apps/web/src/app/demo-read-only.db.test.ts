@@ -278,6 +278,11 @@ const CASES: Record<string, Case> = {
   "pack-guide-actions:readPackGuide": { reads: () => [1] },
   "pack-guide-actions:describePack": { reads: (i) => ["visitor/export", { metrics: [i.metric] }] },
   "pack-guide-actions:checkPackDescription": { reads: () => [{ whatItsFor: "A guide." }, {}] },
+  // "What's in it" of a Pack Draft (spec 0073): the demo keeps no draft.
+  "pack-draft-actions:createDraftFromPick": { blocked: () => ["A visitor's Pack", { metrics: [1] }] },
+  "pack-draft-actions:addPickToDraft": { blocked: () => ["00000000-0000-4000-8000-000000000000", { metrics: [1] }] },
+  "pack-draft-actions:previewRetake": { blocked: () => ["00000000-0000-4000-8000-000000000000", "revenue"] },
+  "pack-draft-actions:takeItAgain": { blocked: () => ["00000000-0000-4000-8000-000000000000", "revenue", "x"] },
   "pack-actions:installPack": { blocked: () => [PACK, { unsigned: true, assistantTexts: true }] },
   "pack-actions:readUpdate": { nothing: "the demo has no Pack installed to update", blocked: () => [1, PACK] },
   "pack-actions:updatePack": { nothing: "the demo has no Pack installed to update", blocked: () => [1, PACK, { unsigned: true, assistantTexts: true }] },
