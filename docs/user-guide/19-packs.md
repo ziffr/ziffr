@@ -10,7 +10,7 @@ Owners and Admins are also led here from where something new begins: an empty Da
 
 | View | Who has it | What is there |
 | --- | --- | --- |
-| **Find a Pack** | Owners and Admins. It opens first. | [Ziffr's own Packs](#ziffrs-own-packs), [From the Marketplace](#from-the-marketplace) and [Add a Pack from a file](#installing-from-a-file). A line names each installed Pack that was withdrawn or has a newer version, with **See Installed**. |
+| **Find a Pack** | Owners and Admins. It opens first. | [From the Marketplace](#from-the-marketplace), or [Ziffr's own Packs](#ziffrs-own-packs) while the Marketplace connection is off, and under it [Add a Pack from a file](#installing-from-a-file). A line names each installed Pack that was withdrawn or has a newer version, with **See Installed**. |
 | **Installed** | Everyone but Guests. The number says how many Packs there are. | [The installed Packs](#the-installed-packs), new versions offered and, where My Packs is off, [Export as Pack](#export-as-pack). |
 | **My Packs** | Owners, Admins and Members, where [My Packs](#my-packs) is switched on. | Your own Pack Drafts. |
 
@@ -68,7 +68,7 @@ An item you removed after installing is left out, and so are the Positions of a 
 
 ## Ziffr's own Packs
 
-**Ziffr's own Packs**, under **Find a Pack**, lists the thirteen Packs that come with this version of Ziffr, for Owners and Admins. Each shows its name, version and summary and what it brings as counts (for example "13 Metrics, 2 dashboards, 2 Workflows"). It works on any Installation, also a self-hosted one with no Marketplace: nothing is downloaded and nothing leaves your server.
+While the [Marketplace connection](#from-the-marketplace) is off, **Ziffr's own Packs**, under **Find a Pack**, lists the thirteen Packs that come with this version of Ziffr, for Owners and Admins. With the connection on, Packs come from the Marketplace instead, Ziffr's own among them. Each shows its name, version and summary and what it brings as counts (for example "13 Metrics, 2 dashboards, 2 Workflows"). It works on any Installation, also a self-hosted one with no Marketplace: nothing is downloaded and nothing leaves your server.
 
 Choose **Use this pack** to see the Pack and [set it up](#use-this-pack); **Finish later** leads back and installs nothing. A Pack you have not added yet that has nothing to set up offers **Preview with Sample Data** instead: a view of its own beside the list (on a phone it covers the whole screen), which **Back to the list**, the close button or Escape close without adding anything. A Pack's Preview shows, from the top:
 
@@ -80,7 +80,7 @@ Choose **Use this pack** to see the Pack and [set it up](#use-this-pack); **Fini
 
 Its Dashboard Templates show made-up numbers under the Pack's own Metric names; a Metric made once for each line of a Repeat is drawn for three made-up lines, such as “Commit, Salesperson A”. Under each Metric it shows its description and, where the Pack has one, **How it is calculated**: what counts, where the figure comes from and which adjustments are made. A Metric you set up from the Pack gets that text, and it is yours to change. These Packs need no confirmation about where they came from; texts aimed at assistants, if one ever had any, would still be listed and need a tick. One of Ziffr's own Packs is installed when you press **Set it up** (or **Add to my Workspace**), and the Audit log records it as installed from Ziffr's own Packs. A Pack that holds a Theme, such as SaaS metrics, Board meeting and Sales forecast, needs an Owner. A Pack that is installed already shows its version instead of a Preview.
 
-When a newer Ziffr brings a newer version of a Pack you installed, that Pack shows **Version … comes with this Ziffr…**, which shows what an update changes before it is done, as under Updating a Pack. It is never applied by itself.
+When a newer Ziffr brings a newer version of a Pack you installed, that Pack shows **Version … comes with this Ziffr…**, which shows what an update changes before it is done, as under Updating a Pack. It is never applied by itself. While the Marketplace connection is on, such a Pack takes its newer versions from the Marketplace instead, as **Version … on the Marketplace…**; once updated there it counts as a Pack from the Marketplace.
 
 ## Made-up numbers in a Practice Workspace
 
@@ -98,13 +98,13 @@ The button is offered only to you, only in your Practice Workspace.
 
 ## Whom a Pack is for
 
-Each of Ziffr's own Packs says whom it is for: the industries, the kinds of customers, the Business Functions, the sizes and the countries it was made for. Ziffr uses this only to suggest first the Packs that fit what your Workspace and the people who manage it have told it, with the reason ("your industry", "your function"). It never hides a Pack: every one stays in the list. A Pack from a file or the Marketplace may say it too. What you answered about your Workspace and your function stays in your Workspace; nothing is sent anywhere to rank Packs.
+Each of Ziffr's own Packs says whom it is for: the industries, the kinds of customers, the Business Functions, the sizes and the countries it was made for. Ziffr uses this to suggest first the Packs that fit what your Workspace and the people who manage it have told it, with the reason ("your industry", "your function"), and for the [filters](#search-filters-and-tags) you choose yourself. Suggesting never hides a Pack: every one stays in the list. A Pack from a file or the Marketplace may say it too. What you answered about your Workspace and your function stays in your Workspace; nothing is sent anywhere to rank Packs.
 
 ## Installing from a file
 
 On a phone the Packs page says at the top that it is easier on a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
-Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freelancer, Sports club and a Board meeting deck; five for the functions of a business that any company can use (Sales, Finance, People and HR, Customer support, and Operations and fulfilment); [Sales forecast](#the-sales-forecast-pack), for the weekly forecast meeting; and two for Ziffr's own figures (Workspace usage and Ziffr operations). Each brings its Metrics, a dashboard and a Workflow, and names the ready n8n templates that can fill them. They come with Ziffr: install one from **Ziffr's own Packs**, above, with no download. Their files are also in the `packs` folder of Ziffr's repository, to read or to install as a file.
+Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freelancer, Sports club and a Board meeting deck; five for the functions of a business that any company can use (Sales, Finance, People and HR, Customer support, and Operations and fulfilment); [Sales forecast](#the-sales-forecast-pack), for the weekly forecast meeting; and two for Ziffr's own figures (Workspace usage and Ziffr operations). Each brings its Metrics, a dashboard and a Workflow, and names the ready n8n templates that can fill them. They come with Ziffr: while the Marketplace connection is off, install one from **Ziffr's own Packs**, above, with no download. Their files are also in the `packs` folder of Ziffr's repository, to read or to install as a file.
 
 **SaaS metrics** is the fullest: 13 Metrics with Tags, a monthly management report (a dashboard and a deck), a quarterly board deck, Workflows for the monthly and the quarterly close, an Analysis Recipe with its View Design, and a Theme that shows the Pack's logo. It holds a Theme, so an Owner installs it. **Choose parts yourself** makes its Metrics, the monthly dashboard and a close Workflow in one go; the decks start from **From a Deck Template** on the Decks page, with the Pack's Theme already chosen.
 
@@ -272,7 +272,23 @@ What it makes are ordinary Metrics, a dashboard and a Workflow, as if you made t
 
 ## From the Marketplace
 
-When an Installation Admin turned on the Marketplace connection, Owners and Admins see **From the Marketplace** under **Find a Pack**. It shows the newest free Packs as soon as the page opens, in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. A search by a word narrows both.
+When an Installation Admin turned on the Marketplace connection, **Find a Pack** shows the Marketplace's free Packs to Owners and Admins, in place of the Packs that come with Ziffr. The newest ones are there as soon as the page opens:
+
+- **Suggested for you**: up to three Packs that fit your [Workspace Profile](16-workspace-settings.md) and the Business Functions of those who manage the Workspace, each with the reason, such as **Matches your industry**. A Pack installed already is not suggested.
+- **More Packs** (**All Packs** where nothing is suggested): the others, newest first. Where there are Packs from others, they are in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. No Pack is listed twice.
+
+When the Marketplace has more Packs than these, the page says it shows the first 50.
+
+If your server cannot reach the Marketplace, or the Marketplace has not admitted your Ziffr yet, the page says **The Marketplace is not reachable at the moment. Please check back later.** with **Check again**. **Add a Pack from a file** works as before, and so does **Installed**. The Packs that come with Ziffr are not offered meanwhile; whoever runs the Installation can switch the connection off to get them back.
+
+### Search, filters and tags
+
+- **Search** looks at a Pack's name, sentence, author and tags, and runs while you type, after a short pause.
+- The **Business Function** buttons narrow to one function. While the page holds every Pack of the Marketplace, they show how many Packs each leaves, and only functions that some Pack names are offered.
+- **More filters** (on a phone **Filters**) holds **Industry**, **Company size** and **Kind of customer**.
+- You choose one value for each filter, and all you chose have to fit. Packs that name your choice come first. Packs that name no limit follow under **Not limited to your choice**. Packs made for something else are left out.
+- A **tag** pressed on a Pack's page shows the Packs with that tag, one tag at a time. Press the tag again, above the Packs, to take it away.
+- **Clear** takes away the words, the filters and the tag. Filters always start empty: Ziffr never fills one in from your Workspace Profile.
 
 Each Pack is a card with a small dashboard, its name and one sentence. The dashboard is drawn with Sample Data from the Pack's own file; the name and the sentence show at once, and the picture follows. A card stays without a picture when the file cannot be fetched or fails a check, when the Pack was withdrawn, when it has nothing to draw, or when Ziffr has fetched many files in the last hour. A card says **Installed** when your Workspace has the Pack already, also when it came with Ziffr or from a file. A Community card names the author, and says **New creator** while that creator has published only recently (or a report against them was upheld).
 
@@ -287,7 +303,7 @@ Choose a card to open the Pack's page. Ziffr first checks that the Marketplace s
 - **What it adds**, closed until you choose it: the longer description, version, author and license, where the numbers come from, and every item.
 - **How it works**, when the Pack has a [Pack Guide](#a-packs-guide), the Pack's tags, a link to its own page and **Report this Pack**.
 
-Opening the page asks the Marketplace for the newest Packs from your server and says which Ziffr version you run, so that each Pack comes in a version you can use; a search also sends the words you typed. To draw the cards your server fetches the file of each Pack shown, which names it and its version, and keeps the drawing for up to an hour; opening a Pack fetches its file again, as does each check while you set it up and **Set it up** itself, until it is installed. Nothing about your Workspace or you is sent. Once a day Ziffr asks which installed Packs have newer versions; an installed Pack with one shows **Version … on the Marketplace…**, which shows what an update changes before it is done.
+Opening the page asks the Marketplace for the newest Packs from your server and says which Ziffr version you run, so that each Pack comes in a version you can use; a search also sends the words you typed, and the filters and the tag you chose. To draw the cards your server fetches the file of each Pack shown, which names it and its version, and keeps the drawing for up to an hour; opening a Pack fetches its file again, as does each check while you set it up and **Set it up** itself, until it is installed. Nothing about your Workspace or you is sent. Nor is your Workspace Profile: suggestions are worked out on your server. Once a day Ziffr asks which installed Packs from the Marketplace, or that came with Ziffr, have newer versions; an installed Pack with one shows **Version … on the Marketplace…**, which shows what an update changes before it is done.
 
 ## Reporting a Pack
 
