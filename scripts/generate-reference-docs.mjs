@@ -67,7 +67,9 @@ function refusalCodes() {
 async function settings() {
   const cat = await import(pathToFileURL(path.join(ROOT, "packages/core/src/installation-catalogue.ts")).href);
   // Trials are hosted Ziffr's (spec 0040): self-hosters' reference and .env.example do not list their settings.
-  return { sections: cat.SETTINGS_SECTIONS.filter((s) => s.id !== "trials"), all: cat.INSTALLATION_SETTINGS.filter((s) => s.section !== "trials") };
+  // Teams is a preview (spec 0076): not listed until it is finished.
+  const unlisted = ["trials", "teams"];
+  return { sections: cat.SETTINGS_SECTIONS.filter((s) => !unlisted.includes(s.id)), all: cat.INSTALLATION_SETTINGS.filter((s) => !unlisted.includes(s.section)) };
 }
 
 /** Each block: where it goes, and how it is written. */

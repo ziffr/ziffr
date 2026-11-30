@@ -80,6 +80,12 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
   );
 }
 
+/** The picture on a Pack's card, drawn with Sample Data: its room while the drawing is on its way (`undefined`),
+ * nothing for a Pack without one or a drawing that cannot be drawn. */
+export function PackCardPicture({ name, drawing, viewer, numberStyle }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle }) {
+  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} /></PlainWhenBroken>;
+}
+
 /** One Marketplace Pack in a list; the whole card opens it. */
 export function MarketplacePackCard({ listing: l, drawing, because, installed, pending, onOpen, viewer, numberStyle }: {
   listing: MarketplaceListing; drawing: PackCardDrawing | null | undefined; installed: boolean;
@@ -91,7 +97,7 @@ export function MarketplacePackCard({ listing: l, drawing, because, installed, p
   const community = !l.id.startsWith("ziffr/");
   return (
     <li className="stock relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring hover:ring-1 hover:ring-primary/60">
-      <PlainWhenBroken key={drawingName(l)}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} /></PlainWhenBroken>
+      <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} />
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
         <div className="flex flex-wrap items-start justify-between gap-x-2">
           <h4 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]">
