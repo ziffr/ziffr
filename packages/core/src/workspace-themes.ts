@@ -1,7 +1,10 @@
-// The Themes of a Workspace (GLOSSARY: Theme): owners and admins change them; dashboards and decks pick one. Every
-// function takes the Actor first and works only inside the actor's workspace.
+// The Themes of a Workspace and its team default Font Set (GLOSSARY: Theme, Font Set): owners and admins change them;
+// dashboards and decks pick one of each. Every function takes the Actor first and
+// works only inside the actor's workspace.
 import { db } from "./db";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor } from "./actor";
+import { refuseInDemo } from "./demo";
+import { fontSet } from "./font-sets";
 import { audit } from "./audit-log";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { addedStandardTheme, standardTheme } from "./standard-themes";
@@ -75,6 +78,16 @@ export async function setDefaultTheme(actor: Actor, id: number) {
   await themeOf(actor, id);
   await db().from("themes").update({ is_default: false }).eq("is_default", true).eq("workspace_id", actor.workspaceId);
   await db().from("themes").update({ is_default: true }).eq("id", id).eq("workspace_id", actor.workspaceId);
+}
+
+/** Makes a Font Set the team default, or null so that each Theme's own fonts apply (Owners and Admins, as for Themes).
+ * It changes what everyone sees, so the demo refuses it. */
+export async function setDefaultFontSet(actor: Actor, key: string | null) {
+  assertCan(actor, "manage-themes");
+  refuseInDemo(actor);
+  if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
+  const { error } = await db().from("workspaces").update({ font_set: key }).eq("id", actor.workspaceId);
+  if (error) throw new Error("The fonts could not be changed.");
 }
 
 /** At most this many Themes in a Workspace, so the picker stays one people can choose from. */

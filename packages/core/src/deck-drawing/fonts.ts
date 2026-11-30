@@ -11,8 +11,8 @@ export type DeckFont = keyof typeof FONT_WIDTHS;
 /** The two fonts a deck is drawn in. */
 export type DeckFonts = { head: DeckFont; body: DeckFont };
 
-/** Which fonts a drawing is made in: the Theme's own, or the ones any computer has. */
-export type FontSet = "theme" | "office";
+/** Which fonts a drawing is made in: the ones its tokens name, or the ones any computer has (not the Font Set "office"). */
+export type DrawingFonts = "theme" | "office";
 
 /** Each font's family name as a file writes it, and whether it has serifs. */
 export const DECK_FONT_FAMILIES: Record<DeckFont, { family: string; serif?: boolean; mono?: boolean }> = {
@@ -33,11 +33,11 @@ const hasTable = (id: FontId): id is FontId & DeckFont => Object.hasOwn(FONT_WID
  * a wide sans with tall small letters, is drawn in Inter until it has a table of its own (#1537). */
 const STAND_INS: Partial<Record<FontId, DeckFont>> = { geologica: "inter", "geologica-sharp": "inter" };
 
-/** Fonts with serifs among the Theme fonts: in the office set they become Georgia, all others Arial. */
+/** Fonts with serifs among the Theme fonts: in an office drawing they become Georgia, all others Arial. */
 const SERIFS: FontId[] = ["georgia", "playfair", "source-serif", "newsreader"];
 
 /** The fonts a Theme's slides are drawn in. */
-export function deckFonts(tokens: Pick<ThemeTokens, "fontHeading" | "fontBody">, set: FontSet = "theme"): DeckFonts {
-  const pick = (id: FontId): DeckFont => (set === "office" ? (SERIFS.includes(id) ? "georgia" : "arial") : hasTable(id) ? id : (STAND_INS[id] ?? "arial"));
+export function deckFonts(tokens: Pick<ThemeTokens, "fontHeading" | "fontBody">, drawing: DrawingFonts = "theme"): DeckFonts {
+  const pick = (id: FontId): DeckFont => (drawing === "office" ? (SERIFS.includes(id) ? "georgia" : "arial") : hasTable(id) ? id : (STAND_INS[id] ?? "arial"));
   return { head: pick(currentFont(tokens.fontHeading)), body: pick(currentFont(tokens.fontBody)) };
 }
