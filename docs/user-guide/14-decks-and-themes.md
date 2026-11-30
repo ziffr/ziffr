@@ -324,7 +324,7 @@ Sample files of the **PowerPoint or Keynote** download were checked in PowerPoin
 
 **Print or PDF** opens the deck's print page. Choose **Print or save as PDF**, then **Save as PDF** where your browser asks for a printer. The slides print one to a page of 13.333 by 7.5 in; if the paper is not set for you, choose landscape.
 
-This page has not been checked in the print window of Chrome, Safari or Firefox yet. In a test without a print window, on a copy of the page with slides of text and a logo, Chromium (the engine of Chrome) and WebKit (the engine of Safari) each printed one slide to a page, also on A4 paper in landscape. Look through the preview before you save or print.
+This page has not been checked in the print window of Chrome, Safari or Firefox yet. In tests without a print window, Chromium (the engine of Chrome) printed a deck with charts one slide to a page, and WebKit (the engine of Safari) a copy with text and a logo, also on A4 landscape. Look through the preview before you save or print.
 
 ## Exporting a drawn deck to PowerPoint and PDF
 

@@ -447,7 +447,7 @@ const deckFills = (t: StartDeck, madeFor: (key: string | null | undefined) => nu
 export type PackStartView = { slideEditor?: boolean };
 
 /** Why a drawn deck is left out where the slide editor shows nothing. */
-const NO_SLIDE_EDITOR = "Not made: its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
+const NO_SLIDE_EDITOR = "Its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
 
 /** The decks Ziffr was to make of which these Metrics carry not one slide, and the drawn ones passed over where the
  * slide editor shows nothing, as left out of the set-up. Worked out from what is there, so every press says the same.

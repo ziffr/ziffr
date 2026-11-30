@@ -371,7 +371,7 @@ describe("a set-up that stops half way", () => {
     const result = await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view);
     expect(result.decks).toEqual([]);
     expect(await count("decks", t.id)).toBe(0);
-    const why = "Not made: its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
+    const why = "Its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
     expect(result.leftOut).toEqual([{ name: "Monthly management report", why }, { name: "Quarterly board meeting", why }]);
     expect(await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view)).toEqual(result);
     expect(await count("decks", t.id)).toBe(0);
