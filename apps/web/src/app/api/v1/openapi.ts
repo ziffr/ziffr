@@ -92,11 +92,11 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/metrics/{slug}/observations", scope: "values:submit", body: S.SubmitObservation, idempotent: true, ok: { status: 201, name: "Submission", schema: S.SubmissionAnswer },
     summary: "Submit a value",
-    description: "Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. Each key may submit 1,000 values in any 24 hours.",
+    description: "Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.",
     errors: [
       { status: 403, description: "Or the key's creator does not submit values for this Metric." },
       { status: 409, description: "`period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running." },
-      { status: 422, description: "`locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it." },
+      { status: 422, description: "`locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key." },
     ],
   },
   {

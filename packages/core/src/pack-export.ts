@@ -24,7 +24,7 @@ import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_
 import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
 import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, themeFileFontProblem, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -222,13 +222,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   }
 
   // Themes and View Designs first: templates name them by key.
-  // A Theme with a font a file cannot name stays out before it gets a key, so no deck names a Theme the Pack lacks.
-  const writable = (await rows("themes", ids("themes"), "id, name, tokens, slides, pack_key")).filter((r) => {
-    const why = themeFileFontProblem(r.tokens as ThemeTokens);
-    if (why) leftOut.push({ name: String(r.name), why });
-    return !why;
-  });
-  const themes = writable.map((r) => ({ r, key: keyFor(from.preferred?.get(`theme:${r.id}`) ?? r.pack_key, String(r.name)) }));
+  const themes = (await rows("themes", ids("themes"), "id, name, tokens, slides, pack_key")).map((r) => ({ r, key: keyFor(from.preferred?.get(`theme:${r.id}`) ?? r.pack_key, String(r.name)) }));
   const themeKey = new Map([...held("theme"), ...themes.map((t) => [Number(t.r.id), t.key] as const)]);
   const designs = (await rows("view_designs", ids("designs"), "id, name, body, pack_key")).map((r) => ({ r, key: keyFor(r.pack_key, String(r.name)) }));
   const designKey = new Map([...(from.designs ?? []), ...designs.map((d) => [canonical(d.r.body), d.key] as const)]);
@@ -366,12 +360,14 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
   };
 }
 
-/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags and `madeFor` need
- * the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[] } }): void {
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
+ * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
+ * Ziffr that reads that. */
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
+  if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (!pack.contents.widgets?.length) return;
   pack.format = PACK_FORMAT_4;
   atLeast(WIDGETS_SINCE);

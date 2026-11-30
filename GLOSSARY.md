@@ -23,7 +23,7 @@ Words about one period's value of a Metric saying what is behind it, written by 
 _Avoid_: comment, annotation, remark, commentary
 
 **Period**:
-How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday; quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27").
+How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday; quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27"). Which one is running follows the day in the Workspace's time zone, never the server's.
 _Avoid_: Frequency, interval
 
 **Fiscal Year**:
@@ -238,7 +238,7 @@ Finding things from the sidebar's Search field (⌘K or Ctrl+K): a Metric (also 
 _Avoid_: Global search, omnibox, command palette
 
 **Lock**:
-A period of a metric that takes no more values. A late value or a correction becomes a proposed Correction that the metric owner accepts or declines; only the metric owner unlocks it, with a reason.
+A period of a metric that takes no more values; no period locks before it has ended. A late value or a correction becomes a proposed Correction that the metric owner accepts or declines; only the metric owner unlocks it, with a reason.
 _Avoid_: Freeze, finalize, close
 
 ### Presentation
@@ -444,7 +444,7 @@ One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Sn
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
-A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures, how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
+A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures, how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
 _Avoid_: Master, skin, style, brand kit, palette
 
 **Standard Theme**:
@@ -789,7 +789,7 @@ The replies between asker and assignee on an action. Everyone who sees its Metri
 _Avoid_: Conversation, chat, comments
 
 **Correction**:
-A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it.
+A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the Submission Rule adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), and where it keeps all values, accepting keeps it beside the others. Only the metric owner is shown what accepting makes of the total.
 _Avoid_: Fix, edit, amendment
 
 **Held Reply**:

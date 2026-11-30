@@ -32,7 +32,7 @@ import { tellRecipients } from "./tell-firing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { openWorkflowRow } from "./workflow-rows";
 import { TELL_PEOPLE_PER_STEP } from "./alert-limits";
-import { localTime } from "./workspace-clock";
+import { workspaceToday } from "./workspace-clock";
 import type { Metric, Workflow, WorkflowConfig, WorkflowStep } from "./types";
 
 type Step = Extract<WorkflowStep, { type: "send_snapshot" }>;
@@ -61,8 +61,6 @@ async function noteOnce(ws: string, wf: Pick<Workflow, "id" | "name" | "owner_id
   if ((await claim(ws, wf.id, NOTE[reason], period, "snapshot_note")) === null) return;
   await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step`, text, link: `/workflows?id=${wf.id}` });
 }
-
-const workspaceToday = async (ws: string): Promise<string> => localTime(new Date(), ((await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle()).data?.time_zone as string | undefined) ?? "UTC").day;
 
 /** Checks a period after something that may have finished it changed, and sends what its Workflow sends then. Never
  * throws: a check that fails must not undo the Lock or the tick-off that caused it, only be logged. */

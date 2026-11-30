@@ -482,7 +482,7 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 
 `POST /metrics/{slug}/observations` · scope `values:submit`
 
-Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. Each key may submit 1,000 values in any 24 hours.
+Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.
 
 **Parameters**
 
@@ -497,6 +497,7 @@ Records a value for the current period, or the one named, through the Metric's S
 | --- | --- | --- | --- |
 | `value` | number | yes | The value. With a breakdown, the total; the rows need not add up to it. |
 | `period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
+| `ask_which_period` | boolean | no | For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics. |
 | `breakdown` | array of object (at most 500) | no | The value's parts, such as per shop. |
 | `breakdown[].label` | string, at most 200 characters | yes | What the part is. |
 | `breakdown[].value` | number | yes |  |
@@ -513,6 +514,7 @@ Records a value for the current period, or the one named, through the Metric's S
 | `unusual` | object | no | Only for a key that may read metrics, when the value looks unusual: why, and what was expected. A warning, never a refusal. |
 | `unusual.reasons` | array of string | yes |  |
 | `unusual.expected` | string | yes |  |
+| `missing_period` | string | no | Only for a key that may read metrics, when no period was named: the first day, YYYY-MM-DD, of the period that ended last and still has no value although the Metric's Workflow asks for it. The value was taken for the current period. |
 
 **Errors**
 
@@ -521,7 +523,7 @@ Records a value for the current period, or the one named, through the Metric's S
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator does not submit values for this Metric.
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: `period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running.
-- 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it.
+- 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

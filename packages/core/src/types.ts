@@ -196,6 +196,8 @@ export type ThreadMessage = {
   body: string;
   correction_value: number | null;
   correction_status: "proposed" | "accepted" | "declined" | null;
+  /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
+  correction_apply?: "add" | "keep_both" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;
@@ -498,8 +500,8 @@ export type ThemeTokens = {
    * designed, for brand decks and anything that must look the same for everyone. */
   appearance?: "follow" | "fixed";
 };
-/** The colours of a Theme's dark variant. */
-export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band">;
+/** The colours of a Theme's dark variant. A colour of Slide Elements left out is worked out, the cover as designed. */
+export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band" | "cover" | "coverText" | "coverAccent" | "soft">;
 /** A named look for everything that shows numbers (GLOSSARY: Theme). */
 export type Theme = { id: number; owner_id: string; name: string; tokens: ThemeTokens; slides: ThemeSlides; is_default: boolean; updated_at: string };
 

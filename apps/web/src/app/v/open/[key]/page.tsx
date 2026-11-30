@@ -9,6 +9,7 @@ import { formatDate } from "@ziffr/core/format";
 import { themeLook } from "@ziffr/core/theme-look";
 import { publicLook } from "@ziffr/core/brand-logo";
 import { themeFor } from "@ziffr/core/themes";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { BrandBar } from "@/components/brand-bar";
 import { NO_LINK, tokenFor, viewCookie } from "@/lib/view-address";
 import { isDescribed } from "@ziffr/core/deck-form";
@@ -54,7 +55,7 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
   // A deck Ziffr made is drawn here, on the server (spec 0069): the browser gets the drawing of the slides the link
   // shows, not their data, and nothing to download.
   if (view.type === "deck" && isDescribed(view.document)) {
-    const drawing = drawLinkDeck(view);
+    const drawing = drawLinkDeck(view, await workspaceToday(view.workspaceId ?? "", new Date(view.asOf)));
     return drawing ? <Presenter name={view.name} drawing={drawing} start={0} note={note} /> : gone;
   }
   if (view.type === "deck") return <PublicSlideshow deck={{ id: view.id, name: view.name, document: view.document, theme_id: view.themeId, footer: view.footer ?? null }} data={view.data} note={note} />;

@@ -6,6 +6,7 @@ import { Forbidden, Refused } from "@ziffr/core/actor";
 import { readDeck } from "@ziffr/core/deck-read";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { currentActor } from "@/lib/viewer";
+import { getToday } from "@/lib/data";
 import { PrintSlides } from "./print-slides";
 
 /** The print page of one made deck. While made decks are off, readDeck refuses and there is no such page. */
@@ -15,7 +16,7 @@ export default async function DeckPrintPage({ params }: { params: Promise<{ id: 
     if (err instanceof Forbidden || err instanceof Refused) return null;
     throw err;
   });
-  const drawing = read && drawMadeDeck(read);
+  const drawing = read && drawMadeDeck(read, await getToday());
   if (!read || !drawing) notFound();
   // Someone who may only view has no deck page to go back to.
   return <PrintSlides id={id} name={read.deck.name} drawing={drawing} back={read.deck.role === "viewer" ? "/decks" : `/decks/${id}/slides`} />;

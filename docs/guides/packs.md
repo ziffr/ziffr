@@ -30,7 +30,7 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 | A Workflow Template | `ziffr.workflow-template/1` or `ziffr.workflow-template/2` | [`workflow-template.schema.json`](../reference/workflow-template.schema.json) and [`workflow-template-2.schema.json`](../reference/workflow-template-2.schema.json), see [Who does what](#who-does-what-ziffrpack2) |
 | A View Design | `ziffr.view/1` | [`view-design.schema.json`](../reference/view-design.schema.json), see [Writing a View Design](view-designs.md) |
 | An Analysis Recipe | `ziffr.analysis/1` or `ziffr.analysis/2` | [`analysis-recipe.schema.json`](../reference/analysis-recipe.schema.json) and [`analysis-recipe-2.schema.json`](../reference/analysis-recipe-2.schema.json), see [Analysis Recipes](analysis-recipes.md) |
-| A Theme | `ziffr.theme/1` or `ziffr.theme/2` | [`theme.schema.json`](../reference/theme.schema.json) and [`theme-2.schema.json`](../reference/theme-2.schema.json) |
+| A Theme | `ziffr.theme/1`, `ziffr.theme/2` or `ziffr.theme/3` | [`theme.schema.json`](../reference/theme.schema.json), [`theme-2.schema.json`](../reference/theme-2.schema.json) and [`theme-3.schema.json`](../reference/theme-3.schema.json) |
 
 ## The file
 

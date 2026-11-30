@@ -21,12 +21,10 @@ const KINDS: { id: SnapshotPeriodKind; label: string }[] = [{ id: "month", label
 /** "half-year" for "half": how a period length reads in "every …". */
 const every = (k: SnapshotPeriodKind) => (KINDS.find((x) => x.id === k)?.label ?? k).toLowerCase();
 
-/** Today as yyyy-mm-dd in the browser's own calendar. */
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-
 /** The Snapshots button and menu of one dashboard; `canTake` for its owner and Editors who may create. `auto` is how it
- * takes Snapshots by itself, given only to its owner, who alone may change it (#176). */
-export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart }: { dashboardId: number; snapshots: SnapshotSummary[]; canTake: boolean; auto?: { every: SnapshotPeriodKind | null; waitDays: number } | null; yearStart: YearStart }) {
+ * takes Snapshots by itself, given only to its owner, who alone may change it (#176). `today` is the day it is in the
+ * Workspace, from the server: which periods are complete never follows the browser's calendar. */
+export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart, today }: { dashboardId: number; snapshots: SnapshotSummary[]; canTake: boolean; auto?: { every: SnapshotPeriodKind | null; waitDays: number } | null; yearStart: YearStart; today: string }) {
   const router = useRouter();
   const [taking, setTaking] = useState(false);
   const [setting, setSetting] = useState(false);
@@ -55,7 +53,7 @@ export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart 
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {taking && <TakeDialog dashboardId={dashboardId} yearStart={yearStart} onClose={() => setTaking(false)} />}
+      {taking && <TakeDialog dashboardId={dashboardId} yearStart={yearStart} today={today} onClose={() => setTaking(false)} />}
       {setting && auto && <AutoDialog dashboardId={dashboardId} auto={auto} onClose={() => setSetting(false)} />}
     </>
   );
@@ -63,7 +61,7 @@ export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart 
 
 /** Picks the period to take a Snapshot of: by default the last complete month that has values and no Snapshot yet.
  * The core says which periods have none or are taken; those cannot be chosen, and a taken one can be opened. */
-function TakeDialog({ dashboardId, yearStart, onClose }: { dashboardId: number; yearStart: YearStart; onClose: () => void }) {
+function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: number; yearStart: YearStart; today: string; onClose: () => void }) {
   const [kind, setKind] = useState<SnapshotPeriodKind>("month");
   // Undefined while asking; null when the read failed, which rules no period out: taking says why not.
   const [choices, setChoices] = useState<SnapshotChoices | null | undefined>(undefined);
@@ -72,12 +70,12 @@ function TakeDialog({ dashboardId, yearStart, onClose }: { dashboardId: number; 
     snapshotChoices(dashboardId).then((r) => { if (open) setChoices(unwrap(r)); }).catch(() => { if (open) setChoices(null); });
     return () => { open = false; };
   }, [dashboardId]);
-  const periods = choices ? choices[kind].periods : completePeriods(kind, today(), offeredPeriods(kind), yearStart).map((p) => ({ ...p, hasValues: true, takenId: null }));
+  const periods = choices ? choices[kind].periods : completePeriods(kind, today, offeredPeriods(kind), yearStart).map((p) => ({ ...p, hasValues: true, takenId: null }));
   const [picked, setStart] = useState<string | null>(null);
   const free = periods.filter(isFree);
   const start = (free.find((p) => p.start === picked) ?? free[0] ?? periods[0]).start;
   const existing = periods.find((p) => p.takenId !== null);
-  const none = choices ? noValuesWords(choices, kind, today()) : null;
+  const none = choices ? noValuesWords(choices, kind, today) : null;
   const [pending, run] = useTransition();
   const pick = (k: SnapshotPeriodKind) => { setKind(k); setStart(null); };
   const select = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
