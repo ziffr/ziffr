@@ -277,6 +277,7 @@ export async function frontPage(actor: Actor, dashboardId: number, opts: { perio
   const chartData = cut(data, new Set(charted.map((e) => e.metric)), Object.fromEntries(charted.map((e) => [e.slug, e.points])));
   const drawn = new Map(charted.map((e) => [e.metric, new Set(e.points.map((p) => p.period))]));
   chartData.targets = Object.fromEntries(Object.entries(chartData.targets).map(([id, points]) => [id, points.filter((p) => drawn.get(Number(id))?.has(p.period))]));
+  chartData.locked = Object.fromEntries(Object.entries(chartData.locked ?? {}).map(([id, locks]) => [id, locks.filter((p) => drawn.get(Number(id))?.has(p))]));
   // Every value in these charts is approved.
   chartData.pending = {};
   chartData.soFar = {};
@@ -287,6 +288,9 @@ export async function frontPage(actor: Actor, dashboardId: number, opts: { perio
   const count = scored.length + awaited.length;
   const seen = new Set(byId.keys());
 
+  // Visibility: a row goes out with its history only where the page draws it; a quiet page's tiles keep their own.
+  const sent = (list: FrontEntry[], isDrawn: boolean) => (isDrawn ? list : list.map((e) => ({ ...e, points: [] })));
+
   return {
     label: period ? periodLabel(period, span!, data.yearStart) : null,
     cadence: `${span ? `${SPAN_WORD[span]}, ` : ""}${count} ${count === 1 ? "number" : "numbers"}`,
@@ -294,9 +298,9 @@ export async function frontPage(actor: Actor, dashboardId: number, opts: { perio
     newer: at > 0 ? { label: step(periods[at - 1]).label, period: at === 1 ? null : periods[at - 1] } : null,
     banner: edition.banner,
     lead,
-    stories,
-    briefs,
-    table,
+    stories: sent(stories, rules.story.chart !== "none"),
+    briefs: sent(briefs, false),
+    table: sent(table, rules.table.columns.includes("sparkline")),
     awaited,
     quiet,
     charts: { lead: rules.lead.chart, tally: rules.lead.tally, story: rules.story.chart, window: rules.history + 1, columns: rules.table.columns },

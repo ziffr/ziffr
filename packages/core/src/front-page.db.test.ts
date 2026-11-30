@@ -56,6 +56,7 @@ describe("a dashboard's Front page", () => {
     expect(page.lead).toMatchObject({ metric: sales.id, value: { period: LAST, text: "160", sender: expect.any(String), standing: { good: true } } });
     // Twelve periods before the page's and the page's own.
     expect(page.lead!.points).toHaveLength(13);
+    expect(page.briefs.flatMap((b) => b.points)).toEqual([]);
     expect(page.chartData.metrics.map((m) => m.id)).toEqual([sales.id]);
     expect(Object.keys(page.chartData.series)).toEqual([sales.slug]);
     expect(page.chartData.series[sales.slug]).toHaveLength(13);
