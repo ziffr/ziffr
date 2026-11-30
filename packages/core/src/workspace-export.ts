@@ -38,6 +38,7 @@ import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
 import type { WorkflowTemplateFile } from "@ziffr/pack/workflow-template-file";
 import type { Metric, SlideShape, Slot, WidgetSettings, WorkflowConfig, Widget } from "./types";
+import { otherNamesFrom } from "./other-names";
 
 /** How recently the Owner must have signed in, in milliseconds: 10 minutes (spec 0040). */
 export const SIGN_IN_WINDOW_MS = 10 * 60_000;
@@ -312,6 +313,10 @@ async function metricRecords(c: Ctx): Promise<void> {
       if (why) { skip("Metric", f.name, `Left out: ${why}`); files.delete(id); again = true; break; }
     }
   }
+  // Other Names (spec 0077): a loaded Metric carries none, so they are read here, and kept only for the Metrics in the
+  // file, all of which the Owner sees.
+  const nameRows = await allRows<{ id: number; other_names: string | null }>((from, to) => db().from("metrics").select("id, other_names").eq("workspace_id", ws).not("other_names", "is", null).order("id").range(from, to));
+  const otherNames = new Map((await openRows("metrics", ws, nameRows.filter((r) => files.has(r.id)))).map((r) => [r.id, otherNamesFrom(r.other_names)]));
   let contactSubmitters = 0;
   for (const m of candidates) {
     const file = files.get(m.id);
@@ -332,7 +337,8 @@ async function metricRecords(c: Ctx): Promise<void> {
     const submitters = subs.filter((p) => personLabel.has(p)).map((p) => personLabel.get(p)!).slice(0, WORKSPACE_EXPORT_LIMITS.submitters);
     contactSubmitters += subs.filter((p) => !personLabel.has(p)).length;
     const owner = personLabel.get(m.owner_id);
-    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}) };
+    const others = otherNames.get(m.id) ?? [];
+    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}) };
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.

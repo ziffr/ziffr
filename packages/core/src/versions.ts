@@ -15,6 +15,7 @@ import { visitHeaders } from "./demo-visit-scope";
 import { CALCULATION_NOTE_LABEL } from "./calculation-note";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_SETTING } from "./ask-note";
 import { mayRecordAutoVersion } from "./demo-creation";
+import { otherNamesFrom } from "./other-names";
 
 // Changes a program makes through an Access Key go through the same core functions as people's (spec 0014), and those
 // record Versions deep inside. Rather than thread a note through every signature, the key's call runs inside
@@ -77,13 +78,15 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
   if (type === "theme") return loaded((await db().from("themes").select("workspace_id, name, tokens, slides").eq("id", id).single()).data);
   if (type === "template") return loaded((await db().from("team_templates").select("workspace_id, kind, name, description, view, slots, body, w, h").eq("id", id).single()).data);
   if (type !== "metric") throw new Error(`Unknown version type: ${String(type)}`);
-  const { data } = await db().from("metrics").select("id, workspace_id, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, target_min_sealed, target_max_sealed, attainment_method, ask_note, sources, aggregation, formula").eq("id", id).single();
+  const { data } = await db().from("metrics").select("id, workspace_id, name, description, calculation_note, other_names, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, target_min_sealed, target_max_sealed, attainment_method, ask_note, sources, aggregation, formula").eq("id", id).single();
   const row = data ? (await openRows("metrics", String(data.workspace_id), [data]))[0] : null;
   // A Metric without a Calculation Note keeps no empty one, so Versions from before the field existed read the same (spec 0060).
   // Nor does one that asks for a note as every Metric does keep that setting, for the same reason (spec 0064).
-  const metric = await loaded(row, ["id", ...(row?.calculation_note ? [] : ["calculation_note"]), ...(!row || row.ask_note === ASK_NOTE_DEFAULT ? ["ask_note"] : [])]);
+  // Other Names are kept as the list they are, and only where there are some, for the same reason (spec 0077).
+  const otherNames = otherNamesFrom(row?.other_names);
+  const metric = await loaded(row, ["id", "other_names", ...(row?.calculation_note ? [] : ["calculation_note"]), ...(!row || row.ask_note === ASK_NOTE_DEFAULT ? ["ask_note"] : [])]);
   // A Metric's Tags are part of its description (spec 0038): a Version keeps their names as they were then.
-  return metric && { ...metric, snapshot: { ...metric.snapshot, tags: await tagNamesOfMetric(metric.ws, id) } };
+  return metric && { ...metric, snapshot: { ...metric.snapshot, ...(otherNames.length ? { other_names: otherNames } : {}), tags: await tagNamesOfMetric(metric.ws, id) } };
 }
 
 /** What a version stores for each kind of object: everything needed to restore it, nothing it does not own, words as

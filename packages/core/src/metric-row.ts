@@ -14,6 +14,9 @@ export function normalizeMetric(m: Metric): Metric {
   // The cap holds the confirmation's id and counts; it is the job's alone.
   delete (rest as Record<string, unknown>).retention_cap;
   delete rest.inputs_checked;
+  // Other Names are read on their own (submitted-names.ts), by those who may see the Metric: never on a View Link or in a
+  // Snapshot, which are made of what this returns.
+  delete rest.other_names;
   // A Total's columns, among them who opened it: what is sent on is `total` (getMetrics).
   for (const column of ["total_targets", "total_opened_at", "total_opened_by"]) delete (rest as Record<string, unknown>)[column];
   return {

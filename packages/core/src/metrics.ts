@@ -38,6 +38,7 @@ import { DemoTextRefused, inDemoVisit, visitorOptionalText, visitorText } from "
 import { visitorMembersOnly, visitorNumber, visitorSeries, visitorSlug } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { calculationNoteFrom } from "./calculation-note";
+import { cleanOtherNames, otherNamesFrom, storedOtherNames } from "./other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 
 const FORMATS: Format[] = ["number", "currency", "percent"];
@@ -50,7 +51,10 @@ const ALL_SOURCES: string[] = SOURCES;
 
 /** A new Metric as described in the form, before it is checked. */
 export type MetricInput = {
-  name: string; description?: string; calculationNote?: string | null; unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
+  name: string; description?: string; calculationNote?: string | null;
+  /** Its Other Names (spec 0077), a list of texts; too many or too long is refused. */
+  otherNames?: string[];
+  unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
   polarity?: string; aggregation?: string; targetMin?: number | null; targetMax?: number | null; sources?: string[]; submitters?: string[];
   fromCatalogId?: number | null;
   /** "ratio" or "distance" for an Attainment method of its own; anything else follows the Workspace. */
@@ -75,6 +79,14 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T):
 // An Attainment method of the Metric's own, or null to follow the Workspace: nothing else is stored.
 const methodOrNull = (v: unknown) => (isAttainmentMethod(v) ? v : null);
 const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+/** The Other Names a person or program sent, checked, or a refusal in words. In a visit of the demo each name that is
+ * new passes the text rules; the ones the Metric already has (`kept`) stay as they are. */
+function otherNamesSent(actor: Pick<Actor, "workspaceId">, input: unknown, metricName: string, kept: readonly string[] = []): string[] {
+  const cleaned = cleanOtherNames(input ?? [], metricName);
+  if ("error" in cleaned) throw new Refused(cleaned.error);
+  return cleaned.names.map((n) => (kept.includes(n) ? n : visitorText(actor, n, "name")));
+}
+
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Refuses anyone who is neither a member nor a Contact of the actor's workspace (submitters and stand-ins). */
@@ -112,6 +124,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   visitorNumber(actor, numOrNull(input.targetMax));
   const description = String(visitorOptionalText(actor, String(input.description ?? ""), "description"));
   const note = calculationNoteFrom(visitorOptionalText(actor, String(input.calculationNote ?? ""), "description"));
+  const otherNames = storedOtherNames(otherNamesSent(actor, input.otherNames, name));
   const unitText = input.unit === undefined ? undefined : String(visitorOptionalText(actor, String(input.unit ?? ""), "name"));
   if (inDemoVisit(actor) && numOrNull(input.workflowId) !== null) throw new DemoTextRefused(DEMO_METRIC_WORDS.workflow);
   await assertSubmittersIn(actor, submitters);
@@ -142,11 +155,12 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // The description is sealed for its row, so the row's id is taken first (spec 0028).
   const [metricId] = await reserveIds("metrics", 1);
   // The name and the Target Range are sealed with it, for the same row (ticket #248).
-  const words = await sealRow("metrics", actor.workspaceId, { id: metricId, name, description: description.slice(0, 2000), calculation_note: note, target_min: numOrNull(input.targetMin), target_max: numOrNull(input.targetMax) });
+  const words = await sealRow("metrics", actor.workspaceId, { id: metricId, name, description: description.slice(0, 2000), calculation_note: note, other_names: otherNames, target_min: numOrNull(input.targetMin), target_max: numOrNull(input.targetMax) });
   const { data: metric, error } = await db().from("metrics").insert({
     id: metricId, slug, name: words.name, workspace_id: actor.workspaceId, owner_id: actor.personId, retention_pending: retentionPending,
     description: words.description,
     calculation_note: words.calculation_note,
+    other_names: words.other_names,
     ...unit,
     format,
     decimals: Math.min(6, Math.max(0, Math.round(Number(input.decimals) || 0))),
@@ -536,7 +550,10 @@ export async function setMetricSources(actor: Actor, metricId: number, sources: 
 export type MetricDetails = {
   name?: string; description?: string;
   /** How it is calculated (GLOSSARY: Calculation Note); empty or null takes it away. */
-  calculationNote?: string | null; unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
+  calculationNote?: string | null;
+  /** Its Other Names (spec 0077), the whole list; an empty one takes them away. */
+  otherNames?: string[];
+  unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
   polarity?: string; aggregation?: string; targetMin?: number | null; targetMax?: number | null;
   /** "ratio" or "distance" for an Attainment method of its own; null (or anything else) follows the Workspace. */
   attainmentMethod?: string | null;
@@ -544,7 +561,7 @@ export type MetricDetails = {
   askNote?: string;
 };
 
-/** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, unit and its side, format, decimals, Polarity, Submission
+/** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, Other Names, unit and its side, format, decimals, Polarity, Submission
  * Rule, Aggregation, the target range, the Attainment method, and the period while it has no values yet (later its values would sit in the
  * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. */
 export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails): Promise<void> {
@@ -568,6 +585,12 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
     const now = calculationNoteFrom(m.calculation_note);
     const sent = calculationNoteFrom(p.calculationNote);
     if (sent !== now) update.calculation_note = calculationNoteFrom(visitorOptionalText(actor, sent ?? "", "description"));
+  }
+  if (p.otherNames !== undefined) {
+    // Checked against the name the Metric will have, and written only when they change.
+    const now = otherNamesFrom(m.other_names);
+    const sent = otherNamesSent(actor, p.otherNames, String(update.name ?? m.name), now);
+    if (storedOtherNames(sent) !== storedOtherNames(now)) update.other_names = storedOtherNames(sent);
   }
   if (p.unit !== undefined) update.unit = changedWord(p.unit, m.unit, "name").slice(0, 20);
   if (p.unitPosition !== undefined) update.unit_position = pick(p.unitPosition, UNIT_POSITIONS, m.unit_position);
@@ -603,7 +626,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // against the final values, after the period above is settled.
   assertRetentionFits(m, { period: (update.period ?? m.period) as Period, aggregation: (update.aggregation ?? m.aggregation) as Aggregation });
   await assertKeepsTotals(ws, m, update);
-  // Name, description, Calculation Note and Target Range are sealed for the row; a Target set to null clears both its columns.
+  // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
   const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
   if (error) throw new Error("The change could not be saved.");
   await recordVersion("metric", metricId, actor.personId, { message: changeMessage(m, update) });
@@ -639,10 +662,11 @@ export async function setAskNote(actor: Actor, metricIds: unknown, askNote: unkn
 /** What the Version of a change says: whether how the Metric is calculated changed, so a reader of its history sees when
  * the definition changed (spec 0060). */
 function changeMessage(before: Record<string, unknown>, update: Record<string, unknown>): string {
-  if (!("calculation_note" in update)) return "Changed its description";
-  // The edit form sends every field, so only the ones that differ count.
-  const other = Object.entries(update).some(([k, v]) => k !== "calculation_note" && String(v ?? "") !== String(before[k] ?? ""));
-  return other ? "Changed how it is calculated and its description" : "Changed how it is calculated";
+  // The edit form sends every field, so only the ones that differ count. The Calculation Note and the Other Names are in
+  // the update only when they changed.
+  const other = Object.entries(update).some(([k, v]) => k !== "calculation_note" && k !== "other_names" && String(v ?? "") !== String(before[k] ?? ""));
+  if ("calculation_note" in update) return other ? "Changed how it is calculated and its description" : "Changed how it is calculated";
+  return "other_names" in update && !other ? "Changed its other names" : "Changed its description";
 }
 
 /** Whether the actor may change the Metric (see editableMetric), for showing the controls; the core checks again. */

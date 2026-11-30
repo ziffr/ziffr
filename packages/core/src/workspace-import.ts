@@ -49,6 +49,7 @@ import { planRows, written } from "./record-value";
 import { restoreTotal } from "./total-changes";
 import type { WorkspaceExportReaderLimits, WorkspaceExportRecord, HeaderRecord, MetricRecord, ValueRecord } from "@ziffr/pack/workspace-export";
 import type { WorkflowConfig } from "./types";
+import { cleanOtherNames } from "./other-names";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
 export const MAX_RUNNING_IMPORTS = 2;
@@ -554,7 +555,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     const computed = derived || totals.has(r.id);
     if (keys.has(r.key)) throw new ImportProblem(`The Metric key “${r.key}” is listed twice.`);
     const made = await createMetric(actor, {
-      name: f.name, description: f.description ?? "", calculationNote: f.calculationNote, unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, period: f.period,
+      name: f.name, description: f.description ?? "", calculationNote: f.calculationNote,
+      // A name the app would refuse is left out, so an import never fails on one.
+      otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, period: f.period,
       submissionRule: f.submissionRule, polarity: f.polarity, aggregation: f.aggregation, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null,
       attainmentMethod: f.attainmentMethod ?? null,
       // A Derived Metric takes no values, so no Source.
