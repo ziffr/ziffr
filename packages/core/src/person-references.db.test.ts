@@ -218,8 +218,9 @@ describe("erasing a person", () => {
     const m = await w.metric(sara);
     await createAccessKey(w.actor(ben, "member"), { name: "A script", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
     const { data: key } = await db().from("access_keys").select("id").eq("created_by", ben).single().throwOnError();
-    await w.dropMember(ben);
+    // The draft ends with the membership, before erasure begins.
     await db().from("pack_drafts").insert({ id: randomUUID(), workspace_id: w.id, person_id: ben, document: "{}" }).throwOnError();
+    await w.dropMember(ben);
     const trial = randomUUID();
     cleanups.push(async () => { await db().from("trial_spent").delete().eq("trial", trial).throwOnError(); });
     const hash = createHash("sha256").update(address).digest("hex");
