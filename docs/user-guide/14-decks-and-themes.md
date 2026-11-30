@@ -262,6 +262,8 @@ Choose **Export PowerPoint**. Your browser downloads a file named after the deck
 
 Choose **PDF**. Ziffr opens the deck in a new browser tab and starts printing. Choose "Save as PDF" in the print window to keep a file. Each page shows "Data as of", the date and the slide number; a page of a slide that keeps numbers shows its own line instead of the date. If nothing opens, allow pop-ups for Ziffr in your browser.
 
+A deck that Ziffr makes itself, which you cannot choose yet, has a print page of its own: **Print or save as PDF** prints the slides as you may see them, one to a page of 13.333 by 7.5 in. That page has not been checked in Chrome, Safari or Firefox yet. Through a View Link such a deck shows only the slides and Metrics agreed when the link was made, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr; names read "Someone" unless the link shows names.
+
 If an export fails, Ziffr says "Export failed". Try again, or remove the last thing you added.
 
 ## Sharing a deck
