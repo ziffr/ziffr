@@ -13,7 +13,7 @@
 // routes, and /.well-known.
 
 // A changed offline.html needs a new name here: only a changed worker fetches the shell again.
-const CACHE = "ziffr-shell-v2";
+const CACHE = "ziffr-shell-v3";
 const OFFLINE = "/offline.html";
 const SHELL = [OFFLINE];
 const HANDS_OFF = [/^\/auth\//, /^\/login(\/|$)/, /^\/api\//, /^\/mcp(\/|$)/, /^\/oauth(\/|$)/, /^\/\.well-known\//];
