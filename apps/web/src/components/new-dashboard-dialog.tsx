@@ -1,9 +1,9 @@
 "use client";
-// Starting a dashboard (GLOSSARY: Dashboard, Dashboard Template, Slot, Pack; spec 0072): three ways stand together, a
-// Pack, a template (chosen first) or empty, and only the chosen one's content shows. A template's Slots are filled with
-// the viewer's own Metrics; the core checks every Metric again, this only offers what the page sent. The Pack way is
-// offered only to people who may add a Pack, and "Set it up" leaves for that Pack's own set-up.
-import { useState, useTransition } from "react";
+// Starting a dashboard (GLOSSARY: Dashboard, Dashboard Template, Slot, Pack; spec 0072): three ways stand together,
+// empty (chosen first), a template or a Pack, and only the chosen one's content shows. A template's Slots are filled
+// with the viewer's own Metrics; the core checks every Metric again, this only offers what the page sent. The Pack way
+// is offered only to people who may add a Pack, and "Set it up" leaves for that Pack's own set-up.
+import { useRef, useState, useTransition } from "react";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { useRouter } from "next/navigation";
 import { LayoutDashboard } from "lucide-react";
@@ -28,14 +28,14 @@ type Choice = { id: number; name: string };
 type Way = "pack" | "template" | "empty";
 
 const WAYS: { way: Way; title: string; sub: string }[] = [
-  { way: "pack", title: "A Pack", sub: "Ready-made, with its numbers" },
-  { way: "template", title: "A template", sub: "Our layouts with your numbers" },
   { way: "empty", title: "Empty", sub: "Add widgets yourself" },
+  { way: "template", title: "A template", sub: "Our layouts with your numbers" },
+  { way: "pack", title: "A Pack", sub: "Ready-made, with its numbers" },
 ];
 
 const chosen = (on: boolean) => cn("cursor-pointer rounded-[var(--radius-stock)] border text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", on ? "border-[var(--color-ink)] bg-muted" : "border-input");
 
-/** The dialog for a new dashboard: from a Pack, from a template with its Slots filled, or empty. */
+/** The dialog for a new dashboard: empty, from a template with its Slots filled, or from a Pack. */
 export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tags = [], viewer = "", numberStyle }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -63,7 +63,9 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
     setFills(next ? next.slots.map((s) => (s.exampleIds ?? []).filter((m) => metrics.some((x) => x.id === m)).slice(0, s.multiple ? 50 : 1)) : []);
   };
   const packOffered = usePackOffered();
-  const [way, setWay] = useState<Way>("template");
+  const [way, setWay] = useState<Way>("empty");
+  // An empty dashboard needs only its name, so the window opens with the cursor there.
+  const nameField = useRef<HTMLInputElement>(null);
   // Asked for only once the Pack way is chosen, and kept here so that switching ways does not ask again.
   const packs = useDashboardPacks(way === "pack");
   const [pickedPack, setPickedPack] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
   const ways = WAYS.filter((w) => w.way !== "pack" || packOffered);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(52rem,calc(100dvh-2rem))] flex-col gap-3 sm:max-w-3xl">
+      <DialogContent initialFocus={nameField} className="flex max-h-[min(52rem,calc(100dvh-2rem))] flex-col gap-3 sm:max-w-3xl">
         <DialogTitle className="flex items-center gap-2"><LayoutDashboard aria-hidden className="size-4" /> New dashboard</DialogTitle>
         {/* Only the middle scrolls: the name and the buttons stay at the bottom. */}
         <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (ready && !pending) make(); }}>
@@ -130,7 +132,7 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
             )}
           </div>
           <DialogFooter className="flex-col sm:items-center">
-            {way !== "pack" && <label className="flex flex-1 items-center gap-2 text-sm font-medium">Name<Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder={(way === "template" && t?.name) || "My dashboard"} /></label>}
+            {way !== "pack" && <label className="flex flex-1 items-center gap-2 text-sm font-medium">Name<Input ref={nameField} value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder={(way === "template" && t?.name) || "My dashboard"} /></label>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
               <Button type="submit" disabled={!ready || pending}>{way === "pack" ? "Set it up" : "Create dashboard"}</Button>

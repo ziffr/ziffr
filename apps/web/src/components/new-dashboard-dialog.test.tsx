@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The New dashboard window (spec 0072; GLOSSARY: Dashboard, Dashboard Template, Pack): three ways with a template chosen
-// first, only the chosen way's content, the Pack way only for who may add a Pack, no question about Packs before it is
+// The New dashboard window (spec 0072; GLOSSARY: Dashboard, Dashboard Template, Pack): three ways with Empty first and
+// chosen, only the chosen way's content, the Pack way only for who may add a Pack, no question about Packs before it is
 // chosen, and "Set it up" leading to that Pack's own set-up.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -54,28 +54,30 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 describe("the New dashboard window", () => {
-  it("starts with a template, with the name beside the buttons, and asks nothing about Packs", async () => {
+  it("starts empty with the cursor in the name, shows nothing below the ways, and asks nothing about Packs", async () => {
     await show();
-    expect(radios("way").map((r) => [r.value, r.checked])).toEqual([["pack", false], ["template", true], ["empty", false]]);
-    expect(radios("template")).toHaveLength(1);
-    expect(radios("template")[0].checked).toBe(false);
-    expect(nameField()).not.toBeNull();
-    expect(primary().textContent).toBe("Create dashboard");
-    await type("Mine");
-    expect(primary().disabled).toBe(true); // no template picked yet
-    expect(calls.offer).not.toHaveBeenCalled();
-  });
-
-  it("shows only the name for an empty dashboard, and creates it", async () => {
-    await show();
-    await choose("empty");
+    expect(radios("way").map((r) => [r.value, r.checked])).toEqual([["empty", true], ["template", false], ["pack", false]]);
     expect(radios("template")).toHaveLength(0);
     expect(radios("pack")).toHaveLength(0);
+    expect(document.activeElement).toBe(nameField());
+    expect(primary().textContent).toBe("Create dashboard");
+    expect(primary().disabled).toBe(true); // no name yet
     await type("Mine");
     await click(primary());
     expect(calls.empty).toHaveBeenCalledWith("Mine");
     expect(calls.push).toHaveBeenCalledWith("/dashboards/7");
     expect(calls.template).not.toHaveBeenCalled();
+    expect(calls.offer).not.toHaveBeenCalled();
+  });
+
+  it("shows the templates once A template is chosen, and asks for one besides the name", async () => {
+    await show();
+    await choose("template");
+    expect(radios("template")).toHaveLength(1);
+    expect(radios("template")[0].checked).toBe(false);
+    await type("Mine");
+    expect(primary().disabled).toBe(true); // no template picked yet
+    expect(calls.offer).not.toHaveBeenCalled();
   });
 
   it("lists Ziffr's own Packs once the Pack way is chosen, and leads to the picked one's set-up", async () => {
@@ -143,15 +145,17 @@ describe("the New dashboard window", () => {
     expect(calls.offer).toHaveBeenCalledTimes(2);
   });
 
-  it("points someone who sees no Metrics to A Pack, with a template still chosen", async () => {
+  it("points someone who sees no Metrics from the templates to A Pack", async () => {
     await show({ metrics: [] });
-    expect(radios("way")[1].checked).toBe(true);
+    await choose("template");
     expect(text()).toContain("You see no Metrics yet to fill a template with. To start with ready-made ones, choose A Pack above.");
   });
 
   it("offers no Pack to someone who may not add one", async () => {
     await show({ may: false, metrics: [] });
-    expect(radios("way").map((r) => r.value)).toEqual(["template", "empty"]);
+    expect(radios("way").map((r) => [r.value, r.checked])).toEqual([["empty", true], ["template", false]]);
+    expect(document.activeElement).toBe(nameField());
+    await choose("template");
     expect(text()).toContain("You see no Metrics yet to fill a template with.");
     expect(text()).not.toContain("A Pack");
     expect(calls.offer).not.toHaveBeenCalled();
