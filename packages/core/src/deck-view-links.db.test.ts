@@ -15,7 +15,7 @@ const made = vi.hoisted(() => ({ on: true }));
 vi.mock("./made-decks-on", () => ({ get MADE_DECKS_ON() { return made.on; } }));
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { made.on = true; for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { made.on = true; for (const c of cleanups.splice(0)) await c(); vi.unstubAllEnvs(); });
 
 const day = (from: number) => new Date(Date.now() + from * 86400000).toISOString().slice(0, 10);
 const input = (frozen: boolean, showNames = false) => ({ label: "Board", expires: day(7), frozen, showNames });
@@ -144,6 +144,8 @@ describe("a live View Link of a made deck", () => {
 
 describe("a frozen View Link of a made deck", () => {
   it("keeps what it showed, with its data sealed", async () => {
+    // Sealing needs the Installation's key (spec 0028); set before the Workspace first uses it.
+    vi.stubEnv("ZIFFR_SECRETS_KEY", Buffer.alloc(32, 71).toString("base64"));
     const t = await setup();
     const token = await t.link(true);
     const kept = await t.row(token);
