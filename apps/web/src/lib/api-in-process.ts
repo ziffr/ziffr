@@ -37,6 +37,7 @@ import * as thread from "@/app/api/v1/metrics/[slug]/thread/route";
 import * as targetSeries from "@/app/api/v1/metrics/[slug]/target-series/route";
 import * as unusualValueCheck from "@/app/api/v1/metrics/[slug]/unusual-value-check/route";
 import * as find from "@/app/api/v1/find/route";
+import * as metricMatches from "@/app/api/v1/metric-matches/route";
 import * as people from "@/app/api/v1/people/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
 import * as templates from "@/app/api/v1/templates/route";
@@ -85,6 +86,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["metrics/[slug]/thread", thread],
   ["metrics/[slug]/unusual-value-check", unusualValueCheck],
   ["find", find],
+  ["metric-matches", metricMatches],
   ["people", people],
   ["snapshots/[id]", snapshot],
   ["schedule", scheduleRoute],

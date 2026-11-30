@@ -4,6 +4,7 @@
 // whose Workspace already holds numbers are in vague.ts (ticket #1466).
 import type { Seed } from "./seed";
 import { check, type Check, type EvalState } from "./state";
+import { QUICK_ADD_SCENARIOS } from "./quick-add";
 import { VAGUE_SCENARIOS } from "./vague";
 
 /** One newcomer conversation: the request, canned answers to the assistant's questions, and what must be true after. */
@@ -151,4 +152,4 @@ const tagged: Scenario = {
 };
 
 /** Every scenario, in the order the report lists them. */
-export const SCENARIOS: Scenario[] = [buses("de"), buses("en"), kmDaily("de"), kmDaily("en"), coffee, salesMonday("de"), salesMonday("en"), odometer, steps, tagged, ...VAGUE_SCENARIOS];
+export const SCENARIOS: Scenario[] = [buses("de"), buses("en"), kmDaily("de"), kmDaily("en"), coffee, salesMonday("de"), salesMonday("en"), odometer, steps, tagged, ...VAGUE_SCENARIOS, ...QUICK_ADD_SCENARIOS];

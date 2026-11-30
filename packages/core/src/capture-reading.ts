@@ -138,7 +138,7 @@ function place(text: string, found: Stretch[]): string {
 }
 
 /** Where the message names a figure. A name of digits and punctuation alone is never looked for: digits are values. */
-function named(message: Folded, figure: CaptureFigure): Stretch[] {
+function named(message: Folded, figure: Pick<CaptureFigure, "name" | "otherNames">): Stretch[] {
   return [figure.name, ...figure.otherNames].flatMap((name) => {
     const needle = fold(name.normalize("NFC")).text.trim();
     return /[\p{L}\p{S}]/u.test(needle) ? places(message, needle, (a, b) => nameEdges(message.text, a, b)) : [];
@@ -228,4 +228,19 @@ export function readCapture(message: string, figures: readonly CaptureFigure[], 
   // The figure whose name explains the most leaves the fewest words.
   const words = read.map(({ r }) => (!r.ok && r.kind === "unclear" ? r.words : [])).sort((a, b) => a.join("").length - b.join("").length)[0] ?? [];
   return { kind: "unclear", figures: read.map((o) => o.id), why: "unread_words", words };
+}
+
+/** The most characters a person's words for one Metric may have. */
+export const METRIC_WORDS_CHARS = 200;
+
+/** The figures these words name, when the words are a name or Other Name and nothing else (spec 0077, #1548), each
+ * found as it is found in a message. Words left over ("calories burned" beside "Calories") name nothing. */
+export function figuresNamed<F extends Pick<CaptureFigure, "name" | "otherNames">>(words: string, figures: readonly F[]): F[] {
+  if (words.length > METRIC_WORDS_CHARS) return [];
+  const text = prepared(words);
+  const folded = fold(text);
+  return figures.filter((figure) => {
+    const at = named(folded, figure);
+    return at.length > 0 && REST.test(place(text, at));
+  });
 }
