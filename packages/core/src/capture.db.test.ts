@@ -208,7 +208,8 @@ describe("several values in one message", () => {
     expect(answer.map((p) => p.kind)).toEqual(["which_metric", "recorded", "unclear", "no_match"]);
     expect(JSON.stringify(answer.map((p) => ({ ...p, words: "" })))).not.toContain("Payroll");
     expect(await s.values(s.hidden.id)).toBe(0);
-    const picked = await s.sayAll(message, { pick: { part: 0, metric: s.weight.slug } });
+    await expect(s.sayAll(message, { pick: { part: 0, words: "steps 9000", metric: s.weight.slug } })).rejects.toThrow("Say which part");
+    const picked = await s.sayAll(message, { pick: { part: 0, words: "81", metric: s.weight.slug } });
     expect(picked).toMatchObject([{ part: 0, words: "81", kind: "recorded", value: 81, metric: { slug: s.weight.slug } }]);
     expect([await s.values(s.weight.id), await s.values(s.steps.id)]).toEqual([1, 1]);
   });

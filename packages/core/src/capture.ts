@@ -50,8 +50,10 @@ export type CaptureInput = {
   /** What the sender chose after being asked, sent with the same message: the part it is for (needed when the message
    * has several), a Metric's slug, and the first day of a period. All are checked again; a choice the message does not
    * allow is asked about again. With a pick only that part is looked at, so no other value is recorded again. A way in
-   * passes the Metric along with a period wherever the sender has chosen one before. */
-  pick?: { part?: number; metric?: string; period?: string };
+   * passes the Metric along with a period wherever the sender has chosen one before. `words` are that part's words as
+   * the answer gave them: where the message is cut differently by now (a Metric was renamed in between), the pick is
+   * refused rather than put on another value. */
+  pick?: { part?: number; words?: string; metric?: string; period?: string };
 };
 
 /** A Metric as an outcome names it. */
@@ -141,7 +143,8 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
   if (!split.ok) return all({ kind: "unclear", metrics: [], why: split.why, unread: [] });
   // A pick is for one part, and only that one is looked at.
   const picking = pick === undefined ? undefined : pick.part ?? (split.parts.length === 1 ? 0 : -1);
-  if (picking !== undefined && !(Number.isInteger(picking) && picking >= 0 && picking < split.parts.length))
+  const meant = (i: number) => Number.isInteger(i) && i >= 0 && i < split.parts.length && (pick?.words === undefined || split.parts[i].words === pick.words);
+  if (picking !== undefined && !meant(picking))
     throw new Error("Say which part of the message the choice is for.");
 
   // A Metric counts only where it takes values this way.
