@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -29,6 +31,13 @@ describe("a slide on screen", () => {
     expect(html).toContain('role="heading"');
   });
 
+  it("scales by its width through a registered length, which WebKit needs", () => {
+    const html = render();
+    expect(html).toContain("--slide-width:100cqw;transform:scale(tan(atan2(var(--slide-width), 1280px)))");
+    const css = readFileSync(join(__dirname, "../../app/globals.css"), "utf8");
+    expect(css).toMatch(/@property --slide-width \{ syntax: "<length>";/);
+  });
+
   it("draws a picture only from a data address", () => {
     const pen = createPen();
     const box = { x: 0, y: 0, w: 10, h: 10 };
@@ -38,7 +47,8 @@ describe("a slide on screen", () => {
   });
 
   it("is always as designed: its colours come from the drawing", () => {
-    expect(render()).not.toMatch(/light-dark|var\(--/);
+    // The one variable a slide may use is its own width, which it sets itself: no colour and no font comes from the page.
+    expect(render().replace("var(--slide-width)", "")).not.toMatch(/light-dark|var\(--/);
   });
 });
 

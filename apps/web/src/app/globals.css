@@ -14,6 +14,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The width of a made deck's slide (decks/slides/slide-view.tsx), registered so it is a length before it is divided:
+   without this WebKit scales the slide wrongly, and prints empty pages. */
+@property --slide-width { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 /* shadcn's `dark:` classes follow the Appearance (appearance.css): Dark, or System on a dark device. High contrast keeps its own tokens. */
 @custom-variant dark {
   &:where([data-appearance="dark"], [data-appearance="dark"] *) { @slot; }
