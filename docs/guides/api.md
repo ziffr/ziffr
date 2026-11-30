@@ -71,7 +71,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics \
 - `submit: true` makes the key's creator its Submitter, so a key that may also submit values can send the first one at once.
 - The key's creator must be allowed to create Metrics: a Guest's key is refused (403), also when the person became a Guest after making the key.
 - Each key may create **50 Metrics in any 24 hours**, also when it calls in parallel; over that, 429 with `Retry-After`. An Idempotency-Key works as for values, and a replayed answer does not count.
-- A program cannot rename, describe or share a Metric or name other Submitters: that stays in the app. It can delete a Metric its creator owns (`DELETE /api/v1/metrics/{slug}?confirm=<name>`) and change targets, below.
+- A program cannot rename, describe or share a Metric or name other Submitters: that stays in the app. A program's key can delete a Metric its creator owns (`DELETE /api/v1/metrics/{slug}?confirm=<name>`); an assistant's sign-in cannot (403), and its person deletes in Ziffr. `GET /api/v1/metrics/{slug}/deletion` (`metrics:write`) deletes nothing and says what deleting would do, what stands in the way and the Metric's page. A program can change targets too, below.
 
 ## Tags
 
@@ -107,7 +107,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics/revenue/target-series \
 
 A Metric's **Sources** are the ways its values may arrive (`web_form`, `mail`, `slack`, `telegram`, `api`; the personal form link works apart from them), and its **Submitters** are who sends them. Every Metric answer carries its `sources`.
 
-- `POST /api/v1/metrics` takes `sources` (every one when left out) and `submitters`: ids of people and Contacts from `GET /api/v1/people` and of Feeds from `GET /api/v1/feeds`. Naming Submitters needs "Change metrics" (`metrics:edit`) as well as "Create metrics", since each person named gets a first Prompt. Everything is checked before the Metric exists; an id that is not one of the workspace's answers 422.
+- `POST /api/v1/metrics` takes `sources` (every one when left out) and `submitters`: ids of people and Contacts from `GET /api/v1/people` and of Feeds from `GET /api/v1/feeds`. Naming Submitters needs "Change metrics" (`metrics:edit`) as well as "Create metrics", since each person named gets a first Prompt. Everything is checked before the Metric exists; an id that is not one of the workspace's answers 422. The answer's `first_messages` says, for each of them, `state` (`sent`, `waiting`, `not_sent`, `limit` or `feed`) and `words`; an empty list means nobody was named. `sent` means handed on: whether it arrived is not known.
 - `PATCH /api/v1/metrics/{slug}` takes `sources`, all of them: the ones left out are turned off.
 - `GET /api/v1/metrics/{slug}/submitters` lists them by id, name and kind (`person`, `contact`, `feed`), never contact details. `POST` on it takes `add` and `remove`, at most 20 each, as the key's creator and only for a Metric they own or are an Editor of. The owner adds anyone of the Workspace; an Editor adds only people who see the Metric already, and a call naming someone else answers 403 and changes nothing. A person or Contact added gets a Token and a first Prompt, by their own Delivery Preference, unless they were asked for this Metric in the last 24 hours, or already had five first Prompts that day (those a key or the app set off): then the Workflow asks them next. A Feed added turns the API Source on. Someone removed keeps their earlier values, and requests to them not yet sent are not sent. Each person added or removed is written in the Audit Log with the key.
 - People are named by id, never by email address: the API gives out no contact details, and would otherwise tell a program whose address is in the workspace.
@@ -242,7 +242,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | Code | Raised with |
 | --- | --- |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
-| `ZF409` | A row changed meanwhile.; The period changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
+| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF429` | metrics_per_day |
 | `ZF430` | metrics_per_trial |
 | `ZF431` | access_keys_per_trial |

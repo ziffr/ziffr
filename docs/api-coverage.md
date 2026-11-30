@@ -316,6 +316,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `unlinkTelegram` (telegram-people.ts): linking oneself to Telegram
 - `requestAccess` (sharing.ts): asking an owner for access is a person's own request; through a key it would show which things exist
 - `setUsageDigest` (usage-digest.ts): one's own usage digest
+- `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
 
 ## app-only: Workspace and Installation administration
 
@@ -382,7 +383,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `makeGuideFeedKey` (trial-feed-key.ts): a Trial's key for n8n
 - `makeTrialExample` (trial-seed.ts): a Trial's example, made when its Owner chooses it in the app; a program makes Metrics and dashboards of its own (#1292)
 - `chooseTrialExample` (trial-example.ts): "Try the example" on Home, which also sets the person's own Home (#1292)
-- `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with delete_metric (#1292)
+- `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)

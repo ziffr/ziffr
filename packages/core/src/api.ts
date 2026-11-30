@@ -117,6 +117,24 @@ export type ApiMetricDetail = ApiMetric & {
   defaults?: string[];
   /** On the answer to creating a Metric with `tags` that the Workspace's limit refused: the words left out. The Metric was made. */
   tags_left_out?: string[];
+  /** On the answer to creating a Metric: what happened about the first message of each person and Feed named as its
+   * Submitters. Empty: nobody. */
+  first_messages?: ApiFirstMessage[];
+};
+
+/** What happened about one Submitter's first message when a Metric was made (GLOSSARY: Prompt). `words` says it as a fact. */
+export type ApiFirstMessage = { person_id: string; state: "sent" | "waiting" | "not_sent" | "limit" | "feed"; words: string };
+
+/** What deleting a Metric in Ziffr would do, as a key reads it: asking deletes nothing. `url` is the Metric's page,
+ * where its Metric Owner deletes it. */
+export type ApiMetricDeletion = {
+  metric: string; name: string; url: string;
+  /** What deleting would do, or that the key's creator cannot, in words. */
+  summary: string;
+  /** What must change first; empty: nothing stands in the way. */
+  in_the_way: string[];
+  /** What the owner is asked to agree to while deleting. */
+  also_changes: string[];
 };
 
 // What a Derived Metric's description adds: its formula for someone who sees all the Metrics it is made of, else null,
