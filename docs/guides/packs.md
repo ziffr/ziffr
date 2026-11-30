@@ -26,7 +26,7 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 | A Metric Catalog entry | `ziffr.metric/1` or `ziffr.metric/2` | [`metric.schema.json`](../reference/metric.schema.json) and [`metric-2.schema.json`](../reference/metric-2.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated) |
 | A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
 | A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
-| A Deck Template | `ziffr.deck-template/1`, `/2` or `/3` | [`deck-template.schema.json`](../reference/deck-template.schema.json), [`deck-template-2.schema.json`](../reference/deck-template-2.schema.json) and [`deck-template-3.schema.json`](../reference/deck-template-3.schema.json), see [Slides that look designed](#slides-that-look-designed) and [Live values in text and boxes](#live-values-in-text-and-boxes) |
+| A Deck Template | `ziffr.deck-template/1`, `/2`, `/3` or `/4` | [`deck-template.schema.json`](../reference/deck-template.schema.json), [`deck-template-2.schema.json`](../reference/deck-template-2.schema.json), [`deck-template-3.schema.json`](../reference/deck-template-3.schema.json) and [`deck-template-4.schema.json`](../reference/deck-template-4.schema.json), see [Slides that look designed](#slides-that-look-designed), [Live values in text and boxes](#live-values-in-text-and-boxes) and [Decks Ziffr makes](#decks-ziffr-makes-ziffrdeck-template4) |
 | A Workflow Template | `ziffr.workflow-template/1` or `ziffr.workflow-template/2` | [`workflow-template.schema.json`](../reference/workflow-template.schema.json) and [`workflow-template-2.schema.json`](../reference/workflow-template-2.schema.json), see [Who does what](#who-does-what-ziffrpack2) |
 | A View Design | `ziffr.view/1` | [`view-design.schema.json`](../reference/view-design.schema.json), see [Writing a View Design](view-designs.md) |
 | An Analysis Recipe | `ziffr.analysis/1` or `ziffr.analysis/2` | [`analysis-recipe.schema.json`](../reference/analysis-recipe.schema.json) and [`analysis-recipe-2.schema.json`](../reference/analysis-recipe-2.schema.json), see [Analysis Recipes](analysis-recipes.md) |
@@ -436,3 +436,24 @@ A Pack carries one license from a short list: `CC-BY-4.0` or `MIT` for a free Pa
 ## Publishing
 
 Share the file: whoever installs it uploads it on their Packs page and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, and Ziffr has no button that publishes a Pack.
+
+## Decks Ziffr makes (`ziffr.deck-template/4`)
+
+Formats `/1` to `/3` hold slides that somebody drew. Format `/4` holds only what each slide is about: its Slide Type, the Slots it reads, and optionally a headline and the questions a person answers on it. Ziffr draws the slides, writes the headlines and adds “About these slides” as the last one. The file holds no number, position, shape, colour or font.
+
+A Pack with a `/4` Deck Template states `"ziffr": ">=0.23"` or higher, because an older Ziffr refuses a Pack that holds a file it cannot read. Ziffr does not use these templates yet: it checks them with the rest of the Pack and leaves them aside until decks made by Ziffr are switched on. A Pack can bring a `/4` template beside an older one for the same meeting; where Ziffr makes decks, setting up the Pack makes the `/4` one only.
+
+A slide names Slots by their place in `slots`, counted from 0, in the order its type reads them. A Total, a Breakdown and a Derived Metric are one Slot: when the deck is made, Ziffr adds the parts or inputs the slide also reads. A slide that the filled Metrics cannot carry is left out, for example a gap table for a Metric that is not a Total.
+
+```json
+{
+  "format": "ziffr.deck-template/4",
+  "name": "Weekly revenue",
+  "slots": [{ "label": "Revenue", "suggests": "revenue" }],
+  "slides": [
+    { "type": "cover" },
+    { "type": "summary", "slots": [0] },
+    { "type": "chart", "slots": [0], "options": { "periods": 13 }, "questions": ["What moved revenue?"] }
+  ]
+}
+```

@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sales-forecast",
   "name": "Sales forecast",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "summary": "A weekly sales forecast for a team: each salesperson's commit, best case, closed this quarter and pipeline, the team's figures added up, the gap to quota and pipeline coverage worked out, a dashboard and a deck for the weekly meeting and a Workflow that asks on Monday and has the sales lead approve.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "functions": [
       "sales"
@@ -1801,6 +1801,155 @@
                     "tone": "cover-text"
                   }
                 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "key": "forecast-meeting-slides",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Weekly forecast meeting",
+          "description": "The weekly forecast meeting: the commit against quota, who makes it up, what moved it, the pipeline behind it and what the team needs.",
+          "slots": [
+            {
+              "label": "Team commit",
+              "suggests": "team-commit"
+            },
+            {
+              "label": "Quota",
+              "suggests": "quota"
+            },
+            {
+              "label": "Commit gap to quota",
+              "suggests": "commit-gap"
+            },
+            {
+              "label": "Pipeline coverage",
+              "suggests": "coverage"
+            },
+            {
+              "label": "Team best case",
+              "suggests": "team-best-case"
+            },
+            {
+              "label": "Team closed this quarter",
+              "suggests": "team-closed"
+            },
+            {
+              "label": "Team pipeline value",
+              "suggests": "team-pipeline"
+            },
+            {
+              "label": "Commit as share of quota",
+              "suggests": "commit-share"
+            }
+          ],
+          "theme": "forecast-navy",
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "summary",
+              "slots": [
+                0,
+                2,
+                4,
+                3
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                5,
+                1
+              ],
+              "options": {
+                "periods": 13,
+                "part": true,
+                "reference": true
+              }
+            },
+            {
+              "type": "gap-table",
+              "slots": [
+                0
+              ],
+              "options": {
+                "total": true
+              }
+            },
+            {
+              "type": "bridge",
+              "slots": [
+                0
+              ]
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                4,
+                5,
+                6,
+                7,
+                3
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                0,
+                1
+              ],
+              "options": {
+                "periods": 13,
+                "part": true,
+                "reference": true
+              }
+            },
+            {
+              "type": "chart",
+              "slots": [
+                3
+              ],
+              "options": {
+                "periods": 13
+              },
+              "questions": [
+                "What happened to the pipeline this week?",
+                "What moved the pipeline this week?",
+                "What do you need, from whom, and by when?"
+              ]
+            },
+            {
+              "type": "questions",
+              "slots": [
+                6,
+                4
+              ],
+              "headline": "Risks, and what we need",
+              "questions": [
+                "Which deal may slip, and what would keep it in the quarter?",
+                "Which deal could still move in?",
+                "What do you need, from whom, and by when?"
+              ]
+            },
+            {
+              "type": "definitions",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
               ]
             }
           ]

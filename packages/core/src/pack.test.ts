@@ -14,6 +14,7 @@ import { repoFile } from "./test/repo-file";
 import { WIDGET_TEMPLATE_SCHEMA } from "./widget-template-file";
 import { DASHBOARD, DECK, METRIC, THEME, WORKFLOW } from "./pack-files.test";
 import { DECK_TEMPLATE_2_SCHEMA, DECK_TEMPLATE_3_SCHEMA, DECK_TEMPLATE_SCHEMA } from "./deck-template-file";
+import { DECK_TEMPLATE_4_SCHEMA } from "@ziffr/pack/described-deck-template";
 import { WORKFLOW_TEMPLATE_2_SCHEMA, WORKFLOW_TEMPLATE_SCHEMA } from "./workflow-template-file";
 
 /** A Pack with one item of every kind, the dashboard naming the Pack's entries and design, as a creator might write it. */
@@ -254,6 +255,7 @@ describe("the published schemas", () => {
     ["docs/reference/deck-template.schema.json", DECK_TEMPLATE_SCHEMA],
     ["docs/reference/deck-template-2.schema.json", DECK_TEMPLATE_2_SCHEMA],
     ["docs/reference/deck-template-3.schema.json", DECK_TEMPLATE_3_SCHEMA],
+    ["docs/reference/deck-template-4.schema.json", DECK_TEMPLATE_4_SCHEMA],
     ["docs/reference/workflow-template.schema.json", WORKFLOW_TEMPLATE_SCHEMA],
     ["docs/reference/workflow-template-2.schema.json", WORKFLOW_TEMPLATE_2_SCHEMA],
   ];

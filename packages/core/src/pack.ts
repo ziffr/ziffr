@@ -2,15 +2,31 @@
 // this module holds a Pack to this Ziffr's version: an older Ziffr says which it needs.
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { checkPack as check, checkPackValue as checkValue, type PackCheck } from "@ziffr/pack/pack";
+import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
+import { MADE_DECKS_ON } from "./made-decks-on";
 
 export * from "@ziffr/pack/pack";
 
+/** While decks Ziffr makes are switched off (spec 0069), a Pack's Deck Templates that list Slide Types
+ * (ziffr.deck-template/4) are checked with the rest and then left aside: nothing installs, lists or shows them, and the
+ * Pack works as it does without them. */
+function asSwitched(res: PackCheck): PackCheck {
+  if (MADE_DECKS_ON || !res.ok) return res;
+  const decks = res.pack.contents.decks ?? [];
+  const drawn = decks.filter((d) => !isDescribedDeckTemplate(d.template));
+  if (drawn.length === decks.length) return res;
+  const items = res.items - (decks.length - drawn.length);
+  if (!items) return { ok: false, problems: [{ path: "contents.decks", line: null, message: "holds only Deck Templates this Ziffr does not use yet." }] };
+  const { decks: _all, ...rest } = res.pack.contents;
+  return { ...res, items, pack: { ...res.pack, contents: drawn.length ? { ...rest, decks: drawn } : rest } };
+}
+
 /** Checks a Pack's text before anything is shown or written, for this Ziffr (`ziffr`, by default what this build is held to). */
 export function checkPack(textIn: string, ziffr: string = PACK_ZIFFR_VERSION): PackCheck {
-  return check(textIn, ziffr);
+  return asSwitched(check(textIn, ziffr));
 }
 
 /** Checks a Pack already read from JSON, for this Ziffr (`ziffr`, by default what this build is held to). */
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr: string = PACK_ZIFFR_VERSION): PackCheck {
-  return checkValue(value, lines, ziffr);
+  return asSwitched(checkValue(value, lines, ziffr));
 }

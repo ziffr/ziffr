@@ -1,4 +1,5 @@
 /** The shapes of Ziffr's domain objects, shared by the core, the web app, the API and the MCP server (GLOSSARY.md). */
+import type { DescribedDeckTemplateFile } from "@ziffr/pack/described-deck-template";
 import type { AskNote } from "./ask-note";
 import type { NumberStyle } from "./number-style";
 import type { AttainmentMethod } from "./attainment-method";
@@ -408,7 +409,12 @@ export type TeamTemplate = WidgetTemplate | SlideTemplate;
 
 /** The slides a Deck Template keeps (GLOSSARY: Deck Template), all sharing the template's Slots, and the Theme a deck
  * made from it starts with, if the Workspace still has it. */
-export type DeckTemplateBody = { slides: SlideBody[]; themeId?: number | null };
+export type DeckTemplateBody = {
+  slides: SlideBody[];
+  themeId?: number | null;
+  /** The ziffr.deck-template/4 file of a template Ziffr makes a deck from (spec 0069); its `slides` are then empty. */
+  made?: DescribedDeckTemplateFile;
+};
 /** A whole deck saved with its Metrics left open (GLOSSARY: Deck Template). */
 export type DeckTemplate = TemplateBase & { kind: "deck"; view: "deck"; body: DeckTemplateBody };
 /** A step of a Workflow Template: a Workflow's step with its Approvers left open, only how many to pick. */
