@@ -3,7 +3,7 @@
 import { addDays, format, parseISO } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
-import { captureValue, type CaptureInput } from "./capture";
+import { captureValue, type CaptureInput, type CaptureOutcome, type CapturedPart } from "./capture";
 import { db } from "./db";
 import { updateMetricDetails } from "./metrics";
 import { setQuickAdd, workspaceQuickAdd } from "./workspace-settings";
@@ -17,6 +17,13 @@ afterEach(async () => {
 
 const quiet = { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) };
 
+/** The one part of an answer, without its place and words, for a message that holds one value. */
+function only(parts: CapturedPart[]): CaptureOutcome {
+  expect(parts).toHaveLength(1);
+  const { part: _part, words: _words, ...outcome } = parts[0];
+  return outcome as CaptureOutcome;
+}
+
 /** A Workspace with a sender who submits to a daily "Calories" (also "kcal"), and a colleague with a Metric of their own. */
 async function setup() {
   const w = await workspace();
@@ -28,17 +35,18 @@ async function setup() {
   const hidden = await w.metric(owner, { name: "Payroll", period: "day", sources: ["slack"] });
   await w.token(calories.id, sender);
   await w.token(hidden.id, other);
-  const say = (message: string, over: Partial<CaptureInput> = {}) => captureValue(w.actor(sender, "member"), { message, source: "slack", sender: "U1", ...over }, quiet);
+  const sayAll = async (message: string, over: Partial<CaptureInput> = {}) => (await captureValue(w.actor(sender, "member"), { message, source: "slack", sender: "U1", ...over }, quiet)).parts;
+  const say = async (message: string, over: Partial<CaptureInput> = {}) => only(await sayAll(message, over));
   const today = await workspaceToday(w.id);
   const yesterday = format(addDays(parseISO(today), -1), "yyyy-MM-dd");
   const values = async (metricId: number) => (await db().from("observations").select("id").eq("workspace_id", w.id).eq("metric_id", metricId)).data?.length ?? 0;
-  const sayAs = (person: string, message: string, over: Partial<CaptureInput> = {}) => captureValue(w.actor(person, "member"), { message, source: "slack", sender: "U2", ...over }, quiet);
+  const sayAs = async (person: string, message: string, over: Partial<CaptureInput> = {}) => only((await captureValue(w.actor(person, "member"), { message, source: "slack", sender: "U2", ...over }, quiet)).parts);
   /** A Prompt for "Calories" that nobody answered yet. */
   const ask = async (person: string, period: string, over: Record<string, unknown> = {}) => {
     const { error } = await db().from("prompts").insert({ workspace_id: w.id, metric_id: calories.id, submitter_id: person, source: "slack", text: "Calories?", period_start: period, ...over });
     expect(error).toBeNull();
   };
-  return { w, owner, sender, other, calories, hidden, say, sayAs, ask, today, yesterday, values };
+  return { w, owner, sender, other, calories, hidden, say, sayAll, sayAs, ask, today, yesterday, values };
 }
 
 /** Someone, a member unless `role` says otherwise, who stands in for the sender of "Calories". */
@@ -84,7 +92,7 @@ describe("captureValue", () => {
   it("asks about words, values and periods it cannot settle, and records nothing", async () => {
     const s = await setup();
     expect(await s.say("Calories about 900")).toMatchObject({ kind: "unclear", why: "unread_words" });
-    expect(await s.say(`Calories ${"9".repeat(600)}`)).toEqual({ kind: "unclear", metrics: [], why: "too_long", words: [] });
+    expect(await s.say(`Calories ${"9".repeat(600)}`)).toEqual({ kind: "unclear", metrics: [], why: "too_long", unread: [] });
     expect(await s.say("Calories")).toMatchObject({ kind: "which_value", why: "no_number" });
     expect(await s.say("Calories 900 yesterday today")).toMatchObject({ kind: "which_period", why: "several_periods", choices: [] });
     expect(await s.say("Calories 900", { pick: { period: "2999-01-01" } })).toMatchObject({ kind: "which_period", why: "future_period" });
@@ -163,9 +171,81 @@ describe("captureValue", () => {
   it("says nothing to someone without a Token, and refuses an Access Key", async () => {
     const s = await setup();
     const nobody = await s.w.person("admin");
-    expect(await captureValue(s.w.actor(nobody, "admin"), { message: "Calories 5", source: "slack" }, quiet)).toEqual({ kind: "no_match" });
+    expect(await captureValue(s.w.actor(nobody, "admin"), { message: "Calories 5", source: "slack" }, quiet)).toEqual({ parts: [{ part: 0, words: "", kind: "no_match" }] });
     await expect(captureValue({ ...s.w.actor(s.sender, "member"), key: { id: "1", scopes: [] } } as never, { message: "Calories 5", source: "slack" }, quiet)).rejects.toThrow(Forbidden);
     await expect(s.say("Calories 5", { source: "api" as never })).rejects.toThrow();
+  });
+});
+
+describe("several values in one message", () => {
+  /** Beside "Calories": daily "Steps" and "Weight" the sender submits to. */
+  async function several() {
+    const s = await setup();
+    const steps = await s.w.metric(s.owner, { name: "Steps", period: "day", sources: ["slack"], submission_rule: "overwrite" });
+    const weight = await s.w.metric(s.owner, { name: "Weight", period: "day", sources: ["slack"], submission_rule: "add", unit: "kg" });
+    await s.w.token(steps.id, s.sender);
+    await s.w.token(weight.id, s.sender);
+    return { ...s, steps, weight };
+  }
+
+  it("records each, in order, with an answer of its own", async () => {
+    const s = await several();
+    expect(await s.sayAll("weight 81.2, steps 9000")).toMatchObject([
+      { part: 0, words: "weight 81.2", kind: "recorded", value: 81.2, metric: { slug: s.weight.slug } },
+      { part: 1, words: "steps 9000", kind: "recorded", value: 9000, metric: { slug: s.steps.slug } },
+    ]);
+    expect([await s.values(s.weight.id), await s.values(s.steps.id)]).toEqual([1, 1]);
+  });
+
+  it("lets an unclear part hold up no other, and takes a pick for that part alone", async () => {
+    const s = await several();
+    const message = "81, steps 9000, calories lots, Payroll 5";
+    const answer = await s.sayAll(message);
+    expect(answer.map((p) => p.kind)).toEqual(["which_metric", "recorded", "unclear", "no_match"]);
+    expect(JSON.stringify(answer.map(({ words: _words, ...rest }) => rest))).not.toContain("Payroll");
+    expect(await s.values(s.hidden.id)).toBe(0);
+    const picked = await s.sayAll(message, { pick: { part: 0, metric: s.weight.slug } });
+    expect(picked).toMatchObject([{ part: 0, words: "81", kind: "recorded", value: 81, metric: { slug: s.weight.slug } }]);
+    expect([await s.values(s.weight.id), await s.values(s.steps.id)]).toEqual([1, 1]);
+  });
+
+  it("records nothing for a pick that names no part of several, or none that exists", async () => {
+    const s = await several();
+    for (const part of [undefined, 2, -1, 0.5, "0" as never])
+      await expect(s.sayAll("weight 81, steps 9000", { pick: { part, metric: s.steps.slug } })).rejects.toThrow("which part");
+    expect([await s.values(s.weight.id), await s.values(s.steps.id)]).toEqual([0, 0]);
+  });
+
+  it("asks about a value whose period may be the one named beside another", async () => {
+    const s = await several();
+    const message = "yesterday, weight 81, steps 9000";
+    const question = { kind: "which_period", why: "period_elsewhere", choices: [{ period: s.yesterday }, { period: s.today }] };
+    expect(await s.sayAll(message)).toMatchObject([question, question]);
+    expect(await s.values(s.weight.id)).toBe(0);
+    expect(await s.sayAll(message, { pick: { part: 1, period: s.yesterday } })).toMatchObject([{ part: 1, kind: "recorded", period: { period: s.yesterday } }]);
+    expect(await s.sayAll("weight 81 today, steps 8000")).toMatchObject([{ kind: "recorded" }, { kind: "recorded" }]);
+  });
+
+  it("records neither of two values for one Metric and period unless they add up", async () => {
+    const s = await several();
+    expect(await s.sayAll("steps 9000, steps 8000")).toMatchObject([{ kind: "which_value", why: "several_numbers" }, { kind: "which_value", why: "several_numbers" }]);
+    expect(await s.values(s.steps.id)).toBe(0);
+    expect(await s.sayAll("weight 1, weight 2")).toMatchObject([{ kind: "recorded" }, { kind: "recorded", total: { before: 1, after: 3 } }]);
+  });
+
+  it("records nothing of a message with more than ten values", async () => {
+    const s = await several();
+    const message = Array.from({ length: 11 }, () => "weight 1").join(", ");
+    expect(await s.sayAll(message)).toEqual([{ part: 0, words: "", kind: "unclear", metrics: [], why: "too_many", unread: [] }]);
+    expect(await s.values(s.weight.id)).toBe(0);
+  });
+
+  it("keeps the other answers when one value fails", async () => {
+    const s = await several();
+    const failing = { ...quiet, afterValue: vi.fn(async () => []) };
+    failing.afterValue.mockRejectedValueOnce(new Error("boom"));
+    const { parts } = await captureValue(s.w.actor(s.sender, "member"), { message: "weight 81, steps 9000", source: "slack" }, failing);
+    expect(parts).toMatchObject([{ part: 0, kind: "failed" }, { part: 1, kind: "recorded" }]);
   });
 });
 
