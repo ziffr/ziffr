@@ -436,7 +436,7 @@ What a slide of a deck Ziffr makes shows, such as the cover, a chart, a gap tabl
 _Avoid_: Slide Layout, slide template, slide kind
 
 **Deck Design**:
-Where things stand on every slide of a deck Ziffr makes: **band** (a headline band) or **column** (a side column at the left). It names no colour and no font; the Theme says those, with the logo and the footer's words.
+Where things stand on every slide of a deck Ziffr makes: **band** (a headline band), **column** (a side column at the left) or **column-right** (that column at the right). It names no colour and no font; the Theme says those, with the logo and the footer's words. A deck's **emphasis** says how loud the design's coloured area is: **strong** (the Theme's cover colour) or **quiet** (a pale ground).
 _Avoid_: Layout, master, slide template, deck theme
 
 **Slide Element**:
