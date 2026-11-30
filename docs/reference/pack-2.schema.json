@@ -183,6 +183,31 @@
       },
       "additionalProperties": false
     },
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 24,
+        "pattern": "^(?!.*  )(?!.* $)(?!.*\\p{M}{4})(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
+        "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
+      },
+      "description": "Pack Tags: words that help people find the Pack, 1 to 5, each 2 to 24 characters, none listed twice (capitals are ignored). A Pack that uses it must state a `ziffr` minimum of at least \">=0.22\", since an older Ziffr refuses the field."
+    },
+    "madeFor": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "enum": [
+          "desktop",
+          "phone"
+        ]
+      },
+      "description": "The sizes of screen the publisher made the Pack for and says they checked: “desktop”, “phone” or both, none listed twice. A Pack that uses it must state a `ziffr` minimum of at least \">=0.22\", since an older Ziffr refuses the field."
+    },
     "logo": {
       "type": "string",
       "maxLength": 170697,
@@ -503,7 +528,7 @@
         "themes": {
           "type": "array",
           "maxItems": 50,
-          "description": "Themes, each a ziffr.theme/1 or ziffr.theme/2 document under “theme”.",
+          "description": "Themes, each a ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3 document under “theme”.",
           "items": {
             "type": "object",
             "properties": {
@@ -520,7 +545,7 @@
               },
               "theme": {
                 "type": "object",
-                "description": "A ziffr.theme/1 or ziffr.theme/2 document, checked by its own schema."
+                "description": "A ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3 document, checked by its own schema."
               }
             },
             "required": [
@@ -533,7 +558,7 @@
         "decks": {
           "type": "array",
           "maxItems": 50,
-          "description": "Deck Templates, each a ziffr.deck-template/1, ziffr.deck-template/2 or ziffr.deck-template/3 document under “template”.",
+          "description": "Deck Templates, each a ziffr.deck-template/1, ziffr.deck-template/2, ziffr.deck-template/3 or ziffr.deck-template/4 document under “template”.",
           "items": {
             "type": "object",
             "properties": {
@@ -550,7 +575,7 @@
               },
               "template": {
                 "type": "object",
-                "description": "A ziffr.deck-template/1, ziffr.deck-template/2 or ziffr.deck-template/3 document, checked by its own schema."
+                "description": "A ziffr.deck-template/1, ziffr.deck-template/2, ziffr.deck-template/3 or ziffr.deck-template/4 document, checked by its own schema."
               }
             },
             "required": [

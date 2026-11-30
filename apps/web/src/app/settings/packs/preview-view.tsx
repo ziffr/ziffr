@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { hasPackGuide, PackGuideView } from "@/components/pack-guide";
 import { PackNumbersView } from "@/components/pack-numbers";
 import { setsUp } from "@/app/use-pack/paths";
-import { DashboardTemplatePreview, Preview } from "@/components/preview";
+import { DashboardTemplatePreview, PackWidgetPreview, Preview } from "@/components/preview";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useBoxSize } from "@/views/use-box-size";
 import { packSample } from "@ziffr/core/pack-sample";
@@ -26,13 +26,15 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { UNSIGNED_WARNING as UNSIGNED } from "@ziffr/core/pack";
 import type { PackPreview, PackPreviewItem } from "@ziffr/core/packs";
 import type { NumberStyle } from "@ziffr/core/number-style";
-import { Publisher } from "./pack-logo";
+import { checkedByPublisher } from "./made-for-words";
+import { PackLogo, Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
+import { SlidesNote } from "./slides-note";
 
 /** What each kind of item in a Pack is called. */
-export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
+export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", widget: "Widget Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
 /** The order the kinds are listed in. */
-export const ORDER: PackPreviewItem["kind"][] = ["metric", "dashboard", "deck", "workflow", "view", "theme"];
+export const ORDER: PackPreviewItem["kind"][] = ["metric", "dashboard", "widget", "deck", "workflow", "view", "theme"];
 
 // Narrower than this, a whole dashboard drawn to scale cannot be read: its first widgets are shown one below the other.
 const SCALED_FROM = 520;
@@ -72,8 +74,9 @@ export function useOpenPackPreview(): (view: InstallProps & { title?: string; de
 }
 
 /** A Pack before it is installed, as the side panel shows it. A file from the Marketplace whose signature held needs no
- * warning about where it came from. */
-export function PackPreviewView({ preview, viewer, numberStyle, install, use }: ViewProps & ({ install: InstallProps["install"]; use?: never } | { use: PackUse; install?: never })) {
+ * warning about where it came from. `draft` is a publisher looking at their own Pack Draft: no one vouches for it yet,
+ * and what it brings and its words for assistants are shown open. */
+export function PackPreviewView({ preview, viewer, numberStyle, install, use, draft = false }: ViewProps & { draft?: boolean } & ({ install: InstallProps["install"]; use?: never } | { use: PackUse; install?: never })) {
   const panel = useSlideOver();
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
@@ -105,7 +108,11 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
             <p className="mb-2 text-muted-foreground">{manifest.summary}</p>
           </>
         )}
-        <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
+        {/* The publisher reads the sentence they wrote; the name heads their draft's page. */}
+        {use && draft && <p className="mb-2">{manifest.summary}</p>}
+        {draft
+          ? <div className="flex flex-wrap items-center gap-3"><PackLogo src={preview.logo} author={manifest.author.name} /><p>by {manifest.author.name}</p></div>
+          : <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />}
       </div>
       {theirs ? use!.drawing : dashboard && (
         <figure className="space-y-1.5">
@@ -113,13 +120,14 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
           <DashboardTemplatePreview template={dashboard} viewer={viewer} numberStyle={numberStyle} width={w || undefined} pack={own} stacked={w > 0 && w < SCALED_FROM ? STACKED_WIDGETS : undefined} />
         </figure>
       )}
+      {!draft && <SlidesNote items={preview.items} />}
       {use?.actions}
       <div className="space-y-3 break-words">
-        {preview.unsigned
+        {draft ? null : preview.unsigned
           ? <p className="flex items-start gap-2 rounded-[var(--radius-input)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>
           // A guided set-up has said above who publishes it; a warning is the one thing it repeats.
           : !use && <p className="rounded-[var(--radius-input)] bg-muted p-2.5">{preview.source === "included" ? "One of Ziffr’s own Packs: it comes with this version of Ziffr. Ziffr checked the whole file as well." : "From the Marketplace: its signature holds. Ziffr checked the whole file as well."}</p>}
-        {!use && preview.assistantTexts.length > 0 && (
+        {(!use || draft) && preview.assistantTexts.length > 0 && (
           <div className="rounded-[var(--radius-input)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>
             <p className="text-xs text-muted-foreground">These texts read like instructions to an assistant. Assistants connected to this Workspace read Metric descriptions; they can do only what their key allows, but read these before you add it.</p>
@@ -142,6 +150,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
         )}
         <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground max-md:[&_a]:inline-flex max-md:[&_a]:min-h-11 max-md:[&_a]:min-w-11 max-md:[&_a]:items-center">
           <span>Under {manifest.license}.</span>
+          {manifest.madeFor && <span>{checkedByPublisher(manifest.madeFor)}</span>}
           <ListingLink href={manifest.listing?.homepage} unsigned={preview.unsigned}>Its page</ListingLink>
           {preview.report && <ReportLink href={preview.report} name={manifest.name} />}
         </p>
@@ -152,7 +161,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use }: 
           <PackGuideView guide={manifest.guide} author={manifest.author.name} />
         </details>
       )}
-      <Brings closed={Boolean(use)} count={preview.items.length}>
+      <Brings closed={Boolean(use) && !draft} count={preview.items.length}>
         <PackNumbersView overview={preview.overview} />
         {preview.people && <PackPeopleList people={preview.people} />}
         <PackItems items={preview.items} drawn={theirs ? use!.drawn : dashboard?.key} pack={own} viewer={viewer} numberStyle={numberStyle} width={w ? Math.min(ITEM_WIDTH, w - ITEM_FRAME) : ITEM_WIDTH} />
@@ -207,7 +216,7 @@ export function ListingLink({ href, children, unsigned = false }: { href?: strin
 
 /** Every item of a Pack before it is installed: templates and designs drawn with Sample Data, the rest as text. The
  * dashboard already `drawn` above is only named. */
-function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { items: PackPreviewItem[]; drawn?: string; pack: ReturnType<typeof packSample>; viewer: string; numberStyle: NumberStyle; width: number }) {
+export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { items: PackPreviewItem[]; drawn?: string; pack: ReturnType<typeof packSample>; viewer: string; numberStyle: NumberStyle; width: number }) {
   const data = useMemo(() => sampleCanvasData(viewer, numberStyle), [viewer, numberStyle]);
   return (
     <div className="space-y-4">
@@ -221,6 +230,7 @@ function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { items: 
               {of.map((i) => (
                 <li key={i.key} className="min-w-0 rounded-[var(--radius-input)] border border-input p-2.5">
                   {i.kind === "dashboard" && i.key !== drawn && <div className="mb-2 overflow-hidden rounded bg-[var(--color-paper-2)] p-1.5"><DashboardTemplatePreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
+                  {i.kind === "widget" && <div className="mb-2 overflow-hidden rounded bg-[var(--color-paper-2)] p-1.5"><PackWidgetPreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
                   {i.kind === "view" && <div className="mb-2"><Preview widget={sampleDesignWidget(i.body)} data={data} size={i.body.size} width={width} sample /></div>}
                   {i.kind === "theme" && <div className="mb-2 flex gap-1" aria-hidden>{[i.tokens.canvas, i.tokens.surface, i.tokens.ink, i.tokens.accent, ...i.tokens.data].map((c, k) => <span key={k} className="size-5 rounded-sm border border-input" style={{ background: /^#[0-9a-fA-F]{6}$/.test(c) ? c : "transparent" }} />)}</div>}
                   <div className="break-words">
@@ -245,6 +255,7 @@ const detail = (i: PackPreviewItem): string => {
   switch (i.kind) {
     case "metric": return `${i.total ? "A Total, " : i.derived ? "A Derived Metric, " : ""}by ${i.period}${i.unit ? `, in ${i.unit}` : ""}`;
     case "dashboard": return `${plural(i.body.widgets.length, "widget")}, ${plural(i.slots.length, "Slot")}`;
+    case "widget": return `A widget of ${plural(i.slots.length, "Slot")}`;
     case "deck": return `${plural(i.slides, "slide")}, ${plural(i.slots.length, "Slot")}`;
     case "workflow": return `Due ${i.body.dueWorkingDays ? `${plural(i.body.dueWorkingDays, "working day")} after the period` : "on the last day of the period"}, ${plural(i.body.steps.length, "step")}`;
     case "view": return `A View Design of ${plural(i.body.slots.length, "Slot")}`;

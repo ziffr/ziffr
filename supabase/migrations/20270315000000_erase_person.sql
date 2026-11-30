@@ -30,17 +30,19 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'erased', 'row' from unnest
   'heads_up_mutes.person_id', 'heads_up_settings.person_id', 'heads_up_told.person_id', 'installation_admins.person_id',
   'installation_claim_tries.person_id', 'installation_reply_tests.person_id', 'installation_telegram_tests.person_id',
   'invitations.accepted_by', 'join_requests.person_id', 'memberships.user_id', 'note_questions.person_id',
-  'pack_setup_people.person_id', 'paste_claims.person_id', 'person_settable_limits.person_id', 'personal_webhook_ends.owner_id',
+  'pack_drafts.person_id', 'pack_setup_people.person_id', 'paste_claims.person_id', 'person_settable_limits.person_id', 'personal_webhook_ends.owner_id',
   'pinned_dashboards.person_id', 'quiet_hours.person_id', 'setup_guide_people.person_id', 'share_proposals.proposer_id',
   'share_proposals.recipient_person_id', 'shares.user_id', 'slack_install_states.person_id', 'slack_link_codes.person_id',
   'slack_links.person_id', 'slack_opt_outs.person_id', 'telegram_link_codes.person_id', 'telegram_links.person_id',
-  'telegram_opt_outs.person_id', 'tell_stops.person_id', 'test_message_sends.person_id', 'tokens.stands_in_for',
+  'telegram_opt_outs.person_id', 'teams_connect_codes.person_id', 'tell_stops.person_id', 'test_message_sends.person_id', 'tokens.stands_in_for',
   'tokens.submitter_id', 'usage_digest_opt_outs.person_id', 'usage_digests.person_id', 'webhook_person_send_days.person_id',
   'webhooks.owner_id'
 ]) c
 union all
 select split_part(c, '.', 1), split_part(c, '.', 2), 'erased', 'value' from unnest(array[
-  'actions.previous_assignee_id', 'pack_setup_people.held_for', 'tokens.stand_in_id'
+  'actions.previous_assignee_id', 'pack_setup_people.held_for', 'tokens.stand_in_id',
+  -- What deleted Trial Workspaces sent still counts; only who sent it goes.
+  'trial_spent.sender'
 ]) c
 union all
 select split_part(c, '.', 1), split_part(c, '.', 2), 'erased', 'statement' from unnest(array[
@@ -48,13 +50,13 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'erased', 'statement' from 
   -- Go with their row (the person's own); a Contact of a Workspace is its own person, even with the same address.
   'contacts.email', 'contacts.email_index', 'contacts.phone', 'contacts.slack_handle', 'installation_telegram_tests.chat_id',
   'installation_telegram_tests.telegram_user_id', 'invitations.email_error', 'slack_links.email', 'slack_links.slack_user_id',
-  'telegram_links.chat_id', 'telegram_links.telegram_user_id',
+  'telegram_links.chat_id', 'telegram_links.telegram_user_id', 'pack_drafts.github_address',
   -- Found by the person's address or chat handle.
   'deliveries.telegram_chat_id', 'email_opt_outs.address_hash', 'email_sends.address_key', 'held_replies.address_hash',
   'intake_log.sender', 'invitation_emails.address_key', 'invitation_stops.address_key', 'invitations.address_key',
   'invitations.email', 'practice_ways.address_key', 'practice_ways.destination', 'share_proposals.recipient_email',
   'share_proposals.recipient_key', 'sign_in_requests.address_key', 'slack_sends.recipient_key', 'telegram_sends.chat_id',
-  'telegram_updates.telegram_user_id'
+  'telegram_updates.telegram_user_id', 'trial_spent.address_hash'
 ]) c
 union all
 select split_part(c, '.', 1), split_part(c, '.', 2), 'kept', null from unnest(array[
@@ -69,9 +71,13 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'kept', null from unnest(ar
   'observation_history.entered_by', 'observation_history.submitter_id', 'observations.entered_by', 'observations.submitter_id',
   -- Names copied as text with an imported value: text that copied a name stays as written.
   'observations.entered_by_name', 'observations.submitted_by_name',
-  'pack_installs.installed_by', 'pack_setups.made_by', 'prompts.stands_in_for', 'prompts.submitter_id',
-  'slack_installations.installed_by', 'slack_sends.sender_id', 'tags.created_by', 'telegram_sends.sender_id',
-  'telegram_workspaces.changed_by', 'thread_messages.author_id', 'usage_keys.created_by', 'value_notes.author_id',
+  'pack_installs.installed_by', 'pack_setups.made_by', 'period_states.approval_for', 'prompts.stands_in_for',
+  'prompts.submitter_id',
+  'slack_installations.installed_by', 'slack_sends.sender_id', 'tags.created_by', 'teams_connections.connected_by',
+  'telegram_sends.sender_id', 'telegram_workspaces.changed_by', 'thread_messages.author_id', 'usage_keys.created_by',
+  'value_notes.author_id',
+  -- Who sent a value and whose Approval it was before: history of an undone value.
+  'value_recordings.previous_approval_for', 'value_recordings.sender_id',
   'versions.author_id',
   -- The two people of a hand-over, kept with its version so its message can be rewritten by id.
   'versions.handover_from_person_id', 'versions.handover_to_person_id', 'view_designs.added_by', 'view_links.created_by', 'webhooks.created_by',
@@ -86,6 +92,9 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'handed_over', null from un
 union all
 select split_part(c, '.', 1), split_part(c, '.', 2), 'not_a_person', null from unnest(array[
   'installation_settings.set_by', 'share_proposals.email_state', 'slack_installations.bot_user_id', 'slack_links.matched_by',
+  -- A Teams id Ziffr links to nobody: it goes when the app is removed, or after 90 days while no Workspace is
+  -- connected. A migration that links people to Teams ids marks it erased.
+  'teams_installs.teams_user_id',
   'workspace_limits.set_by', 'workspaces.used_by'
 ]) c;
 
@@ -203,6 +212,8 @@ begin
   delete from access_keys k where k.created_by = p_person
     and not exists (select 1 from observations o where o.access_key_id = k.id)
     and not exists (select 1 from metrics m where m.access_key_id = k.id)
+    -- Undo may put the key back on a value, so a key a recording names stays too.
+    and not exists (select 1 from value_recordings v where v.access_key_id = k.id or v.previous_access_key_id = k.id)
     and not exists (select 1 from share_proposals s where s.access_key_id = k.id and s.proposer_id <> p_person);
   update view_links set revoked_at = now() where created_by = p_person and revoked_at is null;
   for r in select table_name, column_name, erasing from person_references where erasing in ('row', 'value') order by 1, 2 loop
@@ -362,6 +373,7 @@ begin
     delete from practice_ways where address_key = p_mailbox or lower(destination) = address;
     update email_sends set address_key = 'deleted-person' where address_key = p_mailbox;
     update invitation_emails set address_key = 'deleted-person' where address_key = p_mailbox;
+    update trial_spent set address_hash = null where address_hash = encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex');
     delete from held_replies where address_hash = encode(sha256(convert_to(address, 'UTF8')), 'hex');
     delete from sign_in_requests where address_key = p_sign_in_key;
   end if;

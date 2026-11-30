@@ -71,7 +71,7 @@ export function ObservationTip({ metric, period, label, value, goal, data, singl
       <div className="font-medium">{label}</div>
       <div>{metric.name}: <span className="fig font-medium">{formatValue(metric, value, data.numberStyle)}</span></div>
       {status && <div className={cn("font-medium", status === "on" ? "text-[var(--color-success)]" : "text-destructive")}>{targetLabel(metric.polarity, status)}</div>}
-      {waits && <div className="text-[var(--color-accent-2)]">Not approved yet</div>}
+      {waits && <div className="text-[var(--color-accent-2)]">{data.soFar?.[metric.id]?.includes(period) ? "So far, not final yet" : "Not approved yet"}</div>}
       {!waits && locked && <div className="text-muted-foreground">Locked</div>}
       {children}
       {details && (

@@ -6,7 +6,8 @@
 // Pack's Preview. Pure: the same input gives the same numbers, whatever the order Metrics are asked in, and what is
 // there already is never answered again but bounds the rest. A number nobody is asked for reaches the period that ended
 // last, one that is asked for stops before it, and the first is made so that what is then sent for that period fits.
-// Only Ziffr's own Packs are described here, by Pack id and entry key: it decides made-up numbers and nothing else.
+// Only Ziffr's own Packs are described here, by Pack id and entry key: it decides made-up numbers and nothing else. A
+// caller goes by `madeUpPackId`, so only a signed `ziffr/` Pack is treated as one, never a file that took such an id.
 import { periodStart, shiftPeriod } from "./periods";
 import { chance, madeUpPeriods, madeUpShares, madeUpTargets, madeUpValues, type MadeUpMetric } from "./practice-numbers";
 import type { YearStart } from "./types";
@@ -45,6 +46,11 @@ export const MADE_UP_LEVELS: ReadonlyMap<string, Readonly<Record<string, readonl
   "ziffr/people": { engagement: [60, 80] },
   "ziffr/saas-metrics": { cac: [300, 1500] },
 }));
+
+/** The id a Pack's made-up numbers go by: its own for a signed `ziffr/` Pack (one of Ziffr's own, or one whose
+ * Marketplace signature held), else null, so that an uploaded file under the same id gets the general numbers (spec
+ * 0070). */
+export const madeUpPackId = (packId: string, signed: boolean): string | null => (signed && packId.startsWith("ziffr/") ? packId : null);
 
 const FORECAST_PACK = "ziffr/sales-forecast";
 /** The numbers of one salesperson in a sales forecast, by the Pack's entry keys. */

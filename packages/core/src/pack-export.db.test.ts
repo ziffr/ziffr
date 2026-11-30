@@ -77,6 +77,24 @@ describe("Export as Pack", () => {
     expect(pack.contents.workflows[0].template.steps[1]).toMatchObject({ type: "approve", approvers: 1, values: "every" });
   });
 
+  it("takes a Theme with a newer font as ziffr.theme/3, names the Ziffr that reads it, and the deck keeps it", async () => {
+    const { w, actor, revenue, orders, aov } = await setUp();
+    const theme = await db().from("themes").update({ tokens: { ...STARTER_THEME.tokens, fontBody: "newsreader" } }).eq("workspace_id", w.id).eq("name", "Board").select("id").single();
+    const themeId = Number(theme.data!.id);
+    const template = await db().from("team_templates").select("id, body").eq("workspace_id", w.id).eq("kind", "deck").single();
+    await db().from("team_templates").update({ body: { ...(template.data!.body as object), themeId } }).eq("id", template.data!.id);
+
+    const { text, leftOut } = await exportPack(actor, MANIFEST, { metrics: [revenue.id, orders.id, aov.id], decks: [Number(template.data!.id)], themes: [themeId] });
+
+    expect(leftOut).toEqual([]);
+    const res = checkPack(text);
+    expect(res.ok ? [] : res.problems).toEqual([]);
+    const pack = JSON.parse(text);
+    expect(pack.ziffr).toBe(">=0.23");
+    expect(pack.contents.themes[0].theme).toMatchObject({ format: "ziffr.theme/3", fonts: { body: "newsreader" } });
+    expect(pack.contents.decks[0].template.theme).toBe(pack.contents.themes[0].key);
+  });
+
   it("is the same file again after installing it in another Workspace and exporting what it added", async () => {
     const { w, actor, revenue, orders, aov } = await setUp();
     const choice: ExportChoice = { metrics: [revenue.id, orders.id, aov.id], dashboards: await all("team_templates", w.id, { kind: "dashboard" }), decks: await all("team_templates", w.id, { kind: "deck" }), workflows: await all("team_templates", w.id, { kind: "workflow" }), designs: await all("view_designs", w.id), themes: await all("themes", w.id) };

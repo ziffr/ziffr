@@ -2,7 +2,7 @@
 // Updating and uninstalling Packs (spec 0030, GLOSSARY: Pack): what a newer file would change, item by item, and what
 // uninstalling would remove and keep, both shown before anything is done; and the newer versions waiting beside items
 // the Workspace changed. The core works it all out again when the person confirms.
-import { useRef, useState, useTransition } from "react";
+import { type ReactNode, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,7 @@ import type { OfferedItem, UninstallPlan, UpdateItem, UpdatePlan } from "@ziffr/
 import { LogoChange } from "./pack-logo";
 import type { Problem } from "@ziffr/core/json-check";
 
-const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
+const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
 const OUTCOME: Record<UpdateItem["outcome"], string> = {
   add: "Added", replace: "Replaced by the new version", offer: "Changed here: kept, the new version is offered beside it",
   delete: "Removed", unmark: "Kept, no longer from the Pack", skip: "Removed here: not added again", none: "Stays as it is",
@@ -25,15 +25,16 @@ const OUTCOME: Record<UpdateItem["outcome"], string> = {
 function Problems({ problems }: { problems: Problem[] }) {
   if (!problems.length) return null;
   return (
-    <div role="alert" className="rounded-[var(--radius-input)] border border-destructive/40 p-3 text-sm">
+    <div role="alert" className="w-full min-w-0 rounded-[var(--radius-input)] border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
       <p className="font-medium">This file is not a version Ziffr can install:</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">{problems.map((p, i) => <li key={i}>{p.line ? `Line ${p.line}: ` : ""}{p.path ? <code>{p.path}</code> : null} {p.message}</li>)}</ul>
     </div>
   );
 }
 
-/** Update and Uninstall for one installed Pack, for Owners and Admins. */
-export function PackActions({ installId, name }: { installId: number; name: string }) {
+/** Update and Uninstall for one installed Pack, for Owners and Admins, in its row's menu; `children` stand between
+ * the two. */
+export function PackActions({ installId, name, children }: { installId: number; name: string; children?: ReactNode }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
@@ -60,10 +61,11 @@ export function PackActions({ installId, name }: { installId: number; name: stri
   };
   const ready = !!plan && !plan.blocked && okUnsigned && (okAssistant || !plan.assistantTexts.length);
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="contents">
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => input.current?.click()}><RefreshCw aria-hidden /> Update from a file…</Button>
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(async () => { setDropLogo(true); setLeaving(unwrap(await readUninstallPlan(installId))); })}><Trash2 aria-hidden /> Uninstall…</Button>
+      <Button variant="ghost" className="h-11" disabled={pending} aria-label={`Update ${name} from a file…`} onClick={() => input.current?.click()}><RefreshCw aria-hidden /> Update from a file…</Button>
+      {children}
+      <Button variant="ghost" className="h-11 text-destructive" disabled={pending} aria-label={`Uninstall ${name}…`} onClick={() => run(async () => { setDropLogo(true); setLeaving(unwrap(await readUninstallPlan(installId))); })}><Trash2 aria-hidden /> Uninstall…</Button>
       <Problems problems={problems} />
 
       <Dialog open={!!plan} onOpenChange={(o) => { if (!o) close(); }}>
@@ -146,7 +148,7 @@ export function Offers({ offers }: { offers: OfferedItem[] }) {
         {offers.map((o) => (
           <li key={`${o.table}-${o.id}`} className="stock flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] p-3 text-sm">
             <span>{o.name} <span className="text-xs text-muted-foreground">{KIND[o.kind]}, from {o.packName}</span></span>
-            <Button size="sm" disabled={pending} onClick={() => start(async () => { try { unwrap(await takeOffer(o.table, o.id)); toast.success("New version taken"); router.refresh(); } catch (e) { toast.error("Not done", { description: shown(e) }); } })}>Take the new version</Button>
+            <Button size="sm" className="max-sm:h-11" disabled={pending} onClick={() => start(async () => { try { unwrap(await takeOffer(o.table, o.id)); toast.success("New version taken"); router.refresh(); } catch (e) { toast.error("Not done", { description: shown(e) }); } })}>Take the new version</Button>
           </li>
         ))}
       </ul>

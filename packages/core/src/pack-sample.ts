@@ -22,7 +22,7 @@ type Made = { entry: PackSampleEntry; line: string | null; metric: Metric; membe
 const points = (values: ReadonlyMap<string, number>): Point[] => [...values].map(([period, value]) => ({ period, value })).sort((a, b) => a.period.localeCompare(b.period));
 
 /** The Metrics a Set up of these entries would make, still without numbers. */
-function emptyMetrics(pack: string, entries: PackSampleEntry[]): Made[] {
+function emptyMetrics(pack: string | null, entries: PackSampleEntry[]): Made[] {
   const made = (entry: PackSampleEntry, line: string | null, id: number): Made => {
     const name = line === null ? entry.name : `${entry.name}, ${entry.repeat} ${line}`;
     const metric: Metric = {
@@ -91,7 +91,7 @@ function calculate(all: Made[]) {
 
 /** A Pack's Sample Data: its Metrics with their series and targets, and how a template's Slots are filled with them. A
  * Slot that suggests no entry of the Pack gets one of the other Sample Metrics. */
-export function packSample(pack: string, entries: PackSampleEntry[]): { data: Pick<SampleData, "metrics" | "series" | "targets">; fills: (slots: Pick<Slot, "multiple" | "suggests">[], period?: Period) => number[][] } {
+export function packSample(pack: string | null, entries: PackSampleEntry[]): { data: Pick<SampleData, "metrics" | "series" | "targets">; fills: (slots: Pick<Slot, "multiple" | "suggests">[], period?: Period) => number[][] } {
   const all = emptyMetrics(pack, entries);
   // The members are read through the list, so what one Metric was given is seen by those that follow from it.
   const set: MadeUpSet = { pack, yearStart: JANUARY, get members() { return all.map((x) => x.member); } };

@@ -2,11 +2,74 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ziffr.net/schemas/marketplace.json",
   "title": "Marketplace contract",
-  "description": "What a Marketplace answers, what Ziffr sends it, and what it signs (spec 0059). Check an answer against the definition of its kind.",
+  "description": "What a Marketplace answers, what Ziffr and a person's browser send it, and what it signs (specs 0059 and 0073). Check each against the definition of its kind.",
   "$defs": {
+    "searchRequest": {
+      "title": "Marketplace: GET v1/packs (request)",
+      "description": "The parameters of a search, each at most once and each optional. Nothing of a Workspace is among them.",
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Words looked for in name, summary, author and tags."
+        },
+        "ziffr": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "The asker’s version, such as “0.22.0”. A request without it counts as 0.21.0."
+        },
+        "function": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "One Business Function."
+        },
+        "industry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "One industry."
+        },
+        "size": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "One employee band: the company size."
+        },
+        "customer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "One segment: the kind of customer."
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^(?!.*  )(?!.* $)(?!.*\\p{M}{4})(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
+          "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
+        },
+        "madeFor": {
+          "enum": [
+            "desktop",
+            "phone"
+          ],
+          "description": "Only the Packs whose publisher says they made them for this size of screen."
+        },
+        "firstSteps": {
+          "enum": [
+            "true"
+          ],
+          "description": "Only the Packs First Steps offers."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
     "packs": {
       "title": "Marketplace: GET v1/packs",
-      "description": "The Packs that match a search, newest first; with an empty search, the newest of all.",
+      "description": "The Packs that match a search, newest first; with an empty search, the newest of all, and every featured Pack even if it is older than those. With a filter, all chosen filters must fit: a Pack that names other values is left out, and one that names nothing for a filter comes after those that name every chosen one, those naming more of them first. Filters and order are applied before the answer is cut to its length. Each Pack stands with its newest version the asker can read.",
       "type": "object",
       "properties": {
         "packs": {
@@ -58,6 +121,142 @@
               "newCreator": {
                 "type": "boolean",
                 "description": "true while the creator is new (spec 0059)."
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?![\\s\\S]*(?:://|[Ww][Ww][Ww]\\.|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:|[Dd][Aa][Tt][Aa]:|[Uu][Rr][Ll]\\(|[\\p{L}\\p{N}](?:\\.(?:[Cc][Oo][Mm]|[Nn][Ee][Tt]|[Oo][Rr][Gg]|[Ii][Oo]|[Cc][Oo]|[Ii][Nn][Ff][Oo]|[Bb][Ii][Zz]|[Aa][Pp][Pp]|[Dd][Ee][Vv]|[Xx][Yy][Zz]|[Mm][Ee]|[Aa][Ii]|[Ll][Yy]|[Gg][Ll]|[Gg][Gg]|[Tt][Oo]|[Cc][Cc]|[Tt][Vv]|[Ww][Ss]|[Ll][Ii][Nn][Kk]|[Cc][Ll][Ii][Cc][Kk]|[Ss][Ii][Tt][Ee]|[Oo][Nn][Ll][Ii][Nn][Ee]|[Tt][Oo][Pp]|[Tt][Kk]|[Rr][Uu]|[Cc][Nn]|[Dd][Ee]|[Uu][Kk]|[Ff][Rr]|[Ee][Uu]|[Uu][Ss]|[Nn][Ll]|[Cc][Hh]|[Aa][Tt]|[Ii][Tt]|[Ee][Ss])(?![\\p{L}\\p{N}])|\\.[Xx][Nn]--|\\.\\p{L}{2,}/)|\\b(?:[Hh][Tt][Tt][Pp][Ss]?|[Ff][Tt][Pp]|[Mm][Aa][Ii][Ll][Tt][Oo]|[Tt][Ee][Ll]|[Ss][Mm][Ss]|[Ff][Ii][Ll][Ee]|[Vv][Bb][Ss][Cc][Rr][Ii][Pp][Tt]):(?!\\s)))[\\p{L}\\p{M}\\p{N} .,;:!?'\"’‘“”«»()%€$£¥+\\-–—/&#*=_·…°]*$",
+                "description": "Set only when the Marketplace’s moderator replaced the Pack’s description: plain text with no web address.",
+                "minLength": 1
+              },
+              "audience": {
+                "type": "object",
+                "properties": {
+                  "industries": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "As “industries” of the manifest’s audience."
+                  },
+                  "functions": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "As “functions” of the manifest’s audience."
+                  },
+                  "segments": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "As “segments” of the manifest’s audience."
+                  },
+                  "employeeBands": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "As “employeeBands” of the manifest’s audience."
+                  },
+                  "revenueBands": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "As “revenueBands” of the manifest’s audience."
+                  },
+                  "countries": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "As “countries” of the manifest’s audience."
+                  }
+                },
+                "required": [],
+                "description": "Whom the Pack is for, the parts as in the manifest. A reader drops the keys and parts it does not know."
+              },
+              "tags": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 24,
+                  "pattern": "^(?!.*  )(?!.* $)(?!.*\\p{M}{4})(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{Nd}](?:(?!\\p{Default_Ignorable_Code_Point})[\\p{L}\\p{M}\\p{Nd} \\-])*$",
+                  "description": "letters, digits, spaces and hyphens, beginning with a letter or digit, with no space at the end, never two in a row and never four combining marks in a row"
+                },
+                "description": "Pack Tags: words that help people find the Pack, 1 to 5, each 2 to 24 characters, none listed twice (capitals are ignored). A Pack that uses it must state a `ziffr` minimum of at least \">=0.22\", since an older Ziffr refuses the field."
+              },
+              "madeFor": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": {
+                  "enum": [
+                    "desktop",
+                    "phone"
+                  ]
+                },
+                "description": "As the manifest’s “madeFor”: the publisher’s own statement. A reader drops what it does not know."
+              },
+              "firstSteps": {
+                "type": "boolean",
+                "description": "true when First Steps offers the Pack as a ready-made set (spec 0070)."
+              },
+              "topics": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "description": "The First Steps topics a Pack for private use fits (spec 0070). A reader drops those it does not know."
+              },
+              "featured": {
+                "type": "object",
+                "properties": {
+                  "rank": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3,
+                    "description": "Its place among the featured Packs; each is used once."
+                  },
+                  "line": {
+                    "type": "string",
+                    "maxLength": 140,
+                    "pattern": "^(?![\\s\\S]*(?:://|[Ww][Ww][Ww]\\.|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:|[Dd][Aa][Tt][Aa]:|[Uu][Rr][Ll]\\(|[\\p{L}\\p{N}](?:\\.(?:[Cc][Oo][Mm]|[Nn][Ee][Tt]|[Oo][Rr][Gg]|[Ii][Oo]|[Cc][Oo]|[Ii][Nn][Ff][Oo]|[Bb][Ii][Zz]|[Aa][Pp][Pp]|[Dd][Ee][Vv]|[Xx][Yy][Zz]|[Mm][Ee]|[Aa][Ii]|[Ll][Yy]|[Gg][Ll]|[Gg][Gg]|[Tt][Oo]|[Cc][Cc]|[Tt][Vv]|[Ww][Ss]|[Ll][Ii][Nn][Kk]|[Cc][Ll][Ii][Cc][Kk]|[Ss][Ii][Tt][Ee]|[Oo][Nn][Ll][Ii][Nn][Ee]|[Tt][Oo][Pp]|[Tt][Kk]|[Rr][Uu]|[Cc][Nn]|[Dd][Ee]|[Uu][Kk]|[Ff][Rr]|[Ee][Uu]|[Uu][Ss]|[Nn][Ll]|[Cc][Hh]|[Aa][Tt]|[Ii][Tt]|[Ee][Ss])(?![\\p{L}\\p{N}])|\\.[Xx][Nn]--|\\.\\p{L}{2,}/)|\\b(?:[Hh][Tt][Tt][Pp][Ss]?|[Ff][Tt][Pp]|[Mm][Aa][Ii][Ll][Tt][Oo]|[Tt][Ee][Ll]|[Ss][Mm][Ss]|[Ff][Ii][Ll][Ee]|[Vv][Bb][Ss][Cc][Rr][Ii][Pp][Tt]):(?!\\s)))[\\p{L}\\p{M}\\p{N} .,;:!?'\"’‘“”«»()%€$£¥+\\-–—/&#*=_·…°]*$",
+                    "description": "Why the moderator features it: plain text with no web address.",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "rank",
+                  "line"
+                ],
+                "description": "Set on a Featured Pack, by the Marketplace’s moderator only. A withdrawn Pack is never featured."
               }
             },
             "required": [
@@ -432,6 +631,382 @@
         "signed"
       ],
       "additionalProperties": false
+    },
+    "handOver": {
+      "title": "Marketplace: POST publish (the hand-over form)",
+      "description": "The fields of an application/x-www-form-urlencoded form that a person's browser posts into a new window, each once and no other.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "ziffr.pack-hand-over/1"
+        },
+        "pack": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1398102,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "description": "the Pack file's bytes in UTF-8, in base64url without padding"
+        },
+        "origin": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(?:https://(?:[a-z0-9_.\\-]+|\\[[0-9a-f:.]+\\])|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\]))(?::[0-9]{1,5})?$",
+          "description": "the origin of the page that sends the form, over https or on localhost"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "43 characters of base64url: 32 random bytes"
+        }
+      },
+      "required": [
+        "format",
+        "pack",
+        "origin",
+        "nonce"
+      ],
+      "additionalProperties": false
+    },
+    "statusKeyMessage": {
+      "title": "Marketplace: the window's message (ziffr.pack-status-key/1)",
+      "description": "A JSON text the Marketplace's window sends with postMessage to the page that opened it, at the origin the form came from.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "ziffr.pack-status-key/1"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "43 characters of base64url: 32 random bytes"
+        },
+        "statusKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "43 characters of base64url: 32 random bytes"
+        }
+      },
+      "required": [
+        "format",
+        "nonce",
+        "statusKey"
+      ],
+      "additionalProperties": false
+    },
+    "statusRequest": {
+      "title": "Marketplace: POST v1/publish/status (request)",
+      "description": "The Status Key of one Hand-over. Nothing else.",
+      "type": "object",
+      "properties": {
+        "statusKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "43 characters of base64url: 32 random bytes"
+        }
+      },
+      "required": [
+        "statusKey"
+      ],
+      "additionalProperties": false
+    },
+    "status": {
+      "title": "Marketplace: POST v1/publish/status (answer)",
+      "description": "Where that Hand-over stands. Not signed: it says what to show and decides nothing else.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "waiting-for-person"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "waiting-for-signer"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "waiting-for-release"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "held"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            },
+            "reasons": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?![\\s\\S]*(?:://|[Ww][Ww][Ww]\\.|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:|[Dd][Aa][Tt][Aa]:|[Uu][Rr][Ll]\\(|[\\p{L}\\p{N}](?:\\.(?:[Cc][Oo][Mm]|[Nn][Ee][Tt]|[Oo][Rr][Gg]|[Ii][Oo]|[Cc][Oo]|[Ii][Nn][Ff][Oo]|[Bb][Ii][Zz]|[Aa][Pp][Pp]|[Dd][Ee][Vv]|[Xx][Yy][Zz]|[Mm][Ee]|[Aa][Ii]|[Ll][Yy]|[Gg][Ll]|[Gg][Gg]|[Tt][Oo]|[Cc][Cc]|[Tt][Vv]|[Ww][Ss]|[Ll][Ii][Nn][Kk]|[Cc][Ll][Ii][Cc][Kk]|[Ss][Ii][Tt][Ee]|[Oo][Nn][Ll][Ii][Nn][Ee]|[Tt][Oo][Pp]|[Tt][Kk]|[Rr][Uu]|[Cc][Nn]|[Dd][Ee]|[Uu][Kk]|[Ff][Rr]|[Ee][Uu]|[Uu][Ss]|[Nn][Ll]|[Cc][Hh]|[Aa][Tt]|[Ii][Tt]|[Ee][Ss])(?![\\p{L}\\p{N}])|\\.[Xx][Nn]--|\\.\\p{L}{2,}/)|\\b(?:[Hh][Tt][Tt][Pp][Ss]?|[Ff][Tt][Pp]|[Mm][Aa][Ii][Ll][Tt][Oo]|[Tt][Ee][Ll]|[Ss][Mm][Ss]|[Ff][Ii][Ll][Ee]|[Vv][Bb][Ss][Cc][Rr][Ii][Pp][Tt]):(?!\\s)))[\\p{L}\\p{M}\\p{N} .,;:!?'\"’‘“”«»()%€$£¥+\\-–—/&#*=_·…°]*$",
+                "description": "Why, in plain words with no web address.",
+                "minLength": 1
+              },
+              "description": "Why the version is held for a closer look.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256",
+            "reasons"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "refused"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            },
+            "findings": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+                    "description": "text without control characters, line breaks or characters that reverse its direction"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+                    "description": "text without control characters, line breaks or characters that reverse its direction",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "message"
+                ],
+                "additionalProperties": false
+              },
+              "description": "What the publication checks found.",
+              "minItems": 1
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256",
+            "findings"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "published"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "withdrawn"
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$",
+              "description": "the creator's Marketplace handle and a slug, such as “ziffr/saas-metrics”, the same for every version"
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$",
+              "description": "three numbers, major, minor and patch, such as “1.2.0”"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "the SHA-256 of the file's bytes, in hex"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^(?![\\s\\S]*(?:://|[Ww][Ww][Ww]\\.|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:|[Dd][Aa][Tt][Aa]:|[Uu][Rr][Ll]\\(|[\\p{L}\\p{N}](?:\\.(?:[Cc][Oo][Mm]|[Nn][Ee][Tt]|[Oo][Rr][Gg]|[Ii][Oo]|[Cc][Oo]|[Ii][Nn][Ff][Oo]|[Bb][Ii][Zz]|[Aa][Pp][Pp]|[Dd][Ee][Vv]|[Xx][Yy][Zz]|[Mm][Ee]|[Aa][Ii]|[Ll][Yy]|[Gg][Ll]|[Gg][Gg]|[Tt][Oo]|[Cc][Cc]|[Tt][Vv]|[Ww][Ss]|[Ll][Ii][Nn][Kk]|[Cc][Ll][Ii][Cc][Kk]|[Ss][Ii][Tt][Ee]|[Oo][Nn][Ll][Ii][Nn][Ee]|[Tt][Oo][Pp]|[Tt][Kk]|[Rr][Uu]|[Cc][Nn]|[Dd][Ee]|[Uu][Kk]|[Ff][Rr]|[Ee][Uu]|[Uu][Ss]|[Nn][Ll]|[Cc][Hh]|[Aa][Tt]|[Ii][Tt]|[Ee][Ss])(?![\\p{L}\\p{N}])|\\.[Xx][Nn]--|\\.\\p{L}{2,}/)|\\b(?:[Hh][Tt][Tt][Pp][Ss]?|[Ff][Tt][Pp]|[Mm][Aa][Ii][Ll][Tt][Oo]|[Tt][Ee][Ll]|[Ss][Mm][Ss]|[Ff][Ii][Ll][Ee]|[Vv][Bb][Ss][Cc][Rr][Ii][Pp][Tt]):(?!\\s)))[\\p{L}\\p{M}\\p{N} .,;:!?'\"’‘“”«»()%€$£¥+\\-–—/&#*=_·…°]*$",
+              "description": "Why, in plain words with no web address.",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "version",
+            "sha256",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "expired"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }

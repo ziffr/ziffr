@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { FromAPackCard } from "@/components/from-a-pack";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, PenLine, Sigma } from "lucide-react";
 import { metricCatalog } from "@ziffr/core/page-data";
 import { metricDraftFrom, type MetricDraft } from "@ziffr/core/metrics";
 import { can, Forbidden } from "@ziffr/core/actor";
-import { getNumberStyle, getProfiles, getAttainmentMethod, getYearStart } from "@/lib/data";
+import { getNumberStyle, getProfiles, getAttainmentMethod, getYearStart, getToday } from "@/lib/data";
 import { moneyUnit } from "@ziffr/core/units";
 import { AttainmentMethodField } from "../attainment-method-field";
 import { UnitDecimals, UnitExample, UnitFormat, UnitInput, UnitProvider, UnitSide } from "../unit-fields";
@@ -77,7 +78,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   const note = nearLimitNote(await metricsOfLimit(await currentActor()));
   // "Add up Metrics", within "Calculated from other Metrics": a Total, which keeps a list instead of a formula.
   if (sp.derived && sp.add && !picked && !copy) {
-    const [choices, refusal, yearStart] = await Promise.all([totalChoices(await currentActor()), newMetricRefusal(await currentActor()), getYearStart()]);
+    const [choices, refusal, yearStart, today] = await Promise.all([totalChoices(await currentActor()), newMetricRefusal(await currentActor()), getYearStart(), getToday()]);
     return (
       <>
         <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>
@@ -85,7 +86,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
         <CalculatedAs total />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
-        <TotalForm choices={choices} yearStart={yearStart} />
+        <TotalForm choices={choices} yearStart={yearStart} today={today} />
       </>
     );
   }
@@ -119,6 +120,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             <div className="text-xs text-muted-foreground">Describe every dimension yourself.</div>
           </div>
         </Link>
+        <FromAPackCard />
         <Link href="/metrics/new?derived=1" className="mb-8 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
           <Sigma className="size-5 text-muted-foreground" />
           <div>

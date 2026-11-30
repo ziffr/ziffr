@@ -21,7 +21,8 @@
       // The service worker is served from public/ and registered by its address, not imported.
       "entry": ["public/sw.js"],
       // The UI kit (shadcn): its components export every part, used or not, so a new screen can take them as they are.
-      "ignore": ["src/components/ui/**"],
+      // public/fonts: a Theme's font stylesheet is linked by its address (packages/core/src/themes.ts), not imported.
+      "ignore": ["src/components/ui/**", "public/fonts/*/font.css"],
       // eslint-config-next is loaded by name through FlatCompat (eslint.config.mjs); flag-icons is the source of the
       // flags copied into public/flags (NOTICE), kept so its version and licence stay on record.
       "ignoreDependencies": ["eslint-config-next", "flag-icons"]

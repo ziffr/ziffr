@@ -18,7 +18,7 @@ import { packSetUpPath, setsUp } from "@/app/use-pack/paths";
 
 const KIND: Record<IncludedPackListing["brings"][number]["kind"], [string, string]> = {
   metric: ["Metric", "Metrics"], dashboard: ["dashboard", "dashboards"], deck: ["deck", "decks"], workflow: ["Workflow", "Workflows"],
-  view: ["View Design", "View Designs"], recipe: ["Analysis Recipe", "Analysis Recipes"], theme: ["Theme", "Themes"],
+  widget: ["widget", "widgets"], view: ["View Design", "View Designs"], recipe: ["Analysis Recipe", "Analysis Recipes"], theme: ["Theme", "Themes"],
 };
 
 /** The list of Ziffr's own Packs: what each brings, and the way to use it or add it. */

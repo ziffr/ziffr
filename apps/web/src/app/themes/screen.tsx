@@ -145,7 +145,8 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            {/* One per row: a font's name has to be read in full, and two of them differ only in their last word. */}
+            <div className="grid gap-2">
               {(["fontHeading", "fontBody", "fontFigures"] as const).map((k) => (
                 <label key={k} className="block">
                   <span className="mb-1 block text-xs font-medium">{k === "fontHeading" ? "Headlines" : k === "fontBody" ? "Text" : "Figures"}</span>

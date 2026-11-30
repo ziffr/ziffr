@@ -24,15 +24,20 @@ export async function trialUsage(actor: Actor): Promise<TrialUsageRow[] | null> 
   const ends = await trialEndsAt(actor.workspaceId);
   if (!ends || ends.getTime() <= Date.now()) return null;
   const since = new Date(Date.now() - DAY).toISOString();
-  const [limits, people, sends, metrics] = await Promise.all([
+  // Invitation emails of deleted Workspaces of the same trial still count here (spec 0072): only their number and times.
+  const { data: own } = await db().from("workspaces").select("trial_group").eq("id", actor.workspaceId).maybeSingle();
+  const trial = (own?.trial_group as string | null | undefined) ?? actor.workspaceId;
+  const [limits, people, sends, spent, metrics] = await Promise.all([
     trialLimitsInEffect(),
     trialPeople(actor.workspaceId),
     db().from("invitation_emails").select("sent_at").eq("workspace_id", actor.workspaceId).gt("sent_at", since).order("sent_at").limit(100),
+    db().from("trial_spent").select("spent_at").eq("trial", trial).eq("kind", "invitation").gt("spent_at", since).order("spent_at").limit(100),
     db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
   ]);
-  const sent = (sends.data ?? []) as { sent_at: string }[];
+  const sent = [...((sends.data ?? []) as { sent_at: string }[]).map((s) => s.sent_at), ...((spent.data ?? []) as { spent_at: string }[]).map((s) => s.spent_at)]
+    .map((at) => new Date(at).getTime()).sort((a, b) => a - b);
   const usedSends = sent.length;
-  const resetsAt = usedSends >= limits.invitationsPerDay && sent[0] ? new Date(new Date(sent[0].sent_at).getTime() + DAY).toISOString() : null;
+  const resetsAt = usedSends >= limits.invitationsPerDay && sent.length ? new Date(sent[0] + DAY).toISOString() : null;
   const rows: TrialUsageRow[] = [
     { key: "people", label: "people", used: people, limit: limits.people, reached: people >= limits.people, resetsAt: null,
       words: `${people} of ${limits.people} people, the Owner and the invitations still open included.` },

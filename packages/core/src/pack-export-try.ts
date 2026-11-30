@@ -27,6 +27,12 @@ export async function tryExportedPack(actor: Actor, manifest: ExportManifest, ch
   // The file is read back as an installer's Ziffr reads it.
   const read = checkPack(text);
   if (!read.ok) throw new Error("The Pack cannot be tried: its file did not pass the checks.");
+  return tryOfChecked(read);
+}
+
+/** What a try walks through of a file that passed the checks, for a caller that has already refused who may not read
+ * it. */
+export function tryOfChecked(read: Extract<ReturnType<typeof checkPack>, { ok: true }>): PackExportTry {
   const source = startFromPack(read.pack);
   return {
     pack: source.pack,

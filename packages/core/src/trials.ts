@@ -1,13 +1,15 @@
 // Trial Workspaces (spec 0021, GLOSSARY: Trial Workspace). Only hosted Ziffr offers them (spec 0040, ADR 0015): where
 // ZIFFR_CLOUD_KEY is set and ZIFFR_TRIAL_DAYS gives a number of days; then every
-// workspace made on it is one, owned by one person and reaching nobody else, so nothing here asks a person whether
-// they want a trial. The cap and "one per person" are checked in one locked database step (create_trial_workspace).
+// workspace made on it is one, so nothing here asks a person whether they want a trial. One trial holds up to three
+// Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
+// (create_trial_workspace).
 import { db } from "./db";
 import { Forbidden } from "./actor";
 import { hostedByCloud } from "./installation-days";
 import { settingsInEffect, settingsInEffectStrict, storedSettings } from "./settings-in-effect";
 import { trialLimitFrom, trialLimitOf } from "./trial-limits";
 import { trialLimitsInEffect, trialLimitsNow } from "./trial-limits-in-effect";
+import { trialDay } from "./trial-words";
 
 /** Live Trial Workspaces an Installation holds unless the Trial Limit "Trials at once" says otherwise. */
 export const DEFAULT_TRIAL_MAX = trialLimitOf("max").default;
@@ -58,24 +60,65 @@ export function trialSettings(env: Record<string, string | undefined> = process.
   return { days, max: trialLimitFrom(env, "max") };
 }
 
-/** Why a Trial Workspace could not be made, in words for the welcome page. */
+/** How many Workspaces one trial holds at most (spec 0072). The database keeps it (trial_workspace_place). */
+export const TRIAL_WORKSPACES = 3;
+
+const REFUSALS = {
+  full: "All trials on this Ziffr are taken right now. Look around the demo, or try again in a few days.",
+  taken: "You cannot make a Workspace here. On this Ziffr, only the Owner of a running trial can add one to it.",
+  three: "Your trial already holds three Workspaces, the most it may. Deleting one frees its place.",
+} as const;
+
+/** Why a person is refused a Trial Workspace: the cap, no running trial of their own, or three in the trial already. */
+export type TrialRefusal = keyof typeof REFUSALS;
+
+const isRefusal = (answer: string): answer is TrialRefusal => Object.hasOwn(REFUSALS, answer);
+
+/** Why a Trial Workspace could not be made, in words for the New workspace screen. */
 export class TrialRefused extends Error {
-  constructor(readonly reason: "full" | "taken") {
-    super(reason === "full"
-      ? "All trials on this Ziffr are taken right now. Look around the demo, or try again in a few days."
-      : "You already have a trial on this Ziffr. Each person gets one.");
+  constructor(readonly reason: TrialRefusal) {
+    super(REFUSALS[reason]);
   }
 }
 
-/** Makes a Trial Workspace owned by the person and returns its id. Throws TrialRefused when the cap is reached or the
- * person already belongs to a workspace. The caller adds what every new workspace gets (its starter Theme). */
+/** Makes a Trial Workspace owned by the person and returns its id. A person in no Workspace starts a trial of
+ * `settings.days` days; the Owner of a running trial adds one to it, which ends when that trial does, up to three.
+ * Throws TrialRefused when the cap is reached, the trial holds three, or the person belongs to a Workspace and owns no
+ * running trial. The caller adds what every new workspace gets (its starter Theme). */
 export async function createTrialWorkspace(personId: string, name: string, settings: { days: number; max: number }): Promise<string> {
   // Checked here too, so no caller of the core can make a trial on an Installation that is not hosted Ziffr.
   if (!hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
   const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max });
   if (error || typeof data !== "string") throw new Error("The workspace could not be created.");
-  if (data === "full" || data === "taken") throw new TrialRefused(data);
+  if (isRefusal(data)) throw new TrialRefused(data);
   return data.slice("ok:".length);
+}
+
+/** What New workspace tells a person before they fill anything in: whether Ziffr would refuse them, and the words to
+ * show (the refusal, or what the trial means for the new Workspace; null where there is nothing to say). */
+export type NewWorkspaceOffer = { refused: boolean; words: string | null };
+
+/** The offer for the signed-in person, by the rule the database applies when the Workspace is made, which checks again.
+ * It reads that person's own place only, and answers words alone: nothing of any Workspace, and no count of others'. */
+export async function newWorkspaceOffer(personId: string): Promise<NewWorkspaceOffer> {
+  const nothing: NewWorkspaceOffer = { refused: false, words: null };
+  let settings: { days: number; max: number } | null;
+  try {
+    settings = await trialSettingsInEffect();
+  } catch {
+    // Settings that cannot be read or are wrong: making the Workspace says so.
+    return nothing;
+  }
+  if (!settings) return nothing;
+  const { data, error } = await db().rpc("trial_workspace_place", { p_person: personId, p_max: settings.max });
+  if (error || !data) throw new Error("Whether you can make a Workspace could not be read.");
+  const place = data as { answer: string; ends_at: string | null; holds: number };
+  if (isRefusal(place.answer)) return { refused: true, words: REFUSALS[place.answer] };
+  if (!place.ends_at) return { refused: false, words: `This is a trial. It ends after ${settings.days} ${settings.days === 1 ? "day" : "days"} and is then deleted.` };
+  return {
+    refused: false,
+    words: `This Workspace joins your trial, as number ${place.holds + 1} of the ${TRIAL_WORKSPACES} it may hold. It ends on ${trialDay(place.ends_at)}, when your trial does, and is then deleted.`,
+  };
 }
 
 /** What becomes of a trial at its end on an Installation that is NOT hosted Ziffr (spec 0029, ZIFFR_TRIAL_THEN): "delete"

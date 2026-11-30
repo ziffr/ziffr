@@ -5,6 +5,7 @@
 import { fillsComplete } from "@ziffr/core/team-templates";
 import type { DeckTemplateSummary } from "@ziffr/core/deck-templates";
 import { createDeckFromTemplate } from "@/app/deck-workflow-template-actions";
+import { FromAPack } from "@/components/from-a-pack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
                   </li>
                 ))}
               </ul>
+              <FromAPack className="mt-2" />
             </fieldset>
             {t && (
               <div className="space-y-3">

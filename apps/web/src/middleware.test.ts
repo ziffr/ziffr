@@ -93,7 +93,7 @@ describe("the headers only the middleware may set", () => {
   const passedOn = (res: Response) => (res.headers.get("x-middleware-override-headers") ?? "").split(",");
 
   it("are removed on paths that end like files too", async () => {
-    for (const path of ["/first-steps.png", "/metrics/x.svg", "/flags/x", "/_next/static/x.js"]) {
+    for (const path of ["/first-steps.png", "/metrics/x.svg", "/flags/x", "/fonts/newsreader/font.css", "/fonts/newsreader/latin.woff2", "/_next/static/x.js"]) {
       expect(matches(path)).toBe(false);
       for (const name of OWN) expect(matches(path, { [name]: "1" })).toBe(true);
       const res = await middleware(new NextRequest(`http://localhost:3000${path}`, { headers: { ...Object.fromEntries(OWN.map((n) => [n, "1"])), accept: "*/*" } }));

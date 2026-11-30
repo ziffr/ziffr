@@ -1,6 +1,6 @@
 // Erasing one person (spec 0071; GLOSSARY: Deleted person), against the real database: the inventory of what holds a
 // person, and that nothing but the Audit Log holds their name or address afterwards.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "./access-keys";
 import { Forbidden, Refused } from "./actor";
@@ -183,6 +183,29 @@ describe("erasing a person", () => {
     expect(await erasePerson({ personId: ben })).toBe("deleted");
     expect(await signInExists(signIn)).toBe(false);
     expect(await linkedPerson(signIn)).toBeNull();
+  });
+
+  it("takes a person's Pack Draft and their mark on sent trial invitations, and keeps a key Undo may put back", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
+    const address = someAddress(); const ben = await w.person("member", { email: address });
+    const m = await w.metric(sara);
+    await createAccessKey(w.actor(ben, "member"), { name: "A script", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const { data: key } = await db().from("access_keys").select("id").eq("created_by", ben).single().throwOnError();
+    await w.dropMember(ben);
+    await db().from("pack_drafts").insert({ id: randomUUID(), workspace_id: w.id, person_id: ben, document: "{}" }).throwOnError();
+    const trial = randomUUID();
+    cleanups.push(async () => { await db().from("trial_spent").delete().eq("trial", trial).throwOnError(); });
+    const hash = createHash("sha256").update(address).digest("hex");
+    await db().from("trial_spent").insert([{ trial, kind: "invitation", spent_at: new Date().toISOString(), sender: ben, address_hash: hash }]).throwOnError();
+    // Somebody else's value replaced one that came in through that key.
+    await db().from("value_recordings").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-01-01", observation_id: 1, op: "overwrite", sender_id: ann,
+      previous_access_key_id: key!.id, history_mark: 0, value_count: 1, value_created_at: new Date().toISOString() }).throwOnError();
+
+    await erasePerson({ personId: ben });
+
+    expect((await db().from("pack_drafts").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    expect((await db().from("trial_spent").select("sender, address_hash").eq("trial", trial)).data).toEqual([{ sender: null, address_hash: null }]);
+    expect((await db().from("access_keys").select("id").eq("id", key!.id)).data).toEqual([{ id: key!.id }]);
   });
 
   it("refuses an id longer than any person's, and erases nobody", async () => {

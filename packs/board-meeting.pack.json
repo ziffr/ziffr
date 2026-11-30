@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/board-meeting",
   "name": "Board meeting deck",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "summary": "A Deck Template for a quarterly board meeting, a Theme for it, and the Workflow for the quarter's close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "functions": [
       "management",
@@ -423,6 +423,106 @@
                     "Risks"
                   ]
                 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "key": "board-meeting-slides",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Quarterly board meeting",
+          "description": "The quarterly board meeting: the four figures, revenue, cash and runway against target, headcount, and what the board should know.",
+          "slots": [
+            {
+              "label": "Revenue",
+              "suggests": "revenue"
+            },
+            {
+              "label": "Cash balance",
+              "suggests": "cash"
+            },
+            {
+              "label": "Cash runway",
+              "suggests": "runway"
+            },
+            {
+              "label": "Headcount",
+              "suggests": "headcount"
+            }
+          ],
+          "theme": "board",
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "summary",
+              "slots": [
+                0,
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0
+              ],
+              "options": {
+                "target": true
+              }
+            },
+            {
+              "type": "chart",
+              "slots": [
+                1,
+                2
+              ],
+              "options": {
+                "target": true
+              }
+            },
+            {
+              "type": "chart",
+              "slots": [
+                3
+              ],
+              "options": {
+                "periods": 8
+              }
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "type": "questions",
+              "slots": [
+                0,
+                1
+              ],
+              "headline": "Highlights and risks",
+              "questions": [
+                "What were the highlights?",
+                "Which risks does the board need to know?",
+                "What do you need from the board?"
+              ]
+            },
+            {
+              "type": "definitions",
+              "slots": [
+                0,
+                1,
+                2,
+                3
               ]
             }
           ]

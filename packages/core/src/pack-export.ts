@@ -10,7 +10,8 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_LICENSES, type Pack } from "./pack";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
 import { guideFromText, type PackGuideText } from "./pack-guide-text";
 import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
 import { setUpProblems, withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
@@ -23,11 +24,13 @@ import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_
 import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
 import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
+import { MADE_FOR_SINCE } from "@ziffr/pack";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
 
@@ -40,8 +43,9 @@ export type ExportChoice = Partial<Record<keyof ExportOptions, number[]>>;
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
  * uploaded as a data address. Either is checked again by the server before it goes into the file. */
 export type ExportLogo = { themeId: number } | { data: string };
-/** The manifest the person writes for the Pack; the `author` is the publisher the logo is shown with. */
-export type ExportManifest = { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: ExportLogo };
+/** The manifest the person writes for the Pack; the `author` is the publisher the logo is shown with, and `tags` the
+ * Pack Tags as typed, separated by commas. */
+export type ExportManifest = { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: ExportLogo; tags?: string };
 /** The Pack's file and what could not go into it, with why. */
 export type ExportResult = { text: string; fileName: string; leftOut: { name: string; why: string }[] };
 
@@ -96,12 +100,13 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   const [metrics, cat, tpl, des, thm] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
-    db().from("team_templates").select("id, kind, name").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
+    db().from("team_templates").select("id, kind, name, slideTypes:body->made->>format").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
-  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind);
+  // A Deck Template that lists Slide Types cannot be put into a Pack yet (spec 0069, second release): not offered.
+  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind && !r.slideTypes);
   return {
     metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })),
     catalog: opt(cat.data, (r) => String(r.category)),
@@ -167,15 +172,30 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
 }
 
+/** A template a Pack is gathered from, as a row of `team_templates` has it. */
+export type PackTemplateRow = { id: number; kind: "dashboard" | "deck" | "workflow" | "widget"; name: string; description: string; slots: Slot[]; body: unknown; pack_key: string | null; /** For a widget, what it was taken from, as `taken_from` names it. */ source?: "widget" | "saved-widget" };
+/** The `body` of a widget's row: what its Widget Template draws, and its size. */
+export type PackWidgetBody = { view: string; metricSlots: number[]; settings: WidgetSettings; title: string | null; w: number; h: number };
+
+/** What a Pack Draft brings to a gathering that Export as Pack has not (spec 0073). Made by the core only, never from a
+ * browser: `templates` stand for the team templates picked (made in memory from the real things); `held` are the Metrics
+ * and Themes the Pack has already, by “metric:12” or “theme:3”, with their keys, so they are named and not written
+ * again; `taken` is every key in use; `designs` the Pack's View Designs, by their canonical text; `preferred` the key to
+ * give a thing, by what was picked. */
+export type PackGatherFrom = { templates?: PackTemplateRow[]; held?: ReadonlyMap<string, string>; taken?: Iterable<string>; designs?: ReadonlyMap<string, string>; preferred?: ReadonlyMap<string, string> };
+
 /** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
  * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
- * (“metric:12” or “catalog:7”). */
-export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string> }> {
+ * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
+export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}, from: PackGatherFrom = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string>; sources: Map<string, string> }> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
   const ids = (k: keyof ExportOptions) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
   const leftOut: ExportResult["leftOut"] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(from.taken);
+  const sources = new Map<string, string>();
+  /** The Pack's own things of one kind, by the Workspace id they were taken from. */
+  const held = (kind: string) => [...(from.held ?? [])].flatMap(([ref, key]) => (ref.startsWith(`${kind}:`) ? [[Number(ref.slice(kind.length + 1)), key] as const] : []));
   const keyFor = (preferred: unknown, name: string) => {
     let k = typeof preferred === "string" && new RegExp(KEY).test(preferred) ? preferred : slug(name);
     for (let n = 2; used.has(k); n++) k = `${k.slice(0, 36)}-${n}`;
@@ -203,23 +223,26 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   }
 
   // Themes and View Designs first: templates name them by key.
-  const themes = (await rows("themes", ids("themes"), "id, name, tokens, slides, pack_key")).map((r) => ({ r, key: keyFor(r.pack_key, String(r.name)) }));
-  const themeKey = new Map(themes.map((t) => [Number(t.r.id), t.key]));
+  const themes = (await rows("themes", ids("themes"), "id, name, tokens, slides, pack_key")).map((r) => ({ r, key: keyFor(from.preferred?.get(`theme:${r.id}`) ?? r.pack_key, String(r.name)) }));
+  const themeKey = new Map([...held("theme"), ...themes.map((t) => [Number(t.r.id), t.key] as const)]);
   const designs = (await rows("view_designs", ids("designs"), "id, name, body, pack_key")).map((r) => ({ r, key: keyFor(r.pack_key, String(r.name)) }));
-  const designKey = new Map(designs.map((d) => [canonical(d.r.body), d.key]));
+  const designKey = new Map([...(from.designs ?? []), ...designs.map((d) => [canonical(d.r.body), d.key] as const)]);
 
   // Metrics and catalog entries: the entries a Pack holds. A formula names others by their key in this Pack.
   const metricRows = ids("metrics").filter((id) => seen.has(id)).map((id) => seen.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
   const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
   const entries = [
-    ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(null, m.name), slugOrKey: m.slug })),
+    ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(from.preferred?.get(`metric:${m.id}`), m.name), slugOrKey: m.slug })),
     ...catRows.map((r) => ({ src: "catalog" as const, m: r, key: keyFor(r.pack_key, String(r.name)), slugOrKey: String(r.pack_key ?? "") })),
   ];
   // The Tags a Metric carries, as this person sees them (only Metrics they see are in the file, so only Tags they see through
   // one of those): never a Tag of a Metric that was not picked, and nothing of a Tag only hidden Metrics carry.
   const seenTags = chosen?.tags === false || !metricRows.length ? new Map<number, string[]>() : (await tagSight(actor)).namesByMetric;
   const keyOfInput = new Map(entries.map((e) => [e.slugOrKey, e.key]));
+  // Metrics the Pack has already are named by their keys, as long as the person still sees them.
+  const heldMetrics = held("metric").filter(([id]) => seen.has(id));
+  for (const [id, key] of heldMetrics) keyOfInput.set(seen.get(id)!.slug, key);
   const metrics: Pack["contents"]["metrics"] = [];
   const picked = new Map<string, string>();
   for (const e of entries) {
@@ -262,7 +285,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     // A computed number's origin is its formula; every other one says where it comes from, when the file says it at all.
     metrics.push({ key: e.key, metric: file, ...(chosen?.comesFrom !== undefined && !formula ? { comesFrom: comesFromOf(chosen.comesFrom, ref, name) } : {}) });
   }
-  const entryKeys = new Set(metrics.map((x) => x.key));
+  const entryKeys = new Set([...metrics.map((x) => x.key), ...heldMetrics.map(([, key]) => key)]);
   const suggestFor = (s: Slot) => {
     if (s.suggests && entryKeys.has(s.suggests)) return s.suggests;
     const id = (s.exampleIds ?? []).find((x) => seen.has(x));
@@ -271,10 +294,11 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   };
   const slotsOf = (slots: Slot[]) => slots.map((s, i) => { const sg = suggestFor(s); return { label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}), ...(sg ? { suggests: sg } : {}) }; });
 
-  const tpl = await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key");
+  const tpl: Row[] = from.templates ?? (await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key"));
   const dashboards: Pack["contents"]["dashboards"] = [];
   const decks: Pack["contents"]["decks"] = [];
   const workflows: Pack["contents"]["workflows"] = [];
+  const widgets: Pack["contents"]["widgets"] = [];
   for (const r of tpl) {
     const name = plain(r.name, 80);
     if (!name) { leftOut.push({ name: String(r.name), why: "Its name holds something a Pack may not, such as a web address." }); continue; }
@@ -289,16 +313,24 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
           view: w.view as DashboardTemplateFile["widgets"][number]["view"], slots: w.metricSlots, ...titleOf(w.title), x: w.x, y: w.y, w: w.w, h: w.h, ...settingsOf(w.settings, designKey),
         })),
       };
-      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) dashboards.push({ key, template: file });
+      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); }
     } else if (r.kind === "deck" && ids("decks").includes(Number(r.id))) {
       const body = r.body as DeckTemplateBody;
+      if (body.made) {
+        leftOut.push({ name, why: "A Deck Template that lists Slide Types cannot be put into a Pack yet." });
+        continue;
+      }
       const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
       const file = deckFile({ ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}), slides: body.slides.map((s) => ({ ...(s.cover ? { cover: true } : {}), shapes: s.shapes.flatMap((sh) => slideShapeOf(sh, designKey)) })) });
-      if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) decks.push({ key, template: file });
+      if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); }
     } else if (r.kind === "workflow" && ids("workflows").includes(Number(r.id))) {
       const b = r.body as WorkflowTemplateBody;
       const file: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", ...head, dueWorkingDays: b.dueWorkingDays, steps: b.steps.map((s) => (s.type === "approve" ? { type: "approve", approvers: s.approvers, ...(s.values ? { values: s.values } : {}), ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) } : s)) };
-      if (keep(file, checkWorkflowTemplateFileValue(file), name, leftOut)) workflows.push({ key, template: file });
+      if (keep(file, checkWorkflowTemplateFileValue(file), name, leftOut)) { workflows.push({ key, template: file }); sources.set(key, `workflow:${r.id}`); }
+    } else if (r.kind === "widget" && from.templates) {
+      // Only rows built by the caller (a Pack Draft): Export as Pack offers no widgets, and reads none by id.
+      const file = widgetFile(head, slotsOf(r.slots as Slot[]), r.body as PackWidgetBody, designKey);
+      if (keep(file, checkWidgetTemplateFileValue(file), name, leftOut)) { widgets.push({ key, template: file }); sources.set(key, `${r.source}:${r.id}`); }
     }
   }
   const views: Pack["contents"]["views"] = [];
@@ -309,19 +341,41 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
     if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Pack's one logo." });
     const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
-    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) themeFiles.push({ key, theme: file });
+    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
   }
 
   const byKey = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => a.key.localeCompare(b.key));
-  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
+  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, widgets, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
   const [major, minor] = ZIFFR_VERSION.split(".");
+  const tags = typedPackTags(manifest?.tags);
   const pack: Pack = {
     format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
     summary: String(manifest?.summary ?? "").replace(/\s+/g, " ").trim(), author: { name: String(manifest?.author ?? "").trim() },
     license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
-    ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
+    ...(tags.length ? { tags } : {}), ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
-  return { pack, leftOut, picked };
+  holdToContent(pack);
+  return { pack, leftOut, picked, sources };
+}
+
+function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
+  return {
+    format: WIDGET_TEMPLATE_FORMAT, ...head, slots,
+    widget: { view: b.view as WidgetTemplateFile["widget"]["view"], slots: b.metricSlots, ...titleOf(b.title), w: b.w, h: b.h, ...settingsOf(b.settings, designKey) },
+  };
+}
+
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
+ * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
+ * Ziffr that reads that. */
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[] } }): void {
+  const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
+  if (pack.tags !== undefined) atLeast(TAGS_SINCE);
+  if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
+  if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
+  if (!pack.contents.widgets?.length) return;
+  pack.format = PACK_FORMAT_4;
+  atLeast(WIDGETS_SINCE);
 }
 
 /** Tags for an entry of a Pack: those that meet the Pack's rules (plain text, the Tag rules), at most 5; what stays out is said. */

@@ -17,6 +17,13 @@ import { activateWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, isSealed
 /** Rows sealed per batch (spec 0028). */
 export const SEAL_BATCH = 500;
 
+/** The values opened per page when a column is checked off. */
+const VERIFY_PAGE = 1000;
+
+/** Tables whose rows are too large to read by the hundred: how many are read at once, both to seal them and to check
+ * them. A Pack Draft's document is up to 1.4 MB sealed. */
+const ROWS_AT_ONCE: Partial<Record<OpenedTable, number>> = { pack_drafts: 5 };
+
 /** The tables in the order they are sealed: the sealed columns, then Breakdown rows and their history, then the tables
  * that hold only numbers (step 2, ticket #248). */
 const TABLES = [...new Set([...Object.keys(ALL_SEALED_COLUMNS), ...Object.keys(SEALED_NUMBERS)])] as OpenedTable[];
@@ -152,6 +159,20 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }
+  // A Pack Draft's document is too long to compare in the request's address: the database compares it as it writes,
+  // with every other sealed column. A column that needs no change is passed as it was read.
+  if (table === "pack_drafts") {
+    const document = String(row.document);
+    const read = (column: string) => (typeof row[column] === "string" ? (row[column] as string) : null);
+    const kept = (column: string) => set[column] ?? read(column);
+    const { data, error } = await db().rpc("seal_pack_draft", {
+      p_workspace: workspaceId, p_id: key, p_was: document, p_document: set.document ?? document,
+      p_name_was: read("name"), p_name: kept("name"), p_address_was: read("github_address"), p_address: kept("github_address"),
+      p_publishing_was: read("publishing"), p_publishing: kept("publishing"), p_status_was: read("publish_status"), p_status: kept("publish_status"),
+    });
+    if (error) return "error";
+    return data === true ? (plainRow ? "sealed" : "moved") : "changed";
+  }
   let q = db().from(table).update(set).eq(ROW_KEY[table], key);
   q = q.eq("workspace_id", workspaceId);
   for (const [column, text] of was) q = q.eq(column, text);
@@ -242,14 +263,15 @@ async function verifyColumn(cipher: WorkspaceCipher, workspaceId: string, table:
       if (ids.length < 100) return { bad, through: null, complete: true };
       continue;
     }
+    const page = ROWS_AT_ONCE[table] ?? VERIFY_PAGE;
     const wanted = isNumber ? [keyColumn, sealedNumberColumn(column), ...(EXTRA_PLACE_COLUMNS[table] ?? [])].join(", ") : table === "breakdown_history" ? `${keyColumn}, ${column}, row_id` : `${keyColumn}, ${column}`;
-    let q = db().from(table).select(wanted).eq("workspace_id", workspaceId).order(keyColumn).limit(1000);
+    let q = db().from(table).select(wanted).eq("workspace_id", workspaceId).order(keyColumn).limit(page);
     if (through !== null) q = q.gt(keyColumn, through);
     const { data, error } = await q;
     if (error) return null;
     const rows = (data ?? []) as unknown as Row[];
     for (const r of rows) check(r);
-    if (rows.length < 1000) return { bad, through: null, complete: true };
+    if (rows.length < page) return { bad, through: null, complete: true };
     through = String(rows[rows.length - 1][keyColumn]);
   }
 }
@@ -281,10 +303,11 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
     const held: Record<string, number> = {};
     const unopenableSeen: Record<string, number> = {};
     for (const table of TABLES) {
+      const limit = Math.min(batch, ROWS_AT_ONCE[table] ?? batch);
       const skip: string[] = [];
       for (;;) {
         if (Date.now() > deadline) { out.stoppedEarly = true; return; }
-        const { data, error } = await db().rpc("seal_candidates", { p_workspace: id, p_table: table, p_current: cipher.version, p_skip: skip, p_limit: batch });
+        const { data, error } = await db().rpc("seal_candidates", { p_workspace: id, p_table: table, p_current: cipher.version, p_skip: skip, p_limit: limit });
         if (error) { out.errors += 1; break; }
         const rows = (data ?? []) as Row[];
         if (!rows.length) break;
@@ -304,7 +327,7 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
             if (outcome === "error") out.errors += 1;
           }
         }
-        if (rows.length < batch) break;
+        if (rows.length < limit) break;
       }
     }
     // The done check: one count per column.

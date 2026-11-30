@@ -46,6 +46,10 @@ const ADDRESS_BREAKS = [
   new RegExp(`(?<![\\p{L}\\p{N}])${anyCase("www")}(?=[.\u3002]\\S)|\\b(?:${SCHEMES}|${anyCase("javascript")}|${anyCase("data")}):(?!\\s)|:(?=//)`, "gu"),
 ];
 
+/** Whether a text is whole: no half of a character (a lone surrogate), which UTF-8 cannot hold and hashing would
+ * replace, so that two different texts would share one SHA-256. */
+export const isWholeText = (text: string): boolean => !/\p{Cs}/u.test(text);
+
 // One character with the marks and invisible characters after it, or a run of those alone.
 const CLUSTERS = /[^\p{M}\p{Default_Ignorable_Code_Point}][\p{M}\p{Default_Ignorable_Code_Point}]*|[\p{M}\p{Default_Ignorable_Code_Point}]+/gu;
 

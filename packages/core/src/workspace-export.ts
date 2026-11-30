@@ -400,12 +400,14 @@ async function deckRecords(c: Ctx): Promise<void> {
     const unseen = (count ?? 0) - shown;
     if (unseen > 0) skip(what, `${unseen} of them`, `Not in the file because ${unseen === 1 ? "it is" : "they are"} shared only with others: ask their owners to share ${unseen === 1 ? "it" : "them"} with you before you export.`);
   }
-  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name, theme_id").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
+  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name, theme_id, made").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
   for (const row of [...(deckRows ?? [])].sort((a, b) => (a.id as number) - (b.id as number))) {
+    const name = plainOrSkip("Deck", String(row.name), row.name, 80);
+    if (!name) continue;
+    // The file carries slides drawn in the editor. A deck Ziffr makes has none, which is the reason to give.
+    if (row.made === true) { skip("Deck", name, "Left out: Ziffr makes its slides, and a Workspace Export does not carry such a deck."); continue; }
     // One deck's document at a time: a document may be megabytes.
     const d = { ...row, document: (await db().from("decks").select("document").eq("id", row.id as number).eq("workspace_id", ws).maybeSingle()).data?.document };
-    const name = plainOrSkip("Deck", String(d.name), d.name, 80);
-    if (!name) continue;
     try {
       const raw = storedSlides(d.document);
       if (!raw.length) throw new Error("it has no slides");
