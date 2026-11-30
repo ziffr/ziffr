@@ -5,6 +5,7 @@ import * as optOut from "@ziffr/core/email-opt-out";
 import * as slackConnection from "@ziffr/core/slack-connection";
 import * as slackPeople from "@ziffr/core/slack-people";
 import * as teamsConnection from "@ziffr/core/teams-connection";
+import * as teamsPeople from "@ziffr/core/teams-people";
 import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
 import * as practiceWays from "@ziffr/core/practice-ways";
@@ -44,6 +45,30 @@ export async function disconnectTeams() {
   return attempt(async () => {
     await teamsConnection.disconnectTeams(await currentActor());
     done();
+  });
+}
+
+/** A one-time code that links the signed-in member's own Teams account when they send it to the bot (spec 0076; the
+ * core checks). Only the code and how long it works go back. */
+export async function teamsLinkCode() {
+  return attempt(async () => {
+    return teamsPeople.startTeamsLink(await currentActor());
+  });
+}
+
+/** The signed-in person forgets their own Teams link (spec 0076). */
+export async function unlinkTeams() {
+  return attempt(async () => {
+    await teamsPeople.unlinkTeams(await currentActor());
+    done();
+  });
+}
+
+/** "Link my Teams account" on a personal form page: for the Contact whose form it is; the form code is the credential,
+ * and the code made here connects nothing before the email confirmation. */
+export async function teamsFormLinkStart(formCode: string) {
+  return attempt(async () => {
+    return teamsPeople.startTeamsLinkByForm(String(formCode));
   });
 }
 
