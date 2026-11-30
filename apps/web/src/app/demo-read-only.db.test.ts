@@ -298,6 +298,7 @@ const CASES: Record<string, Case> = {
   "pack-actions:readUninstallPlan": { nothing: "the demo has no Pack installed to uninstall", blocked: () => [1] },
   "pack-actions:uninstall": { nothing: "the demo has no Pack installed to uninstall", blocked: () => [1] },
   "pack-actions:searchPacks": { blocked: () => ["saas"] },
+  "pack-actions:offerDashboardPacks": { blocked: () => [] },
   "pack-actions:drawMarketplacePacks": { blocked: () => [[{ packId: "ziffr/saas-metrics", version: "1.0.0" }]] },
   "pack-actions:readFromMarketplace": { blocked: () => ["ziffr/saas-metrics", "1.0.0"] },
   "pack-actions:installFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", { assistantTexts: true }] },
