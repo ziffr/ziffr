@@ -790,7 +790,17 @@ For a worked example, see [How your numbers are kept](08-how-your-numbers-are-ke
 
 A **Lock**ed period takes no more values. When someone sends a value for it anyway, it is not recorded. Instead the Metric Owner gets a question, "… is locked. … sent … late: accept it as a correction?", with **Accept** and **Decline**. The sender sees that their value went to the Metric Owner as a proposed Correction.
 
-Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again. A locked period is then no longer locked, unless the Workflow's Publish step locks it again. See [Workflows and approvals](11-workflows.md#locks).
+What **Accept** does with a late value follows the Metric's **Submission Rule**:
+
+| Submission Rule | Accepting the late value |
+|---|---|
+| **Add up all values** | Adds it to the total as it is at that moment, so two late values accepted one after the other both count. Breakdown rows sent with it are added per label, as for a value sent in time. The question reads "… sent … late: add it to the value?", and the Metric Owner reads under it what accepting does, such as "Accepting adds it: 1,233 becomes 1,633." |
+| **Keep all values** | Keeps it beside the other values: "… sent … late: keep it beside the other values?" |
+| Any other | Replaces the value. |
+
+The total is shown to the Metric Owner only. It is not written into the Thread or into any message, because the sender may not be allowed to see it. For the same reason, if a Workflow would ask the sender to check the new total themselves (a [Self-check](11-workflows.md#approving-a-value)), it waits for Approval instead: add an Approver to the Workflow. If the Submission Rule has changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
+
+Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it, and replaces the value, also on a Metric that adds up or keeps all values. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again. A locked period is then no longer locked, unless the Workflow's Publish step locks it again. See [Workflows and approvals](11-workflows.md#locks).
 
 ## Several numbers in one request
 

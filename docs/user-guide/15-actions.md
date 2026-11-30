@@ -128,7 +128,7 @@ Only the asker, the Assignee and the Metric Owner can reply. Everyone else who m
 | Option | What it does |
 |---|---|
 | The text box | Your reply. For the Assignee it starts as "Explain what happened…". |
-| **Propose a correction** | A new value for the period, if the value is wrong. Shown when the period has a value. See [Corrections](#corrections). |
+| **Propose a correction** | A new value for the period, if the value is wrong. Shown when the period has a value, and on an Action about a late value that is added to a total or kept beside other values. See [Corrections](#corrections). |
 | **Reply** | Sends your reply. The other person hears about it through their Connector. |
 | **Mark done** | For the Assignee of an open Task: says the Task is carried out, with the words in the box as a note when there are any. Its status becomes **Done** (**Closed** for a Checklist Task). Programs and assistants can do the same with `POST /api/v1/actions/{id}/done` and `mark_task_done`, with an optional `note` of at most 2,000 characters. If the Task is no longer open or no longer yours, the reason shows next to the button. Not on a Task that asks for Approval or for checking your own value. |
 | **Close Action** | For the asker: ends the Action. The Assignee hears that it was closed. Not offered on an open Approval: that ends when the Approver approves it or sends it back. |
@@ -153,9 +153,11 @@ A **Correction** is a new value for the period, proposed in the Thread. Type it 
 
 The Thread shows the Correction as the old value crossed out, an arrow and the new value. The Metric Owner hears about it. Until they decide, others see "Waiting for the metric owner … to accept."
 
+A late value for a locked period on a Metric that adds up or keeps all values is shown differently, as "Late value:" with the number and "to add" or "to keep beside the others". Accepting it replaces nothing: it is marked **Added** or **Kept**, and under it the Metric Owner reads what accepting does. See [Locks and corrections on a Metric](10-metrics.md#locks-and-corrections-on-a-metric).
+
 The Metric Owner sees two buttons:
 
-- **Accept**: the new value takes the old one's place, and the Correction is marked **Corrected**. Ziffr keeps the first value, shown crossed out. The value then goes through the Metric's Workflow again. If the period was Locked, it opens for Approval again.
+- **Accept** (for a figure proposed in the Thread): the new value takes the old one's place, and the Correction is marked **Corrected**. Ziffr keeps the first value, shown crossed out. The value then goes through the Metric's Workflow again. If the period was Locked, it opens for Approval again.
 - **Decline**: the value stays as it was, and the Correction is marked declined.
 
 Once a Correction is accepted, the Action shows the Metric Owner the period's [Value Notes](10-metrics.md#value-notes), with **Add a note** to say what is behind the new value.

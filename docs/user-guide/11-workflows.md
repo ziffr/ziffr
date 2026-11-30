@@ -212,7 +212,7 @@ A **Lock**ed period takes no more values. A period is locked in one of three way
 - by the Metric Owner, with **Lock …** in the Metric's Workflow box,
 - by the Workflow's owner, with **Close the period**.
 
-When a value arrives for a locked period, it is not recorded. It becomes a proposed **Correction**: the Metric Owner gets a question ("… is locked. … sent … late: accept it as a correction?") with **Accept** and **Decline**. The same holds for a Correction proposed in any Thread. An accepted Correction replaces the value, keeps the earlier one as a **Superseded Value**, and goes through the Metric's Workflow again: it is checked, may need Approval, and is published anew. It is locked again only if the Publish step locks.
+When a value arrives for a locked period, it is not recorded. It becomes a proposed **Correction**: the Metric Owner gets a question ("… is locked. … sent … late: accept it as a correction?") with **Accept** and **Decline**. The same holds for a Correction proposed in any Thread. An accepted Correction replaces the value and keeps the earlier one as a **Superseded Value**. A late value on a Metric that adds up all values is [added to the total instead](10-metrics.md#locks-and-corrections-on-a-metric), and on one that keeps all values it is kept beside them. Either way the period then goes through the Metric's Workflow again: it is checked, may need Approval, and is published anew. It is locked again only if the Publish step locks.
 
 **Unlocking** is for the Metric Owner only, and needs a reason. **Unlock …** asks "Why unlock …? It shows in the history." The reason is shown with the period's status, as "Unlocked by … on …". Locking, unlocking and closing a period are all recorded in the Audit Log.
 
