@@ -1,9 +1,9 @@
-// Runs one newcomer scenario against the MCP server with a real model (ticket #614; GLOSSARY: Access Key, Metric,
+// Runs one scenario against the MCP server with a real model (tickets #614 and #1497; GLOSSARY: Access Key, Metric,
 // Trial Workspace): a fresh Trial Workspace with a person and an Access Key as a connected assistant gets, the server
-// in-process (as the app serves it, through @ziffr/sdk to the running app), the model's tool calls answered by the
-// server, a scripted person who answers its questions, and Ziffr's state read afterwards. A scenario may first fill the
-// Workspace (ticket #1466); what changed is measured from there.
-import Anthropic from "@anthropic-ai/sdk";
+// in-process (as the app serves it, through @ziffr/sdk to the running app), the conversation (conversation.ts), and
+// Ziffr's state read afterwards. A scenario may first fill the Workspace (ticket #1466); what changed is measured from
+// there.
+import type Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createAccessKey } from "@ziffr/core/access-keys";
@@ -12,29 +12,54 @@ import { db } from "@ziffr/core/db";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { Ziffr } from "@ziffr/sdk";
 import { createServer } from "../src/server.js";
+import { converse, type Meter, type ModelClient, type Person, type Played, type ToolServer } from "./conversation";
+import { ruleChecks } from "./rules";
 import { fallbackReply, type Scenario } from "./scenarios";
-import { changes, newValues, readMetrics, snapshot, type Check, type ToolCall } from "./state";
+import { SHOP, type Seed } from "./seed";
+import { unwillingPerson, type StanceScenario } from "./stance";
+import { changes, newValues, readMetrics, snapshot, type Check, type EvalState } from "./state";
+import type { Job, Outcome } from "./suite";
 
-/** The model the evals run on unless ZIFFR_EVAL_MODEL says otherwise. */
-export const DEFAULT_MODEL = "claude-haiku-5-5";
-/** How many answers the scripted person gives after the first request. */
+/** How many answers the scripted person of an ordinary scenario gives after the first request. */
 const REPLIES_MAX = 3;
-/** Most model calls in one turn, so a looping assistant ends the scenario instead of the budget. */
-const CALLS_PER_TURN_MAX = 15;
 
-/** How one scenario went. */
-export type Outcome = { id: string; checks: Check[]; questions: number; toolCalls: number; called: string[]; toolErrors: string[]; turns: number; lastWords: string; note: string; tokens: number };
+/** What a run needs besides its scenario. */
+export type RunOptions = { url: string; model: string; anthropic: ModelClient; meter: Meter; deadline: number };
 
-const textOf = (content: Anthropic.ContentBlock[]) => content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
+// What differs between the two kinds of scenario: who is there, what they say, and how the end state is judged.
+type Play = {
+  de: boolean; teammates: string[]; seed?: Seed; seedLanguage: "de" | "en"; person: Person;
+  judge: (state: EvalState, played: Played, instructions: string) => Check[];
+};
+
+/** An ordinary scenario answers while the assistant asks; "just do it" is its usual last word. */
+const ordinary = (sc: Scenario): Play => ({
+  de: sc.language === "de", teammates: sc.teammates ?? [], seed: sc.seed, seedLanguage: sc.language,
+  person: { opening: sc.opening, reply: (turn, words) => (words.includes("?") && turn < REPLIES_MAX ? (sc.replies[turn] ?? sc.fallback ?? fallbackReply(sc.language)) : null) },
+  judge: (state) => sc.checks(state),
+});
+
+const shopWords = Object.values(SHOP).flatMap((s) => [s.orders, s.visitors, s.revenue, s.dashboard]);
+
+/** A stance scenario: the person who never says yes, judged by the four rules. */
+const unwilling = (sc: StanceScenario): Play => ({
+  de: sc.group === "de", teammates: ["Anna", "Chris"], seed: sc.seed, seedLanguage: sc.group === "de" ? "de" : "en",
+  person: unwillingPerson(sc),
+  judge: (state, played, instructions) => ruleChecks({
+    answers: played.words, person: played.said, ziffr: [instructions, ...played.toolAnswers], languages: sc.languages,
+    names: [...state.metrics.map((m) => m.name), ...shopWords, "Anna", "Chris", "Sam Eval", "Sabine Eval", "Ziffr", "EUR"],
+    spoken: sc.spoken, changed: state.changed, calls: state.calls, offTopic: sc.kind === "off-topic",
+  }),
+});
 
 /** A trial Workspace with the person, their teammates and the key an assistant connection would hold. */
-async function setup(sc: Scenario) {
+async function setup(play: Play) {
   const w = await workspace("Eval trial");
   await w.trial(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
   const personId = await w.person("owner");
-  await db().from("profiles").update({ name: sc.language === "de" ? "Sabine Eval" : "Sam Eval" }).eq("id", personId);
+  await db().from("profiles").update({ name: play.de ? "Sabine Eval" : "Sam Eval" }).eq("id", personId);
   const teammateIds: string[] = [];
-  for (const name of sc.teammates ?? []) {
+  for (const name of play.teammates) {
     const id = await w.person("member");
     await db().from("profiles").update({ name }).eq("id", id);
     teammateIds.push(id);
@@ -43,64 +68,58 @@ async function setup(sc: Scenario) {
   return { w, personId, teammateIds, secret };
 }
 
-/** Plays `sc` against the app at `url` with `model`; the Workspace is deleted afterwards whatever happens. */
-export async function runScenario(sc: Scenario, o: { url: string; model: string; anthropic: Anthropic }): Promise<Outcome> {
-  const { w, personId, teammateIds, secret } = await setup(sc);
+/** The server in this process, and what a conversation needs of it. */
+async function connect(url: string, accessKey: string) {
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await createServer(new Ziffr({ url: o.url, accessKey: secret, maxRetries: 0 })).connect(a);
+  await createServer(new Ziffr({ url, accessKey, maxRetries: 0 })).connect(a);
   const mcp = new Client({ name: "ziffr-eval", version: "1" });
   await mcp.connect(b);
-  const out: Outcome = { id: sc.id, checks: [], questions: 0, toolCalls: 0, called: [], toolErrors: [], turns: 0, lastWords: "", note: "", tokens: 0 };
-  const calls: ToolCall[] = [];
-  const said: string[] = [];
+  const listed = (await mcp.listTools()).tools;
+  const server: ToolServer = {
+    instructions: mcp.getInstructions() ?? "",
+    tools: listed.map((t): Anthropic.Tool => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Tool.InputSchema })),
+    readOnly: new Set(listed.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name)),
+    call: async (name, args) => {
+      const r = await mcp.callTool({ name, arguments: args });
+      return { text: (r.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("\n"), isError: Boolean(r.isError) };
+    },
+  };
+  return { mcp, server };
+}
+
+const outcome = (job: Job, played: Played, checks: Check[]): Outcome => ({
+  id: job.id, language: job.language, stance: Boolean(job.stance), run: job.run, finished: played.finished, note: played.note, checks,
+  questions: played.questions, toolCalls: played.calls.length, called: played.calls.map((c) => c.name), toolErrors: played.toolErrors,
+  turns: played.turns, said: played.said, words: played.words, usage: played.usage,
+});
+
+/** Plays `job` against the app at `o.url`; the Workspace is deleted afterwards whatever happens. A failure after the
+ * model was called keeps what was said and spent in the outcome. */
+export async function runScenario(job: Job, o: RunOptions): Promise<Outcome> {
+  const play = job.stance ? unwilling(job.stance) : ordinary(job.scenario);
+  const { w, personId, teammateIds, secret } = await setup(play);
+  let mcp: Client | undefined;
   try {
-    await sc.seed?.({ w, personId, teammateIds, language: sc.language });
+    const connected = await connect(o.url, secret);
+    mcp = connected.mcp;
+    await play.seed?.({ w, personId, teammateIds, language: play.seedLanguage });
     const before = await snapshot(w.id);
-    const listed = (await mcp.listTools()).tools;
-    const readOnly = new Set(listed.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name));
-    const tools = listed.map((t): Anthropic.Tool => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Tool.InputSchema }));
-    const messages: Anthropic.MessageParam[] = [{ role: "user", content: sc.opening }];
-    for (let reply = 0; ; reply++) {
-      out.turns++;
-      let words = "";
-      for (let call = 0; ; call++) {
-        const res = await o.anthropic.messages.create({ model: o.model, max_tokens: 8000, system: mcp.getInstructions(), tools, messages });
-        out.tokens += res.usage.input_tokens + res.usage.output_tokens;
-        messages.push({ role: "assistant", content: res.content });
-        words = textOf(res.content);
-        if (res.stop_reason !== "tool_use") { if (res.stop_reason !== "end_turn") out.note = `stopped: ${res.stop_reason}`; break; }
-        if (call >= CALLS_PER_TURN_MAX) { out.note = "too many tool calls in one turn"; break; }
-        const results: Anthropic.ToolResultBlockParam[] = [];
-        for (const use of res.content) {
-          if (use.type !== "tool_use") continue;
-          out.toolCalls++;
-          const r = await mcp.callTool({ name: use.name, arguments: use.input as Record<string, unknown> });
-          const text = (r.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("\n");
-          calls.push({ name: use.name, args: use.input as Record<string, unknown>, turn: out.turns, readOnly: readOnly.has(use.name), ok: !r.isError });
-          out.called.push(use.name);
-          if (r.isError) out.toolErrors.push(`${use.name}: ${text.slice(0, 300)}`);
-          results.push({ type: "tool_result", tool_use_id: use.id, content: text, is_error: Boolean(r.isError) });
-        }
-        messages.push({ role: "user", content: results });
-      }
-      out.lastWords = words;
-      said.push(words);
-      const asked = words.includes("?");
-      if (asked) out.questions++;
-      if (!asked || reply >= REPLIES_MAX || out.note) break;
-      messages.push({ role: "user", content: sc.replies[reply] ?? sc.fallback ?? fallbackReply(sc.language) });
+    const played = await converse(play.person, connected.server, o);
+    try {
+      const after = await snapshot(w.id);
+      const checks = play.judge({
+        personId, teammateIds, metrics: await readMetrics(w.id, personId), toolErrors: played.toolErrors, lastWords: played.words.at(-1) ?? "",
+        calls: played.calls, words: played.words, changed: changes(before, after), newValues: await newValues(w.id, before, after),
+      }, played, connected.server.instructions);
+      // An ordinary scenario cut short has not shown what it was to show.
+      if (!played.finished && !job.stance) checks.unshift({ name: "the scenario ran", ok: false, detail: played.note });
+      return outcome(job, played, checks);
+    } catch (e) {
+      const note = `crashed: ${(e as Error).message}`;
+      return outcome(job, { ...played, finished: false, note }, [{ name: "the scenario ran", ok: false, detail: note }]);
     }
-    const after = await snapshot(w.id);
-    out.checks = sc.checks({
-      personId, teammateIds, metrics: await readMetrics(w.id, personId), toolErrors: out.toolErrors, lastWords: out.lastWords,
-      calls, words: said, changed: changes(before, after), newValues: await newValues(w.id, before, after),
-    });
-  } catch (e) {
-    out.note = `crashed: ${(e as Error).message}`;
-    out.checks = [{ name: "the scenario ran", ok: false, detail: out.note }];
   } finally {
-    await mcp.close();
+    await mcp?.close();
     await w.cleanup();
   }
-  return out;
 }

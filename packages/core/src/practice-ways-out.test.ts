@@ -34,6 +34,8 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/telegram-inbound.ts": "answers about a Workspace's message ask mayAnswer with the chat; a link code's answer is quiet for another account",
   "packages/core/src/installation-telegram-test.ts": "an Installation Admin's own test of the bot, of no Workspace",
   "packages/core/src/installation-settings.ts": "the Installation's own settings checks, of no Workspace",
+  // Microsoft Teams (spec 0076).
+  "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace, and nothing calls sendTeamsActivity yet; whatever first does must ask heldBack",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
