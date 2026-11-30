@@ -20,7 +20,7 @@ import { recordAudit } from "./audit-log";
 import { changeActionState, closeActions } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { afterLock, runSendSnapshot } from "./send-snapshot";
-import { periodLabel, shiftPeriod, type YearStart } from "./periods";
+import { isPeriodStart, periodEnd, periodLabel, shiftPeriod, type YearStart } from "./periods";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import type { NumberStyle } from "./number-style";
 import { numberStyleOf } from "./workspace-settings";
@@ -31,9 +31,11 @@ import { runChecklistItems } from "./checklist";
 import { startAsking, stepOf, type AskingRun } from "./asking-run";
 import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { stopWaiting } from "./lock-wait";
 
-/** A Metric with its Workflow and the period at hand. */
-type Ctx = { m: Metric; wf: Workflow; period: string; yearStart: YearStart; numberStyle: NumberStyle; ws: string };
+/** A Metric with its Workflow and the period at hand. `asOf` is the day of the run at work (pretended in the demo);
+ * without it, today in the Workspace's time zone counts. */
+type Ctx = { m: Metric; wf: Workflow; period: string; yearStart: YearStart; numberStyle: NumberStyle; ws: string; asOf?: string };
 
 /** The Metric and its Workflow for a period, or null when it has none. */
 async function metricCtx(metricId: number, period: string): Promise<Ctx | null> {
@@ -53,12 +55,15 @@ export async function getState(metricId: number, period: string): Promise<Period
   // row is no part of the state.
   const state = (await openRows("period_states", String(data.workspace_id), [data]))[0] as Record<string, unknown>;
   delete state.row_key;
+  // Only a run reads whether a Lock waits (lockWhatWaited).
+  delete state.lock_waits;
   return state as unknown as PeriodState;
 }
 
-/** Writes the Workflow state of one period, its note sealed for its Workspace. */
-async function setState(metricId: number, period: string, patch: Partial<PeriodState>) {
-  let row: Record<string, unknown> = { metric_id: metricId, period_start: period, state: "asked", ...patch, updated_at: new Date().toISOString() };
+/** Writes the Workflow state of one period, its note sealed for its Workspace. Whatever is written ends a Lock that
+ * waited for the period's end, unless the patch says it waits: an unlocked or reopened period is never locked by a run. */
+async function setState(metricId: number, period: string, patch: Partial<PeriodState> & { lock_waits?: boolean }) {
+  let row: Record<string, unknown> = { metric_id: metricId, period_start: period, state: "asked", lock_waits: false, ...patch, updated_at: new Date().toISOString() };
   if (typeof patch.note === "string") {
     const { data: m } = await db().from("metrics").select("workspace_id").eq("id", metricId).single();
     if (!m) throw new Error("No such Metric.");
@@ -134,11 +139,25 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
   if (typeof scope === "string") await refreshAlertSight(workspaceId).catch((e) => console.error("Alerts could not be refreshed:", e instanceof Error ? e.message : e));
   const mine = asking === undefined ? startAsking(workspaceId, asOf) : null;
   const run = asking ?? mine;
+  // A Workflow with an Asking Schedule is run by its own run, not by the Workspace's.
+  const covers = (workflowId: number) => !skip?.has(workflowId) && !(scope === "unscheduled" ? workflows.get(workflowId)?.config.asking : typeof scope === "object" && workflowId !== scope.workflowId);
+  // A Workflow that no longer locks ends the wait of its Metrics' periods: locking again later does not reach back.
+  const released = (rows ?? []).flatMap((row) => {
+    const wf = workflows.get(row.workflow_id as number);
+    return wf && !locks(wf) && covers(wf.id) ? [Number(row.id)] : [];
+  });
+  await stopWaiting(released).catch((e) => console.error("Waiting periods could not be released:", e));
+  // First, the periods that were published before they had ended and may lock now. A failure never fails the Metrics'
+  // run: they stay marked, and the next run locks them.
+  const locking = (rows ?? []).flatMap((row) => {
+    const wf = workflows.get(row.workflow_id as number);
+    if (!wf || !locks(wf) || !covers(wf.id)) return [];
+    const m = normalizeMetric(row) as Metric;
+    return m.formula || m.archived_at ? [] : [{ m, workflowId: wf.id }];
+  });
+  try { log.push(...(await lockWhatWaited(workspaceId, asOf, locking, yearStart))); } catch (e) { console.error("Periods that waited could not be locked:", e); }
   try { for (const row of rows ?? []) {
-    const own = workflows.get(row.workflow_id as number);
-    if (skip?.has(row.workflow_id as number)) continue;
-    // A Workflow with an Asking Schedule is run by its own run, not by the Workspace's.
-    if (scope === "unscheduled" ? own?.config.asking : typeof scope === "object" && row.workflow_id !== scope.workflowId) continue;
+    if (!covers(row.workflow_id as number)) continue;
     const m = normalizeMetric(row) as Metric;
     // An Archived Metric is skipped: no Prompt, reminder or Escalation goes out for it (GLOSSARY: Archived Metric).
     if (m.formula || m.archived_at) continue;
@@ -149,7 +168,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     const label = `${m.name}, ${periodLabel(period, m.period, yearStart)}`;
     const [state, value] = await Promise.all([getState(m.id, period), latestValue(workspaceId, m.id, period)]);
     if (value) {
-      if (!state || state.state === "asked") log.push(...(await onValue(m.id, period, value.submitter_id ?? actorId)).map((x) => `${label}: ${x}`));
+      if (!state || state.state === "asked") log.push(...(await onValue(m.id, period, value.submitter_id ?? actorId, { asOf })).map((x) => `${label}: ${x}`));
       continue;
     }
     const due = dueDate(period, m.period, ctx.wf.config);
@@ -211,6 +230,33 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
   return log;
 }
 
+/** Locks the periods that a locking Publish step published before they had ended and that have ended by the run's day
+ * (GLOSSARY: Lock; spec 0077), among the Metrics given: those the run covers whose Workflow still locks. Each locks in
+ * one conditional update, so two runs at once never both follow it up; then what follows a Lock happens, once per
+ * Workflow and period. A period unlocked, or waiting for Approval again, is no longer marked and is left alone. */
+async function lockWhatWaited(ws: string, asOf: string, locking: { m: Metric; workflowId: number }[], yearStart: YearStart): Promise<string[]> {
+  if (!locking.length) return [];
+  const byId = new Map(locking.map((x) => [x.m.id, x]));
+  const { data: waiting, error } = await db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", [...byId.keys()]).eq("lock_waits", true).eq("state", "published").lt("period_start", asOf).order("period_start");
+  if (error) throw new Error("The waiting periods could not be read.", { cause: error });
+  // By first day, oldest first. The same first day ends on different days for different spans.
+  const ended = new Map<string, number[]>();
+  for (const r of waiting ?? []) {
+    const period = String(r.period_start);
+    const { m } = byId.get(Number(r.metric_id))!;
+    if (hasEnded(period, m.period, asOf)) ended.set(period, [...(ended.get(period) ?? []), m.id]);
+  }
+  const log: string[] = [];
+  for (const [period, ids] of ended) {
+    const { data: locked, error: failed } = await db().from("period_states").update({ state: "locked", lock_waits: false, updated_at: new Date().toISOString() }).eq("workspace_id", ws).eq("period_start", period).in("metric_id", ids).eq("lock_waits", true).eq("state", "published").select("metric_id");
+    if (failed) throw new Error("The waiting periods could not be locked.", { cause: failed });
+    const done = (locked ?? []).map((r) => byId.get(Number(r.metric_id))!);
+    for (const { m } of done) log.push(`${m.name}, ${periodLabel(period, m.period, yearStart)}: locked, the period has ended`);
+    for (const workflowId of new Set(done.map((x) => x.workflowId))) await afterLock(ws, workflowId, period);
+  }
+  return log;
+}
+
 /** Asks the Metric owner to follow up a missing value, naming the Feeds that should have sent it. */
 async function escalateToOwner(ctx: Ctx, due: string, actorId: string, queue = false, feeds: string[] = []) {
   const from = feeds.length ? ` It should come from the Feed ${feeds.join(", ")}: check that it still runs.` : "";
@@ -264,14 +310,14 @@ async function todayIn(ws: string): Promise<string> {
 }
 
 /** Counts a made-up value of a Practice Workspace as through its Metric's Workflow (spec 0063): published, and locked
- * where the Workflow locks, so no run takes it for a value that just came in and asks for its Approval; a request to
- * follow it up is done. Sends nothing, neither a lock summary nor a Snapshot. Nothing happens on a Metric without a
+ * where the Workflow locks and the period has ended, so no run takes it for a value that just came in and asks for its
+ * Approval; a request to follow it up is done. Sends nothing, neither a lock summary nor a Snapshot. Nothing happens on a Metric without a
  * Workflow. Internal to the core: its caller has checked the Workspace and written the value. */
 export async function settleMadeUpValue(metricId: number, period: string): Promise<void> {
   const ctx = await metricCtx(metricId, period);
   if (!ctx) return;
   await closeActions(ctx.ws, { metricId, period, kind: "question", purposes: ["escalation"] }, { type: "workflow" }, "done");
-  await setState(metricId, period, { state: publishedState(ctx), approval_step: null, approval_action_id: null, note: "Made-up number for a Metric nobody submits." });
+  await setState(metricId, period, { ...(await publication(ctx)), approval_step: null, approval_action_id: null, note: "Made-up number for a Metric nobody submits." });
 }
 
 /** The first request for a new Metric's value (a Set up from a Pack): for the period that ended last, which is what a
@@ -328,8 +374,9 @@ export async function valueOutlook(metricId: number, submitterId: string, entere
  * When nobody but the submitter could approve it, the submitter checks it (GLOSSARY: Self-check) or it counts at
  * once, as the Approve step says. `selfChecked` is set only by correctSelfCheck, the id of the value the submitter
  * just typed while checking: if it is still the latest, it counts as confirmed instead of asking them again.
- * `withoutDetails` gives the short words a form link's reply shows: no reason and no Approver. */
-export async function onValue(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean } = {}): Promise<string[]> {
+ * `withoutDetails` gives the short words a form link's reply shows: no reason and no Approver. `asOf` is a run's day,
+ * by which a locking Publish step judges whether the period has ended. */
+export async function onValue(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string } = {}): Promise<string[]> {
   const done = await workflowStep(metricId, period, submitterId, opts);
   // An Import is silent, as for Alerts; a value waiting for Approval is announced when it is approved (publishDecided).
   if (!opts.imported) await announceRecorded(metricId, period);
@@ -360,9 +407,14 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
 }
 
 /** The Workflow's own part of a new value: check, Approval or publish. */
-async function workflowStep(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; withheld?: boolean }): Promise<string[]> {
-  const ctx = await metricCtx(metricId, period);
-  if (!ctx) return [];
+async function workflowStep(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; withheld?: boolean; asOf?: string }): Promise<string[]> {
+  const found = await metricCtx(metricId, period);
+  if (!found) {
+    // With no Workflow nothing has checked this value, so the period no longer waits for a Lock.
+    await stopWaiting([metricId], period).catch((e) => console.error("A waiting period could not be released:", e));
+    return [];
+  }
+  const ctx: Ctx = { ...found, asOf: opts.asOf };
   const value = await latestValue(ctx.ws, metricId, period);
   if (!value) return [];
   // The value is no longer missing, so the owner's request to follow it up is done, however the value is judged next.
@@ -458,31 +510,42 @@ const CONFIRMED_NOTE = "Confirmed by the submitter: nobody else could approve it
 /** The period note of a value counted at once because nobody but its submitter could approve it. */
 const COUNTED_NOTE = "Counted without approval: nobody else could approve it.";
 
-/** Publishes a period, locking it if the Workflow says so, with a note when given (why it counts). */
+/** Publishes a period, locking it if the Workflow says so and it has ended, with a note when given (why it counts). */
 async function publish(ctx: Ctx, note?: string) {
-  await setState(ctx.m.id, ctx.period, { state: publishedState(ctx), approval_step: null, approval_action_id: null, ...(note ? { note } : {}) });
-  if (publishedState(ctx) === "locked") await afterLock(ctx.ws, ctx.wf.id, ctx.period);
-  return publishedLabel(ctx);
+  const next = await publication(ctx);
+  await setState(ctx.m.id, ctx.period, { ...next, approval_step: null, approval_action_id: null, ...(note ? { note } : {}) });
+  if (next.state === "locked") await afterLock(ctx.ws, ctx.wf.id, ctx.period);
+  return publishedLabel(next.state);
 }
 
-function publishedState(ctx: Ctx): "locked" | "published" {
-  return ctx.wf.config.steps.some((s) => s.type === "publish" && s.lock) ? "locked" : "published";
+/** Whether a Workflow's Publish step locks. */
+const locks = (wf: Workflow) => wf.config.steps.some((s) => s.type === "publish" && s.lock);
+
+/** Whether a period is over on a day: that day comes after its last one. */
+const hasEnded = (period: string, span: Period, day: string) => periodEnd(period, span) < day;
+
+/** What publishing a period gives (GLOSSARY: Lock): no period locks before it has ended (spec 0077). One that a locking
+ * Publish step publishes earlier is marked to wait, and the first run after its end locks it (lockWhatWaited). */
+async function publication(ctx: Ctx): Promise<{ state: "locked" | "published"; lock_waits: boolean }> {
+  if (!locks(ctx.wf)) return { state: "published", lock_waits: false };
+  return hasEnded(ctx.period, ctx.m.period, ctx.asOf ?? (await todayIn(ctx.ws))) ? { state: "locked", lock_waits: false } : { state: "published", lock_waits: true };
 }
-function publishedLabel(ctx: Ctx) {
-  return publishedState(ctx) === "locked" ? "published and locked" : "published";
-}
+
+const publishedLabel = (state: "locked" | "published") => (state === "locked" ? "published and locked" : "published");
 
 /** Publishes a period only while it still waits on this task, in one statement: a value that came in after the task
- * was decided started a round of its own, which this decision must not overwrite. False when it did. */
-async function publishDecided(ctx: Ctx, actionId: number, note?: string): Promise<boolean> {
+ * was decided started a round of its own, which this decision must not overwrite. Says what it became, or null when
+ * such a value did come in. */
+async function publishDecided(ctx: Ctx, actionId: number, note?: string): Promise<string | null> {
   // The note is sealed for its row, like every period's note (spec 0028).
   const sealedNote = note ? (await sealRow("period_states", ctx.ws, { metric_id: ctx.m.id, period_start: ctx.period, note })).note : null;
+  const next = await publication(ctx);
   const { data } = await db().from("period_states")
-    .update({ state: publishedState(ctx), approval_step: null, approval_action_id: null, ...(note ? { note: sealedNote } : {}), updated_at: new Date().toISOString() })
+    .update({ ...next, approval_step: null, approval_action_id: null, ...(note ? { note: sealedNote } : {}), updated_at: new Date().toISOString() })
     .eq("metric_id", ctx.m.id).eq("period_start", ctx.period).eq("state", "approval").eq("approval_action_id", actionId).select("metric_id");
-  if (data?.length && publishedState(ctx) === "locked") await afterLock(ctx.ws, ctx.wf.id, ctx.period);
+  if (data?.length && next.state === "locked") await afterLock(ctx.ws, ctx.wf.id, ctx.period);
   if (data?.length) await announceRecorded(ctx.m.id, ctx.period);
-  return Boolean(data?.length);
+  return data?.length ? publishedLabel(next.state) : null;
 }
 
 /** An open Self-check task of the workspace that is the person's own and that the period still waits on, with the
@@ -516,10 +579,11 @@ export async function confirmSelfCheck(ws: string, actionId: number, by: string,
     return `Someone else can approve it now: ${log.join("; ")}.`;
   }
   await claimTask(ws, actionId, by, source);
-  if (!(await publishDecided(ctx, actionId, CONFIRMED_NOTE))) throw new Error("A newer value came in: it is checked instead.");
+  const published = await publishDecided(ctx, actionId, CONFIRMED_NOTE);
+  if (!published) throw new Error("A newer value came in: it is checked instead.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Confirmed by the submitter." }]);
   await recordAudit(ws, by, { kind: "self_check.confirmed", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, entered_by: latest?.entered_by ?? null } });
-  return `Confirmed by you; ${publishedLabel(ctx)}.`;
+  return `Confirmed by you; ${published}.`;
 }
 
 /** The submitter corrects their own value in a Self-check, as a Correction: the new value replaces it (the first is
@@ -581,11 +645,12 @@ export async function approve(ws: string, actionId: number, by: string, source: 
     await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note });
     return `Approved; ${approvers[next]} approves next.`;
   }
-  if (!(await publishDecided(ctx, actionId))) return "Approved; a newer value came in, and it is checked instead.";
+  const published = await publishDecided(ctx, actionId);
+  if (!published) return "Approved; a newer value came in, and it is checked instead.";
   // Approved: a value that waited is now one Alerts may look at, checked as if it had just arrived.
   await checkAlerts(a.metric_id);
   await checkTells(a.metric_id);
-  return `Approved; ${publishedLabel(ctx)}.`;
+  return `Approved; ${published}.`;
 }
 
 /** Sends the value back to the submitter with what to check; the value stays, marked as not approved. */
@@ -604,16 +669,20 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   await deliver({ kind: "reply", actionId, senderId: by, recipientId: a.asker_id, text: `Sent back: ${comment}. Reply with “Correction: <value>” if it needs changing.` });
 }
 
-/** The metric owner locks or unlocks one period by hand; unlocking needs a reason. */
+/** The metric owner locks or unlocks one period by hand; unlocking needs a reason. Only a period of the Metric that has
+ * ended in the Workspace's time zone is locked: the day as sent is checked here, whatever a screen offers. */
 export async function setLock(ws: string, metricId: number, period: string, lock: boolean, by: string, reason?: string) {
-  const { data: m } = await db().from("metrics").select("owner_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  const { data: m } = await db().from("metrics").select("owner_id, period").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
   if (!m || m.owner_id !== by) throw new Error("Only the metric owner locks or unlocks a period.");
   if (!lock && !reason?.trim()) throw new Error("Say why it is unlocked.");
+  const span = m.period as Period;
+  if (lock && !isPeriodStart(period, span, await yearStartFor(ws, span))) throw new Error("Pick the first day of one of this Metric's periods.");
   // A Lock never stands in for an Approval: a value waiting for one, or sent back, is neither locked nor, by unlocking,
   // published.
   const current = await getState(metricId, period);
   if (lock && (current?.state === "approval" || current?.state === "submitted")) throw new Error("This value waits for Approval, or was sent back: it can be locked once it is approved.");
   if (!lock && current?.state !== "locked") throw new Error("Only a locked period can be unlocked.");
+  if (lock && !hasEnded(period, span, await todayIn(ws))) throw new Error("A period can be locked once it has ended.");
   await setState(metricId, period, { state: lock ? "locked" : "published", note: lock ? null : `Unlocked by ${by} on ${format(new Date(), "d MMM yyyy")}: ${reason}` });
   const { data: flow } = lock ? await db().from("metrics").select("workflow_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle() : { data: null };
   if (flow?.workflow_id) await afterLock(ws, flow.workflow_id as number, period);

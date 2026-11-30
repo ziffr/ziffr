@@ -19,7 +19,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { renameWorkspace, setAnswerLanguages, setNumberStyle, setWorkspaceProfile } from "./workspace-settings";
 import { setYearStart } from "./fiscal-year";
 import { workspace, opened } from "./test/db-fixtures";
-import { JANUARY, periodStart } from "./periods";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -140,8 +140,10 @@ describe("recording", () => {
     await submitValue({ source: "web_form", sender: code, text: "888" });
     const { data: tasks } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open");
     await approveValue(w.actor(ben, "member"), tasks![0].id);
-    await lockPeriod(w.actor(sara), m.id, month, true);
-    await lockPeriod(w.actor(sara), m.id, month, false, "a private reason");
+    // Only a period that has ended is locked.
+    const ended = shiftPeriod(month, "month", -1);
+    await lockPeriod(w.actor(sara), m.id, ended, true);
+    await lockPeriod(w.actor(sara), m.id, ended, false, "a private reason");
     await closeWorkflowPeriod(w.actor(sara), wf, month);
 
     const ks = await kinds(w.id);
