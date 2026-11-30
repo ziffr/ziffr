@@ -51,6 +51,7 @@ Ziffr calls no Microsoft Graph interface and nothing metered.
 ### The app file
 
 - Ziffr builds it on request: a zip of `manifest.json` (a pinned schema version, the bot's App ID, personal scope only, no further permissions, the Installation's name and address) and the two icons. The same file serves every Workspace of the Installation. A new version is needed only when the manifest changes, and the Connectors page says so.
+- **The icons are the Ziffr mark**, never a drawing of their own. `scripts/app-icons.mjs` generates both from `apps/web/public/icons/icon.svg` into `apps/web/public/brand/`: `ziffr-teams-color.png` (192 px, the full square) and `ziffr-teams-outline.png` (32 px, the mark in white on transparent). `docs/brand/README.md` lists them.
 
 ### Connecting an organisation
 
