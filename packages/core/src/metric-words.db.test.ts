@@ -57,12 +57,12 @@ describe("metricsForWords", () => {
     expect(found.map((f) => f.metrics)).toEqual([[], [], [], []]);
   });
 
-  it("finds a Metric that takes no values from the API only where none that does fits", async () => {
+  it("also gives a Metric that takes no values from the API, after those that do", async () => {
     const s = await setup();
     const key = await s.key();
     expect((await metricsForWords(key, ["steps"]))[0].metrics.map((m) => m.slug)).toEqual([s.steps.slug]);
     await updateMetricDetails(s.w.actor(s.ben, "member"), s.steps.id, { name: "Steps", otherNames: ["calories"] });
-    expect((await metricsForWords(key, ["calories"]))[0].metrics.map((m) => m.slug)).toEqual([s.calories.slug]);
+    expect((await metricsForWords(key, ["calories"]))[0].metrics.map((m) => m.slug)).toEqual([s.calories.slug, s.steps.slug]);
   });
 
   it("names no archived Metric", async () => {

@@ -20,9 +20,9 @@ export type MetricChoice = { slug: string; name: string; unit: string; period: P
 /** What one set of words fits: no Metric, one, or several to choose from. */
 export type WordsMatch = { words: string; metrics: MetricChoice[] };
 
-/** For each set of words, the Metrics whose name or Other Name they are, among those the actor sends values to: first
- * those that take values from the API, and only where none of those fits the others, so that a value sent to one is
- * refused in words that say so. A key needs both metrics:read and values:submit. */
+/** For each set of words, every Metric whose name or Other Name they are, among those the actor sends values to, those
+ * that take values from the API first. One that does not is answered too: two fits are the person's to settle, and a
+ * value sent to it is refused in words that say why. A key needs both metrics:read and values:submit. */
 export async function metricsForWords(actor: Actor | KeyActor, words: string[]): Promise<WordsMatch[]> {
   // Visibility: every answer, "none" included, says whether a Metric is called so. A key that may only submit would
   // learn names from it that it cannot learn otherwise, so it gets no answer at all.
@@ -38,11 +38,10 @@ export async function metricsForWords(actor: Actor | KeyActor, words: string[]):
     const metric = metrics.find((m) => m.id === metricId);
     return metric && visible.has(metricId) ? [{ metric, name, otherNames }] : [];
   });
-  const open = mine.filter((c) => c.metric.sources.includes("api"));
-  const closed = mine.filter((c) => !c.metric.sources.includes("api"));
+  const takesApi = (c: (typeof mine)[number]) => Number(c.metric.sources.includes("api"));
+  const ordered = [...mine].sort((a, b) => takesApi(b) - takesApi(a));
   return words.map((said) => {
-    let fits = figuresNamed(said, open);
-    if (!fits.length) fits = figuresNamed(said, closed);
+    const fits = figuresNamed(said, ordered);
     return { words: said, metrics: fits.map(({ metric: m }) => ({ slug: m.slug, name: m.name, unit: m.unit, period: m.period })) };
   });
 }
