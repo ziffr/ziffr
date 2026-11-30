@@ -152,6 +152,6 @@ describe("marketplaceDrawings", () => {
     await marketplaceDrawings(owner, [asked(0)]);
     expect(market.signedFile).toHaveBeenCalledTimes(1);
     drawing.of.mockReturnValue(drawn([{ ...widget("number", 0), title: "x".repeat(LIMITS.bytesEach) }]));
-    expect(await marketplaceDrawings(owner, [asked(5000)])).toEqual([{ line: "Set up someone/pack-5000", dashboard: false, picture: null }]);
+    expect(await marketplaceDrawings(owner, [asked(5000)])).toEqual([{ line: "Set up someone/pack-5000", dashboard: false, needsOwner: false, picture: null }]);
   });
 });

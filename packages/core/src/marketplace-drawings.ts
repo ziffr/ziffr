@@ -32,12 +32,14 @@ export const MARKETPLACE_DRAWINGS = {
   failedMs: 60 * 1000,
 } as const;
 
-/** What a Pack's card is drawn from: its set-up line, whether it makes a dashboard, and a small picture of its first
+/** What a Pack's card is drawn from: its set-up line, whether it makes a dashboard or holds Themes, and a small picture of its first
  * dashboard with the entries its Sample Data is made from. `picture` is null where the Pack has nothing to draw. */
 export type PackCardDrawing = {
   line: string | null;
   /** The file holds a Dashboard Template: told here because a listing does not say what a Pack holds. */
   dashboard: boolean;
+  /** The file holds a Theme, so only an Owner adds the Pack. */
+  needsOwner: boolean;
   picture: { sample: PackStartDrawing["sample"]; slots: Slot[]; body: DashboardTemplateBody } | null;
 };
 
@@ -72,7 +74,7 @@ export function cardPicture({ sample, dashboard, deck }: PackStartDrawing): Pack
 /** The card drawing of a checked Pack whose file may be believed (signed by the Marketplace, or bundled with Ziffr); a
  * picture too large to keep is left out. */
 export function cardDrawing(pack: Pack): PackCardDrawing {
-  const whole: PackCardDrawing = { line: pack.setUp?.line ?? null, dashboard: Boolean(pack.contents.dashboards?.length), picture: cardPicture(drawingOf({ ...startFromPack(pack), signed: true })) };
+  const whole: PackCardDrawing = { line: pack.setUp?.line ?? null, dashboard: Boolean(pack.contents.dashboards?.length), needsOwner: Boolean(pack.contents.themes?.length), picture: cardPicture(drawingOf({ ...startFromPack(pack), signed: true })) };
   return Buffer.byteLength(JSON.stringify(whole)) > MARKETPLACE_DRAWINGS.bytesEach ? { ...whole, picture: null } : whole;
 }
 

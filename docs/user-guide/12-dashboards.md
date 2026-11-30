@@ -111,7 +111,7 @@ The window offers three ways to **Start with**, side by side (one below the othe
 
 | Start with | What you do |
 | --- | --- |
-| **A Pack** (ready-made, with its numbers) | Pick one of up to six [Packs](19-packs.md) that make a dashboard, each with a picture drawn with **Sample Data**, and press **Set it up**. That opens the Pack's own set-up, which names what it makes; nothing is written before you finish there. A Pack your Workspace has already is marked **Installed** and listed last. **All Packs** opens the Packs page. Only Owners and Admins have this way, and the demo does not offer it. |
+| **A Pack** (ready-made, with its numbers) | Pick one of up to six [Packs](19-packs.md) that make a dashboard, each with a picture drawn with **Sample Data**, and press **Set it up**. That opens the Pack's own set-up, which names what it makes; nothing is written before you finish there. A Pack your Workspace has already is marked **Installed** and listed last. **All Packs** opens the Packs page. Only Owners and Admins have this way, and the demo does not offer it. A Pack that holds a Theme is offered to Owners only, until your Workspace has it. |
 | **A template** (our layouts with your numbers) | Pick a Dashboard Template, fill its Slots, give the dashboard a **Name** and press **Create dashboard**. |
 | **Empty** (add widgets yourself) | Give the dashboard a **Name** and press **Create dashboard**, then add Widgets with [Add widget](#adding-a-widget). |
 

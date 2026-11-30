@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Package } from "lucide-react";
 import type { DashboardPackCard } from "@ziffr/core/dashboard-pack-offer";
-import { DASHBOARD_PACKS } from "@ziffr/core/dashboard-pack-limits";
+import { DASHBOARD_PACKS, offersPack } from "@ziffr/core/dashboard-pack-limits";
 import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { drawMarketplacePacks, offerDashboardPacks } from "@/app/pack-actions";
@@ -65,7 +65,7 @@ export function useDashboardPacks(wanted: boolean): DashboardPacks {
         } catch { /* none of these is offered */ }
         some.forEach((p, k) => {
           const drawing = drawn[k];
-          if (drawing?.dashboard && packs.length < DASHBOARD_PACKS.shown) packs.push({ ...p, drawing, href: marketplaceSetUpPath(p.id, p.version) });
+          if (drawing && offersPack({ ...drawing, installed: p.installed }, got.owner) && packs.length < DASHBOARD_PACKS.shown) packs.push({ ...p, drawing, href: marketplaceSetUpPath(p.id, p.version) });
         });
         setOffer({ packs: [...packs], looking: true, problem: null });
       }

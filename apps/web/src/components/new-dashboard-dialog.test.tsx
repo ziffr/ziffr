@@ -24,7 +24,7 @@ import { NewDashboardDialog } from "./new-dashboard-dialog";
 
 const templates = [{ id: "overview", name: "Overview", description: "", widgets: 1, owner_id: null, slots: [{ label: "The number", multiple: false }], tagFillable: [] }] as unknown as DashboardTemplateSummary[];
 const listed = (n: number) => ({ id: `ziffr/pack-${n}`, version: "1.0.0", name: `Pack ${n}`, description: null, summary: `Summary ${n}`, author: null, newCreator: false, installed: false });
-const drawing = (dashboard: boolean) => ({ line: null, dashboard, picture: null });
+const drawing = (dashboard: boolean, needsOwner = false) => ({ line: null, dashboard, needsOwner, picture: null });
 
 let host: HTMLElement; let root: Root;
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -99,7 +99,7 @@ describe("the New dashboard window", () => {
 
   it("offers Marketplace Packs that make a dashboard only, at most six", async () => {
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
-    calls.offer.mockResolvedValue({ from: "marketplace", reachable: true, packs: Array.from({ length: 12 }, (_, i) => listed(i)) });
+    calls.offer.mockResolvedValue({ from: "marketplace", reachable: true, owner: true, packs: Array.from({ length: 12 }, (_, i) => listed(i)) });
     // Every second Pack makes a dashboard, and one cannot be drawn.
     calls.draw.mockImplementation(async (some: { packId: string }[]) => some.map((p) => { const n = Number(p.packId.split("-")[1]); return n === 2 ? null : drawing(n % 2 === 0); }));
     await show();
@@ -114,7 +114,7 @@ describe("the New dashboard window", () => {
   });
 
   it("asks about no more Packs once six are found", async () => {
-    calls.offer.mockResolvedValue({ from: "marketplace", reachable: true, packs: Array.from({ length: 12 }, (_, i) => listed(i)) });
+    calls.offer.mockResolvedValue({ from: "marketplace", reachable: true, owner: true, packs: Array.from({ length: 12 }, (_, i) => listed(i)) });
     calls.draw.mockImplementation(async (some: unknown[]) => some.map(() => drawing(true)));
     await show();
     await choose("pack");
@@ -122,8 +122,17 @@ describe("the New dashboard window", () => {
     expect(calls.draw).toHaveBeenCalledTimes(2);
   });
 
+  it.each([[false, ["Pack 1", "Pack 2"]], [true, ["Pack 0", "Pack 1", "Pack 2"]]])("offers a Pack with Themes that is not installed to an Owner only (Owner: %s)", async (owner, names) => {
+    // Pack 0 holds a Theme; so does Pack 2, which the Workspace has already.
+    calls.offer.mockResolvedValue({ from: "marketplace", reachable: true, owner, packs: [listed(0), listed(1), { ...listed(2), installed: true }] });
+    calls.draw.mockImplementation(async (some: { packId: string }[]) => some.map((p) => drawing(true, !p.packId.endsWith("-1"))));
+    await show();
+    await choose("pack");
+    expect([...box().querySelectorAll("ul .font-medium")].map((e) => e.textContent)).toEqual(names);
+  });
+
   it("says so where the Marketplace cannot be reached, keeps the other ways, and asks again next time", async () => {
-    calls.offer.mockResolvedValue({ from: "marketplace", reachable: false, packs: [] });
+    calls.offer.mockResolvedValue({ from: "marketplace", reachable: false, owner: true, packs: [] });
     await show();
     await choose("pack");
     expect(text()).toContain("The Marketplace cannot be reached just now. A template and Empty still work.");

@@ -63,6 +63,28 @@ describe("dashboardPackOffer", () => {
     expect(sent).toEqual([]);
   });
 
+  it("leaves a Pack with Themes that is not installed to an Owner", async () => {
+    connection(false);
+    const w = await ws(); const bob = await w.person("admin");
+    const themed = (id: string) => (bundledPacks().get(id)!.pack.contents.themes?.length ?? 0) > 0;
+    const offered = async (actor: Parameters<typeof dashboardPackOffer>[0]) => {
+      const o = await dashboardPackOffer(actor);
+      if (o.from !== "included") throw new Error("expected Ziffr's own");
+      return o.packs;
+    };
+    const admins = await offered(w.actor(bob, "admin"));
+    expect(admins.length).toBeGreaterThan(0);
+    expect(admins.filter((p) => themed(p.id))).toEqual([]);
+  });
+
+  it("tells the window whether an Owner is asking, which decides on Packs with Themes", async () => {
+    connection(true);
+    const w = await ws(); const ann = await w.person("owner"); const bob = await w.person("admin");
+    answer = { status: 200, body: JSON.stringify({ packs: [] }) };
+    expect(await dashboardPackOffer(w.actor(ann))).toMatchObject({ owner: true });
+    expect(await dashboardPackOffer(w.actor(bob, "admin"))).toMatchObject({ owner: false });
+  });
+
   it("lists the Marketplace's free Packs while the connection is on, fetching no file", async () => {
     connection(true);
     const w = await ws(); const ann = await w.person("owner");
@@ -81,6 +103,6 @@ describe("dashboardPackOffer", () => {
     connection(true);
     const w = await ws(); const ann = await w.person("owner");
     answer = { status: 503, body: "" };
-    expect(await dashboardPackOffer(w.actor(ann))).toEqual({ from: "marketplace", reachable: false, packs: [] });
+    expect(await dashboardPackOffer(w.actor(ann))).toEqual({ from: "marketplace", reachable: false, owner: true, packs: [] });
   });
 });
