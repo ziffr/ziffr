@@ -3,17 +3,19 @@
 // finishes an ended one sooner.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, format, parseISO } from "date-fns";
+import { createAlert } from "./alerts";
 import { db } from "./db";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { closePeriod, onValue, runWorkflows } from "./workflow-engine";
 import { dueDate } from "./workflow-rules";
+import { createWebhook } from "./webhooks";
 import { lockPeriod, saveWorkflow, setMetricWorkflow } from "./workflows";
 import { opened, workspace } from "./test/db-fixtures";
 import type { WorkflowConfig, WorkflowStep } from "./types";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); vi.unstubAllEnvs(); });
 
 /** The month running now in these Workspaces (time zone UTC), and the one before it. */
 const running = () => periodStart(new Date().toISOString().slice(0, 10), "month", JANUARY);
@@ -116,5 +118,51 @@ describe("Close the period before the Due Date", () => {
     expect(await stored(ended())).toEqual(waiting);
     expect(await tasks()).toBe(1);
     expect(await summaries()).toEqual([]);
+  });
+});
+
+/** A running total of 5 and a Workflow, with Cat and Dan as members who see the Metric and approve nothing. */
+async function seenBy(steps?: (ben: string) => WorkflowStep[]) {
+  const x = await setup(steps);
+  const cat = await x.w.person("member"); const dan = await x.w.person("member");
+  for (const person of [x.ben, cat, dan]) await x.w.share(x.m.id, person);
+  const told = async (person: string) => (await db().from("deliveries").select("id").eq("workspace_id", x.w.id).eq("recipient_id", person).eq("kind", "alert")).data!.length;
+  const alert = (person: string, includeUnapproved = false) => createAlert(x.w.actor(person, person === x.sara ? "owner" : "member"), { metricId: x.m.id, condition: { kind: "at_or_above", value: "1" }, includeUnapproved });
+  /** The first run after the running period's Due Date. */
+  const finish = () => runWorkflows(x.w.id, nextDay(x.due(running())), x.sara);
+  return { ...x, cat, dan, told, alert, finish };
+}
+
+describe("a message about a running total", () => {
+  it("goes at once, from an Alert, only to who may have a waiting value, where the Workflow still checks it", async () => {
+    const { sara, ben, cat, dan, told, alert, arrive, finish, stored } = await seenBy(checked);
+    await alert(sara); await alert(ben); await alert(cat); await alert(dan, true);
+    await arrive(running(), 5);
+    expect([await told(sara), await told(ben), await told(cat), await told(dan)]).toEqual([1, 1, 0, 1]);
+    await finish();
+    expect(await stored(running())).toEqual(locked);
+    expect([await told(sara), await told(ben), await told(cat), await told(dan)]).toEqual([1, 1, 1, 1]);
+  });
+
+  it("goes at once, from a Tell step, only where all it reaches may have a waiting value", async () => {
+    vi.stubEnv("ZIFFR_SECRETS_KEY", Buffer.alloc(32, 86).toString("base64"));
+    vi.stubEnv("ZIFFR_WEBHOOK_PRIVATE_HOSTS", "localhost");
+    const { w, sara, ben, cat, workflowId, told, arrive, finish } = await seenBy(checked);
+    const hook = await createWebhook(w.actor(sara), { name: "Chat", url: "https://localhost:1/hook", events: ["alert.fired"] });
+    const tell = (id: string, people: string[], webhooks: string[] = []): WorkflowStep => ({ type: "tell", id, condition: { kind: "at_or_above", value: "1" }, people, groups: [], webhooks });
+    const [check, approve] = checked(ben);
+    await saveWorkflow(w.actor(sara), workflowId, "Close", { dueWorkingDays: 3, lockSummary: true, steps: [check, approve, tell("step-peek-aaaa", [sara, ben]), tell("step-mixd-aaaa", [sara, cat]), tell("step-hook-aaaa", [ben], [hook.id]), publish] });
+    const queued = async () => (await db().from("webhook_sends").select("id").eq("webhook_id", hook.id)).data!.length;
+    await arrive(running(), 5);
+    expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([1, 1, 0, 0]);
+    await finish();
+    expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([2, 2, 1, 1]);
+  });
+
+  it("goes at once to anyone who sees the Metric where nothing checks or approves the total", async () => {
+    const { cat, told, alert, arrive } = await seenBy();
+    await alert(cat);
+    await arrive(running(), 5);
+    expect(await told(cat)).toBe(1);
   });
 });

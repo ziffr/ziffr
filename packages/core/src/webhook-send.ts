@@ -101,8 +101,9 @@ async function alertFired(send: Send, env: Omit<MessageEnvelope, "replyText">, m
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at || m.formula) return null;
   const view = await viewAt(ctx, m, period);
-  // A total that is running again says nothing to a step that waits for a final one (spec 0077).
-  if (!view || view.pending || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
+  // A total that is running again says nothing to a step that waits for a final one (spec 0077), nor anything at all
+  // while the Workflow still checks or approves it.
+  if (!view || view.pending || view.held || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
   // The Metric must still be on the Workflow whose step fired, and the step's condition must still be true of that value:
   // a value corrected, or a level edited, since it was queued is not announced as a crossing.
   if ((await db().from("metrics").select("workflow_id").eq("id", m.id).eq("workspace_id", ws).maybeSingle()).data?.workflow_id !== send.workflow_id) return null;
@@ -164,6 +165,8 @@ async function personalAlertFired(send: Send, env: Omit<MessageEnvelope, "replyT
   // A Derived Metric waits when any input waits, and who may see that input is not who owns the Derived Metric: its
   // waiting value is never sent out.
   if (view.pending && (m.formula || !(alert.include_unapproved === true && (await mayPeekWaitingValue(ws, personId, m, period))))) return null;
+  // A running total the Workflow still checks or approves goes only to a person who may see a waiting value.
+  if (view.held && !(await mayPeekWaitingValue(ws, personId, m, period))) return null;
   if (!alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target })) return null;
   const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
   const level = c.kind === "at_or_above" || c.kind === "below" ? c.value : c.share;

@@ -157,6 +157,8 @@ A Metric that **adds up all values** collects its period's value in pieces, so o
 
 When the Publish step does not lock, the timing is the same and the period stays open: a later value adds to the total, which is checked again. **Tell** steps that **reach** a value or a share of the target tell at once; **falls below** and **changes more than** wait for the final total. **Send Snapshot** and the lock summary follow the final total.
 
+Where the Workflow has a **Check** or **Approve** step, a **Tell** step tells early only when every person it names who sees the Metric is the Metric Owner or an Approver, and it names no Webhook. Otherwise it tells everyone it names once the total is final. [Alerts](10-metrics.md#when-a-running-total-counts) have a rule of their own.
+
 ## Filling in from the Workflows page
 
 Under each Metric in **Metrics on it** the Workflows page shows **Fill in for …** for the period the Workflow is working on, when a Submitter has not sent the value and you may fill in for them: you are the Metric Owner or the Workflow's owner, you see the Metric, and the period has no value yet. It is greyed out, with the reason, before the Due Date unless the Submitter is **Away**. It opens the same form as on the Metric's page and goes through the same checks: the core decides again when you save. A Guest is never shown it, and you see only the Metrics and Submitters you may see anyway. See [Filling in a value for someone](10-metrics.md#filling-in-a-value-for-someone).

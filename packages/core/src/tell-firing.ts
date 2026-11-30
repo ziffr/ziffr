@@ -9,15 +9,17 @@
 // the Delivery is checked again when it is sent, as for an Alert). Only published or approved values are looked at, no
 // option: a team message about a value its Approver may send back is how rumours start. Groups are expanded to people,
 // never to a channel; a step tells at most TELL_PEOPLE_PER_STEP people. The state change is claimed in the database
-// first, so two values at once tell once, and the daily message limits are the Alerts' own.
+// first, so two values at once tell once, and the daily message limits are the Alerts' own. A running total that the
+// Workflow still checks or approves (spec 0077) is told early only where everyone reached may see a waiting value.
 import { openWorkflowRow } from "./workflow-rows";
 import { getGroups, visibleMetricIds } from "./access";
 import { TELL_PEOPLE_PER_STEP } from "./alert-limits";
 import { effectiveLimit } from "./limits";
 import { sendingLimit } from "./sending-limit";
 import { alertHolds, alertStep, isPerPeriod, validCondition, waitsForFinal, type AlertCondition } from "./alert-rules";
-import { alertContext, alertText, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx } from "./alert-firing";
+import { alertContext, alertText, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx, type View } from "./alert-firing";
 import { db } from "./db";
+import { mayPeekWaitingValue } from "./personal-webhook-hearing";
 import { deliverAlert } from "./deliveries";
 import { queueAlertFired } from "./webhook-events";
 import { yearStartFor } from "./fiscal-year";
@@ -86,13 +88,16 @@ export async function checkTells(metricId: number, opts: { imported?: boolean; p
 }
 
 /** One Tell step against the Metric's latest period: the rules, the claim, then the messages. */
-async function handle(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, view: NonNullable<Awaited<ReturnType<typeof latestView>>>, row: { state: "armed" | "fired"; firedPeriod: string | null } | null, imported: boolean): Promise<void> {
+async function handle(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, view: View, row: { state: "armed" | "fired"; firedPeriod: string | null } | null, imported: boolean): Promise<void> {
   const c = tellCondition(step);
   if (!c || typeof step.id !== "string") return;
   const holds = alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target });
   const was = row ?? { state: "armed" as const, firedPeriod: null };
   const next = alertStep(c.kind, was, holds, view.period, imported);
   if (next.fire) {
+    // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves is told at once only where all
+    // it would reach may see a waiting value. Otherwise the step stays unclaimed and tells when the total is final.
+    if (view.held && !(await allMayHearEarly(ctx, m, workflowId, step, view.period))) return;
     // Claimed before anyone is told: only the call that changed the row sends.
     const { data: claimed } = await db().rpc("claim_tell_fire", { p_workflow: workflowId, p_step: step.id, p_metric: m.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(c.kind) });
     if (claimed === true) await tell(ctx, m, workflowId, step, c, view);
@@ -104,8 +109,20 @@ async function handle(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, v
   else await db().from("tell_states").upsert({ workflow_id: workflowId, step_id: step.id, metric_id: m.id, workspace_id: ctx.ws, state: to.state, fired_period: to.firedPeriod }, { onConflict: "workflow_id,step_id,metric_id", ignoreDuplicates: true });
 }
 
+/** Whether everyone a step would reach may have a value that waits for Approval: each person it names who sees the
+ * Metric, and no Webhook, which never gets one. A step has one state for all it names, so it cannot tell some now and
+ * the others later. */
+async function allMayHearEarly(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, period: string): Promise<boolean> {
+  if (step.webhooks?.length) return false;
+  for (const person of await tellRecipients(ctx.ws, workflowId, step)) {
+    if (!(await visibleMetricIds(ctx.ws, person, ctx.metrics)).has(m.id)) continue;
+    if (!(await mayPeekWaitingValue(ctx.ws, person, m, period))) return false;
+  }
+  return true;
+}
+
 /** Tells each person of a fired step who may see the Metric and has room in their day. */
-async function tell(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, c: AlertCondition, view: Parameters<typeof alertText>[2]): Promise<void> {
+async function tell(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, c: AlertCondition, view: View): Promise<void> {
   // The Webhooks the step names get `alert.fired` (spec 0034): only ids go into the row, and the message is built, and
   // who may hear it judged (a Metric Everyone sees), when it is sent.
   if (step.webhooks?.length) await queueAlertFired(ctx.ws, step.webhooks, { workflowId, stepId: step.id, metricId: m.id, period: view.period });
@@ -115,6 +132,8 @@ async function tell(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, c: 
     // The moment of sending (AGENTS.md rule 3): sight is asked here, for this person, and a person without it is skipped
     // with no word; the Delivery is checked once more when it leaves (delivery-send.ts).
     if (!(await visibleMetricIds(ctx.ws, person, ctx.metrics)).has(m.id)) continue;
+    // Nor one who may not have a running total yet, if the people changed since the step was looked at.
+    if (view.held && !(await mayPeekWaitingValue(ctx.ws, person, m, view.period))) continue;
     const { data: claim } = await db().rpc("claim_alert_message", { p_ws: ctx.ws, p_person: person, p_day: new Date().toISOString().slice(0, 10), p_per_person: await effectiveLimit("alertMessagesPerPerson", ctx.ws, person), p_per_workspace: await sendingLimit("alertMessagesPerWorkspace") });
     if (claim !== "send" && claim !== "note") continue;
     const note = claim === "note";

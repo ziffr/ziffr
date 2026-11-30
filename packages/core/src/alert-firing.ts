@@ -21,6 +21,8 @@ import { changePct } from "./exact";
 import { formatChange, formatValue } from "./format";
 import { formulaInputs } from "./formula";
 import { openRows } from "./sealed-columns";
+import { mayPeekWaitingValue } from "./personal-webhook-hearing";
+import { openWorkflowRow } from "./workflow-rows";
 import { periodLabel, shiftPeriod, type YearStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -49,6 +51,9 @@ export type View = {
   pending: boolean;
   /** Whether it is a running total that is not final yet (spec 0077); `pending` is then false. */
   soFar?: boolean;
+  /** Whether the Workflow still checks or approves that running total: until it is final, a message carries it only to
+   * someone who may have a value that waits for Approval. */
+  held?: boolean;
   target: { min: number | null; max: number | null; value: number | null };
   due?: string;
   today?: string;
@@ -200,8 +205,19 @@ async function finishView(ctx: Ctx, m: Metric, latest: { period: string; value: 
   // A running total of the Metric itself is "so far"; what is worked out from one is not approved yet.
   const soFar = !m.formula && inputs.length === 1 && open.length > 0 && open.every((s) => s.state === "submitted" && s.so_far);
   const pending = !soFar && open.length > 0;
+  const held = soFar && (await checksOrApproves(ctx.ws, m));
   const t = targetFor(m, latest.period, m.total?.targets === "parts" ? aims[m.id] ?? [] : targets[m.id]);
-  return { period: latest.period, value: latest.value, previous, pending, ...(soFar ? { soFar } : {}), target: { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) } };
+  return { period: latest.period, value: latest.value, previous, pending, ...(soFar ? { soFar, held } : {}), target: { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) } };
+}
+
+/** Whether the Metric's Workflow has a Check or Approve step still to come for a running total. A Workflow that cannot
+ * be read counts as one that does, so nothing is sent too widely. */
+async function checksOrApproves(ws: string, m: Metric): Promise<boolean> {
+  const id = (m as Metric & { workflow_id?: number | null }).workflow_id;
+  if (!id) return true;
+  const wf = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", id).eq("workspace_id", ws).maybeSingle()).data);
+  const steps = (wf?.config as { steps?: { type: string }[] } | null)?.steps;
+  return !steps || steps.some((s) => s.type === "check" || s.type === "approve");
 }
 
 /** The set of Metrics a person sees now, read once per call and person. */
@@ -235,6 +251,10 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   const was = { state: a.state, firedPeriod: a.fired_period };
   const step = alertStep(a.kind, was, holds, view.period, silent);
   if (step.fire) {
+    // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves goes at once only to a person
+    // who asked for values not approved yet, or who may see a waiting one. For anyone else nothing changes, so the
+    // Alert fires when the total is final.
+    if (view.held && !(a.include_unapproved && !restsOnTotal(m)) && !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, view.period))) return;
     // Claimed before it is sent: only the call that changed the row sends.
     const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
     if (claimed === true) await send(ctx, m, a, c, view);

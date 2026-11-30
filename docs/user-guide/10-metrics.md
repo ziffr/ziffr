@@ -216,6 +216,8 @@ With **Add up all values** and a [Workflow](11-workflows.md), a period's value i
 
 An [Alert](#a-metrics-page) that a total **reaches** a value or a share of its target tells you at once. **Falls below** and **changes more than** wait for the final total.
 
+Where the Workflow has a **Check** or **Approve** step, a total so far is not approved yet, so fewer people hear of it early: the Metric Owner, the Workflow's Approvers, and, for a message in Ziffr, anyone who ticked **Include values not approved yet** on the Alert. A Personal Webhook hears early only for the Metric Owner and the Approvers. Everyone else is told once the total is final, if it still reaches the value.
+
 A Metric with no Workflow has no Due Date: each value counts as it arrives.
 
 What is replaced, kept and undone is on one page: [How your numbers are kept](08-how-your-numbers-are-kept.md).
