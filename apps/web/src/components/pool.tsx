@@ -16,6 +16,7 @@ import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { told } from "@/lib/action-toast";
 import { designTemplate, type TemplateDef, templateOf } from "@/views/templates";
 import type { CanvasData, Metric, Widget, WidgetTemplate } from "@ziffr/core/types";
+import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { targetFor } from "@ziffr/core/compare";
 import { formatValue, health } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
@@ -153,6 +154,22 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
   // the series the Pool already fetches on pointing (#827). The chart a drop draws depends on where it lands.
   const metricShown = (m: Metric): Shown => ({ key: `m${m.id}`, name: m.name, whole: true, draw: () => <MetricPreview metric={m} data={data} /> });
 
+
+  const { own, packs } = widgetTemplatesByPack(templates);
+  /** One Widget Template's row, in the team's list and in each Pack's. */
+  const templateRow = (t: WidgetTemplate) => {
+    const s = teamShown(t);
+    return (
+      <Item key={s.key} {...drag({ type: "template", id: t.id }, s)} onAdd={onAdd && (() => onAdd({ type: "template", id: t.id }))} info={info(s)}>
+        <LayoutTemplate aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{t.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{t.slots.length} slot{t.slots.length === 1 ? "" : "s"}, by {t.owner_id === data.viewer ? "you" : people[t.owner_id]?.name.split(" ")[0]}</span>
+        </span>
+        <TemplateMenu t={t} mine={t.owner_id === data.viewer} people={data.people} />
+      </Item>
+    );
+  };
   return (
     <aside ref={aside} aria-label="Pool" className={cn("flex flex-col", !inPanel && "max-h-[calc(100vh-7rem)] rounded-[var(--radius-card)] border border-border bg-[var(--color-paper-2)] lg:sticky lg:top-20")}>
       <div className={inPanel ? "pb-3" : "border-b p-3"}>
@@ -248,22 +265,16 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
             <li className="pt-1">
               <h4 className="px-2 pb-0.5 text-xs text-muted-foreground">The team&rsquo;s</h4>
               <ul className="space-y-0.5">
-                {templates.map((t) => {
-                  const s = teamShown(t);
-                  return (
-                    <Item key={s.key} {...drag({ type: "template", id: t.id }, s)} onAdd={onAdd && (() => onAdd({ type: "template", id: t.id }))} info={info(s)}>
-                      <LayoutTemplate aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{t.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{t.slots.length} slot{t.slots.length === 1 ? "" : "s"}, by {t.owner_id === data.viewer ? "you" : people[t.owner_id]?.name.split(" ")[0]}</span>
-                      </span>
-                      <TemplateMenu t={t} mine={t.owner_id === data.viewer} people={data.people} />
-                    </Item>
-                  );
-                })}
-                {templates.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">Open any widget&rsquo;s ⋯ menu, then “Save as template…”.</p>}
+                {own.map(templateRow)}
+                {own.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">Open any widget&rsquo;s ⋯ menu, then “Save as template…”.</p>}
               </ul>
             </li>
+            {packs.map((p) => (
+              <li key={p.pack} className="pt-1">
+                <h4 className="px-2 pb-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{p.title}</h4>
+                <ul className="space-y-0.5">{p.items.map(templateRow)}</ul>
+              </li>
+            ))}
           </Section>
         )}
       </div>

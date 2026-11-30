@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
 
 /** A call that sends something to somewhere else: mail, a chat, a request, or the sign-in service's mail. */
-const WAY_OUT = /\b(sendMail|callSlack|callTelegram|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "node:(https|http2|tls|dgram)"|new WebSocket\(/;
+const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "node:(https|http2|tls|dgram)"|new WebSocket\(/;
 
 /** Each file that holds one, and how a Practice Workspace is kept out of it. */
 const KEPT_BY: Record<string, string> = {
@@ -34,10 +34,14 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/telegram-inbound.ts": "answers about a Workspace's message ask mayAnswer with the chat; a link code's answer is quiet for another account",
   "packages/core/src/installation-telegram-test.ts": "an Installation Admin's own test of the bot, of no Workspace",
   "packages/core/src/installation-settings.ts": "the Installation's own settings checks, of no Workspace",
+  // Microsoft Teams (spec 0076).
+  "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace; every caller of sendTeamsActivity below is kept out",
+  "packages/core/src/teams-inbound.ts": "the answer to a connect code asks heldBack with the Workspace the code was made in; a code that names none is answered with fixed words",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
-  "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send and marketplace",
-  "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there",
+  "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
+  "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there, and the status of a Pack's hand-over is asked only by pack-draft-publish, which refuses a Practice Workspace (marketplace_publish)",
+  "packages/core/src/pack-draft-github.ts": "reads a public file a person asks for, which a Practice Workspace may; sends nothing of the Workspace",
   "packages/core/src/feedback-github.ts": "feedback is refused from a Practice Workspace when it is written",
   "apps/web/src/lib/turnstile.ts": "the check against bots at sign-in, of no Workspace",
   // In the browser, to Ziffr itself.

@@ -10,12 +10,13 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { shareableBy } from "./derived-metrics";
 import { formulaInputs } from "./formula";
-import { snapshotsHolding, workspaceToday } from "./retention-setting";
+import { snapshotsHolding } from "./retention-setting";
 import { peopleIn } from "./submissions";
 import { readParts } from "./total-parts";
 import type { TotalPart } from "./totals";
 import { recordVersion } from "./versions";
 import { getMetrics } from "./workspace-data";
+import { workspaceToday } from "./workspace-clock";
 
 // As many names as a list shows; the rest is counted.
 const MOST_NAMED = 20;

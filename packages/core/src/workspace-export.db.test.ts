@@ -303,6 +303,19 @@ describe("what is in the file and what is not", () => {
   });
 });
 
+describe("a deck Ziffr makes", () => {
+  it("is not in the file, and the summary says why", async () => {
+    const s = await seed();
+    await db().from("decks").insert({ name: "Made deck", made: true, owner_id: s.owner, workspace_id: s.id }).throwOnError();
+    const left = { what: "Deck", name: "Made deck", why: "Left out: Ziffr makes its slides, and a Workspace Export does not carry such a deck." };
+    expect((await previewWorkspaceExport(s.as)).leftOut).toContainEqual(left);
+    const { records, file } = await download(s.as);
+    expect(of(records, "deck").map((d) => d.deck.name)).not.toContain("Made deck");
+    expect(of(records, "deck")).toHaveLength(1);
+    expect(file.leftOut).toContainEqual(left);
+  });
+});
+
 describe("who may download, and after which sign-in", () => {
   it("is for the Owner only: an Admin, a Member, a Guest, a key and the demo are refused", async () => {
     const s = await base();

@@ -26,6 +26,16 @@ import { periodValueNotes } from "@ziffr/core/value-notes";
 import { PeriodValueNotes } from "@/components/period-value-notes";
 import { periodRecordUrl } from "@/lib/period-record-url";
 
+// What accepting a late value does, for the Metric Owner (#1524).
+function whatAccepting(does: { refused: string | null; change: { before: number | null; after: number } | null } | undefined, fv: (v: number) => string) {
+  if (!does) return null;
+  if (does.refused) return does.refused;
+  const c = does.change;
+  if (!c) return "Accepting keeps this value beside the others; nothing is replaced.";
+  if (c.before === null) return `Nothing is recorded yet: accepting records ${fv(c.after)}.`;
+  return <>Accepting adds it: <span className="fig">{fv(c.before)}</span> becomes <span className="fig font-semibold">{fv(c.after)}</span>.</>;
+}
+
 export default async function ActionPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   // Only an Action the viewer may read, with its Thread (GLOSSARY: Thread), decided in the core: the value it is
@@ -34,7 +44,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
   const actor = await currentActor();
   const [thread0, people, viewer, yearStart, numberStyle, demo] = await Promise.all([actionThread(actor, id), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), isDemo()]);
   if (!thread0) notFound();
-  const { action: a, metric: m, about, chartMetric, observation: obs, chart: window, seesMetric, messages: msgs, deliveries: sent, externalLinks } = thread0;
+  const { action: a, metric: m, about, chartMetric, observation: obs, late, chart: window, seesMetric, messages: msgs, deliveries: sent, externalLinks } = thread0;
   const isAsker = viewer === a.asker_id;
   // A Self-check is decided only by Confirm or Correct: closed or reopened by hand, it would decide nothing and leave
   // the value waiting (the core refuses it too).
@@ -42,6 +52,9 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
   const isAssignee = viewer === a.assignee_id;
   const isOwner = m !== null && viewer === m.owner_id;
   const thread = msgs as ThreadMessage[];
+  // A late addition's Action names no value; the Metric Owner alone is given the one there now (#1524).
+  const was = obs?.original_value ?? obs?.value ?? late?.current ?? null;
+  const addition = thread.some((t) => t.correction_apply);
   // What changed against the period before: only from the periods around, which a viewer who does not see the Metric never gets.
   const at = window.findIndex((p) => p.period === a.period_start);
   const before = at > 0 ? window[at - 1] : null;
@@ -122,11 +135,16 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
               {t.correction_value !== null && m && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-sm">
                   <PencilLine className="size-4 text-primary" />
-                  Correction: <span className="line-through text-muted-foreground">{formatValue(m, obs?.original_value ?? obs?.value, numberStyle)}</span> → <span className="font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span>
-                  {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">Corrected</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
+                  {t.correction_apply ? (
+                    <span>Late value: <span className="fig font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span> {t.correction_apply === "add" ? "to add" : "to keep beside the others"}</span>
+                  ) : (
+                    <>Correction: {was !== null && <><span className="line-through text-muted-foreground">{formatValue(m, was, numberStyle)}</span> → </>}<span className="font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span></>
+                  )}
+                  {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">{t.correction_apply === "add" ? "Added" : t.correction_apply ? "Kept" : "Corrected"}</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
+                  {t.correction_status === "proposed" && isOwner && (t.correction_apply || late?.accepting[t.id]) && <span className="w-full">{whatAccepting(late?.accepting[t.id], (v) => formatValue(m, v, numberStyle))}</span>}
                   {t.correction_status === "proposed" && isOwner && (
                     <span className="flex gap-1.5">
-                      <form action={decideCorrection.bind(null, t.id, true)}><Button type="submit" size="sm"><Check /> Accept</Button></form>
+                      {!late?.accepting[t.id]?.refused && <form action={decideCorrection.bind(null, t.id, true)}><Button type="submit" size="sm"><Check /> Accept</Button></form>}
                       <form action={decideCorrection.bind(null, t.id, false)}><Button type="submit" size="sm" variant="outline"><X /> Decline</Button></form>
                     </span>
                   )}
@@ -147,10 +165,10 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
           )}
           <Textarea name="body" rows={3} placeholder={a.purpose === "checklist" && isAssignee ? "A note for the person who asked (optional)…" : isAssignee ? "Explain what happened…" : "Reply…"} />
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            {obs && (
+            {(obs || addition) && (
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <PencilLine className="size-4" /> Propose a correction
-                <Input name="correction" type="number" step="any" inputMode="decimal" placeholder={String(obs.value)} className="h-8 w-32" />
+                <Input name="correction" type="number" step="any" inputMode="decimal" placeholder={was === null ? "New figure" : String(obs?.value ?? was)} className="h-8 w-32" />
               </label>
             )}
             <div className="ml-auto flex gap-2">

@@ -5,6 +5,7 @@ import { templateStepLabel } from "./template-step-label";
 import type { WorkflowTemplateSummary } from "@ziffr/core/workflow-templates";
 import type { Workflow } from "@ziffr/core/types";
 import { createWorkflowFromTemplate, saveAsWorkflowTemplate } from "@/app/deck-workflow-template-actions";
+import { FromAPack } from "@/components/from-a-pack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -102,6 +103,7 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
                 {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </label>
+            <FromAPack />
             {t && (
               <>
                 {t.description && <p className="text-muted-foreground">{t.description}</p>}

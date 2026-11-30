@@ -7,7 +7,7 @@ import { TRIAL_LIMITS } from "./trial-limits";
 import { SLIDE_EDITOR_KEY_MAX } from "./slide-editor-license";
 
 /** A section of the Installation Settings page. */
-export type SettingsSectionId = "mail" | "replies" | "telegram" | "slack" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
+export type SettingsSectionId = "mail" | "replies" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
 export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number };
@@ -21,6 +21,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "replies", title: "Replies by email", purpose: "People answer a request for a value, a question or a task by replying to its email. Your inbound mail provider takes the replies and forwards each one to Ziffr, signed.", ready: true },
   { id: "telegram", title: "Telegram", purpose: "A bot that asks for values and takes the answers in Telegram. Each Workspace turns it on for itself.", ready: true },
   { id: "slack", title: "Slack", purpose: "Ziffr's Slack app, which Workspaces connect to their Slack with one click.", ready: true },
+  // Offered only with ZIFFR_TEAMS_PREVIEW=1 while it is being built (spec 0076).
+  { id: "teams", title: "Microsoft Teams", purpose: "A bot of your own in Microsoft Teams. A preview that is still being built: Ziffr checks and receives what Teams sends the bot, and lets an Owner or Admin connect their organisation; nothing else is sent yet.", ready: true },
   { id: "slides", title: "Slide editor", purpose: "Decks and free layouts are drawn with tldraw. Free layouts are offered only with a license key. On an https address tldraw shows both only with a key from tldraw (https://tldraw.dev/pricing: a 100-day free trial, commercial and hobby licenses); without one a notice stands in their place. The license must list the domain people reach Ziffr at. The key goes to the browser of whoever sees a deck or a free layout, View Links included.", ready: true },
   { id: "limits", title: "Workspace Limits", purpose: "The most Metrics a Workspace may hold, Archived Metrics not counted. Without a default or a limit of its own, a Workspace has no limit.", ready: true },
   { id: "sending", title: "Sending limits", purpose: "How much one Workspace, person or key may send and store in a day: emails, chat messages, Alerts, values, calls, Webhooks, sign-in links. They keep one Workspace or one program from using up the mail provider, the chat apps or the server. Each has a range, and none can be switched off. Lowering one never deletes or stops what exists: only what is new waits. The same for every Workspace, whatever its Metrics limit.", ready: true },
@@ -54,6 +56,12 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "Under App Credentials too: choose Show and copy it." },
   { name: "ZIFFR_SLACK_SIGNING_SECRET", section: "slack", label: "Signing Secret", secret: true,
     help: "Under App Credentials too. Slack signs every request it sends Ziffr with it." },
+  { name: "ZIFFR_TEAMS_APP_ID", section: "teams", label: "App ID", secret: false, placeholder: "00000000-0000-0000-0000-000000000000",
+    help: "The Application (client) ID of the app registration behind your Azure Bot." },
+  { name: "ZIFFR_TEAMS_APP_SECRET", section: "teams", label: "Client secret", secret: true,
+    help: "A client secret of that app registration: its value, not its Secret ID. It expires on the date you chose for it." },
+  { name: "ZIFFR_TEAMS_TENANT_ID", section: "teams", label: "Tenant ID", secret: false, placeholder: "00000000-0000-0000-0000-000000000000",
+    help: "The Directory (tenant) ID of the organisation the app registration belongs to." },
   { name: "ZIFFR_TURNSTILE_SITE_KEY", section: "bots", label: "Site key", secret: false, placeholder: "0x4AAAAAAA…",
     help: "In the Cloudflare dashboard, under Turnstile, add a widget for this Ziffr's domain (mode Managed) and copy its site key. It must be the same widget's as the secret key: a wrong one stops every sign-in until it is removed." },
   { name: "ZIFFR_TURNSTILE_SECRET", section: "bots", label: "Secret key", secret: true,

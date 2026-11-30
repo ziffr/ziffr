@@ -14,6 +14,7 @@ import { getMetrics } from "./workspace-data";
 import { yearStartFor } from "./fiscal-year";
 import { workingPeriod } from "./workflow-rules";
 import type { Period } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** One person the viewer may fill in for. `wait` is why filling in is not open yet, in words; null when it is open now. */
 type FillInPerson = { id: string; name: string; wait: string | null };
@@ -80,7 +81,7 @@ export async function workflowFillIns(actor: Actor, workflowId: number): Promise
   const metrics = (await getMetrics(ws)).filter((m) => !m.formula && (m as typeof m & { workflow_id?: number | null }).workflow_id === workflowId);
   if (!metrics.length) return [];
   // The day the Metric page uses for "the period it is working on", so both pages offer the same period.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await workspaceToday(ws);
   // One offer per Metric, asked side by side (each asks the same rule as the Metric's page).
   const offers = await Promise.all(metrics.map(async (m) => fillInOffer(actor, m.id, workingPeriod(today, m.period as Period, await yearStartFor(ws, m.period as Period)))));
   return offers.filter((o): o is FillInOffer => o !== null);

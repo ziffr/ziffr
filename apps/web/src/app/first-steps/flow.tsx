@@ -8,6 +8,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
 import { draftKey, dropDraft, keepDraft, keepTopic, loadDraft, loadTopic } from "./draft";
+import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
 import { Shell } from "./shell";
@@ -17,7 +18,12 @@ const never = () => () => {};
 /** First Steps. Drawn in the browser only: what shows depends on what this browser has kept. */
 export function FirstStepsFlow({ context }: { context: FirstStepsContext }) {
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  return inBrowser ? <Flow key={context.workspace?.id ?? ""} context={context} /> : null;
+  // As the page was first drawn: making the third Workspace of a trial draws the page again with a refusal, which must
+  // not replace the screen that is on its way to the new Workspace.
+  const [refused] = useState(() => (context.offer?.refused ? context.offer.words : null));
+  if (!inBrowser) return null;
+  // Said before any question, so nobody answers them all and is refused at the end.
+  return refused ? <Refusal words={refused} context={context} /> : <Flow key={context.workspace?.id ?? ""} context={context} />;
 }
 
 // How many First Steps entries lie behind this one in the browser's history; a freshly loaded page has none.
@@ -94,7 +100,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
 
   const Screen = SCREENS[screen];
   return (
-    <Shell screen={screen} answers={answers} made={made !== null} onBack={screen === "who" ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
+    <Shell screen={screen} answers={answers} made={made !== null} home={context.hasWorkspace} onBack={screen === "who" ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
       <Screen key={screen} context={context} answers={answers} update={update} go={go} next={next} leave={leave} />
       {dialog}
     </Shell>

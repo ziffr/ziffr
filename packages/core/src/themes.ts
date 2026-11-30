@@ -1,10 +1,13 @@
 // Themes (GLOSSARY: Theme): a theme becomes CSS custom properties on the element that holds content.
 // Widgets, stories and slides only use tokens, so one wrapper repaints all of them. Pure.
 import type { SlideTone } from "@ziffr/pack/slide-element";
+import { mixHex } from "@ziffr/pack/theme-dark";
 import type { FontId, SlideDesign, Theme, ThemeDarkColours, ThemeSlides, ThemeTokens } from "./types";
 
 type Font = { label: string; stack: string; href?: string; /** The name PowerPoint looks for. */ office: string; kind: "sans" | "serif" | "mono" };
 const G = (family: string) => `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+// A font Ziffr serves itself, from apps/web/public/fonts, its licence beside it. Relative, so it comes from this Installation.
+const OWN = (id: FontId) => `/fonts/${id}/font.css`;
 
 /** The fonts a Theme can use, with the stylesheet that loads them and the name PowerPoint knows. */
 export const FONTS: Record<FontId, Font> = {
@@ -18,6 +21,11 @@ export const FONTS: Record<FontId, Font> = {
   arial: { label: "Arial", stack: "Arial, Helvetica, sans-serif", office: "Arial", kind: "sans" },
   "geist-mono": { label: "Geist Mono", stack: '"Geist Mono", ui-monospace, monospace', href: G("Geist+Mono:wght@400"), office: "Consolas", kind: "mono" },
   "ibm-plex-mono": { label: "IBM Plex Mono", stack: '"IBM Plex Mono", ui-monospace, monospace', href: G("IBM+Plex+Mono:wght@400;500"), office: "IBM Plex Mono", kind: "mono" },
+  geologica: { label: "Geologica", stack: '"Geologica", ui-sans-serif, system-ui, sans-serif', href: OWN("geologica"), office: "Geologica", kind: "sans" },
+  "geologica-sharp": { label: "Geologica Sharp", stack: '"Geologica Sharp", ui-sans-serif, system-ui, sans-serif', href: OWN("geologica-sharp"), office: "Geologica", kind: "sans" },
+  "bricolage-grotesque": { label: "Bricolage Grotesque", stack: '"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif', href: OWN("bricolage-grotesque"), office: "Bricolage Grotesque", kind: "sans" },
+  "bricolage-condensed": { label: "Bricolage Grotesque Condensed", stack: '"Bricolage Grotesque Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif', href: OWN("bricolage-condensed"), office: "Bricolage Grotesque", kind: "sans" },
+  newsreader: { label: "Newsreader", stack: '"Newsreader", Georgia, serif', href: OWN("newsreader"), office: "Newsreader", kind: "serif" },
 };
 
 /** A colour as stored in a Theme: # and six hex digits. */
@@ -38,11 +46,8 @@ export function slideDesign(theme: Theme | undefined, footer?: string | null): S
 
 const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a} ${pct}%, ${b})`;
 
-/** Two colours mixed, as a colour of its own: `pct` of the first. Plain hex, so files and PowerPoint can read it. */
-export function mixHex(a: string, b: string, pct: number): string {
-  const part = (c: string, i: number) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16);
-  return `#${[0, 1, 2].map((i) => Math.round(part(a, i) * (pct / 100) + part(b, i) * (1 - pct / 100)).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-}
+/** Two colours mixed, as plain hex: the one copy is the Theme file checks' own. */
+export { mixHex };
 
 /** Every colour a Slide Element may name (spec 0057), and the pale tint behind an off-target row, as plain hex. A Theme
  * that names no cover colours gets them from its own: its darker end as the cover, its other end for the words on it. */
@@ -67,10 +72,10 @@ export function slideTones(t: ThemeTokens): Record<SlideTone | "bad-soft", strin
  * page inherits from the viewer's Appearance (appearance.css), so the first paint is right with no script. Without it
  * the Theme is always as designed. */
 export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Record<string, string | number | undefined> {
-  // The colours Slide Elements name. In the dark variant the cover stays as designed (it is a dark panel already); the
-  // rest follows the dark colours.
+  // The colours Slide Elements name. In the dark variant the cover stays as designed (it is a dark panel already) unless
+  // the dark colours name it; the rest follows the dark colours.
   const designed = slideTones(t);
-  const darkTones = dark ? { ...slideTones({ ...t, ...dark, soft: undefined }), cover: designed.cover, "cover-text": designed["cover-text"], "cover-accent": designed["cover-accent"] } : null;
+  const darkTones = dark ? { ...slideTones({ ...t, ...dark, soft: dark.soft }), cover: dark.cover ?? designed.cover, "cover-text": dark.coverText ?? designed["cover-text"], "cover-accent": dark.coverAccent ?? designed["cover-accent"] } : null;
   const tones = Object.fromEntries((Object.keys(designed) as (keyof typeof designed)[]).map((k) => [`--tone-${k}`, darkTones && darkTones[k] !== designed[k] ? `light-dark(${designed[k]}, ${darkTones[k]})` : designed[k]]));
   const pick = (k: "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "good" | "bad" | "band", base: string = t[k]) => (dark ? `light-dark(${base}, ${dark[k]})` : base);
   const dataAt = (i: number, fallback: string) => (dark && t.data[i] ? `light-dark(${t.data[i]}, ${dark.data[i] ?? dark.data[dark.data.length - 1]})` : t.data[i] ?? fallback);

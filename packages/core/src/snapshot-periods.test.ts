@@ -141,6 +141,33 @@ describe("data as of a day, from data that is missing parts", () => {
     expect([all.breakdowns[1], all.pending[1], all.locked[1]]).toEqual([{ "2026-09-01": [] }, [], ["2026-09-01"]]);
   });
 
+  it("cuts the running totals with their Metric and leaves the data it was given alone", () => {
+    const rev = { id: 1, slug: "rev", period: "month" } as never;
+    const visits = { id: 2, slug: "visits", period: "day" } as never;
+    const given = () => ({
+      metrics: [rev, visits],
+      series: { rev: [], visits: [] },
+      breakdowns: {},
+      condensed: { 1: [{ periodEnd: "2025-12-31" }, { periodEnd: "2026-12-31" }] },
+      pending: {},
+      soFar: { 1: ["2026-09-01", "2026-10-01"], 2: ["2026-10-20"] },
+      locked: {},
+    });
+    const data = given();
+    const cut = dataAsOfEach(data as never, new Map([[1, "2026-09-30"]]));
+    expect(cut.soFar).toEqual({ 1: ["2026-09-01"], 2: ["2026-10-20"] });
+    expect(cut.condensed).toEqual({ 1: [{ periodEnd: "2025-12-31" }] });
+    expect(data).toEqual(given());
+    expect(dataAsOf(data as never, "2026-09-30").soFar).toEqual({ 1: ["2026-09-01"], 2: [] });
+    // A cut Metric without a running total has none afterwards.
+    expect(dataAsOfEach({ ...data, soFar: { 2: ["2026-10-20"] } } as never, new Map([[1, "2026-09-30"]])).soFar).toEqual({ 1: [], 2: ["2026-10-20"] });
+    // Nor does a cut Metric without Condensed Values get any.
+    expect(dataAsOfEach(data as never, new Map([[2, "2026-10-31"]])).condensed).toEqual({ 1: data.condensed[1], 2: [] });
+    // Data without running totals is given none.
+    expect(dataAsOfEach({ ...data, soFar: undefined } as never, new Map([[1, "2026-09-30"]])).soFar).toBeUndefined();
+    expect("soFar" in dataAsOf({ metrics: [], series: {} } as never, "2026-09-30")).toBe(false);
+  });
+
   it("lists at most MAX_METRIC_PERIODS, however long the span it is given", () => {
     const twoYears = { kind: "year" as const, start: "2026-01-01", end: "2027-12-31", label: "2026 and 2027" };
     const days = metricPeriodsIn("day", twoYears, JANUARY);

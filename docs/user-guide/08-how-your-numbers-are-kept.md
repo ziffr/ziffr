@@ -43,7 +43,8 @@ Keep in mind:
 | Action | Can it be undone? | Who |
 | --- | --- | --- |
 | Delete one value | There is no such action. Send it again if the rule allows, or correct it. | |
-| Replace or correct a value | No button brings the earlier number back. Enter it again: send it where the rule overwrites, or propose it as a Correction. | The Metric Owner accepts Corrections, except for a value they filled in. In a [Self-check](11-workflows.md#checking-your-own-value) a submitter's correction applies at once. |
+| [Undo a value](10-metrics.md#undoing-a-value) you sent | Yes, your latest value for a period, for 24 hours: what was there before comes back. Not once the period is locked, someone else approved the value or a Correction was made, nor for a value with a Breakdown. | Whoever sent it |
+| Replace or correct a value | After that, no button brings the earlier number back. Enter it again: send it where the rule overwrites, or propose it as a Correction. | The Metric Owner accepts Corrections, except for a value they filled in. In a [Self-check](11-workflows.md#checking-your-own-value) a submitter's correction applies at once. |
 | Lock a period | Yes, **Unlock** with a reason. The Workflow box offers it only for the last period that has ended. | The Metric Owner |
 | Show a Snapshot | No. It cannot become a draft again. | The dashboard's owner and Editors |
 | Delete a Snapshot | No: its numbers, words and Versions are gone. You can take the period again by hand, from the dashboard and values as they are then. It is not taken by itself again. | Only the dashboard's owner |

@@ -5,7 +5,7 @@
 // their Pack has. Read from the Pack files themselves.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MADE_UP_LEVELS, MADE_UP_SHARES, madeUpLevel, madeUpOf, madeUpRelatives, madeUpTargetsOf, madeUpUntil, type MadeUpMember, type MadeUpSet } from "./practice-relations";
+import { MADE_UP_LEVELS, MADE_UP_SHARES, madeUpLevel, madeUpOf, madeUpPackId, madeUpRelatives, madeUpTargetsOf, madeUpUntil, type MadeUpMember, type MadeUpSet } from "./practice-relations";
 import { madeUpPeriods } from "./practice-numbers";
 import { JANUARY, periodStart } from "./periods";
 import { repoFile } from "./test/repo-file";
@@ -218,6 +218,16 @@ describe("a made-up part and its whole", () => {
       expect([period, overdue <= open * 0.3]).toEqual([period, true]);
     }
     expect(compared).toBeGreaterThan(10);
+  });
+});
+
+describe("the Pack made-up numbers go by", () => {
+  it("is a signed ziffr/ Pack, never an uploaded file under its id or another author's Pack", () => {
+    expect(madeUpPackId("ziffr/sales-forecast", true)).toBe("ziffr/sales-forecast");
+    expect(madeUpPackId("ziffr/sales-forecast", false)).toBeNull();
+    expect(madeUpPackId("someone/sales-forecast", true)).toBeNull();
+    expect(madeUpPackId("ziffr-fan/sales-forecast", true)).toBeNull();
+    expect(madeUpLevel(null, "commit")).toEqual(madeUpLevel("someone/else", "commit"));
   });
 });
 

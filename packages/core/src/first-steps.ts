@@ -74,8 +74,8 @@ const UNMARKED_FOR = 60 * 60 * 1000;
 
 // The Workspace an attempt a moment ago made and could not mark as First Steps': made within the hour with this name,
 // the person its Owner and the only one in it, with no Metric, dashboard, Contact or invitation and no saved Workspace
-// Profile, so that nothing made by hand is overwritten. It is taken up instead of making a second one, which a trial or
-// the limit of one Workspace per person would refuse.
+// Profile, so that nothing made by hand is overwritten. It is taken up instead of making a second one, which would
+// use up one of a trial's three or be refused by the limit of one Workspace per person.
 async function leftUnmarked(personId: string, name: string): Promise<string | null> {
   const unread = () => new Error("The Workspace could not be created.");
   const { data: mine, error } = await db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner");

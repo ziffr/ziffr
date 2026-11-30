@@ -84,7 +84,7 @@ export function declarationsFrom(manifest: unknown, entries: DeclaredEntry[], te
       const placed = maps.dashboards.get(t.pack_key);
       return { key: t.pack_key, name: t.name, slots: slots(t), ...some("per", placed?.per), ...some("viewers", placed?.viewers), ...some("editors", placed?.editors) };
     }),
-    decks: of("deck").map((t) => ({ key: t.pack_key, name: t.name, slots: slots(t) })),
+    decks: of("deck").map((t) => ({ key: t.pack_key, name: t.name, slots: slots(t), ...((t.body as { made?: unknown } | null)?.made ? { made: true } : {}) })),
     workflows: of("workflow").map((t) => workflowOf(t, maps.workflows.get(t.pack_key))),
     feeds,
   };

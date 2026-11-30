@@ -20,6 +20,7 @@ import type { Metric, PeriodState, Profile, Workflow, WorkflowConfig, WorkflowSt
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DemoControls } from "@/components/demo-controls";
+import { FromAPack } from "@/components/from-a-pack";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import type { WorkflowTemplateSummary } from "@ziffr/core/workflow-templates";
 import { NewWorkflowFromTemplate, SaveWorkflowTemplate } from "./templates";
@@ -106,8 +107,11 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
           </Link>
         ))}
         <Button variant="ghost" className="w-full justify-start" disabled={pending} onClick={() => run(async () => { const id = unwrap(await saveWorkflow(null, "New workflow", BLANK)); router.push(`/workflows?id=${id}`); })}><Plus aria-hidden /> New workflow</Button>
-        {canCreate && templates.length > 0 && <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name }))} />}
+        {/* With no Workflow Template there is no window to offer a Pack in; an empty page offers it beside this list. */}
+        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
       </nav>
+
+      {!current && <FromAPack start className="self-start justify-self-start" />}
 
       {current && (
         <div className={cn("grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]", !picked && "max-md:hidden")}>
@@ -190,7 +194,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                       </div>
                       <div className="text-xs text-muted-foreground">{periodLabel(period, m.period, yearStart)}, due {formatDate(dueDate(period, m.period, cfg))}</div>
                       <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                        <span className={cn("rounded-[var(--radius-input)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--color-ink)]" : st?.state === "approval" ? "border-[var(--color-accent-2)] text-[var(--color-accent-2)]" : "border-border")}>{st ? STATE_LABEL[st.state] : "Not started"}</span>
+                        <span className={cn("rounded-[var(--radius-input)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--color-ink)]" : st?.state === "approval" ? "border-[var(--color-accent-2)] text-[var(--color-accent-2)]" : "border-border")}>{st ? (st.state === "submitted" && st.so_far ? "So far, not final yet" : STATE_LABEL[st.state]) : "Not started"}</span>
                       </div>
                       {st?.note && <p className="mt-1 text-xs text-muted-foreground">{st.note}</p>}
                       {(() => { const offer = fillIns.find((f) => f.metricId === m.id && f.period === period); return offer ? <div className="mt-2"><FillIn offer={offer} metricName={m.name} periodLabel={periodLabel(period, m.period, yearStart)} placeholder={m.unit || "Value"} numberStyle={numberStyle} /></div> : null; })()}

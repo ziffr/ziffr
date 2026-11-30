@@ -5,7 +5,7 @@ import { chapterOf, CUSTOMER_LABEL, FIRST_STEPS_CHAPTERS, TOPIC_LABEL, USED_BY_L
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
 import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
 import { signOut } from "@/app/auth-actions";
-import { FRAME_TAP as TAP, GuidedFrame } from "@/components/guided-frame";
+import { FRAME_TAP as TAP, FullLoadLink, GuidedFrame } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,8 @@ type ShellProps = {
   answers: FirstStepsAnswers;
   /** Whether the Workspace exists: then there is somewhere to go instead of signing out. */
   made: boolean;
+  /** Whether this person has a Workspace already and starts one more: then Home is the way out. */
+  home?: boolean;
   /** Null on the first screen. */
   onBack: (() => void) | null;
   onStartOver: () => void;
@@ -36,8 +38,8 @@ type ShellProps = {
   children: React.ReactNode;
 };
 
-/** The chapters and answers beside a screen, and Back, Start over, and Sign out or Finish later. */
-export function Shell({ screen, answers, made, onBack, onStartOver, onSignOut, onLater, children }: ShellProps) {
+/** The chapters and answers beside a screen, and Back, Start over, and Finish later, Back to Home or Sign out. */
+export function Shell({ screen, answers, made, home = false, onBack, onStartOver, onSignOut, onLater, children }: ShellProps) {
   const ways = (
     <>
       {screen !== "who" && <Button type="button" variant="ghost" className={TAP} onClick={onStartOver}>Start over</Button>}
@@ -45,6 +47,8 @@ export function Shell({ screen, answers, made, onBack, onStartOver, onSignOut, o
         // A plain link: the app around Home is not drawn here, so it is loaded anew.
         // eslint-disable-next-line @next/next/no-html-link-for-pages
         <a href="/" className={cn(buttonVariants({ variant: "ghost" }), TAP)} onClick={(e) => { e.preventDefault(); onLater(); }}>Finish later</a>
+      ) : home ? (
+        <FullLoadLink href="/" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Back to Home</FullLoadLink>
       ) : (
         <form action={signOut} onSubmit={onSignOut}><Button type="submit" variant="ghost" className={TAP}>Sign out</Button></form>
       )}

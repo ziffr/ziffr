@@ -6,7 +6,6 @@
 // a word used only on hidden Metrics answers exactly as a word nobody uses.
 // Metric names may be sealed (spec 0028, step 2): this searches the visible list in the app, after the core has opened
 // the names, never in the database, so it works the same sealed or plain.
-import { format } from "date-fns";
 import { assertScope, type Actor, type KeyActor } from "./actor";
 import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { yearStartOf } from "./fiscal-year";
@@ -20,6 +19,7 @@ import { answerReadingOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
 import { tellApart } from "./metric-names";
 import type { Metric } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** One thing found. A `period` result is one Metric's value for one period: `period` is its first day, `label` its
  * name ("March 2026"); it leads to the Period Record. */
@@ -67,8 +67,8 @@ function matching(metrics: readonly Metric[], terms: readonly string[]): Metric[
  * results first. A Guest sees only themselves, their own Groups and the Workflows of Metrics shared with them. */
 export async function search(actor: Actor, query: unknown): Promise<SearchResult[]> {
   const ws = actor.workspaceId;
-  const [metrics, yearStart, reading] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws)]);
-  const q = parseSearchQuery(query, format(new Date(), "yyyy-MM-dd"), yearStart, reading.languages, reading.monthFirst);
+  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
+  const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
   if (!q.all.length) return [];
   const [visible, dashboards, decks] = await Promise.all([visibleMetricIds(ws, actor.personId, metrics), visibleDashboards(ws, actor.personId), visibleDecks(ws, actor.personId)]);
   const sight = await tagSight(actor);
@@ -82,7 +82,7 @@ export async function search(actor: Actor, query: unknown): Promise<SearchResult
   const withNote = (r: SearchResult): SearchResult => ((r.kind === "metric" || r.kind === "period") && noteFor.has(r.slug) ? { ...r, hint: noteFor.get(r.slug) } : r);
   return [
     ...tagResults(sight.tags, q.all),
-    ...resultsFor(seen, q, yearStart, new Date(), sight.namesByMetric).map(withNote),
+    ...resultsFor(seen, q, yearStart, today, sight.namesByMetric).map(withNote),
     ...ranked(dashboards, q.all).map((d) => ({ kind: "dashboard" as const, id: d.id, name: d.name })),
     ...ranked(decks, q.all).map((d) => ({ kind: "deck" as const, id: d.id, name: d.name })),
     ...workflows, ...people, ...groups, ...records,
@@ -135,8 +135,7 @@ async function recordResults(actor: Actor, metrics: readonly Metric[], visible: 
 }
 
 /** The Metric and "Metric + period" results among Metrics the person sees. Not past: a period that has not begun. */
-function resultsFor(visible: readonly Metric[], q: SearchQuery, yearStart: YearStart, now: Date, tagNames: ReadonlyMap<number, readonly string[]> = new Map()): SearchResult[] {
-  const today = format(now, "yyyy-MM-dd");
+function resultsFor(visible: readonly Metric[], q: SearchQuery, yearStart: YearStart, today: string, tagNames: ReadonlyMap<number, readonly string[]> = new Map()): SearchResult[] {
   const byName = q.name.length ? matching(visible, q.name) : [];
   const periodResults: SearchResult[] = [];
   for (const m of byName) {
@@ -188,15 +187,14 @@ export type Found = { slug: string; name: string; archived: boolean; period: str
 export async function findMetrics(actor: Actor | KeyActor, query: unknown): Promise<Found[]> {
   assertScope(actor, "metrics:read");
   const ws = actor.workspaceId;
-  const [metrics, yearStart, reading] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws)]);
-  const now = new Date();
-  const q = parseSearchQuery(query, format(now, "yyyy-MM-dd"), yearStart, reading.languages, reading.monthFirst);
+  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
+  const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
   if (!q.all.length) return [];
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   // A key sees what its creator sees (the same personId as above); tagSight reads nothing else of the actor.
   // If keys ever get limits narrower than their creator's sight, they must be applied here, where the key becomes a plain Actor.
   const { namesByMetric } = await tagSight({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
-  return resultsFor(metrics.filter((m) => visible.has(m.id)), q, yearStart, now, namesByMetric).flatMap((r): Found[] =>
+  return resultsFor(metrics.filter((m) => visible.has(m.id)), q, yearStart, today, namesByMetric).flatMap((r): Found[] =>
     r.kind === "period" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: r.period, period_label: r.label }]
       : r.kind === "metric" ? [{ slug: r.slug, name: r.name, archived: r.archived, period: null, period_label: null, ...(r.tag ? { matched_by: "tag" as const } : {}) }] : []);
 }

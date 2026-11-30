@@ -9,8 +9,12 @@ import { formatDate } from "@ziffr/core/format";
 import { themeLook } from "@ziffr/core/theme-look";
 import { publicLook } from "@ziffr/core/brand-logo";
 import { themeFor } from "@ziffr/core/themes";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { BrandBar } from "@/components/brand-bar";
 import { NO_LINK, tokenFor, viewCookie } from "@/lib/view-address";
+import { isDescribed } from "@ziffr/core/deck-form";
+import { drawLinkDeck } from "@/decks/slides/made-drawing";
+import { Presenter } from "@/app/decks/[id]/present/presenter";
 
 // A View Link (GLOSSARY: View Link): no login, no viewer, nothing to act on. Never cached or indexed. The link leads
 // here by way of /v/<token>; what lets this page show anything is the cookie set there, for this link alone.
@@ -48,6 +52,12 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
   // bottom, with only the cards and their numbers (spec 0013). Frozen links from when stories were their own thing keep theirs.
   const intro = view.intro || view.story?.intro || "";
   if (view.type === "dashboard" && (intro || view.snapshot)) return <div className="px-4 py-10"><BrandBar look={look} footer className="mx-auto mb-8 max-w-3xl" /><DashboardReader dashboard={{ id: view.id, name: view.name, intro, theme_id: view.themeId }} widgets={view.widgets ?? []} data={view.data} readOnly />{note && <p className="mx-auto mt-10 max-w-3xl text-xs text-muted-foreground">{note}</p>}</div>;
+  // A deck Ziffr made is drawn here, on the server (spec 0069): the browser gets the drawing of the slides the link
+  // shows, not their data, and nothing to download.
+  if (view.type === "deck" && isDescribed(view.document)) {
+    const drawing = drawLinkDeck(view, await workspaceToday(view.workspaceId ?? "", new Date(view.asOf)));
+    return drawing ? <Presenter name={view.name} drawing={drawing} start={0} note={note} /> : gone;
+  }
   if (view.type === "deck") return <PublicSlideshow deck={{ id: view.id, name: view.name, document: view.document, theme_id: view.themeId, footer: view.footer ?? null }} data={view.data} note={note} />;
   return (
     <PresentDashboard

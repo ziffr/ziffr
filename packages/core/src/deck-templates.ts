@@ -23,7 +23,9 @@ async function deckTemplate(actor: Pick<Actor, "workspaceId" | "role">, id: numb
   // A Guest creates nothing, so no team template is theirs to read, not even by id (rule 3).
   if (!Number.isInteger(id) || actor.role === "guest") return null;
   const { data } = await db().from("team_templates").select("id, owner_id, kind, name, description, view, slots, body, w, h, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).eq("kind", "deck").maybeSingle();
-  return (data as DeckTemplate | null) ?? null;
+  const found = (data as DeckTemplate | null) ?? null;
+  // One that lists Slide Types has no drawn slides to start from: `makeDeckFromTemplate` (deck-write.ts) makes its deck.
+  return found?.body.made ? null : found;
 }
 
 /** The team's Deck Templates. A Slot's suggested Metrics are cut to the ones this person sees (rule 3). */
@@ -31,7 +33,7 @@ export async function listDeckTemplates(actor: Pick<Actor, "workspaceId" | "pers
   // A Guest creates nothing, so the team's templates are not theirs to read (rule 3).
   if (actor.role === "guest") return [];
   const { data } = await db().from("team_templates").select("id, owner_id, name, description, slots, body").eq("workspace_id", actor.workspaceId).eq("kind", "deck").order("name");
-  const rows = (data ?? []) as Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots" | "body">[];
+  const rows = ((data ?? []) as Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots" | "body">[]).filter((t) => !t.body.made);
   if (!rows.length) return [];
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   return rows.map((t) => ({

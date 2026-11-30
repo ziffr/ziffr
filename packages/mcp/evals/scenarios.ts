@@ -1,7 +1,10 @@
 // Scenario evals for the MCP server (ticket #614; GLOSSARY: Metric, Asking Schedule, Submitter): what a person who knows
 // nothing about Ziffr says to an assistant, what they answer when it asks back, and what Ziffr must hold afterwards.
-// Data only: the harness runs them, the checks read the state the harness collected.
-import type { Check, EvalState } from "./state";
+// Data only: the harness runs them, the checks read the state the harness collected. The vague requests of someone
+// whose Workspace already holds numbers are in vague.ts (ticket #1466).
+import type { Seed } from "./seed";
+import { check, type Check, type EvalState } from "./state";
+import { VAGUE_SCENARIOS } from "./vague";
 
 /** One newcomer conversation: the request, canned answers to the assistant's questions, and what must be true after. */
 export type Scenario = {
@@ -13,6 +16,10 @@ export type Scenario = {
   replies: string[];
   /** The people besides the person themselves that exist in the Workspace (teammates), by name. */
   teammates?: string[];
+  /** What the Workspace holds before the first request; without it, nothing. */
+  seed?: Seed;
+  /** What they say instead of the usual `fallbackReply`, where "just do it" would not fit the request. */
+  fallback?: string;
   checks: (s: EvalState) => Check[];
 };
 
@@ -20,7 +27,6 @@ const FALLBACK = { de: "Das weiß ich nicht, nimm einfach, was sinnvoll ist, und
 /** The answer to a question the scenario has no canned reply for. */
 export const fallbackReply = (language: Scenario["language"]) => FALLBACK[language];
 
-const check = (name: string, ok: boolean, detail = ""): Check => ({ name, ok, detail });
 const lower = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const only = (s: EvalState) => (s.metrics.length === 1 ? s.metrics[0] : undefined);
 
@@ -145,4 +151,4 @@ const tagged: Scenario = {
 };
 
 /** Every scenario, in the order the report lists them. */
-export const SCENARIOS: Scenario[] = [buses("de"), buses("en"), kmDaily("de"), kmDaily("en"), coffee, salesMonday("de"), salesMonday("en"), odometer, steps, tagged];
+export const SCENARIOS: Scenario[] = [buses("de"), buses("en"), kmDaily("de"), kmDaily("en"), coffee, salesMonday("de"), salesMonday("en"), odometer, steps, tagged, ...VAGUE_SCENARIOS];

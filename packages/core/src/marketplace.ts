@@ -1,25 +1,36 @@
 // The Marketplace connection (spec 0030, GLOSSARY: Marketplace, Pack, Installation Settings): Ziffr's server, never a
 // browser, asks the Marketplace for lists of Packs, a Pack's page, a version's file, and which installed Packs have
 // newer versions. Off unless an Installation Admin turns it on (ZIFFR_MARKETPLACE).
-// Security: what goes out is only what is asked for (a search, a Pack's id and version), the Installation's list of
-// installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. The
+// Security: what goes out is only what is asked for (a search's words and the filters and Pack Tag a person chose, a
+// Pack's id and version), the Installation's list of installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. The
 // address is https, never inside this server's own network (unless ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1), the connection
 // goes to the address that was checked, redirects are not followed, and every answer is held to a size, a time and a
 // shape before it is used. A Pack's file must come with a Signed Statement about exactly that file by a key this Ziffr
 // trusts and has not seen revoked (spec 0059; @ziffr/pack/marketplace), and is then checked in full like any Pack: the
 // signature says where a file came from, the checks are the protection. A Pack counts as withdrawn, or as restored,
 // only by such a statement too; of two, the one with the higher sequence, so leaving one out changes nothing. A
-// statement of a key revoked since is not believed.
-import { checkRevocation, checkWithdrawal, isWholeText, marketplaceKeyId, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+// statement of a key revoked since is not believed. A listing is not signed: it only says what to show, and of what it
+// says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
+// preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
+// installs the very bytes it just verified, only when their mark is the one the person looked at.
+import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+import { knownAudience } from "@ziffr/pack/audience";
+import { isPackTag } from "@ziffr/pack/pack-tag";
+import { createHash } from "node:crypto";
+import { TOPICS } from "./first-steps-screens";
+import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { settingsInEffect } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
-import { checkPack, PACK_LIMITS, versionBelow } from "./pack";
-import { assertManages, installPack, previewPack, type PackOrigin, type PackRead } from "./packs";
+import { checkPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
+import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
-import { ZIFFR_VERSION } from "./ziffr-version";
+import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { privateMailHost } from "./mail-hosts";
+import { rememberListed } from "./marketplace-listed";
+import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
+import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
 
@@ -98,17 +109,17 @@ async function connection(): Promise<{ url: URL; env: Record<string, string | un
 }
 
 /** Asks the Marketplace one thing and reads its JSON answer, refused when it is not 200, too big, slow or not JSON. */
-async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown; maxBytes?: number } = {}): Promise<unknown> {
+async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown; maxBytes?: number; deadlineMs?: number } = {}): Promise<unknown> {
   const { url, env } = await connection();
   const target = new URL(path, url);
   let answer: Answer;
   try {
-    answer = await marketplaceTransport.request(target, { method: init.method ?? "GET", body: init.body === undefined ? undefined : JSON.stringify(init.body), maxBytes: init.maxBytes ?? MARKETPLACE_CONTRACT.listBytes, env });
+    answer = await marketplaceTransport.request(target, { method: init.method ?? "GET", body: init.body === undefined ? undefined : JSON.stringify(init.body), maxBytes: init.maxBytes ?? MARKETPLACE_CONTRACT.listBytes, env, deadlineMs: init.deadlineMs });
   } catch {
     throw new MarketplaceUnavailable();
   }
   if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
-  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not know that Pack or version.");
+  if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Pack or version (any more): it may have been withdrawn. Nothing was installed.");
   if (answer.status !== 200) throw new MarketplaceUnavailable();
   try {
     return JSON.parse(answer.body);
@@ -119,28 +130,134 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
 
 // The contract's own schemas, so Ziffr holds an answer to exactly what a service is checked against.
 const LISTING = MARKETPLACE_SCHEMAS.packs.properties!.packs.items!;
+// What spec 0072 added is read on its own, so that one part a reader does not take never hides the Pack.
+const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured"];
+const BASE_LISTING = { ...LISTING, properties: Object.fromEntries(Object.entries(LISTING.properties!).filter(([name]) => !ADDED.includes(name))) };
 const NAMED_VERSION = MARKETPLACE_SCHEMAS.updates.properties!.updates.items!;
 
 export type { MarketplaceListing };
 
-/** A listing kept only when every field passes, and only its known fields: the Marketplace's words are untrusted. */
+/** The filters and the Pack Tag a person chose for a search, and whether only First Steps' ready-made sets are asked. */
+export type MarketplaceFilters = { function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
+
+/** A listing kept only when every basic field passes, and only what Ziffr knows of it: the Marketplace's words are
+ * untrusted. Unknown audience keys, topics and sizes of screen, malformed tags, a malformed description and a malformed featured
+ * place are left out. */
 const listing = (x: unknown): MarketplaceListing | null => {
-  if (checkSchema(LISTING, x).length) return null;
+  if (checkSchema(BASE_LISTING, x).length) return null;
   const o = x as MarketplaceListing;
-  return { id: o.id, name: o.name, summary: o.summary, author: o.author, license: o.license, version: o.version, ...(o.newCreator === true ? { newCreator: true } : {}) };
+  const { topics, ...extras } = listedExtras(x);
+  const known = topics?.filter((t) => (TOPICS as readonly string[]).includes(t));
+  return { id: o.id, name: o.name, summary: o.summary, author: o.author, license: o.license, version: o.version, ...(o.newCreator === true ? { newCreator: true } : {}), ...extras, ...(known?.length ? { topics: known } : {}) };
 };
+
+/** No more Featured Packs than the contract allows, those with the first ranks: the others are shown as any Pack. */
+function holdFeatured(listings: MarketplaceListing[]): MarketplaceListing[] {
+  const featured = new Set(listings.filter((l) => l.featured).sort((a, b) => a.featured!.rank - b.featured!.rank).slice(0, MARKETPLACE_CONTRACT.featured));
+  return listings.map((l) => {
+    if (!l.featured || featured.has(l)) return l;
+    const rest = { ...l };
+    delete rest.featured;
+    return rest;
+  });
+}
+
+/** The parameters of a search from what a browser sent: only values Ziffr knows go out. */
+function chosen(filters: unknown): MarketplaceFilters {
+  const given = (filters && typeof filters === "object" ? filters : {}) as Record<string, unknown>;
+  const known = Object.entries(MARKETPLACE_FILTERS).flatMap(([name, part]) => {
+    const value = knownAudience({ [part]: [given[name]] })?.[part]?.[0];
+    return value ? [[name, value] as const] : [];
+  });
+  return { ...Object.fromEntries(known), ...(isPackTag(given.tag) ? { tag: given.tag } : {}), ...(given.firstSteps === true ? { firstSteps: true } : {}) };
+}
 
 /** Free Packs only: a paid one needs a purchase this Ziffr cannot make yet. */
 const free = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0";
 
-/** Searches the Marketplace for free Packs (Owners and Admins), the newest ones when no word is given, in the order it
- * answers: the search words are all that is sent. */
-export async function searchMarketplace(actor: Actor, query: string): Promise<MarketplaceListing[]> {
+/** Where a Pack's hand-over form is posted (spec 0073), or null while the connection is off or its address refused. The
+ * person's browser posts it, never this server. */
+export async function marketplaceHandOverAddress(): Promise<URL | null> {
+  const c = marketplaceConfig(await settingsInEffect());
+  return c.on && c.url ? new URL(HAND_OVER_PATH, c.url) : null;
+}
+
+/** Asks the Marketplace what became of a hand-over and answers its text, not yet checked; null when it does not know the
+ * Status Key. The Status Key goes in the request's body, to the Marketplace's status address and nowhere else; nothing
+ * else is sent. Asked by pack-draft-publish only, which says who may. */
+export async function marketplaceHandOverStatus(statusKey: string): Promise<string | null> {
+  const { url, env } = await connection();
+  let answer: Answer;
+  try {
+    answer = await marketplaceTransport.request(new URL(STATUS_PATH, url), { method: "POST", body: JSON.stringify({ statusKey }), maxBytes: MARKETPLACE_CONTRACT.statusBytes, env });
+  } catch {
+    throw new MarketplaceUnavailable();
+  }
+  if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
+  if (answer.status === 404) return null;
+  if (answer.status !== 200) throw new MarketplaceUnavailable();
+  return answer.body;
+}
+
+/** The search words as they go out: single spaces, cut to the contract's length. */
+function words(query: unknown): string {
+  // Cut by characters, so that none is cut in half.
+  return [...String(query ?? "").slice(0, 4 * MARKETPLACE_CONTRACT.query).replace(/\s+/g, " ").trim()].slice(0, MARKETPLACE_CONTRACT.query).join("");
+}
+
+/** One search of the Marketplace: the free Packs of its answer that Ziffr takes, and whether the answer was full. */
+async function searchList(actor: Actor, query: string, filters: unknown, deadlineMs?: number): Promise<{ packs: MarketplaceListing[]; full: boolean }> {
   assertManages(actor);
-  const q = String(query ?? "").replace(/\s+/g, " ").trim().slice(0, MARKETPLACE_CONTRACT.query);
-  const answer = await ask(`v1/packs?q=${encodeURIComponent(q)}`) as { packs?: unknown };
-  const packs = Array.isArray(answer?.packs) ? answer.packs.slice(0, MARKETPLACE_CONTRACT.results) : [];
-  return packs.map(listing).filter((l): l is MarketplaceListing => !!l && free(l));
+  const q = words(query);
+  const { url } = await connection();
+  const answer = await ask(marketplaceSearchPath({ q, ziffr: PACK_ZIFFR_VERSION, ...chosen(filters) }), { deadlineMs }) as { packs?: unknown } | null;
+  const all = Array.isArray(answer?.packs) ? answer.packs : [];
+  const found = holdFeatured(all.slice(0, MARKETPLACE_CONTRACT.results).map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
+  // Only what is listed here may be fetched for a card's picture (marketplace-drawings.ts).
+  rememberListed(url.href, found);
+  // Counted before any listing is left out: a full answer may have been cut, whatever Ziffr takes of it.
+  return { packs: found, full: all.length >= MARKETPLACE_CONTRACT.results };
+}
+
+/** Searches the Marketplace for free Packs (Owners and Admins), the newest ones when no word is given, in the order it
+ * answers. All that is sent is the search words, the filters and Pack Tag chosen, and Ziffr's version, so that each Pack
+ * is named in a version this Ziffr can read; nothing of the Workspace. */
+export async function searchMarketplace(actor: Actor, query: string, filters?: MarketplaceFilters): Promise<MarketplaceListing[]> {
+  return (await searchList(actor, query, filters)).packs;
+}
+
+/** How long a person waits for a list on the Packs page before the Marketplace is shown as not reachable. */
+export const MARKETPLACE_LIST_TIMEOUT_MS = 4_000;
+
+/** What Find a Pack shows for one question: the Packs listed, whether the answer was full (there may be more), and, for
+ * the list without a search, which of them fit this Workspace best; or that the Marketplace gave no answer Ziffr takes. */
+export type FoundPacks =
+  | { reachable: true; packs: MarketplaceListing[]; full: boolean; suggested: { id: string; because: Reason[] }[] }
+  | { reachable: false };
+
+/** Finds Packs for the Packs page (Owners and Admins): `searchMarketplace` with a short time limit, and an unreachable
+ * Marketplace as an answer rather than an error. Without a search word, filter or tag it also names up to three listed
+ * Packs the Workspace does not have that fit it, ranked here (spec 0052): what the ranking reads is never part of the
+ * request, and only Pack ids and the matched parts are returned. */
+export async function findPacks(actor: Actor, query: string, filters?: MarketplaceFilters): Promise<FoundPacks> {
+  let list: Awaited<ReturnType<typeof searchList>>;
+  try {
+    list = await searchList(actor, query, filters, MARKETPLACE_LIST_TIMEOUT_MS);
+  } catch (e) {
+    if (e instanceof MarketplaceUnavailable) return { reachable: false };
+    throw e;
+  }
+  const plain = !words(query) && !Object.keys(chosen(filters)).length;
+  return { reachable: true, ...list, suggested: plain && list.packs.length ? await suggestedAmong(actor, list.packs) : [] };
+}
+
+/** The listed Packs to suggest: the first three with a match, of those the Workspace does not have, equal matches in the
+ * list's order. A listing's audience is untrusted: all it can do is move that Pack up here. */
+async function suggestedAmong(actor: Actor, packs: MarketplaceListing[]): Promise<{ id: string; because: Reason[] }[]> {
+  const [answers, { data }] = await Promise.all([rankAnswers(actor), db().from("pack_installs").select("pack_id").eq("workspace_id", actor.workspaceId)]);
+  const have = new Set((data ?? []).map((r) => String(r.pack_id)));
+  const open = packs.filter((l) => !have.has(l.id));
+  return suggestedPacks(rankPacks(answers, open, open.map((l) => l.id))).map(({ id, because }) => ({ id, because }));
 }
 
 /** The keys this Ziffr trusts, by part: the ones it ships, and the server's own (ZIFFR_MARKETPLACE_PUBLIC_KEY,
@@ -198,7 +315,7 @@ const REFUSED: Record<StatementRefusal, string> = {
 /** A version's file from the Marketplace, its Signed Statement checked and the file checked to be the Pack and version
  * asked for. A file whose statement does not hold is refused (specs 0030 and 0059), whatever else it holds. `origin`
  * says what the statement proves, and whether a moderator looked. */
-async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin }> {
+export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string }> {
   const path = marketplaceVersionPath(String(packId), String(version));
   if (!path) throw new Forbidden();
   await assertNotWithdrawn(String(packId));
@@ -217,7 +334,7 @@ async function signedFile(packId: string, version: string): Promise<{ file: stri
   const res = checkPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
   if (res.ok && res.pack.license === "Ziffr-Pack-1.0") throw new MarketplaceUnavailable("Paid Packs cannot be installed yet.");
-  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed } };
+  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key };
 }
 
 /** A Marketplace Pack's Preview, as for a file, shown as from the Marketplace (Owners and Admins), with the address of
@@ -258,10 +375,45 @@ export async function installFromMarketplace(actor: Actor, packId: string, versi
   return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
 }
 
-/** The Marketplace id of one of this Workspace's installs, or Forbidden. */
+/** A Marketplace Pack the guided set-up starts before it is installed. `mark` tells one file from another. */
+export type MarketplacePackToStart = {
+  pack: Pack;
+  preview: PackPreview;
+  /** The SHA-256 of the file all of this was read from. */
+  mark: string;
+  /** Installs that very file, as `installFromMarketplace` does. */
+  install: (confirmed?: { assistantTexts?: boolean }) => Promise<number>;
+};
+
+/** A Marketplace version's file, fetched now with its signature and every check, for the guided set-up (Owners and
+ * Admins): its Preview and the install of that same file. Nothing is written until `install` is called. */
+export async function marketplacePackToStart(actor: Actor, packId: string, version: string): Promise<MarketplacePackToStart> {
+  assertManages(actor);
+  const { file, origin } = await signedFile(packId, version);
+  const res = checkPack(file);
+  if (!res.ok) throw new Refused(`The Marketplace's file is not a Pack Ziffr can install: ${res.problems[0]?.message ?? ""}`);
+  const { url } = await connection();
+  const preview = await previewOfChecked(actor, res, origin);
+  return {
+    pack: res.pack,
+    preview: { ...preview, report: reportAddress(url, packId, version) },
+    mark: createHash("sha256").update(file).digest("hex"),
+    install: (confirmed) => installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }),
+  };
+}
+
+/** The installs the Installation asks the Marketplace about: those installed from it, and those of a Pack that came
+ * with Ziffr (`included`), which take their updates from the Marketplace while the connection is on (spec 0072). An
+ * uploaded file under the same id is not the Marketplace's Pack. */
+const ASKED = ["marketplace", "included"];
+
+/** The Marketplace id of one of this Workspace's installs that the Marketplace may update, or Forbidden. An install of
+ * a source the version check does not ask about, such as an uploaded file under the same id, is not the Marketplace's
+ * Pack and is never replaced by it. */
 async function installedId(actor: Actor, installId: number): Promise<string> {
-  const { data } = await db().from("pack_installs").select("pack_id").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data } = await db().from("pack_installs").select("pack_id, source").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) throw new Forbidden();
+  if (!ASKED.includes(String(data.source))) throw new Forbidden("This Pack was installed from a file, so the Marketplace cannot update it.");
   return String(data.pack_id);
 }
 
@@ -280,15 +432,15 @@ export async function updateFromMarketplace(actor: Actor, installId: number, ver
 }
 
 /** Asks the Marketplace which installed Packs have newer versions, for the whole Installation at once, at most once a
- * day unless `force`: what is sent is the list of Packs installed from the Marketplace on any Workspace, each once,
- * with its oldest installed version, and Ziffr's version. A Practice Workspace's installs are left out unless the
+ * day unless `force`: what is sent is the list of Packs installed from the Marketplace or come with Ziffr on any
+ * Workspace, each once, with its oldest installed version, and Ziffr's version. A Practice Workspace's installs are left out unless the
  * person asking is in it (`askedIn`): nothing goes out on its behalf unasked (spec 0063). Keeps the answer for every
  * Workspace to read. */
 export async function checkMarketplaceVersions(force = false, askedIn?: string): Promise<void> {
   const c = marketplaceConfig(await settingsInEffect());
   if (!c.on || !c.url) return;
   const [{ data }, { data: practice, error }] = await Promise.all([
-    db().from("pack_installs").select("pack_id, version, workspace_id").eq("source", "marketplace"),
+    db().from("pack_installs").select("pack_id, version, workspace_id").in("source", ASKED),
     db().from("workspaces").select("id").not("practice_for", "is", null),
   ]);
   // Which are Practice Workspaces must be known, or nothing is asked.
@@ -300,7 +452,7 @@ export async function checkMarketplaceVersions(force = false, askedIn?: string):
     const had = oldest.get(id);
     if (!had || versionBelow(v, had)) oldest.set(id, v);
   }
-  // Nothing installed from the Marketplace: nothing to ask, and the day's question is kept for when there is.
+  // Nothing to ask about: the day's question is kept for when there is.
   if (!oldest.size) return;
   // Claimed in one statement: of pages opened at the same moment, one asks.
   await db().from("marketplace_checks").upsert({ only_row: true, checked_at: new Date(0).toISOString() }, { ignoreDuplicates: true });
@@ -308,7 +460,7 @@ export async function checkMarketplaceVersions(force = false, askedIn?: string):
   const claim = db().from("marketplace_checks").update({ checked_at: now.toISOString() }).eq("only_row", true);
   const { data: claimed } = await (force ? claim : claim.lt("checked_at", new Date(now.getTime() - CHECK_EVERY_MS).toISOString())).select("only_row");
   if (!claimed?.length) return;
-  const answer = await ask("v1/updates", { method: "POST", maxBytes: MARKETPLACE_CONTRACT.updatesBytes, body: { ziffr: ZIFFR_VERSION, installed: [...oldest].map(([id, version]) => ({ id, version })) } }) as { updates?: unknown; withdrawals?: unknown; revocations?: unknown } | null;
+  const answer = await ask("v1/updates", { method: "POST", maxBytes: MARKETPLACE_CONTRACT.updatesBytes, body: { ziffr: PACK_ZIFFR_VERSION, installed: [...oldest].map(([id, version]) => ({ id, version })) } }) as { updates?: unknown; withdrawals?: unknown; revocations?: unknown } | null;
   const keys = trustedKeys(await settingsInEffect());
   // Revocations first: one that comes with this very answer already counts for its statements.
   await keepRevocations(answer?.revocations, keys);
@@ -368,11 +520,21 @@ async function keptWithdrawals(ids: string[]): Promise<{ packId: string; reason:
 /** Which of these Packs are kept as withdrawn. */
 const withdrawnAmong = async (ids: string[]): Promise<Set<string>> => new Set((await keptWithdrawals(ids)).map((w) => w.packId));
 
-/** Refuses a version or update of a Pack this Installation holds a withdrawal for, while it has the Pack installed from
- * the Marketplace and so still asks about it: that is how taking the withdrawal back arrives. */
+/** Of files checked earlier and kept (marketplace-drawings.ts), the Pack ids no longer to be shown: kept as withdrawn,
+ * installed here or not, or signed with a key revoked since. Refuses to go on when that cannot be read. */
+export async function noLongerHeld(held: { packId: string; key: string }[]): Promise<Set<string>> {
+  if (!held.length) return new Set();
+  const gone = await withdrawnAmong(held.map((h) => h.packId));
+  const revoked = new Set((await keptRevocations()).map((r) => r.key));
+  for (const h of held) if (revoked.has(h.key)) gone.add(h.packId);
+  return gone;
+}
+
+/** Refuses a version or update of a Pack this Installation holds a withdrawal for, while it has an install of the Pack
+ * that it asks about (ASKED): that is how taking the withdrawal back arrives. */
 async function assertNotWithdrawn(packId: string): Promise<void> {
   if (!(await withdrawnAmong([packId])).size) return;
-  const { data, error } = await db().from("pack_installs").select("id").eq("pack_id", packId).eq("source", "marketplace").limit(1);
+  const { data, error } = await db().from("pack_installs").select("id").eq("pack_id", packId).in("source", ASKED).limit(1);
   if (error) throw new MarketplaceUnavailable(NOT_KEPT_WITHDRAWN);
   if (data?.length) throw new MarketplaceUnavailable("The Marketplace withdrew this Pack. What is installed stays as it is.");
 }
@@ -381,8 +543,8 @@ async function assertNotWithdrawn(packId: string): Promise<void> {
  * (not Guests or keys). What the last answer said, whether or not the connection is on now; nothing is asked here. */
 export async function marketplaceWithdrawals(actor: Actor): Promise<{ installId: number; reason: string }[]> {
   if ((actor as { key?: unknown }).key || actor.role === "guest") return [];
-  // Only Packs installed from the Marketplace: an uploaded file under the same id is not the Marketplace's Pack.
-  const { data: installs } = await db().from("pack_installs").select("id, pack_id").eq("workspace_id", actor.workspaceId).eq("source", "marketplace");
+  // Only the installs asked about (ASKED).
+  const { data: installs } = await db().from("pack_installs").select("id, pack_id").eq("workspace_id", actor.workspaceId).in("source", ASKED);
   if (!installs?.length) return [];
   // A page is shown also when this cannot be read: it then says nothing of withdrawals.
   const gone = await keptWithdrawals(installs.map((i) => String(i.pack_id))).catch(() => []);
@@ -399,8 +561,10 @@ export async function marketplaceUpdates(actor: Actor): Promise<{ installId: num
   if ((actor as { key?: unknown }).key || (actor.role !== "owner" && actor.role !== "admin")) return [];
   // Asked in the background: the page shows what the last question found, and never waits on the Marketplace.
   void checkMarketplaceVersions(false, actor.workspaceId).catch(() => undefined);
-  // Only Packs installed from the Marketplace: an uploaded file under the same id is not the Marketplace's Pack.
-  const { data: installs } = await db().from("pack_installs").select("id, pack_id, version").eq("workspace_id", actor.workspaceId).eq("source", "marketplace");
+  // A Pack that came with Ziffr takes its updates from the Marketplace only while the connection is on; off, the one
+  // that comes with this Ziffr offers them (included-packs.ts).
+  const sources = (await marketplaceOn()) ? ASKED : ["marketplace"];
+  const { data: installs } = await db().from("pack_installs").select("id, pack_id, version").eq("workspace_id", actor.workspaceId).in("source", sources);
   if (!installs?.length) return [];
   const { data: newer } = await db().from("marketplace_versions").select("pack_id, version").in("pack_id", installs.map((i) => String(i.pack_id)));
   const latest = new Map((newer ?? []).map((n) => [String(n.pack_id), String(n.version)]));

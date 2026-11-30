@@ -27,7 +27,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | --- | --- | --- |
 | `header` | The format, the Ziffr release that wrote it, the moment, and the Workspace's `name`, `timeZone`, `language`, `yearStart` (the month the Workspace's year starts in) and `attainmentMethod`. | |
 | `group` | A Group's name. | |
-| `theme` | A Theme, as a `ziffr.theme/1` document. | |
+| `theme` | A Theme, as a `ziffr.theme/1`, `/2` or `/3` document. | |
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |
 | `metric` | A Metric's `ziffr.metric/1` document (`ziffr.metric/2` when it has a Calculation Note), its `key` (how a Derived Metric's formula names it), Tags, owner and Submitters. | `person` |
 | `total` | What makes a Metric of the file a **Total**: whether its target is its own or its Metrics' added up (`targets`), whether its owner had opened it (`open`), and the Metrics it adds up (`parts`), each with the first period it counts in (`first`) and, once it has left, the last (`last`). The Total's `metric` record then has no formula and no Sources. | `metric` |
@@ -44,7 +44,7 @@ A period is the first day of the period as `YYYY-MM-DD`: a Monday for a weekly M
 
 ## What is never carried
 
-Access Keys, Feed Keys, Webhook addresses and secrets, Connector links (Slack, Telegram), Contacts' details, anything sealed in the form it has in the database, the Workspace Key, the Audit Log, Delivery history and the Outbox. Every record is closed: a field the schema does not list is refused, and a field whose name says it is a key, secret, token, link to another system or sealed data is refused in words. Where a sealed value had to travel (a Webhook's secret) it does not: the import page lists the names so they can be made again.
+Access Keys, Feed Keys, Webhook addresses and secrets, Connector links (Slack, Telegram), Contacts' details, anything sealed in the form it has in the database, the Workspace Key, the Audit Log, Delivery history, the Outbox and Pack Drafts (each is one person's own). Every record is closed: a field the schema does not list is refused, and a field whose name says it is a key, secret, token, link to another system or sealed data is refused in words. Where a sealed value had to travel (a Webhook's secret) it does not: the import page lists the names so they can be made again.
 
 Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Delivery Preferences; each addition is a new version number. A reader of version 1 refuses a record kind it does not know rather than skip it.
 

@@ -92,6 +92,7 @@ describe("the list of what goes into the file", () => {
     expect(problems).toEqual([]);
     expect(passes(guide!)).toEqual([]);
     expect(contentsText({})).toBe("");
+    expect(contentsText({ widgets: [{ template: { name: "Online revenue" } }] })).toBe("# Widgets\n- Online revenue");
   });
 
   it("splits long lists, never lets a name make bold marks, and stops before it fills the guide", () => {

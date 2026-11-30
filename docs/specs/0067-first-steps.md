@@ -97,7 +97,7 @@ Every closed invite form already says why (`InviteLock`). Its "Go to the First M
 - **Create Workspace** is one core operation: it validates every answer against the fixed lists and sizes first, calls `createWorkspace` (trial rules and Workspace limits unchanged), then saves name, Business Function, industry, segment, country, currency, clock, and "Just me".
 - Afterwards the screen to resume at is worked out from facts: no Metric: `start` (where no set is offered, decision 6, `start`, `sets` and `set` all show `first`, typed or resumed); no own value and nobody chosen: `value`; own value and nobody chosen: `sender`; chosen but no own value: `done` (open); both: finished. Stored (add-only migration): `workspaces.used_by` (`team` or `me`), `setup_guides.first_steps_at` (set only by this flow) and `providers_chosen_at`.
 - **Start over** (confirm once a Workspace exists: "Start the questions again? Nothing you made is deleted.") goes to `who`. It never deletes anything and never makes a second Workspace; the `workspace` screen then saves changes ("Save").
-- **Finish later** (once a Workspace exists) opens Home; the line, the start screen's "Continue setting up" and Help bring the person back. Before that there is nowhere to go, so the place shows **Sign out**.
+- **Finish later** (once a Workspace exists) opens Home; the line, the start screen's "Continue setting up" and Help bring the person back. Before that there is nowhere to go, so the place shows **Sign out**; someone who has a Workspace and starts one more gets **Back to Home** there.
 
 ## Who sees it
 

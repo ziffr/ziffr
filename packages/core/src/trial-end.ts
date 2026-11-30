@@ -22,6 +22,7 @@ import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { destroyWorkspaceKeys } from "./workspace-keys";
+import { endTeamsConnection } from "./teams-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
 /** Days between a trial's end and its deletion unless the Installation sets otherwise (ZIFFR_TRIAL_GRACE_DAYS): time to
@@ -146,6 +147,8 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("telegram_links").delete().eq("workspace_id", w.id);
+    // Logged, not thrown: the Workspaces are already marked closed, so the rest of this batch is never looked at again.
+    await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
   }
@@ -275,7 +278,7 @@ export async function closeCancelledWorkspace(workspaceId: string): Promise<"clo
 }
 
 /** Undoes a cancellation during the grace days (Ziffr Cloud: the Size was booked again): the Workspace is ordinary
- * again. What closing revoked (keys, Slack, Telegram, Calendar Links) stays revoked, and closed Actions stay closed;
+ * again. What closing revoked (keys, Slack, Telegram, Teams, Calendar Links) stays revoked, and closed Actions stay closed;
  * its Owner is told so. False when it was not closed by a cancellation or is deleted already. */
 export async function reopenCancelledWorkspace(workspaceId: string): Promise<boolean> {
   const { data, error } = await db().rpc("reopen_cancelled_workspace", { p_workspace: workspaceId });
@@ -304,12 +307,16 @@ export async function trialCleanup(now = new Date()): Promise<{ reminded: number
   return { reminded: await remindEndingTrials(now), closed: await closeEndedTrials(now), deleted: await deleteExpiredTrials(now) };
 }
 
-/** The Owner ends their trial now: it is deleted at once with everything in it, and they with it. */
-export async function endTrialNow(actor: Actor): Promise<void> {
+/** The Owner ends this Trial Workspace now: it is deleted at once with everything in it, and they with it unless they
+ * belong to another Workspace, such as another of the same trial. `accountKept` says which. */
+export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean }> {
   if (actor.role !== "owner" || !(await trialEndsAt(actor.workspaceId))) throw new Forbidden("Only a trial's Owner can end it.");
   // Fail closed like the cleanup: with the setting unreadable, an ended trial might be one to keep.
   if (trialThen(await settingsInEffectStrict()) === "keep") throw new Forbidden("Trials are kept here, not deleted.");
   await deleteTrial(actor.workspaceId);
+  const { count, error } = await db().from("memberships").select("workspace_id", { count: "exact", head: true }).eq("user_id", actor.personId);
+  if (error) throw new Error("The Workspace is deleted. Sign in again to go on.");
+  return { accountKept: (count ?? 0) > 0 };
 }
 
 /** A trial's Metrics and values as CSV, for its Owner to keep: one row per value, oldest first per Metric. Every
@@ -350,10 +357,11 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   for (const m of metrics) {
     const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.
-    const states = await allRows<{ period_start: string; state: string }>((from, to) => mustRead(db().from("period_states").select("period_start, state").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
+    const states = await allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
     const stateOf = new Map(states.map((s) => [s.period_start, s.state]));
+    const soFar = new Set(states.filter((s) => s.so_far).map((s) => s.period_start));
     // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
-    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start))))].join(sep));
+    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
     for (const c of condensed[m.id as number] ?? []) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
       // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.

@@ -96,3 +96,16 @@ export function checkAudience(audience: PackAudience, ziffr: string | undefined,
   }
   if (ziffr === undefined) at("audience", `needs the field “ziffr” beside it, such as “>=${AUDIENCE_SINCE}”: an older Ziffr refuses an audience.`);
 }
+
+/** The audience of a value a reader does not trust, such as a Marketplace listing, perhaps from a newer one: of each
+ * part the keys this reader knows, each once, at most as many as a part may name. Unknown keys and parts are dropped,
+ * never the whole; undefined when nothing is left. */
+export function knownAudience(value: unknown): PackAudience | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const kept = AUDIENCE_PARTS.flatMap((part) => {
+    const named = Object.prototype.hasOwnProperty.call(value, part) ? (value as Record<string, unknown>)[part] : undefined;
+    const known = Array.isArray(named) ? [...new Set(named.slice(0, 1_000).filter((k): k is string => typeof k === "string" && SETS[part].has(k)))].slice(0, AUDIENCE_LIMITS[part]) : [];
+    return known.length ? [[part, known] as const] : [];
+  });
+  return kept.length ? (Object.fromEntries(kept) as PackAudience) : undefined;
+}

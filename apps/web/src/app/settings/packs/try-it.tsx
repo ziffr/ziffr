@@ -32,7 +32,7 @@ function tryData(made: PackExportTry, viewer: string, numberStyle: NumberStyle, 
   return {
     options: {
       pack: { ...made.pack, installId: null }, declarations: made.declarations, room: ROOM, me: PEOPLE.me, people: PEOPLE.people,
-      assistantTexts: made.assistantTexts, clock: { today, hour: 12, timeZone: "UTC", runHour: 8, todayRan: true }, unfinished: null,
+      assistantTexts: made.assistantTexts, fileMark: null, clock: { today, hour: 12, timeZone: "UTC", runHour: 8, todayRan: true }, unfinished: null,
       blocked: preview.step === "preview" ? preview.blocked : null,
     },
     view: null, drawing: made.drawing, templates: {}, feeds: [], viewer, numberStyle,
@@ -40,7 +40,7 @@ function tryData(made: PackExportTry, viewer: string, numberStyle: NumberStyle, 
 }
 
 /** Where a try ends: what a real set-up would have asked of whom. */
-function TryEnd({ plan, data, onAgain, onClose }: { plan: StartPlan; data: PackFlowData; onAgain: () => void; onClose: () => void }) {
+function TryEnd({ plan, data, back, onAgain, onClose }: { plan: StartPlan; data: PackFlowData; back: string; onAgain: () => void; onClose: () => void }) {
   const { declarations, clock } = data.options;
   const asked = plan.asked.map((a) => {
     const who = a.person === "me" ? "You" : plan.people.find((p) => p.ref === a.person)?.name ?? "Someone";
@@ -55,7 +55,7 @@ function TryEnd({ plan, data, onAgain, onClose }: { plan: StartPlan; data: PackF
         <Lines title="Would be left out" items={plan.leftOut.map((l) => `Not made: ${l.name}. ${l.why}`)} />
         <p className="text-sm text-muted-foreground">After a real set-up, the last screen opens what was made.</p>
         <div className={PHONE_ACTIONS}>
-          <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} onClick={onClose}>Back to the export</Button>
+          <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} onClick={onClose}>{back}</Button>
           <Button type="button" variant="ghost" className={PHONE_BUTTON} onClick={onAgain}>Try it again</Button>
         </div>
       </div>
@@ -64,7 +64,7 @@ function TryEnd({ plan, data, onAgain, onClose }: { plan: StartPlan; data: PackF
 }
 
 /** A try of one exported Pack, over the whole page. */
-export function TryIt({ made, viewer, numberStyle, onClose }: { made: PackExportTry; viewer: string; numberStyle: NumberStyle; onClose: () => void }) {
+export function TryIt({ made, viewer, numberStyle, onClose, back = "Back to the export" }: { made: PackExportTry; viewer: string; numberStyle: NumberStyle; onClose: () => void; back?: string }) {
   // Each round starts the questions anew.
   const [round, setRound] = useState(0);
   const data = useMemo(() => tryData(made, viewer, numberStyle, new Date().toISOString().slice(0, 10)), [made, viewer, numberStyle]);
@@ -73,7 +73,7 @@ export function TryIt({ made, viewer, numberStyle, onClose }: { made: PackExport
   const tryOut: PackFlowTry = {
     notice: "A try of your Pack, with made-up people. Nothing is saved, made or sent.",
     onClose,
-    end: (choices: StartChoices) => <TryEnd plan={planStart(made.declarations, ROOM, choices, PEOPLE)} data={data} onAgain={() => setRound((n) => n + 1)} onClose={onClose} />,
+    end: (choices: StartChoices) => <TryEnd plan={planStart(made.declarations, ROOM, choices, PEOPLE)} data={data} back={back} onAgain={() => setRound((n) => n + 1)} onClose={onClose} />,
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -89,7 +89,7 @@ export function TryIt({ made, viewer, numberStyle, onClose }: { made: PackExport
           : (
             <div className="mx-auto w-full max-w-xl space-y-5 px-4 py-12">
               <ScreenHeading title="There are no questions to try">This Pack has no dashboard, deck or Workflow, so nothing is asked: whoever gets it adds it to their Workspace.</ScreenHeading>
-              <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} onClick={onClose}>Back to the export</Button>
+              <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} onClick={onClose}>{back}</Button>
             </div>
           )}
       </DialogContent>
