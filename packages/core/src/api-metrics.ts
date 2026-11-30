@@ -10,7 +10,10 @@ import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
 import { assertScope, can, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
-import { describeMetric, toApi, type ApiMetric, type ApiMetricDetail } from "./api";
+import { describeMetric, toApi, type ApiFirstMessage, type ApiMetric, type ApiMetricDeletion, type ApiMetricDetail } from "./api";
+import { CONNECTORS } from "./connectors/index";
+import { linkTo, type PromptOutcome } from "./deliveries";
+import { metricDeletionWords } from "./metric-delete";
 import { cleanTagNames } from "./tag-names";
 import { metricTagNames } from "./tag-sight";
 import { setMetricTags } from "./tags";
@@ -79,15 +82,39 @@ export type ApiMetricInput = {
  * name the program chose). Beyond it they are still a Submitter, asked when their Workflow next asks. */
 export const FIRST_PROMPTS_PER_PERSON_PER_DAY = 5;
 
+/** What became of the first Prompt of one person a key added: held back by the daily limit, nobody asked, or the
+ * outcome. */
+type FirstAnswer = "limit" | false | PromptOutcome;
+
 /** The first Prompt for a Submitter a key added: only when the database grants a claim (claim_first_prompt), which
  * is refused when this person was asked for this Metric in the last 24 hours (adding and removing them again asks
  * nobody twice) or was claimed FIRST_PROMPTS_PER_PERSON_PER_DAY times in this workspace. Check and reservation are one
  * step under a lock, so parallel calls cannot each pass. */
-function keyPrompts(workspaceId: string, effects: MetricEffects): MetricEffects["promptSubmitter"] {
+function keyPrompts(workspaceId: string, effects: MetricEffects, heard?: (submitterId: string, became: FirstAnswer) => void): MetricEffects["promptSubmitter"] {
   return async (metricId, submitterId, by) => {
     const may = await claimFirstPrompt(workspaceId, metricId, submitterId, FIRST_PROMPTS_PER_PERSON_PER_DAY);
-    return may ? effects.promptSubmitter(metricId, submitterId, by) : false;
+    const sent = may ? (await effects.promptSubmitter(metricId, submitterId, by)) || false : false;
+    heard?.(submitterId, may ? sent : "limit");
+    return sent;
   };
+}
+
+/** What happened about the first message of one person or Feed a key named on a new Metric, as a fact in words. It says
+ * only what the app tells whoever adds a Submitter, about people the creator has just named: never an address, a handle
+ * or a provider's words. No name in it: the answer is kept 24 hours for a retry. */
+function firstMessage(id: string, became: FirstAnswer | "feed" | undefined): ApiFirstMessage {
+  const said = (state: ApiFirstMessage["state"], words: string): ApiFirstMessage => ({ person_id: id, state, words });
+  if (became === "feed") return said("feed", "A Feed gets no message: it is a program and sends values itself.");
+  if (became === "limit") return said("limit", `No first message was sent: the limit of ${FIRST_PROMPTS_PER_PERSON_PER_DAY} first messages a day to one person, for those set off by programs and assistants, is reached.`);
+  if (!became) return said("not_sent", "No first message was sent.");
+  const label = CONNECTORS[became.connector].label;
+  const way = became.connector === "email" ? "by email" : `through ${label}`;
+  if (became.stopped) return said("not_sent", `No message was sent: they ${became.connector === "email" ? "unsubscribed from requests by email" : `stopped requests on ${label}`}.`);
+  if (became.state === "sent") return said("sent", `A first message was sent ${way}. Whether it arrived is not known.`);
+  if (became.state === "queued") return said("waiting", `A first message ${way} is waiting to be sent: it has not gone out yet.`);
+  if (became.state === "failed") return said("not_sent", `The first message ${way} could not be delivered.`);
+  const why = became.notSent ?? (became.connector === "email" ? "Email is not set up on this Ziffr." : `${label} does not send for real here.`);
+  return said("not_sent", `No message was sent: it waits in Ziffr's Outbox. ${why}`);
 }
 
 /** Every Source a Metric may have, in the order the app shows them. */
@@ -136,6 +163,8 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   // Checked before anything exists, so a Workflow the key may not use leaves no Metric behind.
   const workflow = input.workflow === undefined || input.workflow === null ? null : await checkWorkflowChoice(actor, creator, { id: 0, owner_id: creator.personId, formula: null }, input.workflow);
   const keyName = actor.key ? await nameOf(actor) : null;
+  const submitters = [...new Set([...(input.submit ? [actor.personId] : []), ...people])];
+  const heard = new Map<string, FirstAnswer>();
   const { id } = await createMetric(creator, {
     name: String(input?.name ?? ""),
     description: input.description, calculationNote: input.calculation_note, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
@@ -143,10 +172,10 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
     targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method, askNote: input.ask_for_note,
     // Left out, as in the form: every way Ziffr knows, the API among them, so the key can submit to it at once.
     sources,
-    submitters: [...new Set([...(input.submit ? [actor.personId] : []), ...people])],
+    submitters,
   }, {
     ...effects,
-    promptSubmitter: keyPrompts(actor.workspaceId, effects),
+    promptSubmitter: keyPrompts(actor.workspaceId, effects, (who, became) => heard.set(who, became)),
     recordCreated: (metricId, by) => effects.recordCreated(metricId, by, keyName ? `Created through the API (key “${keyName}”)` : "Created through the API"),
   }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined });
   // A Feed is added as on the Metric's page, which turns the API Source on, since a Feed sends nothing else.
@@ -154,7 +183,8 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   if (workflow?.id != null) await asKey(actor, () => setMetricWorkflow(creator, id, workflow.id, { from: null }));
   const left = await tagNewMetric(creator, id, tags);
   const data = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", id).eq("workspace_id", actor.workspaceId).single()).data);
-  return { ...(await describeMetric(actor, normalizeMetric(data as Metric) as Metric)), ...left };
+  const first_messages = [...submitters.map((s) => firstMessage(s, heard.get(s))), ...feeds.map((f) => firstMessage(f, "feed"))];
+  return { ...(await describeMetric(actor, normalizeMetric(data as Metric) as Metric)), first_messages, ...left };
 }
 
 /** The Tag words of a request, normalised and checked (spec 0038), or MetricChangeRefused with the reason in words. */
@@ -193,14 +223,37 @@ async function createDerivedWithKey(actor: Actor | KeyActor, creator: Actor, inp
     .catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   const data = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", made.id).eq("workspace_id", actor.workspaceId).single()).data);
   const left = await tagNewMetric(creator, made.id, tags);
-  return { ...(await describeMetric(actor, normalizeMetric(data as Metric) as Metric)), defaults: made.defaults, ...left };
+  // A Derived Metric takes no values, so nobody is asked and nothing is sent.
+  return { ...(await describeMetric(actor, normalizeMetric(data as Metric) as Metric)), defaults: made.defaults, first_messages: [], ...left };
 }
 
-/** Deletes a Metric for a key with metrics:write, as its creator: only when they own it, with its exact name to
- * confirm, and never while anything uses it, exactly as in the app. The Audit Log names the key. */
+/** Why an assistant's own sign-in deletes no Metric. */
+export const ASSISTANT_DELETES_NOTHING = "An assistant's sign-in deletes no Metric: this cannot be undone, so the Metric's owner does it in Ziffr, on the Metric's page.";
+
+/** Refuses every key that is not a program's: deletion cannot be undone, and text an assistant reads could talk it
+ * into one. The kind is read from the key's own row, whatever the Actor says, and anything but "program" is refused,
+ * a missing or unreadable row too. */
+async function assertNotAssistant(actor: Actor | KeyActor): Promise<void> {
+  if (!actor.key) return;
+  const { data } = await db().from("access_keys").select("kind").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (data?.kind !== "program") throw new Forbidden(ASSISTANT_DELETES_NOTHING);
+}
+
+/** Deletes a Metric for a program's key with metrics:write, as its creator: only when they own it, with its exact name
+ * to confirm, and never while anything uses it, exactly as in the app. The Audit Log names the key. Never for an
+ * assistant's sign-in: this is the one way a key reaches a deletion (deleteMetric refuses every key). */
 export async function deleteMetricWithKey(actor: Actor | KeyActor, slug: string, confirmName: string): Promise<{ values: number }> {
+  assertScope(actor, "metrics:write");
+  await assertNotAssistant(actor);
   const { m, creator, origin } = await writableByKey(actor, slug);
   return deleteMetric(creator, m.id, String(confirmName ?? ""), origin);
+}
+
+/** What deleting a Metric in Ziffr would do and what stands in its way, for a key with metrics:write, an assistant's
+ * included: it reads only. Counts, never the names of dashboards, decks, links or other Metrics. */
+export async function previewMetricDeletionWithKey(actor: Actor | KeyActor, slug: string): Promise<ApiMetricDeletion> {
+  const { m, creator } = await writableByKey(actor, slug);
+  return { metric: m.slug, name: m.name, url: linkTo(`/metrics/${m.slug}`), ...(await metricDeletionWords(creator, m.id)) };
 }
 
 /** The Metric with this slug for a key with metrics:write, the key's creator as the Actor the app's functions take,

@@ -43,6 +43,15 @@ export type Metric = {
   retention_pending: (Retention & { starts_on: string }) | null;
 };
 
+/** What happened about one Submitter's first message when a Metric was made: `words` says it as a sentence. `sent` is
+ * handed to the way it goes by; whether it arrived is not known. `limit`: held back by the daily limit on first messages
+ * set off by programs. A Feed gets none. */
+export type FirstMessage = { person_id: string; state: "sent" | "waiting" | "not_sent" | "limit" | "feed"; words: string };
+
+/** What deleting a Metric would do (`metrics.deletion`): asking deletes nothing. `url` is the Metric's page, where its
+ * owner deletes it; `in_the_way` is what must change first, `also_changes` what the owner agrees to while deleting. */
+export type MetricDeletion = { metric: string; name: string; url: string; summary: string; in_the_way: string[]; also_changes: string[] };
+
 /** A Metric on its own (`metrics.get`, `create` and `update` answer this): its description, its Workflow and when a value is due next. */
 export type MetricDetail = Metric & {
   /** A Derived Metric's formula by its inputs' slugs, only when the key's creator sees all of them; otherwise null. */
@@ -54,6 +63,8 @@ export type MetricDetail = Metric & {
   defaults?: string[];
   /** Only in the answer to creating a Metric with `tags` that the Workspace's limit of 200 Tags refused: the words left out. The Metric was made without them. */
   tags_left_out?: string[];
+  /** Only in the answer to creating a Metric: what happened about each Submitter's first message at that moment. Empty: nobody. */
+  first_messages?: FirstMessage[];
   /** Where the Metric is in Ziffr, to give the person a link; needs a sign-in. */
   url: string;
   /** When its Workflow asks next (day, whole hour, time zone); null without a Workflow, and for a Derived or Archived Metric. */
@@ -577,8 +588,11 @@ export class Ziffr {
       const { body, headers } = await this.request<MetricDetail>("POST", "/metrics", undefined, metric, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
     },
+    /** What deleting a Metric would do and what stands in its way (scope metrics:write). Deletes nothing. */
+    deletion: (slug: string) => this.get<MetricDeletion>(`/metrics/${encodeURIComponent(slug)}/deletion`),
     /** Deletes a Metric the key's creator owns (scope metrics:write), repeating its exact name to confirm. Refused
-     * (ZiffrError 422) while another Metric's formula, a widget, a deck or a working View Link uses it. */
+     * (ZiffrError 422) while another Metric's formula, a widget, a deck or a working View Link uses it, and (403) for
+     * an assistant's sign-in: this is for a program's key. */
     delete: async (slug: string, confirmName: string): Promise<{ deleted: string; values: number }> =>
       (await this.request<{ deleted: string; values: number }>("DELETE", `/metrics/${encodeURIComponent(slug)}`, { confirm: confirmName })).body,
     /** Archives a Metric (scope metrics:write), when the key's creator is an Owner or Admin or owns it: its values and

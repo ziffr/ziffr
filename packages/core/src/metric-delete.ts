@@ -285,6 +285,43 @@ export async function planMetricDelete(actor: Actor, ids: unknown, choices: unkn
   return planFrom(actor, await facts(actor, ids), ticked(choices));
 }
 
+/** What deleting one Metric would do and what stands in its way, in words that count and never name: for a program or
+ * an assistant (spec 0065); reading only. The caller has checked that the actor sees the Metric. Only its Metric Owner
+ * is told anything about what uses it, in counts as a refused deletion already gives them. */
+export async function metricDeletionWords(actor: Actor, metricId: number): Promise<{ summary: string; in_the_way: string[]; also_changes: string[] }> {
+  const f = await facts(actor, [metricId]);
+  const m = f.picked[0];
+  const demo = actor.workspaceId === DEMO_WORKSPACE_ID;
+  if (demo || m.owner_id !== actor.personId) {
+    return { summary: "Nothing was deleted, and you cannot delete this Metric.", in_the_way: [demo ? DEMO_KEEPS : "Only its Metric Owner deletes it."], also_changes: [] };
+  }
+  const [{ count: values, error: unreadValues }, { count: totals, error: unreadTotals }] = await Promise.all([
+    db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("metric_id", m.id),
+    db().from("total_parts").select("total_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("part_id", m.id),
+  ]);
+  if (unreadValues || unreadTotals) throw new Error(UNREAD);
+  const calculated = (readersOf(f.all).get(m.id) ?? []).filter((id) => !f.all.find((x) => x.id === id)?.total).length;
+  const widgets = f.widgets.filter((w) => w.uses.includes(m.id));
+  const decks = f.decks.filter((d) => d.uses.includes(m.id));
+  const links = f.links.filter((l) => l.metricIds.includes(m.id));
+  const stuck = (d: Facts["decks"][number]) => !d.changeable || allDeckMetricIds(deckWithout(d.document, new Set([m.id])).document).includes(m.id);
+  const said = (n: number, words: (n: number) => string) => (n ? [words(n)] : []);
+  const in_the_way = [
+    ...said(calculated, (n) => `Calculated from it: ${count(n, "other Metric")}. Their formulas must change first, or they are deleted together with it.`),
+    ...said(totals ?? 0, (n) => `Added up by ${count(n, "Total")}: it must be removed there first.`),
+    ...said(widgets.filter((w) => !w.place.changeable).length, (n) => `Shown in ${count(n, "widget")} that you cannot change.`),
+    ...said(decks.filter(stuck).length, (n) => `Shown in ${count(n, "deck")} that you cannot change or must clear by hand.`),
+    ...said(links.filter((l) => !l.revocable).length, (n) => `Shown by ${count(n, "working View Link")} that only the owner of what is shown can revoke.`),
+  ];
+  const also_changes = [
+    ...said(widgets.filter((w) => w.place.changeable).length, (n) => `It is shown in ${count(n, "widget")} that you may change: you agree to take it off.`),
+    ...said(decks.filter((d) => !stuck(d)).length, (n) => `It is in ${count(n, "deck")} that you may change: you agree to take it out.`),
+    ...said(links.filter((l) => l.revocable).length, (n) => `It is shown by ${count(n, "working View Link")} of yours: you agree to revoke ${n === 1 ? "it" : "them"}.`),
+  ];
+  const summary = `Nothing was deleted. Deleting it removes the Metric for good, with its ${count(values ?? 0, "value")}, its targets and its open Tasks and Questions; Snapshots taken before keep their copy. Its owner does that in Ziffr: on the Metric's page, open the menu, choose Delete, download its record and type the confirmation.${in_the_way.length ? " Something stands in the way first." : ""}`;
+  return { summary, in_the_way, also_changes };
+}
+
 /** What a deletion did. `stopped` names the first Metric that stayed after others, or changes, had gone through. */
 export type DeleteResult = { deleted: { id: number; name: string; values: number }[]; stopped: { name: string; why: string } | null; changed: number };
 

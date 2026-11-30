@@ -62,7 +62,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 
 `POST /metrics` · scope `metrics:write`
 
-Creates a Metric owned by the key's creator, checked like one made in the web form; its history names the key. `sources` sets how values may arrive (every Source when left out); `submitters` names who sends them, people and Contacts from GET /people and Feeds from GET /feeds, each with a first Prompt, and needs the scope metrics:edit as well; so does `workflow`, one of your own Workflows by id or exact name, so the Metric is asked for on its schedule at once. `tags` puts Tags on it (at most 10 words): a word that exists is the same Tag Workspace-wide, and if the Workspace's limit of 200 Tags refuses a new word the Metric is still made and `tags_left_out` names the words. Each key may create 50 Metrics in any 24 hours.
+Creates a Metric owned by the key's creator, checked like one made in the web form; its history names the key. `sources` sets how values may arrive (every Source when left out); `submitters` names who sends them, people and Contacts from GET /people and Feeds from GET /feeds, each with a first Prompt, and needs the scope metrics:edit as well; so does `workflow`, one of your own Workflows by id or exact name, so the Metric is asked for on its schedule at once. `tags` puts Tags on it (at most 10 words): a word that exists is the same Tag Workspace-wide, and if the Workspace's limit of 200 Tags refuses a new word the Metric is still made and `tags_left_out` names the words. `first_messages` in the answer says what happened about each Submitter's first message: sent, waiting, not sent, held back by the limit of 5 a day to one person, or a Feed, which gets none; empty: nobody. Each key may create 50 Metrics in any 24 hours.
 
 **Parameters**
 
@@ -128,6 +128,10 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `total.periods_withheld` | boolean | yes | Whether its values leave out periods for you, because you do not see every Metric counted in them. |
 | `defaults` | array of string | no | Only in the answer to creating a Derived Metric: what was chosen where you left a field out, in plain words. |
 | `tags_left_out` | array of string | no | Only in the answer to creating a Metric with `tags` that the Workspace's limit of 200 Tags refused: the words left out. The Metric was made without them. |
+| `first_messages` | array of object | no | Only in the answer to creating a Metric: what happened about each Submitter's first message at that moment. Empty: nobody was named, so nobody got one. |
+| `first_messages[].person_id` | string | yes | The person, Contact or Feed named as a Submitter. |
+| `first_messages[].state` | `"sent"`, `"waiting"`, `"not_sent"`, `"limit"`, `"feed"` | yes | sent: handed to the way it goes by (arrival is not known); waiting: not gone out yet; not_sent; limit: held back by the daily limit on first messages set off by programs; feed: a Feed gets none. |
+| `first_messages[].words` | string | yes | The same as a sentence to pass on. |
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
@@ -212,6 +216,10 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `total.periods_withheld` | boolean | yes | Whether its values leave out periods for you, because you do not see every Metric counted in them. |
 | `defaults` | array of string | no | Only in the answer to creating a Derived Metric: what was chosen where you left a field out, in plain words. |
 | `tags_left_out` | array of string | no | Only in the answer to creating a Metric with `tags` that the Workspace's limit of 200 Tags refused: the words left out. The Metric was made without them. |
+| `first_messages` | array of object | no | Only in the answer to creating a Metric: what happened about each Submitter's first message at that moment. Empty: nobody was named, so nobody got one. |
+| `first_messages[].person_id` | string | yes | The person, Contact or Feed named as a Submitter. |
+| `first_messages[].state` | `"sent"`, `"waiting"`, `"not_sent"`, `"limit"`, `"feed"` | yes | sent: handed to the way it goes by (arrival is not known); waiting: not gone out yet; not_sent; limit: held back by the daily limit on first messages set off by programs; feed: a Feed gets none. |
+| `first_messages[].words` | string | yes | The same as a sentence to pass on. |
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
@@ -230,7 +238,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 
 `DELETE /metrics/{slug}` · scope `metrics:write`
 
-Deletes a Metric the key's creator owns, with its values, targets, questions and form links, as in the app: refused while another Metric's formula, a widget, a deck or a working View Link uses it. The Audit Log names the key.
+Deletes a Metric the key's creator owns, with its values, targets, questions and form links, as in the app: refused while another Metric's formula, a widget, a deck or a working View Link uses it. The Audit Log names the key. For a program's key only: an assistant's sign-in deletes no Metric.
 
 **Parameters**
 
@@ -250,7 +258,7 @@ Deletes a Metric the key's creator owns, with its values, targets, questions and
 
 - 400: `invalid_request`: the query, path or body does not match.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
-- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but does not own it.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but does not own it, or the sign-in is an assistant's.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The name does not match, or something still uses the Metric; nothing was deleted.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
@@ -320,6 +328,10 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `total.periods_withheld` | boolean | yes | Whether its values leave out periods for you, because you do not see every Metric counted in them. |
 | `defaults` | array of string | no | Only in the answer to creating a Derived Metric: what was chosen where you left a field out, in plain words. |
 | `tags_left_out` | array of string | no | Only in the answer to creating a Metric with `tags` that the Workspace's limit of 200 Tags refused: the words left out. The Metric was made without them. |
+| `first_messages` | array of object | no | Only in the answer to creating a Metric: what happened about each Submitter's first message at that moment. Empty: nobody was named, so nobody got one. |
+| `first_messages[].person_id` | string | yes | The person, Contact or Feed named as a Submitter. |
+| `first_messages[].state` | `"sent"`, `"waiting"`, `"not_sent"`, `"limit"`, `"feed"` | yes | sent: handed to the way it goes by (arrival is not known); waiting: not gone out yet; not_sent; limit: held back by the daily limit on first messages set off by programs; feed: a Feed gets none. |
+| `first_messages[].words` | string | yes | The same as a sentence to pass on. |
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
@@ -332,6 +344,38 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not change it, or their role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The lower target is above the upper one, Sources or a Workflow for a Derived Metric, a period that already has values, a Workflow that is not one of yours or that this key may not use, a Tag word that is not allowed or a Workspace already at its 200 Tags; nothing was changed.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## What deleting a Metric would do
+
+`GET /metrics/{slug}/deletion` · scope `metrics:write`
+
+Deletes nothing. Says what deleting this Metric would remove, what stands in the way and what its owner is asked to agree to, with the url of the Metric's page, where its owner deletes it. An assistant's sign-in, which deletes no Metric, answers its person with this. A Metric the key's creator may not see is not found.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metric` | string | yes | The slug. |
+| `name` | string | yes |  |
+| `url` | string | yes | The Metric's page in Ziffr, where its owner deletes it. |
+| `summary` | string | yes | What deleting would do, or that you cannot, in words. |
+| `in_the_way` | array of string | yes | What must change first, counted, never named; empty: nothing stands in the way. |
+| `also_changes` | array of string | yes | What the owner is asked to agree to while deleting. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
