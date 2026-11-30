@@ -86,7 +86,7 @@ The **⋯** menu holds:
 
 | Option | Who sees it | What it does |
 | --- | --- | --- |
-| **Make a deck…** | Everyone who may create | Asks whether the new Deck shows **live numbers** (the default) or the numbers of one of the dashboard's shown Snapshots, then starts it and opens it. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots). |
+| **Make a deck…** | Everyone who may create | Asks whether the new Deck shows **live numbers** (the default) or the numbers of one of the dashboard's shown Snapshots, then starts it and opens it. With live numbers Ziffr [makes the slides](14-decks-and-themes.md#making-a-deck); with a Snapshot's numbers the deck is drawn in the slide editor. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots). |
 | **Save as template** | The owner and Editors, once there are Widgets | Saves the dashboard as a team Dashboard Template (see [Saving as a template](#saving-a-dashboard-as-a-dashboard-template)). |
 | **Who can see this** | Everyone | Lists everyone with access and why (see [Sharing](#sharing)). |
 | **View links…** | The owner | Links for people outside the team (see [View Links](#view-links)). |
@@ -503,7 +503,7 @@ Opening a View Link changes the address in the browser's address bar to one that
 | **Freeze today's numbers** | The link keeps the values of today. Otherwise it shows live values until it ends. |
 | **Show names** | Off by default. Without it the link shows no one's name: owners, submitters, authors and the people of a Snapshot are left out, and a name written in a title or an introduction reads "Someone". Tick it for an internal link. |
 
-The page a View Link opens is drawn in the dashboard's Theme and says whose numbers they are: a strip with the Theme's logo (or the Workspace's name) under a bar in its accent colour, and the Theme's footer line. A deck shows its logo and footer on every slide, as in the app. A deck that Ziffr makes itself, which you cannot choose yet, opens as its presented slides, with nothing to download and no link into Ziffr (see [Decks](14-decks-and-themes.md#pdf)). Only the Workspace's name goes along with what the link already showed. A logo larger than 256 KB or 512 pixels on a side is not drawn; the Workspace's name stands in its place.
+The page a View Link opens is drawn in the dashboard's Theme and says whose numbers they are: a strip with the Theme's logo (or the Workspace's name) under a bar in its accent colour, and the Theme's footer line. A deck shows its logo and footer on every slide, as in the app. A deck that Ziffr makes opens as its presented slides, with nothing to download and no link into Ziffr (see [Decks](14-decks-and-themes.md#pdf)). Only the Workspace's name goes along with what the link already showed. A logo larger than 256 KB or 512 pixels on a side is not drawn; the Workspace's name stands in its place.
 
 **Make link and copy it** makes the link and puts it on your clipboard. Below, every link of this dashboard is listed with its name, "Live numbers" or "Frozen numbers", and until when it works. **Copy** copies it again; **Revoke** ends it at once. Ended and revoked links are crossed out. **Show names** and **Hide names** switch the names of a link that is already made, which takes effect the next time it is opened; a link made before this option existed has names off.
 
@@ -574,7 +574,7 @@ Everyone who may create also has:
 
 | Button | What it does |
 | --- | --- |
-| **Make a deck…** | Asks which numbers the new Deck shows: **the numbers of this Snapshot**, which never change (the default once it is shown), or **live numbers** from the dashboard as it is now. A Snapshot still in draft offers only live numbers. |
+| **Make a deck…** | Asks which numbers the new Deck shows: **the numbers of this Snapshot**, which never change (the default once it is shown), or **live numbers** from the dashboard as it is now, which makes a deck whose slides Ziffr makes. A Snapshot still in draft offers only live numbers. |
 | **Add to a deck…** | On a shown Snapshot: puts its slides, with its numbers, at the end of a deck you may edit, or of a new one. |
 
 Whoever looks at such a deck sees the Snapshot's numbers only if they may open this Snapshot; sharing the deck does not show them. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots).

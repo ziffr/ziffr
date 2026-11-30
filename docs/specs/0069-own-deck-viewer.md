@@ -133,6 +133,8 @@ A slide type is two pure steps: `fill(slide, data)` gives its content, and `draw
 
 **Done when:** a person makes the forecast deck on a phone, presents it, shares it and downloads it; both files open without a repair prompt in PowerPoint and Keynote and the Google file looks as the screen does; someone who may not see a Metric finds no trace of its slides on any path.
 
+**Owner's check, 2026-11-30:** the owner's PowerPoint and Keynote check passed. A conversion to Google Slides was not confirmed. The release goes out with #1537 open: slides in a Theme that uses Geologica, Bricolage or Newsreader may be spaced slightly wrong.
+
 ## Later releases
 
 Ticketed after the first release.

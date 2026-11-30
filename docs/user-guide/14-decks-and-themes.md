@@ -2,38 +2,102 @@
 <!-- screens: apps/web/src/app/decks/**, apps/web/src/app/themes/**, apps/web/src/decks/**, apps/web/src/canvas/**, apps/web/src/components/theme-picker.tsx, apps/web/src/components/theme-scope.tsx -->
 # Decks and Themes
 
-A **Deck** is a set of slides you build from your Widgets, text, arrows and shapes. You can present it in Ziffr, or export it as PowerPoint or PDF for a board meeting. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows.
+A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a weekly review. Ziffr **makes** it from your Metrics: you pick a Deck Template or a dashboard, choose which slides show, and write headlines and answers where you want your own words. You present it in Ziffr, share it, and download it for PowerPoint, Keynote or Google Slides, or print it as a PDF. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows.
+
+There are also decks **drawn in the slide editor**, built from Widgets, text, arrows and shapes. Decks made before Ziffr made its own are of this kind and stay as they were: Ziffr does not convert, rewrite or delete them, and they keep [their editor](#the-deck-editor).
 
 Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **Themes** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **Themes** page opens from the **Themes** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change themes.
 
-If slides show the notice **Slides and free layouts cannot be shown here**, this Ziffr has no license key that the slide editor accepts. The person who runs it can [add one](18-installation-settings.md#slide-editor); the notice gives them a link there, also where the Installation settings have an [address of their own](18-installation-settings.md#an-address-of-its-own).
+A deck that Ziffr makes needs no license key. If the slides of a drawn deck show the notice **Slides and free layouts cannot be shown here**, this Ziffr has no license key that the slide editor accepts. The person who runs it can [add one](18-installation-settings.md#slide-editor); the notice gives them a link there, also where the Installation settings have an [address of their own](18-installation-settings.md#an-address-of-its-own).
 
 ## The Decks page
 
-The page lists every deck you made and every deck someone shared with you. Each card shows the deck's name, how many slides it has and when it was last changed. On a deck from someone else, the card also says who it is from and what you may do: "you can edit it" or "you can present it".
+The page lists every deck you made and every deck someone shared with you. Each card shows the deck's name and when it was last changed. A deck that Ziffr makes says **Slides made by Ziffr**; a drawn deck says how many slides it has. On a deck from someone else, the card also says who it is from and what you may do: "you can edit it" or "you can present it".
 
-- **Open a deck** by choosing its card. If you may change it, the deck opens in the editor. If you may only present it, it opens for presenting.
-- **Make a new deck**: type a name in **Name of the new deck** and choose **New deck**. The deck opens in the editor and starts with one title slide.
-- **Make a deck from a Deck Template**: choose **From a Deck Template**, pick a template, and pick a Metric for each of its Slots, once even when several slides show it. The button shows when your team has saved a Deck Template. The new deck is yours: it starts with the template's slides, whose values are [filled each time a slide is shown](#live-values-in-text-boxes), and the template's Theme if the Workspace still has it. Changing the deck never changes the template.
+- **Open a deck** by choosing its card. If you may change it, a made deck opens on [its own page](#changing-a-made-deck) and a drawn deck in the editor. If you may only present it, it opens for presenting.
+- **Make a deck from a Deck Template**: choose **From a Deck Template** (see [From a Deck Template](#from-a-deck-template)). The button shows when there is a Deck Template you can use, one your team saved or one a Pack brought.
+- **Make a deck from a dashboard**: pick the dashboard in the list at the top and choose **Make a deck from a dashboard** (see [From a dashboard](#from-a-dashboard)). On a dashboard the same is in the **⋯** menu under **Make a deck…**; a Snapshot has its own **Make a deck…**.
 - **Start from a Pack** (Owners and Admins): an empty page offers it, and it opens [Packs](19-packs.md). Once you have decks, the same link is called **From a Pack** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
-- **Make a deck from a dashboard or a Snapshot**: on a dashboard, open the **⋯** menu and choose **Make a deck…**; on a Snapshot, choose **Make a deck…**. A panel asks which numbers the deck shows (see [Live numbers or a Snapshot's](#live-numbers-or-a-snapshots)).
+- **Draw a deck yourself**: only where this Ziffr has a [slide editor](18-installation-settings.md#slide-editor) license key (or is not reached over `https`). Type a name in **Name of the new deck** and choose **New deck**. The deck opens in the editor and starts with one title slide.
 
 If you follow a link to a deck that is not shared with you, Ziffr says "This deck isn't shared with you" and lets you ask its owner for access.
 
+## Making a deck
+
+You need to be able to create things in the Workspace (Guests cannot). The new deck is yours, and nobody else sees it until you share it.
+
+### From a Deck Template
+
+Choose **From a Deck Template**, pick a template, and pick a Metric for each of its Slots, once even when several slides show it. A Slot starts filled when you see the Metric the template was saved with, or one with exactly the Slot's name. Choose **Create deck**. The deck takes the template's Theme if the Workspace still has it, and changing the deck never changes the template.
+
+The **Sales forecast** and **Board meeting** [Packs](19-packs.md) bring templates that Ziffr makes slides from, **Weekly forecast meeting** and **Quarterly board meeting**. If you added one of these Packs before, an Owner or Admin takes the Pack's update on the Packs page first.
+
+A slide your Metrics cannot carry, such as a mosaic of a Metric without a Breakdown, is not made, and a slide with room for less may show less. Ziffr then lists each such slide with the reason before you choose **Open the deck**.
+
+A Deck Template saved from a drawn deck makes a drawn deck, with the template's slides, whose values are [filled each time a slide is shown](#live-values-in-text-boxes). It is offered only where the slide editor shows.
+
+### From a dashboard
+
+Ziffr makes a deck named after the dashboard with these slides: a cover, a summary of up to four Metrics, one chart for each Metric while there is room, a table of all of them, their definitions, and **About these slides**.
+
+**You must see every Metric of the dashboard.** If it shows one you cannot see, Ziffr makes no deck and says "This dashboard shows a Metric you cannot see, so no slides are made from it." Ask the Metric's owner to share it with you, or ask someone who sees them all to make the deck and share it.
+
+The deck is not tied to the dashboard afterwards: a Widget added to the dashboard later does not appear in the deck. Make the deck again for that.
+
+### The slides Ziffr makes
+
+| Slide | What it shows |
+|---|---|
+| **Cover** | The deck's name, the period and an agenda made from the headlines. |
+| **Summary** | Up to four figures and one chart. |
+| **Chart** | One or two Metrics as columns or a line, with the target. |
+| **Table** | Every figure: the latest period, the one before, the change, the trend, and whether it is on target. |
+| **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
+| **Bridge** | The change since the period before, a step for each part. |
+| **Mosaic** | Columns as wide as their share, cut into their parts. |
+| **Driver tree** | A Derived Metric and what its formula reads. |
+| **Questions** | Up to three questions with the answers you type. |
+| **Definitions** | Each Metric and how it is calculated. |
+| **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
+
+Which slides a deck has is set by what made it; you cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A table that does not fit goes on to another slide. A slide reads only the Metrics it was made with; where the numbers can no longer carry it, the slide stays and says so in a sentence. The values are read each time the slides are shown.
+
+**About these slides** says that Ziffr made them and on which day, that changes made in a downloaded file stay in the file, that making the slides again gives a new file with current numbers, and, for each Metric, where its numbers come from (typed in, from a connected system or calculated), the latest period and a link that asks for sign-in. It names no people, Feeds or email addresses.
+
+## Changing a made deck
+
+The deck's page is a form beside the slides.
+
+| Field | What it does |
+|---|---|
+| **Name** | The deck's name. |
+| **Design** | **Band** puts the headline in a band at the top; **Column** puts it in a column at the left. |
+| **Theme** | Colours, fonts, logo and footer words. A new choice applies at once. |
+| **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
+| **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
+| **Own headline** (on a slide) | Your headline, up to 140 characters. Empty means Ziffr writes it. |
+| A question's box | Your answer, up to 400 characters in at most four lines. The questions come with the template. |
+
+Choose **Save changes**. **Present** and **Print or PDF** show the saved deck, so with unsaved changes Ziffr asks before it leaves the page. An answer shows the day it was written once a newer period has begun, so nobody reads last month's words as this month's. **Clear answers** empties and saves all answers at once, ready for the next meeting.
+
+The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
+
+A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+
 ## Live numbers or a Snapshot's
 
-**Make a deck…** offers two kinds of deck, and you choose one before it is made:
+**Make a deck…** on a dashboard or a Snapshot offers two kinds of deck, and you choose one before it is made:
 
 | Choice | What you get | The default on |
 |---|---|---|
-| **Live numbers** | A title slide with the dashboard's name and introduction, then one slide for each Widget of the dashboard as it is now, in its reading order, titled with the Widget's own title or else its Metric's name. You can change the Widgets, and their numbers change as values are recorded or corrected. | a dashboard, and a Snapshot that is still a draft |
-| **A Snapshot's numbers** | A slide with the Snapshot's opening part (the dashboard's name, the period and the introduction), then one slide for each part of the Snapshot. The numbers never change. The deck is named after the dashboard and the period. | a Snapshot that has been shown |
+| **Live numbers** | A deck Ziffr makes from the Metrics of the dashboard as it is now (see [From a dashboard](#from-a-dashboard)). The numbers change as values are recorded or corrected. You must see every one of the Metrics. | a dashboard, and a Snapshot that is still a draft |
+| **A Snapshot's numbers** | A drawn deck: a slide with the Snapshot's opening part (the dashboard's name, the period and the introduction), then one slide for each part of the Snapshot. The numbers never change. The deck is named after the dashboard and the period. It needs the slide editor. | a Snapshot that has been shown |
 
 From a dashboard you pick which Snapshot; only Snapshots that have been shown are offered. While there is none, the panel says to take one and show it.
 
 ### Adding a Snapshot to a deck
 
-On a Snapshot that has been shown, **Add to a deck…** puts its slides at the end of a deck that exists: pick a deck you own or may edit, or **New deck**. Nothing already on the deck changes. You need to be able to create things in the Workspace (Guests cannot) and to open the Snapshot; any role on its dashboard is enough. Parts you may not see are left out, and Ziffr says how many. Adding the same Snapshot twice adds it twice. A deck holds at most 100 such parts from at most 20 Snapshots.
+On a Snapshot that has been shown, **Add to a deck…** puts its slides at the end of a drawn deck: pick a drawn deck you own or may edit, or, where the slide editor shows, **New deck**. A deck that Ziffr makes takes no Snapshot yet. Nothing already on the deck changes. You need to be able to create things in the Workspace (Guests cannot) and to open the Snapshot; any role on its dashboard is enough. Parts you may not see are left out, and Ziffr says how many. Adding the same Snapshot twice adds it twice. A deck holds at most 100 such parts from at most 20 Snapshots.
 
 ### Slides that keep numbers
 
@@ -51,6 +115,8 @@ Decks made from a Snapshot before decks kept numbers stay as they were: their nu
 If two people edit a deck at the same time, the last save wins. Let one person add the Snapshots to a deck others are working on.
 
 ## The deck editor
+
+This section and the ones up to [Saving a deck as a Deck Template](#saving-a-deck-as-a-deck-template) are about decks drawn in the slide editor.
 
 The editor is made for a larger screen. On a phone a note at the top says "This is easier on a larger screen." and offers **Send me the link** and **Look at it**, which presents the deck (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)); the editor stays below it, fits the width and can still be used, with a shorter canvas so the page scrolls around it.
 
@@ -120,7 +186,7 @@ Pointing at a template or saved Widget for a moment shows its Preview beside the
 
 You can only place Metrics you may see. Everyone you share the deck with can see the Metrics its slides draw live, in Widgets, Slide Elements and the values of text boxes; what a slide keeps from a Snapshot is not opened by the share.
 
-From a dashboard or a story, without opening the deck first: open a Widget's or a Finding's **⋯** menu and choose **Add to…** → **Deck…**. A panel opens beside the page: pick a deck you own or may edit (or **New deck**), then a slide, or **New slide at the end**, which gets the Widget's name as its title. The deck opens on that slide with the copy in the first free space, and is saved. A deck you may only view is not offered. Only your own choice in the menu adds it, once: opening the deck again, or a link someone sends you, adds nothing.
+Only a drawn deck takes a Widget this way. From a dashboard or a story, without opening the deck first: open a Widget's or a Finding's **⋯** menu and choose **Add to…** → **Deck…**. A panel opens beside the page: pick a deck you own or may edit (or **New deck**), then a slide, or **New slide at the end**, which gets the Widget's name as its title. The deck opens on that slide with the copy in the first free space, and is saved. A deck you may only view is not offered. Only your own choice in the menu adds it, once: opening the deck again, or a link someone sends you, adds nothing.
 
 ### Slide Elements
 
@@ -224,12 +290,12 @@ A **Deck Template** keeps a whole deck: every slide with its Widgets, words and 
 
 ## Presenting
 
-Choose **Present** to show the deck one slide at a time, filling the screen, with live numbers and, on slides that keep them, the numbers of their Snapshot as you may see them. Nobody can change the deck while it is presented.
+Choose **Present** to show the deck one slide at a time, filling the screen, with live numbers and, on slides that keep them, the numbers of their Snapshot as you may see them. Nobody can change the deck while it is presented. A deck that Ziffr makes leaves hidden slides out and also has **PDF** and **Download** buttons while presenting.
 
 - **Next slide**: the right arrow, down arrow, Page Down or the space bar, a click on the right part of the slide, a swipe, or **›** at the bottom.
 - **Previous slide**: the left arrow, up arrow, Page Up, a click on the left part of the slide, a swipe, or **‹**.
 - **First and last slide**: Home and End.
-- **Full screen**: the button at the bottom right; a browser that cannot do it, such as Safari on an iPhone, does not show it. **Stop presenting** (the **×**) or Escape takes you back to the editor, or to the Decks page if you may only present the deck.
+- **Full screen**: the button at the bottom right; a browser that cannot do it, such as Safari on an iPhone, does not show it. The **×** (**Stop presenting**, or **Leave the presentation**) or Escape takes you back to the deck, or to the Decks page if you may only present it.
 
 The bar at the bottom shows the deck's name and which slide you are on, such as "3 / 12".
 
@@ -237,7 +303,30 @@ On a phone held upright the slide is as wide as the screen, the deck's name stan
 
 People you shared the deck with as Viewers always open it this way.
 
-## Exporting to PowerPoint and PDF
+## Downloading and printing a made deck
+
+Whoever may open the deck, Viewers included, can download and print it. The file holds the slides and numbers you may see, without hidden slides, as they are at that moment. Each download and print is noted in the Workspace's Audit Log.
+
+### The two downloads
+
+**Download** offers:
+
+| Choice | The file |
+|---|---|
+| **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
+| **Google Slides** | A .pptx file in the Theme's fonts, with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
+
+Charts are drawn as shapes, so their numbers cannot be edited as chart data: change numbers in Ziffr and download again. Changes you make in the file do not come back to Ziffr.
+
+Sample files of the **PowerPoint or Keynote** download were checked in PowerPoint and Keynote. How Google Slides converts the other file has not been checked.
+
+### PDF
+
+**Print or PDF** opens the deck's print page. Choose **Print or save as PDF**, then **Save as PDF** where your browser asks for a printer. The slides print one to a page of 13.333 by 7.5 in; if the paper is not set for you, choose landscape.
+
+This page has not been checked in the print window of Chrome, Safari or Firefox yet. In a test without a print window, on a copy of the page with slides of text and a logo, Chromium (the engine of Chrome) and WebKit (the engine of Safari) each printed one slide to a page, also on A4 paper in landscape. Look through the preview before you save or print.
+
+## Exporting a drawn deck to PowerPoint and PDF
 
 An exported deck is a **Snapshot**: it holds the values its Widgets show at the moment you export. Every slide carries the stamp "Data as of" and that day's date, so readers know how old the numbers are, except a [slide that keeps numbers](#slides-that-keep-numbers), which carries its "Numbers as of" line instead. The file holds what you may see: a part you may not see is exported as its sentence. A file you have exported keeps its numbers, also after the Snapshot is deleted or unshared. The deck in Ziffr stays as it is.
 
@@ -262,19 +351,18 @@ Choose **Export PowerPoint**. Your browser downloads a file named after the deck
 
 Choose **PDF**. Ziffr opens the deck in a new browser tab and starts printing. Choose "Save as PDF" in the print window to keep a file. Each page shows "Data as of", the date and the slide number; a page of a slide that keeps numbers shows its own line instead of the date. If nothing opens, allow pop-ups for Ziffr in your browser.
 
-A deck that Ziffr makes itself, which you cannot choose yet, has a print page of its own: **Print or save as PDF** prints the slides as you may see them, one to a page of 13.333 by 7.5 in. That page has not been checked in the print window of Chrome, Safari or Firefox yet. In a test without a print window, on a copy of the page with slides of text and a logo, Chromium (the engine of Chrome) and WebKit (the engine of Safari) each printed one slide to a page, also on A4 paper in landscape. Through a View Link such a deck shows only the slides and Metrics agreed when the link was made, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr; names read "Someone" unless the link shows names.
-
 If an export fails, Ziffr says "Export failed". Try again, or remove the last thing you added.
 
 ## Sharing a deck
 
 Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dashboards.md) explains Shares, View Links and Versions in full. In short:
 
-- **Share** gives people or Groups a role on the deck. A **Viewer** can present it. An **Editor** can also change its slides, name, footer and Theme. Only the owner shares the deck and makes View Links.
+- **Share** gives people or Groups a role on the deck. A **Viewer** can present it. An **Editor** can also change it: the slides of a drawn deck, or the form of a made deck, with name, footer and Theme. Only the owner shares the deck and makes View Links. Sharing a deck lets the person see the Metrics its slides show.
 - **Who will not see what.** On a deck with [slides that keep numbers](#slides-that-keep-numbers), the Share panel says under each person and Group, before and after you share, such as "Cannot see 3 Snapshot Parts (Sales, Q3 2026). Ask the dashboard's owner to share it." A Group is listed when any member cannot. The panel names only what you may see yourself, and counts other parts without saying what they are.
 - **Invite someone…** at the bottom of the Share panel invites a person who is not in the Workspace yet, by email, as **Member** or **Guest**; only Owners and Admins see it, others are told "Ask an Owner or Admin to invite them".
 - **View link** lets someone outside the team watch the deck slide by slide, without signing in. Under **For**, say who it is for; under **Works until**, choose when it ends (at most 90 days ahead). Tick **Freeze today's numbers** to keep the values as they are now; otherwise the link shows live numbers until it ends. A View Link shows no Snapshot Part and nothing of a slide that keeps numbers; the panel says how many are left out. You can copy or revoke each link.
-- **Versions** keeps earlier states of the deck. Going back to one makes a new version.
+- **A View Link to a made deck** opens as its presented slides: only the slides and Metrics there when you made the link, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A slide added to the presentation later, one you had hidden for example, is not part of the link. Names read "Someone" unless you ticked **Show names**.
+- **Versions** keeps earlier states of a drawn deck. Going back to one makes a new version.
 
 ## The Themes page
 
@@ -382,4 +470,4 @@ In the demo, where visitors may change it, a deck that the demo started fresh wi
 
 In the demo, where visitors may change it, you may copy a Theme, add a standard one, shape it, pick it for your own dashboards and delete it. A Theme the demo came with keeps its colours and name, the team default cannot be changed, and no logo or background picture can be added.
 
-In the demo, where visitors may change it, you may make decks of your own (new, from a dashboard, from a Snapshot, from a Deck Template, or with **Add to deck…** and **Add to a deck…**), lay out their slides, rename them, give them a footer and a Theme, name, save and restore their Versions, and save a deck as a Deck Template or a slide as a layout. Slides take plain words only: the demo refuses web addresses, email addresses and markup, and no picture, video or embedded page can be added. A deck may be up to 512 KB, and the demo holds a limited number of them at once. The decks the demo came with are kept as they are and say so ("Everyone sees this one as it is. Make your own to change it."). What you make is seen by every visitor who looks as the same made-up person and is gone when the demo starts fresh. Sharing, View Links and the PowerPoint and PDF files are not available in the demo. Where the setting is off the demo saves nothing, as before.
+In the demo, where visitors may change it, you may make drawn decks of your own (new, from a dashboard, from a Snapshot, from a Deck Template, or with **Add to deck…** and **Add to a deck…**; the demo makes no deck of the kind Ziffr makes), lay out their slides, rename them, give them a footer and a Theme, name, save and restore their Versions, and save a deck as a Deck Template or a slide as a layout. Slides take plain words only: the demo refuses web addresses, email addresses and markup, and no picture, video or embedded page can be added. A deck may be up to 512 KB, and the demo holds a limited number of them at once. The decks the demo came with are kept as they are and say so ("Everyone sees this one as it is. Make your own to change it."). What you make is seen by every visitor who looks as the same made-up person and is gone when the demo starts fresh. Sharing, View Links and the PowerPoint and PDF files are not available in the demo. Where the setting is off the demo saves nothing, as before.

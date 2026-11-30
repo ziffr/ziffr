@@ -365,6 +365,9 @@ describe("a set-up that stops half way", () => {
     const t = await space();
     const choices = await preselected(t.by, "ziffr/saas-metrics");
     const view = { slideEditor: false };
+    // The check screen does not list what will be passed over.
+    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices, view)).decks).toEqual([]);
+    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices)).decks).toHaveLength(2);
     const result = await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view);
     expect(result.decks).toEqual([]);
     expect(await count("decks", t.id)).toBe(0);

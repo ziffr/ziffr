@@ -208,7 +208,7 @@ When a value looks odd, open it and assign a **Question** to the person who know
 
 ### Close the month
 
-At the end of each period, check the Unusual Values waiting for Approval, then lock the period. If your dashboard should keep what it showed, take a **Snapshot**, or let the dashboard take one by itself once every Metric on it is locked. Need slides for the board? Make a **Deck** from your Widgets and export it as PowerPoint or PDF.
+At the end of each period, check the Unusual Values waiting for Approval, then lock the period. If your dashboard should keep what it showed, take a **Snapshot**, or let the dashboard take one by itself once every Metric on it is locked. Need slides for the board? Choose **Make a deck…** on the dashboard: Ziffr [makes the slides](14-decks-and-themes.md#making-a-deck), which you present or download for PowerPoint.
 
 ## Put Ziffr on your phone or desktop
 

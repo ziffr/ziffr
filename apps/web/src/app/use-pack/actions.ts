@@ -34,7 +34,7 @@ async function changed<T>(work: (actor: Actor) => Promise<T>) {
 }
 
 // Whether a Deck drawn in the slide editor would show to this browser: with a license key, or at an address that
-// needs none. The headers are the browser's word and decide only whether their own set-up makes such a deck.
+// needs none. The headers are the browser's word and decide only whether their own set-up lists and makes such a deck.
 async function slideEditorShows() {
   if (slideEditorLicenseKey((await settingsInEffect()).ZIFFR_TLDRAW_LICENSE_KEY)) return true;
   const h = await headers();
@@ -46,7 +46,7 @@ async function slideEditorShows() {
 
 /** What the answers would make; nothing is written. */
 export async function checkPackStart(ref: PackStartRef, choices: StartChoices) {
-  return asked((actor) => checkStart(actor, ref, choices));
+  return asked(async (actor) => checkStart(actor, ref, choices, { slideEditor: await slideEditorShows() }));
 }
 
 /** Takes one step of setting a Pack up: the first without `run`, each further one with the `run` the last answered, and

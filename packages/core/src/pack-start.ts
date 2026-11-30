@@ -614,8 +614,8 @@ async function checkedPlan(actor: Actor, source: Source, answers: StartChoices, 
 
 /** What the check screen shows for these answers (Owners and Admins): the plan as `startPackStep` would make it, with
  * typed addresses found among the people here (one's own is “I do”) and the Workspace's real room. `problems` says why
- * it cannot be set up. Writes nothing. */
-export async function checkStart(actor: Actor, ref: PackStartRef, choices: StartChoices): Promise<StartPlan> {
+ * it cannot be set up. A drawn deck that `view` says would not be made is not listed. Writes nothing. */
+export async function checkStart(actor: Actor, ref: PackStartRef, choices: StartChoices, view: PackStartView = {}): Promise<StartPlan> {
   assertSetsUp(actor);
   const answers = cleanChoices(choices);
   const source = await sourceOf(actor, ref);
@@ -624,7 +624,10 @@ export async function checkStart(actor: Actor, ref: PackStartRef, choices: Start
   const plan = await checkedPlan(actor, source, answers, open);
   const taken = states.some((s) => s !== open && (s.finished || s.made > 0)) ? SET_UP : null;
   const why = source.blocked ?? taken ?? (await ended(actor));
-  return why ? { ...plan, problems: [why, ...plan.problems] } : plan;
+  // As makeDecks passes them over.
+  const skipped = new Set(view.slideEditor === false ? startSelection(source.declarations).decks.filter((t) => !t.made).map((t) => t.key) : []);
+  const shown = { ...plan, decks: plan.decks.filter((d) => !skipped.has(d.key)) };
+  return why ? { ...shown, problems: [why, ...plan.problems] } : shown;
 }
 
 /** What the preview of a Pack draws: its entries for Sample Data, and its first dashboard, or, for a Pack without one,
