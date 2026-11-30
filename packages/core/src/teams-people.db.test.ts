@@ -218,6 +218,22 @@ describe("removing the app", () => {
     expect(await installs()).toEqual([]);
   });
 
+  it("deletes nothing on an answer that does not say the account is gone", async () => {
+    const { w, installs, removal } = await matched();
+    teams.state.membersStatus = 400;
+    expect(await receiveTeamsActivity(REQUEST, removal())).toEqual({ outcome: "handled" });
+    expect(await linksOf(w.id)).toHaveLength(1);
+    expect(await installs()).toHaveLength(1);
+  });
+
+  it("asks at the service address kept with the link, not the one the removal names", async () => {
+    const { removal } = await matched();
+    const serviceUrl = REQUEST.serviceUrl.replace("/emea/", "/amer/");
+    await receiveTeamsActivity({ serviceUrl }, { ...removal(), serviceUrl });
+    const asks = teams.calls.filter((call) => call.path.includes("/members/"));
+    expect(asks.at(-1)!.path.startsWith("/emea/")).toBe(true);
+  });
+
   it("takes the event again when Microsoft could not be asked", async () => {
     const { w, chat, installs, removal } = await matched();
     const event = removal();

@@ -196,6 +196,23 @@ export async function teamsMember(app: TeamsApp, of: { serviceUrl: string; conve
   return { userId: id, tenantId: tenantId.toLowerCase(), name: typeof name === "string" ? name.slice(0, 200) : "", addresses: teamsAddresses(email, userPrincipalName) };
 }
 
+/** Whether Microsoft says an account is not in a conversation, or the bot is not: only an answer of 403 or 404 says
+ * so. Any other answer, and an address Ziffr does not ask at, says nothing of the kind. Throws a TeamsError when it
+ * could not be asked. */
+export async function teamsMemberGone(app: TeamsApp, of: { serviceUrl: string; conversationId: string; userId: string }, env: Settings = process.env): Promise<boolean> {
+  const url = teamsMemberUrl(of, env);
+  if (!url) return false;
+  const token = await teamsToken(app, Date.now(), env);
+  try {
+    await ask(url, { headers: { authorization: `Bearer ${token}` } });
+    return false;
+  } catch (e) {
+    if (e instanceof TeamsError && (e.status === 403 || e.status === 404)) return true;
+    if (e instanceof TeamsError && e.status === 400) return false;
+    throw e;
+  }
+}
+
 /** One of the Bot Connector's signing keys: an RSA public key and the channels it may sign for. */
 export type TeamsKey = { n: string; e: string; endorsements: string[] };
 

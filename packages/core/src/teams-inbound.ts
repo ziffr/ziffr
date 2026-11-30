@@ -134,7 +134,7 @@ export async function receiveTeamsActivity(request: TeamsRequest, activity: unkn
   }
   try {
     if (event.kind === "installed") await keepTeamsInstall({ ...event, serviceUrl: request.serviceUrl });
-    else await forgetTeamsInstall({ ...event, serviceUrl: request.serviceUrl });
+    else await forgetTeamsInstall(event);
   } catch (e) {
     // Nothing was done, so the claim is given up: Teams may send it again, and a removal must not be lost to that.
     await db().from("teams_activities").delete().eq("activity_key", key);

@@ -135,7 +135,7 @@ A throwaway bot registered as above, with its app file uploaded to the catalog o
 - **Testing later releases:** whether the organisation used for the test stays available, and at what price.
 - **Cost:** the Azure bill after a first full month shows nothing (check from January 2027).
 - **Phones:** the cards in the Teams apps for iOS and Android.
-- **After an uninstall:** what Microsoft really answers when asked about a person whose app was removed is still to be confirmed. Ziffr deletes only on an answer that names nobody (403 or 404, also 400 or an answer with no person in it), asked at the service address of the removal's token.
+- **After an uninstall:** what Microsoft really answers when asked about a person whose app was removed is still to be confirmed. Ziffr deletes only on an answer of 403 or 404, asked at the service address kept with the account, so if Microsoft answers otherwise after a real uninstall, nothing is deleted.
 
 ## Further Notes
 
