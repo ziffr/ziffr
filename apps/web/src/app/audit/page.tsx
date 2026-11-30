@@ -44,6 +44,9 @@ const labelOf = (k: unknown) => (isBusinessFunction(k) ? BUSINESS_FUNCTION_LABEL
  * from before this was recorded say the country. */
 const followed = (d: Record<string, unknown>) => (d.followed === "default" ? "from the default" : "from the country");
 
+/** A screen link sent through a Connector: the screen, and what became of it. */
+const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
+
 function detailText(e: AuditEvent, nameOf: (id: string) => string | undefined): string {
   const d = e.details;
   const role = (r: unknown) => ROLE[String(r)] ?? String(r);
@@ -77,11 +80,12 @@ function detailText(e: AuditEvent, nameOf: (id: string) => string | undefined): 
     // The way and what became of it, from fixed words; never an address (the line holds none).
     case "connector.test_sent": return `${{ email: "email", slack: "Slack", telegram: "Telegram" }[String(d.way)] ?? ""}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
     // The screen's name from Ziffr's fixed list and what became of it; never the path or an address.
-    case "connector.screen_link_sent": return `${String(d.screen ?? "")}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
+    case "connector.screen_link_sent": return screenLink(d);
     case "person.business_function_changed": return `${labelOf(d.from)} → ${labelOf(d.to)}`;
     case "workspace.year_start_changed": return `${monthName(toYearStart(d.from))} → ${monthName(toYearStart(d.to))}`;
     case "workspace.number_style_changed": return `${d.from ?? followed(d)} → ${d.to}`;
     case "workspace.answer_languages_changed": return `${Array.isArray(d.from) ? d.from.join(", ") : followed(d)} → ${Array.isArray(d.to) ? d.to.join(", ") : ""}`;
+    case "workspace.quick_add_changed":
     case "workspace.attainment_method_changed": return `${d.from} → ${d.to}`;
     case "workspace.settable_limit_changed": case "person.settable_limit_changed": return `${d.limit}: ${d.from ?? "follows the level above"} → ${d.to ?? "follows the level above"}`;
     case "export.deck": return String(d.format ?? "").toUpperCase();

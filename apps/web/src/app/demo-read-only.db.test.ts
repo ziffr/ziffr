@@ -326,6 +326,7 @@ const CASES: Record<string, Case> = {
   "pack-setup-actions:lineStart": { blocked: () => [1, "site"] },
   "pack-setup-actions:fillMadeUpNumbers": { blocked: () => [1, 0] },
   "pack-setup-actions:setUpPack": { nothing: "the demo has no installed Pack to set up from", blocked: () => [1, { metrics: ["orders"] }] },
+  "pack-setup-actions:pickMetrics": { nothing: "the demo has no installed Pack to pick from", blocked: () => [1, ["orders"]] },
   "value-note-actions:writeNote": { blocked: (i) => [i.ownMetric, "2026-01-01", "A visitor's words"] },
   "value-note-actions:saveFormNote": { nothing: "the demo asks for no note, so no form of it holds a code to save one with", blocked: () => ["x".repeat(43), "A visitor's words"] },
   "series-actions:setAskNoteForMetrics": { blocked: (i) => [[i.ownMetric], "never"] },

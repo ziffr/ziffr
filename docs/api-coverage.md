@@ -45,6 +45,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
+- `setDashboardFontSet` (dashboards.ts): Themes
 - `setDashboardTheme` (dashboards.ts): Themes
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
@@ -62,6 +63,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `renameDeck` (decks.ts): Deck building
 - `deleteDeck` (decks.ts): Deck building
 - `setDeckFooter` (decks.ts): Deck building
+- `setDeckFontSet` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
 - `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
@@ -125,6 +127,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveSeriesRows` (metrics.ts): editing Target Series and Projections in a table (the API has its own)
 - `removeSeriesRows` (metrics.ts): editing Target Series and Projections in a table (the API has its own)
 - `setAskNote` (metrics.ts): setting Ask for a note on the Metrics ticked in the app's list; a program changes it one Metric at a time through the API's update (ask_for_note)
+- `packMetricChoices` (pack-pick.ts): Packs
+- `pickPackMetrics` (pack-pick.ts): Packs
+- `makeMetrics` (pack-setup.ts): Packs
 - `packSetupOptions` (pack-setup.ts): Packs
 - `planPackSetup` (pack-setup-plan.ts): Packs
 - `buildSetup` (pack-setup-build.ts): Packs
@@ -190,6 +195,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packLogo` (brand-logo.ts): Packs
 - `previewValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
 - `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
+- `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
 - `recordingOffer` (record-own-value.ts): the Metric page's Record a value form; a program submits through the API's own path
 - `recordingOffers` (record-own-value.ts): the Metrics list's Record a value forms; a program submits through the API's own path
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
@@ -227,6 +233,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addStandardTheme` (workspace-themes.ts): Themes
 - `importTheme` (workspace-themes.ts): Themes
 - `deleteTheme` (workspace-themes.ts): Themes
+- `setDefaultFontSet` (workspace-themes.ts): Themes
 - `setDefaultTheme` (workspace-themes.ts): Themes
 
 ## app-only: a person's own settings and channels
@@ -426,6 +433,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setNumberStyle` (workspace-settings.ts): Workspace settings
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
+- `setQuickAdd` (workspace-settings.ts): Workspace settings
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
 - `workspaceSettableLimits` (limits.ts): Workspace settings, Limits (#518)
 - `sizeAndUsage` (workspace-usage.ts): the Usage page
@@ -451,6 +459,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `metricHistory` (dashboards.ts): the history page
 - `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
 - `frontPage` (front-page.ts): what the Front page of a dashboard draws for the person at the screen (spec 0074); switched off, and the API for it is not built
+- `metricOrigins` (metric-origins.ts): which installed Pack each Metric of the Metrics list was made from, for those who see the installed Packs; no Access Key sees them
 - `canvasSeries` (access.ts): the dashboard canvas fetching more series; reads sealed Breakdown labels and Condensed Values, which opening makes a read that may create a Workspace Key
 - `connectorsView` (page-data.ts): what a page reads
 - `sourcesView` (page-data.ts): what a page reads

@@ -13,7 +13,7 @@ import { forgetStoredSettings } from "./settings-in-effect";
 import * as dash from "./dashboards";
 import { createDashboardFromTemplate } from "./dashboard-templates";
 import { nameVersion, restoreVersion, saveNamedVersion } from "./version-history";
-import { deleteTheme, duplicateTheme, saveTheme } from "./workspace-themes";
+import { deleteTheme, duplicateTheme, saveTheme, setDefaultFontSet } from "./workspace-themes";
 import { deleteTemplate, renameTemplate, saveDashboardTemplate, saveTemplate } from "./templates";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { demoBackToSeed, demoOpenForVisitors } from "./test/demo-walk";
@@ -117,7 +117,11 @@ describe("a visitor's own dashboards", () => {
       const from = (await db().from("themes").select("id, tokens, slides").eq("workspace_id", DEMO_WORKSPACE_ID).eq("is_default", false).limit(1).single()).data!;
       const id = await duplicateTheme(sara, from.id as number);
       await saveTheme(sara, id, "My look", from.tokens as ThemeTokens, from.slides as ThemeSlides);
-      await dash.setDashboardTheme(sara, (await dash.createDashboard(sara, "Themed")), id);
+      const themed = await dash.createDashboard(sara, "Themed");
+      await dash.setDashboardTheme(sara, themed, id);
+      await dash.setDashboardFontSet(sara, themed, "editorial");
+      // The team default changes what everyone sees: refused, in a visit too.
+      await expect(setDefaultFontSet(sara, "plex")).rejects.toBeInstanceOf(DemoReadOnly);
       await deleteTheme(sara, id);
     });
   });
@@ -157,6 +161,7 @@ describe("what the seed made", () => {
     const theme = (await db().from("themes").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).limit(1).single()).data!.id as number;
     await asVisit(async () => {
       await expect(dash.setDashboardTheme(d.owner, d.id, theme)).rejects.toBeInstanceOf(DemoShowcase);
+      await expect(dash.setDashboardFontSet(d.owner, d.id, "plex")).rejects.toBeInstanceOf(DemoShowcase);
       await dash.saveLayout(d.owner, d.id, [{ i: String(d.widget), x: 1, y: 1, w: 4, h: 3 }]);
       const v = (await db().from("versions").select("id").eq("object_type", "dashboard").eq("object_id", d.id).limit(1).maybeSingle()).data;
       if (v) await expect(restoreVersion(d.owner, v.id as number)).rejects.toBeInstanceOf(DemoShowcase);

@@ -33,14 +33,15 @@ export type SubmittedMetricNames = { metricId: number; slug: string; name: strin
 
 /** What the Metrics the actor sends values to are called: those they hold a Token for that counts today (a stand-in's
  * only while they stand in) and that take values, so no Archived Metric, Derived Metric or Total. The one way to match
- * a person's words to a Metric they may send a value for; it never names a Metric they only see. */
-export async function namesOfSubmittedMetrics(actor: Actor): Promise<SubmittedMetricNames[]> {
+ * a person's words to a Metric they may send a value for; it never names a Metric they only see. With `own`, only a
+ * Token of their own counts, as for a value an Access Key sends: a key never acts as a Stand-in. */
+export async function namesOfSubmittedMetrics(actor: Actor, { own: ownOnly = false }: { own?: boolean } = {}): Promise<SubmittedMetricNames[]> {
   if (actor.key) throw new Forbidden();
   const ws = actor.workspaceId;
   const columns = "metric_id, submitter_id, stand_in_id, stands_in_for, expires_at";
   const own = await db().from("tokens").select(columns).eq("workspace_id", ws).eq("submitter_id", actor.personId);
   if (own.error) throw new Error("The Metrics' names could not be read.");
-  const mine = (own.data ?? []) as TokenRow[];
+  const mine = ((own.data ?? []) as TokenRow[]).filter((t) => !ownOnly || !t.stands_in_for);
   if (!mine.length) return [];
   // A stand-in's Token counts only while the Token it stands in for still names them, so those are read beside it.
   const covered = await db().from("tokens").select(columns).eq("workspace_id", ws).in("metric_id", [...new Set(mine.filter((t) => t.stands_in_for).map((t) => t.metric_id))]);

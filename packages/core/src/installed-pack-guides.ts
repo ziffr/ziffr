@@ -38,7 +38,7 @@ export type InstalledGuideEntry = { installId: number; name: string; version: st
 export type InstalledGuide = InstalledGuideEntry & { author: string; guide: PackGuide | null; overview: KeptOverview | null };
 
 /** Whether this actor sees the Workspace's installed Packs (spec 0030): a person who is not a Guest. */
-const seesPacks = (actor: Actor) => !(actor as { key?: unknown }).key && actor.role !== "guest";
+export const seesPacks = (actor: Actor) => !(actor as { key?: unknown }).key && actor.role !== "guest";
 
 type Row = { id: unknown; version: unknown; manifest: unknown };
 const entryOf = (r: Row): InstalledGuideEntry => ({ installId: Number(r.id), name: String((r.manifest as { name?: unknown } | null)?.name ?? ""), version: String(r.version) });

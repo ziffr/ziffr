@@ -1,16 +1,16 @@
 // The periods Ziffr asked for and still waits on, as a personal form link may record them (GLOSSARY: Prompt, Token,
 // Stand-in, Schedule). A Workflow asks for the period that ended last, while a form link on its own records the running
 // one: this reads, from Ziffr's own Prompts, which periods this one Token's holder was asked for and has not answered.
-// It also says whether the period that ended last is still missing, for a program's value that names no period
-// (spec 0077). Internal to the core: it checks no Actor. Its callers hold the Token (the form link's page and the
-// intake) or an Access Key that reads the Metric, and only periods come out of it, never a value or a person.
+// It also says whether the period that ended last is still missing, for a program's or a captured value that names
+// no period (spec 0077). Internal to the core: it checks no Actor. Its callers hold the Token (the form link's page, the
+// intake and the capture operation) or an Access Key that reads the Metric, and only periods come out of it, never a value or a person.
 import { db } from "./db";
 import { isArchived } from "./metric-row";
 import { isPeriodStart, periodEnd, type YearStart } from "./periods";
 import { isPracticeWorkspace } from "./practice";
 import { periodsStillDue, scheduleReach } from "./schedule";
 import { DEMO_WORKSPACE_ID } from "./team";
-import type { Metric, Token, WorkflowConfig } from "./types";
+import type { Metric, SourceId, Token, WorkflowConfig } from "./types";
 import { dueDate, workingPeriod } from "./workflow-rules";
 import { openWorkflowRows } from "./workflow-rows";
 import { workspaceToday } from "./workspace-clock";
@@ -38,8 +38,10 @@ export async function askedPeriods(ws: string, metric: Metric, token: Pick<Token
 export type Recordable = { metric: Metric; token: Pick<Token, "stands_in_for">; starts: readonly string[]; has: { has(period: string): boolean } };
 
 /** For each of these Metrics, by its id, the first day of the oldest period among those offered that the person was asked
- * for and still owes: where Record a value starts. One read of the requests for all. A request counts only for the Token
- * it was sent for, as above. Internal to the core: it checks no Actor, and `person` must be the one asking. */
+ * for and still owes: where Record a value starts, and what the capture operation asks a sender who may not read the
+ * Metric about (with nothing in `has`, so that no value is looked at). One read of the requests for all. A request
+ * counts only for the Token it was sent for, as above. Internal to the core: it checks no Actor, and `person` must be
+ * the one asking. */
 export async function oldestAsked(ws: string, person: string, wanted: readonly Recordable[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!wanted.length) return out;
@@ -58,15 +60,16 @@ export async function oldestAsked(ws: string, person: string, wanted: readonly R
 const UNREAD = "Which periods are still missing could not be read. Try again in a moment.";
 
 /** The first day of the period that ended last, when it has no value although the Metric's Workflow asks for it; null
- * otherwise, also without a Workflow and for a Metric that takes no values from the API (spec 0077, "which period").
+ * otherwise, also without a Workflow and for a Metric that takes no values from `source`, the way the value came
+ * (spec 0077, "which period"): the API unless a captured value says otherwise.
  * `today` is the Workspace's day. The Workflow asks for it when somebody was asked or the period has a state other than
  * locked; else when the Metric was there before the period ended and its Due Date was not over before it began following
  * a Workflow (as in workflow-engine.ts, dueBeforeFollowing; neither holds in the demo or a Practice Workspace). A period
  * that ended before the Metric was made waits until somebody is asked, so a new Metric's first value is taken at once.
  * Internal to the core: it checks no Actor, so the caller must know that its asker may read the Metric's values. */
-export async function missingAskedPeriod(ws: string, metric: Metric, today: string, yearStart: YearStart): Promise<string | null> {
+export async function missingAskedPeriod(ws: string, metric: Metric, today: string, yearStart: YearStart, source: SourceId = "api"): Promise<string | null> {
   const { workflow_id: workflowId, created_at: made } = metric as Metric & { workflow_id?: number | null; created_at: string };
-  if (!workflowId || metric.formula || isArchived(metric) || !metric.sources.includes("api")) return null;
+  if (!workflowId || metric.formula || isArchived(metric) || !metric.sources.includes(source)) return null;
   const period = workingPeriod(today, metric.period, yearStart);
   const [{ data: values }, { data: states }, { data: prompts }] = await Promise.all([
     mustRead(db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),

@@ -77,6 +77,10 @@ _Avoid_: Admin, maintainer
 A library of predefined metric descriptions: the entries every Workspace has, and the Workspace's own part, from the Packs it installed. Picking one copies its description into a new metric of your own, with no link back to the catalog.
 _Avoid_: Template library, presets
 
+**Origin**:
+Where a Metric came from, as the Metrics list shows and filters it: the installed Pack whose Metric Catalog entry it was made from, or **made here** for every other Metric, among them duplicates, imports, Metrics a program made and those whose Pack was uninstalled. A person is told it only for Metrics they see and only when they see the installed Packs, so never a Guest or an Access Key. Not a Source, which is how values arrive, and not Comes From, which says where a Pack's numbers come from.
+_Avoid_: Provenance, source (for this)
+
 **Tag**:
 A free word of a Workspace that people put on Metrics to find and group them, such as "finance" or "weekly review". Anyone who may change a Metric's description adds Tags to it; Owners and Admins rename, merge and delete them. Tags filter the Metrics list, Search and what programs read, and a widget that takes several Metrics may take all those tagged with one. A person is shown a Tag only through a Metric they may see, and a Tag never shares anything. Not a Group, which is a set of people; not an industry or segment key, which Ziffr sets on Metric Catalog entries; not a Breakdown's labels, which split one value.
 _Avoid_: Label, category, folder, hashtag, keyword
@@ -436,7 +440,7 @@ What a slide of a deck Ziffr makes shows, such as the cover, a chart, a gap tabl
 _Avoid_: Slide Layout, slide template, slide kind
 
 **Deck Design**:
-Where things stand on every slide of a deck Ziffr makes: **band** (a headline band) or **column** (a side column at the left). It names no colour and no font; the Theme says those, with the logo and the footer's words.
+Where things stand on every slide of a deck Ziffr makes: **band** (a headline band), **column** (a side column at the left) or **column-right** (that column at the right). It names no colour and no font; the Theme says those, with the logo and the footer's words, and a Font Set may say other fonts. A deck's **emphasis** says how loud the design's coloured area is: **strong** (the Theme's cover colour) or **quiet** (a pale ground).
 _Avoid_: Layout, master, slide template, deck theme
 
 **Slide Element**:
@@ -448,8 +452,12 @@ One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Sn
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
-A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures, how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
+A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures (its default, in whose place a Font Set may be picked), how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
 _Avoid_: Master, skin, style, brand kit, palette
+
+**Font Set**:
+A named choice of fonts for headlines, text and figures, picked apart from the colours of a Theme, in a field labelled **Fonts**. Ziffr ships a fixed list: IBM Plex, Libre Franklin, Inter, Editorial, Office and Classic. A dashboard or a deck may have one of its own (whoever may change its Theme picks it) and the team a default one (Owners and Admins). The fonts drawn are the first of: the dashboard's or deck's own, the team default, the Theme's. So far the choice is only stored: no screen offers it and nothing draws it yet.
+_Avoid_: Font pairing, typography, typeface, font theme
 
 **Standard Theme**:
 One of the Themes Ziffr delivers (Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo, Print, Survey), each with a designed dark variant unless it is dark already (Ziffr Dark, Tokyo). It is part of Ziffr, not of a Workspace: an Owner or Admin looks at it on the Themes page and adds it, or picks it in the Theme picker of a dashboard or deck, which adds it once, and either way there is then a Theme of the Workspace's own that can be changed like any other. Ziffr changing a Standard Theme later never changes a Theme already added.
@@ -803,6 +811,10 @@ _Avoid_: Fix, edit, amendment
 **Undo** (of a value):
 The sender taking back their own latest value for a metric and period within 24 hours, which restores what was there before and closes its open Approval or Self-check; a period it leaves empty is asked for again. Not once the period is locked, someone else has approved the value or a Correction was accepted: that stays a Correction. A value with a Breakdown, an imported value and a Filled-in Value cannot be undone. The undone value stays in the metric's history.
 _Avoid_: Retract, revoke, delete a value
+
+**Quick add**:
+Sending a value without being asked: a person writes the Metric's name or one of its other names with the value, and Ziffr records it, or asks where it is unsure; it never guesses. Only Metrics they submit to are considered, it gives no new right, and the value follows the Metric's rules like any other. One switch of the Workspace, on by default and set by an Owner or Admin, turns it off for chat, email and the home page; what programs and assistants send by the API does not change with it. Not a reply to a Prompt or to another Delivery, which works whether it is on or off.
+_Avoid_: Capture (the name of the operation in code only), spontaneous value, ad hoc value
 
 **Held Reply**:
 A reply by email that no provider vouched for, which changes nothing until the person it went to confirms it with a one-time link Ziffr emails to the address the Workspace keeps for them (never the address it came from). The link works once, for 48 hours, and shows the reply and what it would do before its Confirm button takes it, with a field for a note on each value that came without one. Replies a provider vouched for are taken at once. Not an Approval, which is never taken by email unvouched.
