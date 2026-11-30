@@ -141,6 +141,8 @@ export const AUDIT_KINDS = {
   "slack.connected": "connected a Slack workspace",
   "slack.disconnected": "disconnected Slack",
   "slack.account_disconnected": "disconnected, from the email's link, the Slack account of",
+  "teams.connected": "connected a Microsoft Teams organisation",
+  "teams.disconnected": "disconnected Microsoft Teams",
   "telegram.turned_on": "turned Telegram on",
   "telegram.turned_off": "turned Telegram off",
   "telegram.account_disconnected": "disconnected, from the email's link, the Telegram account of",
