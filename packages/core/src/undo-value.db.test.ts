@@ -108,7 +108,7 @@ describe("Undo is refused", () => {
     await expect(undoValue(t.w.actor(t.owner), input)).rejects.toThrow(UNDO_REFUSALS.not_found);
     const other = await setup();
     await expect(undoValue(other.w.actor(other.owner), { ...input, recording: (await t.latest()).id as number })).rejects.toThrow(UNDO_REFUSALS.not_found);
-    await expect(undoValue({ ...t.ann_, key: { id: "999999999", scopes: ["values:submit"] } } as never, input)).rejects.toThrow(UNDO_REFUSALS.not_found);
+    await expect(undoValue({ ...t.ann_, key: { id: "999999999", scopes: ["values:submit"] } } as never, input)).rejects.toThrow(UNDO_REFUSALS.unavailable);
     expect(await t.values()).toEqual([10]);
   });
 
@@ -197,6 +197,29 @@ describe("Undo needs the sender's own Token and tells a key little", () => {
     await db().from("tokens").delete().eq("metric_id", t.m.id);
     await expect(t.undo()).rejects.toThrow(UNDO_REFUSALS.not_submitter);
     expect(await t.values()).toEqual([10]);
+  });
+
+  it("answers whatever is not the caller's own the same way, with or without a Token", async () => {
+    const t = await setup();
+    // Neither key may read values, so each gets the one answer such a key gets; a person is told there is none of theirs.
+    const expiresOn = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const keyFor = async (name: string) => (await actorForKey((await createAccessKey(t.ann_, { name, scopes: ["values:submit"], expiresOn })).secret)) as KeyActor;
+    const [first, second] = [await keyFor("Shop export"), await keyFor("Till export")];
+    // Sent by the person themselves, then by another key of theirs: neither is the second key's own.
+    await t.send(10);
+    const byPerson = (await t.latest()).id as number;
+    await expect(undoValue(second, { metric: t.m.slug, period, recording: byPerson })).rejects.toThrow(UNDO_REFUSALS.unavailable);
+    expect(await submitObservation(first, t.m.slug, { value: 20, period }, quiet())).toMatchObject({ ok: true });
+    const byKey = (await t.latest()).id as number;
+    const notOwn = async () => {
+      await expect(undoValue(second, { metric: t.m.slug, period, recording: byKey })).rejects.toThrow(UNDO_REFUSALS.unavailable);
+      await expect(undoValue(second, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.unavailable);
+      await expect(undoValue(t.w.actor(t.owner), { metric: t.m.slug, period, recording: byKey })).rejects.toThrow(UNDO_REFUSALS.not_found);
+    };
+    await notOwn();
+    await db().from("tokens").delete().eq("metric_id", t.m.id);
+    await notOwn();
+    expect(await t.values()).toEqual([20]);
   });
 
   it("gives a key without metrics:read one refusal for what others did", async () => {
