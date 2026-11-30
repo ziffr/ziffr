@@ -90,6 +90,16 @@ describe("/mcp", () => {
     expect(log.map((l) => `${l.method} ${l.status}`)).toEqual(expect.arrayContaining(["GET 200", "POST 201", "GET 404"]));
   });
 
+  it("deletes no Metric: delete_metric says what deleting would do and links to it (#1497)", async () => {
+    const { key, orders } = await setup(["metrics:read", "metrics:write"]);
+    const client = await remote(key.secret);
+    const res = await client.callTool({ name: "delete_metric", arguments: { slug: orders.slug } });
+    expect(res.isError, text(res)).toBeFalsy();
+    expect(text(res)).toContain(`/metrics/${orders.slug}`);
+    const metrics = json(await client.callTool({ name: "list_metrics", arguments: {} })).metrics;
+    expect(metrics.map((m: { slug: string }) => m.slug)).toEqual([orders.slug]);
+  });
+
   it("builds the creator's own Workflows, and never lets an assistant choose who approves (ticket #433)", async () => {
     const { w, sara, key, ben } = await setup(["metrics:read", "workflows:write"]);
     const client = await remote(key.secret);
