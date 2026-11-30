@@ -404,7 +404,8 @@ async function entriesOf(actor: Actor | KeyActor, person: string, base: Awaited<
   }
   const entries = [...(await valuesDue(ws, person, metrics, ctx, actor.role === "guest")), ...(await actionEntries(ws, person, onActions, ctx, readable))];
   // The button on an Escalation is offered only where the core would let this person fill in (never a Guest or a key, and only in their own Schedule).
-  if (person === actor.personId && !("key" in actor && actor.key)) for (const e of entries) if (e.escalation && e.metric) e.mayFillIn = (await fillInOffer(actor as Actor, e.metric.id, e.period.start)) !== null;
+  // An offer that still waits (before the Due Date, the submitter not Away) is none yet.
+  if (person === actor.personId && !("key" in actor && actor.key)) for (const e of entries) if (e.escalation && e.metric) e.mayFillIn = (await fillInOffer(actor as Actor, e.metric.id, e.period.start))?.people.some((p) => p.wait === null) ?? false;
   return entries;
 }
 
