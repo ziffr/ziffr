@@ -1,8 +1,10 @@
 // Matching and linking people in Microsoft Teams (spec 0076, ticket #1509), against the database, a fake Microsoft
 // and Mailpit: matching never crosses organisations or Workspaces; a member's code works once and only for them; a
-// Contact's code connects nothing before the email confirmation; and nobody can map another person.
+// Contact's code connects nothing before the email confirmation; and nobody can map another person. Neither an email
+// address an administrator set, a removal Microsoft does not bear out, nor a second code moves or ends a link.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { noticeRef } from "./connection-notice-rules";
 import { db } from "./db";
 import { disconnectTeams, startTeamsConnect } from "./teams-connection";
 import { confirmTeams, TEAMS_CONFIRM_TRIES, teamsConfirmView } from "./teams-confirm";
@@ -30,6 +32,7 @@ const cleanups: (() => Promise<void>)[] = [];
 const organisations: string[] = [];
 afterEach(async () => {
   forgetTeamsPeople();
+  teams.state.membersStatus = null;
   for (const c of cleanups.splice(0)) await c();
   for (const t of organisations.splice(0)) await db().from("teams_installs").delete().eq("tenant_id", t);
 });
@@ -42,9 +45,9 @@ type Chat = ReturnType<typeof teams.member>;
 const send = (c: Chat, change: Record<string, unknown>) => receiveTeamsActivity(REQUEST, teams.activity({
   conversation: { id: c.conversationId, tenantId: c.tenantId, conversationType: "personal" }, from: { id: c.userId }, ...change,
 }));
-/** A person of an organisation who has the app. */
-async function installed(tenantId: string, email?: string) {
-  const c = teams.member({ tenantId, email });
+/** A person of an organisation who has the app, with this sign-in name. */
+async function installed(tenantId: string, signInName?: string) {
+  const c = teams.member({ tenantId, userPrincipalName: signInName });
   await send(c, { type: "installationUpdate", action: "add" });
   return c;
 }
@@ -74,6 +77,9 @@ async function connected() {
 }
 
 const linksOf = async (workspaceId: string) => rowsOf("teams_links", { workspace_id: workspaceId });
+/** The emails telling a person that this account is not theirs any more. */
+const lostNotices = async (workspaceId: string, personId: string, tenantId: string, userId: string) =>
+  rowsOf("deliveries", { workspace_id: workspaceId, recipient_id: personId, external_ref: noticeRef("lost", "teams", `${tenantId}:${userId}`) });
 
 describe("matching by address", () => {
   it("finds a member by their proven address, and only in the connected organisation", async () => {
@@ -97,7 +103,7 @@ describe("matching by address", () => {
     const email = address("cleo");
     const cleo = await w.contact({ email });
     // An account of another organisation, kept under the connected one by a forged body.
-    const stranger = teams.member({ tenantId: organisation(), email });
+    const stranger = teams.member({ tenantId: organisation(), userPrincipalName: email });
     await send({ ...stranger, tenantId }, { type: "installationUpdate", action: "add" });
     expect((await teamsAccountFor(w.id, cleo)).userId).toBeNull();
     forgetTeamsPeople();
@@ -125,14 +131,117 @@ describe("matching by address", () => {
     const dee = await w.contact({ email });
     const chat = await installed(tenantId, email);
     await teamsAccountFor(w.id, dee);
+    teams.remove(chat);
     await send(chat, { type: "installationUpdate", action: "remove" });
     expect(await linksOf(w.id)).toEqual([]);
+    expect(await rowsOf("teams_installs", { tenant_id: tenantId, conversation_id: chat.conversationId })).toEqual([]);
     forgetTeamsPeople();
     await installed(tenantId, email);
     await teamsAccountFor(w.id, dee);
     await disconnectTeams(w.actor(owner));
     expect(await linksOf(w.id)).toEqual([]);
     expect((await teamsAccountFor(w.id, dee)).userId).toBeNull();
+  });
+
+  it("counts Teams' email address only on the sign-in name's domain, for a member and a Contact", async () => {
+    const { w, tenantId, signedIn } = await connected();
+    const memberEmail = address("mia");
+    const contactEmail = address("cal");
+    const member = await signedIn(memberEmail);
+    const contact = await w.contact({ email: contactEmail });
+    // An administrator writes other people's addresses onto accounts of their own domain.
+    for (const email of [memberEmail, contactEmail]) {
+      await send(teams.member({ tenantId, email, userPrincipalName: `${randomUUID()}@elsewhere.test` }), { type: "installationUpdate", action: "add" });
+      // Without a sign-in name nothing says the address is the organisation's.
+      await send(teams.member({ tenantId, email }), { type: "installationUpdate", action: "add" });
+    }
+    expect((await teamsAccountFor(w.id, member)).userId).toBeNull();
+    expect((await teamsAccountFor(w.id, contact)).userId).toBeNull();
+    expect(await linksOf(w.id)).toEqual([]);
+    forgetTeamsPeople();
+    const chat = teams.member({ tenantId, email: contactEmail.toUpperCase(), userPrincipalName: `${randomUUID()}@Example.Test` });
+    await send(chat, { type: "installationUpdate", action: "add" });
+    expect(await teamsAccountFor(w.id, contact)).toMatchObject({ userId: chat.userId, by: "email" });
+  });
+
+  it("tells a Contact whose match a member takes", async () => {
+    const { w, tenantId, signedIn } = await connected();
+    const email = address("bea");
+    const contact = await w.contact({ email });
+    const chat = await installed(tenantId, email);
+    await teamsAccountFor(w.id, contact);
+    expect(await lostNotices(w.id, contact, tenantId, chat.userId)).toHaveLength(0);
+    const member = await signedIn(email);
+    expect(await teamsAccountFor(w.id, member)).toMatchObject({ userId: chat.userId });
+    expect(await lostNotices(w.id, contact, tenantId, chat.userId)).toHaveLength(1);
+  });
+});
+
+describe("removing the app", () => {
+  /** A Contact matched to a chat, and a way to send that chat's removal event. */
+  async function matched() {
+    const c = await connected();
+    const email = address("eve");
+    const contact = await c.w.contact({ email });
+    const chat = await installed(c.tenantId, email);
+    await teamsAccountFor(c.w.id, contact);
+    const installs = () => rowsOf("teams_installs", { tenant_id: c.tenantId, conversation_id: chat.conversationId });
+    const removal = () => teams.activity({
+      conversation: { id: chat.conversationId, tenantId: c.tenantId, conversationType: "personal" }, from: { id: chat.userId },
+      type: "installationUpdate", action: "remove",
+    });
+    return { ...c, contact, chat, installs, removal };
+  }
+
+  it("deletes nothing while Microsoft still names the person", async () => {
+    const { w, contact, installs, removal } = await matched();
+    expect(await receiveTeamsActivity(REQUEST, removal())).toEqual({ outcome: "handled" });
+    expect(await linksOf(w.id)).toEqual([expect.objectContaining({ person_id: contact })]);
+    expect(await installs()).toHaveLength(1);
+  });
+
+  it("is not led astray by a forged install before a forged removal", async () => {
+    const { w, contact, chat, installs, removal } = await matched();
+    // Writes an account nobody has into the install of the Contact's conversation.
+    await send({ ...chat, userId: "29:nobody" }, { type: "installationUpdate", action: "add" });
+    expect(await installs()).toEqual([expect.objectContaining({ teams_user_id: "29:nobody" })]);
+    await receiveTeamsActivity(REQUEST, removal());
+    expect(await linksOf(w.id)).toEqual([expect.objectContaining({ person_id: contact, teams_user_id: chat.userId })]);
+    expect(await installs()).toHaveLength(1);
+  });
+
+  it("deletes when Microsoft says the bot is not in the conversation", async () => {
+    const { w, installs, removal } = await matched();
+    teams.state.membersStatus = 403;
+    await receiveTeamsActivity(REQUEST, removal());
+    expect(await linksOf(w.id)).toEqual([]);
+    expect(await installs()).toEqual([]);
+  });
+
+  it("takes the event again when Microsoft could not be asked", async () => {
+    const { w, chat, installs, removal } = await matched();
+    const event = removal();
+    teams.remove(chat);
+    for (const status of [429, 503]) {
+      teams.state.membersStatus = status;
+      await expect(receiveTeamsActivity(REQUEST, event)).rejects.toThrow("Teams:");
+      expect(await linksOf(w.id)).toHaveLength(1);
+      expect(await installs()).toHaveLength(1);
+    }
+    teams.state.membersStatus = null;
+    expect(await receiveTeamsActivity(REQUEST, event)).toEqual({ outcome: "handled" });
+    expect(await linksOf(w.id)).toEqual([]);
+    expect(await installs()).toEqual([]);
+  });
+
+  it("keeps a waiting confirmation until Microsoft no longer names its account", async () => {
+    const { w, chat, token } = await asked();
+    await send(chat, { type: "installationUpdate", action: "remove" });
+    expect(await teamsConfirmView(token)).not.toBeNull();
+    teams.remove(chat);
+    await send(chat, { type: "installationUpdate", action: "remove" });
+    expect(await teamsConfirmView(token)).toBeNull();
+    expect(await rowsOf("teams_link_codes", { workspace_id: w.id })).toEqual([]);
   });
 });
 
@@ -176,6 +285,46 @@ describe("a member's own code", () => {
     await refused({ ...teams.member({ tenantId: other.tenantId }), tenantId });
     expect(await linksOf(w.id)).toEqual([]);
     expect(await linksOf(other.w.id)).toEqual([]);
+  });
+
+  it("takes an account matched by address, and tells whoever lost it", async () => {
+    const { w, owner, tenantId } = await connected();
+    const email = address("gil");
+    const contact = await w.contact({ email });
+    const chat = await installed(tenantId, email);
+    await teamsAccountFor(w.id, contact);
+    await send(chat, { text: `link ${(await startTeamsLink(w.actor(owner))).code}` });
+    expect(await linksOf(w.id)).toEqual([expect.objectContaining({ person_id: owner, matched_by: "code" })]);
+    expect(await lostNotices(w.id, contact, tenantId, chat.userId)).toHaveLength(1);
+  });
+
+  it("never takes an account another member linked with a code, and is used up", async () => {
+    const { w, owner, tenantId, signedIn } = await connected();
+    const other = await signedIn(address("hal"));
+    const chat = teams.member({ tenantId });
+    await send(chat, { text: `link ${(await startTeamsLink(w.actor(owner))).code}` });
+    const own = teams.member({ tenantId });
+    await send(own, { text: `link ${(await startTeamsLink(w.actor(other))).code}` });
+    const { code } = await startTeamsLink(w.actor(other));
+    await send(chat, { text: `link ${code}` });
+    expect(said(chat).at(-1)).toBe(TEAMS_LINK_REFUSED);
+    // Both links stand as they were, and nothing waits any more.
+    const links = await linksOf(w.id);
+    expect(links).toHaveLength(2);
+    expect(links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ person_id: owner, teams_user_id: chat.userId }),
+      expect.objectContaining({ person_id: other, teams_user_id: own.userId }),
+    ]));
+    expect(await rowsOf("teams_link_codes", { workspace_id: w.id })).toEqual([]);
+    expect(await lostNotices(w.id, owner, tenantId, chat.userId)).toHaveLength(0);
+  });
+
+  it("never takes an account a Contact confirmed", async () => {
+    const { w, owner, cleo, chat, token, number } = await asked();
+    await confirmTeams(token, number);
+    await send(chat, { text: `link ${(await startTeamsLink(w.actor(owner))).code}` });
+    expect(said(chat).at(-1)).toBe(TEAMS_LINK_REFUSED);
+    expect(await linksOf(w.id)).toEqual([expect.objectContaining({ person_id: cleo })]);
   });
 
   it("is made for members only", async () => {

@@ -47,7 +47,7 @@ export async function fakeTeams() {
   const secret = `test-secret-${randomBytes(12).toString("hex")}`;
   const published: FakeTeamsKey[] = [fakeTeamsKey()];
   const calls: FakeTeamsCall[] = [];
-  const state = { tokenSeconds: 3600, issued: 0, keysDown: false, membersDown: false };
+  const state = { tokenSeconds: 3600, issued: 0, keysDown: false, membersStatus: null as number | null };
   /** Who is in which conversation, as the Bot Connector would answer, by conversation id and Teams id. */
   const members = new Map<string, Record<string, unknown>>();
   const tokens = new Set<string>();
@@ -77,7 +77,7 @@ export async function fakeTeams() {
       const asked = /\/v3\/conversations\/([^/]+)\/members\/([^/]+)$/.exec(path);
       if (asked) {
         if (!tokens.has(/^Bearer (.+)$/.exec(authorization ?? "")?.[1] ?? "")) return send(401, { error: { code: "Unauthorized" } });
-        if (state.membersDown) return send(429, {});
+        if (state.membersStatus) return send(state.membersStatus, {});
         const member = members.get(`${decodeURIComponent(asked[1])}\n${decodeURIComponent(asked[2])}`);
         return member ? send(200, member) : send(404, { error: { code: "MemberNotFoundInConversation" } });
       }
@@ -110,6 +110,10 @@ export async function fakeTeams() {
       const conversationId = who.conversationId ?? `a:${randomBytes(18).toString("base64url")}`;
       members.set(`${conversationId}\n${userId}`, { id: userId, tenantId: who.tenantId, name: who.name ?? "A Person", email: who.email, userPrincipalName: who.userPrincipalName });
       return { tenantId: who.tenantId, userId, conversationId, serviceUrl: TEAMS_SERVICE_URL };
+    },
+    /** Takes a person out of their conversation, as removing the app does: asking about them answers 404. */
+    remove(who: { conversationId: string; userId: string }) {
+      members.delete(`${who.conversationId}\n${who.userId}`);
     },
     /** An activity as Teams sends one, with a new id; `change` overrides its fields. */
     activity: (change: Record<string, unknown> = {}) => ({

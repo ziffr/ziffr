@@ -1,9 +1,10 @@
 // Who people are in Microsoft Teams (spec 0076, ticket #1509; GLOSSARY: Connector, Contact, Workspace). A person is
 // reached only as an account of the organisation their Workspace is connected to. A link they made with a code counts
 // first; otherwise a member is found by their proven sign-in address and a Contact by the address the Workspace keeps,
-// compared with the email address and sign-in name Teams gives for the people who have the app. Nobody maps another
-// person: every function a page calls links the actor, or the Contact whose own form it is, and an account is linked
-// only from a message it sent.
+// compared with the sign-in name Teams gives for the people who have the app, and the email address on that name's
+// domain (teamsAddresses).
+// Nobody maps another person: every function a page calls links the actor, or the Contact whose own form it is, and an
+// account is linked only from a message it sent.
 // Security: the Bot Connector token does not sign a request's body, so neither an activity's ids nor a kept install is
 // proof of who a person is. Microsoft is asked about every account before anything is made of it, only at the fixed
 // Bot Connector host, and its answer must name the same account and the connected organisation. No page is told an
@@ -137,8 +138,10 @@ export async function teamsAccountFor(workspaceId: string, personId: string): Pr
     // account stays.
     const { data: holder } = await db().from("teams_links").select("person_id, matched_by").eq("workspace_id", workspaceId).eq("teams_user_id", account.userId).maybeSingle();
     if (holder && holder.matched_by === "email" && !(await isMember(workspaceId, holder.person_id as string))) {
-      await db().from("teams_links").delete().eq("workspace_id", workspaceId).eq("person_id", holder.person_id).eq("matched_by", "email");
+      const gone = await db().from("teams_links").delete().eq("workspace_id", workspaceId).eq("person_id", holder.person_id).eq("teams_user_id", account.userId).eq("matched_by", "email").select("person_id");
       ({ error, changed } = await keepMatch(row));
+      // Whoever held the account is told by email that it is not theirs any more.
+      if (gone.data?.length && (!error || error.code === "23505")) await tellDisconnected({ workspaceId, personId: holder.person_id as string, service: "teams", accountId: `${tenantId}:${account.userId}`, queue: true });
     }
   }
   // One account is one person here: if someone else already is that account, nobody is guessed, and a link of the
@@ -284,17 +287,22 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
   }
   if (!(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return no();
   const { data: before } = await db().from("teams_links").select("teams_user_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
-  // A code is its person's own proof: whoever else held the account in this Workspace is not it any more.
-  const others = await db().from("teams_links").delete().eq("workspace_id", workspaceId).eq("teams_user_id", account.userId).neq("person_id", personId).select("person_id");
+  // A code outweighs a match by address, never a link someone else made with a code: which account sent it is said by
+  // an unsigned body, so a second code must not move an account from its holder.
+  const others = await db().from("teams_links").delete().eq("workspace_id", workspaceId).eq("teams_user_id", account.userId).neq("person_id", personId).eq("matched_by", "email").select("person_id");
   if (others.error) throw new Error("The Teams link could not be made.");
   const linkedAt = new Date();
   const { error } = await db().from("teams_links").upsert({
     workspace_id: workspaceId, person_id: personId, tenant_id: tenantId, teams_user_id: account.userId, conversation_id: account.conversationId,
     service_url: account.serviceUrl, matched_by: "code", address_mark: null, linked_at: linkedAt.toISOString(),
   }, { onConflict: "workspace_id,person_id" });
-  if (error) throw new Error("The Teams link could not be made.");
+  // 23505: one account is one person here, and someone else holds this one by a code.
+  if (error && error.code !== "23505") throw new Error("The Teams link could not be made.");
   const accountId = `${tenantId}:${account.userId}`;
+  // Whoever lost a match by address is told, also where another code took the account at the same moment.
   for (const o of others.data) await tellDisconnected({ workspaceId, personId: o.person_id as string, service: "teams", accountId, queue: true });
+  // Answered like any code that links nothing, so nothing says who holds the account. The code is used up.
+  if (error) return no();
   if (before?.teams_user_id !== account.userId) await tellConnected({ workspaceId, personId, service: "teams", accountId, account: teamsAccountName(confirmed.name), by: "code", linkedAt, queue: true });
   const [{ data: workspace }, { data: profile }] = await Promise.all([
     db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle(),

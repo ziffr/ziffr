@@ -160,9 +160,22 @@ export function teamsMemberUrl(of: { serviceUrl: string; conversationId: string;
   return activities && user ? activities.replace(/activities$/, `members/${user}`) : null;
 }
 
-/** A person of a conversation as Microsoft names them: their Teams id, organisation, display name and addresses (the
- * email address and the sign-in name, in lower case). */
+/** A person of a conversation as Microsoft names them: their Teams id, organisation, display name and the addresses
+ * that say who they are (teamsAddresses). */
 export type TeamsMember = { userId: string; tenantId: string; name: string; addresses: string[] };
+
+/** The addresses of an account that count as the person's, in lower case: the sign-in name (`userPrincipalName`), and
+ * the email address only when it is on the sign-in name's domain. Security: Teams' `email` is Entra's `mail`, which an
+ * organisation's administrators can set to any address, proven or not; a sign-in name is on a domain the organisation
+ * proved to Microsoft. Without a sign-in name, nothing counts. */
+export function teamsAddresses(email: unknown, userPrincipalName: unknown): string[] {
+  const read = (a: unknown) => (typeof a === "string" && a.includes("@") && a.length <= 320 ? a.trim().toLowerCase() : null);
+  const domain = (a: string) => a.slice(a.lastIndexOf("@") + 1);
+  const signIn = read(userPrincipalName);
+  if (!signIn) return [];
+  const mail = read(email);
+  return mail && domain(mail) === domain(signIn) ? [mail, signIn] : [signIn];
+}
 
 /** Asks Microsoft who a member of a conversation is. Null when Microsoft says there is no such member (or no such
  * conversation for this bot), or its answer names no person and organisation. Throws a TeamsError when it could not
@@ -180,10 +193,7 @@ export async function teamsMember(app: TeamsApp, of: { serviceUrl: string; conve
   }
   const { id, tenantId, name, email, userPrincipalName } = json;
   if (typeof id !== "string" || !id || id.length > 200 || typeof tenantId !== "string" || !GUID.test(tenantId)) return null;
-  const addresses = [email, userPrincipalName]
-    .filter((a): a is string => typeof a === "string" && a.includes("@") && a.length <= 320)
-    .map((a) => a.trim().toLowerCase());
-  return { userId: id, tenantId: tenantId.toLowerCase(), name: typeof name === "string" ? name.slice(0, 200) : "", addresses };
+  return { userId: id, tenantId: tenantId.toLowerCase(), name: typeof name === "string" ? name.slice(0, 200) : "", addresses: teamsAddresses(email, userPrincipalName) };
 }
 
 /** One of the Bot Connector's signing keys: an RSA public key and the channels it may sign for. */
