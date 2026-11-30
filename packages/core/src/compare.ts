@@ -137,7 +137,7 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
 }
 
 /** The target for one period: the Target Series value if there is one, otherwise the metric's range. */
-export function targetFor(metric: Metric, period: string, targets?: readonly Point[]) {
+export function targetFor(metric: Pick<Metric, "polarity" | "target_min" | "target_max">, period: string, targets?: readonly Point[]) {
   const t = targets?.find((p) => p.period === period);
   if (t) return { min: metric.polarity === "lower" ? null : t.value, max: metric.polarity === "lower" ? t.value : null, fromSeries: true, value: t.value };
   return { min: metric.target_min, max: metric.target_max, fromSeries: false, value: metric.polarity === "lower" ? metric.target_max : metric.target_min };
