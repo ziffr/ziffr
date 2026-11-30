@@ -25,6 +25,7 @@ import { visitorSlideShapes } from "./demo-visitor-deck";
 import { chargeVisitorBytes, visitorSize } from "./demo-visitor-limits";
 import { DEMO_STORE_MAX } from "./demo-limits";
 import { assertWidgetDesigns } from "./widget-designs";
+import { fontSet } from "./font-sets";
 import type { AnchorRule, SlideShape, Widget, WidgetSettings, WorkflowConfig } from "./types";
 
 const RULES: AnchorRule[] = ["max", "min", "last", "first", "largest-step"];
@@ -168,7 +169,7 @@ export const PACK_DECK_NEEDS_METRIC = "A Pack takes a deck only when a slide sho
  * every Metric on it gets it; anyone else is Forbidden. For saving a template, and for a Pack Draft (spec 0073), which
  * sets `forPack`: a Deck Template in a Pack needs a Metric, so a deck that shows none is refused with what to do. */
 export async function deckAsTemplate(actor: Actor, input: { deckId: number; labels?: string[]; choices?: Choices; keepTyped?: boolean; forPack?: boolean }) {
-  const { data: deck } = await db().from("decks").select("name, owner_id, theme_id, document").eq("id", Number(input.deckId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: deck } = await db().from("decks").select("name, owner_id, theme_id, font_set, document").eq("id", Number(input.deckId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!deck || deck.owner_id !== actor.personId) throw new Forbidden();
   const slides = storedSlides(deck.document);
   if (!slides.length) throw new Refused(input.forPack ? PACK_DECK_NEEDS_METRIC : "This deck has no slides to keep.");
@@ -181,7 +182,8 @@ export async function deckAsTemplate(actor: Actor, input: { deckId: number; labe
   if (input.forPack && !t.slots.length) throw new Refused(PACK_DECK_NEEDS_METRIC);
   /** How many shapes the stored slides have, so a caller can say that some were not kept. */
   const shapes = slides.reduce((n, s) => n + s.length, 0);
-  return { name: String(deck.name), slots: t.slots, body: { ...t.body, themeId: deck.theme_id ?? null }, notices: t.notices, shapes };
+  const fonts = fontSet(deck.font_set)?.key;
+  return { name: String(deck.name), slots: t.slots, body: { ...t.body, themeId: deck.theme_id ?? null, ...(fonts ? { fontSet: fonts } : {}) }, notices: t.notices, shapes };
 }
 
 /** Saves a Workflow of the actor's Workspace as a team Workflow Template, new or replacing one of the actor's own. Its
@@ -253,13 +255,13 @@ const MAX_DASHBOARD_TEMPLATE = { widgets: 60, bytes: 400_000 };
 async function templatableDashboard(actor: Actor, dashboardId: number) {
   if (!Number.isInteger(dashboardId)) throw new Forbidden();
   await assertCanEditDashboard(actor, dashboardId);
-  const { data: d } = await db().from("dashboards").select("kind, name").eq("id", dashboardId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: d } = await db().from("dashboards").select("kind, name, font_set").eq("id", dashboardId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!d || d.kind === "story") throw new Forbidden();
   const { data } = await db().from("widgets").select("id, template, metric_ids, settings, title, x, y, w, h").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
   // A template keeps the words as plain text, as before: it is read opened (they are sealed in the widgets, spec 0028).
   const widgets = (await openRows("widgets", actor.workspaceId, data)).map((w) => { const kept: Record<string, unknown> = { ...w }; delete kept.id; return kept; }) as unknown as Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[];
   await assertSeesMetrics(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
-  return { name: String(d.name), widgets };
+  return { name: String(d.name), widgets, fonts: fontSet(d.font_set)?.key };
 }
 
 /** What saving a dashboard as a template would make: its Slots (with the Metrics that fill them now), the widgets left
@@ -280,11 +282,11 @@ export async function saveDashboardTemplate(actor: Actor, input: { dashboardId: 
 /** A dashboard as a Dashboard Template keeps it, made in memory: nothing is stored. Only for someone who may change the
  * dashboard and sees every Metric on it; anyone else is Forbidden. For saving a template, and for a Pack Draft. */
 export async function dashboardAsTemplate(actor: Actor, dashboardId: number, labels: string[] = []) {
-  const { name, widgets } = await templatableDashboard(actor, Number(dashboardId));
+  const { name, widgets, fonts } = await templatableDashboard(actor, Number(dashboardId));
   const t = toDashboardTemplate(widgets, await getMetrics(actor.workspaceId), cleanLabels(actor, labels), await tagNamesFor(actor));
   if (!t.body.widgets.length) throw new Refused("This dashboard has nothing a template can keep.");
   if (t.body.widgets.length > MAX_DASHBOARD_TEMPLATE.widgets || JSON.stringify(t.body).length > MAX_DASHBOARD_TEMPLATE.bytes) throw new Refused("This dashboard is too large to save as a template.");
-  return { name, slots: t.slots, body: t.body, leftOut: t.leftOut, notices: t.notices };
+  return { name, slots: t.slots, body: { ...t.body, ...(fonts ? { fontSet: fonts } : {}) }, leftOut: t.leftOut, notices: t.notices };
 }
 
 /** Renames a template the actor created. */

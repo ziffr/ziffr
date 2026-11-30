@@ -86,7 +86,7 @@ type Counts = Record<Exclude<Counted, "total">, number> & { total?: number };
 // The records, as TypeScript sees them.
 
 /** What the Workspace's Owner chose that travels in version 1. */
-export type WorkspaceExportSettings = { name: string; timeZone?: string; language?: string; yearStart?: number; attainmentMethod?: "ratio" | "distance" };
+export type WorkspaceExportSettings = { name: string; timeZone?: string; language?: string; yearStart?: number; attainmentMethod?: "ratio" | "distance"; /** The team's default Font Set, by its key. */ fontSet?: string };
 /** The first line: what the file is. */
 export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FORMATS)[number]; ziffr: string; exportedAt: string; workspace: WorkspaceExportSettings };
 /** A Group: its name; its people name it on their own record. */
@@ -102,10 +102,10 @@ export type MetricRecord = { kind: "metric"; id: string; key: string; metric: Me
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
 export type TotalRecord = { kind: "total"; metric: string; targets: "own" | "parts"; open: boolean; parts: { metric: string; first: string; last?: string }[] };
-/** A dashboard: a Dashboard Template file whose Slots are filled with these Metrics. */
-export type DashboardRecord = { kind: "dashboard"; id: string; dashboard: DashboardTemplateFile; slots: string[][] };
-/** A deck: a Deck Template file whose Slots are filled with these Metrics, and its Theme. */
-export type DeckRecord = { kind: "deck"; id: string; deck: DeckTemplateFile; slots: string[][]; theme?: string };
+/** A dashboard: a Dashboard Template file whose Slots are filled with these Metrics, and its own Font Set. */
+export type DashboardRecord = { kind: "dashboard"; id: string; dashboard: DashboardTemplateFile; slots: string[][]; fontSet?: string };
+/** A deck: a Deck Template file whose Slots are filled with these Metrics, its Theme and its own Font Set. */
+export type DeckRecord = { kind: "deck"; id: string; deck: DeckTemplateFile; slots: string[][]; theme?: string; fontSet?: string };
 /** A Workflow: a Workflow Template file and the Metrics it asks for. */
 export type WorkflowRecord = { kind: "workflow"; id: string; workflow: WorkflowTemplateFile; metrics: string[] };
 /** A Share: a dashboard, deck or Metric shown to a Group or a person. */
@@ -133,6 +133,9 @@ const obj = (properties: Record<string, Schema>, required: string[], description
 const number = (description: string): Schema => ({ type: "number", minimum: -L.magnitude, maximum: L.magnitude, description });
 const PERIOD_START = { type: "string", maxLength: 10, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description: "The first day of the period, as YYYY-MM-DD." } satisfies Schema;
 const INSTANT = { type: "string", maxLength: 24, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$", description: "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ." } satisfies Schema;
+/** A Font Set (GLOSSARY: Font Set) by its key. Any key of this shape passes, so that a file with a set added later is
+ * still read: an import keeps a key only when it lists it. */
+const fontSetKey = (whose: string): Schema => ({ type: "string", maxLength: 40, pattern: "^[a-z][a-z0-9-]{0,39}$", description: `${whose}, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets.` });
 const record = (kind: WorkspaceExportKind, description: string, properties: Record<string, Schema>, required: string[]): Schema =>
   obj({ kind: { const: kind, description: "Which record this line is." }, ...properties }, ["kind", ...required], description);
 const slots: Schema = { type: "array", minItems: 1, maxItems: DASHBOARD_TEMPLATE_LIMITS.slots, items: refs("the Metrics that fill one Slot", L.slotMetrics, 1), description: "The Metrics that fill each Slot of the template, in order." };
@@ -201,6 +204,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
         language: { type: "string", maxLength: 5, pattern: "^[a-z]{2}(?:-[A-Z]{2})?$", description: "A language such as “en” or “de-AT”." },
         yearStart: { type: "integer", minimum: 1, maximum: 12, description: "The month the Workspace's year starts in (its Fiscal Year); left out, January." },
         attainmentMethod: { enum: ["ratio", "distance"], description: "How Attainment is computed in the Workspace." },
+        fontSet: fontSetKey("The team's default Font Set"),
       }, ["name"], "The settings of the Workspace an Owner chose."),
     }, ["format", "ziffr", "exportedAt", "workspace"]),
     record("group", "A Group of people.", { id: id("this Group"), name: { ...appText(80), minLength: 1 } }, ["id", "name"]),
@@ -227,8 +231,8 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       open: { type: "boolean", description: "Whether its owner showed it to people who do not see every Metric it adds up. An import leaves it closed." },
       parts: { type: "array", minItems: 0, maxItems: L.totalParts, items: obj({ metric: ref("a Metric it adds up"), first: PERIOD_START, last: PERIOD_START }, ["metric", "first"]), description: "The Metrics it adds up, each with the first period it counts in and, once it has left, the last." },
     }, ["metric", "targets", "open", "parts"]),
-    record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots }, ["id", "dashboard", "slots"]),
-    record("deck", "A deck, as a ziffr.deck-template/1 document, the Metrics that fill its Slots and its Theme.", { id: id("this deck"), deck: { type: "object", description: "A ziffr.deck-template/1 document, checked by its own schema." }, slots, theme: ref("the Theme it starts with") }, ["id", "deck", "slots"]),
+    record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots, fontSet: fontSetKey("The dashboard's own Font Set") }, ["id", "dashboard", "slots"]),
+    record("deck", "A deck, as a ziffr.deck-template/1 document, the Metrics that fill its Slots and its Theme.", { id: id("this deck"), deck: { type: "object", description: "A ziffr.deck-template/1 document, checked by its own schema." }, slots, theme: ref("the Theme it starts with"), fontSet: fontSetKey("The deck's own Font Set") }, ["id", "deck", "slots"]),
     record("workflow", "A Workflow, as a ziffr.workflow-template/1 document and the Metrics it asks for.", { id: id("this Workflow"), workflow: { type: "object", description: "A ziffr.workflow-template/1 document, checked by its own schema." }, metrics: refs("the Metrics it asks for", L.workflowMetrics, 1) }, ["id", "workflow", "metrics"]),
     record("share", "A dashboard, deck or Metric shown to a Group or a person.", {
       of: obj({ kind: { enum: ["dashboard", "deck", "metric"] }, id: ref("what is shared") }, ["kind", "id"]),

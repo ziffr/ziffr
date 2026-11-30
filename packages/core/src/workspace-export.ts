@@ -21,6 +21,7 @@ import { openNames, openRows } from "./sealed-columns";
 import { tagSight } from "./tag-sight";
 import { attainmentMethodOf, workspaceName } from "./workspace-settings";
 import { yearStartOf } from "./fiscal-year";
+import { fontSet } from "./font-sets";
 import { knownTimeZone, workspaceClock } from "./workspace-clock";
 import { openWorkflowRows } from "./workflow-rows";
 import { mayReadItem } from "./checklist-rules";
@@ -351,6 +352,10 @@ async function metricRecords(c: Ctx): Promise<void> {
 
 }
 
+/** The record field for a stored Font Set: there only for a listed key, because a Ziffr that does not know the field
+ * refuses a file that has it. */
+const fontsField = (stored: unknown) => { const key = fontSet(stored)?.key; return key ? { fontSet: key } : {}; };
+
 /** Dashboards, as templates whose Slots are filled with Metrics of the file. */
 async function dashboardRecords(c: Ctx): Promise<void> {
   const { ws, records, skip, fit, plainOrSkip, allMetrics, labelOf, filled, slotFiles } = c;
@@ -358,8 +363,9 @@ async function dashboardRecords(c: Ctx): Promise<void> {
 
   const dashboards = await dashboardsOf(c);
   const { data: widgetRows }: { data: Record<string, unknown>[] | null } = dashboards.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title, x, y, w, h").eq("workspace_id", ws).in("dashboard_id", dashboards.map((d) => d.id)) : { data: [] };
-  const { data: kindRows } = dashboards.length ? await db().from("dashboards").select("id, kind").eq("workspace_id", ws).in("id", dashboards.map((d) => d.id)) : { data: [] };
+  const { data: kindRows } = dashboards.length ? await db().from("dashboards").select("id, kind, font_set").eq("workspace_id", ws).in("id", dashboards.map((d) => d.id)) : { data: [] };
   const kindOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.kind as string]));
+  const fontsOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.font_set as string | null]));
   const widgetsOf = new Map<number, Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[]>();
   for (const w of await openRows("widgets", ws, widgetRows)) {
     const rest: Record<string, unknown> = { ...w };
@@ -391,7 +397,7 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     if (d.intro && String(d.intro).trim()) skip("Dashboard", name, "Its introduction stays behind: the file holds no dashboard introductions.");
     const label = `d${labelOf.dashboard.size + 1}`;
     labelOf.dashboard.set(d.id, label);
-    records.push({ kind: "dashboard", id: label, dashboard: doc, slots: fills! });
+    records.push({ kind: "dashboard", id: label, dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)) });
   }
 
   c.shownDashboards = dashboards.length;
@@ -406,7 +412,7 @@ async function deckRecords(c: Ctx): Promise<void> {
     const unseen = (count ?? 0) - shown;
     if (unseen > 0) skip(what, `${unseen} of them`, `Not in the file because ${unseen === 1 ? "it is" : "they are"} shared only with others: ask their owners to share ${unseen === 1 ? "it" : "them"} with you before you export.`);
   }
-  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name, theme_id, made").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
+  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name, theme_id, made, font_set").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
   for (const row of [...(deckRows ?? [])].sort((a, b) => (a.id as number) - (b.id as number))) {
     const name = plainOrSkip("Deck", String(row.name), row.name, 80);
     if (!name) continue;
@@ -434,7 +440,7 @@ async function deckRecords(c: Ctx): Promise<void> {
       const theme = d.theme_id ? themeLabel.get(d.theme_id as number) : undefined;
       const label = `k${labelOf.deck.size + 1}`;
       labelOf.deck.set(d.id as number, label);
-      records.push({ kind: "deck", id: label, deck: doc, slots: fills!, ...(theme ? { theme } : {}) });
+      records.push({ kind: "deck", id: label, deck: doc, slots: fills!, ...(theme ? { theme } : {}), ...fontsField(d.font_set) });
     } catch (e) {
       skip("Deck", name, `Left out: ${(e as Error).message}`);
     }
@@ -512,9 +518,9 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
     if (t === null) skip(what, name || "(unnamed)", `Left out: ${over[0]}.`);
     return t;
   };
-  const [wsName, yearStart, attainment, clock, groupsAll, rawShares, allMetrics] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws)]);
+  const [wsName, yearStart, attainment, clock, groupsAll, rawShares, allMetrics, teamRow] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws), db().from("workspaces").select("font_set").eq("id", ws).maybeSingle()]);
   const headerName = fitsLabel(wsName, 80) ?? "Workspace";
-  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment } });
+  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set) } });
   if (headerName !== wsName) skip("Workspace", wsName, "Its name is saved in the file as \u201cWorkspace\u201d, as it has line breaks or is too long for the file.");
   const metricLabel = new Map<number, string>();
   const metrics: Plan["metrics"] = [];

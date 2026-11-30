@@ -456,7 +456,7 @@ A named look for everything that shows numbers: colours for text, surfaces, data
 _Avoid_: Master, skin, style, brand kit, palette
 
 **Font Set**:
-A named choice of fonts for headlines, text and figures, picked apart from the colours of a Theme, in a field labelled **Fonts**. Ziffr ships a fixed list: IBM Plex, Libre Franklin, Inter, Editorial, Office and Classic. A dashboard or a deck may have one of its own (whoever may change its Theme picks it) and the team a default one (Owners and Admins). The fonts drawn are the first of: the dashboard's or deck's own, the team default, the Theme's. So far the choice is only stored: no screen offers it and nothing draws it yet.
+A named choice of fonts for headlines, text and figures, picked apart from the colours of a Theme, in a field labelled **Fonts**. Ziffr ships a fixed list: IBM Plex, Libre Franklin, Inter, Editorial, Office and Classic. A dashboard or a deck may have one of its own (whoever may change its Theme picks it) and the team a default one (Owners and Admins). The fonts drawn are the first of: the dashboard's or deck's own, the team default, the Theme's. So far the choice is only stored: no screen offers it and nothing draws it yet. A saved Dashboard or Deck Template and a Workspace Export keep it; a Pack does not.
 _Avoid_: Font pairing, typography, typeface, font theme
 
 **Standard Theme**:

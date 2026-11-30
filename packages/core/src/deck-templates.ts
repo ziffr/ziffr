@@ -4,7 +4,8 @@
 import { db } from "./db";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
-import { createDeck, setDeckTheme } from "./decks";
+import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
+import { fontSet } from "./font-sets";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { metricChoices } from "./dashboard-templates";
 import { assertSeesMetrics } from "./sharing";
@@ -82,7 +83,8 @@ async function checkedFills(actor: Actor, t: DeckTemplate, fills: number[][]) {
 }
 
 /** Makes an empty deck owned by the actor for a Deck Template, its Slots filled; it starts with the template's Theme
- * when the Workspace still has it. The deck's slides are laid out when it is first opened (`deckTemplateSeed`). */
+ * when the Workspace still has it, and with its Font Set. The deck's slides are laid out when it is first opened
+ * (`deckTemplateSeed`). */
 export async function createDeckFromTemplate(actor: Actor, input: { template: number; name: string; fills: number[][] }): Promise<number> {
   assertCan(actor, "create");
   const t = await deckTemplate(actor, Number(input.template));
@@ -93,6 +95,14 @@ export async function createDeckFromTemplate(actor: Actor, input: { template: nu
   // The template's own name was checked when it was saved (or is the seed's); a name typed here is a visitor's words.
   const id = await createDeck(actor, given || t.name, { derived: !given });
   if (t.body.themeId) await setDeckTheme(actor, id, t.body.themeId).catch(() => undefined); // a Theme removed since: the default
+  const fonts = fontSet(t.body.fontSet)?.key;
+  if (fonts) {
+    // The deck was made a moment ago: if it cannot keep the fonts it goes again, rather than staying behind.
+    await setDeckFontSet(actor, id, fonts).catch(async (e) => {
+      await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
+      throw e;
+    });
+  }
   return id;
 }
 

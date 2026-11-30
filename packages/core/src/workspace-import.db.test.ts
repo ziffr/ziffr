@@ -208,6 +208,23 @@ describe("a sound file", () => {
   });
 });
 
+describe("a file that names Font Sets", () => {
+  it("applies the listed ones and leaves out any other key, without refusing the file", async () => {
+    const { person, email } = await importer();
+    const keys: Record<string, string> = { header: "a-later-set", dashboard: "survey", deck: "inter" };
+    const rs = records(email).map((r) => {
+      if (r.kind === "header") return { ...r, workspace: { ...r.workspace, fontSet: keys.header } };
+      return r.kind === "dashboard" || r.kind === "deck" ? { ...r, fontSet: keys[r.kind] } : r;
+    });
+    const status = await run(person, rs);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    const ws = status.workspaceId!;
+    expect((await db().from("workspaces").select("font_set").eq("id", ws).single()).data!.font_set).toBeNull();
+    expect((await db().from("dashboards").select("font_set").eq("workspace_id", ws).single()).data!.font_set).toBeNull();
+    expect((await db().from("decks").select("font_set").eq("workspace_id", ws).single()).data!.font_set).toBe("inter");
+  });
+});
+
 describe("a file that is refused", () => {
   it("creates nothing: the problem names the line and no Workspace or key is left", async () => {
     const { person, email } = await importer();
