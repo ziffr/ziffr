@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The New dashboard window (spec 0072; GLOSSARY: Dashboard, Dashboard Template, Pack): three ways with Empty first and
-// chosen, only the chosen way's content, the Pack way only for who may add a Pack, no question about Packs before it is
+// chosen (templates where the opening button speaks of them), only the chosen way's content, the Pack way only for who may add a Pack, no question about Packs before it is
 // chosen, and "Set it up" leading to that Pack's own set-up.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -18,7 +18,7 @@ vi.mock("./preview", () => ({ DashboardTemplatePreview: () => null }));
 vi.mock("./template-browser", () => ({ WhenVisible: () => null }));
 import { marketplaceSetUpPath, packSetUpPath } from "@/app/use-pack/paths";
 import { PackOffers } from "./from-a-pack";
-import { NewDashboardDialog } from "./new-dashboard-dialog";
+import { NewDashboardButton, NewDashboardDialog } from "./new-dashboard-dialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,6 +67,15 @@ describe("the New dashboard window", () => {
     expect(calls.empty).toHaveBeenCalledWith("Mine");
     expect(calls.push).toHaveBeenCalledWith("/dashboards/7");
     expect(calls.template).not.toHaveBeenCalled();
+    expect(calls.offer).not.toHaveBeenCalled();
+  });
+
+  it.each([["template" as const, "template"], [undefined, "empty"]])("opened by a button that starts with %s, it has %s chosen", async (startWith, way) => {
+    await act(async () => { root.render(<PackOffers may><NewDashboardButton templates={templates} metrics={[{ id: 1, name: "Revenue" }]} numberStyle={"1,234.5"} startWith={startWith} label="Open" /></PackOffers>); });
+    await click(host.querySelector("button")!);
+    expect(radios("way").find((r) => r.checked)!.value).toBe(way);
+    expect(radios("template")).toHaveLength(way === "template" ? 1 : 0);
+    expect(document.activeElement).toBe(way === "template" ? radios("way")[1] : nameField());
     expect(calls.offer).not.toHaveBeenCalled();
   });
 

@@ -20,7 +20,7 @@ At the top, if you may create dashboards:
 | Option | What it does |
 | --- | --- |
 | **Dashboard name** and **New dashboard** | Makes an empty dashboard with that name and opens it, ready to fill. If Ziffr refuses, for example because your role may no longer create, the reason shows below the field. |
-| **From a template…** | Opens the **New dashboard** window, where you choose **A template** (see [Creating a dashboard](#creating-a-dashboard)). |
+| **From a template…** | Opens the **New dashboard** window with **A template** chosen (see [Creating a dashboard](#creating-a-dashboard)). |
 
 If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Owners and Admins also see **Start from a Pack** on an empty list, which opens [Packs](19-packs.md).
 
@@ -107,7 +107,7 @@ Two ways in lead to the same cards. Start from a Metric: pick it at the top and 
 
 **New dashboard** in the switcher, **From a template…** on the list, and **Create dashboard** on an empty start screen all open the **New dashboard** window.
 
-The window offers three ways to **Start with**, side by side (one below the other on a phone). **Empty** is chosen when it opens, with the cursor in the **Name** field, and only the chosen way's content is shown. The buttons stay at the bottom while the content scrolls; for a template and an empty dashboard the **Name** field stays there with them.
+The window offers three ways to **Start with**, side by side (one below the other on a phone). **Empty** is chosen when it opens, with the cursor in the **Name** field; opened with **From a template…**, it has **A template** chosen instead. Only the chosen way's content is shown. The buttons stay at the bottom while the content scrolls; for a template and an empty dashboard the **Name** field stays there with them.
 
 | Start with | What you do |
 | --- | --- |
