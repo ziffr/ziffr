@@ -1,11 +1,16 @@
 // Receiving from Microsoft Teams (spec 0076, ticket #1507; GLOSSARY: Connector). The Bot Connector signs every
 // request with a token; it is checked as Microsoft documents it before anything of the request is read. Each activity
-// is then claimed once, before anything else, so a repeated one changes nothing. Nothing is done with an activity
-// yet: only a hash of its ids is kept, for 31 days. The token covers the sender, the bot and the service address,
-// not the body, so what an activity says is only as trustworthy as the connection it came over.
+// is then claimed once, before anything else, so a repeated one changes nothing; only a hash of its ids is kept for
+// that, for 31 days. Acted on so far (ticket #1508): installing and removing the app, and `connect <code>`. The token
+// covers the sender, the bot and the service address, not the body, so what an activity says is only as trustworthy
+// as the connection it came over: no identity in it proves anything, and answers go only to the token's address.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { db } from "./db";
-import { teamsAppNow, teamsSigningKey } from "./teams-api";
+import { heldBack } from "./practice";
+import { teamsEventOf } from "./teams-activity";
+import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
+import { redeemTeamsCode } from "./teams-connection";
+import { forgetTeamsInstall, keepTeamsInstall } from "./teams-installs";
 
 /** The largest request the bot takes. */
 export const MAX_TEAMS_BYTES = 256 * 1024;
@@ -64,8 +69,8 @@ export async function teamsRequestToken(authorization: string | null, now = Date
 }
 
 /** What became of an activity: `refused` is not for this request's token, `invalid` has no ids to claim it by,
- * `duplicate` was received before, `ignored` was claimed and needs nothing done. */
-export type TeamsOutcome = "refused" | "invalid" | "duplicate" | "ignored";
+ * `duplicate` was received before, `handled` was claimed and acted on, `ignored` was claimed and needs nothing done. */
+export type TeamsOutcome = "refused" | "invalid" | "duplicate" | "handled" | "ignored";
 
 /** A property of a value from outside, when the value is an object. */
 const of = (value: unknown, name: string): unknown => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[name] : undefined);
@@ -73,8 +78,28 @@ const of = (value: unknown, name: string): unknown => (value && typeof value ===
 /** An id from outside: a short, non-empty string. */
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 500;
 
+/** What the bot says to a code that connects nothing, whatever the reason: it tells nothing about any code. */
+export const TEAMS_CODE_REFUSED = "That code did not work. A code works once, for ten minutes. An Owner or Admin makes a new one in Ziffr, under Connectors.";
+
+/** What the bot says once it connected. It names the Workspace, to whoever sent that Workspace's code. */
+export const teamsConnectedWords = (workspaceName: string) =>
+  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”.`;
+
+/** Answers `connect <code>`: connects, and says in one line what came of it. Nothing is answered where the Workspace
+ * the code was made in holds messages back. */
+async function connect(request: TeamsRequest, conversationId: string, tenantId: string, code: string): Promise<void> {
+  const result = await redeemTeamsCode(code, tenantId);
+  // Asked before anything is sent about a Workspace: a Practice Workspace and the demo send nothing.
+  if (result.workspaceId && (await heldBack(result.workspaceId, "teams"))) return;
+  const app = await teamsAppNow();
+  if (!app) return;
+  const text = result.outcome === "connected" ? teamsConnectedWords(result.workspaceName) : TEAMS_CODE_REFUSED;
+  // To the token's service address, never one the body names; plain text, so a name is never read as formatting.
+  await sendTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId }, { type: "message", textFormat: "plain", text });
+}
+
 /** Takes one activity of a signed request. It must come from Teams and name the service address the token names; then
- * it is claimed by its ids. No event is acted on yet. */
+ * it is claimed by its ids, and only then acted on. The answer says nothing about any Workspace. */
 export async function receiveTeamsActivity(request: TeamsRequest, activity: unknown): Promise<{ outcome: TeamsOutcome }> {
   if (of(activity, "channelId") !== "msteams" || of(activity, "serviceUrl") !== request.serviceUrl) return { outcome: "refused" };
   const id = of(activity, "id");
@@ -86,7 +111,23 @@ export async function receiveTeamsActivity(request: TeamsRequest, activity: unkn
   if (error?.code === "23505") return { outcome: "duplicate" };
   // Any other error: an activity that could not be claimed is never acted on.
   if (error) throw new Error("The Teams activity could not be recorded.");
-  return { outcome: "ignored" };
+  const event = teamsEventOf(activity);
+  if (!event) return { outcome: "ignored" };
+  if (event.kind === "connect") {
+    // The code is used up whatever happens next, so a failure here is logged by its code and not asked for again.
+    await connect(request, event.conversationId, event.tenantId, event.code)
+      .catch((e: unknown) => console.error(`Teams: a connect message could not be answered (${e instanceof TeamsError ? e.code : "error"})`));
+    return { outcome: "handled" };
+  }
+  try {
+    if (event.kind === "installed") await keepTeamsInstall({ ...event, serviceUrl: request.serviceUrl });
+    else await forgetTeamsInstall(event);
+  } catch (e) {
+    // Nothing was done, so the claim is given up: Teams may send it again, and a removal must not be lost to that.
+    await db().from("teams_activities").delete().eq("activity_key", key);
+    throw e;
+  }
+  return { outcome: "handled" };
 }
 
 /** Deletes the claims older than 31 days, for the job. It runs whether Teams is on or off. */

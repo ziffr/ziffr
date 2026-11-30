@@ -100,6 +100,15 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/metrics/{slug}/observations/undo", scope: "values:submit", body: S.UndoObservation, idempotent: true, ok: { status: 200, name: "Undone", schema: S.UndoAnswer },
+    summary: "Undo a value",
+    description: "Takes back the latest value this key sent for one period, within 24 hours: what was there before is restored, the undone value stays in the Metric's history, and an Approval or Self-check still open for it is closed. Only that one: not a value a person or another key sent, not one with a Breakdown, not once someone else has approved it, the period is locked or it was corrected. The key's creator still submits the Metric.",
+    errors: [
+      { status: 409, description: "The Idempotency-Key was used with another body, or its first call is still running." },
+      { status: 422, description: "`unprocessable`: it cannot be undone, and nothing was changed; the message says why. A key that may not read metrics gets one general message where the reason would tell what others did with the period." },
+    ],
+  },
+  {
     method: "get", path: "/metrics/{slug}/target-series", scope: "metrics:read", ok: { status: 200, name: "SeriesList", schema: S.SeriesList },
     summary: "List a Metric's Target Series",
     description: "Target values for single periods, such as a monthly budget; where a period has none, the Target Range applies. Every period that has one, oldest first.",

@@ -56,14 +56,18 @@ export async function getState(metricId: number, period: string): Promise<Period
   // row is no part of the state.
   const state = (await openRows("period_states", String(data.workspace_id), [data]))[0] as Record<string, unknown>;
   delete state.row_key;
-  // Only a run reads whether a Lock waits (lockWhatWaited).
+  // Only a run reads whether a Lock waits (lockWhatWaited), and which total another is finishing (claimTotal).
   delete state.lock_waits;
+  delete state.finishing_since;
   return state as unknown as PeriodState;
 }
 
-/** Writes the Workflow state of one period, its note sealed for its Workspace. Whatever is written ends a Lock that
- * waited for the period's end, unless the patch says it waits: an unlocked or reopened period is never locked by a run. */
-async function setState(metricId: number, period: string, patch: Partial<PeriodState> & { lock_waits?: boolean }) {
+type StatePatch = Partial<PeriodState> & { lock_waits?: boolean };
+
+/** The row one write of a period's Workflow state stores, its note sealed for its Workspace. Whatever is written ends a
+ * Lock that waited for the period's end, unless the patch says it waits: an unlocked or reopened period is never locked
+ * by a run. */
+async function stateRow(metricId: number, period: string, patch: StatePatch): Promise<Record<string, unknown>> {
   // A running total stays one only while a write says so (so_far).
   let row: Record<string, unknown> = { metric_id: metricId, period_start: period, state: "asked", lock_waits: false, so_far: false, ...patch, updated_at: new Date().toISOString() };
   if (typeof patch.note === "string") {
@@ -71,7 +75,21 @@ async function setState(metricId: number, period: string, patch: Partial<PeriodS
     if (!m) throw new Error("No such Metric.");
     row = await sealRow("period_states", String(m.workspace_id), row);
   }
-  await db().from("period_states").upsert(row, { onConflict: "metric_id,period_start", ignoreDuplicates: false });
+  return row;
+}
+
+/** Writes the Workflow state of one period. */
+async function setState(metricId: number, period: string, patch: StatePatch) {
+  await db().from("period_states").upsert(await stateRow(metricId, period, patch), { onConflict: "metric_id,period_start", ignoreDuplicates: false });
+}
+
+/** Writes the state a judged value leads to, unless a value of the period was undone since `undos` was counted: the
+ * check and the write are one database function, under the lock an Undo takes (GLOSSARY: Undo). False when an Undo came
+ * first and nothing was written. */
+async function setJudgedState(metricId: number, period: string, undos: number, patch: StatePatch): Promise<boolean> {
+  const { data, error } = await db().rpc("set_period_state_unless_undone", { p_metric: metricId, p_period: period, p_undos: undos, p_state: await stateRow(metricId, period, patch) });
+  if (error) throw new Error("The period's state could not be saved.", { cause: error });
+  return data === true;
 }
 
 /** The Feeds among some submitters (GLOSSARY: Feed): they are never asked, and their missing values go to the owner. */
@@ -290,7 +308,8 @@ async function lockWhatWaited(ws: string, asOf: string, locking: { m: Metric; wo
 
 /** Takes each running total onward whose Due Date is before the run's day (GLOSSARY: Due Date; spec 0077), oldest
  * period first, among the Metrics given: those the run covers. One whose Metric no longer adds up is a value like any
- * other and goes on at once. A total that fails is logged and stays so far, for the next run. */
+ * other and goes on at once. Each is claimed first, so two runs at once never both take it onward. A total that fails is
+ * logged and stays so far, for the next run. */
 async function finishTotals(ws: string, asOf: string, running: { m: Metric; wf: Workflow }[], actorId: string, yearStart: YearStart): Promise<string[]> {
   if (!running.length) return [];
   const byId = new Map(running.map((x) => [x.m.id, x]));
@@ -302,7 +321,11 @@ async function finishTotals(ws: string, asOf: string, running: { m: Metric; wf: 
     const { m, wf } = byId.get(Number(r.metric_id))!;
     if (stillRunning(m, wf, period, asOf)) continue;
     const label = `${m.name}, ${periodLabel(period, m.period, yearStart)}`;
+    let release: Release | null = null;
     try {
+      release = await claimTotal(ws, m.id, period);
+      // Another run has it, or it is no longer a running total.
+      if (!release) continue;
       const value = await latestValue(ws, m.id, period);
       // Its values are gone: the period waits for one again. Only where it still holds the total, so that a period an
       // Undo has emptied meanwhile stays as the Undo left it, to be asked for.
@@ -312,9 +335,33 @@ async function finishTotals(ws: string, asOf: string, running: { m: Metric; wf: 
       } else log.push(...(await onValue(m.id, period, value.submitter_id ?? actorId, { asOf })).map((x) => `${label}: ${x}`));
     } catch (e) {
       console.error(`The total of ${label} could not be finished:`, e instanceof Error ? e.message : e);
+    } finally {
+      await release?.();
     }
   }
   return log;
+}
+
+/** Gives back a claim on a running total. */
+type Release = () => Promise<void>;
+
+/** Longer than finishing one total takes: a claim this old was left by a run that stopped, and counts as free. */
+const CLAIM_MS = 5 * 60_000;
+
+/** Claims a running total for one caller to take onward (GLOSSARY: Due Date), in one conditional update: free, or else
+ * held by a claim that is long over. Says how to give it back, which matters where the total stays running, or null when
+ * somebody else holds it or the period is no running total any more. */
+async function claimTotal(ws: string, metricId: number, period: string): Promise<Release | null> {
+  const mine = new Date().toISOString();
+  const take = () => db().from("period_states").update({ finishing_since: mine }).eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("so_far", true).eq("state", "submitted");
+  let { data, error } = await take().is("finishing_since", null).select("metric_id");
+  if (!error && !data?.length) ({ data, error } = await take().lt("finishing_since", new Date(Date.now() - CLAIM_MS).toISOString()).select("metric_id"));
+  if (error) throw new Error("The running total could not be claimed.", { cause: error });
+  if (!data?.length) return null;
+  return async () => {
+    const { error: kept } = await db().from("period_states").update({ finishing_since: null }).eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("finishing_since", mine);
+    if (kept) console.error("A claim on a running total could not be given back:", kept);
+  };
 }
 
 /** Whether a period's total is still running on a day (GLOSSARY: Submission Rule): the Metric adds up all values and
@@ -490,28 +537,17 @@ export async function rejudgeRestored(metricId: number, period: string, submitte
   return workflowStep(metricId, period, submitterId, opts);
 }
 
-/** The Workflow's own part of a new value: check, Approval or publish. An Undo while it works makes it start over, so
- * that no Approval or Self-check stays open for a value that is gone (GLOSSARY: Undo). */
+/** The Workflow's own part of a new value: check, Approval or publish. An Undo while it works ends it: what it decided
+ * is written only if no value of the period was undone since it began, and the Undo then says what the period is and has
+ * a restored value judged where that is needed (GLOSSARY: Undo). */
 async function workflowStep(metricId: number, period: string, submitterId: string, opts: ValueOpts): Promise<string[]> {
   // Counted before the value is read.
-  const undos = await undosOf(metricId, period);
-  const undone = async () => (await undosOf(metricId, period)) !== undos;
-  const done = await judgeValue(metricId, period, submitterId, opts, undone);
-  // Nothing was written: the Undo decides what the period is now.
-  if (done === null) return [];
-  if (!(await undone())) return done;
-  // It came while this was writing: judge what is there now, or leave the empty period to be asked for again.
-  const ctx = await metricCtx(metricId, period);
-  if (!ctx) return [];
-  const value = await latestValue(ctx.ws, metricId, period);
-  if (value) return workflowStep(metricId, period, value.submitter_id ?? submitterId, { withheld: ctx.m.submission_rule === "add", asOf: opts.asOf });
-  await closeActions(ctx.ws, { metricId, period, kind: "task", purposes: ["approval", "self_check"] }, { type: "workflow" }, "closed");
-  await db().from("period_states").delete().eq("workspace_id", ctx.ws).eq("metric_id", metricId).eq("period_start", period).neq("state", "asked");
-  return [];
+  return (await judgeValue(metricId, period, submitterId, opts, await undosOf(metricId, period))) ?? [];
 }
 
-/** Judges the latest value of a period and writes what follows; null when it was undone before anything was written. */
-async function judgeValue(metricId: number, period: string, submitterId: string, opts: ValueOpts, undone: () => Promise<boolean>): Promise<string[] | null> {
+/** Judges the latest value of a period and writes what follows; null when a value of it was undone since `undos` was
+ * counted, in which case no state is written and no task of this round stays open. */
+async function judgeValue(metricId: number, period: string, submitterId: string, opts: ValueOpts, undos: number): Promise<string[] | null> {
   const found = await metricCtx(metricId, period);
   if (!found) {
     // With no Workflow nothing has checked this value: the period waits neither for a Lock nor for a Due Date.
@@ -522,17 +558,26 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   const ctx: Ctx = { ...found, asOf: opts.asOf };
   const value = await latestValue(ctx.ws, metricId, period);
   if (!value) return [];
+  const undone = async () => (await undosOf(metricId, period)) !== undos;
+  const write = (patch: StatePatch) => setJudgedState(metricId, period, undos, patch);
+  // An Undo came between the task and the state: the task just asked can decide nothing.
+  const withdraw = async (actionId: number | null) => {
+    if (actionId !== null) await closeActions(ctx.ws, { ids: [actionId] }, { type: "workflow" }, "closed");
+    return null;
+  };
   // The value is no longer missing, so the owner's request to follow it up is done, however the value is judged next.
   await closeActions(ctx.ws, { metricId, period, kind: "question", purposes: ["escalation"] }, { type: "workflow" }, "done");
   // A period that was sent back, or whose Correction was just accepted, is past running: it goes on at once.
   const was = opts.finish ? null : await getState(metricId, period);
   const decided = was?.state === "submitted" && !was.so_far;
   if (!opts.finish && !decided && stillRunning(ctx.m, ctx.wf, period, ctx.asOf ?? (await todayIn(ctx.ws)))) {
-    // No state for a value that was undone meanwhile.
+    // Read before the look for an Undo, so that a task its second look asks for is not among them.
+    const earlier = await roundTasks(ctx);
+    // Nothing is closed for a value that was undone meanwhile.
     if (await undone()) return null;
     // A task from an earlier round can decide nothing about a total that is still growing.
-    await closeActions(ctx.ws, { metricId, period, kind: "task", purposes: ["approval", "self_check"] }, { type: "workflow" }, "closed");
-    await setState(metricId, period, { state: "submitted", so_far: true, approval_step: null, approval_action_id: null, approval_for: null, note: null });
+    await closeActions(ctx.ws, { ids: earlier }, { type: "workflow" }, "closed");
+    if (!(await write({ state: "submitted", so_far: true, approval_step: null, approval_action_id: null, approval_for: null, note: null }))) return null;
     return [`added to the total so far; it becomes final after ${dueDate(period, ctx.m.period, ctx.wf.config)}`];
   }
   const steps = ctx.wf.config.steps;
@@ -551,32 +596,40 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   const every = approve?.values === "every" && (!opts.imported || !(await beforeWorkingPeriod(ctx, period)));
   // Asked only when a value needs Approval: who sees the Metric is not cheap to work out.
   const approvers = reasons.length || every ? await approversFor(ctx, approve, submitterId, value.entered_by) : [];
-  // Looked at again right before the writes: no task and no state for a value that was undone meanwhile.
+  // Read before the look for an Undo, so that a task its second look asks for is not among them.
+  const earlier = await roundTasks(ctx);
+  // Looked at again right before the tasks: none is closed or asked for a value that was undone meanwhile. The state is
+  // written only if none was undone by then either (setJudgedState).
   if (await undone()) return null;
   // A new value restarts approval: approval and Self-check tasks from an earlier round can no longer decide anything.
-  await closeActions(ctx.ws, { metricId, period, kind: "task", purposes: ["approval", "self_check"] }, { type: "workflow" }, "closed");
+  await closeActions(ctx.ws, { ids: earlier }, { type: "workflow" }, "closed");
   // Approval is needed, but the submitter is the only person who could give it. Never an Approval by them: the step
   // says whether they check it themselves (a Self-check, the default) or it counts without Approval, said in a note.
   if ((reasons.length || every) && approve?.approvers.length && !approvers.length) {
     // A Feed is a program: it cannot check anything, and nobody stands behind its value, so it waits under either
     // choice, as before the choice existed.
     if ((await feedsAmong([submitterId])).size) {
-      await setState(metricId, period, { state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: "Waits for Approval: nobody but the Feed that sent it can approve it. Add an Approver to the Workflow." });
+      if (!(await write({ state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: "Waits for Approval: nobody but the Feed that sent it can approve it. Add an Approver to the Workflow." }))) return null;
       return ["waits for approval: nobody but the Feed that sent it can approve it"];
     }
     // Never for a Filled-in Value: someone else typed it, so it is not counted unchecked; its submitter checks it (spec 0046).
     if (approve.nobodyElse === "count" && !value.entered_by) {
+      const counted = await publish(ctx, undos, COUNTED_NOTE);
+      if (!counted) return null;
       await recordAudit(ctx.ws, null, { kind: "approval.skipped", object: { type: "metric", id: metricId, name: ctx.m.name }, details: { period, submitter: submitterId, workflow: ctx.wf.id } });
-      return [`counted without approval: nobody else could approve it; ${await publish(ctx, COUNTED_NOTE)}`];
+      return [`counted without approval: nobody else could approve it; ${counted}`];
     }
-    if (opts.selfChecked !== undefined && opts.selfChecked === value.id) return [`corrected and confirmed by the submitter; ${await publish(ctx, CONFIRMED_NOTE)}`];
+    if (opts.selfChecked !== undefined && opts.selfChecked === value.id) {
+      const confirmed = await publish(ctx, undos, CONFIRMED_NOTE);
+      return confirmed ? [`corrected and confirmed by the submitter; ${confirmed}`] : null;
+    }
     // A Self-check shows the value to its submitter, so a total they must not be told waits for another Approver.
     if (opts.withheld) {
-      await setState(metricId, period, { state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: "Waits for Approval: nobody can check it who may be shown it. Add an Approver to the Workflow." });
+      if (!(await write({ state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: "Waits for Approval: nobody can check it who may be shown it. Add an Approver to the Workflow." }))) return null;
       return ["waits for approval: add an Approver to the Workflow"];
     }
     const actionId = await requestSelfCheck(ctx, submitterId, reasons, Number(value.value), value.id as number);
-    await setState(metricId, period, { state: "approval", approval_step: null, approval_action_id: actionId, approval_for: submitterId, note: `Waits for its submitter to check it: nobody else can approve it.${reasons.length ? ` ${reasons.join("; ")}` : ""}` });
+    if (!(await write({ state: "approval", approval_step: null, approval_action_id: actionId, approval_for: submitterId, note: `Waits for its submitter to check it: nobody else can approve it.${reasons.length ? ` ${reasons.join("; ")}` : ""}` }))) return withdraw(actionId);
     // Queued after the state is set, so a send can never see the value as published.
     if (reasons.length) await queueWebhookEvent(ctx.ws, "value.unusual", { type: "workflow" }, { metricId, period });
     return ["nobody else can approve it: its submitter checks it"];
@@ -584,13 +637,22 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   if ((reasons.length || every) && approvers.length) {
     const actionId = await requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld);
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
-    await setState(metricId, period, { state: "approval", approval_step: 0, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") });
+    if (!(await write({ state: "approval", approval_step: 0, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") }))) return withdraw(actionId);
     // Queued after the state is set, so a send can never see the value as published.
     if (reasons.length) await queueWebhookEvent(ctx.ws, "value.unusual", { type: "workflow" }, { metricId, period });
     const why = !reasons.length ? "every value is approved" : opts.withoutDetails ? "unusual" : `unusual (${reasons.join("; ")})`;
     return [`${why}, approval asked${opts.withoutDetails ? "" : ` from ${approvers[0]}`}`];
   }
-  return [await publish(ctx)];
+  const published = await publish(ctx, undos);
+  return published ? [published] : null;
+}
+
+/** The Approval and Self-check tasks of the period that are open. */
+async function roundTasks(ctx: Ctx): Promise<number[]> {
+  const { data, error } = await db().from("actions").select("id").eq("workspace_id", ctx.ws).eq("metric_id", ctx.m.id).eq("period_start", ctx.period)
+    .eq("kind", "task").in("purpose", ["approval", "self_check"]).eq("status", "open");
+  if (error) throw new Error("The earlier tasks could not be read.", { cause: error });
+  return (data ?? []).map((a) => Number(a.id));
 }
 
 /** Asks the next approver for Approval, as a task. */
@@ -628,10 +690,11 @@ const CONFIRMED_NOTE = "Confirmed by the submitter: nobody else could approve it
 /** The period note of a value counted at once because nobody but its submitter could approve it. */
 const COUNTED_NOTE = "Counted without approval: nobody else could approve it.";
 
-/** Publishes a period, locking it if the Workflow says so and it has ended, with a note when given (why it counts). */
-async function publish(ctx: Ctx, note?: string) {
+/** Publishes a judged period, locking it if the Workflow says so and it has ended, with a note when given (why it
+ * counts). Null when an Undo came since `undos` was counted: nothing is written then. */
+async function publish(ctx: Ctx, undos: number, note?: string): Promise<string | null> {
   const next = await publication(ctx);
-  await setState(ctx.m.id, ctx.period, { ...next, approval_step: null, approval_action_id: null, ...(note ? { note } : {}) });
+  if (!(await setJudgedState(ctx.m.id, ctx.period, undos, { ...next, approval_step: null, approval_action_id: null, ...(note ? { note } : {}) }))) return null;
   if (next.state === "locked") await afterLock(ctx.ws, ctx.wf.id, ctx.period);
   return publishedLabel(next.state);
 }
@@ -836,10 +899,18 @@ export async function closePeriod(ws: string, workflowId: number, asOf: string, 
     if (!value) continue;
     let st = await getState(m.id, period);
     // A total still running, or one no run has looked at yet, has been checked by nothing.
-    if ((st?.state === "submitted" && st.so_far) || (m.submission_rule === "add" && (!st || st.state === "asked"))) {
+    const total = st?.state === "submitted" && Boolean(st.so_far);
+    if (total || (m.submission_rule === "add" && (!st || st.state === "asked"))) {
       // Only a period that has ended: a running one is never frozen early.
       if (!hasEnded(period, m.period as Period, asOf)) continue;
-      await onValue(m.id, period, value.submitter_id ?? by, { asOf, finish: true });
+      // A run may be taking the total onward right now: it is left to that run.
+      const release = total ? await claimTotal(ws, m.id, period) : null;
+      if (total && !release) continue;
+      try {
+        await onValue(m.id, period, value.submitter_id ?? by, { asOf, finish: true });
+      } finally {
+        await release?.();
+      }
       st = await getState(m.id, period);
       // A locking Publish step has locked it and followed that up; one that waits for Approval stays open.
       if (st?.state === "locked") n++;

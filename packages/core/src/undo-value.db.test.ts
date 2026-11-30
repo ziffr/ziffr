@@ -231,18 +231,69 @@ describe("Undo needs the sender's own Token and tells a key little", () => {
     expect(await t.values()).toEqual([20]);
   });
 
-  it("gives a key without metrics:read one refusal for what others did", async () => {
-    const t = await setup("keep_both");
+  /** A key of Ann's that may submit values and nothing else, and the same key as if it could read them. */
+  async function submitOnly(t: Awaited<ReturnType<typeof setup>>) {
     const expiresOn = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const { secret } = await createAccessKey(t.ann_, { name: "Shop export", scopes: ["values:submit"], expiresOn });
     const key = (await actorForKey(secret)) as KeyActor;
+    const reading: KeyActor = { ...key, key: { ...key.key, scopes: ["values:submit", "metrics:read"] } };
+    return { key, reading };
+  }
+
+  it("gives a key without metrics:read one refusal for what others did", async () => {
+    const t = await setup("keep_both");
+    const { key, reading } = await submitOnly(t);
     expect(await submitObservation(key, t.m.slug, { value: 10, period }, quiet())).toMatchObject({ ok: true });
     const input = { metric: t.m.slug, period, recording: (await t.latest()).id as number };
     await t.w.token(t.m.id, t.owner);
     await submitObservation(t.w.actor(t.owner), t.m.slug, { value: 30, period }, quiet());
     await expect(undoValue(key, input)).rejects.toThrow(UNDO_REFUSALS.unavailable);
-    await expect(undoValue({ ...key, key: { ...key.key, scopes: ["values:submit", "metrics:read"] } }, input)).rejects.toThrow(UNDO_REFUSALS.not_latest);
+    await expect(undoValue(reading, input)).rejects.toThrow(UNDO_REFUSALS.not_latest);
     expect(await t.values()).toEqual([10, 30]);
+  });
+
+  it.each(["locked", "corrected", "being_decided"] as const)("does not tell a key without metrics:read why: %s", async (code) => {
+    const t = await setup();
+    const { key, reading } = await submitOnly(t);
+    expect(await submitObservation(key, t.m.slug, { value: 10, period }, quiet())).toMatchObject({ ok: true });
+    if (code === "locked") await t.w.lock(t.m.id, period);
+    else {
+      const actionId = await t.w.action({ metric_id: t.m.id, period_start: period, asker_id: t.owner, assignee_id: t.ann });
+      if (code === "corrected") {
+        expect((await db().from("thread_messages").insert({ workspace_id: t.w.id, action_id: actionId, author_id: t.ann, body: "x", correction_value: 10, correction_status: "accepted" })).error).toBeNull();
+      } else {
+        // An Approval that is closed while the period still waits on it: someone is deciding at this moment.
+        const waiting = { workspace_id: t.w.id, metric_id: t.m.id, period_start: period, state: "approval", approval_step: 0, approval_action_id: actionId };
+        expect((await db().from("period_states").upsert(waiting, { onConflict: "metric_id,period_start" })).error).toBeNull();
+        const close = { p_workspace: t.w.id, p_id: actionId, p_from: "open", p_to: "closed", p_asker: t.owner, p_assignee: t.ann };
+        expect(await db().rpc("change_action_status", close)).toMatchObject({ error: null, data: true });
+      }
+    }
+    await expect(undoValue(key, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.unavailable);
+    await expect(undoValue(reading, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS[code]);
+    expect(await t.values()).toEqual([10]);
+  });
+
+  it("does not tell a key without metrics:read that the value it replaced was filled in", async () => {
+    const t = await setup("overwrite");
+    const { key, reading } = await submitOnly(t);
+    await t.w.value(t.m.id, period, 5, t.ann);
+    expect((await db().from("observations").update({ entered_by: t.owner }).eq("metric_id", t.m.id)).error).toBeNull();
+    expect(await submitObservation(key, t.m.slug, { value: 10, period }, quiet())).toMatchObject({ ok: true });
+    await expect(undoValue(key, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.unavailable);
+    await expect(undoValue(reading, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.filled_in);
+    expect(await t.values()).toEqual([10]);
+  });
+
+  it("takes back a key's own value, and says nothing of what is left to a key without metrics:read", async () => {
+    const t = await setup("keep_both");
+    const { key, reading } = await submitOnly(t);
+    await t.send(5);
+    expect(await submitObservation(key, t.m.slug, { value: 10, period }, quiet())).toMatchObject({ ok: true });
+    expect(await undoValue(key, { metric: t.m.slug, period })).toEqual({ metric: t.m.slug, period });
+    expect(await t.values()).toEqual([5]);
+    expect(await submitObservation(key, t.m.slug, { value: 20, period }, quiet())).toMatchObject({ ok: true });
+    expect(await undoValue(reading, { metric: t.m.slug, period })).toEqual({ metric: t.m.slug, period, empty: false, value: 5 });
   });
 });
 
@@ -280,6 +331,26 @@ describe("Undo while a Workflow works", () => {
     expect(await t.values()).toEqual([]);
     expect(await t.open()).toEqual([]);
     expect(await getState(t.m.id, period)).toBeFalsy();
+  });
+
+  it("asks nothing about a restored published value when the Undo lands before the state is written", async () => {
+    const t = await judged("someone");
+    await t.submit(10);
+    await approve(t.w.id, (await t.open())[0]!.id as number, t.ada);
+    await t.submit(20, silent());
+    // The Undo comes after the step's last look for one, while the new Approval is sent out.
+    at.delivering = () => t.undo();
+    await onValue(t.m.id, period, t.ann);
+    expect(at.delivering).toBeNull();
+    expect(await t.values()).toEqual([10]);
+    expect(await getState(t.m.id, period)).toMatchObject({ state: "published", approval_action_id: null });
+    expect(await t.open()).toEqual([]);
+    // The write itself refuses a step that began before the Undo, whatever it decided, such as a Lock.
+    const write = async (undos: number) => (await db().rpc("set_period_state_unless_undone", { p_metric: t.m.id, p_period: period, p_undos: undos, p_state: { state: "locked" } })).data;
+    expect(await write(0)).toBe(false);
+    expect((await getState(t.m.id, period))?.state).toBe("published");
+    expect(await write(1)).toBe(true);
+    expect((await getState(t.m.id, period))?.state).toBe("locked");
   });
 
   const later = async (metricId: number) => { await db().from("period_states").update({ updated_at: new Date(Date.now() - 3600_000).toISOString() }).eq("metric_id", metricId); };

@@ -367,6 +367,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `teamsConnection` (teams-connection.ts): the Teams connection
+- `startTeamsConnect` (teams-connection.ts): the Teams connection
+- `disconnectTeams` (teams-connection.ts): the Teams connection
+- `teamsAppFile` (teams-connection.ts): the Teams connection
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n
@@ -530,7 +534,6 @@ To come through the API only, behind a scope of their own, never ticked by defau
 
 Ticketed. MCP follows where the ticket says so.
 
-- `undoValue` (undo-value.ts): Undo of one's own latest value; the route and the MCP tool `undo_value` are the rest of ticket #1521
 - `ask` (questions.ts): Questions and Tasks for programs, #427
 - `createWorkflowFromTemplate` (workflow-templates.ts): Workflows for programs, #433
 - `runTodayNow` (workflows.ts): running a Workflow now, with Workflows for programs, #433
