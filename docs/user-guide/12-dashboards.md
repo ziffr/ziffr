@@ -544,7 +544,7 @@ The owner and Editors also see:
 **Take a Snapshot…** asks:
 
 - **Period**: **Month**, **Quarter**, **Half-year**, **Year** or **Week**.
-- **Which**: one of the last complete periods, the most recent first. Only a period that is over can be taken. A period with no value for any Metric on the dashboard is marked **(no values)**, and one that has a Snapshot already is marked **(taken)**; neither can be chosen. The most recent period that is free and has values is chosen for you. A period has values when a value of it, or of any time before it, is recorded: the Snapshot keeps those earlier values.
+- **Which**: one of the last complete periods, the most recent first. Only a period that is over can be taken; whether it is over follows today in the Workspace's time zone, not your device's. A period with no value for any Metric on the dashboard is marked **(no values)**, and one that has a Snapshot already is marked **(taken)**; neither can be chosen. The most recent period that is free and has values is chosen for you. A period has values when a value of it, or of any time before it, is recorded: the Snapshot keeps those earlier values.
 
 A period holds only one Snapshot, and nothing is overwritten: the dialog says "One Snapshot per period. To take it again, delete the old one first." **Open the Snapshot of …** opens the most recent one of the kind you chose.
 

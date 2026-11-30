@@ -25,6 +25,7 @@ import { ensureBaseline, recordVersion } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
 import type { DeckTemplateBody, Widget } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 export type { DeckMakingNote } from "./deck-template-slides";
 
@@ -55,7 +56,7 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
 export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange): Promise<void> {
   const { description, sees } = await writableDeck(actor, id);
   const words = (text: string) => String(visitorOptionalText(actor, text, "message"));
-  const next = changedDescription(description, change, { sees, words, today: new Date().toISOString().slice(0, 10) });
+  const next = changedDescription(description, change, { sees, words, today: await workspaceToday(actor.workspaceId) });
   await store(actor, id, description, next);
 }
 

@@ -4,7 +4,6 @@
 // and Stand-ins, through visibleMetricIds): a Metric they may not see is not on the list of Slots, not named in a reason, not counted, and
 // an id for one gets the same words as an id that does not exist. What the browser sends (ids, settings) is untrusted: read with limits in
 // method-picker-run.ts and refused in words. The screen only calls these.
-import { format } from "date-fns";
 import type { Actor } from "./actor";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
@@ -25,6 +24,7 @@ import type { Takeaway } from "./takeaways/takeaway";
 import type { Metric, Period } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
+import { workspaceToday } from "./workspace-clock";
 
 /** The most Metrics one request may name; a canvas is a handful. */
 export const MOST_PICKED = 50;
@@ -88,11 +88,11 @@ async function load(actor: Actor, ids: number[]): Promise<Loaded> {
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const visible = new Map(metrics.filter((m) => seen.has(m.id) && !m.archived_at).map((m) => [m.id, m]));
   const wanted = ids.filter((i) => visible.has(i));
-  const [data, style, yearStart] = await Promise.all([seriesFor(ws, metrics, seen, wanted), numberStyleOf(ws), yearStartOf(ws)]);
+  const [data, style, yearStart, today] = await Promise.all([seriesFor(ws, metrics, seen, wanted), numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
   // Only the Metrics asked for and the visible inputs of their formulas are in `series`; the world holds the visible Metrics only, so a lookup never finds another.
   // At most the latest MOST_POINTS values of each Metric are read: a Method looks at the latest 120 periods, and a very long daily history would only cost work.
   const series = Object.fromEntries(Object.entries(data.series).map(([k, v]) => [k, v.length > MOST_POINTS ? v.slice(-MOST_POINTS) : v]));
-  const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: data.breakdowns, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed };
+  const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: data.breakdowns, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed, today };
   return { world, visible };
 }
 
@@ -102,7 +102,7 @@ function wholePoints(w: PickWorld, m: Metric) {
     const metric = w.metrics.find((x) => x.slug === slug);
     return metric && { metric, points: w.series[slug] ?? [] };
   };
-  const own = seriesBy(m, resolve, m.period as Span, { yearStart: w.yearStart });
+  const own = seriesBy(m, resolve, m.period as Span, { yearStart: w.yearStart, today: w.today });
   return own.ok ? own.points.filter((p) => !p.toDate) : [];
 }
 
@@ -173,7 +173,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const facts = canvas.map((m) => factOf(world, m, canvas));
   const on = canvas.map((m) => m.id);
   const names = new Map(canvas.map((m) => [m.id, m.name]));
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = world.today!;
   const shorts = new Map(fitList(facts).flatMap((f) => {
     const short = f.ok ? undefined : shortView(world, entryOf(f.entry)!, facts, visible, today);
     return short ? [[f.entry, short] as const] : [];

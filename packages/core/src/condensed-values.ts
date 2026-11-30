@@ -15,6 +15,7 @@ import { isPeriodStart, periodEnd } from "./periods";
 import { openRows, sealRow } from "./sealed-columns";
 import { allRows, mustRead } from "./workspace-data";
 import type { Metric } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** The database's code for a value refused because its period was condensed (trigger observations_not_condensed). */
 export const CONDENSED_CODE = "ZF446";
@@ -50,7 +51,7 @@ export async function condensedOn(ws: string, metricId: number, period: string):
 /** The refusal for a period the database found condensed, with the day (today when the lookup finds none: it was
  * condensed a moment ago, or the span was removed since). */
 export async function condensedWords(ws: string, metricId: number, period: string): Promise<string> {
-  return condensedRefusal((await condensedOn(ws, metricId, period)) ?? format(new Date(), "yyyy-MM-dd"));
+  return condensedRefusal((await condensedOn(ws, metricId, period)) ?? (await workspaceToday(ws)));
 }
 
 const DECIMAL = /^-?\d{1,60}(\.\d{1,30})?$/;
@@ -130,7 +131,7 @@ export async function storeCondensedFor(ws: string, metric: Metric, input: Conde
   if (!isPeriodStart(input.span, input.into, ys)) throw new NotCondensed(`${String(input.span)} is not the first day of a ${input.into}.`);
   const end = periodEnd(input.span, input.into);
   // No Retention keeps less than 13 months: a span not over that long ago is never condensed, whatever is asked.
-  if (end >= keptFrom(format(new Date(), "yyyy-MM-dd"), MIN_KEEP_MONTHS)) throw new NotCondensed("That span is too recent to condense: values are kept for at least 13 months.");
+  if (end >= keptFrom(await workspaceToday(ws), MIN_KEEP_MONTHS)) throw new NotCondensed("That span is too recent to condense: values are kept for at least 13 months.");
   const [{ data: overlap }, { data: values }, { data: targets }, { data: locks }] = await Promise.all([
     db().from("condensed_values").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).lte("period_start", end).gte("period_end", input.span).limit(1),
     db().from("observations").select("id, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", input.span).lte("period_start", end).order("period_start").order("created_at").order("id"),

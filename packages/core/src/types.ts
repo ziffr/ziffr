@@ -197,6 +197,8 @@ export type ThreadMessage = {
   body: string;
   correction_value: number | null;
   correction_status: "proposed" | "accepted" | "declined" | null;
+  /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
+  correction_apply?: "add" | "keep_both" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;
