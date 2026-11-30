@@ -60,7 +60,7 @@ function dropStaleSession<T extends NextResponse>(req: NextRequest, res: T): T {
 const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack"];
 
 // The files the matcher's first entry leaves out. A path that ends like one can still render a page.
-const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|manifest\.webmanifest$|sw\.js$|offline\.html$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
+const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|fonts\/|manifest\.webmanifest$|sw\.js$|offline\.html$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
 
 export async function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
@@ -167,7 +167,7 @@ export async function middleware(req: NextRequest) {
 // this without running the file, so each entry is written out.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|flags/|manifest.webmanifest$|sw.js$|offline.html$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|flags/|fonts/|manifest.webmanifest$|sw.js$|offline.html$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-view-link" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-no-count" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-first-steps" }] },

@@ -49,7 +49,7 @@ A Theme file is JSON, at most 8 KiB, in the format `ziffr.theme/1`. The exact fo
 |---|---|
 | `name` | At most 60 characters of plain text. |
 | `colors` | Nine colours as `#` and six hex digits: `canvas` (behind the cards), `surface` (cards and slides), `ink` (text and values), `muted` (labels and axes), `rule` (lines and grid), `accent`, `good`, `bad` and `band` (the target band). `data` holds one to six data colours; the first is used for a single series. |
-| `fonts` | `heading`, `body` and `figures`, each one of `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial`, `geist-mono`, `ibm-plex-mono`. |
+| `fonts` | `heading`, `body` and `figures`, each one of `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial`, `geist-mono`, `ibm-plex-mono`. The newer fonts in the Theme editor (Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed, Newsreader) cannot be named in a file yet. |
 | `radius` | How round cards are, 0 to 24 pixels. |
 | `cards` | `paper` (textured, soft shadow), `flat` (a hairline edge) or `plain` (no edge). |
 | `slides` | Optional. Logo position and width, a footer of at most 120 characters, whether slides show their number, and the sizes of titles and text. |

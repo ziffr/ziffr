@@ -334,7 +334,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono and IBM Plex Mono.
+The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them cannot be put into a Theme file or a Pack yet; a Workspace Export keeps it.
 
 ### Slides
 
@@ -361,7 +361,7 @@ The type sizes apply to new slides you add. Slides that already exist keep the s
 | **Discard** | Throws away the changes you have not saved. |
 | **Make team default** | Makes this theme the one used everywhere nothing else was picked. |
 | **Duplicate** | Makes a copy of this theme. This is how you start a new theme. |
-| **Export as file** | Downloads the theme as a `.ziffr-theme.json` file: colours, fonts, cards and slide settings, never a logo or an image. Open to everyone, and for standard Themes too. |
+| **Export as file** | Downloads the theme as a `.ziffr-theme.json` file: colours, fonts, cards and slide settings, never a logo or an image. Open to everyone, and for standard Themes too. A Theme with one of the five newer [fonts](#fonts-and-cards) says so instead and downloads nothing. |
 | **Import a Theme file** | Above the list of standard Themes. Paste a file or upload it; problems are shown with their line, and the file is checked again on Ziffr's side. **Add to the Workspace** makes it a new Theme. It is written in the Audit Log. |
 | **Versions** | Shows earlier states of the theme and lets you go back to one. Open to everyone. |
 | **Delete** | Deletes the theme after you confirm. Dashboards and decks that used it switch to the team default. The team default itself cannot be deleted: make another theme the default first. |

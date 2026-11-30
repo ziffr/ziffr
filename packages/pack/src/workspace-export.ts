@@ -20,7 +20,7 @@ import { checkThemeFileValue, THEME_FILE_LIMITS, THEME_FILE_2_SCHEMA, THEME_FILE
 import { VIEW_DESIGN_SCHEMA } from "./view-design.js";
 import { checkPackFormula, type FormulaEntry } from "./formula-check.js";
 import { slideElementSchema } from "./slide-element.js";
-import type { Period, SourceId } from "./kinds.js";
+import { FONT_IDS, type Period, type SourceId } from "./kinds.js";
 import { readParents } from "./breakdown-parents.js";
 
 /** The format this Ziffr writes; it reads every version in `WORKSPACE_EXPORT_FORMATS`. */
@@ -156,7 +156,13 @@ const EXPORT_DECK_SCHEMAS = {
   v3: deckTemplateSchema3(slideElementSchema(appText, { totals: true }), EXPORT_DECK_SCHEMA, appText(DECK_TEMPLATE_LIMITS.words)),
 };
 const EXPORT_WORKFLOW_SCHEMA = loosened(WORKFLOW_TEMPLATE_SCHEMA);
-const EXPORT_THEME_SCHEMAS = { v1: loosened(THEME_FILE_SCHEMA), v2: loosened(THEME_FILE_2_SCHEMA) };
+/** A Theme inside a Workspace Export may name any font Ziffr ships, those a Theme file cannot name yet included:
+ * nothing the app stores may stop an export. Still a closed list of ids. */
+function anyShippedFont(schema: Schema): Schema {
+  const fonts = schema.properties!.fonts;
+  return { ...schema, properties: { ...schema.properties, fonts: { ...fonts, properties: Object.fromEntries(Object.entries(fonts.properties!).map(([k, v]) => [k, { ...v, enum: [...FONT_IDS] }])) } } };
+}
+const EXPORT_THEME_SCHEMAS = { v1: anyShippedFont(loosened(THEME_FILE_SCHEMA)), v2: anyShippedFont(loosened(THEME_FILE_2_SCHEMA)) };
 /** A View Design inside a widget, with the app's text rules too: nothing the app stores may stop an export. */
 const EXPORT_VIEW_SCHEMA = loosened(VIEW_DESIGN_SCHEMA);
 
