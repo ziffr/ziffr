@@ -71,7 +71,7 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a band at the top; **Column left** and **Column right** add a column at that side. A new choice applies at once. |
+| **Design** | **Band** puts the headline in a band at the top; **Column left** and **Column right** add a column at that side; **Takeaway bar** names the sections on top and puts the so-what in a bottom bar. A new choice applies at once. |
 | **Emphasis** | **Strong** fills that area with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. A new choice applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
@@ -94,7 +94,7 @@ A made deck has no Versions panel yet, cannot be saved as a Deck Template or put
 | **Live numbers** | A deck Ziffr makes from the Metrics of the dashboard as it is now (see [From a dashboard](#from-a-dashboard)). The numbers change as values are recorded or corrected. You must see every one of the Metrics. | a dashboard, and a Snapshot that is still a draft |
 | **A Snapshot's numbers** | A drawn deck: a slide with the Snapshot's opening part (the dashboard's name, the period and the introduction), then one slide for each part of the Snapshot. The numbers never change. The deck is named after the dashboard and the period. It needs the slide editor. | a Snapshot that has been shown |
 
-From a dashboard you pick which Snapshot; only Snapshots that have been shown are offered. While there is none, the panel says to take one and show it.
+Only shown Snapshots are offered. While there is none, the panel says to take one and show it.
 
 ### Adding a Snapshot to a deck
 
