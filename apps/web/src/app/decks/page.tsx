@@ -27,7 +27,7 @@ export default async function DecksPage() {
   const choices = await deckTemplateChoices(actor);
   // Spec 0069: a deck made from a dashboard; only the dashboards this person opens are offered.
   const dashboards = MADE_DECKS_ON && can(actor, "create") ? await visibleDashboards(viewer) : [];
-  const [people, decks] = [await getProfileMap(), access.map((d) => ({ ...d, document: rows.find((r) => r.id === d.id)?.document }))];
+  const [people, decks] = [await getProfileMap(), access.map((d) => ({ ...d, ...rows.find((r) => r.id === d.id) }))];
   return (
     <>
       <PageHeader title="Decks" sub="Lay out widgets, text and arrows on 16:9 slides, then export a PowerPoint or a PDF.">
@@ -67,7 +67,7 @@ export default async function DecksPage() {
                   <div className="desk mb-3 aspect-video rounded-[var(--radius-input)]" aria-hidden />
                   <div className="font-medium">{d.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {d.document ? <><span className="fig">{slides}</span> slide{slides === 1 ? "" : "s"}</> : "Slides made by Ziffr"}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
+                    {d.made ? "Slides made by Ziffr" : <><span className="fig">{slides}</span> slide{slides === 1 ? "" : "s"}</>}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
                     {d.role !== "owner" && <span className="block">From {people[d.owner_id]?.name.split(" ")[0]}, you {d.role === "editor" ? "can edit it" : "can present it"}</span>}
                   </div>
                 </Link>

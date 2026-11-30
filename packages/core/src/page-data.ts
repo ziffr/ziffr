@@ -300,12 +300,12 @@ export async function deckView(actor: Actor, id: number) {
   return { role, ownerFirstName: null, deck: { ...deck, document: editorDocument(deck.document) } };
 }
 
-/** The documents of the decks the actor sees, for the decks list. */
+/** The documents of the decks the actor sees, for the decks list, each with whether Ziffr makes its slides. */
 export async function deckDocuments(actor: Actor) {
   const ids = (await visibleDecks(actor.workspaceId, actor.personId)).map((d) => d.id);
   if (!ids.length) return [];
-  const { data } = await db().from("decks").select("id, document").eq("workspace_id", actor.workspaceId).in("id", ids);
-  return (data ?? []).map((d) => ({ ...d, document: editorDocument(d.document) }));
+  const { data } = await db().from("decks").select("id, document, made").eq("workspace_id", actor.workspaceId).in("id", ids);
+  return (data ?? []).map((d) => ({ id: d.id, made: d.made === true, document: editorDocument(d.document) }));
 }
 
 /** The widgets of a dashboard the actor sees, in reading order; Forbidden otherwise. */
