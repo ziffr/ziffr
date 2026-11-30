@@ -6,7 +6,8 @@ import { addDays, format, parseISO } from "date-fns";
 import { db } from "./db";
 import { JANUARY, periodEnd, periodStart, shiftPeriod } from "./periods";
 import { approve, closePeriod, confirmSelfCheck, getState, onValue, runWorkflows, setLock } from "./workflow-engine";
-import { lockPeriod, saveWorkflow } from "./workflows";
+import { deleteWorkflow, lockPeriod, saveWorkflow, setMetricWorkflow } from "./workflows";
+import { archiveMetric, restoreMetric } from "./archived-metrics";
 import { opened, workspace } from "./test/db-fixtures";
 import type { WorkflowConfig, WorkflowStep } from "./types";
 
@@ -45,6 +46,7 @@ async function setup(steps: (p: { sara: string; ben: string }) => WorkflowStep[]
 
 const waits = { state: "published", lock_waits: true };
 const locked = { state: "locked", lock_waits: false };
+const released = { state: "published", lock_waits: false };
 
 describe("a locking Publish step", () => {
   it("publishes the value of a running period without locking it", async () => {
@@ -91,12 +93,16 @@ describe("a locking Publish step", () => {
     expect(await summaries()).toHaveLength(1);
   });
 
-  it("leaves a waiting period open when the Publish step no longer locks", async () => {
-    const { w, sara, workflowId, stored, arrive } = await setup();
+  it("leaves a waiting period open when the Publish step no longer locks, also once it locks again", async () => {
+    const { w, sara, workflowId, stored, summaries, arrive } = await setup();
     await arrive(running());
-    await saveWorkflow(w.actor(sara), workflowId, "Close", { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] });
+    await saveWorkflow(w.actor(sara), workflowId, "Close", { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }], lockSummary: true });
     await runWorkflows(w.id, dayAfter(), sara);
-    expect((await stored(running()))?.state).toBe("published");
+    expect(await stored(running())).toEqual(released);
+    await saveWorkflow(w.actor(sara), workflowId, "Close", { dueWorkingDays: 3, steps: [publish], lockSummary: true });
+    await runWorkflows(w.id, dayAfter(), sara);
+    expect(await stored(running())).toEqual(released);
+    expect(await summaries()).toEqual([]);
   });
 
   it("does not lock a period again that somebody unlocked", async () => {
@@ -106,6 +112,45 @@ describe("a locking Publish step", () => {
     await runWorkflows(w.id, today(), sara);
     await runWorkflows(w.id, dayAfter(), sara);
     expect(await stored(ended())).toEqual({ state: "published", lock_waits: false });
+  });
+});
+
+describe("what asked for the Lock is gone", () => {
+  /** A Workflow of Sara's that locks, besides the Metric's own. */
+  const other = ({ w, sara }: Awaited<ReturnType<typeof setup>>) => saveWorkflow(w.actor(sara), null, "Other close", { dueWorkingDays: 3, steps: [publish] });
+  const ways: [string, (s: Awaited<ReturnType<typeof setup>>) => Promise<unknown>][] = [
+    ["the Metric changes its Workflow", async (s) => setMetricWorkflow(s.w.actor(s.sara), s.m.id, await other(s))],
+    ["the Metric leaves its Workflow and follows it again", async ({ w, sara, m, workflowId }) => {
+      await setMetricWorkflow(w.actor(sara), m.id, null);
+      await setMetricWorkflow(w.actor(sara), m.id, workflowId);
+    }],
+    ["the Workflow is deleted and the Metric gets another", async (s) => {
+      await deleteWorkflow(s.w.actor(s.sara), s.workflowId);
+      await setMetricWorkflow(s.w.actor(s.sara), s.m.id, await other(s));
+    }],
+    ["the Metric is archived and brought back", async ({ w, sara, m }) => {
+      await archiveMetric(w.actor(sara), m.id);
+      await restoreMetric(w.actor(sara), m.id);
+    }],
+  ];
+
+  it.each(ways)("no later run locks the period once %s", async (_, change) => {
+    const s = await setup();
+    await s.arrive(running());
+    await change(s);
+    expect(await s.stored(running())).toEqual(released);
+    await runWorkflows(s.w.id, dayAfter(), s.sara);
+    expect(await s.stored(running())).toEqual(released);
+    expect(await s.summaries()).toEqual([]);
+  });
+
+  it("a new value on a Metric with no Workflow ends the wait", async () => {
+    const { m, stored, arrive } = await setup();
+    await arrive(running());
+    // A mark that outlived its Workflow.
+    await db().from("metrics").update({ workflow_id: null }).eq("id", m.id);
+    await arrive(running());
+    expect(await stored(running())).toEqual(released);
   });
 });
 

@@ -31,6 +31,7 @@ import { runChecklistItems } from "./checklist";
 import { startAsking, stepOf, type AskingRun } from "./asking-run";
 import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { stopWaiting } from "./lock-wait";
 
 /** A Metric with its Workflow and the period at hand. `asOf` is the day of the run at work (pretended in the demo);
  * without it, today in the Workspace's time zone counts. */
@@ -140,6 +141,12 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
   const run = asking ?? mine;
   // A Workflow with an Asking Schedule is run by its own run, not by the Workspace's.
   const covers = (workflowId: number) => !skip?.has(workflowId) && !(scope === "unscheduled" ? workflows.get(workflowId)?.config.asking : typeof scope === "object" && workflowId !== scope.workflowId);
+  // A Workflow that no longer locks ends the wait of its Metrics' periods: locking again later does not reach back.
+  const released = (rows ?? []).flatMap((row) => {
+    const wf = workflows.get(row.workflow_id as number);
+    return wf && !locks(wf) && covers(wf.id) ? [Number(row.id)] : [];
+  });
+  await stopWaiting(released).catch((e) => console.error("Waiting periods could not be released:", e));
   // First, the periods that were published before they had ended and may lock now. A failure never fails the Metrics'
   // run: they stay marked, and the next run locks them.
   const locking = (rows ?? []).flatMap((row) => {
@@ -402,7 +409,11 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
 /** The Workflow's own part of a new value: check, Approval or publish. */
 async function workflowStep(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; withheld?: boolean; asOf?: string }): Promise<string[]> {
   const found = await metricCtx(metricId, period);
-  if (!found) return [];
+  if (!found) {
+    // With no Workflow nothing has checked this value, so the period no longer waits for a Lock.
+    await stopWaiting([metricId], period).catch((e) => console.error("A waiting period could not be released:", e));
+    return [];
+  }
   const ctx: Ctx = { ...found, asOf: opts.asOf };
   const value = await latestValue(ctx.ws, metricId, period);
   if (!value) return [];
