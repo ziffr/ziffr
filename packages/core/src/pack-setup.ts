@@ -38,6 +38,7 @@ import { addTotalPart } from "./total-changes";
 import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type PackSetupRoom } from "./pack-setup-install";
 import type { Slot, WorkflowTemplateBody } from "./types";
 import type { KeptOverview, PackNumber } from "@ziffr/pack/comes-from";
+import { workspaceToday } from "./workspace-clock";
 
 export type { PackSetupInput, PackSetupRoom };
 
@@ -189,7 +190,7 @@ async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetric[], re
  * Stand-ins. */
 async function addPeople(actor: Actor, todo: PlannedMetric[], feed: string | null, askNow: boolean, record: SetupRecord, done: Progress) {
   // A whole set up is one run: whoever sends several of its numbers can be asked in one message (GLOSSARY: Combined Prompt).
-  const run = askNow ? startAsking(actor.workspaceId, new Date().toISOString().slice(0, 10)) : null;
+  const run = askNow ? startAsking(actor.workspaceId, await workspaceToday(actor.workspaceId)) : null;
   const effects: MetricEffects = {
     ...metricEffects,
     promptSubmitter: async (metricId, submitter, by) => {

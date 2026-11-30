@@ -37,6 +37,7 @@ import { trialEndsAt } from "./trials";
 import type { Period } from "./types";
 import { confirmOwnValue } from "./workflows";
 import { numberStyleOf } from "./workspace-settings";
+import { workspaceToday } from "./workspace-clock";
 
 /** A number the person may type as their first: its name, unit and the period it would be for. `whose` names the
  * colleagues who send it, when it is theirs: the value typed counts as their number. */
@@ -82,7 +83,7 @@ async function firstNumbers(actor: Actor, a: PackAfter): Promise<PackFirstNumber
   const people = offered.some((x) => x.others.length) ? await setupPeople(actor) : null;
   return Promise.all(offered.map(async ({ metric: m, others }) => {
     const period = m.metric.period;
-    const start = periodStart(new Date(), period, await yearStartFor(actor.workspaceId, period));
+    const start = periodStart(await workspaceToday(actor.workspaceId), period, await yearStartFor(actor.workspaceId, period));
     const names = others.map((id) => people?.get(id)?.name ?? "someone else");
     return { id: m.id, name: m.name, unit: m.metric.unit ?? "", period: await periodWords(actor.workspaceId, period, start), whose: names.length ? listed(names) : null };
   }));

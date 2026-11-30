@@ -42,6 +42,7 @@ import { numberStyleOf } from "./workspace-settings";
 import { ensureWorkspaceKey } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
 import { personBlocked } from "./user-block";
+import { workspaceToday } from "./workspace-clock";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -253,7 +254,7 @@ export async function metricCatalog(actor: Pick<Actor, "workspaceId">) {
 export async function metricExtras(actor: Actor, metricId: number, period: Period) {
   await assertSeesMetrics(actor, [metricId]);
   const ws = actor.workspaceId;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await workspaceToday(ws);
   const current = workingPeriod(today, period, await yearStartFor(ws, period));
   const [{ data: tokens }, { data: workflows }, { data: row }, { data: state }, { data: waiting }] = await Promise.all([
     db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for").eq("workspace_id", ws).eq("metric_id", metricId),
@@ -447,7 +448,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   // The form shows the description; how it is calculated is for those the Metric is shared with, so it stays here (spec 0060).
   const metric = { ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null };
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
-  const period = periodStart(new Date(), metric.period, yearStart);
+  const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);

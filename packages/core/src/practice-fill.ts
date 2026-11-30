@@ -18,13 +18,13 @@ import { periodEnd } from "./periods";
 import { practiceFor } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
 import { madeUpLevel, madeUpPackId, madeUpRelatives, madeUpTargetsOf, madeUpUntil, type MadeUpMember } from "./practice-relations";
-import { workspaceToday } from "./retention-setting";
 import { openRows } from "./sealed-columns";
 import type { Metric, YearStart } from "./types";
 import { settleMadeUpValue } from "./workflow-engine";
 import { workingPeriod } from "./workflow-rules";
 import { allRows, getMetrics } from "./workspace-data";
 import { ValueWriter } from "./workspace-import";
+import { workspaceToday } from "./workspace-clock";
 
 /** Metrics filled in one step, so the screen can say how far it is; a daily Metric is several hundred values. */
 export const FILL_METRICS_PER_STEP = 4;

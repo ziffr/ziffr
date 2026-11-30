@@ -26,6 +26,13 @@ export function localTime(instant: Date, timeZone: string): { day: string; hour:
   return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
+/** The calendar day (YYYY-MM-DD) it is in a Workspace, by its time zone. A period is chosen, refused as in the future
+ * and read from words such as "yesterday" by this day, never by the server's (#1518; workspace-day.test.ts checks). */
+export async function workspaceToday(ws: string, now = new Date()): Promise<string> {
+  const { data } = await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle();
+  return localTime(now, (data?.time_zone as string | undefined) ?? "UTC").day;
+}
+
 /** The actor's workspace's clock. */
 export async function workspaceClock(actor: Actor): Promise<WorkspaceClock> {
   const { data } = await db().from("workspaces").select("time_zone, run_hour, week_start").eq("id", actor.workspaceId).single();

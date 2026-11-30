@@ -34,12 +34,12 @@ import { deliverHeadsUps } from "./heads-up-delivery";
 import { ScanBudget, limiter, signature } from "./heads-up-budget";
 import { periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { NOT_FINAL_STATES } from "./value-state";
-import { workspaceToday } from "./retention-setting";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { allRows, buildSeries, getLatestObservations, getMetrics, formulaTargets } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
 import type { Metric, Point } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** How long a Workspace's scan stands before the next may start, in hours. */
 export const SCAN_EVERY_HOURS = 6;

@@ -3,7 +3,6 @@
 // submitValue, on the web form, through a Token they hold. Only Metrics they may see are read, so one they cannot
 // see is never named; only Metrics they submit for are recorded. "Record as history" makes a paste an Import, only
 // for its Metric Owner or an Owner or Admin who submits for it, and only for past periods without a value.
-import { format } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { condensedRefusal, condensedSpans } from "./condensed-values";
 import { visibleMetricIds } from "./access";
@@ -30,6 +29,7 @@ import { refuseInDemo } from "./demo";
 import { DEMO_VALUE_LIMITS } from "./demo-limits";
 import { visitHeaders } from "./demo-visit-scope";
 import { DEMO_VALUE_WORDS } from "./demo-words";
+import { workspaceToday } from "./workspace-clock";
 
 /** The most values one person may paste in any 24 hours, across all their pastes (spec 0026, "Limits"). */
 export const PASTED_VALUES_PER_DAY = sendingLimitDefault("valuesPerFeed");
@@ -142,6 +142,8 @@ type Setting = {
   /** Metrics they may record as history: they submit for it, and own it or are an Owner or Admin. */
   history: Set<number>;
   leftToday: number;
+  /** The day it is in the Workspace (yyyy-mm-dd). */
+  today: string;
 };
 
 /** Loads the setting: only a signed-in person, never a key; only their Workspace's Metrics they may see. */
@@ -172,7 +174,7 @@ async function settingFor(actor: Actor): Promise<Setting> {
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));
-  return { ws, actorId: actor.personId, style, yearStart, reading, visible, tokens, history, leftToday };
+  return { ws, actorId: actor.personId, style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws) };
 }
 
 /** How many more values the person may paste today, in any of their Workspaces: the limit less what their pastes
@@ -196,7 +198,7 @@ async function claimPasted(actor: Actor, count: number): Promise<number> {
 /** The paste read for the person: only Metrics they may see are matched. */
 function readFor(s: Setting, c: Checked) {
   const metrics: PasteMetric[] = [...s.visible.values()].map((m) => ({ id: m.id, slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format }));
-  return readPaste(c.text, { style: s.style, today: format(new Date(), "yyyy-MM-dd"), yearStart: s.yearStart, ...s.reading, metrics, metricId: c.metricId, layout: c.layout });
+  return readPaste(c.text, { style: s.style, today: s.today, yearStart: s.yearStart, ...s.reading, metrics, metricId: c.metricId, layout: c.layout });
 }
 
 /** A row for a value refused before any rule of its Metric was asked. */
@@ -268,7 +270,6 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
     const now = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
     const locked = new Set((states ?? []).map((x) => `${x.metric_id} ${x.period_start}`));
     const outlook = new Map(outlooks);
-    const today = format(new Date(), "yyyy-MM-dd");
     for (const v of inRecordingOrder(go)) {
       const m = s.visible.get(v.metricId!)!;
       const ys = metricYearStart(m, s);
@@ -287,7 +288,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
       }
       let after = v.value!;
       if (there === undefined) {
-        const current = periodStart(today, m.period, ys);
+        const current = periodStart(s.today, m.period, ys);
         const history = c.asHistory.has(m.id) && s.history.has(m.id) && v.period! < current && v.period! >= shiftPeriod(current, m.period, -1000);
         Object.assign(row, history ? { outcome: "history", detail: "Recorded as history: imported, without the Unusual Value check." } : { outcome: "recorded", detail: "Recorded." });
       } else {
