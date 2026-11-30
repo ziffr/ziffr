@@ -872,6 +872,8 @@ Reply to the email, in the thread of the Slack message, or to the Telegram messa
 
 Replies are taken for 30 days, only from the person the message went to, and only while they are still asked. Ziffr takes up to 20 replies to one message (2 more for each number of a combined one, at most 60). Automatic replies such as out-of-office notes are never read. A reply by email that nobody vouched for is [held until you confirm it](15-actions.md#replying-from-outside-ziffr): the page lists what it would record and the note it would save, and an offered change is a second button.
 
+**Kept Messages.** Slack, Telegram, email and the home page do not yet take values you send unasked (**Quick add**). Once they do, a message that records nothing, because none of your Metrics fits it or a choice is missing, is kept for you alone for 7 days, at most 50. Nobody else sees it in Ziffr. You finish or discard it; finishing follows the usual rules.
+
 ## The personal form link
 
 Every Submitter who is a person or a Contact has a personal form link for each Metric they submit. It arrives with the first request and with every **Prompt**, and it opens without signing in: the link itself says who is sending. Keep it to yourself: anyone with it can submit.
