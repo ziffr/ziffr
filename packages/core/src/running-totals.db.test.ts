@@ -187,6 +187,29 @@ describe("a message about a running total", () => {
     expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([2, 2, 1, 1]);
   });
 
+  it("goes once a total is final, though the next period has a running total by then", async () => {
+    vi.stubEnv("ZIFFR_SECRETS_KEY", Buffer.alloc(32, 86).toString("base64"));
+    vi.stubEnv("ZIFFR_WEBHOOK_PRIVATE_HOSTS", "localhost");
+    const { w, sara, ben, cat, workflowId, told, alert, arrive, stored, due } = await seenBy(checked);
+    const hook = await createWebhook(w.actor(sara), { name: "Chat", url: "https://localhost:1/hook", events: ["alert.fired"] });
+    const tell = (id: string, people: string[], webhooks: string[] = []): WorkflowStep => ({ type: "tell", id, condition: { kind: "at_or_above", value: "1" }, people, groups: [], webhooks });
+    const [check, approve] = checked(ben);
+    await saveWorkflow(w.actor(sara), workflowId, "Close", { dueWorkingDays: 3, lockSummary: true, steps: [check, approve, tell("step-mixd-aaaa", [sara, cat]), tell("step-hook-aaaa", [ben], [hook.id]), publish] });
+    const queued = async () => (await db().from("webhook_sends").select("id").eq("webhook_id", hook.id)).data!.length;
+    await alert(sara); await alert(cat);
+    await arrive(ended(), 5, running());
+    await arrive(running(), 2);
+    expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([1, 0, 0, 0]);
+    const finish = () => runWorkflows(w.id, nextDay(due(ended())), sara);
+    await finish();
+    expect(await stored(ended())).toEqual(locked);
+    expect(await stored(running())).toEqual(soFar);
+    // Cat's Alert and both steps; Sara's own Alert had fired already.
+    expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([2, 1, 2, 1]);
+    await finish();
+    expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([2, 1, 2, 1]);
+  });
+
   it("goes at once to anyone who sees the Metric where nothing checks or approves the total", async () => {
     const { cat, told, alert, arrive } = await seenBy();
     await alert(cat);

@@ -17,7 +17,7 @@ import { TELL_PEOPLE_PER_STEP } from "./alert-limits";
 import { effectiveLimit } from "./limits";
 import { sendingLimit } from "./sending-limit";
 import { alertHolds, alertStep, isPerPeriod, validCondition, waitsForFinal, type AlertCondition } from "./alert-rules";
-import { alertContext, alertText, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx, type View } from "./alert-firing";
+import { alertContext, alertText, countedView, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx, type View } from "./alert-firing";
 import { db } from "./db";
 import { mayPeekWaitingValue } from "./personal-webhook-hearing";
 import { deliverAlert } from "./deliveries";
@@ -76,7 +76,9 @@ export async function checkTells(metricId: number, opts: { imported?: boolean; p
     const { data: states } = await db().from("tell_states").select("step_id, state, fired_period").eq("workflow_id", wf.id).eq("metric_id", metricId);
     for (const step of steps) {
       const c = tellCondition(step);
-      const view = c && waitsForFinal(c.kind) ? final : latest;
+      let view = c && waitsForFinal(c.kind) ? final : latest;
+      // A step that may not tell the latest running total yet looks at the period that is final now instead.
+      if (view?.held && !(await allMayHearEarly(ctx, m, Number(wf.id), step, view.period))) view = (await countedView(ctx, m, opts.period)) ?? view;
       // A value waiting for Approval is not looked at until it is approved; then it is checked as if it had just arrived.
       if (!view || view.pending) continue;
       const was = (states ?? []).find((s) => s.step_id === step.id);

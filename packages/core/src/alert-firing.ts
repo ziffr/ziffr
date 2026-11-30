@@ -111,7 +111,9 @@ export async function checkAlerts(metricId: number, opts: { imported?: boolean; 
       const shared = restsOnTotal(m) ? null : await latestView(ctx, m);
       for (const a of mine) {
         const latest = shared ?? (restsOnTotal(m) ? await latestView(ctx, m, a.person_id) : null);
-        const view = latest?.soFar && waitsForFinal(a.kind) ? await finalView(ctx, m, opts.period) : latest;
+        let view = latest?.soFar && waitsForFinal(a.kind) ? await finalView(ctx, m, opts.period) : latest;
+        // A person who may not have the latest running total yet hears of the period that is final now instead.
+        if (view?.held && !(await mayHaveEarly(ctx.ws, a, m, view.period))) view = (await countedView(ctx, m, opts.period)) ?? view;
         if (view) await handle(ctx, m, a, view, !!opts.imported);
       }
     }
@@ -192,6 +194,19 @@ export async function finalView(ctx: Ctx, m: Metric, period: string | undefined)
   return last === period ? viewAt(ctx, m, period) : null;
 }
 
+/** The period that just counted as finalView gives it, only where its value is final: not one that waits for Approval
+ * or was sent back. What takes the place of a later running total for those who may not have that one yet. */
+export async function countedView(ctx: Ctx, m: Metric, period: string | undefined): Promise<View | null> {
+  const view = await finalView(ctx, m, period);
+  return view && !view.pending ? view : null;
+}
+
+// SECURITY (AGENTS.md rule 3): whether an Alert's person may have a running total the Workflow still checks or approves:
+// they asked for values not approved yet, or may see a waiting one.
+async function mayHaveEarly(ws: string, a: Row, m: Metric, period: string): Promise<boolean> {
+  return (a.include_unapproved && !restsOnTotal(m)) || mayPeekWaitingValue(ws, a.person_id, m, period);
+}
+
 /** What a view needs besides the value itself: whether it waits for Approval, and the target for its period. */
 async function finishView(ctx: Ctx, m: Metric, latest: { period: string; value: string | null }, previous: string | null, aims: Record<number, Point[]>): Promise<View> {
   // What it is worked out from, a Total's parts too.
@@ -252,9 +267,8 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   const step = alertStep(a.kind, was, holds, view.period, silent);
   if (step.fire) {
     // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves goes at once only to a person
-    // who asked for values not approved yet, or who may see a waiting one. For anyone else nothing changes, so the
-    // Alert fires when the total is final.
-    if (view.held && !(a.include_unapproved && !restsOnTotal(m)) && !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, view.period))) return;
+    // who may have it early. For anyone else nothing changes, so the Alert fires when the total is final.
+    if (view.held && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
     // Claimed before it is sent: only the call that changed the row sends.
     const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
     if (claimed === true) await send(ctx, m, a, c, view);

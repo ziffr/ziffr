@@ -67,7 +67,7 @@ export function dataAsOfEach(data: CanvasData, ends: ReadonlyMap<number, string>
     // The Metric's Condensed Values, cut at its own day (none to take when the data has none).
     Object.assign(out.condensed ?? {}, one.condensed);
     out.pending[m.id] = one.pending[m.id];
-    if (out.soFar) out.soFar[m.id] = one.soFar?.[m.id] ?? [];
+    Object.assign(out.soFar ?? {}, one.soFar);
     out.locked[m.id] = one.locked[m.id];
   }
   return out;
