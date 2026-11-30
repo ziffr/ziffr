@@ -785,7 +785,7 @@ Dashboards and decks keep their Versions, but a Version that showed a deleted Me
 
 **Past Snapshots keep their numbers.** A [Snapshot](12-dashboards.md#snapshots) that showed a deleted Metric still shows it, marked **(deleted)**, to the people who could see the Metric when it was deleted and may still open the Snapshot; also on slides that show its Snapshot Parts. Nobody else gets it, and someone who leaves the Workspace loses it. A View Link that shows a Metric has to be revoked before the Metric goes, and a View Link to a Snapshot made afterwards shows nothing of it: every widget that draws it is left out, and Ziffr says so before you make the link. Metrics deleted before this version of Ziffr are not shown in Snapshots.
 
-Programs and AI assistants that delete a Metric (the API and the MCP Server) are not asked for the record, and are refused while anything uses the Metric.
+A program that deletes a Metric through the API with its own Access Key is not asked for the record, and is refused while anything uses the Metric. An AI assistant cannot delete a Metric: asked to, it tells you what deleting would do or what stands in the way, and gives you the link to the Metric's page, where you delete it as above.
 
 The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors may change the demo, they can define Metrics of their own, change their details, Sources, targets and projections, tag, archive and bring them back, but not delete or hand them over, and not change the names and descriptions of the Metrics the demo started with (see [Trying Metrics, questions and sharing in a demo that can be changed](07-getting-started.md#trying-metrics-questions-and-sharing-in-a-demo-that-can-be-changed)).
 
