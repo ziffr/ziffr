@@ -56,6 +56,8 @@ import type { ExampleNote as Example, StartChoices } from "@ziffr/core/trial-exa
 
 type Props = {
   data: CanvasData;
+  /** The day it is in the Workspace (yyyy-mm-dd). */
+  today: string;
   dashboards: DashboardAccess[];
   current: DashboardAccess | null;
   widgets: Widget[];
@@ -113,7 +115,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -240,7 +242,7 @@ function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, re
               >
                 {mayChange && <Button variant="outline" className="max-md:hidden" aria-expanded={add.open} aria-controls={add.beside ? "add-widget" : undefined} onClick={add.open ? add.close : add.openAdd}><Plus aria-hidden /> Add widget</Button>}
                 <div className="max-md:hidden">{viewToggle}</div>
-                <SnapshotMenu dashboardId={current.id} yearStart={data.yearStart} snapshots={snapshots} canTake={editable && canCreate} auto={current.role === "owner" ? { every: current.snapshot_every ?? null, waitDays: current.snapshot_wait_days ?? 5 } : null} />
+                <SnapshotMenu dashboardId={current.id} yearStart={data.yearStart} today={today} snapshots={snapshots} canTake={editable && canCreate} auto={current.role === "owner" ? { every: current.snapshot_every ?? null, waitDays: current.snapshot_wait_days ?? 5 } : null} />
                 <Link href={`/dashboards/${current.id}/present`} className={buttonVariants({ variant: "outline" })}><MonitorPlay aria-hidden /> Present</Link>
                 {editable && !reading && (
                   <Button variant={editing ? "default" : "outline"} onClick={() => { setEditing(!editing); if (editing) add.close(); }} aria-pressed={editing}>

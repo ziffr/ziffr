@@ -7,6 +7,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { recordValue } from "@/app/series-actions";
 import { AnswerBox, ValueEntry, sendValue, type Answer } from "./value-entry";
+import { UndoValue } from "./undo-value-button";
 import { AskedNote } from "@/components/asked-note";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -59,6 +60,7 @@ function RecordForm({ offer }: { offer: RecordingOffer }) {
       }}
     >
       <AnswerBox answer={answer} />
+      {answer?.undo && <UndoValue key={answer.undo.recording} offer={answer.undo} onDone={(words) => setAnswer({ ok: true, detail: words })} />}
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Period</span>
         <select value={period} onChange={(e) => { setPeriod(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">

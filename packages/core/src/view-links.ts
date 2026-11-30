@@ -14,6 +14,8 @@ import { getCanvasData } from "./access";
 import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
 import { deckMetricIds } from "./visibility";
+import { describedDeck, isDescribed } from "./deck-form";
+import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { widgetMetricIds } from "./widget-metrics";
 import { audit } from "./audit-log";
 import { mentionsPerson, nameHider } from "./hide-names";
@@ -65,6 +67,10 @@ export type ViewPayload = {
   workspaceId?: string;
 };
 
+/** The data a frozen link keeps: with what its Totals rested on and, for a made deck, the deck's description. Neither
+ * goes out as part of the data. */
+type LinkData = KeptData & { document?: unknown };
+
 const pick = <T extends Record<string, unknown>>(o: T, keep: Set<number>) => Object.fromEntries(Object.entries(o).filter(([k]) => keep.has(Number(k)))) as T;
 const table = (type: "dashboard" | "deck") => (type === "deck" ? "decks" : "dashboards");
 
@@ -113,6 +119,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     canEditThemes: false,
     groups: [],
     pending: numbers.pending,
+    // Only the shown Metrics', like `pending`.
+    ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
     locked: pick(full.locked, ids),
     yearStart: full.yearStart,
     numberStyle: full.numberStyle,
@@ -137,6 +145,8 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   const obj = type === "dashboard" ? await openOne("dashboards", String(stored?.workspace_id), stored) : stored;
   if (!obj) return null;
   const ws = obj.workspace_id as string;
+  // A deck Ziffr makes is cut by its slides (spec 0069); a described form no reader knows goes out through no link.
+  if (type === "deck" && isDescribed(obj.document)) return madeDeckView(obj as DeckRow, allowed, allowedShapes);
   // A link shows no Snapshot Part and nothing of a slide that keeps numbers (spec 0061): who sees those is decided
   // per person, and someone with a link is nobody Ziffr knows. They are left out before anything else is read.
   const slides = type === "deck" ? withoutKeptNumbers(obj.document as unknown).document : undefined;
@@ -147,7 +157,8 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
     widgets = ((await openRows("widgets", ws, data)) as Widget[]).map(widgetWithoutOutside);
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
-  } else metricIds = deckMetricIds(slides);
+  // A made deck went another way (above): these are the slide editor's slides.
+  } else metricIds = deckMetricIds(slides, false);
   // Only the series this link can show are read; it filters them further below.
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds });
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
@@ -175,6 +186,30 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   return { type, id, name: obj.name, themeId: obj.theme_id ?? null, data, widgets, document, footer: type === "deck" ? obj.footer : undefined, intro: type === "dashboard" ? String(obj.intro ?? "") : undefined, asOf: new Date().toISOString() };
 }
 
+/** What a made deck's link reads of the deck's row. */
+type DeckRow = { id: number; workspace_id: string; owner_id: string; name: string; theme_id: number | null; footer: string | null; document: unknown; made: unknown };
+
+/** A deck Ziffr makes, as a View Link shows it (spec 0069; GLOSSARY: Slide, View Link). A slide goes out whole or not
+ * at all: not hidden, there when the link was made, and every Metric it lists seen by the deck's owner now and agreed
+ * to when the link was made. Of any other slide nothing leaves, its headline and answers included (rule 3). Null when
+ * the deck cannot be read as a made deck (also while made decks are switched off), and for a link that kept no list of
+ * slides. `allowed` and `allowedSlides` are left out only while a link is being made. */
+async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: string[] | null): Promise<ViewPayload | null> {
+  const description = describedDeck(obj.document, obj.made);
+  if (!description || allowedSlides === null) return null;
+  const ws = obj.workspace_id;
+  const asked = description.slides.filter((s) => !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
+  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))] });
+  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !allowed || allowed.includes(m)));
+  const slides = asked.filter((s) => s.metrics.every((m) => seen.has(m)));
+  if (!slides.length) return null;
+  // Only the Metrics of the slides that go out, not every one the link was made with.
+  const ids = new Set(slides.flatMap((s) => s.metrics));
+  const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));
+  const data = withLists(shownData(full, ids, obj.theme_id ?? null, totals), full.totalLists, ids);
+  return { type: "deck", id: obj.id, name: obj.name, themeId: obj.theme_id ?? null, data, document: { ...description, slides }, footer: obj.footer, asOf: new Date().toISOString() };
+}
+
 /** A deck's slides as a View Link may show them: only the records the deck had when the link was made (for a live
  * link: shapes, pages, assets, bindings alike), and no widget or text box that names a left-out Metric. Exported for its
  * test. */
@@ -187,7 +222,7 @@ export function deckForLink(document: unknown, shown: Set<number>, records: stri
   const keep = Object.entries(doc.store).filter(([key, r]) => {
     if (records && !records.includes(key)) return false;
     let ids: number[];
-    if (r?.type === "ziffr-widget") ids = deckMetricIds({ store: { x: r } }).concat(Array.isArray(r.props?.metricIds) ? (r.props!.metricIds as unknown[]).map(Number) : []);
+    if (r?.type === "ziffr-widget") ids = deckMetricIds({ store: { x: r } }, false).concat(Array.isArray(r.props?.metricIds) ? (r.props!.metricIds as unknown[]).map(Number) : []);
     // A text box stays out whole, as a widget does: its words are written around the values.
     else ids = r ? textMetricIds(r) : [];
     const stays = ids.every((m) => shown.has(m));
@@ -232,6 +267,12 @@ function mapStrings(value: unknown, change: (text: string) => string): unknown {
   return value;
 }
 
+/** A made deck's description with every word somebody typed through `change`: headlines, questions and answers. */
+const typedWords = (d: DeckDescription, change: (text: string) => string): DeckDescription => ({
+  ...d,
+  slides: d.slides.map((s) => ({ ...s, headline: s.headline === null ? null : change(s.headline), answers: s.answers.map((a) => ({ ...a, question: change(a.question), text: change(a.text) })) })),
+});
+
 /** The one rule for people's names on a View Link (ticket #590; GLOSSARY: View Link, Guest): someone with the link is
  * signed out and is no one the Workspace knows, so unless the link's maker ticked "Show names" the page carries no
  * person at all: no list of people, no Metric owner, and in every word of it (dashboard, widgets, slides, Snapshot
@@ -249,7 +290,9 @@ export async function viewForLink(kept: ViewPayload, workspaceId: string, showNa
   const people = [...(await peopleToHide(workspaceId)), ...view.data.people];
   const hide = nameHider(people);
   const mentions = mentionsPerson(people);
-  const words = mapStrings({ ...view, data: { ...view.data, people: [], series: {}, themes } }, hide) as ViewPayload;
+  // A made deck's description is keys and choices, which stay as they are, and words somebody typed, which are read.
+  const made = view.type === "deck" && isDescribed(view.document) ? (view.document as DeckDescription) : null;
+  const words = mapStrings({ ...view, document: made ? undefined : view.document, data: { ...view.data, people: [], series: {}, themes } }, hide) as ViewPayload;
   // A slug and a formula are not words but keys: kept as they are so the series still match, unless one names a person
   // (anywhere, in any case), then it becomes an opaque key and its series follow. Matched by Metric id, not by place.
   const original = new Map(view.data.metrics.map((m) => [m.id, m]));
@@ -258,9 +301,10 @@ export async function viewForLink(kept: ViewPayload, workspaceId: string, showNa
     const o = original.get(m.id)!;
     const slug = mentions(o.slug) ? `metric-${m.id}` : o.slug;
     if (view.data.series[o.slug]) series[slug] = view.data.series[o.slug];
-    return { ...m, slug, formula: o.formula && mentions(o.formula) ? null : o.formula, owner_id: "" };
+    // A made deck still says the Metric is calculated, which its About slide reads off the formula.
+    return { ...m, slug, formula: o.formula && mentions(o.formula) ? (made ? "{-}" : null) : o.formula, owner_id: "" };
   });
-  return { ...words, data: { ...words.data, people: [], series, metrics }, workspaceName: view.workspaceName };
+  return { ...words, ...(made ? { document: typedWords(made, hide) } : {}), data: { ...words.data, people: [], series, metrics }, workspaceName: view.workspaceName };
 }
 
 /** A link's content for whoever opens it, or null when it does not exist, was revoked or has expired. With
@@ -294,6 +338,12 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     const sealedData = openFrozenData(cipher, "view_links", link.id, link.frozen as ViewPayload);
     if (!sealedData) return null;
     const frozen = mapViewWords(sealedData, opening(cipher, "view_links", link.id));
+    // A made deck's description is kept inside the data (sealed with it); a slide editor deck's document beside it. It is
+    // checked once opened, as the deck itself is read: not while made decks are switched off, and not in a form this
+    // Ziffr does not know (spec 0069).
+    const { rests, document: made, ...copy } = frozen.data as LinkData;
+    const document = made ?? frozen.document;
+    if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
     // Its numbers are written in the workspace's Number Style now, and a Metric kept before units had a side shows
     // the unit its format used to add (spec 0022). Its Attainment keeps the methods it was made with (#130).
@@ -302,10 +352,9 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // A link made before descriptions were left out of what goes out still holds them: they are not sent (rule 3).
     const metrics = frozen.data.metrics.map((m) => insideOnly(normalizeMetric(keptUnit(m))));
     // What rests on a Total is judged again by how the Totals stand now, and what it rested on never goes out.
-    const { rests, ...copy } = frozen.data as KeptData;
     const shown = new Set(metrics.map((m) => m.id));
     const gated = gateTotals({ metrics, series: copy.series, targets: copy.targets, pending: copy.pending }, await allowedNow(ws, rests, (m) => shown.has(m)));
-    return { ...frozen, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
+    return { ...frozen, document, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
   }
   // A link to a Snapshot reads it each time, so a deleted Snapshot ends the link; its words are those kept with it.
   if (link.snapshot_id) {
@@ -390,6 +439,20 @@ export async function listViewLinks(actor: Actor, type: "dashboard" | "deck", id
   });
 }
 
+/** The ids of what a deck's link is made with: a made deck's slides, or the slide editor's records. */
+const partsOf = (document: unknown): string[] =>
+  isDescribed(document) ? (document as DeckDescription).slides.map((s) => s.id) : Object.keys((document as { store?: object } | null)?.store ?? {});
+
+/** What a frozen View Link keeps of a view, before sealing. A made deck's description holds headlines, questions and
+ * answers (names and typed numbers), so it goes inside the data, which is sealed as one text (spec 0028): none of it is
+ * stored readable beside the row, and the re-encryption job moves it with the data. */
+function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
+  const data: LinkData = { ...view.data, rests };
+  if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
+  const withDeck: LinkData = { ...data, document: view.document };
+  return { ...view, document: undefined, data: withDeck };
+}
+
 /** Makes a View Link to the actor's dashboard or deck, live or frozen, ending on a day within MAX_DAYS; for a
  * dashboard, `snapshotId` makes it show one of its shown Snapshots (spec 0013). A View Link is sharing, so Guests
  * make none. `opts.view` makes a live or frozen link from that very payload (for a dashboard or deck, not a Snapshot). Returns the token. */
@@ -419,11 +482,12 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const [linkId] = await reserveIds("view_links", 1);
   const cipher = await workspaceCipher(actor.workspaceId);
   // A frozen copy keeps what its Totals rested on, so closing one takes effect on it too.
-  const kept = input?.frozen ? { ...view, data: { ...view.data, rests: await restsNow(actor.workspaceId, view.data) } } : view;
+  const kept = input?.frozen ? frozenCopy(view, await restsNow(actor.workspaceId, view.data)) : view;
   const frozen = input?.frozen ? sealFrozenData(cipher, "view_links", linkId, mapViewWords(kept, sealing(cipher, "view_links", linkId))) : null;
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token, object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, metric_ids: view.data.metrics.map((m) => m.id), widget_ids: view.widgets?.map((w) => w.id) ?? null,
-    // Every record the deck has now, not only shapes: anything added later stays out of a live link.
-    shape_ids: type === "deck" ? Object.keys((view.document as { store?: object } | null)?.store ?? {}) : null,
+    // Every record the deck has now, not only shapes, or the slides of a made deck: anything added later stays out of
+    // a live link.
+    shape_ids: type === "deck" ? partsOf(view.document) : null,
     workspace_id: actor.workspaceId }).select("id").single();
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");

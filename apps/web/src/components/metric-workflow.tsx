@@ -41,7 +41,7 @@ export function MetricWorkflow({ metric, workflowId, workflows, period, state, t
       </select>
       {wf && (
         <div className="mt-3 space-y-1 text-xs">
-          <p><span className="font-medium">{periodLabel(period, metric.period, yearStart)}</span>, due {formatDate(dueDate(period, metric.period, wf.config))}: {state ? STATE[state.state] : "not started"}.</p>
+          <p><span className="font-medium">{periodLabel(period, metric.period, yearStart)}</span>, due {formatDate(dueDate(period, metric.period, wf.config))}: {state ? (state.state === "submitted" && state.so_far ? "so far, final after the due date" : STATE[state.state]) : "not started"}.</p>
           {state?.note && <p className="text-muted-foreground">{state.note}</p>}
           <Link href={`/workflows?id=${wf.id}`} className="underline">Open {wf.name}</Link>
         </div>
@@ -57,7 +57,7 @@ export function MetricWorkflow({ metric, workflowId, workflows, period, state, t
             <Button size="sm" variant="outline" disabled={pending} onClick={() => { const r = window.prompt(`Why unlock ${periodLabel(period, metric.period, yearStart)}? It shows in the history.`); if (r) run(() => lockPeriod(metric.id, period, false, r), "Unlocked"); }}><LockOpen aria-hidden /> Unlock {periodLabel(period, metric.period, yearStart, true)}</Button>
           ) : state?.state === "approval" || state?.state === "submitted" ? (
             // A Lock never stands in for an Approval (the core refuses it too): say why there is no Lock button.
-            <p className="text-muted-foreground">{periodLabel(period, metric.period, yearStart)} can be locked once its value is approved.</p>
+            <p className="text-muted-foreground">{periodLabel(period, metric.period, yearStart)} can be locked once its {state.state === "submitted" && state.so_far ? "total is final" : "value is approved"}.</p>
           ) : (
             <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => lockPeriod(metric.id, period, true), "Locked")}><Lock aria-hidden /> Lock {periodLabel(period, metric.period, yearStart, true)}</Button>
           )}

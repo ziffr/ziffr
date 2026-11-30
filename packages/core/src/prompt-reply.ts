@@ -34,6 +34,8 @@ import { isAfterApprovalOrLock } from "./value-notes";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { answerSourceOf } from "./prompt-ways";
 import type { Metric } from "./types";
+import { parseISO } from "date-fns";
+import { workspaceToday } from "./workspace-clock";
 
 /** The Delivery a reply to a request came back for: of one Prompt, or a Combined Prompt. */
 type PromptDelivery = { id: number; workspace_id: string; recipient_id: string; prompt_id: number | null; combined?: boolean | null };
@@ -184,9 +186,9 @@ async function figuresFor(d: PromptDelivery, source: ReplyFrom["source"]): Promi
 
 async function contextOf(d: PromptDelivery): Promise<Omit<ReplyContext, "figures" | "email">> {
   const ws = d.workspace_id;
-  const [style, yearStart, reading, { data: profile }] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), answerReadingOf(ws), db().from("profiles").select("id, name").eq("id", d.recipient_id)]);
+  const [style, yearStart, reading, today, { data: profile }] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws), db().from("profiles").select("id, name").eq("id", d.recipient_id)]);
   const [person] = await openNames(ws, (profile ?? []) as { id: string; name: string }[]);
-  return { style, yearStart, today: new Date(), ...reading, senderName: (person?.name as string | undefined) ?? null };
+  return { style, yearStart, today: parseISO(today), ...reading, senderName: (person?.name as string | undefined) ?? null };
 }
 
 // A figure as the reader takes it. One that takes nothing here is closed in a Combined Prompt; the one figure of a

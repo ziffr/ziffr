@@ -150,7 +150,7 @@ describe("content from other sites (spec 0009)", () => {
     // A deck saved before the rule (written directly here) loads nothing from elsewhere.
     await db().from("decks").update({ document: outside }).eq("id", d);
     expect((await deckView(w.actor(sara), d))?.deck?.document).toEqual({ store: {} });
-    expect((await deckDocuments(w.actor(sara)))[0].document).toEqual({ store: {} });
+    expect((await deckDocuments(w.actor(sara)))[0]).toMatchObject({ made: false, document: { store: {} } });
 
     // A free layout on a dashboard: refused on save, left out when shown.
     const dash = await createDashboard(w.actor(sara), "Main");

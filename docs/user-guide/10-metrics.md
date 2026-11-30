@@ -203,6 +203,23 @@ The four Submission Rules:
 | **Add up all values** | It is added to the first. Values that arrive at the same moment all count. | Counts reported in pieces: "3 deals", then "2 more". |
 | **Keep every value** | Both are kept. | Repeated measurements, such as weight twice a day. |
 
+#### When a running total counts
+
+With **Add up all values** and a [Workflow](11-workflows.md), a period's value is a running total, and it **becomes final after its Due Date**.
+
+- Until then values add up and the total is shown as **so far**: there is no check, Approval, publishing or lock yet.
+- Between the period's end and the Due Date the period still takes values that name it or answer its request. A value that names no period counts in the running one.
+- The first run of the Workflow after the Due Date takes the total onward: it is checked, approved where needed, published, and locked where the Publish step locks. This never happens before the first run after the period has ended.
+- Once the period has ended, **Close the period** [finishes it sooner](11-workflows.md#close-the-period).
+- The Submitter is not asked again once a value is in.
+- A value added after the total is final, to a period that stays open, adds to the total, which is checked again.
+
+An [Alert](#a-metrics-page) that a total **reaches** a value or a share of its target tells you at once. **Falls below** and **changes more than** wait for the final total.
+
+Where the Workflow has a **Check** or **Approve** step, a total so far is not approved yet, so fewer people hear of it early: the Metric Owner, the Workflow's Approvers, and, for a message in Ziffr, anyone who ticked **Include values not approved yet** on the Alert. A Personal Webhook hears early only for the Metric Owner and the Approvers. Everyone else is told once the total is final, if it still reaches the value.
+
+A Metric with no Workflow has no Due Date: each value counts as it arrives.
+
 What is replaced, kept and undone is on one page: [How your numbers are kept](08-how-your-numbers-are-kept.md).
 
 After **Create metric**, the Metric's page opens with the note "Metric created. It has no values yet." Under it, one sentence says what really happened: who got a form link and a first request and by which way ("Ana got a form link and a first request by email."); that nobody submits it yet, with where to add Submitters; or, when this Ziffr sends no email, that nothing was sent and the request waits in the Outbox. Only the Metric's owner, who made it, sees who was asked. In the demo, where nothing is really sent, the note ends with **Go to Sources**, which opens the **Sources** tab of **Connectors** so you can answer the request there.
@@ -235,7 +252,7 @@ A Metric's page has one main button, **Edit** for those who may change the Metri
 
 | Button | What it does | Who sees it |
 | --- | --- | --- |
-| **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). While a request of yours waits, such as last week's, the form starts at the oldest such period among those, marked **asked for**; else it starts at the current one. It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. **Add a note** saves a few words with the value, saying what is behind it. The same form opens from the box above a closed invite form in a trial; closing it there reads again whether invitations are open ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)). | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
+| **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). While a request of yours waits, such as last week's, the form starts at the oldest such period among those, marked **asked for**; else it starts at the current one. It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. Under the answer, **Undo** takes the value back where it can be (see [Undoing a value](#undoing-a-value)). **Add a note** saves a few words with the value, saying what is behind it. The same form opens from the box above a closed invite form in a trial; closing it there reads again whether invitations are open ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)). | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
 | **Share** | Gives people or Groups access (see below). | The Metric Owner |
 | **Edit** | Opens the **Description** tab with the form of **Edit details…** open (see [Description](#description)). On a phone it is **⋯** → **Edit**. | The Metric Owner and Editors |
 | **⋯** → **Ask me now** | Sends you this period's **Prompt** for the Metric at once, by your own Connector (email, Slack or Telegram), instead of waiting for the Workflow. A message says where it went ("Sent to you on Slack", with a note when that is not your usual way because the Metric does not accept values that way), why it stayed in the Outbox, or why it could not ask now, such as when it already asked in the last ten minutes. At most once every ten minutes per Metric. | The Metric's owner, when they submit it too |
@@ -355,7 +372,7 @@ A Derived Metric and a [Total](#adding-up-metrics-a-total) have no values sent t
 Click a period on the History tab, or **Open this period** after clicking a point on the chart, to open one Metric's page for one period, such as `/metrics/churn-rate/2026-03-01` (a month may also be written `2026-03`). The Metric's name on it leads to the Metric, and on a phone it is large enough to tap with a thumb. The page shows:
 
 - the Metric, the period and its state (for example **Locked** or **Waiting for Approval**), with the value in large figures; after a Correction, the value it was submitted as is struck through;
-- **History**: every step of that period's value in order, with the person, the channel and the date: submitted, entered by someone for the person ("Entered 42 by Ben for Sara"), replaced by a newer value, a Correction proposed, accepted or declined, approved, sent back, published, locked, and unlocked with its reason. A replaced value is struck through, and a value entered for someone that they replaced stays in the list with who entered it;
+- **History**: every step of that period's value in order, with the person, the channel and the date: submitted, entered by someone for the person ("Entered 42 by Ben for Sara"), replaced by a newer value, a Correction proposed, accepted or declined, approved, sent back, published, locked, unlocked with its reason, and [undone](#undoing-a-value), with who undid it and when. A replaced value is struck through, and a value entered for someone that they replaced stays in the list with who entered it;
 - **Fill in for …** under the value, for those who may (see [Filling in a value for someone](#filling-in-a-value-for-someone));
 - **Notes**: the period's [Value Notes](#value-notes), where they are written and changed;
 - **Threads**: the Questions and tasks about the period that you may read, each with its first message and how many replies follow. Click one to open and answer it.
@@ -772,6 +789,24 @@ Programs and AI assistants that delete a Metric (the API and the MCP Server) are
 
 The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors may change the demo, they can define Metrics of their own, change their details, Sources, targets and projections, tag, archive and bring them back, but not delete or hand them over, and not change the names and descriptions of the Metrics the demo started with (see [Trying Metrics, questions and sharing in a demo that can be changed](07-getting-started.md#trying-metrics-questions-and-sharing-in-a-demo-that-can-be-changed)).
 
+## Undoing a value
+
+You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything.
+
+- What was there before comes back. If there was nothing, the period is empty again and still to be sent. On a Metric that adds up values, only your latest addition is taken off.
+- A question to approve or check that value is closed. Where the earlier value comes back, it is checked again as the Metric's **Workflow** says.
+- A [running total](#when-a-running-total-counts) that is not final yet stays **so far** after an Undo, also when its Due Date is over: the next run of the Workflow, or **Close the period**, takes it onward.
+- The value stays in the **History** of the [period's page](#a-periods-page), struck through and marked **Undone**.
+
+**Undo** is shown only where it works. It is not offered when:
+
+- someone else's value, or a newer one of yours, has arrived for that period;
+- the period is locked, someone else has approved the value, or a **Correction** was made for the period;
+- the value has a **Breakdown**, was imported, or was entered for someone else;
+- you no longer submit values for the Metric, or the Metric is archived.
+
+In those cases propose a Correction instead (see [Locks and corrections](#locks-and-corrections-on-a-metric)).
+
 ## Filling in a value for someone
 
 When a Submitter has not sent a value, the **Metric Owner** or the owner of the Metric's **Workflow** can enter it for them. The value is recorded as the Submitter's, counts for them in their Schedule, the period's progress and the reports, and always shows who typed it: "Entered by Ben for Sara".
@@ -790,7 +825,19 @@ For a worked example, see [How your numbers are kept](08-how-your-numbers-are-ke
 
 A **Lock**ed period takes no more values. When someone sends a value for it anyway, it is not recorded. Instead the Metric Owner gets a question, "… is locked. … sent … late: accept it as a correction?", with **Accept** and **Decline**. The sender sees that their value went to the Metric Owner as a proposed Correction.
 
-Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again. A locked period is then no longer locked, unless the Workflow's Publish step locks it again. See [Workflows and approvals](11-workflows.md#locks).
+What **Accept** does with a late value follows the Metric's **Submission Rule**:
+
+| Submission Rule | Accepting the late value |
+|---|---|
+| **Add up all values** | Adds it to the total as it is at that moment, so two late values accepted one after the other both count. Breakdown rows sent with it are added per label, as for a value sent in time. The question reads "… sent … late: add it to the value?", and the Metric Owner reads under it what accepting does, such as "Accepting adds it: 1,233 becomes 1,633." |
+| **Keep all values** | Keeps it beside the other values: "… sent … late: keep it beside the other values?" |
+| Any other | Replaces the value. |
+
+The total is shown to the Metric Owner only. It is not written into the Thread or into any message, because the sender may not be allowed to see it. For the same reason the sender is not asked to approve or check the new total themselves: where they are the only Approver of the Metric's Workflow, the Metric Owner is asked to approve it. If the Submission Rule has changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
+
+Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it, and replaces the value, also on a Metric that adds up or keeps all values. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again. A locked period is then no longer locked, unless the Workflow's Publish step locks it again. See [Workflows and approvals](11-workflows.md#locks).
+
+There are two exceptions. On a Metric that keeps all values, a figure proposed in the Thread of a late value is kept as one more value, beside the others. On a Metric that adds up all values, a late value sent before Ziffr added such values to the total cannot be accepted, because it would replace the total: **Decline** it and propose a new figure in the Thread.
 
 ## Several numbers in one request
 
@@ -828,7 +875,7 @@ The page is drawn in the look of the Workspace's team default Theme: a header ro
 The form shows:
 
 - "Hi …, please report", then the Metric's name and description. **How it is calculated** is not on the form link: it is for the people the Metric is shared with.
-- **For** the period the value will be recorded for. With no request waiting, it is the period running today. While Ziffr's request for an earlier period is unanswered, **For** is a list that starts at that period, marked **asked for** (see [While a request waits](#while-a-request-waits)). If the period shown already has a value, the form says so and names the Submission Rule, such as "already has 84,000 € (overwrite with the newer value)".
+- **For** the period the value will be recorded for. With no request waiting, it is the period running today in the Workspace's time zone. While Ziffr's request for an earlier period is unanswered, **For** is a list that starts at that period, marked **asked for** (see [While a request waits](#while-a-request-waits)). If the period shown already has a value, the form says so and names the Submission Rule, such as "already has 84,000 € (overwrite with the newer value)".
 - When the request for the running period went by several ways and was already answered on Slack, Telegram or email, a note says **Already answered on** that way while the running period is picked. A new value here still follows the Submission Rule.
 - The value, labelled with the Metric's name. Type it as you would write it.
 - **Add a breakdown (optional)**: opens the **Breakdown** field, which then stays open. Paste two columns from a spreadsheet, one row per line, such as country and revenue, or choose **Load a CSV file**. Add a third column headed **Parent** (or **Eltern**) with the name of another row, and the row is a part of it (leave the cell empty for a row at the top; without that heading a third cell is read as it always was); a CSV file may use commas for the three columns. Ziffr says how many rows it read, reading each number the way your Workspace writes them. If you leave the value empty, it becomes the sum of the rows. If you fill in both and they differ, the value you typed counts.

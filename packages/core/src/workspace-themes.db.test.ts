@@ -45,6 +45,19 @@ describe("standard Themes and Theme files", () => {
     expect(themeFileText(themeToFile(stored.name, stored.tokens, stored.slides)).text).toBe(`${JSON.stringify(JSON.parse(file), null, 2)}\n`);
   });
 
+  it("stores the dark colours of a ziffr.theme/3 file and refuses ones that do not read (spec 0074)", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const paris = STANDARD_THEMES.find((t) => t.key === "paris")!;
+    const own = themeToFile("Own dark", paris.tokens, paris.slides);
+    expect(own.format).toBe("ziffr.theme/3");
+    const res = await importTheme(w.actor(sara), JSON.stringify(own));
+    const stored = (await themesOf(w.id)).find((t) => t.id === (res.ok ? res.id : 0))!;
+    expect(stored.tokens.dark).toEqual(paris.tokens.dark);
+    const before = (await themesOf(w.id)).length;
+    expect((await importTheme(w.actor(sara), JSON.stringify({ ...own, dark: { ink: own.dark!.surface } }))).ok).toBe(false);
+    expect((await themesOf(w.id)).length).toBe(before);
+  });
+
   it("checks every file on the server and stores nothing that fails", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const base = JSON.parse(file);

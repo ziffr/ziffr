@@ -63,11 +63,18 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deleteDeck` (decks.ts): Deck building
 - `setDeckFooter` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
+- `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
+- `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
+- `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplacePackToStart` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace
@@ -187,6 +194,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
 - `fillInValue` (fill-in.ts): the Metric's or Workflow's owner filling in for a Submitter, on the Period Record in the app; the API and the MCP Server do not fill in for anyone (spec 0046, owner's decision), and a program submits its own values with its Access Key
 - `fillInOffer` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for, to draw the button in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
+- `undoOffers` (undo-offer.ts): reads what the viewer may still undo, to draw the Undo button in the app; changes nothing, and a program learns it from the refusal of an Undo
 - `workflowFillIns` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for on the Workflows page, to draw the buttons in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
@@ -526,6 +534,7 @@ To come through the API only, behind a scope of their own, never ticked by defau
 
 Ticketed. MCP follows where the ticket says so.
 
+- `undoValue` (undo-value.ts): Undo of one's own latest value; the route and the MCP tool `undo_value` are the rest of ticket #1521
 - `ask` (questions.ts): Questions and Tasks for programs, #427
 - `createWorkflowFromTemplate` (workflow-templates.ts): Workflows for programs, #433
 - `runTodayNow` (workflows.ts): running a Workflow now, with Workflows for programs, #433

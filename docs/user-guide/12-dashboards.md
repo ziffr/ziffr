@@ -20,7 +20,7 @@ At the top, if you may create dashboards:
 | Option | What it does |
 | --- | --- |
 | **Dashboard name** and **New dashboard** | Makes an empty dashboard with that name and opens it, ready to fill. If Ziffr refuses, for example because your role may no longer create, the reason shows below the field. |
-| **From a template…** | Opens the **New dashboard** window, where you can start from a Dashboard Template (see [Creating a dashboard](#creating-a-dashboard)). |
+| **From a template…** | Opens the **New dashboard** window with **A template** chosen (see [Creating a dashboard](#creating-a-dashboard)). |
 
 If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Owners and Admins also see **Start from a Pack** on an empty list, which opens [Packs](19-packs.md).
 
@@ -107,14 +107,23 @@ Two ways in lead to the same cards. Start from a Metric: pick it at the top and 
 
 **New dashboard** in the switcher, **From a template…** on the list, and **Create dashboard** on an empty start screen all open the **New dashboard** window.
 
-1. **Name**: required, up to 120 characters.
-2. **Start from**: pick one choice. **Empty dashboard** means you add Widgets yourself with [Add widget](#adding-a-widget). Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its description and how many Widgets it has; "from Ziffr" marks the built-in ones. (A [Pack's Preview](19-packs.md#ziffrs-own-packs), before you install it, draws the Pack's Dashboard Templates under the Pack's own Metric names. On a phone the first of them shows its first three Widgets, one below the other.) Ziffr ships eight (Overview, One metric in depth, Two metrics side by side, Scorecard, Trends board, Target tracker, Weekly check-in and Board pack), described in [Templates](05-templates.md#dashboard-templates). Charts inside a small Preview, such as a Finding's period bars, are drawn like the rest.
-3. When you pick a template, it asks for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
-4. Press **Create dashboard**. Ziffr makes the dashboard and opens it.
+The window offers three ways to **Start with**, side by side (one below the other on a phone). **Empty** is chosen when it opens, with the cursor in the **Name** field; opened with **From a template…**, it has **A template** chosen instead. Only the chosen way's content is shown. The buttons stay at the bottom while the content scrolls; for a template and an empty dashboard the **Name** field stays there with them.
 
-Under **Start from**, Owners and Admins also have **From a Pack**, which leaves the window and opens [Packs](19-packs.md).
+| Start with | What you do |
+| --- | --- |
+| **Empty** (add widgets yourself) | Give the dashboard a **Name** and press **Create dashboard**, then add Widgets with [Add widget](#adding-a-widget). |
+| **A template** (our layouts with your numbers) | Pick a Dashboard Template, fill its Slots, give the dashboard a **Name** and press **Create dashboard**. |
+| **A Pack** (ready-made, with its numbers) | Pick one of up to six [Packs](19-packs.md) that make a dashboard, each with a picture drawn with **Sample Data**, and press **Set it up**. That opens the Pack's own set-up, which names what it makes; nothing is written before you finish there. A Pack your Workspace has already is marked **Installed** and listed last. **All Packs** opens the Packs page. Only Owners and Admins have this way, and the demo does not offer it. A Pack that holds a Theme is offered to Owners only, until your Workspace has it. |
 
-The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
+The Packs come from where the Packs page gets them: from the [Marketplace](19-packs.md) while the connection is on, otherwise from Ziffr's own Packs. If the Marketplace cannot be reached, the window says so; **Empty** and **A template** still work.
+
+A **Name** is required and holds up to 120 characters.
+
+Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its description and how many Widgets it has; "from Ziffr" marks the built-in ones. (A [Pack's Preview](19-packs.md#ziffrs-own-packs), before you install it, draws the Pack's Dashboard Templates under the Pack's own Metric names. On a phone the first of them shows its first three Widgets, one below the other.) Ziffr ships eight (Overview, One metric in depth, Two metrics side by side, Scorecard, Trends board, Target tracker, Weekly check-in and Board pack), described in [Templates](05-templates.md#dashboard-templates). Charts inside a small Preview, such as a Finding's period bars, are drawn like the rest.
+
+When you pick a template, it asks below the templates for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
+
+The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so, and to Owners and Admins also that they can choose **A Pack** instead. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
 
 ## Viewing and editing
 
@@ -122,7 +131,7 @@ A dashboard opens for looking. Its owner and Editors add to it with [**Add widge
 
 While a dashboard has fewer than four Widgets, someone who may change it also sees an empty card with a dashed edge, **+ Add widget**, in the next free place of the grid ("Show your first number" on an empty one, then "Show another number"). It opens the same panel as the button. People who may only look never see it, nor does anyone in **Read**, when presenting, in a Snapshot or on a View Link; an empty dashboard says "This dashboard is empty." to someone who may only look.
 
-A value that waits for **Approval** shows, marked "not approved yet" next to it, or "unapproved" in a table row; a locked period shows a lock. The Metric's own page marks such a value the same way.
+A value that waits for **Approval** shows, marked "not approved yet" next to it, or "unapproved" in a table row; a locked period shows a lock. The Metric's own page marks such a value the same way. A [running total](10-metrics.md#when-a-running-total-counts) that is not final yet is marked "so far" instead.
 
 A Widget with no values to draw says so in words in place of an empty chart. If you submit its Metric on the web form, it says what will appear, such as "The line appears after your first value.", with **Record today's value** under it (**Record a value** for a Metric that is not daily), which opens the same form as on the [Metric's page](10-metrics.md#the-buttons-at-the-top). Otherwise it says "No values to show yet." The button is in the grid only: the **Read** view, a Widget opened large, presenting, [View Links](#view-links), [Snapshots](#snapshots) and decks show the words alone. The words are the same whether there are no values or none that you may see. A [Total](10-metrics.md#adding-up-metrics-a-total) with no number still says why, and a View that explains itself (a row per Metric, or "has no breakdown yet.") keeps its own words. A Widget you have just added offers the button after the page is next loaded.
 
@@ -255,7 +264,7 @@ Each of these Views, and the Analyses (Forecast, Correlation, Correlation matrix
 
 ### A value's details
 
-Point at a point or bar of a line, bars or forecast chart (tap it on a touch screen), or at the trend line under a number once its Widget has room, to see that value's details beside it: the period, the value, whether it is on target ("On target", "Too high"), whether it waits for Approval or is locked, its Source, who submitted it and how many open Threads there are about it. With the keyboard, move to the chart with Tab, step between points with the arrow keys, and close the details with Escape. You see a submitter's name only where you may see that person (a Guest sees only their own), and only the Threads you may read. View Links and Snapshots show the period, value, target and Approval only.
+Point at a point or bar of a line, bars or forecast chart (tap it on a touch screen), or at the trend line under a number once its Widget has room, to see that value's details beside it: the period, the value, whether it is on target ("On target", "Too high"), whether it waits for Approval, is a total "so far" or is locked, its Source, who submitted it and how many open Threads there are about it. With the keyboard, move to the chart with Tab, step between points with the arrow keys, and close the details with Escape. You see a submitter's name only where you may see that person (a Guest sees only their own), and only the Threads you may read. View Links and Snapshots show the period, value, target and Approval only.
 
 When a Widget has room and shows a number alone (no trend line yet), the number sits in the middle of the Widget.
 
@@ -455,7 +464,7 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Note widgets and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **Start from** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 
@@ -494,7 +503,7 @@ Opening a View Link changes the address in the browser's address bar to one that
 | **Freeze today's numbers** | The link keeps the values of today. Otherwise it shows live values until it ends. |
 | **Show names** | Off by default. Without it the link shows no one's name: owners, submitters, authors and the people of a Snapshot are left out, and a name written in a title or an introduction reads "Someone". Tick it for an internal link. |
 
-The page a View Link opens is drawn in the dashboard's Theme and says whose numbers they are: a strip with the Theme's logo (or the Workspace's name) under a bar in its accent colour, and the Theme's footer line. A deck shows its logo and footer on every slide, as in the app. Only the Workspace's name goes along with what the link already showed. A logo larger than 256 KB or 512 pixels on a side is not drawn; the Workspace's name stands in its place.
+The page a View Link opens is drawn in the dashboard's Theme and says whose numbers they are: a strip with the Theme's logo (or the Workspace's name) under a bar in its accent colour, and the Theme's footer line. A deck shows its logo and footer on every slide, as in the app. A deck that Ziffr makes itself, which you cannot choose yet, opens as its presented slides, with nothing to download and no link into Ziffr (see [Decks](14-decks-and-themes.md#pdf)). Only the Workspace's name goes along with what the link already showed. A logo larger than 256 KB or 512 pixels on a side is not drawn; the Workspace's name stands in its place.
 
 **Make link and copy it** makes the link and puts it on your clipboard. Below, every link of this dashboard is listed with its name, "Live numbers" or "Frozen numbers", and until when it works. **Copy** copies it again; **Revoke** ends it at once. Ended and revoked links are crossed out. **Show names** and **Hide names** switch the names of a link that is already made, which takes effect the next time it is opened; a link made before this option existed has names off.
 
@@ -535,7 +544,7 @@ The owner and Editors also see:
 **Take a Snapshot…** asks:
 
 - **Period**: **Month**, **Quarter**, **Half-year**, **Year** or **Week**.
-- **Which**: one of the last complete periods, the most recent first. Only a period that is over can be taken. A period with no value for any Metric on the dashboard is marked **(no values)**, and one that has a Snapshot already is marked **(taken)**; neither can be chosen. The most recent period that is free and has values is chosen for you. A period has values when a value of it, or of any time before it, is recorded: the Snapshot keeps those earlier values.
+- **Which**: one of the last complete periods, the most recent first. Only a period that is over can be taken; whether it is over follows today in the Workspace's time zone, not your device's. A period with no value for any Metric on the dashboard is marked **(no values)**, and one that has a Snapshot already is marked **(taken)**; neither can be chosen. The most recent period that is free and has values is chosen for you. A period has values when a value of it, or of any time before it, is recorded: the Snapshot keeps those earlier values.
 
 A period holds only one Snapshot, and nothing is overwritten: the dialog says "One Snapshot per period. To take it again, delete the old one first." **Open the Snapshot of …** opens the most recent one of the kind you chose.
 

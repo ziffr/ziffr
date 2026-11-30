@@ -23,7 +23,7 @@ Words about one period's value of a Metric saying what is behind it, written by 
 _Avoid_: comment, annotation, remark, commentary
 
 **Period**:
-How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday; quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27").
+How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday; quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27"). Which one is running follows the day in the Workspace's time zone, never the server's.
 _Avoid_: Frequency, interval
 
 **Fiscal Year**:
@@ -146,7 +146,7 @@ The standing permission that links one submitter to one metric. Every incoming v
 _Avoid_: Key, code, credential
 
 **Submission Rule**:
-Part of a metric's description that sets its period and what happens when a second value arrives for the same period: reject, overwrite, add up, or keep both.
+Part of a metric's description that sets its period and what happens when a second value arrives for the same period: reject, overwrite, add up, or keep both. With **add up** and a Workflow, a period's value is a **running total**, shown **so far**, until it becomes final after its Due Date: only then is it checked, approved, published and locked. **Close the period** finishes the total of an ended period sooner.
 _Avoid_: Dedup rule, overwrite policy
 
 **Prompt**:
@@ -186,7 +186,7 @@ A starting point for a new Workflow: its steps, Due Date and reminders, Checklis
 _Avoid_: Preset, blueprint, process template
 
 **Due Date**:
-When a period's value must be in, counted in working days after the period ends, e.g. the 3rd working day.
+When a period's value must be in, counted in working days after the period ends, e.g. the 3rd working day. A running total takes values for the period until then and becomes final after it (see Submission Rule).
 _Avoid_: Deadline, cut-off
 
 **Schedule**:
@@ -238,7 +238,7 @@ Finding things from the sidebar's Search field (⌘K or Ctrl+K): a Metric (also 
 _Avoid_: Global search, omnibox, command palette
 
 **Lock**:
-A period of a metric that takes no more values. A late value or a correction becomes a proposed Correction that the metric owner accepts or declines; only the metric owner unlocks it, with a reason.
+A period of a metric that takes no more values; no period locks before it has ended. A late value or a correction becomes a proposed Correction that the metric owner accepts or declines; only the metric owner unlocks it, with a reason.
 _Avoid_: Freeze, finalize, close
 
 ### Presentation
@@ -287,11 +287,11 @@ A starting point for a new dashboard: its widgets with their views, settings, wo
 _Avoid_: Preset, blueprint, starter dashboard
 
 **Deck Template**:
-A starting point for a new deck: its slides with their widgets, words and layout, with the metrics left open as Slots. A deck made from one is an independent copy.
+A starting point for a new deck, with the metrics left open as Slots. It holds either drawn slides, with their widgets, words and layout, or a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. A deck made from one is an independent copy.
 _Avoid_: Preset, blueprint, master
 
 **Slot**:
-A place in a Widget Template or Dashboard Template that is filled with a metric when the template is used. A slot takes exactly one metric, or one or more for small multiples.
+A place in a Widget Template, Dashboard Template or Deck Template that is filled with a metric when the template is used. A slot takes exactly one metric, or one or more for small multiples.
 _Avoid_: Variable, parameter, input
 
 **Placeholder**:
@@ -424,7 +424,7 @@ An ordered set of slides about Metrics. Ziffr **makes** it from them, **shows** 
 _Avoid_: Presentation, slideshow, report
 
 **Slide**:
-One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. In a deck made with the slide editor, the order follows a slide's position on the deck canvas, left to right and top to bottom, and a **cover slide** shows no logo, footer or number of the Theme and is not counted in page numbers.
+One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. Its headline is a person's own or Ziffr's, which proposes up to three from the slide's numbers, best first: they say what the numbers say, in a Takeaway's wording and Number Style, and never a cause or a recommendation; where there is nothing to say, a plain title names the Metrics. In a deck made with the slide editor, the order follows a slide's position on the deck canvas, left to right and top to bottom, and a **cover slide** shows no logo, footer or number of the Theme and is not counted in page numbers.
 _Avoid_: Page, frame, board
 
 **Slide Type**:
@@ -444,7 +444,7 @@ One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Sn
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
-A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures, how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
+A named look for everything that shows numbers: colours for text, surfaces, data, good, bad and the target band, the fonts for headlines, text and figures, how cards are drawn, and what every slide shows (logo, footer, slide number, background image, type sizes). The team has one default theme; a dashboard or deck may use another, and a deck may set its own footer. A slide may hide the logo, footer and number. Ziffr's own screens are drawn by the person's Appearance, not by a Theme. Owners and Admins change Themes. The team default Theme also dresses what Ziffr sends and shows outside the app: emails, the form link, View Link pages and the side bar of Slack messages show its logo (or the Workspace's name), accent, footer and fonts, with every colour checked for contrast. A Theme can be written as a file and read back from one; a Theme in a Pack may use the Pack's logo. Every Theme has a **dark variant**, the colours it wears when the viewer's Appearance is dark: a Standard Theme carries a designed one and a Theme file may too, any other Theme gets one worked out from its own colours and checked for contrast (WCAG AA), falling back to Ziffr Dark's colours if that fails; a Theme that is dark already has none. Its setting **In a dark Appearance** is "Follows the viewer's Appearance" (the default) or "Always as designed", for brand decks and anything that must look the same for everyone. Fonts, corners and cards are the same in both.
 _Avoid_: Master, skin, style, brand kit, palette
 
 **Standard Theme**:
@@ -789,8 +789,12 @@ The replies between asker and assignee on an action. Everyone who sees its Metri
 _Avoid_: Conversation, chat, comments
 
 **Correction**:
-A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it.
+A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the Submission Rule adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), and where it keeps all values, accepting keeps it beside the others. Only the metric owner is shown what accepting makes of the total.
 _Avoid_: Fix, edit, amendment
+
+**Undo** (of a value):
+The sender taking back their own latest value for a metric and period within 24 hours, which restores what was there before and closes its open Approval or Self-check; a period it leaves empty is asked for again. Not once the period is locked, someone else has approved the value or a Correction was accepted: that stays a Correction. A value with a Breakdown, an imported value and a Filled-in Value cannot be undone. The undone value stays in the metric's history.
+_Avoid_: Retract, revoke, delete a value
 
 **Held Reply**:
 A reply by email that no provider vouched for, which changes nothing until the person it went to confirms it with a one-time link Ziffr emails to the address the Workspace keeps for them (never the address it came from). The link works once, for 48 hours, and shows the reply and what it would do before its Confirm button takes it, with a field for a note on each value that came without one. Replies a provider vouched for are taken at once. Not an Approval, which is never taken by email unvouched.

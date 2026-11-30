@@ -188,7 +188,7 @@ Under **Workspace → Members and Groups**, invite colleagues by email or with a
 
 People who only send in a number, such as an outside bookkeeper, can be added as **Contacts**. They need no login and use their personal form link, email or Slack. Create **Groups** such as "Management" or "Sales" so you can share with many people at once.
 
-Your time zone, the hour at which Ziffr asks for values and sends reminders each day, and the month your year starts in are changed under **Workspace → General**. Ziffr counts working days and Due Dates in this time zone.
+Your time zone, the hour at which Ziffr asks for values and sends reminders each day, and the month your year starts in are changed under **Workspace → General**. Ziffr counts working days and Due Dates in this time zone, and it decides which day, week, month, quarter or year a value is for.
 
 ### Let Ziffr ask for the numbers
 

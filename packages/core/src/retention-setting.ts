@@ -23,7 +23,7 @@ import { yearStartOf } from "./fiscal-year";
 import { periodEnd, periodStart, type YearStart } from "./periods";
 import { firstRunDay, parseRetention, reminderDay, retentionPlan, retentionProblem, keptFrom, CANCEL_DAYS, type CondenseInto, type Retention, type RetentionMetric, type RetentionPlan } from "./retention-rules";
 import { DELETE_WORD, NUMBERS_CHANGED, capOf, needsConfirmation, retentionWords, storedPending, storedRetention, dayWords, pendingNote, type Counted, type PendingRetention } from "./retention-words";
-import { localTime } from "./workspace-clock";
+import { workspaceToday } from "./workspace-clock";
 import { openRow } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { allRows, getMetrics } from "./workspace-data";
@@ -103,12 +103,6 @@ export type PeriodCount = { period_start: string; values_held: number; breakdown
 
 /** The states of a period that its Workflow has not finished: such a period is held back. */
 const OPEN_STATES = ["asked", "submitted", "approval"];
-
-/** The calendar day in the Workspace's time zone. */
-export async function workspaceToday(ws: string, now = new Date()): Promise<string> {
-  const { data } = await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle();
-  return localTime(now, (data?.time_zone as string | undefined) ?? "UTC").day;
-}
 
 type Row = Pick<Metric, "id" | "slug" | "name" | "owner_id" | "period" | "aggregation" | "formula"> & { retention: unknown; retention_pending: unknown; archived_at?: string | null };
 const COLUMNS = "id, slug, name, owner_id, period, aggregation, formula, retention, retention_pending, archived_at";

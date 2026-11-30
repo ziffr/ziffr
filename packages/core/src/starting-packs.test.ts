@@ -1,5 +1,6 @@
 // The thirteen starting Packs (spec 0030, #279; five for business functions, one for the weekly sales forecast, #1151): Ziffr's own Packs in packs/, kept in this repository so they work
 // offline. Each passes the checks Ziffr runs on any Pack, on this version of Ziffr, and says nothing to an assistant.
+import { isDescribedDeckTemplate, type AnyDeckTemplateFile } from "@ziffr/pack/described-deck-template";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { evaluate } from "./formula";
@@ -15,6 +16,13 @@ import type { Observation } from "./types";
 export const STARTING_PACKS = readdirSync(repoFile("packs/")).filter((f) => f.endsWith(".pack.json")).sort();
 /** A starting Pack's text. */
 export const startingPack = (file: string) => readFileSync(repoFile(`packs/${file}`), "utf8");
+/** The Packs that bring a Deck Template listing Slide Types (spec 0069), which 0.23 is the first release to read. */
+const LIST_SLIDE_TYPES = ["board-meeting.pack.json", "sales-forecast.pack.json"];
+/** A Deck Template with drawn slides; one that lists Slide Types has none to look at. */
+const drawn = (t: AnyDeckTemplateFile) => {
+  if (isDescribedDeckTemplate(t)) throw new Error("lists Slide Types, so it has no drawn slides");
+  return t;
+};
 
 describe("the starting Packs", () => {
   it("are the seven the specs name, the five for business functions and the sales forecast", () => {
@@ -73,13 +81,15 @@ describe("the starting Packs", () => {
     expect(contents.metrics!.flatMap((e) => (e.ask ? [[e.key, e.ask]] : []))).toEqual([["commit", { question: "What is each quota this quarter?", name: "Quota", every: "quarter" }]]);
   });
 
-  // 0.21 is the first release that reads a Pack with a Calculation Note beside its guide and comesFrom.
+  // 0.21 is the first release that reads a Pack with a Calculation Note beside its guide and comesFrom, 0.23 the first
+  // that reads a Deck Template listing Slide Types.
   it.each(STARTING_PACKS)("%s says where every number that takes values comes from, and needs the release that reads it", (file) => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
-    expect(res.pack.ziffr).toBe(">=0.21");
+    const since = LIST_SLIDE_TYPES.includes(file) ? "0.23" : "0.21";
+    expect(res.pack.ziffr).toBe(`>=${since}`);
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
-    expect(checkPack(startingPack(file), "0.20.0").ok).toBe(false);
+    expect(checkPack(startingPack(file), since === "0.23" ? "0.22.0" : "0.20.0").ok).toBe(false);
   });
 
   it("Sales forecast takes what is closed and in the pipeline from a CRM, whose templates leave the calls to people", () => {
@@ -101,7 +111,7 @@ describe("the starting Packs", () => {
     // The sales lead is proposed every figure, without which the team's sums are not shown to them.
     for (const e of contents.metrics!) expect(e.viewers, e.key).toEqual(["sales-lead"]);
     // The slide on where the gap sits is a row for each salesperson of the team's commit.
-    const deck = contents.decks![0].template;
+    const deck = drawn(contents.decks![0].template);
     const gaps = deck.slides.flatMap((s) => s.shapes.flatMap((sh) => (sh.shape === "element" && sh.element.kind === "gap-table" ? [[sh.element.total, sh.slots!.map((n) => deck.slots[n].suggests)]] : [])));
     expect([deck.format, gaps]).toEqual(["ziffr.deck-template/3", [[true, ["team-commit"]]]]);
   });
@@ -153,7 +163,7 @@ describe("the starting Packs", () => {
     const series = buildSeries(metrics, observations, targets);
     expect(["quota", "commit-gap", "commit-share", "coverage"].map((k) => series[k].map((p) => p.value))).toEqual([[500000], [-100000], [80], [3]]);
     // The four figures of the call slide, each from the Metrics of its Slots.
-    const { template } = res.pack.contents.decks![0];
+    const template = drawn(res.pack.contents.decks![0].template);
     const data = canvas(metrics, series, { targets });
     const figures = template.slides[1].shapes.flatMap((shape) => {
       if (shape.shape !== "element" || shape.element.kind !== "figure") return [];
@@ -185,6 +195,8 @@ describe("the starting Packs", () => {
     if (!res.ok) throw new Error("does not pass");
     const entries = new Map(res.pack.contents.metrics!.map((e) => [e.key, e.metric]));
     for (const { key, template } of res.pack.contents.decks!) {
+      // One that lists Slide Types holds no shapes, so neither Placeholders nor Show by.
+      if (isDescribedDeckTemplate(template)) continue;
       template.slides.forEach((slide, i) => {
         const words = slide.shapes.flatMap((sh) => ("text" in sh && sh.text ? sh.text : []));
         // A slide's Placeholders are filled from the Metrics of its own widgets: with none, they would stay visible.

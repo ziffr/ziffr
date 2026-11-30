@@ -82,6 +82,8 @@ export type Observation = {
   period: string;
   value: number;
   state: "recorded" | "awaiting_approval" | "locked";
+  /** True only on a running total that is not final yet: the number can still grow. */
+  so_far?: true;
   /** The submitter's person id (see `people`), or null. */
   submitter: string | null;
   /** The submitter's name, or null. */
@@ -210,10 +212,17 @@ export type SeriesItem = { period: string; value: number | null };
 export const SERIES_ITEMS_MAX = 500;
 
 /** What a submission sends. */
-export type SubmitValue = { value: number; period?: string; breakdown?: BreakdownRow[] };
+export type SubmitValue = {
+  value: number; period?: string; breakdown?: BreakdownRow[];
+  /** For an assistant: with no period, while the period that ended last is still missing, record nothing and throw a
+   * ZiffrError with the code `which_period`, whose message names both periods. */
+  ask_which_period?: boolean;
+};
 
 /** What became of a value that was taken. */
-export type Submission = { status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; replayed: boolean; unusual?: { reasons: string[]; expected: string } };
+export type Submission = { status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; replayed: boolean; unusual?: { reasons: string[]; expected: string };
+  /** When no period was named: the period that ended last and still has no value although it is asked for. */
+  missing_period?: string };
 
 /** A Metric as its Feed sees it (spec 0012): what to fetch and which periods already have a value, never a value. */
 export type FeedMetric = {

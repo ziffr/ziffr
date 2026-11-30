@@ -12,10 +12,11 @@ import { checkFormat, parseJson, under, type FormatCheck, type Problem, type Sch
 import { itemKey, plainText } from "./file-text.js";
 import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./metric-file.js";
 import { checkDashboardTemplateFileValue, dashboardTemplateReferences, DASHBOARD_TEMPLATE_LIMITS, type DashboardTemplateFile } from "./dashboard-template-file.js";
-import { checkThemeFileValue, THEME_FILE_LIMITS, type ThemeFile } from "./theme-file.js";
+import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, THEME_FILE_FORMAT_3, THEME_FILE_LIMITS, type ThemeFile } from "./theme-file.js";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "./logo.js";
 import { checkWidgetTemplateFileValue, widgetTemplateReferences, WIDGET_TEMPLATE_LIMITS, type WidgetTemplateFile } from "./widget-template-file.js";
-import { checkDeckTemplateFileValue, deckTemplateReferences, DECK_TEMPLATE_LIMITS, type DeckTemplateFile } from "./deck-template-file.js";
+import { deckTemplateReferences, DECK_TEMPLATE_LIMITS } from "./deck-template-file.js";
+import { checkAnyDeckTemplateFileValue, DESCRIBED_DECKS_SINCE, DECK_TEMPLATE_FORMAT_4, isDescribedDeckTemplate, type AnyDeckTemplateFile } from "./described-deck-template.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_FORMAT_2, WORKFLOW_TEMPLATE_LIMITS, type WorkflowTemplateFile } from "./workflow-template-file.js";
 import { checkViewDesignValue, VIEW_LIMITS, type ViewDesign } from "./view-design.js";
 import { checkAnalysisRecipeValue, RECIPE_LIMITS, type AnyAnalysisRecipe } from "./analysis-recipe.js";
@@ -59,8 +60,8 @@ const KINDS = {
   dashboards: { field: "template", what: "Dashboard Templates", format: "ziffr.dashboard-template/1", bytes: DASHBOARD_TEMPLATE_LIMITS.bytes, check: checkDashboardTemplateFileValue },
   views: { field: "design", what: "View Designs", format: "ziffr.view/1", bytes: VIEW_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<ViewDesign> => { const r = checkViewDesignValue(v, l); return r.ok ? { ok: true, value: r.design } : r; } },
   analyses: { field: "recipe", what: "Analysis Recipes", format: "ziffr.analysis/1 or ziffr.analysis/2", bytes: RECIPE_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<AnyAnalysisRecipe> => { const r = checkAnalysisRecipeValue(v, l); return r.ok ? { ok: true, value: r.recipe } : r; } },
-  themes: { field: "theme", what: "Themes", format: "ziffr.theme/1 or ziffr.theme/2", bytes: THEME_FILE_LIMITS.bytes, check: checkThemeFileValue },
-  decks: { field: "template", what: "Deck Templates", format: "ziffr.deck-template/1, ziffr.deck-template/2 or ziffr.deck-template/3", bytes: DECK_TEMPLATE_LIMITS.bytes, check: checkDeckTemplateFileValue },
+  themes: { field: "theme", what: "Themes", format: "ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3", bytes: THEME_FILE_LIMITS.bytes, check: checkThemeFileValue },
+  decks: { field: "template", what: "Deck Templates", format: "ziffr.deck-template/1, ziffr.deck-template/2, ziffr.deck-template/3 or ziffr.deck-template/4", bytes: DECK_TEMPLATE_LIMITS.bytes, check: checkAnyDeckTemplateFileValue },
   workflows: { field: "template", what: "Workflow Templates", format: "ziffr.workflow-template/1", bytes: WORKFLOW_TEMPLATE_LIMITS.bytes, check: checkWorkflowTemplateFileValue },
   widgets: { field: "template", what: "Widget Templates", format: "ziffr.widget-template/1", bytes: WIDGET_TEMPLATE_LIMITS.bytes, check: checkWidgetTemplateFileValue },
 } as const;
@@ -110,7 +111,7 @@ export type Pack = {
     views?: PackItem<"design", ViewDesign>[];
     analyses?: PackItem<"recipe", AnyAnalysisRecipe>[];
     themes?: PackItem<"theme", ThemeFile>[];
-    decks?: PackItem<"template", DeckTemplateFile>[];
+    decks?: PackItem<"template", AnyDeckTemplateFile>[];
     workflows?: (PackItem<"template", WorkflowTemplateFile> & { per?: string })[];
     /** /4: Widget Templates. */
     widgets?: PackItem<"template", WidgetTemplateFile>[];
@@ -330,6 +331,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
     if (p.ziffr === undefined || versionBelow(p.ziffr, MADE_FOR_SINCE)) at(p.ziffr === undefined ? "madeFor" : "ziffr", `“madeFor” needs the field “ziffr”, at least “>=${MADE_FOR_SINCE}”: an older Ziffr does not read it.`);
   }
   if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
+  if (holdsTheme3(p.contents.themes) && (p.ziffr === undefined || versionBelow(p.ziffr, THEME_3_SINCE))) at(p.ziffr === undefined ? "contents.themes" : "ziffr", `A ${THEME_FILE_FORMAT_3} Theme needs the field “ziffr”, at least “>=${THEME_3_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);
     if (why) at("logo", why);
@@ -361,6 +363,11 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
       else sound.add(it);
     });
   }
+  // An older Ziffr refuses a Pack holding a Deck Template it cannot read, so the Pack says which Ziffr it needs.
+  (p.contents.decks ?? []).forEach((d, i) => {
+    if (!sound.has(d) || !isDescribedDeckTemplate(d.template) || (p.ziffr !== undefined && !versionBelow(p.ziffr, DESCRIBED_DECKS_SINCE))) return;
+    at(p.ziffr === undefined ? `contents.decks[${i}].template.format` : "ziffr", `${DECK_TEMPLATE_FORMAT_4} needs the field “ziffr”, at least “>=${DESCRIBED_DECKS_SINCE}”: an older Ziffr does not read it.`);
+  });
   const isSound = (it: object) => sound.has(it);
   references(p, isSound, at);
   // Everything newer than /1 holds what /2 holds; /1 has none of it, and its schema has refused it already.

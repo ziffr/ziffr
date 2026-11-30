@@ -4,7 +4,7 @@
 
 A **Pack** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes. It holds no code. Open **Packs** in the sidebar, under **Analyze**; on a phone it is under **More**. Owners and Admins have it there, and Members while [My Packs](#my-packs) is switched on. Other Members, and anyone looking at the demo, open it under **Workspace → Settings → Packs**. Guests have no way to it.
 
-Owners and Admins are also led here from where something new begins: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Pack**, and making a dashboard, a Metric, a deck or a Workflow offers **From a Pack**. Both open this page. The demo offers neither.
+Owners and Admins are also led here from where something new begins: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Pack**, and making a Metric, a deck or a Workflow offers **From a Pack**. Both open this page. The [New dashboard window](12-dashboards.md#creating-a-dashboard) offers **A Pack** with the Packs that make a dashboard: **Set it up** opens the chosen Pack's own set-up, and **All Packs** opens this page. The demo offers none of these.
 
 ## The views of the Packs page
 
@@ -51,6 +51,8 @@ Each Pack shows "by" its author, with its logo when it has one, in a bordered bo
 The last screen says who is asked and when, and opens the dashboard or slides. In a trial where you have sent no value yet, it asks for your first number, which opens invitations.
 
 **Later, on the installed Pack** (its main action, or under **More**): **Set it up** (never set up), **Open dashboard**, **Choose who provides them**, **Add a** line, set a number **for a new quarter**, **Change who approves**, **Invite the people from this set-up**, and [Choose parts yourself](#set-up-with-positions), a form where you pick each part. Only what applies to the Pack and to you is shown.
+
+**A Pack with a deck where slides cannot be shown yet.** On a Ziffr reached over `https` that has no [slide editor](18-installation-settings.md#slide-editor) license key, the page of a Pack that brings a deck says before you add it: **Slides cannot be shown on this Ziffr yet. The rest of this Pack works.** You can add the Pack all the same; its slides show once the person who runs your Ziffr has added a key.
 
 ## Who does what in a Pack
 

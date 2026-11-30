@@ -23,13 +23,14 @@ const STATE: Record<PeriodStateName, string> = { asked: "Asked, waiting for the 
 function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => string }) {
   const words: Record<PeriodStep["kind"], string> = {
     submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
-    approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked",
+    approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked", undone: "Undone",
   };
   return (
     <li className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-t border-border py-2.5 text-sm first:border-t-0">
       <span className="text-xs text-muted-foreground">{s.at ? format(new Date(s.at), "d MMM yyyy") : ""}</span>
       <span>
         <span className="font-medium">{words[s.kind]}</span>
+        {s.kind === "undone" && s.value === null && <> addition</>}
         {s.value !== null && <> <span className={s.superseded ? "fig text-muted-foreground line-through" : "fig"}>{text(s.value)}</span></>}
         <span className="text-muted-foreground">
           {/* A Filled-in Value says whose it is and who typed it (GLOSSARY: Filled-in Value): never one without the other. */}
@@ -62,7 +63,7 @@ export default async function PeriodRecordPage({ params }: { params: Promise<{ s
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center">{m.name}</Link>
           <span>{periodLabel(record.period, m.period, yearStart)}</span>
-          {record.state && <span className={record.state === "locked" ? "pressed text-xs" : "rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 py-0.5 text-xs font-medium text-foreground"}>{STATE[record.state]}</span>}
+          {record.state && <span className={record.state === "locked" ? "pressed text-xs" : "rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 py-0.5 text-xs font-medium text-foreground"}>{record.soFar ? "So far, not final yet" : STATE[record.state]}</span>}
         </div>
         <h1 className="fig mt-2 text-4xl font-semibold">
           {record.value === null ? "No value yet" : write(record.value)}

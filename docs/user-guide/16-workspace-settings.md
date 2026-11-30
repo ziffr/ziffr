@@ -171,7 +171,7 @@ On the same page as the Workspace's time, Owners and Admins can set the default 
 
 ### Workspace time
 
-Ziffr counts days, working days and Due Dates in the Workspace's own time. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
+Ziffr counts days, working days and Due Dates in the Workspace's own time. So is the day, week, month, quarter or year a value is for: a value sent just after midnight here counts for the new day, a period that has not begun here is refused as in the future, and "yesterday" in a reply means the day before this Workspace's today. This is the same for everyone in the Workspace, wherever they are. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
 
 | Option | What it does |
 | --- | --- |

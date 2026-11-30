@@ -26,6 +26,7 @@ import type { Metric, SourceId, Token } from "./types";
 import { workspaceLook } from "./workspace-look";
 import { numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
+import { workspaceToday } from "./workspace-clock";
 
 /** How often a link's form may be sent in an hour, as sign-in links are limited. */
 export const COMBINED_FORM_TRIES_PER_HOUR = 30;
@@ -111,6 +112,7 @@ async function figuresOf(m: Message): Promise<Figure[]> {
   const metrics = (await openRows("metrics", m.ws, metricRows)).map(normalizeMetric) as Metric[];
   const all = (tokens ?? []) as Token[];
   const figures: Figure[] = [];
+  const today = await workspaceToday(m.ws);
   for (const r of rows ?? []) {
     const position = r.position as number;
     const prompt = prompts?.find((p) => p.id === r.prompt_id);
@@ -123,7 +125,7 @@ async function figuresOf(m: Message): Promise<Figure[]> {
       continue;
     }
     if (!(metric.sources as SourceId[]).includes("web_form")) continue;
-    const current = periodStart(new Date(), metric.period, yearStart);
+    const current = periodStart(today, metric.period, yearStart);
     const period = prompt.period_start as string;
     const open = period === current || (await askedPeriods(m.ws, metric, token, current, yearStart)).includes(period);
     figures.push({ position, asked: true, metric, token, period, current, yearStart, open, answeredOn: (prompt.answered_source as string | null) ?? null, answered: Boolean(prompt.answered_at) });

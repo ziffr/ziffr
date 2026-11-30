@@ -116,7 +116,7 @@ export async function visibleMetricIds(ws: string, viewer: string, metrics: Metr
   const sharedDecks = decks.filter((d) => d.role !== "owner").map((d) => d.id);
   const [{ data: widgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
-    sharedDecks.length ? db().from("decks").select("document, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
+    sharedDecks.length ? db().from("decks").select("document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
   ]);
   return visibleMetricIdsFrom(ws, viewer, {
     metrics: metrics.map((m) => ({ ...m, workspace_id: (m as Metric & { workspace_id?: string }).workspace_id ?? "" })),
@@ -154,7 +154,7 @@ export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: 
   const [sharedDash, sharedDecks] = [shared("dashboard"), shared("deck")];
   const [{ data: storedWidgets }, { data: docs }] = await Promise.all([
     sharedDash.length ? db().from("widgets").select("dashboard_id, metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [] }),
-    sharedDecks.length ? db().from("decks").select("id, document, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
+    sharedDecks.length ? db().from("decks").select("id, document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [] }),
   ]);
   const widgets = [...(storedWidgets ?? []), ...here(planned?.widgets)];
   const facts = { metrics: [...metrics.map((m) => ({ ...m, workspace_id: (m as Metric & { workspace_id?: string }).workspace_id ?? "" })), ...here(planned?.metrics)], tokens, shares };
@@ -261,7 +261,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     db().from("themes").select("id, owner_id, name, tokens, slides, is_default, updated_at").eq("workspace_id", ws).order("id"),
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle(),
     getGroups(ws),
-    db().from("period_states").select("metric_id, period_start, state").eq("workspace_id", ws).in("state", ["approval", "locked"]),
+    db().from("period_states").select("metric_id, period_start, state, so_far").eq("workspace_id", ws).in("state", ["approval", "locked", "submitted"]),
     yearStartOf(ws),
     numberStyleOf(ws),
     attainmentMethodOf(ws),
@@ -277,6 +277,10 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
   // A Total's period is not approved yet while one of its parts' is not (spec 0058).
   const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
+  // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
+  const soFar = byMetric((states ?? []).filter((r) => r.so_far), "submitted", ids);
+  const waiting = byMetric(states, "approval", ids);
+  for (const [id, periods] of Object.entries(soFar)) waiting[Number(id)] = [...(waiting[Number(id)] ?? []), ...periods];
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
   const canRead = threadReader(viewer, groups, (id) => owners.get(id), ws, ids);
   const openActions: Record<number, number> = {};
@@ -304,7 +308,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // A Guest shares nothing (GLOSSARY: Workspace Role), so of the Groups they get only the ones they are in, and of
     // their members only themselves: never who else is in which (AGENTS.md rule 3).
     groups: guest ? groups.filter((g) => g.members.includes(viewer)).map((g) => ({ ...g, members: [viewer] })) : groups,
-    pending: { ...byMetric(states, "approval", ids), ...unapproved },
+    pending: { ...waiting, ...unapproved },
+    ...(Object.keys(soFar).length ? { soFar } : {}),
     locked: byMetric(states, "locked", ids),
     yearStart,
     numberStyle,
@@ -384,7 +389,7 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
     const [{ data: widgetRows }, { data: dashboards }, { data: decks }] = await Promise.all([
       db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null),
       db().from("dashboards").select("id, name, owner_id").eq("workspace_id", ws),
-      db().from("decks").select("id, name, owner_id, document").eq("workspace_id", ws),
+      db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", ws),
     ]);
     // Only dashboards and decks the viewer can see are named.
     const [myDash, myDecks] = await Promise.all([visibleDashboards(ws, viewer), visibleDecks(ws, viewer)]);
@@ -398,7 +403,7 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
       }
     };
     for (const d of dashboards ?? []) if ((widgetRows ?? []).some((w) => w.dashboard_id === d.id && widgetMetricIds(w.metric_ids, w.settings).includes(id))) via("dashboard", d.id, d.name, d.owner_id);
-    for (const d of decks ?? []) if (deckMetricIds(d.document).includes(id)) via("deck", d.id, d.name, d.owner_id);
+    for (const d of decks ?? []) if (deckMetricIds(d.document, d.made).includes(id)) via("deck", d.id, d.name, d.owner_id);
   }
   // A Guest does not see who else is in the Workspace (peopleFor): of the audience only their own line, and the owner
   // is not named (the viewer's own id when it is theirs, otherwise none).
