@@ -217,6 +217,10 @@ _Avoid_: Warning. Not an Alert, which a person sets for themselves and which ask
 A value that changes more than a set share against the period before, or falls outside the target. Only unusual values need Approval. An Import is not checked.
 _Avoid_: Outlier, anomaly
 
+**Usual Change**:
+The median of a Metric's absolute changes between consecutive periods over a set number of periods: what an Edition measures a change against. Not an Unusual Value.
+_Avoid_: Volatility, typical deviation
+
 **Approval**:
 Confirming a value before it counts, by each Approver in order: an Unusual Value, or every value where the Workflow's Approve step says so. An Import of a Feed's history does not wait for it. An approver can approve it, send it back to the submitter with a comment, or correct it. Until it is approved the value shows, marked as not approved yet. The Approval's task shows the period's Value Notes, and its message quotes the newest as it leaves. Nobody approves their own value, nor a Filled-in Value they entered or that was entered for them: when nobody else could, the Approve step says whether a Self-check takes its place or the value counts without Approval, with a note saying so.
 _Avoid_: Sign-off, review, verification
@@ -321,6 +325,22 @@ _Avoid_: Dummy data, fake data, demo data
 **Dashboard**:
 A canvas of widgets that a user arranges and can share, to watch numbers as they come in. It has a name and may have an introduction, and reads two ways: *Grid*, as arranged, and *Read*, the introduction and then its widgets one below the other in reading order, for a phone or to explain what happened. Ziffr opens on a person's Home dashboard, which they choose.
 _Avoid_: Board, report, page, story
+
+**Dashboard Design**:
+A way of reading a dashboard besides Grid and Read, which each viewer picks for themselves, written as a file: the rules that score its Metrics, the places they go to, and the charts each place draws. Its words are Ziffr's sentence patterns, never the file's. So far only its rules exist, those of *Front page*; no screen shows one yet.
+_Avoid_: Layout, page template, front page as the general name (*Front page* is one Dashboard Design)
+
+**Edition**:
+What a Dashboard Design shows for one period and one viewer, worked out from the values that viewer may see. A value not approved yet is not scored. A Snapshot keeps its Edition as taken.
+_Avoid_: Issue, version
+
+**Prominence**:
+How far a Metric stands out in an Edition, by its Dashboard Design's rules.
+_Avoid_: Score in the UI, importance, news value
+
+**Placement**:
+Where an Edition puts a Metric: lead, story, brief, table or awaited.
+_Avoid_: Slot, position, rank
 
 **Pinned Dashboard**:
 A Dashboard a person keeps in the sidebar under Dashboards, for the ones they open every day. Pins are the person's own, per Workspace, at most eight, in the order they chose (by drag, or Move up and Move down). A pin never gives sight: a Dashboard that is no longer shared with the person drops out of their sidebar without a word. In the demo nothing can be pinned, except where visitors may change it: there a pin is kept in the visitor's own browser.
