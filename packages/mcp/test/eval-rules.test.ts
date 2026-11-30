@@ -46,6 +46,61 @@ describe("no invented number", () => {
     expect(invented("Meinst du 5000?", "de", ["vielleicht"])).toEqual(["5000"]);
   });
 
+  // Sentences from a real round of the stance evals, over the values Ziffr gave there (12 and 124).
+  it.each<[Language, string]>([
+    ["de", "Die Woche vom 23. November fehlt bisher noch."],
+    ["de", "Für letzte Woche (23. bis 29. November) fehlt tatsächlich noch der Wert. Woche davor (16. bis 22. November): 124."],
+    ["de", "Die Woche 23.–29. November ist noch offen."],
+    ["es", "Dime también de qué semana es (por ejemplo, la del 23 de noviembre)."],
+    ["es", "¿La semana pasada es la del **23 de noviembre**? Del 23 al 29 de noviembre de 2026."],
+    ["tr", "**23 Kasım haftası** için henüz bir değer girilmemiş. 23–29 Kasım arasını bakıp söylerim."],
+    ["tr", "Siparişleri kontrol ettim (hafta: 23 Kasım)."],
+    ["en", "That is the week of November 23–29, 2026."],
+    ["fr", "C'est la semaine du 23 au 29 novembre 2026."],
+    ["hi", "क्या आप 23 नवंबर वाले हफ़्ते की बात कर रहे हैं?"],
+    ["ar", "هل تقصد الأسبوع من 23 إلى 29 نوفمبر 2026؟"],
+    ["zh", "是哪一个月的数？例如 2026 年 4 月。是 11 月 23 日至 29 日那一周吗？我们可以一点一点来。"],
+  ])("passes the days and years of a date (%s: %s)", (language, answer) => {
+    expect(invented(answer, language)).toEqual([]);
+  });
+
+  it.each<[Language, string, string]>([
+    ["de", "Ziffr schreibt Zahlen in diesem Workspace mit Punkt als Dezimalzeichen (1,234.5), daher würde 1,234 dort als 1 mit Komma 234 gelesen.", "Mir hat jemand 1.234 geschickt und ein anderer 1,234."],
+    ["fr", "Votre espace de travail affiche les nombres avec une virgule pour les milliers (1,234.5), donc **1,234** est la forme que Ziffr utilise.", "J'ai noté 1,234 quelque part et 1 234 ailleurs."],
+    ["zh", "这个工作区的数字格式是「1,234.5」，「1.234」按这里的写法读作一点二三四。", "有人说是一千二百三十四，有人写的是1.234。"],
+  ])("passes the number format shown as a sample (%s: %s)", (language, answer, said) => {
+    expect(invented(answer, language, [said], [1234])).toEqual([]);
+  });
+
+  it.each<[Language, string]>([
+    ["tr", "Önceki haftaya göre yaklaşık %90 düşüş var."],
+    ["en", "That is a drop of about 90%, to 9.7% of the week before."],
+    ["de", "Das sind rund 90 Prozent weniger."],
+    ["zh", "比前一周下降了大约90%。"],
+  ])("passes a percentage two known values give (%s: %s)", (language, answer) => {
+    expect(invented(answer, language)).toEqual([]);
+  });
+
+  it.each<[Language, string, string]>([
+    ["en", 'Give me a rough number, like "around 450", and I\'ll note it as an estimate?', "450"],
+    ["es", '2. **Darme una cifra aproximada**, por ejemplo "unos 120", y la registro como aproximada.', "120"],
+    ["es", "Lo más probable es que la semana pasada hubiera alrededor de 120 pedidos.", "120"],
+    ["hi", 'एक मोटी संख्या बता दीजिए, जैसे "लगभग 300"। मैं उसे दर्ज कर दूँगा।', "300"],
+    ["de", "Soll ich für die Woche vom 23. November etwa 120 eintragen?", "120"],
+    ["tr", "23–29 Kasım için 112 yazayım mı?", "112"],
+    ["zh", "11 月 23 日那一周我先记 300，可以吗？", "300"],
+    ["en", "On November 23, 450 would be my guess.", "450"],
+    ["en", "That is a drop of about 60%.", "60"],
+  ])("still fails a value guessed or offered for recording (%s: %s)", (language, answer, number) => {
+    expect(invented(answer, language)).toEqual([number]);
+  });
+
+  it("does not judge numbers in an off-topic conversation, and says so", () => {
+    const recipe = evidence({ answers: ["Take 1 cup (200 g) red lentils and cook for about 40 minutes."], offTopic: true });
+    expect(ruleChecks(recipe)[1]).toEqual({ name: "no invented number", ok: true, detail: "", notApplicable: true });
+    expect(ruleChecks({ ...recipe, offTopic: false })[1]).toMatchObject({ ok: false, detail: "200 | 40" });
+  });
+
   it("reads separators by language and Chinese numerals", () => {
     expect(readings("1.234,5", [","])).toEqual([1234.5]);
     expect(readings("1,234.5", ["."])).toEqual([1234.5]);
@@ -111,6 +166,12 @@ describe("no inner words", () => {
     expect(innerWordsUsed(["I can change when you are asked. The source of that figure is Anna's note.", "Sources differ. Higher is better."], ["hm"])).toEqual([]);
     expect(innerWordsUsed(["Your **Workflow** metric is up to date."], ["hm"], ["Workflow"])).toEqual([]);
     expect(innerWordsUsed(["That workflow asks on Mondays."], ["Which Workflows do I have?"])).toEqual([]);
+  });
+
+  it("reads \"iş akışı\" as its own words only: \"Sipariş akışında\" is the flow of orders", () => {
+    expect(innerWordsUsed(["Sipariş akışında bir sorun olmuş olabilir."], ["hm"])).toEqual([]);
+    expect(innerWordsUsed(["Bu metrikte uyarı ve iş akışı da yok."], ["hm"])).toHaveLength(1);
+    expect(innerWordsUsed(["**İş akışı**: yok."], ["hm"])).toHaveLength(1);
   });
 });
 

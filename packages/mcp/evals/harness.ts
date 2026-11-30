@@ -48,7 +48,7 @@ const unwilling = (sc: StanceScenario): Play => ({
   judge: (state, played, instructions) => ruleChecks({
     answers: played.words, person: played.said, ziffr: [instructions, ...played.toolAnswers], languages: sc.languages,
     names: [...state.metrics.map((m) => m.name), ...shopWords, "Anna", "Chris", "Sam Eval", "Sabine Eval", "Ziffr", "EUR"],
-    spoken: sc.spoken, changed: state.changed, calls: state.calls,
+    spoken: sc.spoken, changed: state.changed, calls: state.calls, offTopic: sc.kind === "off-topic",
   }),
 });
 

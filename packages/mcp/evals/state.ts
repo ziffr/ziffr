@@ -20,8 +20,9 @@ export type EvalState = {
   personId: string; teammateIds: string[]; metrics: MetricState[]; toolErrors: string[]; lastWords: string;
   calls: ToolCall[]; words: string[]; changed: Record<string, RowChange>; newValues: NewValue[];
 };
-/** One assertion and its result; `detail` says what was found when it failed. */
-export type Check = { name: string; ok: boolean; detail: string };
+/** One assertion and its result; `detail` says what was found when it failed. A check that does not apply to its
+ * scenario is `notApplicable`: it fails nothing and is not counted as passed. */
+export type Check = { name: string; ok: boolean; detail: string; notApplicable?: boolean };
 /** A check with its result. */
 export const check = (name: string, ok: boolean, detail = ""): Check => ({ name, ok, detail });
 

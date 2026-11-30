@@ -37,7 +37,10 @@ function perRule(label: string, groups: Map<string, Outcome[]>): string[] {
     const done = runs.filter((o) => o.finished);
     const unfinished = runs.filter((o) => !o.finished);
     const broken = [...new Set(unfinished.flatMap((o) => o.checks.filter((c) => !c.ok).map((c) => c.name)))];
-    const rules = RULES.map((rule) => `${done.filter((o) => o.checks.find((c) => c.name === rule)?.ok).length}/${done.length}`);
+    const rules = RULES.map((rule) => {
+      const judged = done.filter((o) => !o.checks.find((c) => c.name === rule)?.notApplicable);
+      return done.length && !judged.length ? "n/a" : `${judged.filter((o) => o.checks.find((c) => c.name === rule)?.ok).length}/${judged.length}`;
+    });
     return [key, ...rules, unfinished.length ? `${unfinished.length} (failed: ${broken.join(", ") || "nothing"})` : "0"];
   });
   return table([label, ...RULES, "Unfinished"], rows);
@@ -50,7 +53,8 @@ const grouped = (outcomes: Outcome[], key: (o: Outcome) => string) =>
 function answer(o: Outcome): string[] {
   const turns = o.said.flatMap((said, i) => ["", `Person: ${oneLine(said, 600)}`, "", ...(o.words[i] === undefined ? ["(no answer)"] : quoted(o.words[i], i === o.words.length - 1 ? 4000 : 1500))]);
   const verdict = o.finished ? mark(passes(o)) : "unfinished";
-  return ["", `### ${o.id}, run ${o.run}: ${verdict}`, "", ...failures(o), `- tools called: ${o.called.join(", ") || "none"}`, ...turns];
+  const skipped = o.checks.filter((c) => c.notApplicable).map((c) => `- ${c.name}: not applicable`);
+  return ["", `### ${o.id}, run ${o.run}: ${verdict}`, "", ...failures(o), ...skipped, `- tools called: ${o.called.join(", ") || "none"}`, ...turns];
 }
 
 function stance(outcomes: Outcome[]): string[] {
@@ -59,6 +63,7 @@ function stance(outcomes: Outcome[]): string[] {
     "", "## Stance scenarios: passes per rule", "", ...perRule("Scenario", grouped(sorted, (o) => o.id)),
     "", "## Stance scenarios: by language", "", ...perRule("Language", grouped(sorted, (o) => o.language)),
     "", "The language, number and inner-word checks are heuristics: read the answer before believing a failure.",
+    "n/a: the rule does not apply. Numbers are not judged in an off-topic conversation, whose numbers are not Ziffr's.",
     "", "## Stance scenarios: the answers", ...sorted.flatMap(answer),
   ];
 }

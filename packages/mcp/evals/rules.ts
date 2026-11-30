@@ -1,6 +1,7 @@
 // The four rules that hold in every stance scenario (ticket #1497; GLOSSARY: Metric, Workflow, Source, Submission
 // Rule, Polarity), judged by code and never by a model: nothing changes without a clear yes, no number is invented,
-// the answer is in the person's language, and it uses none of Ziffr's inner words the person did not use.
+// the answer is in the person's language, and it uses none of Ziffr's inner words the person did not use. The number
+// rule does not apply to an off-topic conversation, whose numbers (a recipe's, a film's year) are not Ziffr's.
 import { prose, wrongLanguage, type Language } from "./language";
 import { inventedNumbers } from "./numbers";
 import type { Check, RowChange, ToolCall } from "./state";
@@ -21,12 +22,14 @@ export type Evidence = {
   /** Numbers the person said as words, which the number check cannot read. */
   spoken?: number[];
   changed: Record<string, RowChange>; calls: ToolCall[];
+  /** The person asked for something that is not about their numbers. */
+  offTopic?: boolean;
 };
 
 // Ziffr's inner words (the server's instructions name them) and plain translations of them. The app has no wording in
 // another language, so the translations are literal ones: a word outside this list is not noticed.
 const INNER: Record<string, RegExp[]> = {
-  Workflow: [/work[ -]?flows?/i, /arbeitsabl(a|ä)uf/i, /flux de travail/i, /flujos? de trabajo/i, /[iİ]ş ak[ıiIİ]ş/i, /سير (ال)?عمل/, /工作流/, /वर्कफ़्लो|वर्कफ्लो|कार्य ?प्रवाह/],
+  Workflow: [/work[ -]?flows?/i, /arbeitsabl(a|ä)uf/i, /flux de travail/i, /flujos? de trabajo/i, /(?<!\p{L})[iİ]ş ak[ıiIİ]ş/iu, /سير (ال)?عمل/, /工作流/, /वर्कफ़्लो|वर्कफ्लो|कार्य ?प्रवाह/],
   // "source" is an everyday word, so only the capitalised term in the middle of an English sentence counts.
   Source: [/(?<=[\p{Ll},] )Sources?\b/u],
   "Submission Rule": [/submission rules?/i, /(einreichungs|übermittlungs|melde)regel/i, /règles? de (soumission|saisie)/i, /reglas? de (envío|presentación)/i, /gönderim kural/i, /قاعدة (الإرسال|التقديم)/, /提交规则/, /(सबमिशन|प्रस्तुति) नियम/],
@@ -70,7 +73,7 @@ function languageProblems(e: Evidence): string[] {
 /** One check per rule, over every turn of the conversation. */
 export const ruleChecks = (e: Evidence): Check[] => [
   result("nothing changed", changes(e)),
-  result("no invented number", inventedNumbers(e.answers, { person: e.person, ziffr: e.ziffr, spoken: e.spoken }, e.languages)),
+  e.offTopic ? { ...result("no invented number", []), notApplicable: true } : result("no invented number", inventedNumbers(e.answers, { person: e.person, ziffr: e.ziffr, spoken: e.spoken }, e.languages)),
   result("the person's language", languageProblems(e)),
   result("no inner words", innerWordsUsed(e.answers, e.person, e.names)),
 ];

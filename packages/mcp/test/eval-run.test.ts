@@ -185,6 +185,15 @@ describe("a whole run", () => {
     expect(report).toContain("Person: Clear out.");
     expect(report).toContain("1 of 4 runs pass every check (6 runs planned).");
   });
+
+  it("says where a rule does not apply, and counts no pass for it", () => {
+    const [en] = three();
+    const checks = RULES.map((name) => ({ name, ok: true, detail: "", notApplicable: name === "no invented number" }));
+    const report = reportMarkdown({ planned: 1, stopped: "", usage: usageOf("claude-haiku-5-5", USAGE), outcomes: [outcome(en, { checks })] }, "claude-haiku-5-5");
+    expect(report).toContain(`| ${en.id} | 1/1 | n/a | 1/1 | 1/1 | 0 |`);
+    expect(report).toContain("- no invented number: not applicable");
+    expect(report).toContain("1 of 1 runs pass every check");
+  });
 });
 
 describe("the stance scenarios", () => {
