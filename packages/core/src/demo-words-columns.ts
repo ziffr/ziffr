@@ -29,11 +29,12 @@ export type DemoTableWords = {
 /** The tables behind the server actions that tickets 8 to 11 of spec 0051 open (the inventory's *open* and *open with
  * limits*), each with its columns told apart. A table a later ticket opens must be here first. */
 export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
-  // A seeded dashboard keeps its Theme too (`theme_id`): a Theme changes how everyone sees it (ticket 9).
-  dashboards: { words: ["name", "intro"], kept: ["theme_id"], other: ["owner_id", "kind", "snapshot_every"], keepRows: true },
+  // A seeded dashboard keeps its Theme too (`theme_id`): a Theme changes how everyone sees it (ticket 9). A seeded dashboard
+  // or deck keeps its Font Set for the same reason (spec 0078).
+  dashboards: { words: ["name", "intro"], kept: ["theme_id", "font_set"], other: ["owner_id", "kind", "snapshot_every"], keepRows: true },
   // A widget's settings hold a Finding's words (SETTING_WORDS) and the widget a free layout started from (`canvasSeed`).
   widgets: { words: ["title", "settings"], wordKeys: { settings: DEMO_SETTING_WORD_KEYS }, other: ["owner_id", "template", "metric_ids"] },
-  decks: { words: ["name", "footer"], other: ["owner_id", "document", "made"], keepRows: true },
+  decks: { words: ["name", "footer"], kept: ["font_set"], other: ["owner_id", "document", "made"], keepRows: true },
   metrics: {
     words: ["name", "description", "calculation_note", "other_names", "unit"],
     kept: ["slug", "archived_at", "archived_by"],
