@@ -1,13 +1,11 @@
 # Scenario evals for the MCP server (#614): what a person who knows nothing about Ziffr says to an assistant, played
-# against the MCP server and the app with a real model (packages/mcp/evals). Nightly and on demand; no required check
-# and it never fails the run because a scenario fails (the summary says which and why). The job holds ANTHROPIC_API_KEY
-# (environment `ai-review`; without the key the evals say so and skip). It checks out the default branch only, never a
-# pull request's head, and runs from the schedule or a person's button, so no pull request's code can read the key.
-# The schedule runs the default suite only; the stance scenarios (#1497) cost much more and run when a person picks them.
+# against the MCP server and the app with a real model (packages/mcp/evals). On demand only, because every run costs
+# money: it starts when a person presses the button, never on a schedule. No required check, and it never fails the run
+# because a scenario fails (the summary says which and why). The job holds ANTHROPIC_API_KEY (environment `ai-review`;
+# without the key the evals say so and skip). The default suite runs unless the person picks the stance scenarios
+# (#1497), which cost much more.
 name: MCP evals
 on:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       model:

@@ -155,4 +155,4 @@ The **stance scenarios** (`evals/stance.ts`) are a second suite: gibberish, typo
 
 The report is written after every run, so a run stopped by a limit, an error or Ctrl+C keeps what it paid for. One run may take five minutes, and three crashes in a row end the whole run. The report lists input, output, cache write and cache read tokens with an estimated cost, and for the stance scenarios the passes per rule by scenario and by language, followed by every answer. For a first trial: `ZIFFR_EVAL_SCENARIOS=stance-en-vague-removal ZIFFR_EVAL_REPEAT=1 ZIFFR_EVAL_MAX_TOKENS=500000`.
 
-The `MCP evals` workflow runs the default suite nightly; the stance suite runs only when a person picks it there. The checks, the conversation and the report have free tests with a made-up model (`test/eval-*.test.ts`).
+The `MCP evals` workflow runs only when a person starts it, because every run costs money: the default suite, or the stance suite when picked there. The checks, the conversation and the report have free tests with a made-up model (`test/eval-*.test.ts`).
