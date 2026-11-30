@@ -265,10 +265,11 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   const holds = alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target, today: view.today, dueDate: view.due });
   const was = { state: a.state, firedPeriod: a.fired_period };
   const step = alertStep(a.kind, was, holds, view.period, silent);
+  // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves goes at once only to a person
+  // who may have it early. For anyone else it neither sends nor arms the Alert again, so the Alert fires when the
+  // total is final, and not a second time for the period before.
+  if (view.held && (step.fire || step.next.state === "armed") && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
   if (step.fire) {
-    // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves goes at once only to a person
-    // who may have it early. For anyone else nothing changes, so the Alert fires when the total is final.
-    if (view.held && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
     // Claimed before it is sent: only the call that changed the row sends.
     const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
     if (claimed === true) await send(ctx, m, a, c, view);
