@@ -1,13 +1,15 @@
 // What one person reads of a deck Ziffr made (GLOSSARY: Deck, Deck Description, Share; spec 0069). The viewer, the PDF
 // and the downloads are made from this answer and nothing else, so what is not in it reaches no screen and no file.
 import type { DeckDescription } from "@ziffr/pack/deck-description";
-import { getCanvasData, visibleDecks, type DeckAccess } from "./access";
+import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
 import type { CanvasData } from "./types";
+import { deckMetricIds } from "./visibility";
+import { getMetrics } from "./workspace-data";
 
 /** What a deck whose slides Ziffr does not read is refused with. */
 export const NOT_A_MADE_DECK = "Ziffr cannot read this deck's slides as slides it makes.";
@@ -83,4 +85,15 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
     data: cutTo(full, new Set(describedMetricIds(kept)), themeId),
     leftOut: sent.length - slides.length,
   };
+}
+
+/** The Metrics a Share of a made deck would open, for the owner's Share panel: read from the deck as stored, never from
+ * what `readDeck` sends, which has no slide with a Metric the owner no longer sees. Only the owner is answered, and no
+ * id of a Metric they do not see leaves here (rule 3); sharing such a deck is refused anyway (sharing.ts). */
+export async function deckMetricsToShare(actor: Actor, id: number): Promise<number[]> {
+  if (!Number.isSafeInteger(id)) throw new Forbidden();
+  const { data: row } = await db().from("decks").select("owner_id, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!row || row.owner_id !== actor.personId) throw new Forbidden();
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  return deckMetricIds(row.document, row.made).filter((m) => seen.has(m));
 }

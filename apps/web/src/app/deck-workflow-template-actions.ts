@@ -11,6 +11,7 @@ import { createDeckFromTemplate as createDeck, listDeckTemplates, writeFills } f
 import type { DeckMakingNote } from "@ziffr/core/deck-template-slides";
 import { makeDeckFromTemplate } from "@ziffr/core/deck-write";
 import { createWorkflowFromTemplate as createWorkflow } from "@ziffr/core/workflow-templates";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import type { Choices } from "@ziffr/core/team-templates";
 
 const done = () => revalidatePath("/", "layout");
@@ -30,8 +31,9 @@ export async function createDeckFromTemplate(template: number, name: string, fil
   return attemptAsVisitor("deck-workflow-template-actions:createDeckFromTemplate", async () => {
     const actor = await currentActor();
     const input = { template: Number(template), name: String(name ?? ""), fills };
-    // Which kind it is comes from the core, never from the browser; each maker checks it again.
-    if ((await listDeckTemplates(actor)).some((t) => t.id === input.template && t.made)) {
+    // Which kind it is comes from the core, never from the browser; each maker checks it again. The demo keeps drawn
+    // decks, as in `makeDeck`.
+    if (actor.workspaceId !== DEMO_WORKSPACE_ID && (await listDeckTemplates(actor)).some((t) => t.id === input.template && t.made)) {
       const made = await makeDeckFromTemplate(actor, input);
       done();
       return { href: `/decks/${made.id}/slides`, notes: made.notes };

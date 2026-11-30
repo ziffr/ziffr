@@ -11,7 +11,7 @@ import { attemptAsVisitor } from "@/lib/demo-write";
 import { deckSeed } from "@ziffr/core/conversions";
 import { createDeck } from "@ziffr/core/decks";
 import { makeDeckFromDashboard } from "@ziffr/core/deck-write";
-import { isDemo } from "@/lib/auth";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { newDeckFromSnapshot, snapshotAddition } from "@ziffr/core/deck-snapshots";
 import type { Actor } from "@ziffr/core/actor";
 import { deckAddition, deckTargets, newDeckFor } from "@ziffr/core/deck-additions";
@@ -56,7 +56,7 @@ export async function makeDeck(sourceId: number) {
   return attemptAsVisitor("convert-actions:makeDeck", async () => {
     const actor = await currentActor();
     // Spec 0069: Ziffr makes the new deck. The demo keeps drawn decks until made decks are opened to its visits.
-    if (!(await isDemo())) {
+    if (actor.workspaceId !== DEMO_WORKSPACE_ID) {
       const made = await makeDeckFromDashboard(actor, Number(sourceId));
       revalidatePath("/", "layout");
       redirect(`/decks/${made}/slides`);
