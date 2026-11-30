@@ -1375,6 +1375,39 @@ Finds Metrics by name, and "Metric + period" when the words include a period ("c
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Find the Metric to send a value to, by a person's words
+
+`POST /metric-matches` · scope `metrics:read`
+
+For a program that sends a value for a Metric its user names in their own words, as an assistant does. Needs the scope values:submit as well. Each set of words fits a Metric whose name or Other Name it is, in any script and whatever the capitals; words left over fit nothing, and nothing is guessed. Only Metrics the key's creator sends values to with a Token of their own are found or named: not one they only see, own or stand in for. Metrics that take values from the API come first, and only where none of those fits are the others answered, so that sending the value is refused in words that say why. Several Metrics may fit: ask which one is meant. It records nothing and changes nothing.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `words` | array of string, at most 200 characters (at most 50) | yes | 1 to 50 sets of words, each what a person calls one Metric, such as "kcal": a name or Other Name and nothing else, so without the value, the period or words like "my". |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `matches` | array of object | yes | One per set of words, in the order sent. |
+| `matches[].words` | string | yes | The words as sent. |
+| `matches[].metrics` | array of object | yes | No Metric, one, or several: with several, ask the person which one they mean. |
+| `matches[].metrics[].slug` | string | yes | The Metric's slug, to send the value to. |
+| `matches[].metrics[].name` | string | yes |  |
+| `matches[].metrics[].unit` | string | yes |  |
+| `matches[].metrics[].period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | yes | How often it has a value. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key lacks values:submit or metrics:read.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List Workflows
 
 `GET /workflows` · scope `metrics:read`
