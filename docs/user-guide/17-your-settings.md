@@ -346,7 +346,7 @@ Ziffr offers the assistant a few **Starters**, ready-made requests you pick inst
 | **What can I do here?** (`what_can_i_do`) | Looks at your Workspace and explains what it can read, record and build for you, with your Metrics as examples. | none, it only reads |
 | **What do I have to do this week?** (`my_week`) | Lists what you have to do in Ziffr this week: values due, Approvals waiting for you, your Tasks and Questions, what is overdue first, each with its link. You can also just ask "What do I have to do in Ziffr this week?" or name other days. Owners and Admins can also ask what a teammate has to do, for example to cover for them; the answer lists only Metrics you may see yourself. It only reads. | none, it only reads |
 | **Weekly review** (`weekly_review`) | Tells you which Metrics moved notably, which values are still missing for the last period and anything unusual. You can name the period, such as "last week". It only reads. | none, it only reads |
-| **Record values** (`record_values`) | Takes a sentence such as "3 coffees today, 12 signups this week", shows which Metric and period each number would go to, and records them once you agree. | Submit values |
+| **Record values** (`record_values`) | Takes a sentence such as "3 coffees today, 12 signups this week" and records each number that is clear straight away, then tells you where each went. It asks first where a number, its Metric or its period is unclear. | Submit values |
 | **Build a dashboard** (`build_dashboard`) | Proposes one dashboard on a topic you name, from your Metrics and the team's Dashboard Templates, and builds it only once you agree. You get its link. | Build dashboards |
 | **Explain a Metric** (`explain_metric`) | Explains one Metric: what it measures, its values over time and where it is heading. It only reads. | none, it only reads |
 | **Start tracking** (`start_tracking`) | Sets up a new Metric from a few words. It proposes a name, how often, the unit and when you are asked, with sensible defaults, creates it once you agree, and tells you its link, when you are asked next and who is asked. You can change any of it afterwards. | Create metrics, and Change metrics to name who sends values |
@@ -360,7 +360,7 @@ Where to find them:
 
 You do not have to pick one. When you ask in your own words, or ask where to start, the assistant can fetch a Starter itself and follow it, using what you already said and asking only for what is missing.
 
-A Starter is only words for the assistant. It can do nothing you could not ask for yourself, and the ones that record, set or build show you their plan and wait for your yes.
+A Starter is only words for the assistant. It can do nothing you could not ask for yourself. The ones that set or build show you their plan and wait for your yes; **Record values** records a clear value straight away (see below).
 
 #### What you can ask
 
@@ -373,7 +373,9 @@ You do not need a Starter. Some examples:
 
 When you say which period a value is for ("today", "last week", "last month"), the assistant passes your words on and Ziffr works out the date, from your Workspace's own day and the start of its year. "Last week" for a Metric that takes one value a month records nothing: the assistant asks you which month you mean. If your assistant talks to an older Ziffr, it may ask you for the date instead.
 
-When you give several numbers at once ("3 coffees today, 12 signups this week, trade fair week"), the assistant can record them in one go, once you confirmed the list. What you say about a value is kept with it as a note. Each value follows its Metric's rules, as if sent alone: you hear for each whether it was recorded, waits for approval or was not recorded and why, and the others go through. Each recorded value can be taken back on its own.
+**Recording needs no second yes.** When you ask the assistant to record a value, and the number, the Metric and the period are clear ("1233 kcal today"), it records it straight away, tells you where it went, and you can ask it to take it back (see [Undoing a value](10-metrics.md#undoing-a-value)). You can name the Metric in your own words, by its name or one of its Other Names, as long as the connection also has **Read metrics**; only Metrics you send values to are searched. If two or more fit, it shows you them and records nothing until you choose. If none fits, it says so and records nothing; it does not make a Metric on its own. It still asks first for anything unclear, for a value that looks impossible, for a value split into a Breakdown (which cannot be taken back this way), for a new Metric, and before sharing or deleting anything. The assistant is asked to behave this way; some apps also ask you before each action, which Ziffr does not control.
+
+When you give several numbers at once ("3 coffees today, 12 signups this week, trade fair week"), the assistant can record the clear ones in one go. What you say about a value is kept with it as a note. Each value follows its Metric's rules, as if sent alone: you hear for each whether it was recorded, waits for approval or was not recorded and why, and the others go through. Each recorded value can be taken back on its own.
 
 #### What the assistant may do, if you let it
 
