@@ -45,6 +45,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
+- `setDashboardFontSet` (dashboards.ts): Themes
 - `setDashboardTheme` (dashboards.ts): Themes
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
@@ -62,6 +63,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `renameDeck` (decks.ts): Deck building
 - `deleteDeck` (decks.ts): Deck building
 - `setDeckFooter` (decks.ts): Deck building
+- `setDeckFontSet` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
 - `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
@@ -228,6 +230,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addStandardTheme` (workspace-themes.ts): Themes
 - `importTheme` (workspace-themes.ts): Themes
 - `deleteTheme` (workspace-themes.ts): Themes
+- `setDefaultFontSet` (workspace-themes.ts): Themes
 - `setDefaultTheme` (workspace-themes.ts): Themes
 
 ## app-only: a person's own settings and channels
