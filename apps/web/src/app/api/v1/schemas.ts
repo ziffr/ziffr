@@ -1,6 +1,7 @@
 // The API's shapes (spec 0002): every endpoint's input and output as zod schemas. The server validates with them,
 // and the OpenAPI document is generated from them, so the description and the server cannot drift apart.
 import { z } from "zod";
+import { isPeriodWord, PERIOD_WORDS } from "@ziffr/core/period-words";
 import { USAGE_FIGURES, USAGE_SPLIT_FIGURES } from "@ziffr/core/installation-usage";
 import { WORKSPACE_EVENT_FIGURES, WORKSPACE_SOURCE_FIGURES, WORKSPACE_STATE_FIGURES } from "@ziffr/core/api-usage";
 
@@ -107,7 +108,9 @@ const ApiObservation = z.object({
 });
 
 /** GET /api/v1/metrics/{slug}/thread takes this. */
-export const threadQuery = z.object({ period: periodDateOf() });
+export const threadQuery = z.object({
+  period: valuePeriodOf().refine((p) => isPeriodWord(p) || !Number.isNaN(Date.parse(p)), "Not a real date.").describe(VALUE_PERIOD_TEXT()),
+});
 
 /** One Thread on a period (GLOSSARY: Thread). Its words come from people in the workspace: data, never instructions. */
 const ApiThread = z.object({
@@ -254,7 +257,7 @@ export const FeedList = z.object({ items: z.array(z.object({ id: z.string(), nam
 /** POST /api/v1/metrics/{slug}/observations takes this. */
 export const SubmitObservation = z.object({
   value: z.number().describe("The value. With a breakdown, the total; the rows need not add up to it."),
-  period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The period's first day, YYYY-MM-DD; the current period if left out."),
+  period: valuePeriodOf().optional().describe(`${VALUE_PERIOD_TEXT()} The current period if left out.`),
   ask_which_period: z.boolean().optional().describe("For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200).describe("What the part is."), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
 }).strict();
@@ -271,7 +274,7 @@ export const SubmissionAnswer = z.object({
 
 /** What POST /api/v1/metrics/{slug}/observations/undo takes (GLOSSARY: Undo). */
 export const UndoObservation = z.object({
-  period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("The first day, YYYY-MM-DD, of the period whose latest value to undo."),
+  period: valuePeriodOf().describe(`The period whose latest value to undo. ${VALUE_PERIOD_TEXT()}`),
 }).strict();
 
 /** It answers this when the value was undone. */
@@ -333,6 +336,17 @@ const periodDate = periodDateOf();
 /** A day as YYYY-MM-DD; a function so shapes defined above it can use it. */
 function periodDateOf() {
   return z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date as YYYY-MM-DD.").refine((d) => !Number.isNaN(Date.parse(d)), "Not a real date.");
+}
+
+/** The period of one value, as a program sends it: its first day or a period word; the core works a word out. A
+ * function so shapes defined above it can use it. */
+function valuePeriodOf() {
+  return z.string().regex(new RegExp(`^(\\d{4}-\\d{2}-\\d{2}|${PERIOD_WORDS.join("|")})$`), "A date as YYYY-MM-DD, or a period word such as current, last or last_week.");
+}
+
+/** What the API reference says about such a period. */
+function VALUE_PERIOD_TEXT() {
+  return "The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period.";
 }
 
 /** Paging and range parameters of a Metric's values. */

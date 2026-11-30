@@ -527,7 +527,7 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 
 `POST /metrics/{slug}/observations` · scope `values:submit`
 
-Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.
+Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.
 
 **Parameters**
 
@@ -541,7 +541,7 @@ Records a value for the current period, or the one named, through the Metric's S
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `value` | number | yes | The value. With a breakdown, the total; the rows need not add up to it. |
-| `period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
+| `period` | string | no | The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. The current period if left out. |
 | `ask_which_period` | boolean | no | For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics. |
 | `breakdown` | array of object (at most 500) | no | The value's parts, such as per shop. |
 | `breakdown[].label` | string, at most 200 characters | yes | What the part is. |
@@ -568,7 +568,7 @@ Records a value for the current period, or the one named, through the Metric's S
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator does not submit values for this Metric.
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: `period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running.
-- 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key.
+- 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key. A period word of another unit than the Metric's period is `unprocessable` too: nothing was recorded, the message names the Metric's period, and the answer is not stored either.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -583,7 +583,7 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 | Name | In | Type | Required | What it is |
 | --- | --- | --- | --- | --- |
 | `slug` | path | string | yes | The Metric's slug. |
-| `period` | query | string | yes |  |
+| `period` | query | string | yes | The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. |
 
 **Answer** (200)
 
@@ -612,6 +612,7 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
+- 422: `unprocessable`: the period word names another unit than the Metric's period; the message names the Metric's period.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -632,7 +633,7 @@ Takes back the latest value this key sent for one period, within 24 hours: what 
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `period` | string | yes | The first day, YYYY-MM-DD, of the period whose latest value to undo. |
+| `period` | string | yes | The period whose latest value to undo. The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. |
 
 **Answer** (200)
 

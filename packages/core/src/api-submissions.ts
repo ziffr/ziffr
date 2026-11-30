@@ -3,7 +3,7 @@
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
 import { createHash } from "node:crypto";
-import { assertScope, Forbidden, type Actor, type KeyActor, type FeedActor } from "./actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -15,6 +15,8 @@ import { undoValue, type Undone } from "./undo-value";
 import type { ChangeSource } from "./webhook-events";
 import { getMetrics } from "./workspace-data";
 import { periodLabel, periodStart } from "./periods";
+import { isPeriodWord } from "./period-words";
+import { wordedPeriod } from "./worded-period";
 import { SOURCE_LABEL } from "./format";
 import { yearStartFor } from "./fiscal-year";
 import { unusualWarning } from "./workflow-engine";
@@ -37,8 +39,8 @@ export const VALUES_PER_DAY = sendingLimitDefault("valuesPerKey");
 /** How long an idempotency key's first answer is kept. */
 export const IDEMPOTENCY_HOURS = 24;
 
-/** What a program sends: a value, optionally its period (first day; default the current one) and a Breakdown. With
- * `ask_which_period`, as an assistant sends it, a value without a period is not recorded while the period that ended
+/** What a program sends: a value, optionally its period (first day, or a period word such as `last`; default the
+ * current one) and a Breakdown. With `ask_which_period`, as an assistant sends it, a value without a period is not recorded while the period that ended
  * last is still missing (spec 0077). */
 export type ApiSubmissionInput = { value: number; period?: string | null; breakdown?: { label: string; value: number; parent?: string | null }[] | null; ask_which_period?: boolean };
 
@@ -46,12 +48,13 @@ export type ApiSubmissionInput = { value: number; period?: string | null; breakd
  * earlier value or Metric name): recorded (published, or awaiting Approval as an Unusual Value or under a Workflow
  * that approves every value), or refused because the period is locked (it went to the Metric's owner as a proposed
  * Correction), because the key's creator does not submit to the Metric, or by another rule (the Submission Rule, a
- * Derived Metric, a bad period), or not recorded because it must be said which period is meant. `missing_period`, for
+ * Derived Metric, a bad period), or not recorded because it must be said which period is meant, or because a period word
+ * names another unit than the Metric's Period (`wrong_unit`). `missing_period`, for
  * a value that named no period, is the period that ended last and still has no value; never for a key without
  * metrics:read. */
 export type ApiSubmissionResult =
   | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
-  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period"; detail: string };
+  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period" | "wrong_unit"; detail: string };
 
 /** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
  * Visibility: a Metric the creator does not see is Forbidden, like one that does not exist; so is, for a key that may
@@ -79,6 +82,13 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   const value = Number(input.value);
   const breakdown = (input.breakdown ?? []).map((r) => ({ label: Array.from(String(r.label)).slice(0, 200).join(""), value: Number(r.value), ...(typeof r.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
   let period = input.period;
+  // The day the sender named: a word is worked out here, once, so that the value and the answer mean the same day.
+  let named = period || undefined;
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(actor.workspaceId, metric, period, reads);
+    if (!worded.ok) return { ok: false, reason: "wrong_unit", detail: `Nothing was recorded. ${worded.detail}` };
+    period = named = worded.period;
+  }
   let missing: string | null = null;
   if (!period) {
     const [today, yearStart] = await Promise.all([workspaceToday(actor.workspaceId), yearStartFor(actor.workspaceId, metric.period)]);
@@ -99,7 +109,7 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   }
   const result = await submitValue({
     source: "api", sender: token.code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
-    value: { value, breakdown }, period: input.period ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
+    value: { value, breakdown }, period: named,accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
   }, effects);
   if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction." };
   // Before the other refusals, so a program can tell a condensed period (409) from a rule that refused its value (422).
@@ -122,13 +132,19 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}) };
 }
 
-/** Undoes the latest value of the Metric with this slug for one period (scope values:submit; GLOSSARY: Undo), for a key
- * only one that key sent itself. The Metric is found as for submitting; what may be undone is `undoValue`'s to say, and
+/** Undoes the latest value of the Metric with this slug for one period, given as its first day or a period word (scope
+ * values:submit; GLOSSARY: Undo), for a key only one that key sent itself. The Metric is found as for submitting; what may be undone is `undoValue`'s to say, and
  * it answers a key that may not read values without a word of what others did. */
 export async function undoObservation(actor: Actor | KeyActor, slug: string, input: { period: string }, source: ChangeSource): Promise<Undone> {
   assertScope(actor, "values:submit");
-  await sendingTo(actor, slug);
-  return undoValue(actor, { metric: String(slug), period: input.period }, source);
+  const { metric, reads } = await sendingTo(actor, slug);
+  let period = input.period;
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(actor.workspaceId, metric, period, reads);
+    if (!worded.ok) throw new Refused(`Nothing was undone. ${worded.detail}`);
+    period = worded.period;
+  }
+  return undoValue(actor, { metric: String(slug), period }, source);
 }
 
 /** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted from

@@ -222,9 +222,19 @@ export type SeriesItem = { period: string; value: number | null };
 /** Most periods one call sets or removes in a Target Series or Projections. */
 export const SERIES_ITEMS_MAX = 500;
 
+/** The words a value's period may be named by, besides its first day (YYYY-MM-DD). Ziffr works the day out from the
+ * workspace's own day and year start: `current` and `last` count in the Metric's own Period, the others name their unit
+ * and are refused for a Metric of another one, with nothing recorded. */
+export const PERIOD_WORDS = ["current", "last", "today", "yesterday", "this_week", "last_week", "this_month", "last_month", "this_quarter", "last_quarter", "this_year", "last_year"] as const;
+/** One of `PERIOD_WORDS`. */
+export type PeriodWord = (typeof PERIOD_WORDS)[number];
+
 /** What a submission sends. */
 export type SubmitValue = {
-  value: number; period?: string; breakdown?: BreakdownRow[];
+  value: number;
+  /** The period's first day (YYYY-MM-DD) or a `PeriodWord`; left out, the current period. */
+  period?: string;
+  breakdown?: BreakdownRow[];
   /** For an assistant: with no period, while the period that ended last is still missing, record nothing and throw a
    * ZiffrError with the code `which_period`, whose message names both periods. */
   ask_which_period?: boolean;
@@ -651,9 +661,9 @@ export class Ziffr {
       const { body, headers } = await this.request<Omit<Submission, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations`, undefined, value, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
     },
-    /** Undoes the latest value this key sent for a period (its first day, YYYY-MM-DD), within 24 hours: what was there
-     * before is restored. A value that cannot be undone throws a ZiffrError (422) with the reason. Idempotency keys as
-     * for `submit`. */
+    /** Undoes the latest value this key sent for a period (its first day, YYYY-MM-DD, or a `PeriodWord`), within 24
+     * hours: what was there before is restored. A value that cannot be undone throws a ZiffrError (422) with the reason.
+     * Idempotency keys as for `submit`. */
     undo: async (slug: string, period: string, options: { idempotencyKey?: string } = {}): Promise<Undone> => {
       const { body, headers } = await this.request<Omit<Undone, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations/undo`, undefined, { period }, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
@@ -661,8 +671,8 @@ export class Ziffr {
   };
 
   /** The Threads on one period of a Metric that the key's creator may read, with authors, times and words (scope
-   * metrics:read). `period` is the period's first day, YYYY-MM-DD. A period with none, and one whose Threads the creator
-   * may not read, answer the same: an empty list. */
+   * metrics:read). `period` is the period's first day, YYYY-MM-DD, or a `PeriodWord`. A period with none, and one whose
+   * Threads the creator may not read, answer the same: an empty list. */
   thread = (slug: string, period: string): Promise<ThreadAnswer> => this.get<ThreadAnswer>(`/metrics/${encodeURIComponent(slug)}/thread`, { period });
 
   /** The month the workspace's fiscal year starts in (1 is January): where quarterly and yearly Metrics' periods start. */
