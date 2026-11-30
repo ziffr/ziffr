@@ -159,6 +159,7 @@ describe("/mcp", () => {
     for (const [name, args] of [
       ["submit_value", { slug: orders.slug, value: 1 }],
       ["undo_value", { slug: orders.slug, period: "2026-01-01" }],
+      ["submit_values", { values: [{ slug: orders.slug, value: 1 }] }],
       ["create_metric", { name: "X" }],
       ["list_dashboards", {}],
       ["create_dashboard", { name: "X" }],

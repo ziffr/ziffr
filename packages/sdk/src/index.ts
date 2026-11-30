@@ -245,6 +245,26 @@ export type Submission = { status: "recorded" | "awaiting_approval"; period: str
   /** When no period was named: the period that ended last and still has no value although it is asked for. */
   missing_period?: string };
 
+/** Most values one `observations.submitMany` call sends. */
+export const VALUES_PER_CALL_MAX = 50;
+
+/** One of several values: the Metric's slug, what `observations.submit` sends, and a Value Note. */
+export type SubmitItem = Omit<SubmitValue, "ask_which_period"> & {
+  metric: string;
+  /** A Value Note on this value, at most 1,000 characters. A longer one is not saved and the answer says so. */
+  note?: string;
+};
+
+/** What became of one of several values. `code`, on a refused one: `locked`, `period_condensed`, `forbidden`,
+ * `unprocessable`, `not_found`, or `failed` when the value may or may not have been recorded, so look before sending it
+ * again. A taken one (`recorded`, `awaiting_approval`) carries `period` and `value`. */
+export type SubmittedItem = {
+  metric: string; status: "recorded" | "awaiting_approval" | "which_period" | "refused"; detail: string;
+  period?: string; value?: number; code?: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string;
+  /** Only for an item with a note: whether it was saved, and why not. The value stands either way. */
+  note?: { saved: boolean; cut?: boolean; reason?: string };
+};
+
 /** What an Undo answers. `empty` (the period has no value left) and `value` (its value now) are left out for a key that
  * may not read metrics. */
 export type Undone = { metric: string; period: string; empty?: boolean; value?: number | null; replayed: boolean };
@@ -660,6 +680,15 @@ export class Ziffr {
     submit: async (slug: string, value: SubmitValue, options: { idempotencyKey?: string } = {}): Promise<Submission> => {
       const { body, headers } = await this.request<Omit<Submission, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations`, undefined, value, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
+    },
+    /** Submits 1 to `VALUES_PER_CALL_MAX` values of one or several Metrics in one call, each answered on its own, in the
+     * order sent: one that is refused does not stop the rest and throws nothing, so read `results`. Each value counts
+     * against the key's daily limit. One idempotency key covers the call, as for `submit`. `askWhichPeriod`: as
+     * `ask_which_period` on one value, answered per item with the status `which_period`. */
+    submitMany: async (items: SubmitItem[], options: { askWhichPeriod?: boolean; idempotencyKey?: string } = {}): Promise<{ results: SubmittedItem[]; replayed: boolean }> => {
+      const sent = { items, ...(options.askWhichPeriod ? { ask_which_period: true } : {}) };
+      const { body, headers } = await this.request<{ results: SubmittedItem[] }>("POST", "/observations", undefined, sent, options.idempotencyKey ?? newIdempotencyKey());
+      return { results: body.results, replayed: headers.get("idempotent-replayed") === "true" };
     },
     /** Undoes the latest value this key sent for a period (its first day, YYYY-MM-DD, or a `PeriodWord`), within 24
      * hours: what was there before is restored. A value that cannot be undone throws a ZiffrError (422) with the reason.

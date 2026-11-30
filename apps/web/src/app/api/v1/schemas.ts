@@ -262,6 +262,35 @@ export const SubmitObservation = z.object({
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200).describe("What the part is."), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
 }).strict();
 
+/** One of the values of POST /api/v1/observations. */
+const ObservationItem = SubmitObservation.omit({ ask_which_period: true }).extend({
+  metric: z.string().min(1).max(100).describe("The Metric's slug."),
+  note: z.string().max(4000).nullish().describe("A Value Note on this value, at most 1,000 characters. A longer one is not saved and the answer says so; the value stands."),
+}).strict();
+
+/** The body of POST /api/v1/observations. */
+export const SubmitObservations = z.object({
+  items: z.array(ObservationItem).min(1).max(50).describe("1 to 50 values; each is taken or refused on its own, in the order sent."),
+  ask_which_period: z.boolean().optional().describe("For an assistant, as on a single value: each item without a `period` is asked about while the period that ended last has no value although it is asked for. Ignored for a key that may not read metrics."),
+}).strict();
+
+/** What became of one of the values of POST /api/v1/observations, in the order sent. It holds no total over the values and
+ * no earlier value; the fields about the Metric (unusual, missing_period) are only for a key that may read metrics. */
+const ObservationItemResult = z.object({
+  metric: z.string().describe("The slug as sent."),
+  status: z.enum(["recorded", "awaiting_approval", "which_period", "refused"]).describe("recorded; waiting for Approval; which_period (only with ask_which_period: nothing was recorded, send this item again with a period); or refused."),
+  detail: z.string().describe("What happened, in words."),
+  period: z.string().optional().describe("When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names."),
+  value: z.number().optional().describe("When taken: as `value` in the answer to a single value."),
+  code: z.enum(["locked", "period_condensed", "forbidden", "unprocessable", "not_found", "failed"]).optional().describe("Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again."),
+  unusual: z.object({ reasons: z.array(z.string()), expected: z.string() }).optional().describe("As in the answer to a single value."),
+  missing_period: z.string().optional().describe("As in the answer to a single value."),
+  note: z.object({ saved: z.boolean(), cut: z.boolean().optional(), reason: z.string().optional() }).optional().describe("Only for an item with a note: whether it was saved, and why not. A key that may not read metrics is told a reason only about its own words."),
+});
+
+/** POST /api/v1/observations answers this. */
+export const ObservationBatchAnswer = z.object({ results: z.array(ObservationItemResult).describe("One per item, in the order sent.") });
+
 /** POST /api/v1/metrics/{slug}/observations answers this when the value was taken. */
 export const SubmissionAnswer = z.object({
   status: z.enum(["recorded", "awaiting_approval"]).describe("recorded, or waiting for Approval: as an Unusual Value, or because its Workflow approves every value."),

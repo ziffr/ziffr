@@ -115,6 +115,15 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/observations", scope: "values:submit", body: S.SubmitObservations, idempotent: true, ok: { status: 200, name: "ObservationBatch", schema: S.ObservationBatchAnswer },
+    summary: "Submit several values",
+    description: "Takes 1 to 50 values of one or several Metrics in one call, each with an optional Value Note. Each goes the same way as a single value (see Submit a value), in the order sent, and is answered on its own: one that is refused does not stop the rest, so read `results`. Nothing is added up across them. Each value counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. A call in which nothing at all happened (every item `which_period` or a period word of another unit) is not stored, so it may be sent again with periods under the same key. Each recorded value can be undone by its Metric and period.",
+    errors: [
+      { status: 409, description: "The Idempotency-Key was used with another body, or its first call is still running." },
+      { status: 429, description: "Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded." },
+    ],
+  },
+  {
     method: "get", path: "/metrics/{slug}/target-series", scope: "metrics:read", ok: { status: 200, name: "SeriesList", schema: S.SeriesList },
     summary: "List a Metric's Target Series",
     description: "Target values for single periods, such as a monthly budget; where a period has none, the Target Range applies. Every period that has one, oldest first.",

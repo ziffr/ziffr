@@ -11,6 +11,7 @@ import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
 import { submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
+import { cleanNote, type NoteSaved } from "./value-note-store";
 import { undoValue, type Undone } from "./undo-value";
 import type { ChangeSource } from "./webhook-events";
 import { getMetrics } from "./workspace-data";
@@ -42,7 +43,9 @@ export const IDEMPOTENCY_HOURS = 24;
 /** What a program sends: a value, optionally its period (first day, or a period word such as `last`; default the
  * current one) and a Breakdown. With `ask_which_period`, as an assistant sends it, a value without a period is not recorded while the period that ended
  * last is still missing (spec 0077). */
-export type ApiSubmissionInput = { value: number; period?: string | null; breakdown?: { label: string; value: number; parent?: string | null }[] | null; ask_which_period?: boolean };
+export type ApiSubmissionInput = { value: number; period?: string | null; breakdown?: { label: string; value: number; parent?: string | null }[] | null; ask_which_period?: boolean;
+  /** A Value Note on the value (spec 0064): untrusted, cleaned and bounded when saved; the value stands without it. */
+  note?: string | null };
 
 /** What became of a program's value (for a key without metrics:read: the value it sent, and words that hold no
  * earlier value or Metric name): recorded (published, or awaiting Approval as an Unusual Value or under a Workflow
@@ -53,8 +56,8 @@ export type ApiSubmissionInput = { value: number; period?: string | null; breakd
  * a value that named no period, is the period that ended last and still has no value; never for a key without
  * metrics:read. */
 export type ApiSubmissionResult =
-  | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
-  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period" | "wrong_unit"; detail: string };
+  | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string; note?: NoteSaved }
+  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period" | "wrong_unit"; detail: string; note?: NoteSaved };
 
 /** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
  * Visibility: a Metric the creator does not see is Forbidden, like one that does not exist; so is, for a key that may
@@ -109,9 +112,13 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   }
   const result = await submitValue({
     source: "api", sender: token.code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
-    value: { value, breakdown }, period: named,accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
+    value: { value, breakdown }, period: named, valueNote: input.note ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
   }, effects);
-  if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction." };
+  // Visibility: why a note was not kept can tell what a period holds (as many notes as it keeps), so a key that may not
+  // read metrics is told only what is wrong with the words it sent.
+  const kept = result.valueNote && !result.valueNote.saved && !reads ? { saved: false as const, reason: ownNoteProblem(input.note) } : result.valueNote;
+  const noted = kept ? { note: kept } : {};
+  if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction.", ...noted };
   // Before the other refusals, so a program can tell a condensed period (409) from a rule that refused its value (422).
   if (result.outcome === "rejected_period_condensed") return { ok: false, reason: "period_condensed", detail: reads ? result.detail : REFUSED.rejected_period_condensed };
   // A key that reads is told which Sources the Metric takes and how to change them, so a Metric made without the API
@@ -126,10 +133,65 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   const { data: latestRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", actor.workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [latest] = await openRows("observations", actor.workspaceId, (latestRows ?? []) as Record<string, unknown>[]);
   const status = state?.state === "approval" ? "awaiting_approval" : "recorded";
-  if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval." };
+  if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval.", ...noted };
   // A warning, never a refusal: the value is in (or waits for Approval); a key that reads learns why it looks unusual.
   const unusual = await unusualWarning(metric.id, period);
-  return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}) };
+  return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}), ...noted };
+}
+
+/** What is wrong with a note's own words, for a sender who may be told nothing about the period. */
+function ownNoteProblem(words: unknown): string {
+  const cleaned = cleanNote(words, "refuse");
+  return "problem" in cleaned ? cleaned.problem : "The note could not be saved. The value stands.";
+}
+
+/** The most values one call may send (spec 0077, #1547). */
+export const VALUES_PER_CALL = 50;
+
+/** One of several values: the Metric's slug and what a single submission takes. */
+export type ApiValueItem = ApiSubmissionInput & { metric: string };
+
+/** What became of one of several values. `code`, for a refused one, is the single call's error code, `not_found`, or
+ * `failed` where it is not known whether the value was written. */
+export type ApiItemResult = { metric: string; detail: string; note?: NoteSaved } & (
+  | { status: "recorded" | "awaiting_approval"; period: string; value: number; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
+  | { status: "which_period" }
+  | { status: "refused"; code: "locked" | "period_condensed" | "forbidden" | "unprocessable" | "not_found" | "failed" }
+);
+
+const CODE = { locked: "locked", period_condensed: "period_condensed", not_submitter: "forbidden", refused: "unprocessable", wrong_unit: "unprocessable" } as const;
+
+/** Submits several values, each as `submitObservation` takes one and in the order sent (scope values:submit; GLOSSARY:
+ * Value Note), so every rule, limit on words and visibility check is the single value's. One that is refused does not
+ * stop the rest. `untouched`: every one only asks which period is meant, so nothing at all was written or sent.
+ * Visibility: nothing is added up or compared across the values, and a Metric the creator does not see answers as one
+ * that does not exist. */
+export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
+  assertScope(actor, "values:submit");
+  if (!Array.isArray(items) || !items.length || items.length > VALUES_PER_CALL) throw new Refused(`Send 1 to ${VALUES_PER_CALL} values in one call.`);
+  const results: ApiItemResult[] = [];
+  let untouched = true;
+  // One after the other: two values for the same period meet the Submission Rule in the order sent.
+  for (const { metric: named, ...input } of items) {
+    const metric = String(named);
+    try {
+      const r = await submitObservation(actor, metric, input, effects);
+      if (r.ok) results.push({ metric, status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}) });
+      else if (r.reason === "which_period") results.push({ metric, status: "which_period", detail: r.detail });
+      else results.push({ metric, status: "refused", code: CODE[r.reason], detail: r.detail, ...(r.note ? { note: r.note } : {}) });
+      if (r.ok || (r.reason !== "which_period" && r.reason !== "wrong_unit")) untouched = false;
+    } catch (e) {
+      // Answered in its place and never thrown: a call that failed part way would be sent again whole, and the values
+      // already written would be written twice.
+      untouched = false;
+      if (e instanceof Forbidden) results.push({ metric, status: "refused", code: "not_found", detail: "Not found." });
+      else {
+        console.error("A value of a call with several could not be handled.", e);
+        results.push({ metric, status: "refused", code: "failed", detail: "Something went wrong with this value, and it may or may not have been recorded. Look at the Metric before sending it again." });
+      }
+    }
+  }
+  return { results, untouched };
 }
 
 /** Undoes the latest value of the Metric with this slug for one period, given as its first day or a period word (scope

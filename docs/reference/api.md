@@ -655,6 +655,63 @@ Takes back the latest value this key sent for one period, within 24 hours: what 
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Submit several values
+
+`POST /observations` · scope `values:submit`
+
+Takes 1 to 50 values of one or several Metrics in one call, each with an optional Value Note. Each goes the same way as a single value (see Submit a value), in the order sent, and is answered on its own: one that is refused does not stop the rest, so read `results`. Nothing is added up across them. Each value counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. A call in which nothing at all happened (every item `which_period` or a period word of another unit) is not stored, so it may be sent again with periods under the same key. Each recorded value can be undone by its Metric and period.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `Idempotency-Key` | header | string | no | A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object (at most 50) | yes | 1 to 50 values; each is taken or refused on its own, in the order sent. |
+| `items[].value` | number | yes | The value. With a breakdown, the total; the rows need not add up to it. |
+| `items[].period` | string | no | The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. The current period if left out. |
+| `items[].breakdown` | array of object (at most 500) | no | The value's parts, such as per shop. |
+| `items[].breakdown[].label` | string, at most 200 characters | yes | What the part is. |
+| `items[].breakdown[].value` | number | yes |  |
+| `items[].breakdown[].parent` | string, at most 200 characters or null | no | The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top. |
+| `items[].metric` | string, at most 100 characters | yes | The Metric's slug. |
+| `items[].note` | string, at most 4000 characters or null | no | A Value Note on this value, at most 1,000 characters. A longer one is not saved and the answer says so; the value stands. |
+| `ask_which_period` | boolean | no | For an assistant, as on a single value: each item without a `period` is asked about while the period that ended last has no value although it is asked for. Ignored for a key that may not read metrics. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `results` | array of object | yes | One per item, in the order sent. |
+| `results[].metric` | string | yes | The slug as sent. |
+| `results[].status` | `"recorded"`, `"awaiting_approval"`, `"which_period"`, `"refused"` | yes | recorded; waiting for Approval; which_period (only with ask_which_period: nothing was recorded, send this item again with a period); or refused. |
+| `results[].detail` | string | yes | What happened, in words. |
+| `results[].period` | string | no | When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names. |
+| `results[].value` | number | no | When taken: as `value` in the answer to a single value. |
+| `results[].code` | `"locked"`, `"period_condensed"`, `"forbidden"`, `"unprocessable"`, `"not_found"`, `"failed"` | no | Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again. |
+| `results[].unusual` | object | no | As in the answer to a single value. |
+| `results[].unusual.reasons` | array of string | yes |  |
+| `results[].unusual.expected` | string | yes |  |
+| `results[].missing_period` | string | no | As in the answer to a single value. |
+| `results[].note` | object | no | Only for an item with a note: whether it was saved, and why not. A key that may not read metrics is told a reason only about its own words. |
+| `results[].note.saved` | boolean | yes |  |
+| `results[].note.cut` | boolean | no |  |
+| `results[].note.reason` | string | no |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
+- 500: `internal`: something went wrong on the server.
+
 ## List a Metric's Target Series
 
 `GET /metrics/{slug}/target-series` · scope `metrics:read`
