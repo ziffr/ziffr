@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
-import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Pencil, Plus, Presentation, Users } from "lucide-react";
+import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users } from "lucide-react";
 import { NewDashboardDialog } from "@/components/new-dashboard-dialog";
 import { SaveDashboardTemplateDialog } from "@/components/save-dashboard-template-dialog";
 import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
@@ -41,6 +41,8 @@ import { useDemoPrefs } from "@/components/demo-visit-prefs";
 import { setHome } from "@/app/home-actions";
 import { MakeDeckDialog } from "@/components/make-deck-dialog";
 import { DashboardReader } from "@/components/dashboard-reader";
+import { FrontPageReading } from "@/components/front-page";
+import type { FrontPage } from "@ziffr/core/front-page";
 import { SnapshotMenu } from "@/components/snapshot-menu";
 import type { SnapshotSummary } from "@ziffr/core/snapshots";
 import { Input } from "@/components/ui/input";
@@ -80,6 +82,10 @@ type Props = {
   canInvite?: boolean;
   /** Shows the Read view (spec 0013): the introduction, then the widgets top to bottom. Else the grid. */
   reading?: boolean;
+  /** The Front page of this dashboard (spec 0074), when that is the reading shown. */
+  front?: FrontPage | null;
+  /** Whether this server offers the Front page as a third reading. */
+  frontOffered?: boolean;
   /** Whether the desktop-only message of Edit mode offers "Send me the link" (not in the demo or to a Guest). */
   sendLink?: boolean;
   /** The current dashboard's Snapshots the viewer may open (spec 0013). */
@@ -115,7 +121,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -128,8 +134,9 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   // checks every change either way.
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [current?.id]);
-  // The Read view only reads; changes are made in the grid.
-  const mayChange = editable && !reading;
+  // The Read view and the Front page only read; changes are made in the grid.
+  const onlyReads = reading || !!front;
+  const mayChange = editable && !onlyReads;
   const slotFill = useSlotFill(data);
   // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
   const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidget(id, s, at), "Widget added", { position: "bottom-left" }) });
@@ -168,11 +175,16 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   const grid = scaledGrid(scale, add.carrying === "card", () => sizeOf(getDrag(), saved, data.templates));
   const addCard = mayChange && widgets.length < FEW_WIDGETS ? { layout: narrow ? stacked : layout, oneColumn: narrow, first: widgets.length === 0, hidden: add.carrying !== null, onOpen: add.openAdd } : null;
 
-  // The Grid and Read switch: in the toolbar row on every screen, the one button besides Share that a phone keeps there.
+  // The Grid and Read switch, with the Front page where it is offered: in the toolbar row on every screen, the one
+  // button besides Share that a phone keeps there.
+  const viewLook = (active: boolean) => cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", frontOffered && "max-[420px]:min-w-11 max-[420px]:justify-center", active && "bg-[var(--muted)] font-medium");
+  // Three names do not fit beside Share on a narrow phone, so there the symbols stand alone.
+  const viewName = frontOffered ? "max-[420px]:sr-only" : "max-[360px]:sr-only";
   const viewToggle = current && (
-    <div role="group" aria-label="View" className="flex gap-0.5 rounded-[var(--radius-input)] border border-[var(--border)] p-0.5">
-      <Link href={`/dashboards/${current.id}`} aria-current={!reading ? "page" : undefined} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", !reading && "bg-[var(--muted)] font-medium")}><LayoutGrid aria-hidden /> <span className="max-[360px]:sr-only">Grid</span></Link>
-      <Link href={`/dashboards/${current.id}?view=read`} aria-current={reading ? "page" : undefined} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", reading && "bg-[var(--muted)] font-medium")}><BookOpen aria-hidden /> <span className="max-[360px]:sr-only">Read</span></Link>
+    <div role="group" aria-label="View" className={cn("flex gap-0.5 rounded-[var(--radius-input)] border border-[var(--border)] p-0.5", frontOffered && "max-[360px]:gap-0 max-[360px]:p-0")}>
+      <Link href={`/dashboards/${current.id}`} aria-current={!onlyReads ? "page" : undefined} className={viewLook(!onlyReads)}><LayoutGrid aria-hidden /> <span className={viewName}>Grid</span></Link>
+      <Link href={`/dashboards/${current.id}?view=read`} aria-current={reading ? "page" : undefined} className={viewLook(reading)}><BookOpen aria-hidden /> <span className={viewName}>Read</span></Link>
+      {frontOffered && <Link href={`/dashboards/${current.id}?view=front`} aria-current={front ? "page" : undefined} className={viewLook(!!front)}><Newspaper aria-hidden /> <span className={viewName}>Front page</span></Link>}
     </div>
   );
   const pin = usePin({ dashboardId: current?.id ?? 0, name: current?.name ?? "", pinned, demo });
@@ -244,7 +256,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 <div className="max-md:hidden">{viewToggle}</div>
                 <SnapshotMenu dashboardId={current.id} yearStart={data.yearStart} today={today} snapshots={snapshots} canTake={editable && canCreate} auto={current.role === "owner" ? { every: current.snapshot_every ?? null, waitDays: current.snapshot_wait_days ?? 5 } : null} />
                 <Link href={`/dashboards/${current.id}/present`} className={buttonVariants({ variant: "outline" })}><MonitorPlay aria-hidden /> Present</Link>
-                {editable && !reading && (
+                {editable && !onlyReads && (
                   <Button variant={editing ? "default" : "outline"} onClick={() => { setEditing(!editing); if (editing) add.close(); }} aria-pressed={editing}>
                     {editing ? <><Check aria-hidden /> Done</> : <><Pencil aria-hidden /> Edit</>}
                   </Button>
@@ -256,7 +268,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 first finds, so one that came and went with the Read view left the grid at the width of a removed node (0), and it
                 came back as a narrow single column. It has no padding of its own, so its width is the grid's. */}
             <div ref={containerRef}>
-            {reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} widgets={widgets} data={data} header={false} /> : (
+            {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} widgets={widgets} data={data} header={false} /> : (
             <ThemeScope theme={themeFor(data.themes, current.theme_id)} className="desk relative min-h-[60vh] rounded-[var(--radius-card)]">
               {widgets.length === 0 && !mayChange && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">This dashboard is empty.</div>
