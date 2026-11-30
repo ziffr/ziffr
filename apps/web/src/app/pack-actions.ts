@@ -11,6 +11,7 @@ import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/p
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
 import { findPacks, installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
 import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
+import { dashboardPackOffer } from "@ziffr/core/dashboard-pack-offer";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
@@ -139,6 +140,11 @@ export async function takeOffer(table: "templates" | "themes", id: number) {
  * Tag are sent, of the filters only values Ziffr knows (the core checks them); nothing of the Workspace. */
 export async function searchPacks(query: string, filters?: MarketplaceFilters) {
   return attempt(async () => findPacks(await currentActor(), String(query ?? ""), filters));
+}
+
+/** The Packs the New dashboard window offers; the core answers Owners and Admins only, with Packs' public words. */
+export async function offerDashboardPacks() {
+  return attempt(async () => dashboardPackOffer(await currentActor()));
 }
 
 /** What the cards of these Marketplace Packs are drawn from, each file's signature checked; null for a plain card. */

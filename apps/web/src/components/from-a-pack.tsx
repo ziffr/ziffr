@@ -1,7 +1,8 @@
 "use client";
 // The offer of a Pack where a person starts something (spec 0072; GLOSSARY: Pack): "Start from a Pack" on an empty
-// Dashboards, Metrics, Decks or Workflows page, and "From a Pack" where one of them makes something new. The layout
-// says once, from the core's `mayAddPack`, whether this person is offered it; everywhere else it only draws the link.
+// Dashboards, Metrics, Decks or Workflows page, and "From a Pack" where a Metric, a deck or a Workflow is made (the
+// New dashboard window offers Packs itself, new-dashboard-packs.tsx). The layout says once, from the core's
+// `mayAddPack`, whether this person is offered it; everywhere else it only draws the link.
 import { createContext, useContext } from "react";
 import Link from "next/link";
 import { Package } from "lucide-react";
@@ -16,6 +17,9 @@ const Offered = createContext(false);
 export function PackOffers({ may, children }: { may: boolean; children: React.ReactNode }) {
   return <Offered.Provider value={may}>{children}</Offered.Provider>;
 }
+
+/** Whether the person is offered a Pack here, for a screen that offers one in its own words. */
+export const usePackOffered = (): boolean => useContext(Offered);
 
 /** The link to Packs, for those who may add one; nothing for everyone else. `start` is the wording of an empty page. */
 export function FromAPack({ start = false, variant = "outline", className }: { start?: boolean; variant?: "outline" | "ghost"; className?: string }) {

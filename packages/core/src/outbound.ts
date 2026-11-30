@@ -9,6 +9,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { mayQueue } from "./practice";
 import { sendingHeldBack } from "./user-block";
 import { sendWaitingWebhooks } from "./webhook-send";
+import { pruneTeamsActivities } from "./teams-inbound";
 
 /** The state a new Delivery starts in: queued when it will really be sent, else it stays in the Outbox. In a Trial
  * Workspace only a Delivery to a person who accepted is ever sent, never one to a Contact (ADR 0015); none to a
@@ -37,6 +38,8 @@ export async function sendQueuedNow(id: number | null | undefined, state: string
 
 /** Sends what waits in every Connector's queue, and the messages waiting for Webhooks (a send is not a Delivery), for the job; answers only counts. */
 export async function sendAllWaiting(limit = 50): Promise<{ sent: number; failed: number }> {
+  // The job's chance to forget the ids of Teams activities received long ago (spec 0076).
+  await pruneTeamsActivities();
   const [mail, slack, telegram, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTelegram(limit), await sendWaitingWebhooks(limit)];
   return { sent: mail.sent + slack.sent + telegram.sent + webhooks.sent, failed: mail.failed + slack.failed + telegram.failed + webhooks.failed };
 }

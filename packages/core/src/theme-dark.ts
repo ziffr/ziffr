@@ -7,7 +7,7 @@ import { DARK_KEYS, darkAlready, darkProblems, workedOutDark } from "@ziffr/pack
 import { SLIDE_COLOR_NAMES } from "@ziffr/pack/theme-file";
 import type { ThemeDarkColours, ThemeTokens } from "./types";
 
-export { DEFAULT_DARK, darkProblems } from "@ziffr/pack/theme-dark";
+export { DEFAULT_DARK, darkProblems, fromHsl, toHsl } from "@ziffr/pack/theme-dark";
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 
