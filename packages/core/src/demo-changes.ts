@@ -312,6 +312,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "actions:submitCombinedWebForm",
     // The demo takes no note, so it asks for none and no form holds a code to save one with (spec 0064).
     "value-note-actions:saveFormNote",
+    // The demo keeps no record of what was sent, so there is nothing to undo there.
+    "series-actions:undoRecordedValue",
     "alert-actions:createAlert",
     "alert-actions:deleteAlert",
     "alert-actions:updateAlert",

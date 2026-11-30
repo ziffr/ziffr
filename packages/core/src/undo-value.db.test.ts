@@ -5,10 +5,12 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import type { KeyActor } from "./actor";
 import { submitObservation } from "./api-submissions";
 import { db } from "./db";
+import { periodRecord } from "./period-record";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import type { SubmissionRule, WorkflowStep } from "./types";
+import { undoOffers } from "./undo-offer";
 import { undoValue, UNDO_REFUSALS } from "./undo-value";
 import { approve, getState, onValue, runWorkflows, sendBack } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -300,3 +302,51 @@ describe("Undo while a Workflow works", () => {
     expect(await t.open()).toEqual([]);
   });
 });
+
+describe("Where Undo is offered, and what stays in the record", () => {
+  it("offers the sender their latest value, and nobody else", async () => {
+    const t = await setup("keep_both");
+    expect(await undoOffers(t.ann_, t.m.id)).toEqual([]);
+    await t.send(10);
+    await t.send(20);
+    const shown = (await t.latest()).id as number;
+    expect(await undoOffers(t.ann_, t.m.id, period)).toMatchObject([{ metric: t.m.slug, period, recording: shown, value: expect.stringContaining("20") }]);
+    expect(await undoOffers(t.w.actor(t.owner), t.m.id)).toEqual([]);
+    const later = new Date(Date.now() + 25 * 3600_000);
+    expect(await undoOffers(t.ann_, t.m.id, period, later)).toEqual([]);
+    await t.undo(shown);
+    // The value before it is not offered next: only the latest was ever to be undone.
+    expect(await undoOffers(t.ann_, t.m.id)).toEqual([]);
+  });
+
+  it("offers nothing where the Undo would be refused", async () => {
+    const addition = await setup("add");
+    await addition.send(10);
+    expect(await undoOffers(addition.ann_, addition.m.id)).toMatchObject([{ value: null }]);
+    await db().from("tokens").update({ stands_in_for: addition.owner }).eq("metric_id", addition.m.id);
+    expect(await undoOffers(addition.ann_, addition.m.id)).toEqual([]);
+
+    const locked = await setup();
+    await locked.send(10);
+    await locked.w.lock(locked.m.id, period);
+    expect(await undoOffers(locked.ann_, locked.m.id)).toEqual([]);
+
+    const split = await setup();
+    await split.send(10, [{ label: "North", value: 10 }]);
+    expect(await undoOffers(split.ann_, split.m.id)).toEqual([]);
+  });
+
+  it("keeps the undone value in the period's record, with who and when", async () => {
+    const t = await setup("overwrite");
+    await t.send(10);
+    await t.send(20);
+    await t.undo();
+    const record = await periodRecord(t.w.actor(t.owner), t.m.slug, period);
+    expect(record?.value).toBe(10);
+    const undone = record!.steps.filter((s) => s.kind === "undone");
+    expect(undone).toMatchObject([{ value: 20, superseded: true }]);
+    expect(undone[0].person).toBeTruthy();
+    expect(undone[0].at).toBeTruthy();
+  });
+});
+

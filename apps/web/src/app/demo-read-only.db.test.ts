@@ -363,6 +363,8 @@ const CASES: Record<string, Case> = {
   "series-actions:updateMetricDetails": { open: (i) => [i.ownMetric, { description: "Changed by a visitor" }] },
   "series-actions:askMeNow": { open: (i) => [i.ownMetric] },
   "series-actions:recordValue": { open: (i) => [i.ownMetric, { value: "42" }] },
+  // The demo keeps no record of what was sent (value_recordings is closed to it), so it offers no Undo and refuses one.
+  "series-actions:undoRecordedValue": { blocked: (i) => ["revenue", i.period, 1] },
   "settings-actions:updateMyProfile": { blocked: () => [{ name: "Not Sara" }] },
   "settings-actions:setMyBusinessFunction": { blocked: () => ["sales"] },
   "settings-actions:setAppearance": { outside: "in the demo the choice is a cookie of the visitor's browser, no row" },
