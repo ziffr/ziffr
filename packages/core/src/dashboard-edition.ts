@@ -4,8 +4,9 @@ import { getCanvasData } from "./access";
 import { Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { buildEdition, editionPeriods, type Edition, type EditionMetric } from "./edition";
-import { FRONT_PAGE_RULES, type EditionRules } from "./edition-rules";
+import { boundedRules, FRONT_PAGE_RULES, type EditionRules } from "./edition-rules";
 import { dashboardWidgets } from "./page-data";
+import { unapprovedTotals } from "./total-parts";
 import type { CanvasData } from "./types";
 import { NOT_FINAL_STATES } from "./value-state";
 import { widgetMetricIds } from "./widget-metrics";
@@ -16,21 +17,34 @@ export type DashboardEdition = { edition: Edition; data: CanvasData };
 
 // The periods of each Metric whose value is not approved yet, by its id. A calculated value is not approved while one of
 // the values it is worked out from is not, for the same period, as for an Alert. That is a fact about the value the
-// viewer is shown; nothing of the input itself goes out. A Total's are those the Grid marks (spec 0058).
+// viewer is shown; nothing of the input itself goes out.
 async function unapprovedPeriods(ws: string, shown: readonly number[], data: CanvasData): Promise<Map<number, string[]>> {
   const all = await getMetrics(ws);
-  const inputs = new Map(shown.map((id) => [id, withInputs(all, [id])]));
-  const ids = [...new Set([...inputs.values()].flat())];
+  const byId = new Map(all.map((m) => [m.id, m]));
+  // Visibility: the walk through formulas stops at a Total. Which of its parts count for this viewer's number, and in
+  // which periods, is the Total's to say: a part it does not count for them must change nothing (spec 0058).
+  const upToTotals = all.map((m) => (m.total ? { ...m, formula: null } : m));
+  const inputs = new Map(shown.map((id) => [id, withInputs(upToTotals, [id])]));
+  const reached = [...new Set([...inputs.values()].flat())];
+  const totals = new Set(reached.filter((id) => byId.get(id)?.total));
+  const ids = reached.filter((id) => !totals.has(id));
   // The read must be whole: with a row missing, a value nobody approved would be scored.
   const rows = ids.length
     ? await allRows<{ metric_id: number; period_start: string }>((from, to) =>
         mustRead(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("state", [...NOT_FINAL_STATES]).in("metric_id", ids).order("metric_id").order("period_start").range(from, to), "Approvals could not be read. Try again in a moment."),
       )
     : [];
-  const totals = new Set(data.metrics.filter((m) => m.total).map((m) => m.id));
+  // A Total the viewer is sent has the periods the Grid marks. One they are not sent, read by a calculation they are, is
+  // asked the same way over the periods of those calculations: each has a number only where the Total has one for them.
+  const unsent = [...totals].map((id) => byId.get(id)!).filter((total) => data.series[total.slug] === undefined);
+  const hidden = await unapprovedTotals(ws, unsent.map((metric) => ({
+    metric,
+    points: shown.filter((id) => inputs.get(id)!.includes(metric.id)).flatMap((id) => data.series[byId.get(id)!.slug] ?? []),
+  })));
   return new Map(shown.map((id) => {
     const from = new Set(inputs.get(id));
-    return [id, totals.has(id) ? data.pending[id] ?? [] : rows.filter((r) => from.has(r.metric_id)).map((r) => r.period_start)];
+    const ofTotals = [...from].filter((input) => totals.has(input)).flatMap((input) => hidden[input] ?? data.pending[input] ?? []);
+    return [id, [...rows.filter((r) => from.has(r.metric_id)).map((r) => r.period_start), ...ofTotals]];
   }));
 }
 
@@ -62,5 +76,5 @@ export async function dashboardEdition(actor: Actor, dashboardId: number, opts: 
   });
   // A period comes from a browser: only one the dateline offers is accepted.
   if (opts.period !== undefined && !editionPeriods(metrics).includes(opts.period)) throw new Refused("This dashboard has no value for that period.");
-  return { edition: buildEdition(metrics, opts.rules ?? FRONT_PAGE_RULES, opts.period), data };
+  return { edition: buildEdition(metrics, boundedRules(opts.rules ?? FRONT_PAGE_RULES), opts.period), data };
 }

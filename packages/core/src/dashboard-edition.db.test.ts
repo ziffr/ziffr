@@ -96,4 +96,36 @@ describe("a dashboard's Edition", () => {
     ]);
     expect([edition.lead, ...edition.stories, ...edition.briefs].filter(Boolean).map((e) => e!.metric)).toEqual([t.visits.id]);
   }, 120_000);
+
+  it("takes from a Total only what the viewer's number counts", async () => {
+    const t = await setup();
+    const monthly = { aggregation: "last" };
+    for (const m of [t.sales, t.visits]) expect((await db().from("metrics").update(monthly).eq("id", m.id)).error).toBeNull();
+    // A part Mia does not see, which left the Total before any of these months.
+    const former = await t.withValues("Former", [1], monthly, [LAST]);
+    const total = await t.metric(t.sara, { name: "All", ...monthly, sources: [], formula: "{-}", total_targets: "own" });
+    const parts = [[t.sales.id, "2026-01-01", null], [t.visits.id, "2026-01-01", null], [former.id, "2025-01-01", "2025-12-01"]] as const;
+    const rows = parts.map(([part_id, first_period, last_period]) => ({ total_id: total.id, part_id, workspace_id: t.id, first_period, last_period }));
+    expect((await db().from("total_parts").insert(rows)).error).toBeNull();
+    const rest = await t.metric(t.sara, { name: "Rest", formula: `{${total.slug}} - 1`, sources: [], inputs_checked: true });
+    await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: rest.id });
+    const ofRest = async () => {
+      const { edition, data } = await dashboardEdition(t.as.mia, t.dashboard);
+      const entry = [edition.lead, ...edition.stories, ...edition.briefs, ...edition.table].find((e) => e?.metric === rest.id);
+      return { edition, entry, sent: data.series[total.slug] !== undefined };
+    };
+
+    // First the Total is not hers, only the calculation reading it; then it is on the dashboard too.
+    for (const sent of [false, true]) {
+      if (sent) await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: total.id });
+      const before = await ofRest();
+      expect(before.sent).toBe(sent);
+      expect(before.entry?.score).not.toBeNull();
+      await t.approval(former.id, LAST);
+      expect((await ofRest()).edition).toEqual(before.edition);
+      await t.approval(t.sales.id, LAST);
+      expect((await ofRest()).entry).toMatchObject({ score: null, notScored: { reason: "notApproved" } });
+      expect((await db().from("period_states").delete().eq("workspace_id", t.id)).error).toBeNull();
+    }
+  }, 120_000);
 });

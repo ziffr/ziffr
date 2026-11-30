@@ -1,7 +1,8 @@
 // The rules of a Dashboard Design (GLOSSARY: Dashboard Design, Usual Change, Prominence, Placement; spec 0074): what an
 // Edition measures about a Metric, how far it stands out and where it goes. Pure, and the typed value a Dashboard Design
-// file will fill: every key below is a key of that file, under the same name and nesting. Checking a file (limits,
-// unknown keys) belongs to the file's reader, not here.
+// file will fill: every key below is a key of that file, under the same name and nesting. Its numbers are held to their
+// bounds here (boundedRules), whoever hands the rules in; the rest of checking a file, unknown keys among it, belongs to
+// the file's reader.
 import { difference, exactTotal } from "./exact";
 
 /** What can follow a headline: the first true one in the rules' order is written. */
@@ -53,6 +54,42 @@ export const FRONT_PAGE_RULES: EditionRules = {
   change: "auto",
   table: { columns: ["change", "target", "sparkline"] },
 };
+
+/** The most periods a history or a Record's span may reach back over. */
+const MOST_PERIODS = 120;
+/** The most stories, briefs or sentences of a story the rules may ask for. */
+const MOST_ENTRIES = 20;
+
+/** The rules with every number in its bounds, so that none can make an Edition large or fail: counts are whole numbers
+ * within their limits, `minHistory` at most `history`, and a weight, threshold or cap is finite. A value that is no
+ * finite number is the built-in rules' own. */
+export function boundedRules(rules: EditionRules): EditionRules {
+  const d = FRONT_PAGE_RULES;
+  const finite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
+  const whole = (value: number, fallback: number, least: number, most: number) => Math.min(most, Math.max(least, Math.trunc(finite(value, fallback))));
+  const history = whole(rules.history, d.history, 1, MOST_PERIODS);
+  const w = rules.weights;
+  return {
+    ...rules,
+    history,
+    minHistory: whole(rules.minHistory, d.minHistory, 1, history),
+    cap: finite(rules.cap, d.cap),
+    weights: {
+      move: finite(w.move, d.weights.move),
+      crossedTarget: finite(w.crossedTarget, d.weights.crossedTarget),
+      record: finite(w.record, d.weights.record),
+      streak: finite(w.streak, d.weights.streak),
+    },
+    streakMin: finite(rules.streakMin, d.streakMin),
+    recordSpan: whole(rules.recordSpan, d.recordSpan, 1, MOST_PERIODS),
+    lead: { ...rules.lead, min: finite(rules.lead.min, d.lead.min) },
+    // Null is "never a banner", which stays.
+    banner: { min: rules.banner.min === null ? null : finite(rules.banner.min, d.banner.min!) },
+    stories: { min: finite(rules.stories.min, d.stories.min), max: whole(rules.stories.max, d.stories.max, 0, MOST_ENTRIES) },
+    story: { ...rules.story, sentences: whole(rules.story.sentences, d.story.sentences, 0, MOST_ENTRIES) },
+    briefs: { above: finite(rules.briefs.above, d.briefs.above), max: whole(rules.briefs.max, d.briefs.max, 0, MOST_ENTRIES) },
+  };
+}
 
 /** A Metric's values by the place of their period: 0 is the Edition's period, 1 the one before, and so on. A period
  * without a value is `undefined`. */

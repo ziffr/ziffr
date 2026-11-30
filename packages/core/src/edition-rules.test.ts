@@ -2,7 +2,7 @@
 // with the thirteen months of the owner's mock-up, and the rules on their own.
 import { describe, expect, it } from "vitest";
 import { buildEdition, changeOf, type Edition, type EditionMetric } from "./edition";
-import { crossed, FRONT_PAGE_RULES, move, place, prominence, record, streak, usualChange } from "./edition-rules";
+import { boundedRules, crossed, FRONT_PAGE_RULES, move, place, prominence, record, streak, usualChange } from "./edition-rules";
 import { writeEnglish, type EditionWriting } from "./edition-words";
 import { shiftPeriod } from "./periods";
 
@@ -288,5 +288,19 @@ describe("the rules", () => {
     expect(at({ pattern: "streak", direction: "rise", count: 22 })).toBe("Churn held at 3.0 %, the 22nd rise in a row");
     expect(say({ pattern: "quietAwaited", count: 2 })).toBe("Two values are still to come.");
     expect(say({ pattern: "quietTargets", on: 1, of: 1, before: 0, sameOnes: false, previousPeriod: "2026-10-01", period: "month" })).toBe("1 of the 1 number with a target is on the right side of it; in October none was.");
+  });
+
+  it("holds every number of the rules to its bounds", () => {
+    expect(boundedRules(FRONT_PAGE_RULES)).toEqual(FRONT_PAGE_RULES);
+    expect(boundedRules({ ...FRONT_PAGE_RULES, banner: { min: null } }).banner.min).toBeNull();
+    const huge = boundedRules({ ...FRONT_PAGE_RULES, history: 1e9, minHistory: 1e9, recordSpan: 1e9, stories: { min: 2, max: 1e9 }, story: { chart: "bars", sentences: 1e9 }, briefs: { above: 1, max: 1e9 } });
+    expect([huge.history, huge.minHistory, huge.recordSpan, huge.stories.max, huge.story.sentences, huge.briefs.max]).toEqual([120, 120, 120, 20, 20, 20]);
+    const low = boundedRules({ ...FRONT_PAGE_RULES, history: -1, minHistory: 0, recordSpan: 2.5, stories: { min: 2, max: -1 } });
+    expect([low.history, low.minHistory, low.recordSpan, low.stories.max]).toEqual([1, 1, 2, 0]);
+    // No number at all, in every place one stands.
+    const none = (v: unknown): unknown => (typeof v === "number" ? NaN : Array.isArray(v) || typeof v !== "object" || v === null ? v : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, none(x)])));
+    expect(boundedRules(none(FRONT_PAGE_RULES) as typeof FRONT_PAGE_RULES)).toEqual(FRONT_PAGE_RULES);
+    expect(boundedRules({ ...FRONT_PAGE_RULES, cap: Infinity, history: "9" as unknown as number })).toEqual(FRONT_PAGE_RULES);
+    expect(() => buildEdition(month(0), boundedRules({ ...FRONT_PAGE_RULES, history: NaN }))).not.toThrow();
   });
 });
