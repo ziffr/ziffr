@@ -27,11 +27,11 @@ function facts({ pen, measure }: Region, content: CoverContent, x: number, y: nu
   ];
 }
 
-/** The column design: the agenda in the panel, the name beside it, columns that bleed off the bottom edge. */
+/** The column designs: the agenda in the panel, the name beside it, columns that bleed off the bottom edge. */
 function column(content: CoverContent, region: Region): Obj[] {
   const { pen, measure, design } = region;
   const ix = design.cover.panel.x + 48;
-  const x = design.cover.panel.w + 48;
+  const { x } = design.cover;
   const objects: Obj[] = [];
   if (content.agenda.length) objects.push(pen.text({ x: ix, y: 160, w: 264, h: 18 }, ["Agenda"], { size: 12, color: "panelmark", bold: true, caps: true, track: 0.14 }));
   let y = 196;
@@ -47,7 +47,7 @@ function column(content: CoverContent, region: Region): Obj[] {
     y += pitch;
   }
   // The columns that bleed off the bottom edge are decoration, not a chart: no baseline, no figures.
-  [54, 76, 70, 104, 124, 150, 182].forEach((h, i) => objects.push(pen.rect({ x: 888 + i * 44, y: 720 - h, w: 28, h }, "neutral2", { role: "bleed" })));
+  [54, 76, 70, 104, 124, 150, 182].forEach((h, i) => objects.push(pen.rect({ x: x + 480 + i * 44, y: 720 - h, w: 28, h }, "neutral2", { role: "bleed" })));
   objects.push(pen.rect({ x, y: 236, w: 56, h: 4 }, "accent"), title(region, content.title, x, 262, 808, "ink"));
   objects.push(...facts(region, content, x, 420, 440, ["ink", "muted"]));
   return objects;
@@ -83,5 +83,5 @@ export const cover: SlideType<CoverContent> = {
   /**
    *
    */
-  draw: (content, region) => (region.design.id === "column" ? column(content, region) : band(content, region)),
+  draw: (content, region) => (region.design.id === "band" ? band(content, region) : column(content, region)),
 };

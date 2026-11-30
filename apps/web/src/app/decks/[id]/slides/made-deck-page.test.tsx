@@ -87,6 +87,29 @@ describe("Clear answers", () => {
   });
 });
 
+describe("the design and the emphasis", () => {
+  const select = (label: string) => [...host.querySelectorAll("label")].find((l) => l.firstElementChild?.textContent === label)!.querySelector("select")!;
+  const choose = async (label: string, value: string) => {
+    await act(async () => { select(label).value = value; select(label).dispatchEvent(new Event("change", { bubbles: true })); });
+  };
+
+  it("saves each at once when it is picked, and nothing else", async () => {
+    await show(description(""));
+    await choose("Emphasis", "quiet");
+    await choose("Design", "column-right");
+    expect(calls.save.mock.calls.map((c) => c[1])).toEqual([{ emphasis: "quiet", slides: [] }, { design: "column-right", slides: [] }]);
+  });
+
+  it("keeps a refused pick in the form, and Save sends it again", async () => {
+    calls.save.mockResolvedValueOnce({ error: "Not allowed" } as never);
+    await show(description(""));
+    await choose("Emphasis", "quiet");
+    expect(select("Emphasis").value).toBe("quiet");
+    await press(button("Save changes"));
+    expect(calls.save.mock.calls[1]![1]).toEqual({ emphasis: "quiet", slides: [] });
+  });
+});
+
 describe("a hidden slide", () => {
   it("is labelled by the tick, before it is saved", async () => {
     await show(description("", true));

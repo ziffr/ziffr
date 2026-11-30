@@ -71,7 +71,8 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a band at the top; **Column** puts it in a column at the left. A new choice applies at once. |
+| **Design** | **Band** puts the headline in a band at the top; **Column left** and **Column right** add a column at that side. A new choice applies at once. |
+| **Emphasis** | **Strong** fills that area with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. A new choice applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
