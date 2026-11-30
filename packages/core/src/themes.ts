@@ -1,6 +1,7 @@
 // Themes (GLOSSARY: Theme): a theme becomes CSS custom properties on the element that holds content.
 // Widgets, stories and slides only use tokens, so one wrapper repaints all of them. Pure.
 import type { SlideTone } from "@ziffr/pack/slide-element";
+import { mixHex } from "@ziffr/pack/theme-dark";
 import type { FontId, SlideDesign, Theme, ThemeDarkColours, ThemeSlides, ThemeTokens } from "./types";
 
 type Font = { label: string; stack: string; href?: string; /** The name PowerPoint looks for. */ office: string; kind: "sans" | "serif" | "mono" };
@@ -38,11 +39,8 @@ export function slideDesign(theme: Theme | undefined, footer?: string | null): S
 
 const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a} ${pct}%, ${b})`;
 
-/** Two colours mixed, as a colour of its own: `pct` of the first. Plain hex, so files and PowerPoint can read it. */
-export function mixHex(a: string, b: string, pct: number): string {
-  const part = (c: string, i: number) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16);
-  return `#${[0, 1, 2].map((i) => Math.round(part(a, i) * (pct / 100) + part(b, i) * (1 - pct / 100)).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-}
+/** Two colours mixed, as plain hex: the one copy is the Theme file checks' own. */
+export { mixHex };
 
 /** Every colour a Slide Element may name (spec 0057), and the pale tint behind an off-target row, as plain hex. A Theme
  * that names no cover colours gets them from its own: its darker end as the cover, its other end for the words on it. */

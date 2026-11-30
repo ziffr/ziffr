@@ -24,7 +24,7 @@ import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_
 import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
 import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -360,12 +360,14 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
   };
 }
 
-/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags and `madeFor` need
- * the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[] } }): void {
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
+ * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
+ * Ziffr that reads that. */
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
+  if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (!pack.contents.widgets?.length) return;
   pack.format = PACK_FORMAT_4;
   atLeast(WIDGETS_SINCE);

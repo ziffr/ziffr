@@ -69,11 +69,11 @@ A Theme may carry the colours it wears when the viewer's Appearance is dark, in 
 ```
 
 - Every name is optional. Ziffr works out a colour you leave out from `colors`, as it does for a Theme without dark colours, and keeps the result with the Theme. `data` is replaced as a whole.
-- `dark` may name the slide colours too (`cover`, `coverText`, `coverAccent`, `soft`). Their contrast is not checked, so look at your slides in a dark Appearance.
+- `dark` may name the slide colours too (`cover`, `coverText`, `coverAccent`, `soft`). With those you left out filled in as a dark Appearance draws them (the cover colours stay as in a light one), `coverText` and `coverAccent` must reach 4.5 to 1 on `cover`, and `ink` on `soft`.
 - With the colours you left out filled in, `ink`, `muted`, `accent`, `good` and `bad` must reach 4.5 to 1 on `surface`, `ink` and `muted` also on `canvas`, `ink` on `band`, and each data colour 3 to 1 on `surface`. A file that does not is refused, with the pair that fails.
 - A Theme whose `colors` are dark already may not have a `dark` block.
 
-Ziffr writes `ziffr.theme/3` only for a Theme with designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file.
+Ziffr writes `ziffr.theme/3` only for a Theme with designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file, so a Pack that holds one states `"ziffr": ">=0.23"` or later (Ziffr sets it when it writes the Pack).
 
 A Theme file holds **no image of its own, no font file and no web address**; the one thing it may say about its logo is `"logo": "pack"` inside a Pack that has a logo, to use the Pack's. Fonts are the ones Ziffr ships, so a file can never load anything from anywhere. Set the logo and background image in Ziffr after importing a file on its own. A name or footer with a web address or markup is refused.
 

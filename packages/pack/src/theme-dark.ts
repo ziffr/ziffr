@@ -7,6 +7,10 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/;
 export const DARK_KEYS = ["canvas", "surface", "ink", "muted", "rule", "accent", "good", "bad", "band"] as const;
 /** Every colour a dark variant needs. */
 export type DarkColours = Record<(typeof DARK_KEYS)[number], string> & { data: string[] };
+/** The colours of Slide Elements a Theme may name: a dark panel, the words and the accent on it, and a pale accent. */
+export type PanelColours = Partial<Record<"cover" | "coverText" | "coverAccent" | "soft", string>>;
+/** What a light Theme's cover is drawn from; the dark variant keeps it unless the dark colours name another. */
+export type LightCover = Pick<DarkColours, "surface" | "ink" | "accent"> & PanelColours;
 /** The colours of a light Theme that a dark variant is worked out from. */
 export type LightColours = Pick<DarkColours, "surface" | "accent" | "good" | "bad" | "data">;
 
@@ -19,6 +23,12 @@ export function contrastRatio(a: string, b: string): number {
   const l = (h: string) => { const [r, g, bl] = rgb(h); return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(bl); };
   const [hi, lo] = [l(a), l(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Two colours mixed, as a colour of its own: `pct` of the first. Plain hex, so files and PowerPoint can read it. */
+export function mixHex(a: string, b: string, pct: number): string {
+  const [x, y] = [rgb(a), rgb(b)];
+  return hex(x.map((v, i) => v * (pct / 100) + y[i] * (1 - pct / 100)));
 }
 
 /** The colour, or the nearest shade of it that reads on `ground` at `min` : 1 (darker on a light ground, lighter on a
@@ -43,15 +53,25 @@ export const DEFAULT_DARK: DarkColours = {
 };
 
 /** What a set of dark colours must keep, as in the Standard Theme checks: text and values 4.5 : 1 on cards, text 4.5 : 1
- * behind them and on the target band, data colours 3 : 1 against cards (WCAG AA). Returns the failing pairs. */
-export function darkProblems(d: DarkColours): string[] {
+ * behind them, on the target band and on the pale accent, data colours 3 : 1 against cards (WCAG AA). With the `light`
+ * colours of its Theme, also the cover's words and accent on the cover, each colour left out filled as a dark
+ * Appearance draws it (`themeVars`). Returns the failing pairs. */
+export function darkProblems(d: DarkColours & PanelColours, light?: LightCover): string[] {
   const out: string[] = [];
-  const all = [...DARK_KEYS.map((k) => d[k]), ...d.data];
+  const panels = [d.cover, d.coverText, d.coverAccent, d.soft].filter((c) => c !== undefined);
+  const all = [...DARK_KEYS.map((k) => d[k]), ...d.data, ...panels];
   if (d.data.length < 1 || d.data.length > 6 || !all.every((c) => typeof c === "string" && HEX6.test(c))) return ["the colours are not six-digit hex colours, or there are not one to six data colours"];
   const need = (name: string, a: string, b: string, min: number) => { if (contrastRatio(a, b) < min) out.push(`${name} ${contrastRatio(a, b).toFixed(2)} < ${min}`); };
   for (const k of ["ink", "muted", "accent", "good", "bad"] as const) need(`${k} on cards`, d[k], d.surface, 4.5);
   for (const k of ["ink", "muted"] as const) need(`${k} behind cards`, d[k], d.canvas, 4.5);
   need("ink on the band", d.ink, d.band, 4.5);
+  need("ink on soft", d.ink, d.soft ?? mixHex(d.accent, d.surface, 32), 4.5);
+  if (light) {
+    const designedText = light.coverText ?? light.surface;
+    const cover = d.cover ?? light.cover ?? light.ink;
+    need("coverText on cover", d.coverText ?? designedText, cover, 4.5);
+    need("coverAccent on cover", d.coverAccent ?? light.coverAccent ?? mixHex(light.accent, designedText, 55), cover, 4.5);
+  }
   d.data.forEach((c, i) => need(`data ${i + 1} on cards`, c, d.surface, 3));
   return out;
 }

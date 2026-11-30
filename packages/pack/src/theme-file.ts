@@ -14,6 +14,12 @@ export const THEME_FILE_FORMAT = "ziffr.theme/1";
 export const THEME_FILE_FORMAT_2 = "ziffr.theme/2";
 /** The format with a designed dark variant (spec 0074). */
 export const THEME_FILE_FORMAT_3 = "ziffr.theme/3";
+/** The oldest Ziffr that reads ziffr.theme/3: an older one refuses the format, so a Pack that holds such a Theme states at
+ * least this `ziffr` minimum. */
+export const THEME_3_SINCE = "0.23";
+/** Whether a Pack's list of Themes holds one of format /3, which needs the Ziffr of `THEME_3_SINCE`. */
+export const holdsTheme3 = (themes: readonly object[] | undefined): boolean =>
+  (themes ?? []).some((t) => (t as { theme?: { format?: unknown } | null }).theme?.format === THEME_FILE_FORMAT_3);
 /** Every Theme file format Ziffr ever published, oldest first. */
 export const THEME_FILE_FORMATS = [THEME_FILE_FORMAT, THEME_FILE_FORMAT_2, THEME_FILE_FORMAT_3] as const;
 /** The exact limits a Theme file is held to, as the Theme editor keeps them. */
@@ -104,13 +110,13 @@ export const THEME_FILE_3_SCHEMA: Schema = (() => {
     ...THEME_FILE_2_SCHEMA,
     $id: "https://ziffr.net/schemas/ziffr.theme-3.json",
     title: "Ziffr Theme (ziffr.theme/3)",
-    description: "A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance.",
+    description: `A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance. A Pack that holds one must state a \`ziffr\` minimum of at least ">=${THEME_3_SINCE}", since an older Ziffr refuses the format.`,
     properties: {
       ...THEME_FILE_2_SCHEMA.properties,
       format: { const: THEME_FILE_FORMAT_3, description: "The format and its version." },
       dark: {
         type,
-        description: "The colours for a dark Appearance, each optional: one left out is worked out from “colors”. Text and values must read at 4.5 : 1 and data colours at 3 : 1 (WCAG AA). Not for a Theme whose “colors” are dark already.",
+        description: "The colours for a dark Appearance, each optional: one left out is worked out from “colors”. Text and values (also coverText and coverAccent on cover, and ink on soft) must read at 4.5 : 1 and data colours at 3 : 1 (WCAG AA). Not for a Theme whose “colors” are dark already.",
         properties,
         additionalProperties: false,
       },
@@ -135,7 +141,7 @@ function logoMeaning(context: ThemeLogoContext) {
 function darkMeaning(t: ThemeFile, at: (path: string, message: string) => void) {
   if (t.dark === undefined) return;
   if (darkAlready(t.colors.surface)) return at("dark", "is not allowed: “colors” are dark already, so the Theme looks the same in every Appearance.");
-  for (const p of darkProblems({ ...workedOutDark(t.colors).colours, ...t.dark }))
+  for (const p of darkProblems({ ...workedOutDark(t.colors).colours, ...t.dark }, t.colors))
     at("dark", `does not read well enough: ${p} (contrast, WCAG AA). A colour left out is worked out from “colors”.`);
 }
 

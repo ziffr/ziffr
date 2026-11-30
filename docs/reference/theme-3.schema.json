@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ziffr.net/schemas/ziffr.theme-3.json",
   "title": "Ziffr Theme (ziffr.theme/3)",
-  "description": "A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance.",
+  "description": "A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance. A Pack that holds one must state a `ziffr` minimum of at least \">=0.23\", since an older Ziffr refuses the format.",
   "type": "object",
   "properties": {
     "format": {
@@ -229,7 +229,7 @@
     },
     "dark": {
       "type": "object",
-      "description": "The colours for a dark Appearance, each optional: one left out is worked out from “colors”. Text and values must read at 4.5 : 1 and data colours at 3 : 1 (WCAG AA). Not for a Theme whose “colors” are dark already.",
+      "description": "The colours for a dark Appearance, each optional: one left out is worked out from “colors”. Text and values (also coverText and coverAccent on cover, and ink on soft) must read at 4.5 : 1 and data colours at 3 : 1 (WCAG AA). Not for a Theme whose “colors” are dark already.",
       "properties": {
         "canvas": {
           "type": "string",

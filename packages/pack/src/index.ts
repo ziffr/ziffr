@@ -14,7 +14,7 @@ export { SLIDE_ELEMENT_KINDS, SLIDE_ELEMENT_LIMITS, SLIDE_TONES, type SlideEleme
 export { checkDeckDescription, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS, DECK_DESCRIPTION_SCHEMA, DECK_DESIGNS, DECK_EMPHASES, SLIDE_CHART_FORMS, SLIDE_METRICS, SLIDE_TYPES, type ChartSlideOptions, type DeckDescription, type DeckDesign, type DeckEmphasis, type DriverTreeSlideOptions, type GapTableSlideOptions, type NoSlideOptions, type SlideAnswer, type SlideChartForm, type SlideDescription, type SlideOptions, type SlideType, type SummarySlideOptions, type TableSlideOptions } from "./deck-description.js";
 export { checkWorkflowTemplateFile, WORKFLOW_TEMPLATE_2_SCHEMA, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file.js";
 export type { WorkflowTemplateFileStep } from "./kinds.js";
-export { checkThemeFile, THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file.js";
+export { checkThemeFile, THEME_3_SINCE, THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file.js";
 export { checkViewDesign, VIEW_DESIGN_SCHEMA, type ViewDesign } from "./view-design.js";
 export { checkAnalysisRecipe, ANALYSIS_RECIPE_SCHEMA, ANALYSIS_RECIPE_SCHEMA_2, drawnOutputs, type AnalysisRecipe, type AnalysisRecipe2, type AnyAnalysisRecipe } from "./analysis-recipe.js";
 export { aimsAtAssistant } from "./assistant-words.js";

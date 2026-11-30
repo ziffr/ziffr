@@ -12,7 +12,7 @@ import { checkFormat, parseJson, under, type FormatCheck, type Problem, type Sch
 import { itemKey, plainText } from "./file-text.js";
 import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./metric-file.js";
 import { checkDashboardTemplateFileValue, dashboardTemplateReferences, DASHBOARD_TEMPLATE_LIMITS, type DashboardTemplateFile } from "./dashboard-template-file.js";
-import { checkThemeFileValue, THEME_FILE_LIMITS, type ThemeFile } from "./theme-file.js";
+import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, THEME_FILE_FORMAT_3, THEME_FILE_LIMITS, type ThemeFile } from "./theme-file.js";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "./logo.js";
 import { checkWidgetTemplateFileValue, widgetTemplateReferences, WIDGET_TEMPLATE_LIMITS, type WidgetTemplateFile } from "./widget-template-file.js";
 import { checkDeckTemplateFileValue, deckTemplateReferences, DECK_TEMPLATE_LIMITS, type DeckTemplateFile } from "./deck-template-file.js";
@@ -330,6 +330,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
     if (p.ziffr === undefined || versionBelow(p.ziffr, MADE_FOR_SINCE)) at(p.ziffr === undefined ? "madeFor" : "ziffr", `“madeFor” needs the field “ziffr”, at least “>=${MADE_FOR_SINCE}”: an older Ziffr does not read it.`);
   }
   if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
+  if (holdsTheme3(p.contents.themes) && (p.ziffr === undefined || versionBelow(p.ziffr, THEME_3_SINCE))) at(p.ziffr === undefined ? "contents.themes" : "ziffr", `A ${THEME_FILE_FORMAT_3} Theme needs the field “ziffr”, at least “>=${THEME_3_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);
     if (why) at("logo", why);

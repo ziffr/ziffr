@@ -32,7 +32,7 @@ export type DarkSource = "designed" | "derived" | "default";
 export function darkOf(t: ThemeTokens): { colours: ThemeDarkColours; source: DarkSource } | null {
   if (darkAlready(t.surface)) return null;
   const own = cleanDark(t.dark);
-  if (own && darkProblems(own).length === 0) return { colours: own, source: "designed" };
+  if (own && darkProblems(own, t).length === 0) return { colours: own, source: "designed" };
   return workedOutDark(t);
 }
 
