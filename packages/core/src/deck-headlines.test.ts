@@ -120,8 +120,9 @@ describe("how many are on target", () => {
   const low = { polarity: "lower", target_min: null, target_max: 100 } as const;
   check([
     several("which are not, lower is better among them", [["Revenue", 120], ["Costs", 120, low], ["Churn", 80, low], ["Leads", 80]], ["2 of 4 targets met in October 2026; not met: Costs and Leads", "Revenue was 20 € above target in October 2026, at 120 €"]),
-    several("all", [["Revenue", 100], ["Leads", 101]], ["All 2 targets met in October 2026", "Revenue was on target in October 2026: 100 € against 100 €"]),
-    several("none", [["Revenue", 1], ["Leads", 2]], ["None of 2 targets met in October 2026", "Revenue was 99 € below target in October 2026, at 1 €"]),
+    several("all", [["Revenue", 100], ["Leads", 101]], ["Both targets met in October 2026", "Revenue was on target in October 2026: 100 € against 100 €"]),
+    several("all of three", [["Revenue", 100], ["Leads", 101], ["Visits", 102]], ["All 3 targets met in October 2026", "Revenue was on target in October 2026: 100 € against 100 €"]),
+    several("none", [["Revenue", 1],["Leads", 2]], ["None of 2 targets met in October 2026", "Revenue was 99 € below target in October 2026, at 1 €"]),
     several("only those with a target and a value are counted", [["Revenue", 120], ["Leads", 80], ["Visits", 5, { target_min: null }], ["Calls", null]], ["1 of 2 targets met in October 2026; not met: Leads", "Revenue was 20 € above target in October 2026, at 120 €"]),
     several("one with a target is no count", [["Revenue", 120], ["Visits", 5, { target_min: null }]], ["Revenue was 20 € above target in October 2026, at 120 €"]),
     several(
@@ -135,8 +136,8 @@ describe("how many are on target", () => {
   const q = metric("Hires", { target_min: 2, period: "quarter" });
   check([
     ["periods that differ", { show: "metrics", metrics: [a, q] }, data([[a, months(10, 120)], [q, [{ period: "2026-07-01", value: 1 }]]]), ["1 of 2 targets met in their latest periods; not met: Hires", "Revenue was 20 € above target in October 2026, at 120 €"]],
-    ["a period that is not over is left aside", { show: "metrics", metrics: [a, q] }, data([[a, months(10, 120, 1)], [q, [{ period: "2026-07-01", value: 3 }]]]), ["All 2 targets met in their latest full periods", "Revenue is at 1 € so far in November 2026; the target is 100 €"]],
-    ["one shared full period is named", { show: "metrics", metrics: [a, b] }, data([[a, months(10, 120, 1)], [b, months(10, 130)]]), ["All 2 targets met in October 2026", "Revenue is at 1 € so far in November 2026; the target is 100 €"]],
+    ["a period that is not over is left aside", { show: "metrics", metrics: [a, q] }, data([[a, months(10, 120, 1)], [q, [{ period: "2026-07-01", value: 3 }]]]), ["Both targets met in their latest full periods", "Revenue is at 1 € so far in November 2026; the target is 100 €"]],
+    ["one shared full period is named", { show: "metrics", metrics: [a, b] }, data([[a, months(10, 120, 1)], [b, months(10, 130)]]), ["Both targets met in October 2026", "Revenue is at 1 € so far in November 2026; the target is 100 €"]],
   ]);
 });
 
