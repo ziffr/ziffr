@@ -1,7 +1,8 @@
 "use client";
 // Present for a deck Ziffr makes (GLOSSARY: Deck, Slide; spec 0069): one slide at a time, as large as the screen allows,
 // held at 16:9 upright or sideways. Next and Previous by buttons, arrow keys, space (with Shift: back), or a swipe; Escape
-// leaves. It only reads: it writes nothing, and holds only the drawing the server sent for this person.
+// leaves. It only reads: it writes nothing, and holds only the drawing the server sent for this person. Through a View
+// Link there is nowhere to leave to, and nothing to download.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,8 +11,8 @@ import { slideFontsHref } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 
-/** The presentation of one deck. */
-export function Presenter({ name, drawing, start, back }: { name: string; drawing: DeckDrawing; start: number; back: string }) {
+/** The presentation of one deck. `back` is where leaving goes (none on a View Link); `note` stands beside the name. */
+export function Presenter({ name, drawing, start, back, note }: { name: string; drawing: DeckDrawing; start: number; back?: string; note?: string }) {
   const last = drawing.slides.length - 1;
   const [at, setAt] = useState(Math.min(Math.max(0, Math.trunc(start)), Math.max(0, last)));
   const router = useRouter();
@@ -29,7 +30,7 @@ export function Presenter({ name, drawing, start, back }: { name: string; drawin
         if (e.key === " " && control.tagName === "A") { e.preventDefault(); control.click(); }
         return;
       }
-      if (e.key === "Escape") router.push(back);
+      if (e.key === "Escape" && back) router.push(back);
       else if (e.key === " " && e.shiftKey) step(-1);
       else if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) step(1);
       else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) step(-1);
@@ -61,7 +62,8 @@ export function Presenter({ name, drawing, start, back }: { name: string; drawin
       <link rel="stylesheet" href={slideFontsHref(drawing.look.fonts)} />
       <div className="flex min-h-14 items-center justify-between gap-2 px-3">
         <span className="min-w-0 truncate text-sm text-white/80">{name}</span>
-        <Link href={back} aria-label="Leave the presentation" className={button}><X aria-hidden className="size-5" /></Link>
+        {note && <span className="ml-auto shrink-0 text-xs text-white/60">{note}</span>}
+        {back && <Link href={back} aria-label="Leave the presentation" className={button}><X aria-hidden className="size-5" /></Link>}
       </div>
       <div className="grid min-h-0 flex-1 place-items-center">
         <div style={{ width: "min(100vw, calc((100dvh - 7rem) * 16 / 9))" }}>
