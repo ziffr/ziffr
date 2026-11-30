@@ -1,7 +1,7 @@
 // The reading of a value nobody asked for (spec 0077): names in several languages and scripts, short names, and every
 // message that must be asked about instead of recorded.
 import { describe, expect, it } from "vitest";
-import { CAPTURE_CHARS, readCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
+import { CAPTURE_CHARS, CAPTURE_VALUES, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
 
 const ctx: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de", "es", "fr", "it", "nl"], yearStartOf: () => 1 };
 
@@ -184,5 +184,128 @@ describe("never on a guess", () => {
     const started = Date.now();
     read("5 ".repeat(200), many);
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+});
+
+const steps = figure("Steps", { otherNames: ["Schritte", "pas", "pasos", "passi", "stappen", "歩数"] });
+const several = [calories, weight, steps, churn];
+/** The words of each part, or why nothing is read. */
+const cut = (message: string, over: Partial<CaptureContext> = {}, figures: CaptureFigure[] = several) => {
+  const split = splitCapture(message, figures, { ...ctx, ...over });
+  return split.ok ? split.parts.map((p) => p.words) : split.why;
+};
+/** What each part reads as: a value as [Metric, number], anything else by its kind. */
+const values = (message: string, over: Partial<CaptureContext> = {}, figures: CaptureFigure[] = several) => {
+  const split = splitCapture(message, figures, { ...ctx, ...over });
+  if (!split.ok) return [split.why];
+  return split.parts.map((p) => {
+    const r = readCapture(p.words, figures, { ...ctx, ...over });
+    return r.kind === "value" ? [r.figure, r.value] : r.kind;
+  });
+};
+
+describe("several values in one message", () => {
+  it.each<[string, CaptureContext["style"], string]>([
+    ["Gewicht 81.2, steps 9000", "1,234.5", "en"],
+    ["Gewicht 81.2,steps 9,000", "1,234.5", "en, digits grouped by a comma"],
+    ["Gewicht 81,2, Schritte 9.000", "1.234,5", "de"],
+    ["Gewicht 81,2,Schritte 9000", "1.234,5", "de, no space after the separator"],
+    ["Gewicht 81,2; Schritte 9 000", "1 234,5", "fr, digits grouped by a space"],
+    ["Gewicht 81,2, pas 9 000", "1 234,5", "fr"],
+    ["Gewicht 81,2, pasos 9000", "1.234,5", "es"],
+    ["Gewicht 81.2\npassi 9'000", "1'234.5", "it, apostrophes"],
+    ["Gewicht 81,2\nstappen: 9000", "1.234,5", "nl"],
+    ["体重81.2、歩数9000", "1,234.5", "ja"],
+    ["体重：８１．２，歩数：９０００", "1,234.5", "ja, full width"],
+    ["الوزن 81.2، steps 9000", "1,234.5", "ar"],
+  ])("reads %j (%s, %s)", (message, style) => {
+    expect(values(message, { style })).toEqual([[weight.id, 81.2], [steps.id, 9000]]);
+  });
+
+  it("asks which Metric about a part that gives a number and a unit only", () => {
+    expect(values("81.2 kg, 9000 steps")).toEqual(["which_metric", [steps.id, 9000]]);
+  });
+
+  it.each<[string, CaptureContext["style"]]>([
+    ["steps 1, 233", "1,234.5"],
+    ["Gewicht 81, 5", "1.234,5"],
+    ["Gewicht 81 , 5 yesterday", "1,234.5"],
+    ["Gewicht 81,5,9000", "1.234,5"],
+    ["Gewicht 81,500 steps", "1,234.5"],
+    ["Gewicht 81 500 steps", "1 234,5"],
+    ["steps 9000, 81 kg", "1,234.5"],
+  ])("keeps %j together and records nothing from it (%s)", (message, style) => {
+    expect(cut(message, { style })).toEqual([message]);
+    expect(["which_value", "unclear"]).toContain(values(message, { style })[0]);
+  });
+
+  it("settles one mark before three digits by the Number Style, as for one value", () => {
+    expect(values("steps 9,000", { style: "1,234.5" })).toEqual([[steps.id, 9000]]);
+    expect(values("steps 9,000", { style: "1.234,5" })).toEqual([[steps.id, 9]]);
+  });
+
+  it.each([
+    "kcal 900", "kcal 900,", "kcal\n1233", "1233\nkcal", "kcal, 900", "kcal 900, yesterday", "yesterday\nkcal 900",
+    "Calories about 900", "hello, my kcal 900", "kcal 900, estimate",
+  ])("reads %j whole, as one message", (message) => {
+    expect(cut(message)).toEqual([message]);
+  });
+
+  it("reads whole what was one value before, and refuses words beside it as before", () => {
+    expect(values("kcal 900, yesterday")).toEqual([[calories.id, 900]]);
+    expect(values("kcal 900, estimate")).toEqual(["unclear"]);
+  });
+
+  it("pairs names and numbers on lines of their own only in one order", () => {
+    expect(values("kcal\n900\nsteps\n9000")).toEqual([[calories.id, 900], [steps.id, 9000]]);
+    expect(values("900\nkcal\n9000\nsteps")).toEqual([[calories.id, 900], [steps.id, 9000]]);
+    // A name between two numbers, or two names before two numbers: nothing is paired.
+    expect(values("900\nsteps\n9000")).toEqual(["which_metric", "which_value", "which_metric"]);
+    expect(values("kcal\nsteps\n900\n9000")).toEqual(["which_value", "which_value", "which_metric", "which_metric"]);
+  });
+
+  it("lets no unclear part hold up another", () => {
+    expect(values("kcal 900, steps lots, thanks, bananas 5, Gewicht 81")).toEqual([[calories.id, 900], "unclear", "no_match", "no_match", [weight.id, 81]]);
+  });
+
+  it("cuts nothing inside a name or a date", () => {
+    const eu = figure("Revenue, EU");
+    expect(values("Revenue, EU 5; steps 9", {}, [eu, steps])).toEqual([[eu.id, 5], [steps.id, 9]]);
+    expect(cut("steps 9 on November 5, 2026, kcal 900")).toEqual(["steps 9 on November 5, 2026", "kcal 900"]);
+  });
+
+  it("hands each part the period words found elsewhere in the message", () => {
+    const split = splitCapture("yesterday, kcal 900, steps 9000 today", several, ctx);
+    expect(split.ok && split.parts).toEqual([
+      { words: "kcal 900", periodsElsewhere: ["yesterday", "today"] },
+      { words: "steps 9000 today", periodsElsewhere: ["yesterday"] },
+    ]);
+  });
+
+  it("takes a year beside a name as the value", () => {
+    expect(values("steps 2026, kcal 2050")).toEqual([[steps.id, 2026], [calories.id, 2050]]);
+  });
+
+  it("holds at most ten values and a bounded message", () => {
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `steps ${i + 1}`).join(", ");
+    expect(cut(lines(CAPTURE_VALUES))).toHaveLength(CAPTURE_VALUES);
+    expect(cut(lines(CAPTURE_VALUES + 1))).toBe("too_many");
+    expect(cut(`${lines(2)}${" ".repeat(CAPTURE_CHARS)}`)).toBe("too_long");
+  });
+
+  it("stays quick for the longest message among many Metrics", () => {
+    const many = Array.from({ length: 300 }, (_, i) => figure(`Metric ${i}`, { otherNames: [`m${i}x`, `n${i}x`] }));
+    const started = Date.now();
+    expect(values("5\n".repeat(CAPTURE_VALUES), {}, many)).toHaveLength(CAPTURE_VALUES);
+    expect(values(",".repeat(CAPTURE_CHARS), {}, many)).toEqual(["no_match"]);
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+});
+
+describe("periodsNamed", () => {
+  it("names the periods of a Metric's length, a day inside one too", () => {
+    expect(periodsNamed(["yesterday", "today"], "day", ctx)).toEqual(["2026-11-17", "2026-11-18"]);
+    expect(periodsNamed(["yesterday"], "month", ctx)).toEqual(["2026-11-01"]);
+    expect(periodsNamed(["last month"], "day", ctx)).toEqual([]);
   });
 });
