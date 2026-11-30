@@ -47,7 +47,8 @@ const revenue = [8.2, 8.6, 9.4, 9.1, 9.6, 10.1, 10.8, 11.0, 11.7, 11.2, 11.9, 12
 const costs = [3.1, 3.2, 3.6, 3.5, 3.7, 3.9, 4.2, 4.2, 4.5, 4.4, 4.6, 4.8];
 const margins = revenue.map((r, i) => Math.round(((r - costs[i]!) / r) * 1000) / 10);
 
-const DATA: CanvasData = {
+// Only what the made drawing reads; the rest of what a dashboard is sent is left out.
+const PART: Partial<CanvasData> = {
   metrics: [
     metric(1, "Revenue", { target_min: 12 }),
     metric(2, "Quota"),
@@ -71,6 +72,7 @@ const DATA: CanvasData = {
   yearStart: 1,
   numberStyle: "1,234.5",
 };
+const DATA = PART as CanvasData;
 
 const slide = (type: string, metrics: number[], options: Record<string, unknown> = {}, more: Partial<SlideSource> = {}) => slideOf(type, { metrics, options, ...more });
 

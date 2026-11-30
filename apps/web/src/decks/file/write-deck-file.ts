@@ -63,7 +63,8 @@ async function pictures(slides: SlideDrawing[], png: DeckFileOptions["png"]) {
     if (!bytes || !type) continue;
     const name = `ziffr${names.size + 1}.${type}`;
     names.set(src, name);
-    media[`ppt/media/${name}`] = bytes;
+    // A copy: the package takes bytes in memory of their own, which what a caller hands in need not be.
+    media[`ppt/media/${name}`] = new Uint8Array(bytes);
   }
   return { names, media };
 }

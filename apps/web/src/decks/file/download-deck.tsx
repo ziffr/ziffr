@@ -8,6 +8,7 @@ import { readDeckForFile } from "@/app/deck-file-actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
+import { deckFileName } from "./file-name";
 import { rasterise } from "./rasterise";
 import type { DeckFileKind } from "./write-deck-file";
 
@@ -35,8 +36,7 @@ export function DownloadDeck({ id, className }: { id: number; className?: string
       // Loaded when asked for: nobody who only looks at a deck pays for the writer.
       const { writeDeckFile } = await import("./write-deck-file");
       const bytes = await writeDeckFile(drawing, { kind, title: name, address, png: rasterise });
-      const plain = name.replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ").trim().slice(0, 100) || "Deck";
-      save(bytes, `${plain}${kind === "google" ? " (Google Slides)" : ""}.pptx`);
+      save(bytes, deckFileName(name, kind));
       toast.success("PowerPoint file downloaded");
     } catch (err) {
       toast.error("Not downloaded", { description: shown(err) });

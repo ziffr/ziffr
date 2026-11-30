@@ -87,7 +87,7 @@ describe("a deck's file against its screen", () => {
       for (const element of xml.matchAll(/<p:(sp|cxnSp|graphicFrame|pic)>[\s\S]*?<\/p:\1>/g)) {
         const [body, tag] = [element[0], element[1]!];
         const ph = /<p:ph type="(\w+)"/.exec(body)?.[1];
-        const id = ph ? objects.find((o) => o.placeholder === PLACEHOLDERS[ph])?.id : /<p:cNvPr id="\d+" name="([^"]*)"/.exec(body)?.[1];
+        const id = ph ? objects.find((o) => "placeholder" in o && o.placeholder === PLACEHOLDERS[ph])?.id : /<p:cNvPr id="\d+" name="([^"]*)"/.exec(body)?.[1];
         let seen = id ? screen[id] : undefined;
         let file = placeOf(body) ?? (ph ? (placeholderPlace(layout, ph) ?? placeholderPlace(master, ph)) : undefined);
         if (!seen || !file) {
