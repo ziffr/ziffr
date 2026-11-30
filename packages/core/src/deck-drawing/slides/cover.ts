@@ -1,6 +1,7 @@
 // The cover slide (spec 0069; GLOSSARY: Slide, Slide Type): the deck's name, the period and the day, and an agenda made
 // from the headlines that follow, in the form its Deck Design gives. It reads no Metric. Pure.
-import { badge } from "../frame";
+import type { DeckDesignId } from "../designs";
+import { badge, barArrow } from "../frame";
 import { para, type Obj } from "../objects";
 import type { AgendaEntry, Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
@@ -19,11 +20,11 @@ function title({ pen, measure }: Region, words: string, x: number, y: number, w:
 }
 
 /** The period and the day under the name, and the footer words at the bottom. */
-function facts({ pen, measure }: Region, content: CoverContent, x: number, y: number, w: number, tone: [Role, Role]): Obj[] {
+function facts({ pen, measure }: Region, content: CoverContent, x: number, y: number, w: number, tone: [Role, Role], footerY = 664): Obj[] {
   return [
     pen.text({ x, y, w, h: 28 }, [measure.fit(content.period, w, { size: 18 }, 1)], { size: 18, color: tone[0] }),
     pen.text({ x, y: y + 32, w, h: 24 }, [measure.fit(content.date, w, { size: 14 }, 1)], { color: tone[1] }),
-    ...(content.footer ? [pen.text({ x, y: 664, w: 440, h: 34 }, [measure.fit(content.footer, 440, { size: 11 }, 2)], { size: 11, color: "muted", line: 1.4, role: "footer" })] : []),
+    ...(content.footer ? [pen.text({ x, y: footerY, w: 440, h: 34 }, [measure.fit(content.footer, 440, { size: 11 }, 2)], { size: 11, color: "muted", line: 1.4, role: "footer" })] : []),
   ];
 }
 
@@ -67,6 +68,29 @@ function band(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
+/** The takeaway bar: the name above, and the agenda in the bar at the bottom, named on its arrow. */
+function bar(content: CoverContent, region: Region): Obj[] {
+  const { pen, measure, design } = region;
+  const { y, h } = design.cover.panel;
+  const { x } = design.cover;
+  const objects: Obj[] = [pen.rect({ x, y: 160, w: 56, h: 4 }, "accent"), title(region, content.title, x, 184, 1152, "ink")];
+  objects.push(...facts(region, content, x, 344, 640, ["ink", "muted"], y - 50));
+  if (content.agenda.length) {
+    objects.push(barArrow(pen, { x: 0, y, w: 200, h }));
+    objects.push(pen.text({ x: 24, y, w: 132, h }, ["Agenda"], { size: 22, color: "panel", bold: true, valign: "middle" }));
+  }
+  content.agenda.slice(0, 4).forEach((entry, i) => {
+    const left = 232 + i * 250;
+    objects.push(badge(pen, left + 16, y + 40, number(i), 16, "panelmark", "panel"));
+    const headline = measure.fit(entry.headline, 234, { size: 12 }, 5);
+    objects.push(pen.text({ x: left, y: y + 68, w: 234, h: 126 }, [para(entry.section), para(headline, { size: 12, color: "panelmark", bold: false })], { color: "paneltext", bold: true, line: 1.4 }));
+  });
+  return objects;
+}
+
+/** How each design's cover is drawn. */
+const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = { band, column, "column-right": column, "takeaway-bar": bar };
+
 /** The cover. */
 export const cover: SlideType<CoverContent> = {
   id: "cover",
@@ -83,5 +107,5 @@ export const cover: SlideType<CoverContent> = {
   /**
    *
    */
-  draw: (content, region) => (region.design.id === "band" ? band(content, region) : column(content, region)),
+  draw: (content, region) => COVERS[region.design.id](content, region),
 };

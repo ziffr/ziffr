@@ -5,7 +5,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import type { DeckLook, SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck";
-import type { Cell, ConnectorObj, LineObj, Obj, Para, ShapeObj, TableObj, TextBody } from "@ziffr/core/deck-drawing/objects";
+import { ARROW_TIP, type Cell, type ConnectorObj, type LineObj, type Obj, type Para, type ShapeObj, type TableObj, type TextBody } from "@ziffr/core/deck-drawing/objects";
 import type { Role } from "@ziffr/core/deck-drawing/theme";
 
 import { slideFontStack } from "./fonts";
@@ -74,14 +74,21 @@ function setting(body: TextBody, paint: Paint): CSSProperties {
 
 const column = (body: TextBody): CSSProperties => ({ display: "flex", flexDirection: "column", justifyContent: { top: "flex-start", middle: "center", bottom: "flex-end" }[body.valign] });
 
+/** The corners of a shape that is no rectangle or ellipse, from its own top left. */
+function corners({ shape, w, h }: ShapeObj): string {
+  if (shape === "diamond") return `${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}`;
+  const neck = w - ARROW_TIP * Math.min(w, h);
+  return `0,0 ${neck},0 ${w},${h / 2} ${neck},${h} 0,${h}`;
+}
+
 function Shape({ o, paint }: { o: ShapeObj; paint: Paint }) {
   const stroke = o.stroke && `${o.stroke.width}px ${o.stroke.dash ? "dashed" : "solid"} ${paint.colour(o.stroke.color)}`;
   const common = { "data-id": o.id, "data-kind": "shape", "data-role": o.role, role: o.alt ? "img" : undefined, "aria-label": o.alt };
   return (
     <>
-      {o.shape === "diamond" ? (
+      {o.shape === "diamond" || o.shape === "homePlate" ? (
         <svg {...common} width={o.w} height={o.h} style={{ ...box(o.x, o.y, o.w, o.h), overflow: "visible", opacity: o.opacity }}>
-          <polygon points={`${o.w / 2},0 ${o.w},${o.h / 2} ${o.w / 2},${o.h} 0,${o.h / 2}`} fill={o.fill ? paint.colour(o.fill) : "none"} />
+          <polygon points={corners(o)} fill={o.fill ? paint.colour(o.fill) : "none"} />
         </svg>
       ) : (
         <div {...common} style={{ ...box(o.x, o.y, o.w, o.h), background: o.fill && paint.colour(o.fill), border: stroke, opacity: o.opacity, borderRadius: o.shape === "ellipse" ? "50%" : 0 }} />

@@ -79,10 +79,14 @@ export type TextObj = Common & Box & {
 /** A line around a shape. */
 export type Stroke = { color: Role; width: number; dash?: boolean };
 
+/** How far the point of a `homePlate` reaches in, as a share of its shorter side. */
+export const ARROW_TIP = 0.25;
+
 /** A preset shape, with or without words in it. */
 export type ShapeObj = Common & Box & {
   type: "shape";
-  shape: "rect" | "ellipse" | "diamond";
+  /** `homePlate` is PowerPoint's arrow pointing right: a rectangle with a point at its right end. */
+  shape: "rect" | "ellipse" | "diamond" | "homePlate";
   fill?: Role;
   /** 0 to 1. */
   opacity?: number;

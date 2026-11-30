@@ -151,6 +151,19 @@ describe("drawing a deck", () => {
     expect(drawDeck(input({ theme }), types).look.fonts).toEqual({ head: "playfair", body: "inter" });
     expect(drawDeck(input({ theme, fonts: "office" }), types).look.fonts).toEqual({ head: "georgia", body: "arial" });
   });
+
+  it("makes the takeaway bar tall under a so-what and slim without one, with a strip naming each section", () => {
+    const told = saying("told", "Summary", {
+      fill: () => ({ headline: "It rose", source: "Ziffr", aside: { points: [{ lead: "Why", words: "Large accounts" }] }, content: "told" }),
+    });
+    const slides = drawDeck(input({ design: "takeaway-bar", slides: [slide("told"), slide("chart")] }), { ...types, told }).slides;
+    expect(slides.map((s) => [s.form, s.layout.objects.some((o) => o.type === "shape" && o.shape === "homePlate")])).toEqual([
+      ["full", true],
+      ["wide", false],
+    ]);
+    expect(words(slides[0]!.objects)).toEqual(expect.arrayContaining(["So what", "Why\nLarge accounts"]));
+    expect(flatten(slides[1]!.objects).flatMap((o) => (o.type === "text" && o.role === "tracker" ? [said(o)] : []))).toEqual(["Summary", "Performance"]);
+  });
 });
 
 describe("the drawing's objects", () => {
