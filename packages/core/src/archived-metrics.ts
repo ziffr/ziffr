@@ -8,6 +8,7 @@ import { openOne } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { closeActions } from "./action-state";
+import { stopWaiting } from "./lock-wait";
 import { recordVersion } from "./versions";
 import { visibleMetricIds } from "./access";
 import { allRows, getMetrics } from "./workspace-data";
@@ -42,6 +43,8 @@ export async function archiveMetric(actor: Actor, metricId: number, origin: { ac
   // In the demo a visitor archives only a Metric of their own: what the seed made is everyone's (spec 0051, ticket 11).
   await refuseSeededOne(actor, "metrics", m.id);
   if (m.archived_at) return { archived: false };
+  // Bringing it back later locks nothing that waited. Before the write, so a failure archives nothing.
+  await stopWaiting([m.id]);
   // Only a Metric that is not archived yet, so two presses at once archive (and record) it once.
   const { data, error } = await db().from("metrics").update({ archived_at: new Date().toISOString(), archived_by: actor.personId })
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id");

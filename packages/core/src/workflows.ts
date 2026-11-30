@@ -21,6 +21,7 @@ import { localTime, workspaceClock } from "./workspace-clock";
 import { ensureBaseline, recordVersion } from "./versions";
 import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
+import { stopWaiting } from "./lock-wait";
 import { getGroups } from "./access";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition } from "./alert-rules";
@@ -265,11 +266,15 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
     if ((((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | undefined)?.steps ?? []).some((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot")) throw new WorkflowRefused("This key cannot delete a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who approves and who is told.");
     seen = data!.updated_at as string;
   }
+  // Read first: deleting the Workflow takes it off its Metrics.
+  const { data: used, error } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", id);
+  if (error) throw new Error("The Workflow could not be deleted.", { cause: error });
   let q = db().from("workflows").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
   // For a key: not if the Workflow gained an Approve step since it was read.
   if (seen) q = q.eq("updated_at", seen);
   const { data: gone } = await q.select("id");
   if (seen && !gone?.length) throw new WorkflowRefused("The Workflow changed meanwhile. Read it again and retry.");
+  if (gone?.length) await stopWaiting((used ?? []).map((m) => Number(m.id)));
 }
 
 /** A Metric's owner decides which Workflow its values take (none for Derived Metrics). */
@@ -278,6 +283,9 @@ export async function setMetricWorkflow(actor: Actor, metricId: number, workflow
   if (!m || m.owner_id !== actor.personId || m.formula) throw new Forbidden();
   const wf = workflowId === null ? null : (await db().from("workflows").select("id, name").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
+  const had = (m.workflow_id as number | null) ?? null;
+  // A period that waits for its Lock never passes to another Workflow. Before the write, so a failure locks nothing.
+  if (had !== workflowId && (opts.from === undefined || opts.from === had)) await stopWaiting([metricId]);
   // `from`: a key checked who approves for the Workflow the Metric had then, so it is written only if it still has it.
   let write = db().from("metrics").update({ workflow_id: workflowId }).eq("id", metricId).eq("workspace_id", actor.workspaceId);
   if (opts.from !== undefined) write = opts.from === null ? write.is("workflow_id", null) : write.eq("workflow_id", opts.from);
