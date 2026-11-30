@@ -21,7 +21,7 @@ const field = "min-h-11 w-full rounded-[var(--radius-input)] border border-input
 const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** The form: a name, the Metrics to add up, from when they count and what the Total aims at. */
-export function TotalForm({ choices, yearStart }: { choices: TotalChoice[]; yearStart: YearStart }) {
+export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[]; yearStart: YearStart; today: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export function TotalForm({ choices, yearStart }: { choices: TotalChoice[]; year
               <Label htmlFor="total-from" className="mb-1.5 block">Count them from</Label>
               <select id="total-from" name="from" className={field} defaultValue="">
                 <option value="">First period with a value</option>
-                {periodChoices(first.period, yearStart).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                {periodChoices(first.period, yearStart, today).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               </select>
             </div>
           )}

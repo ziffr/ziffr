@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
 
 /** A call that sends something to somewhere else: mail, a chat, a request, or the sign-in service's mail. */
-const WAY_OUT = /\b(sendMail|callSlack|callTelegram|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "node:(https|http2|tls|dgram)"|new WebSocket\(/;
+const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "node:(https|http2|tls|dgram)"|new WebSocket\(/;
 
 /** Each file that holds one, and how a Practice Workspace is kept out of it. */
 const KEPT_BY: Record<string, string> = {
@@ -35,7 +35,9 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/installation-telegram-test.ts": "an Installation Admin's own test of the bot, of no Workspace",
   "packages/core/src/installation-settings.ts": "the Installation's own settings checks, of no Workspace",
   // Microsoft Teams (spec 0076).
-  "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace, and nothing calls sendTeamsActivity yet; whatever first does must ask heldBack",
+  "packages/core/src/teams-confirm.ts": "no confirmation starts for a Practice Workspace (teamsConfirmationAddress asks heldBack); tellChat asks heldBack before it sends",
+  "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace; every caller of sendTeamsActivity below is kept out",
+  "packages/core/src/teams-inbound.ts": "the answer to a connect code asks heldBack with the Workspace the code was made in; a code that names none is answered with fixed words",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",

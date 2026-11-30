@@ -2,11 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ReadDeck } from "@ziffr/core/deck-read";
-import type { Theme } from "@ziffr/core/types";
+import type { Metric, Theme } from "@ziffr/core/types";
+import type { ViewPayload } from "@ziffr/core/view-links";
 
 import { Presenter } from "@/app/decks/[id]/present/presenter";
 import { DECK, slideOf, THEMES } from "./check/samples";
-import { drawMadeDeck } from "./made-drawing";
+import { drawLinkDeck, drawMadeDeck } from "./made-drawing";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -20,16 +21,41 @@ const read = (themes: Theme[], hidden = false): ReadDeck => ({
 
 describe("a deck Ziffr made, drawn for the screen", () => {
   it("draws the slides it was given and leaves hidden ones out", () => {
-    expect(drawMadeDeck(read([theme]))!.slides.map((s) => s.type)).toEqual(["cover", "about"]);
-    expect(drawMadeDeck(read([theme], true))!.slides.map((s) => s.type)).toEqual(["cover"]);
+    expect(drawMadeDeck(read([theme]), "2026-11-30")!.slides.map((s) => s.type)).toEqual(["cover", "about"]);
+    expect(drawMadeDeck(read([theme], true), "2026-11-30")!.slides.map((s) => s.type)).toEqual(["cover"]);
+  });
+
+  it("dates the slides the Workspace's day, whatever day it is where the server stands", () => {
+    expect(JSON.stringify(drawMadeDeck(read([theme]), "2027-01-01"))).toContain("1 January 2027");
   });
 
   it("draws nothing when the Workspace has no Theme", () => {
-    expect(drawMadeDeck(read([]))).toBeNull();
+    expect(drawMadeDeck(read([]), "2026-11-30")).toBeNull();
+  });
+
+  it("draws a View Link's slides without a link into Ziffr or away from it, and says what is not shown", () => {
+    const shown = read([theme]);
+    const slides = [slide("cover"), { ...slide("definitions"), metrics: [1] }, slide("about")];
+    // As the core sends it through a link: without a description or a Calculation Note.
+    const metric = { id: 1, slug: "m1", name: "Visits", period: "month", description: "", calculation_note: "", formula: null, total: null, sources: ["manual"] } as unknown as Metric;
+    const data = { ...shown.data, metrics: [metric], series: {} };
+    const view = { type: "deck", id: 1, name: "Review", themeId: null, data, footer: null, asOf: "2026-03-04T23:30:00Z", document: { ...shown.deck.description, slides } } as ViewPayload;
+    const drawing = drawLinkDeck(view, "2026-03-05")!;
+    expect(drawing.slides.map((s) => s.type)).toEqual(["cover", "definitions", "about"]);
+    const words = JSON.stringify(drawing);
+    expect(words).toContain("Not shown through a View Link.");
+    expect(words).not.toMatch(/No description|No calculation described|"href"/);
+    // Dated the Workspace's day the numbers are from (already the 5th there, the 4th in UTC).
+    expect(words).toContain("5 March 2026");
+    expect(words).not.toContain("4 March 2026");
+    const html = renderToStaticMarkup(<Presenter name="Review" drawing={drawing} start={0} note="Numbers as of 5 March" />);
+    expect(html).toContain("Numbers as of 5 March");
+    expect(html).not.toContain("Leave the presentation");
+    expect(html).not.toContain("Download");
   });
 
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {
-    const drawing = drawMadeDeck(read([theme]))!;
+    const drawing = drawMadeDeck(read([theme]), "2026-11-30")!;
     const html = renderToStaticMarkup(<Presenter name="Review" drawing={drawing} start={1} back="/decks" />);
     expect(html).toContain("Slide 2 of 2");
     expect(html).toContain('aria-label="Previous slide"');

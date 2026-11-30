@@ -171,7 +171,7 @@ On the same page as the Workspace's time, Owners and Admins can set the default 
 
 ### Workspace time
 
-Ziffr counts days, working days and Due Dates in the Workspace's own time. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
+Ziffr counts days, working days and Due Dates in the Workspace's own time. So is the day, week, month, quarter or year a value is for: a value sent just after midnight here counts for the new day, a period that has not begun here is refused as in the future, and "yesterday" in a reply means the day before this Workspace's today. This is the same for everyone in the Workspace, wherever they are. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
 
 | Option | What it does |
 | --- | --- |
@@ -417,9 +417,28 @@ A bot cannot find anyone by email or phone number, so everyone connects their ow
 
 Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The box says so as well.
 
+### Microsoft Teams
+
+Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace). Ziffr does not send requests for numbers by Teams yet: the app only answers the codes you send it.
+
+1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
+2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
+3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+
+**Disconnect Teams** makes the Workspace forget the organisation, everyone's links to it, and any code still waiting; the app stays in Teams until your administrator removes it.
+
+#### Who is who in Teams
+
+Ziffr looks for a person only among the people of the connected organisation who have the Ziffr app: a member by the address they sign in with, a Contact by the address the Workspace keeps, compared with the sign-in name Teams gives. The email address Teams gives counts too, but only when it ends in the same domain as the sign-in name, because an administrator can set it to any address. Someone Ziffr does not find this way links their account with a code. Nobody can link another person's account, Owners and Admins included.
+
+- **Your address in Teams differs.** Under **Your Teams account**, choose **Link my Teams account** and, within ten minutes, send the Ziffr app from your own account the message shown, which starts with `link`. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Forget me on Teams** removes it; Ziffr may then find you by your address again.
+- **A Contact's address differs.** The Contact makes a code on their [personal form](10-metrics.md#the-personal-form-link) with **Link my Teams account**, sends it to the app, and receives an email at the address the Workspace keeps. Nothing is connected until they open its link, type the four-digit number the app showed in their chat, and press **Confirm**, within 30 minutes. Three wrong numbers end the request, and at most three such emails go out in an hour and five in a day. Removing the Ziffr app in Teams disconnects them.
+
+Your Teams administrators can change addresses and take over accounts of the organisation. Connecting it means trusting them with that, as with Slack.
+
 ### When an account is connected to you
 
-Ziffr emails a Member when a Telegram or Slack account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
+Ziffr emails a Member when a Telegram, Slack or Teams account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
 
 | How the account became yours | What the email offers if it was not you |
 | --- | --- |

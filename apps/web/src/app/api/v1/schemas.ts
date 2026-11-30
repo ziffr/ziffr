@@ -99,6 +99,7 @@ const ApiObservation = z.object({
   source: z.string().nullable().describe("The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric."),
   entered_by: z.string().nullable().optional().describe("Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API."),
   entered_by_name: z.string().nullable().optional().describe("Their name; null with `entered_by`."),
+  so_far: z.literal(true).optional().describe("Only on a running total that is not final yet (GLOSSARY: Submission Rule): a Metric that adds up all values, before the period's Due Date. The number can still grow."),
   has_thread: z.boolean().describe("A Thread on this period that the key's creator may read exists: read it with GET /metrics/{slug}/thread. False also when the only Threads are ones they may not read."),
   breakdown: z.array(BreakdownRow).nullable().describe("The value's parts (GLOSSARY: Breakdown), or null."),
   condensed_from: z.number().int().optional().describe("Only on a Condensed Value (GLOSSARY: Condensed Value): how many of the Metric's periods it was made from. It is not one period: `period` is the span's first day and `period_end` its last."),
@@ -254,6 +255,7 @@ export const FeedList = z.object({ items: z.array(z.object({ id: z.string(), nam
 export const SubmitObservation = z.object({
   value: z.number().describe("The value. With a breakdown, the total; the rows need not add up to it."),
   period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The period's first day, YYYY-MM-DD; the current period if left out."),
+  ask_which_period: z.boolean().optional().describe("For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200).describe("What the part is."), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
 }).strict();
 
@@ -264,6 +266,20 @@ export const SubmissionAnswer = z.object({
   value: z.number().describe("The period's value now: the Submission Rule may have added it to an earlier one. For a key that may not read metrics, the value sent."),
   detail: z.string().describe("What happened, in words. For a key that may not read metrics, without earlier values."),
   unusual: z.object({ reasons: z.array(z.string()), expected: z.string() }).optional().describe("Only for a key that may read metrics, when the value looks unusual: why, and what was expected. A warning, never a refusal."),
+  missing_period: z.string().optional().describe("Only for a key that may read metrics, when no period was named: the first day, YYYY-MM-DD, of the period that ended last and still has no value although the Metric's Workflow asks for it. The value was taken for the current period."),
+});
+
+/** What POST /api/v1/metrics/{slug}/observations/undo takes (GLOSSARY: Undo). */
+export const UndoObservation = z.object({
+  period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("The first day, YYYY-MM-DD, of the period whose latest value to undo."),
+}).strict();
+
+/** It answers this when the value was undone. */
+export const UndoAnswer = z.object({
+  metric: z.string().describe("The Metric's slug."),
+  period: z.string().describe("The period, YYYY-MM-DD."),
+  empty: z.boolean().optional().describe("Only for a key that may read metrics: whether the period has no value left."),
+  value: z.number().nullable().optional().describe("Only for a key that may read metrics: the period's value now, as restored; null when the period is empty."),
 });
 
 /** A person or Contact (GLOSSARY: Contact): id and name only, never contact details. */

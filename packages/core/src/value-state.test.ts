@@ -15,4 +15,10 @@ describe("valueStateWords", () => {
     for (const s of NOT_FINAL_STATES) expect(valueStateWords(s), s).toBe("not approved yet");
     for (const s of ["locked", "published", "asked", undefined]) expect(valueStateWords(s), String(s)).toBe("final");
   });
+
+  it("says so far of a running total, and nothing else of a final or waiting value", () => {
+    expect(valueStateWords("submitted", true)).toBe("so far");
+    expect(valueStateWords("approval", true)).toBe("not approved yet");
+    expect(valueStateWords("published", true)).toBe("final");
+  });
 });

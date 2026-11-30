@@ -67,6 +67,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
@@ -193,6 +194,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
 - `fillInValue` (fill-in.ts): the Metric's or Workflow's owner filling in for a Submitter, on the Period Record in the app; the API and the MCP Server do not fill in for anyone (spec 0046, owner's decision), and a program submits its own values with its Access Key
 - `fillInOffer` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for, to draw the button in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
+- `undoOffers` (undo-offer.ts): reads what the viewer may still undo, to draw the Undo button in the app; changes nothing, and a program learns it from the refusal of an Undo
 - `workflowFillIns` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for on the Workflows page, to draw the buttons in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
@@ -365,6 +367,13 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `teamsConnection` (teams-connection.ts): the Teams connection
+- `startTeamsConnect` (teams-connection.ts): the Teams connection
+- `disconnectTeams` (teams-connection.ts): the Teams connection
+- `teamsAppFile` (teams-connection.ts): the Teams connection
+- `startTeamsLink` (teams-people.ts): a person's own Teams link
+- `myTeamsLink` (teams-people.ts): a person's own Teams link
+- `unlinkTeams` (teams-people.ts): a person's own Teams link
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n
@@ -436,7 +445,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
 - `metricHistory` (dashboards.ts): the history page
-- `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the page for it comes later and the API for it is not built
+- `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
+- `frontPage` (front-page.ts): what the Front page of a dashboard draws for the person at the screen (spec 0074); switched off, and the API for it is not built
 - `canvasSeries` (access.ts): the dashboard canvas fetching more series; reads sealed Breakdown labels and Condensed Values, which opening makes a read that may create a Workspace Key
 - `connectorsView` (page-data.ts): what a page reads
 - `sourcesView` (page-data.ts): what a page reads

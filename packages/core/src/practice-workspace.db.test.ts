@@ -8,11 +8,11 @@ import { db } from "./db";
 import { PRACTICE_HELD } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
 import { JANUARY } from "./periods";
-import { workspaceToday } from "./retention-setting";
 import { getMetrics } from "./workspace-data";
 import { makePracticeWorkspace, practiceWorkspaceState, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 const saved = process.env.ZIFFR_SECRETS_KEY;

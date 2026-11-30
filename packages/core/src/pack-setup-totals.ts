@@ -15,6 +15,8 @@ import type { EntryRow } from "./pack-setup-install";
 import type { AddingTo, Offer } from "./pack-setup-adding";
 import type { PlannedMetric } from "./pack-setup-build";
 import type { Metric, Period, Polarity } from "./types";
+import { parseISO } from "date-fns";
+import { workspaceToday } from "./workspace-clock";
 
 /** What an entry says to be a Total: the entry of a Repeat it adds up, and where its target comes from. */
 export type EntryTotal = { of: string; targets: "own" | "parts" };
@@ -117,9 +119,10 @@ export async function totalAdditions(actor: Actor, to: AddingTo, asked: Asked, s
     if (why) { say.byHand.push(why); continue; }
     if (open && asked.ticked.has(`total:${id}`)) say.byHand.push(`The Total ${metric.name} was opened meanwhile, so nothing was added to it.`);
     const yearStart = await yearStartFor(actor.workspaceId, metric.period);
-    const picked = Object.hasOwn(dates, key) ? day(dates[key]) : new Date();
+    const today = parseISO(await workspaceToday(actor.workspaceId));
+    const picked = Object.hasOwn(dates, key) ? day(dates[key]) : today;
     if (!picked) say.problems.push(`Pick the day of the first period the Total ${metric.name} counts ${part.name} in.`);
-    const from = periodStart(picked ?? new Date(), metric.period, yearStart);
+    const from = periodStart(picked ?? today, metric.period, yearStart);
     const label = periodLabel(from, metric.period, yearStart);
     const words = open
       ? `Count ${part.name} in the Total ${metric.name} from ${label}. The Total is open: everyone who sees it will have this Metric's numbers inside the sums they see, also people who do not see the Metric.`

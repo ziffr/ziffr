@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { STARTER_THEME } from "../../themes";
 import type { CanvasData, Metric } from "../../types";
+import { drawChart } from "../chart";
 import { drawDeck, type DeckDrawingInput } from "../draw-deck";
-import { flatten, type Obj } from "../objects";
+import { createMeasure } from "../measure";
+import { createPen, flatten, type Obj } from "../objects";
 import type { SlideType } from "../slide-type";
 import { about } from "./about";
 import { chartSlide } from "./chart-slide";
 import { definitions } from "./definitions";
+import { trendOf } from "./figures";
 import { SLIDE_TYPES } from "./index";
 import { NOT_THERE } from "./listed";
 import { questions } from "./questions";
@@ -46,6 +49,50 @@ describe.each([summary, chartSlide, table, definitions] as SlideType[])("a $id s
   it("says nothing of any Metric where one it lists is not there, or it lists none", () => {
     expect(type.fill(slide(type.id, [1, 9]), both, DECK)).toBe(NOT_THERE);
     expect(type.fill(slide(type.id, []), both, DECK)).toBe(NOT_THERE);
+  });
+});
+
+describe("a chart's axis", () => {
+  it("keeps each period's name on one line, naming fewer where it is narrow", () => {
+    const months = trendOf(revenue, data([revenue], { 1: [10, 15] }), { count: 12, line: false, target: false });
+    expect(months.spec!.categories.every((name) => !name.includes(" "))).toBe(true);
+    const measure = createMeasure({ head: "arial", body: "arial" });
+    const drawn = text([drawChart(createPen(), measure, { x: 0, y: 0, w: 200, h: 200 }, months.spec!).object]);
+    expect(drawn).toContain("Sep\u00a026");
+  });
+});
+
+describe("a week inside a sentence", () => {
+  it("reads \"since the week of\" and, further on in a line, \"week of\"", () => {
+    const leads = metric(4, "Leads", { unit: "leads", period: "week" });
+    const weeks = data([leads], {});
+    weeks.series[leads.slug] = [{ period: "2026-08-31", value: 1 }, { period: "2026-09-07", value: 3 }];
+    expect(filled(summary, slide("summary", [4]), weeks).content.figures[0]!.since).toMatch(/ since the week of /);
+    expect(JSON.stringify(deckOf([slide("table", [4])], weeks).slides[0]!.objects)).toContain("leads, week of ");
+  });
+});
+
+describe("a summary and a table in one deck", () => {
+  const two = data([revenue, heads], { 1: [10, 15], 3: [4, 5] });
+  const headlines = (slides: DeckDrawingInput["slides"], from = two) => deckOf(slides, from).slides.map((s) => s.headline);
+  const sum = slide("summary", [1, 3]);
+  const tab = slide("table", [1, 3]);
+
+  it("do not say the same headline, in whichever order they stand", () => {
+    const alone = headlines([tab])[0];
+    const [first, second] = headlines([sum, tab]);
+    expect(first).toBe(alone);
+    expect(second).not.toBe(first);
+    expect(headlines([tab, sum])).toEqual([second, first]);
+  });
+
+  it("give the table a plain headline where the rules have no other", () => {
+    expect(headlines([slide("summary", [3]), slide("table", [3])], data([heads], { 3: [null, 5] }))[1]).toBe("The figures, Metric by Metric");
+  });
+
+  it("leave a person's own headline as it is", () => {
+    const own = headlines([sum])[0]!;
+    expect(headlines([sum, { ...tab, headline: own }])).toEqual([own, own]);
   });
 });
 

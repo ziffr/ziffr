@@ -375,7 +375,7 @@
         "themes": {
           "type": "array",
           "maxItems": 50,
-          "description": "Themes, each a ziffr.theme/1 or ziffr.theme/2 document under “theme”.",
+          "description": "Themes, each a ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3 document under “theme”.",
           "items": {
             "type": "object",
             "properties": {
@@ -386,7 +386,7 @@
               },
               "theme": {
                 "type": "object",
-                "description": "A ziffr.theme/1 or ziffr.theme/2 document, checked by its own schema."
+                "description": "A ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3 document, checked by its own schema."
               }
             },
             "required": [
@@ -399,7 +399,7 @@
         "decks": {
           "type": "array",
           "maxItems": 50,
-          "description": "Deck Templates, each a ziffr.deck-template/1, ziffr.deck-template/2 or ziffr.deck-template/3 document under “template”.",
+          "description": "Deck Templates, each a ziffr.deck-template/1, ziffr.deck-template/2, ziffr.deck-template/3 or ziffr.deck-template/4 document under “template”.",
           "items": {
             "type": "object",
             "properties": {
@@ -410,7 +410,7 @@
               },
               "template": {
                 "type": "object",
-                "description": "A ziffr.deck-template/1, ziffr.deck-template/2 or ziffr.deck-template/3 document, checked by its own schema."
+                "description": "A ziffr.deck-template/1, ziffr.deck-template/2, ziffr.deck-template/3 or ziffr.deck-template/4 document, checked by its own schema."
               }
             },
             "required": [

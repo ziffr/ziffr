@@ -2,13 +2,16 @@
 // the design, show or hide slides, write own headlines and answers and clear them; the name, Theme and footer are saved
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees. Every function takes the Actor first.
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
+import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
+import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
 import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
-import { deckName, deckRole } from "./decks";
+import { describeFromTemplate, type DeckMakingNote } from "./deck-template-slides";
+import { deckName, deckRole, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
@@ -17,10 +20,14 @@ import { MADE_DECKS_ON } from "./made-decks-on";
 import { deckWithout } from "./metric-delete-rules";
 import { assertSeesMetrics } from "./sharing";
 import { recordedWidgets } from "./tag-widgets";
+import { fillsComplete } from "./team-templates";
 import { ensureBaseline, recordVersion } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
-import type { Widget } from "./types";
+import type { DeckTemplateBody, Widget } from "./types";
+import { workspaceToday } from "./workspace-clock";
+
+export type { DeckMakingNote } from "./deck-template-slides";
 
 /** A made deck the actor may change: its description, and which of its slides they are sent. */
 async function writableDeck(actor: Actor, id: number) {
@@ -49,7 +56,7 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
 export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange): Promise<void> {
   const { description, sees } = await writableDeck(actor, id);
   const words = (text: string) => String(visitorOptionalText(actor, text, "message"));
-  const next = changedDescription(description, change, { sees, words, today: new Date().toISOString().slice(0, 10) });
+  const next = changedDescription(description, change, { sees, words, today: await workspaceToday(actor.workspaceId) });
   await store(actor, id, description, next);
 }
 
@@ -91,10 +98,44 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   const document = describedFrom(ids);
   // A typed name goes through the demo's text rules; the dashboard's was checked when it was written.
   const name = opts.name === undefined ? deckName(actor, dashboard.name, true) : deckName(actor, opts.name);
+  return insertMadeDeck(actor, name, document);
+}
+
+/** Writes a new made deck, owned by the actor. One insert with its slides: a refused or failed deck leaves no empty one
+ * behind. The only place a deck is marked as made by Ziffr. */
+async function insertMadeDeck(actor: Actor, name: string, document: DeckDescription): Promise<number> {
   await chargeVisitorDeckGrowth(actor, document, null);
-  // One insert with its slides: a refused or failed deck leaves no empty one behind. The only place a deck is marked as
-  // made by Ziffr.
   const { data, error } = await db().from("decks").insert({ name, document, made: true, owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The deck could not be created.");
   return data.id;
+}
+
+/** Makes a new deck, owned by the actor, from a Deck Template that lists Slide Types (ziffr.deck-template/4) with its
+ * Slots filled (`fills`: Metric ids, by Slot): the whole description is written at once. The actor may create and sees
+ * every Metric that fills a Slot, or nothing is made; a slide that would also read a Metric they do not see is left
+ * out. It starts with the template's Theme when the Workspace still has it. Answers the deck's id and what Ziffr says
+ * of the slides it did not make or cut short. Pack set-up makes its decks with this. */
+export async function makeDeckFromTemplate(actor: Actor, input: { template: number; name?: string; fills: number[][] }): Promise<{ id: number; notes: DeckMakingNote[] }> {
+  assertCan(actor, "create");
+  if (!MADE_DECKS_ON) refuseInDemo(actor);
+  const templateId = Number(input.template);
+  if (!MADE_DECKS_ON || !Number.isSafeInteger(templateId)) throw new Forbidden();
+  const { data: row } = await db().from("team_templates").select("name, body").eq("id", templateId).eq("workspace_id", actor.workspaceId).eq("kind", "deck").maybeSingle();
+  if (!row) throw new Forbidden();
+  const body = row.body as DeckTemplateBody;
+  // Checked again as it is read: what is stored came from a file.
+  const file = checkDescribedDeckTemplateFileValue(body.made);
+  if (!file.ok) throw new Refused("This Deck Template does not list slides Ziffr can make.");
+  const slots = templateSlots(file.value.slots);
+  const fills = Array.isArray(input.fills) ? input.fills.slice(0, slots.length).map((f) => (Array.isArray(f) ? [...new Set(f.map(Number).filter(Number.isSafeInteger))].slice(0, 50) : [])) : [];
+  if (fills.length !== slots.length || !fillsComplete(slots, fills)) throw new Forbidden();
+  const metrics = await getMetrics(actor.workspaceId);
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  if (!fills.every((f) => f.every((m) => seen.has(m)))) throw new Forbidden();
+  const { document, notes } = describeFromTemplate(file.value, fills, metrics, (m) => seen.has(m));
+  const given = String(input.name ?? "").trim();
+  // The template's own name was checked when it was installed; a name typed here is a visitor's words.
+  const id = await insertMadeDeck(actor, deckName(actor, given || String(row.name), !given), document);
+  if (body.themeId) await setDeckTheme(actor, id, body.themeId).catch(() => undefined); // a Theme removed since: the default
+  return { id, notes };
 }

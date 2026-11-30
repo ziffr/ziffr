@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { readDeck } from "@ziffr/core/deck-read";
 import { getCanvasData } from "@/lib/access";
+import { getToday } from "@/lib/data";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { countView } from "@/lib/count-view";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -22,5 +23,5 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   // The Themes to choose from: the Workspace's own, as everywhere a Theme is picked. Editors may be Guests, so nobody's
   // id goes with them (rule 3), as in the deck as read (deck-read.ts).
   const themes = (await getCanvasData(await viewerId(), [])).themes.map((t) => ({ ...t, owner_id: "" }));
-  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} description={read.deck.description} drawing={drawMadeDeck(read)} leftOut={read.leftOut} />;
+  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} />;
 }

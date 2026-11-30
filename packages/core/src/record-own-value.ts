@@ -23,6 +23,7 @@ import { tokenValid, type TokenRow } from "./tokens";
 import type { Metric } from "./types";
 import { getLatestObservations, getMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
+import { workspaceToday } from "./workspace-clock";
 
 /** How many periods the form offers: the current one and the ones before it. */
 export const RECORDABLE_PERIODS = 12;
@@ -91,10 +92,10 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
   const mine = new Map(candidates.flatMap((m) => { const token = recordingToken(tokens.filter((t) => t.metric_id === m.id), person); return token ? [[m.id, token] as const] : []; }));
   const submits = candidates.filter((m) => mine.has(m.id));
   if (!submits.length) return {};
-  const [style, yearStart] = await Promise.all([numberStyleOf(ws), yearStartOf(ws)]);
+  const [style, yearStart, today] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
   const spans = submits.map((metric) => {
     const ys = metric.period === "quarter" || metric.period === "year" ? yearStart : JANUARY;
-    const current = periodStart(new Date(), metric.period, ys);
+    const current = periodStart(today, metric.period, ys);
     return { metric, ys, starts: Array.from({ length: RECORDABLE_PERIODS }, (_, i) => shiftPeriod(current, metric.period, -i)) };
   });
   // One read of the values for all: from the oldest period offered to the newest, then each Metric takes its own.
@@ -144,7 +145,7 @@ export async function recordOwnValue(actor: Actor, metricId: number, input: Reco
   const value = typed ? readNumber(typed, style) : bd ? (bd.total ?? sum) : null;
   if (value === null) return refused("rejected_no_value", typed ? "Couldn’t read a number in the value." : "Type a value, or paste a breakdown.");
   // Only a period the form offers: the current one, or one of the periods before it.
-  const current = periodStart(new Date(), metric.period, yearStart);
+  const current = periodStart(await workspaceToday(actor.workspaceId), metric.period, yearStart);
   const period = input.period ? String(input.period) : current;
   const offered = Array.from({ length: RECORDABLE_PERIODS }, (_, i) => shiftPeriod(current, metric.period, -i));
   if (!offered.includes(period)) return refused("rejected_period", `Choose one of the ${metric.period}s the form lists.`);

@@ -179,6 +179,8 @@ export type ApiObservation = {
   /** Read only (spec 0046): the id and name of the person who entered the value for its submitter (a Filled-in Value),
    * or null when the submitter entered it. Always null for a key whose creator is a Guest. */
   entered_by?: string | null; entered_by_name?: string | null;
+  /** True only on a running total that is not final yet (GLOSSARY: Submission Rule): it can still grow. Left out otherwise. */
+  so_far?: true;
   /** Only on a Condensed Value (spec 0033): how many of the Metric's periods it was made from, so a program never
    * mistakes it for one period; `period` is the span's first day and `period_end` its last. */
   condensed_from?: number; period_end?: string;
@@ -218,9 +220,10 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const own = observations.filter((o) => o.metric_id === metric.id);
   const [breakdowns, { data: states }] = await Promise.all([
     metric.formula ? Promise.resolve({} as Record<number, Record<string, BreakdownRow[]>>) : getBreakdowns(ws, [metric.id], { from: page[0].period, to: page[page.length - 1].period }),
-    db().from("period_states").select("period_start, state").eq("workspace_id", ws).eq("metric_id", metric.id).in("state", ["approval", "locked"]).in("period_start", page.map((p) => p.period)),
+    db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", metric.id).in("state", ["approval", "locked", "submitted"]).in("period_start", page.map((p) => p.period)),
   ]);
-  const stateOf = new Map((states ?? []).map((r) => [r.period_start as string, r.state === "locked" ? "locked" : "awaiting_approval"] as const));
+  const stateOf = new Map<string, ValueState>((states ?? []).flatMap((r) => (r.state === "submitted" ? [] : [[r.period_start as string, r.state === "locked" ? "locked" : "awaiting_approval"] as const])));
+  const soFar = new Set((states ?? []).filter((r) => r.state === "submitted" && r.so_far).map((r) => r.period_start as string));
   for (const period of (await unapprovedTotals(ws, [{ metric, points: page }]))[metric.id] ?? []) stateOf.set(period, "awaiting_approval");
   const guest = actor.role === "guest"; // a Guest is told nothing of who entered a value, as of who submitted it
   // A Guest's key names the Guest on their own values (a Filled-in Value counts as theirs, and who entered it stays
@@ -245,7 +248,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   return {
     items: page.map((p) => p.condensed
       ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null }
-      : { period: p.period, value: p.value, state: stateOf.get(p.period) ?? "recorded", submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
+      : { period: p.period, value: p.value, state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
     next: points.length > limit ? page[page.length - 1].period : null,
   };
 }

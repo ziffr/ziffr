@@ -30,7 +30,7 @@ const toRows = (pts: Point[], style: NumberStyle): Row[] => [...pts].sort((a, b)
 
 /** The targets and projections of one metric as an editable table (owner) or a plain one (everyone else). Typed and
  * pasted numbers are read in the Workspace's Number Style, by the core's one reader. */
-export function TargetsEditor({ metric, targets, projections, canEdit, yearStart, numberStyle }: { metric: M; targets: Point[]; projections: Point[]; canEdit: boolean; yearStart: YearStart; numberStyle: NumberStyle }) {
+export function TargetsEditor({ metric, targets, projections, canEdit, yearStart, today, numberStyle }: { metric: M; targets: Point[]; projections: Point[]; canEdit: boolean; yearStart: YearStart; today: string; numberStyle: NumberStyle }) {
   const read = (s: string) => readNumber(s, numberStyle);
   const [kind, setKind] = useState<Kind>("target");
   const [rows, setRows] = useState<Record<Kind, Row[]>>({ target: toRows(targets, numberStyle), projection: toRows(projections, numberStyle) });
@@ -44,7 +44,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
   const month = metric.period === "month";
   // A quarter or year is picked from a list by its name ("Q3 2026", "FY 2026/27"): ten years back, ten ahead.
   const long = metric.period === "quarter" || metric.period === "year";
-  const current = periodStart(new Date(), metric.period, yearStart);
+  const current = periodStart(today, metric.period, yearStart);
   const choices = useMemo(() => (long ? periodStartsIn(metric.period, shiftPeriod(current, "year", -10), shiftPeriod(current, "year", 11), yearStart) : []), [long, metric.period, current, yearStart]);
   const changed = list.filter((r) => r.period && read(r.value) !== null && read(r.value) !== r.saved);
   const invalid = list.filter((r) => !r.period || read(r.value) === null);
@@ -53,7 +53,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
 
   const nextPeriod = () => {
     const last = [...list].map((r) => r.period).filter(Boolean).sort().pop();
-    if (!last) return periodStart(new Date(), metric.period, yearStart);
+    if (!last) return periodStart(today, metric.period, yearStart);
     return shiftPeriod(last, metric.period, 1);
   };
   const merge = (incoming: { period: string; value: number }[]) => setList((r) => {

@@ -10,6 +10,7 @@ import { DRIVER_TREE, driverTree, type TreeContent } from "./driver-tree";
 import { gapTable } from "./gap-table";
 import { SLIDE_TYPES } from "./index";
 import { NOT_THERE } from "./listed";
+import { table } from "./table";
 import { mosaic, type MosaicContent } from "./mosaic";
 import { AUG, breakdown, data, DECK, filled, metric, refused, SEP, slide, text } from "./test-slides";
 
@@ -225,6 +226,14 @@ describe("the driver tree", () => {
     expect(out.content.root.inputs[0]!.formula).toBe("North + Lost - not won");
     expect(out.content.root.inputs[1]!.value).toBe("no value");
     expect(flat(out.content).find((n) => n.name.startsWith("Lost"))!.signal).toBe("bad");
+  });
+  it("writes a change as the table does, worked out on the values as written", () => {
+    const percent = metrics().map((m) => (m.id === 1 ? { ...m, unit: "%", decimals: 1 } : m));
+    const from = data(percent, { ...values, 1: [1.15, 1.1] }, list());
+    const written = filled(driverTree, all, from).content.root.change;
+    expect(written).toBe("−0.1 pts");
+    const plain = { ...from, metrics: from.metrics.map((m) => ({ ...m, formula: null })) };
+    expect(filled(table, slide("table", [1]), plain).content.rows[0]!.change).toBe(written);
   });
   it("opens two where asked", () => {
     const out = filled(driverTree, slide("driver-tree", all.metrics, { levels: 2 }), data(metrics(), values, list()));

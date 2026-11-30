@@ -55,4 +55,12 @@ writeFileSync(join(BRAND, "ziffr-logo.svg"), rounded);
 writeFileSync(join(BRAND, "ziffr-logo.png"), await png(rounded, 1024));
 writeFileSync(join(BRAND, "ziffr-telegram-bot.png"), await png(square, 640));
 writeFileSync(join(BRAND, "ziffr-slack-app.png"), await png(square, 1024));
+// The two pictures of the Teams app file (spec 0076): the full square, and Teams' outline picture, which is white on
+// transparent: the mark without its background, cut to the mark with a little room around it.
+const outline = Buffer.from(rounded.toString()
+  .replace(/<rect width="512" height="512"[^>]*\/>/, "")
+  .replace(/fill="#[0-9a-f]{6}"/g, 'fill="#ffffff"')
+  .replace('viewBox="0 0 512 512"', 'viewBox="132 132 248 248" width="512" height="512"'));
+writeFileSync(join(BRAND, "ziffr-teams-color.png"), await png(square, 192));
+writeFileSync(join(BRAND, "ziffr-teams-outline.png"), await png(outline, 32));
 console.log("Wrote the app icons, the favicon and the brand files.");

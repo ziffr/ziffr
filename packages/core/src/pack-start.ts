@@ -12,11 +12,16 @@
 // (askNow is never set) and nothing is shared unless ticked: whoever was named is asked by their Workflow's next run.
 // What comes back names only what this Owner or Admin may see: the Pack's words, the people of the Workspace by name,
 // and what they just made.
+import { makeDeckFromTemplate } from "./deck-write";
+import { describeFromTemplate, NoSlide } from "./deck-template-slides";
+import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { nextAskingRun } from "./asking-schedule";
 import { createFilledDeck } from "./deck-templates";
+import { templateSlots } from "./dashboard-template-file";
+import { fillsComplete } from "./team-templates";
 import { feedTemplates, type FeedTemplateInfo } from "./feed-template-download";
 import { yearStartFor } from "./fiscal-year";
 import { bundledPacks, installIncludedPack, readIncludedPack } from "./included-packs";
@@ -37,7 +42,7 @@ import type { PackSampleEntry } from "./pack-sample";
 import { madeUpPackId } from "./practice-relations";
 import { declarationsFrom, type DeclaredEntry, type DeclaredTemplate } from "./pack-start-declarations";
 import { asAddress, planStart, targetPeriods, type StartContext, type StartPickable, type StartPlan } from "./pack-start-plan";
-import { START_METRICS_MAX, startSelection, startSteps, type StartChoices, type StartDeclarations, type StartPerson, type StartRoom } from "./pack-start-steps";
+import { START_METRICS_MAX, startSelection, startSteps, type StartChoices, type StartDeck, type StartDeclarations, type StartPerson, type StartRoom } from "./pack-start-steps";
 import { joinPeriodWorkflows } from "./period-workflows";
 import { isPracticeWorkspace, verifiedSignInAddress } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -45,7 +50,7 @@ import { addContact, DEMO_WORKSPACE_ID } from "./team";
 import { peopleIn } from "./submissions";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import { trialEndsAt } from "./trials";
-import type { DashboardTemplateBody, DeckTemplateBody, Period, SlideBody, Slot, WorkflowConfig } from "./types";
+import type { DashboardTemplateBody, DeckTemplateBody, Metric, Period, SlideBody, Slot, WorkflowConfig } from "./types";
 import { assertWidgetDesigns } from "./widget-designs";
 import { openWorkflowRows } from "./workflow-rows";
 import { workflowSchedule } from "./workflows";
@@ -434,7 +439,34 @@ async function writeTargets(actor: Actor, d: StartDeclarations, targets: StartPl
   }
 }
 
-/** Makes each Deck whose Slots the Pack's entries fill, once, owned by the person setting up. */
+/** A Pack's Deck Template's Slots filled with the Metrics made from the entries they suggest. */
+const deckFills = (t: StartDeck, madeFor: (key: string | null | undefined) => number[]) => t.slots.map((s) => madeFor(s.suggests).slice(0, s.multiple ? 50 : 1));
+
+/** The decks Ziffr was to make of which these Metrics carry not one slide, as left out of the set-up. Worked out from
+ * what is there, so every press says the same. Visibility: names the Pack's own deck, never a Metric. */
+async function decksWithoutSlides(actor: Actor, installId: number, d: StartDeclarations, made: MadeThing[], metrics: { id: number; key: string }[], all: Metric[], seen: Set<number>): Promise<{ name: string; why: string }[]> {
+  const wanted = startSelection(d).decks.filter((t) => t.made && !made.some((x) => x.kind === "deck" && x.key === t.key));
+  if (!wanted.length) return [];
+  const { data, error } = await db().from("team_templates").select("pack_key, body").eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId).eq("kind", "deck");
+  if (error) throw new Error("The Pack's Deck Templates could not be read.");
+  return wanted.flatMap((t) => {
+    const body = data.find((x) => x.pack_key === t.key)?.body as DeckTemplateBody | undefined;
+    const file = checkDescribedDeckTemplateFileValue(body?.made);
+    const fills = deckFills(t, (key) => metrics.filter((m) => m.key === key).map((m) => m.id));
+    // As makeDeckFromTemplate asks: what it would not take is not this reason.
+    if (!file.ok || !fillsComplete(templateSlots(file.value.slots), fills)) return [];
+    try {
+      describeFromTemplate(file.value, fills, all, (m) => seen.has(m));
+      return [];
+    } catch (e) {
+      if (!(e instanceof NoSlide)) throw e;
+      return [{ name: t.name, why: "None of its slides can be made from these numbers." }];
+    }
+  });
+}
+
+/** Makes each Deck whose Slots the Pack's entries fill, once, owned by the person setting up. A made deck without a
+ * single slide to make is passed over, and the result says so (decksWithoutSlides). */
 async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, b: Blueprint, made: Made, kept: GuidedRecord) {
   const wanted = startSelection(d).decks.filter((t) => !kept.madeBefore.some((x) => x.kind === "deck" && x.key === t.key));
   if (!wanted.length) return;
@@ -444,8 +476,15 @@ async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, 
     const template = data.find((x) => x.pack_key === t.key);
     if (!template) continue;
     await kept.beat();
-    const fills = t.slots.map((s) => b.metrics.filter((m) => m.entry.pack_key === s.suggests).map((m) => madeId(made, m)).slice(0, s.multiple ? 50 : 1));
-    const id = await createFilledDeck(actor, { template: Number(template.id), name: String(template.name), fills });
+    const fills = deckFills(t, (key) => b.metrics.filter((m) => m.entry.pack_key === key).map((m) => madeId(made, m)));
+    const input = { template: Number(template.id), name: String(template.name), fills };
+    let id: number;
+    try {
+      id = t.made ? (await makeDeckFromTemplate(actor, input)).id : await createFilledDeck(actor, input);
+    } catch (e) {
+      if (e instanceof NoSlide) continue;
+      throw e;
+    }
     await kept.made({ kind: "deck", key: t.key, line: null, id });
   }
 }
@@ -520,7 +559,7 @@ async function resultOf(actor: Actor, source: Source, installId: number, setupId
       return who ? [{ position: h.position, name: h.name, line: h.line, for: { id: who.id, name: who.name }, approves: h.places.includes("approve") }] : [];
     }),
     invite: plan.invite.flatMap((i) => { const who = known(i.person); return who?.kind === "contact" ? [{ id: who.id, name: who.name, role: i.role }] : []; }),
-    leftOut: plan.leftOut,
+    leftOut: [...plan.leftOut, ...(await decksWithoutSlides(actor, installId, d, made, metrics, all, seen))],
     notes: [...plan.notes, ...(stoppedNote ? [stoppedNote] : [])],
     targets: metrics.filter((m) => targeted.has(`${m.key} ${m.line ?? ""}`) && series.some((s) => Number(s.metric_id) === m.id)).length,
     source: system ? choices.source ?? null : null,

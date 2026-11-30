@@ -93,6 +93,8 @@ export type Observation = {
   period: string;
   value: number;
   state: "recorded" | "awaiting_approval" | "locked";
+  /** True only on a running total that is not final yet: the number can still grow. */
+  so_far?: true;
   /** The submitter's person id (see `people`), or null. */
   submitter: string | null;
   /** The submitter's name, or null. */
@@ -221,10 +223,21 @@ export type SeriesItem = { period: string; value: number | null };
 export const SERIES_ITEMS_MAX = 500;
 
 /** What a submission sends. */
-export type SubmitValue = { value: number; period?: string; breakdown?: BreakdownRow[] };
+export type SubmitValue = {
+  value: number; period?: string; breakdown?: BreakdownRow[];
+  /** For an assistant: with no period, while the period that ended last is still missing, record nothing and throw a
+   * ZiffrError with the code `which_period`, whose message names both periods. */
+  ask_which_period?: boolean;
+};
 
 /** What became of a value that was taken. */
-export type Submission = { status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; replayed: boolean; unusual?: { reasons: string[]; expected: string } };
+export type Submission = { status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; replayed: boolean; unusual?: { reasons: string[]; expected: string };
+  /** When no period was named: the period that ended last and still has no value although it is asked for. */
+  missing_period?: string };
+
+/** What an Undo answers. `empty` (the period has no value left) and `value` (its value now) are left out for a key that
+ * may not read metrics. */
+export type Undone = { metric: string; period: string; empty?: boolean; value?: number | null; replayed: boolean };
 
 /** A Metric as its Feed sees it (spec 0012): what to fetch and which periods already have a value, never a value. */
 export type FeedMetric = {
@@ -636,6 +649,13 @@ export class Ziffr {
      * runs of your program safe too. A locked period, or one a rule refuses, throws a ZiffrError (422). */
     submit: async (slug: string, value: SubmitValue, options: { idempotencyKey?: string } = {}): Promise<Submission> => {
       const { body, headers } = await this.request<Omit<Submission, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations`, undefined, value, options.idempotencyKey ?? newIdempotencyKey());
+      return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
+    },
+    /** Undoes the latest value this key sent for a period (its first day, YYYY-MM-DD), within 24 hours: what was there
+     * before is restored. A value that cannot be undone throws a ZiffrError (422) with the reason. Idempotency keys as
+     * for `submit`. */
+    undo: async (slug: string, period: string, options: { idempotencyKey?: string } = {}): Promise<Undone> => {
+      const { body, headers } = await this.request<Omit<Undone, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations/undo`, undefined, { period }, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
     },
   };

@@ -26,11 +26,11 @@ import { cn } from "@/lib/utils";
  * for this person, never a series stored under its own name. */
 export async function aboutKind(actor: Actor, metric: Metric, page: { archivable: boolean; yearStart: YearStart; seen: Metric[]; pending: string[]; latest?: string; own: Record<number, Point[]>; aimed: Record<number, Point[]> }) {
   const [total, counting] = await Promise.all([metric.total ? totalPage(actor, metric.id) : null, page.archivable ? totalsCounting(actor, metric.id) : []]);
-  const asked: CountingTotal[] = counting.map((t) => ({ id: t.id, name: t.name, open: t.open, last: t.last, periods: periodChoices(metric.period, page.yearStart, t.last) }));
+  const [today, style] = await Promise.all([getToday(), getNumberStyle()]);
+  const asked: CountingTotal[] = counting.map((t) => ({ id: t.id, name: t.name, open: t.open, last: t.last, periods: periodChoices(metric.period, page.yearStart, today, t.last) }));
   const derived = Boolean(metric.formula) && !metric.total;
   const addedUp = metric.total?.targets === "parts";
   const targets = (addedUp ? page.aimed : page.own)[metric.id] ?? [];
-  const [today, style] = await Promise.all([getToday(), getNumberStyle()]);
   return {
     total,
     now: targetInEffect(metric, { latest: page.latest, today, yearStart: page.yearStart }, targets, style),

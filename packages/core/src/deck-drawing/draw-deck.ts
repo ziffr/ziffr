@@ -105,9 +105,15 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     address: ownAddress(input.address),
   };
   // The content slides say what they say first: the cover's agenda is made from their headlines.
-  const content = shown.filter((s) => !s.type.cover).map((s) => {
+  const filling = shown.filter((s) => !s.type.cover).map((s) => {
     const filled = s.type.fill(s.source, input.data, facts);
     return { ...s, filled, headline: s.source.headline || filled.headline };
+  });
+  // A slide that has other headlines does not repeat a summary's, wherever the two stand. A person's own stays.
+  const summed = new Set(filling.filter((s) => s.type.id === "summary").map((s) => s.headline));
+  const content = filling.map((s) => {
+    const other = !s.source.headline && summed.has(s.headline) ? s.filled.others?.find((words) => !summed.has(words)) : undefined;
+    return other ? { ...s, headline: other } : s;
   });
   const sections = [...new Set(content.map((s) => s.type.section))];
   const agenda = agendaOf(content);

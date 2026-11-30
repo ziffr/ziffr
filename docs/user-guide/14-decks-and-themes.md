@@ -262,6 +262,8 @@ Choose **Export PowerPoint**. Your browser downloads a file named after the deck
 
 Choose **PDF**. Ziffr opens the deck in a new browser tab and starts printing. Choose "Save as PDF" in the print window to keep a file. Each page shows "Data as of", the date and the slide number; a page of a slide that keeps numbers shows its own line instead of the date. If nothing opens, allow pop-ups for Ziffr in your browser.
 
+A deck that Ziffr makes itself, which you cannot choose yet, has a print page of its own: **Print or save as PDF** prints the slides as you may see them, one to a page of 13.333 by 7.5 in. That page has not been checked in the print window of Chrome, Safari or Firefox yet. In a test without a print window, on a copy of the page with slides of text and a logo, Chromium (the engine of Chrome) and WebKit (the engine of Safari) each printed one slide to a page, also on A4 paper in landscape. Through a View Link such a deck shows only the slides and Metrics agreed when the link was made, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr; names read "Someone" unless the link shows names.
+
 If an export fails, Ziffr says "Export failed". Try again, or remove the last thing you added.
 
 ## Sharing a deck
@@ -320,9 +322,9 @@ When someone's [Appearance](17-your-settings.md#appearance) is dark, dashboards 
 | **Follows the viewer's Appearance** | The default. Dark viewers see the Theme's dark variant, everyone else the Theme as designed. This also holds in Present mode. |
 | **Always as designed** | The Theme looks the same for everyone: for brand decks, or when the Theme must show your colours exactly. |
 
-Every Theme has a dark variant. The Standard Themes carry one that was designed with them (Ziffr Dark and Tokyo are dark already and look the same in every Appearance). For any other Theme, Ziffr works out a dark variant from its colours and checks it for contrast (WCAG AA); if that fails, the colours of Ziffr Dark are used. The note under the setting says which one a Theme has. Fonts, corners and cards stay as they are.
+Every Theme has a dark variant. The Standard Themes carry one that was designed with them (Ziffr Dark and Tokyo are dark already and look the same in every Appearance), and so can a Theme from a Theme file. For any other Theme, Ziffr works out a dark variant from its colours and checks it for contrast (WCAG AA); if that fails, the colours of Ziffr Dark are used. The note under the setting says which one a Theme has. Fonts, corners and cards stay as they are.
 
-Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made or shared with, in whatever Appearance the viewer has. A Theme file holds the colours as designed; the setting is not part of it.
+Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made or shared with, in whatever Appearance the viewer has. A Theme file holds the colours as designed, with the designed dark variant if the Theme has one; a variant Ziffr worked out and the setting are not part of it. Changing a colour in the editor does not change a designed dark variant.
 
 ### Fonts and cards
 
@@ -334,7 +336,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them cannot be put into a Theme file or a Pack yet; a Workspace Export keeps it.
+The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads.
 
 ### Slides
 
@@ -361,7 +363,7 @@ The type sizes apply to new slides you add. Slides that already exist keep the s
 | **Discard** | Throws away the changes you have not saved. |
 | **Make team default** | Makes this theme the one used everywhere nothing else was picked. |
 | **Duplicate** | Makes a copy of this theme. This is how you start a new theme. |
-| **Export as file** | Downloads the theme as a `.ziffr-theme.json` file: colours, fonts, cards and slide settings, never a logo or an image. Open to everyone, and for standard Themes too. A Theme with one of the five newer [fonts](#fonts-and-cards) says so instead and downloads nothing. |
+| **Export as file** | Downloads the theme as a `.ziffr-theme.json` file: colours (with a designed dark variant, if there is one), fonts, cards and slide settings, never a logo or an image. Open to everyone, and for standard Themes too. |
 | **Import a Theme file** | Above the list of standard Themes. Paste a file or upload it; problems are shown with their line, and the file is checked again on Ziffr's side. **Add to the Workspace** makes it a new Theme. It is written in the Audit Log. |
 | **Versions** | Shows earlier states of the theme and lets you go back to one. Open to everyone. |
 | **Delete** | Deletes the theme after you confirm. Dashboards and decks that used it switch to the team default. The team default itself cannot be deleted: make another theme the default first. |

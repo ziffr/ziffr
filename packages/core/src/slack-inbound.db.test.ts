@@ -182,8 +182,9 @@ describe("answers by Slack", () => {
     // The same signed press again (a replay) is taken once.
     expect(await receiveSlackInteraction(approve)).toBe("duplicate");
     const { data: action } = await db().from("actions").select("period_start").eq("id", task.action_id).single();
-    const { data: state } = await db().from("period_states").select("state").eq("metric_id", m.id).eq("period_start", action!.period_start).single();
-    expect(state!.state).toBe("locked");
+    const { data: state } = await db().from("period_states").select("state, lock_waits").eq("metric_id", m.id).eq("period_start", action!.period_start).single();
+    // The period is still running, so the locking Publish step locks it only after its end (spec 0077).
+    expect(state).toEqual({ state: "published", lock_waits: true });
     expect(await receiveSlackInteraction(press(bot, benSlack, task, "ziffr_approve"))).toBe("refused");
     // Stop: Ann's Prompts on Slack end, and the Metric's owner is told.
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "slack" });

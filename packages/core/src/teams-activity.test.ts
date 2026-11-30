@@ -1,0 +1,96 @@
+// What Ziffr takes from a Teams activity (spec 0076, ticket #1508), and the app file's manifest.
+import { describe, expect, it } from "vitest";
+import { teamsEventOf } from "./teams-activity";
+import { teamsManifest, TEAMS_APP_VERSION } from "./teams-connection";
+
+const TENANT = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const BOT = "28:bot";
+const personal = (change: Record<string, unknown> = {}) => ({
+  type: "message", conversation: { id: "a:1", tenantId: TENANT, conversationType: "personal" }, from: { id: "29:someone" }, recipient: { id: BOT }, text: "connect abcdefgh234567ab", ...change,
+});
+const ids = { tenantId: TENANT, conversationId: "a:1" };
+
+describe("what a Teams activity means", () => {
+  it("reads connect and its code, in any case and with space around it", () => {
+    expect(teamsEventOf(personal())).toEqual({ kind: "connect", ...ids, code: "abcdefgh234567ab" });
+    expect(teamsEventOf(personal({ text: "  Connect   ABC \n" }))).toEqual({ kind: "connect", ...ids, code: "ABC" });
+    expect(teamsEventOf(personal({ text: "connect" }))).toEqual({ kind: "connect", ...ids, code: "" });
+  });
+
+  it("reads link and its code, with the person's Teams id", () => {
+    expect(teamsEventOf(personal({ text: "Link ABC" }))).toEqual({ kind: "link", ...ids, userId: "29:someone", code: "ABC" });
+    expect(teamsEventOf(personal({ text: "link ABC", from: undefined }))).toBeNull();
+  });
+
+  it("leaves other messages alone", () => {
+    for (const text of ["12", "connected yesterday: 4", "please connect abc", "connect a b", `connect ${"a".repeat(65)}`, `connect ${" ".repeat(300)}abc`, 12, undefined]) {
+      expect(teamsEventOf(personal({ text })), String(text)).toBeNull();
+    }
+    // A card's answer has a value; its text is never read.
+    expect(teamsEventOf(personal({ value: { code: "x" } }))).toBeNull();
+  });
+
+  it("takes nothing from a channel or a group chat", () => {
+    for (const conversationType of ["channel", "groupChat", undefined]) {
+      expect(teamsEventOf(personal({ conversation: { id: "a:1", tenantId: TENANT, conversationType } }))).toBeNull();
+    }
+  });
+
+  it("takes the organisation in lower case, and none that is missing, misshapen or contradicted", () => {
+    const named = (tenantId: unknown, channelData?: unknown) => teamsEventOf(personal({ conversation: { id: "a:1", tenantId, conversationType: "personal" }, channelData }));
+    expect(named(TENANT.toUpperCase())).toMatchObject({ tenantId: TENANT });
+    expect(named(undefined, { tenant: { id: TENANT } })).toMatchObject({ tenantId: TENANT });
+    expect(named(undefined)).toBeNull();
+    expect(named("organisation")).toBeNull();
+    expect(named(["x"])).toBeNull();
+    expect(named(TENANT, { tenant: { id: "11111111-1111-1111-1111-111111111111" } })).toBeNull();
+    expect(named(TENANT, { tenant: { id: 7 } })).toBeNull();
+  });
+
+  it("takes no conversation id that is too long or holds spaces or control characters", () => {
+    for (const id of ["", "x".repeat(501), "a b", "a\n", 5]) {
+      expect(teamsEventOf(personal({ conversation: { id, tenantId: TENANT, conversationType: "personal" } }))).toBeNull();
+    }
+  });
+
+  it("knows the app being installed and removed", () => {
+    const installed = { kind: "installed", ...ids, userId: "29:someone" };
+    expect(teamsEventOf(personal({ type: "installationUpdate", action: "add" }))).toEqual(installed);
+    expect(teamsEventOf(personal({ type: "installationUpdate", action: "add-upgrade" }))).toEqual(installed);
+    expect(teamsEventOf(personal({ type: "conversationUpdate", membersAdded: [{ id: BOT }] }))).toEqual(installed);
+    for (const change of [{ type: "installationUpdate", action: "remove" }, { type: "installationUpdate", action: "remove-upgrade" }, { type: "conversationUpdate", membersRemoved: [{ id: BOT }] }]) {
+      expect(teamsEventOf(personal(change))).toEqual({ kind: "removed", ...ids });
+    }
+  });
+
+  it("takes no install without the bot as its subject, or without a person", () => {
+    expect(teamsEventOf(personal({ type: "conversationUpdate", membersAdded: [{ id: "29:other" }] }))).toBeNull();
+    expect(teamsEventOf(personal({ type: "conversationUpdate", membersAdded: "all" }))).toBeNull();
+    expect(teamsEventOf(personal({ type: "installationUpdate", action: "add", from: { id: BOT } }))).toBeNull();
+    expect(teamsEventOf(personal({ type: "installationUpdate", action: "add", from: { id: "x".repeat(201) } }))).toBeNull();
+    expect(teamsEventOf(personal({ type: "installationUpdate", action: "add", recipient: undefined }))).toBeNull();
+    for (const activity of [null, "x", [], {}]) expect(teamsEventOf(activity)).toBeNull();
+  });
+});
+
+describe("the app's manifest", () => {
+  const app = { appId: TENANT };
+
+  it("names the Installation's bot in private chats only, with no further permissions", () => {
+    const manifest = teamsManifest(app, "https://ziffr.example.test/", {});
+    expect(manifest).toMatchObject({
+      manifestVersion: "1.19", version: TEAMS_APP_VERSION, id: TENANT,
+      developer: { name: "ziffr.example.test", websiteUrl: "https://ziffr.example.test", privacyUrl: "https://ziffr.example.test", termsOfUseUrl: "https://ziffr.example.test" },
+      bots: [{ botId: TENANT, scopes: ["personal"] }],
+    });
+    for (const key of ["permissions", "authorization", "validDomains", "webApplicationInfo", "staticTabs", "composeExtensions"]) expect(manifest).not.toHaveProperty(key);
+  });
+
+  it("keeps within the lengths Teams allows, whatever the address", () => {
+    const manifest = teamsManifest(app, `https://${"long-".repeat(12)}name.example.test`, {});
+    expect(manifest.developer.name.length).toBeLessThanOrEqual(32);
+    expect(manifest.name.short.length).toBeLessThanOrEqual(30);
+    expect(manifest.description.short.length).toBeLessThanOrEqual(80);
+    expect(manifest.description.full.length).toBeLessThanOrEqual(4000);
+  });
+});

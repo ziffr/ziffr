@@ -9,6 +9,8 @@ const calls = vi.hoisted(() => ({ clear: vi.fn(async () => ({ ok: true })), save
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: calls.push }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/app/made-deck-actions", () => ({ clearMadeAnswers: calls.clear, saveMadeSlides: calls.save, renameMadeDeck: vi.fn(), footerOfMadeDeck: vi.fn(), themeOfMadeDeck: vi.fn() }));
+// The Download button's action runs on the server: a test of this page never asks for a file.
+vi.mock("@/app/deck-file-actions", () => ({ readDeckForFile: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, onClick, ...rest }: { href: string; children: React.ReactNode; onClick?: (e: React.MouseEvent) => void }) => <a href={href} {...rest} onClick={(e) => { onClick?.(e); if (!e.defaultPrevented) calls.push(href); e.preventDefault(); }}>{children}</a> }));
 vi.mock("@/components/theme-picker", () => ({ ThemePicker: () => null }));
 vi.mock("@/decks/slides/slide-view", () => ({ SlideView: () => null }));

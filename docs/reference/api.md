@@ -504,6 +504,7 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 | `items[].source` | string or null | yes | The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric. |
 | `items[].entered_by` | string or null | no | Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API. |
 | `items[].entered_by_name` | string or null | no | Their name; null with `entered_by`. |
+| `items[].so_far` | boolean | no | Only on a running total that is not final yet (GLOSSARY: Submission Rule): a Metric that adds up all values, before the period's Due Date. The number can still grow. |
 | `items[].has_thread` | boolean | yes | A Thread on this period that the key's creator may read exists: read it with GET /metrics/{slug}/thread. False also when the only Threads are ones they may not read. |
 | `items[].breakdown` | array of object or null | yes | The value's parts (GLOSSARY: Breakdown), or null. |
 | `items[].breakdown[].label` | string | yes | What the part is, such as a shop or a channel. |
@@ -526,7 +527,7 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 
 `POST /metrics/{slug}/observations` · scope `values:submit`
 
-Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. Each key may submit 1,000 values in any 24 hours.
+Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.
 
 **Parameters**
 
@@ -541,6 +542,7 @@ Records a value for the current period, or the one named, through the Metric's S
 | --- | --- | --- | --- |
 | `value` | number | yes | The value. With a breakdown, the total; the rows need not add up to it. |
 | `period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
+| `ask_which_period` | boolean | no | For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics. |
 | `breakdown` | array of object (at most 500) | no | The value's parts, such as per shop. |
 | `breakdown[].label` | string, at most 200 characters | yes | What the part is. |
 | `breakdown[].value` | number | yes |  |
@@ -557,6 +559,7 @@ Records a value for the current period, or the one named, through the Metric's S
 | `unusual` | object | no | Only for a key that may read metrics, when the value looks unusual: why, and what was expected. A warning, never a refusal. |
 | `unusual.reasons` | array of string | yes |  |
 | `unusual.expected` | string | yes |  |
+| `missing_period` | string | no | Only for a key that may read metrics, when no period was named: the first day, YYYY-MM-DD, of the period that ended last and still has no value although the Metric's Workflow asks for it. The value was taken for the current period. |
 
 **Errors**
 
@@ -565,7 +568,7 @@ Records a value for the current period, or the one named, through the Metric's S
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator does not submit values for this Metric.
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: `period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running.
-- 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it.
+- 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -609,6 +612,45 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Undo a value
+
+`POST /metrics/{slug}/observations/undo` · scope `values:submit`
+
+Takes back the latest value this key sent for one period, within 24 hours: what was there before is restored, the undone value stays in the Metric's history, and an Approval or Self-check still open for it is closed. Only that one: not a value a person or another key sent, not one with a Breakdown, not once someone else has approved it, the period is locked or it was corrected. The key's creator still submits the Metric.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+| `Idempotency-Key` | header | string | no | A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `period` | string | yes | The first day, YYYY-MM-DD, of the period whose latest value to undo. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metric` | string | yes | The Metric's slug. |
+| `period` | string | yes | The period, YYYY-MM-DD. |
+| `empty` | boolean | no | Only for a key that may read metrics: whether the period has no value left. |
+| `value` | number or null | no | Only for a key that may read metrics: the period's value now, as restored; null when the period is empty. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 422: `unprocessable`: it cannot be undone, and nothing was changed; the message says why. A key that may not read metrics gets one general message where the reason would tell what others did with the period.
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

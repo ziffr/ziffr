@@ -140,3 +140,17 @@ describe("a chart's title", () => {
     expect((title as TextObj).body.paras[0]!.runs[0]!.t).toBe("Revenue by quarter, M€");
   });
 });
+
+describe("a chart's title", () => {
+  const words = (name: string, unit: string) => {
+    const title = chartTitle(createPen(), measure, { x: 0, y: 0, w: 600 }, name, unit)[1] as TextObj;
+    return [title.body.paras[0]!.runs[0]!.t, title.unit];
+  };
+
+  it("does not say a unit its words already say, and still carries it", () => {
+    expect(words("Orders", "orders")).toEqual(["Orders", "orders"]);
+    expect(words("New orders, web", "orders")).toEqual(["New orders, web", "orders"]);
+    expect(words("Preorders", "orders")).toEqual(["Preorders, orders", "orders"]);
+    expect(words("Revenue", "€")).toEqual(["Revenue, €", "€"]);
+  });
+});

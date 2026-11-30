@@ -36,7 +36,10 @@ function amount(m: Facts, v: number, w: EditionWriting): string {
   return `${formatNumber(Math.abs(v), m.decimals, w.numberStyle)} ${digits.select(Math.abs(v)) === "one" ? "point" : "points"}`;
 }
 
-const changeWords = (m: Facts, c: Change, w: EditionWriting) => (c.kind === "percent" ? formatPercent(c.amount, w.numberStyle) : amount(m, c.amount, w));
+/** How much a value changed, as a headline writes it; the direction is said apart. */
+export function writeChange(m: Facts, c: Change, w: EditionWriting): string {
+  return c.kind === "percent" ? formatPercent(c.amount, w.numberStyle) : amount(m, c.amount, w);
+}
 
 // A target as a noun and its number: a floor is a "target", a ceiling a "limit", two different bounds a "target range".
 function aim(m: Facts, t: Bounds, w: EditionWriting): { kind: "floor" | "ceiling" | "exact" | "range"; name: string } {
@@ -73,7 +76,7 @@ function qualifierWords(m: Facts, q: HeadlineQualifier, w: EditionWriting): stri
 
 function headlineWords(m: Facts, h: Headline, w: EditionWriting): string {
   const value = formatValue(m, h.value, w.numberStyle);
-  const said = h.change ? `${m.name} ${h.direction} ${changeWords(m, h.change, w)} to ${value}` : `${m.name} held at ${value}`;
+  const said = h.change ? `${m.name} ${h.direction} ${writeChange(m, h.change, w)} to ${value}` : `${m.name} held at ${value}`;
   return h.qualifier ? `${said}, ${qualifierWords(m, h.qualifier, w)}` : said;
 }
 
