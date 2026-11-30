@@ -513,7 +513,7 @@ A live link shows only what the dashboard held when the link was made: Widgets a
 
 A [Total](10-metrics.md#adding-up-metrics-a-total) goes out with its numbers only while it is open, or where the link also shows every Metric it adds up, frozen links included: closing a Total empties it in links already made. Where a link would show one with no number, the panel names it before you make the link ("Shown with no number: …"). The same holds for a formula that reads a Total.
 
-### What an outside visitor sees
+An outside visitor sees this:
 
 - A dashboard with an introduction opens in its Read view: the name, the introduction and the Widgets top to bottom.
 - A dashboard without one opens as when presenting, with **Overview** and **One at a time**, but without **Close**.

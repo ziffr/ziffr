@@ -7,10 +7,12 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { submissionForm } from "@ziffr/core/page-data";
 import { formTelegramLink } from "@ziffr/core/telegram-people";
+import { formTeamsLink } from "@ziffr/core/teams-people";
 import { formLinkExtras } from "@ziffr/core/form-link-extras";
 import { formatValue, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
 import { SubmitForm } from "./submit-form";
 import { StandInNote } from "@/app/submit/stand-in-note";
+import { TeamsConnect } from "./teams-connect";
 import { TelegramConnect } from "./telegram-connect";
 import { CURRENT_PERIOD, periodLabel } from "@ziffr/core/periods";
 import { periodOffer } from "./period-choices";
@@ -44,6 +46,8 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   if (!form) notFound();
   // Telegram is offered only where the workspace turned it on (spec 0016).
   const telegram = await formTelegramLink(code);
+  // Teams only where it is on and the workspace is connected (spec 0076).
+  const teams = await formTeamsLink(code);
   const extras = await ownExtras(code, (await searchParams)?.period);
   const { metric: m, person, period, current, look } = form;
   const named = extras?.named ?? null;
@@ -91,6 +95,7 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
         </SubmitForm>
       </div>
       {telegram?.telegramOn && <TelegramConnect code={code} linked={telegram.linked} help={telegram.help} />}
+      {teams?.teamsOn && <TeamsConnect code={code} linked={teams.linked} help={teams.help} />}
       <p className="mt-4 text-center text-xs text-muted-foreground">
         This is your own link for {m.name}; anyone with it can submit. <Link href={`/metrics/${m.slug}`} className="underline max-sm:flex max-sm:min-h-11 max-sm:items-center max-sm:justify-center">Open metric</Link>
       </p>

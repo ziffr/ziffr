@@ -1,13 +1,13 @@
 // The words of a connection notice (GLOSSARY: Connector, Delivery; spec 0016, spec 0007): what a person is emailed when a
-// Telegram or Slack account is connected to them, or stops being theirs. Pure: no database. Security: whoever holds a chat account chose its name, so a name stands in these words only cleaned of
+// Telegram, Slack or Teams account is connected to them, or stops being theirs. Pure: no database. Security: whoever holds a chat account chose its name, so a name stands in these words only cleaned of
 // everything that could be an address or a link; nothing here names another person.
 
 /** A chat service whose accounts are connected to people. */
-export type ChatService = "telegram" | "slack";
+export type ChatService = "telegram" | "slack" | "teams";
 
-const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack" };
+const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack", teams: "Teams" };
 /** What the button that disconnects one's own account is called on the Connectors page. */
-const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack" };
+const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Forget me on Teams" };
 
 /** Where the page that disconnects an account from an email's link lives, before the link's token. */
 export const DISCONNECT_PATH = "/api/disconnect-chat/";
@@ -37,6 +37,12 @@ export function slackAccountName(user: unknown, userId: string, team: unknown): 
   return `${name ? `“${name}” (member ID ${userId})` : `member ID ${userId}`}${place ? ` in the Slack workspace “${place}”` : ""}`;
 }
 
+/** A Teams account: its display name, cleaned, when Microsoft gave one. */
+export function teamsAccountName(name: unknown): string {
+  const shown = cleaned(name);
+  return shown ? `“${shown}”` : "an account without a name";
+}
+
 /** An email's subject and paragraphs. */
 export type NoticeWords = { subject: string; text: string };
 
@@ -46,7 +52,7 @@ export function connectedWords(n: { service: ChatService; workspace: string; whe
   const service = SERVICE[n.service];
   const found = n.by === "email";
   const action = found
-    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link my Slack account and send the code from your own Slack account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect Slack.`
+    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link my ${service} account and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
     : `If this was you, there is nothing to do. If it was not, ${n.disconnect ? "open the link below and press Disconnect" : `open Connectors with the workspace “${n.workspace}” chosen and choose ${OWN_DISCONNECT[n.service]} there`}, then tell an Owner or Admin of the workspace.`;
   return {
     subject: `${service} was connected to you in Ziffr`,
@@ -64,9 +70,9 @@ export function summaryWords(n: { workspace: string; when: string; member: boole
   return {
     subject: "Several account connections in Ziffr",
     text: [
-      `Telegram or Slack accounts were connected to you, or moved away from you, in the workspace “${n.workspace}” more often than Ziffr emails you about one by one. The latest was on ${n.when}. For now Ziffr holds back further emails about single connections there.`,
+      `Telegram, Slack or Teams accounts were connected to you, or moved away from you, in the workspace “${n.workspace}” more often than Ziffr emails you about one by one. The latest was on ${n.when}. For now Ziffr holds back further emails about single connections there.`,
       n.member
-        ? `Open Connectors with the workspace “${n.workspace}” chosen and check what is connected to you under Telegram and Slack. Disconnect what you did not connect, and tell an Owner or Admin of the workspace.`
+        ? `Open Connectors with the workspace “${n.workspace}” chosen and check what is connected to you under Telegram, Slack and Microsoft Teams. Disconnect what you did not connect, and tell an Owner or Admin of the workspace.`
         : "If you did not expect this, tell an Owner or Admin of the workspace, or the person who asks you for numbers.",
     ].join("\n\n"),
   };

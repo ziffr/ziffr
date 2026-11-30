@@ -291,7 +291,7 @@ In the demo nobody changes these settings, also where visitors may change the re
 
 ### Members and their roles
 
-The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom.
+The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom. An Owner also finds [Transfer ownership](#transfer-ownership) there.
 
 | Role | What the person may do |
 | --- | --- |
@@ -301,6 +301,19 @@ The list shows each person with their role. Choose a person and a panel opens be
 | **Guest** | Sees only what is shared with them, answers questions and sends in values; creates nothing. Pages and lists show no buttons for what they cannot do (no **New metric**, **Paste values**, **New deck** or **Create dashboard**), and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." |
 
 Pick another role and it changes at once. Only an Owner can make someone an Owner or change an Owner's role. The last Owner cannot step down: make someone else Owner first.
+
+### Transfer ownership
+
+An Owner can hand their own role to someone else in one step. Choose an Admin or a Member in the list, choose **Transfer ownership…** in their panel and confirm with **Transfer ownership**. That person becomes an **Owner** and you become an **Admin**.
+
+- Billing and making or removing Owners go with the role: afterwards you can do neither, and only an Owner can make you an Owner again.
+- Other Owners keep their role.
+- Open [invitations](#inviting-people) you made for the Owner role are revoked: their links stop working.
+- In a trial, invitations stay open: a value an Owner or an Admin sent in themself counts.
+- What each of you owns, such as Metrics, dashboards and decks, does not move.
+- Both of you are emailed, if email is set up, and the [Audit Log](#audit-log) records the transfer.
+
+Only an Owner can do this, for their own role: not an Admin, and no key, so no program or assistant. A Guest or a Contact cannot be picked. The demo and a Practice Workspace do not offer it. To change the roles of other people one at a time, use the menu in their panel.
 
 ### Removing someone and handing over
 
@@ -419,17 +432,26 @@ Telegram can read what its bots send and receive, so numbers and questions sent 
 
 ### Microsoft Teams
 
-Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Only Owners and Admins see it (never in the demo or a Practice Workspace). Ziffr does not send anything by Teams yet beyond the answer to your code.
+Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace). Ziffr does not send requests for numbers by Teams yet: the app only answers the codes you send it.
 
 1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
 2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
 3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
 
-**Disconnect Teams** makes the Workspace forget the organisation and ends a code still waiting; the app stays in Teams until your administrator removes it.
+**Disconnect Teams** makes the Workspace forget the organisation, everyone's links to it, and any code still waiting; the app stays in Teams until your administrator removes it.
+
+#### Who is who in Teams
+
+Ziffr looks for a person only among the people of the connected organisation who have the Ziffr app: a member by the address they sign in with, a Contact by the address the Workspace keeps, compared with the sign-in name Teams gives. The email address Teams gives counts too, but only when it ends in the same domain as the sign-in name, because an administrator can set it to any address. Someone Ziffr does not find this way links their account with a code. Nobody can link another person's account, Owners and Admins included.
+
+- **Your address in Teams differs.** Under **Your Teams account**, choose **Link my Teams account** and, within ten minutes, send the Ziffr app from your own account the message shown, which starts with `link`. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Forget me on Teams** removes it; Ziffr may then find you by your address again.
+- **A Contact's address differs.** The Contact makes a code on their [personal form](10-metrics.md#the-personal-form-link) with **Link my Teams account**, sends it to the app, and receives an email at the address the Workspace keeps. Nothing is connected until they open its link, type the four-digit number the app showed in their chat, and press **Confirm**, within 30 minutes. Three wrong numbers end the request, and at most three such emails go out in an hour and five in a day. Removing the Ziffr app in Teams disconnects them.
+
+Your Teams administrators can change addresses and take over accounts of the organisation. Connecting it means trusting them with that, as with Slack.
 
 ### When an account is connected to you
 
-Ziffr emails a Member when a Telegram or Slack account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
+Ziffr emails a Member when a Telegram, Slack or Teams account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
 
 | How the account became yours | What the email offers if it was not you |
 | --- | --- |
@@ -707,9 +729,7 @@ On a phone each event is a small card (when, who, what, details) instead of a ta
 
 On a phone the filter (**Person**, **What happened**, **From**, **To**, **Show**) stacks one field under the other, and the **Section** menu above it names the Settings page you are on. The bar at the bottom of the screen fits even a phone 320 px wide.
 
-### What is recorded
-
-Role changes and removals, Invitations, requests to join, Domain Joining, Contacts, Shares, Groups, View Links, Access Keys, Feeds and Feed Keys, Webhooks (added, changed, given a new secret, switched on or off, deleted), new dashboards, new, deleted, archived and brought back Metrics, a Metric's Workflow, each person added to or removed from a Metric's Submitters after it was made (who, and whether a first request was made for them), a Metric's Retention (set or cancelled) and the Workspace's default Retention, Locks, Workflow runs, Approvals (and values counted without one because nobody else could approve them), Self-checks, Corrections, each Filled-in Value (who filled in a value, for whom, for which period and as whom: the Stand-in, the Metric's owner or the Workflow's owner, and who set the Away that opened it; never the value), the Workspace's name, time, fiscal year and profile, each person's Business Function (the old and the new choice), the steps of the Setup Guide a Member skipped (step names only), each Test Message a person sends themselves (the way and whether it was sent, never an address), Packs installed from Ziffr's own Packs, its Workspace Limit (old and new, and who set it), Slack, each Slack or Telegram account disconnected with the button in [the email about it](#when-an-account-is-connected-to-you) (whose, and which of the two), Snapshots taken, shown and deleted, exports, sign-ins, and each time an Owner or Admin reads a teammate's Schedule through the API or an assistant (whose, and for which days). When an Access Key (also an assistant's) changes a Metric's name, description, unit, format, period or Submission Rule, the event names the key and the fields, never the new words.
+It records role changes, transfers of ownership and removals, Invitations, requests to join, Domain Joining, Contacts, Shares, Groups, View Links, Access Keys, Feeds and Feed Keys, Webhooks (added, changed, given a new secret, switched on or off, deleted), new dashboards, new, deleted, archived and brought back Metrics, a Metric's Workflow, each person added to or removed from a Metric's Submitters after it was made (who, and whether a first request was made for them), a Metric's Retention (set or cancelled) and the Workspace's default Retention, Locks, Workflow runs, Approvals (and values counted without one because nobody else could approve them), Self-checks, Corrections, each Filled-in Value (who filled in a value, for whom, for which period and as whom: the Stand-in, the Metric's owner or the Workflow's owner, and who set the Away that opened it; never the value), the Workspace's name, time, fiscal year and profile, each person's Business Function (the old and the new choice), the steps of the Setup Guide a Member skipped (step names only), each Test Message a person sends themselves (the way and whether it was sent, never an address), Packs installed from Ziffr's own Packs, its Workspace Limit (old and new, and who set it), Slack, each Slack or Telegram account disconnected with the button in [the email about it](#when-an-account-is-connected-to-you) (whose, and which of the two), Snapshots taken, shown and deleted, exports, sign-ins, and each time an Owner or Admin reads a teammate's Schedule through the API or an assistant (whose, and for which days). When an Access Key (also an assistant's) changes a Metric's name, description, unit, format, period or Submission Rule, the event names the key and the fields, never the new words.
 
 Each event names the person, what happened, what it was about (as it was named then), the time and a few details, such as the old and new role. It never holds a value or a message. A Metric, dashboard or deck you may not see appears without its name, as "a Metric you do not see".
 

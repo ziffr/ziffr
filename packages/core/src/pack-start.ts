@@ -25,7 +25,7 @@ import { fillsComplete } from "./team-templates";
 import { feedTemplates, type FeedTemplateInfo } from "./feed-template-download";
 import { yearStartFor } from "./fiscal-year";
 import { bundledPacks, installIncludedPack, readIncludedPack } from "./included-packs";
-import { ownerHasOwnValue } from "./invite-gate";
+import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { mailOn } from "./mail";
 import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
 import { marketplacePackToStart } from "./marketplace";
@@ -575,7 +575,7 @@ async function resultOf(actor: Actor, source: Source, installId: number, setupId
     targets: metrics.filter((m) => targeted.has(`${m.key} ${m.line ?? ""}`) && series.some((s) => Number(s.metric_id) === m.id)).length,
     source: system ? choices.source ?? null : null,
     templates: feedTemplates().filter((t) => wanted.has(t.id)),
-    needsFirstValue: trial !== null && !(await ownerHasOwnValue(ws)),
+    needsFirstValue: trial !== null && !(await ownerOrAdminHasOwnValue(ws)),
     mail,
   };
 }
