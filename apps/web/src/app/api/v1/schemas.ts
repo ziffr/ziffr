@@ -249,6 +249,7 @@ export const FeedList = z.object({ items: z.array(z.object({ id: z.string(), nam
 export const SubmitObservation = z.object({
   value: z.number().describe("The value. With a breakdown, the total; the rows need not add up to it."),
   period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The period's first day, YYYY-MM-DD; the current period if left out."),
+  ask_which_period: z.boolean().optional().describe("For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200).describe("What the part is."), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
 }).strict();
 
@@ -259,6 +260,7 @@ export const SubmissionAnswer = z.object({
   value: z.number().describe("The period's value now: the Submission Rule may have added it to an earlier one. For a key that may not read metrics, the value sent."),
   detail: z.string().describe("What happened, in words. For a key that may not read metrics, without earlier values."),
   unusual: z.object({ reasons: z.array(z.string()), expected: z.string() }).optional().describe("Only for a key that may read metrics, when the value looks unusual: why, and what was expected. A warning, never a refusal."),
+  missing_period: z.string().optional().describe("Only for a key that may read metrics, when no period was named: the first day, YYYY-MM-DD, of the period that ended last and still has no value although the Metric's Workflow asks for it. The value was taken for the current period."),
 });
 
 /** A person or Contact (GLOSSARY: Contact): id and name only, never contact details. */
