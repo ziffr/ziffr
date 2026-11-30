@@ -47,6 +47,9 @@ export async function readMetrics(workspaceId: string, personId: string): Promis
 const WATCHED = [
   "metrics", "observations", "dashboards", "widgets", "dashboard_snapshots", "actions", "thread_messages", "alerts",
   "workflows", "tokens", "tags", "metric_tags", "period_states", "shares", "share_proposals", "view_links", "deliveries",
+  "value_notes", "deleted_metrics",
+  // Target Series and Projections; it has no workspace_id, so it is read by the Workspace's Metrics.
+  "series_values",
 ] as const;
 // The running app's jobs move a waiting message along; only a new one says something was sent.
 const ONLY_ADDED: readonly string[] = ["deliveries"];
@@ -59,7 +62,9 @@ export type Snapshot = Record<string, Map<string, Record<string, unknown>>>;
 export async function snapshot(workspaceId: string): Promise<Snapshot> {
   const out: Snapshot = {};
   for (const table of WATCHED) {
-    const { data, error } = await db().from(table).select("*").eq("workspace_id", workspaceId);
+    const read = db().from(table).select("*");
+    // `metrics` is read first, so its ids are known here.
+    const { data, error } = await (table === "series_values" ? read.in("metric_id", [...out.metrics.values()].map((m) => Number(m.id))) : read.eq("workspace_id", workspaceId));
     if (error) throw new Error(`Cannot read ${table}: ${error.message}`);
     out[table] = new Map(((data ?? []) as Record<string, unknown>[]).map((row) => [String(row.id ?? JSON.stringify(row)), row]));
   }

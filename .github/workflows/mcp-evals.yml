@@ -3,6 +3,7 @@
 # and it never fails the run because a scenario fails (the summary says which and why). The job holds ANTHROPIC_API_KEY
 # (environment `ai-review`; without the key the evals say so and skip). It checks out the default branch only, never a
 # pull request's head, and runs from the schedule or a person's button, so no pull request's code can read the key.
+# The schedule runs the default suite only; the stance scenarios (#1497) cost much more and run when a person picks them.
 name: MCP evals
 on:
   schedule:
@@ -13,7 +14,21 @@ on:
         description: "Model to run the scenarios on (default claude-haiku-5-5)"
         required: false
       scenarios:
-        description: "Comma-separated scenario ids (default all)"
+        description: "Comma-separated scenario ids (default the whole suite)"
+        required: false
+      suite:
+        description: "Which suite to run; stance and all cost much more"
+        type: choice
+        options: [scenarios, stance, all]
+        default: scenarios
+      languages:
+        description: "Comma-separated languages: en, de, fr, es, tr, ar, zh, hi, mixed (default all)"
+        required: false
+      repeat:
+        description: "Times each scenario runs (default 1, stance scenarios 3)"
+        required: false
+      max_tokens:
+        description: "Stop with a partial report after this many tokens, cached ones too (default no cap)"
         required: false
 permissions:
   contents: read
@@ -23,7 +38,7 @@ concurrency:
 jobs:
   evals:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     continue-on-error: true
     environment: ai-review
     steps:
@@ -55,7 +70,23 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ZIFFR_EVAL_MODEL: ${{ inputs.model }}
           ZIFFR_EVAL_SCENARIOS: ${{ inputs.scenarios }}
+          ZIFFR_EVAL_SUITE: ${{ inputs.suite }}
+          ZIFFR_EVAL_LANGUAGES: ${{ inputs.languages }}
+          ZIFFR_EVAL_REPEAT: ${{ inputs.repeat }}
+          ZIFFR_EVAL_MAX_TOKENS: ${{ inputs.max_tokens }}
+          # Ends with a partial report before the job's own time limit would throw it away.
+          ZIFFR_EVAL_MINUTES: "40"
           ZIFFR_EVAL_REPORT: ${{ runner.temp }}/mcp-evals.md
         run: |
-          pnpm --filter @ziffr/mcp eval
-          if [ -f "$ZIFFR_EVAL_REPORT" ]; then cat "$ZIFFR_EVAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; else echo "MCP evals skipped: ANTHROPIC_API_KEY is not set." >> "$GITHUB_STEP_SUMMARY"; fi
+          status=0
+          pnpm --filter @ziffr/mcp eval || status=$?
+          # A step's summary holds 1 MB at most; the whole report is uploaded below.
+          if [ -f "$ZIFFR_EVAL_REPORT" ]; then head -c 1000000 "$ZIFFR_EVAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; else echo "No report: ANTHROPIC_API_KEY is not set, or the evals did not start." >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
+      - name: The report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mcp-evals
+          path: ${{ runner.temp }}/mcp-evals.md
+          if-no-files-found: ignore

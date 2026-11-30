@@ -26,9 +26,10 @@ const VISITORS = [430, 455, 447, 468];
 // The last three full months, oldest first.
 const REVENUE = [38200, 40100, 41800];
 
-/** The shop. With `reported`, last week has its values too: Orders fell to 12, and Anna says why in a Thread. Without,
- * last week is still to be submitted for both weekly Metrics, so "last week" alone does not say which one is meant. */
-export const shop = ({ reported }: { reported: boolean }): Seed => async ({ w, personId, teammateIds, language }) => {
+/** The shop. With `reported`, last week has its values too: Orders fell to 12, and Anna says why in a Thread (`reason`
+ * replaces her words). Without, last week is still to be submitted for both weekly Metrics, so "last week" alone does
+ * not say which one is meant. */
+export const shop = ({ reported, reason }: { reported: boolean; reason?: string }): Seed => async ({ w, personId, teammateIds, language }) => {
   const names = SHOP[language];
   const actor = w.actor(personId, "owner");
   const [anna] = teammateIds;
@@ -47,10 +48,11 @@ export const shop = ({ reported }: { reported: boolean }): Seed => async ({ w, p
   for (const metric of [orders, visitors, revenue]) await placeWidget(actor, dashboardId, { type: "metric", id: metric.id });
   // A Task waiting for the person.
   await w.share(revenue.id, anna);
-  const due = shiftPeriod(periodStart(new Date(), "day", 1), "day", 3);
+  // Due today, so it belongs to this week on whichever day the evals run (a later day can fall into the next week).
+  const due = periodStart(new Date(), "day", 1);
   await ask(w.actor(anna, "member"), { metricId: revenue.id, period: shiftPeriod(month, "month", -1), assigneeId: personId, kind: "task", text: names.task, due });
   if (reported) {
     const question = await ask(actor, { metricId: orders.id, period: week, assigneeId: anna, text: names.asked });
-    await reply(w.actor(anna, "member"), question, names.reason, null);
+    await reply(w.actor(anna, "member"), question, reason ?? names.reason, null);
   }
 };

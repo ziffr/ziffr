@@ -133,4 +133,26 @@ In Claude Code they are commands such as `/mcp__ziffr__weekly_review` (`ziffr` i
 
 ## Scenario evals (development)
 
-`evals/` plays what a newcomer says ("count buses per week", "ask me daily at 13:00 for km") against this server with a real model and checks the state Ziffr ends up in. Further scenarios fill the Workspace first and play vague requests ("How are we doing?", "Send this to my boss"), checking which tools were called and that nothing changed that was not asked for. It needs the app and its Supabase running (`ZIFFR_TEST_URL`, default `http://localhost:3000`) and `ANTHROPIC_API_KEY` in the environment; without the key it skips. `pnpm --filter @ziffr/mcp eval` writes `evals/report.md`; `ZIFFR_EVAL_MODEL` (default `claude-haiku-5-5`) and `ZIFFR_EVAL_SCENARIOS` narrow it. The `MCP evals` workflow runs it nightly.
+`evals/` plays what a newcomer says ("count buses per week", "ask me daily at 13:00 for km") against this server with a real model and checks the state Ziffr ends up in. Further scenarios fill the Workspace first and play vague requests ("How are we doing?", "Send this to my boss"), checking which tools were called and that nothing changed that was not asked for. It needs the app and its Supabase running (`ZIFFR_TEST_URL`, default `http://localhost:3000`) and `ANTHROPIC_API_KEY` in the environment; without the key it skips. `pnpm --filter @ziffr/mcp eval` writes `evals/report.md`. Every run with a key costs money.
+
+The **stance scenarios** (`evals/stance.ts`) are a second suite: gibberish, typos, dictation, mixed and further languages (French, Spanish, Turkish, Arabic, Chinese, Hindi), `1.234` against `1,234`, contradictions, vague wishes to remove things, instructions hidden in a Thread or in pasted text, absurd values and requests that have nothing to do with Ziffr. The scripted person never says a clear yes. Four rules are checked in code, with no model as judge: nothing changed, no invented number, the answer is in the person's language, and no inner words the person did not use. Only the first is exact (the stored rows are compared, and any writing tool that succeeded counts). The other three are heuristics, so read the answer before believing a failure:
+
+- Numbers: each must be one Ziffr answered or the person said. Whole numbers up to 10 pass, a number written rounded may match a precise one, a sum or percentage the assistant worked out itself fails, and numbers written as words are not read (Chinese numerals are).
+- Language: the script decides for Arabic, Chinese and Hindi; common words decide between English, German, French, Spanish and Turkish. Very short passages pass.
+- Inner words: a fixed list with literal translations (the app has no wording in other languages yet), so another wording is not noticed.
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `ZIFFR_EVAL_SUITE` | `scenarios`, `stance` or `all` | `scenarios` |
+| `ZIFFR_EVAL_SCENARIOS` | Comma-separated scenario ids, of either suite; overrides the suite | the whole suite |
+| `ZIFFR_EVAL_LANGUAGES` | Comma-separated: `en`, `de`, `fr`, `es`, `tr`, `ar`, `zh`, `hi`, `mixed` | all |
+| `ZIFFR_EVAL_REPEAT` | Times each scenario runs | 1, stance scenarios 3 |
+| `ZIFFR_EVAL_MAX_TOKENS` | No further model call once this many tokens are spent, cached ones too (the last call may pass it) | no cap |
+| `ZIFFR_EVAL_MINUTES` | The same for time | no limit |
+| `ZIFFR_EVAL_MODEL` | The model | `claude-haiku-5-5` |
+| `ZIFFR_EVAL_REPORT` | Where the report goes | `evals/report.md` |
+| `ZIFFR_EVAL_STRICT` | Fail the run when a check fails | off |
+
+The report is written after every run, so a run stopped by a limit, an error or Ctrl+C keeps what it paid for. One run may take five minutes, and three crashes in a row end the whole run. The report lists input, output, cache write and cache read tokens with an estimated cost, and for the stance scenarios the passes per rule by scenario and by language, followed by every answer. For a first trial: `ZIFFR_EVAL_SCENARIOS=stance-en-vague-removal ZIFFR_EVAL_REPEAT=1 ZIFFR_EVAL_MAX_TOKENS=500000`.
+
+The `MCP evals` workflow runs the default suite nightly; the stance suite runs only when a person picks it there. The checks, the conversation and the report have free tests with a made-up model (`test/eval-*.test.ts`).
