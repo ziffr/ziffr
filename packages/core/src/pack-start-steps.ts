@@ -192,7 +192,7 @@ function blockedBy(d: StartDeclarations, room: StartRoom): string | null {
 
 /** The steps of setting this Pack up here, in order, with their questions, defaults and limits. */
 export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
-  const { entries, dashboards, workflows, decks, drawn, places } = startSelection(d);
+  const { entries, dashboards, workflows, drawn, places } = startSelection(d);
   const asked = (p: StartPosition): StartAsked => {
     const its = [...(places.get(p.key) ?? [])];
     return { position: p.key, name: p.name, question: p.question || `Who is ${p.name}?`, hint: p.hint || null, needsRole: needsRole(its), places: its };

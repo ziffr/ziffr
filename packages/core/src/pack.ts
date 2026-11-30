@@ -17,8 +17,9 @@ function asSwitched(res: PackCheck): PackCheck {
   if (drawn.length === decks.length) return res;
   const items = res.items - (decks.length - drawn.length);
   if (!items) return { ok: false, problems: [{ path: "contents.decks", line: null, message: "holds only Deck Templates this Ziffr does not use yet." }] };
-  const { decks: _all, ...rest } = res.pack.contents;
-  return { ...res, items, pack: { ...res.pack, contents: drawn.length ? { ...rest, decks: drawn } : rest } };
+  const contents = { ...res.pack.contents, decks: drawn };
+  if (!drawn.length) delete (contents as { decks?: typeof drawn }).decks;
+  return { ...res, items, pack: { ...res.pack, contents } };
 }
 
 /** Checks a Pack's text before anything is shown or written, for this Ziffr (`ziffr`, by default what this build is held to). */
