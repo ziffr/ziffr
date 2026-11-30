@@ -22,6 +22,7 @@ import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { destroyWorkspaceKeys } from "./workspace-keys";
+import { endTeamsConnection } from "./teams-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
 /** Days between a trial's end and its deletion unless the Installation sets otherwise (ZIFFR_TRIAL_GRACE_DAYS): time to
@@ -146,6 +147,8 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("telegram_links").delete().eq("workspace_id", w.id);
+    // Logged, not thrown: the Workspaces are already marked closed, so the rest of this batch is never looked at again.
+    await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
   }
@@ -275,7 +278,7 @@ export async function closeCancelledWorkspace(workspaceId: string): Promise<"clo
 }
 
 /** Undoes a cancellation during the grace days (Ziffr Cloud: the Size was booked again): the Workspace is ordinary
- * again. What closing revoked (keys, Slack, Telegram, Calendar Links) stays revoked, and closed Actions stay closed;
+ * again. What closing revoked (keys, Slack, Telegram, Teams, Calendar Links) stays revoked, and closed Actions stay closed;
  * its Owner is told so. False when it was not closed by a cancellation or is deleted already. */
 export async function reopenCancelledWorkspace(workspaceId: string): Promise<boolean> {
   const { data, error } = await db().rpc("reopen_cancelled_workspace", { p_workspace: workspaceId });

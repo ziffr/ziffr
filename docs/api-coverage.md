@@ -367,6 +367,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `teamsConnection` (teams-connection.ts): the Teams connection
+- `startTeamsConnect` (teams-connection.ts): the Teams connection
+- `disconnectTeams` (teams-connection.ts): the Teams connection
+- `teamsAppFile` (teams-connection.ts): the Teams connection
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n

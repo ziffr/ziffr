@@ -141,6 +141,8 @@ export const AUDIT_KINDS = {
   "slack.connected": "connected a Slack workspace",
   "slack.disconnected": "disconnected Slack",
   "slack.account_disconnected": "disconnected, from the email's link, the Slack account of",
+  "teams.connected": "connected a Microsoft Teams organisation",
+  "teams.disconnected": "disconnected Microsoft Teams",
   "telegram.turned_on": "turned Telegram on",
   "telegram.turned_off": "turned Telegram off",
   "telegram.account_disconnected": "disconnected, from the email's link, the Telegram account of",
@@ -174,7 +176,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", metric: "Metrics", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
-  workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", person: "Sign-ins", announcement: "Announcements",
+  workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", person: "Sign-ins", announcement: "Announcements",
 } as const;
 
 /** What an Audit Log event can be about. */

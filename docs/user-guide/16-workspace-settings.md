@@ -417,6 +417,16 @@ A bot cannot find anyone by email or phone number, so everyone connects their ow
 
 Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The box says so as well.
 
+### Microsoft Teams
+
+Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Only Owners and Admins see it (never in the demo or a Practice Workspace). Ziffr does not send anything by Teams yet beyond the answer to your code.
+
+1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
+2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
+3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+
+**Disconnect Teams** makes the Workspace forget the organisation and ends a code still waiting; the app stays in Teams until your administrator removes it.
+
 ### When an account is connected to you
 
 Ziffr emails a Member when a Telegram or Slack account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
