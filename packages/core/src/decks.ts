@@ -14,6 +14,7 @@ import { isDescribed } from "./deck-form";
 import { withoutUnaskedMetrics } from "./slide-text";
 import { snapshotPartProblem } from "./snapshot-parts";
 import { refuseSeeded } from "./demo-seeded-rows";
+import { fontSet } from "./font-sets";
 import { visitorDeckDocument } from "./demo-visitor-deck";
 import { visitorSharedStaysSeen } from "./demo-visitor-sharing";
 import { visitorOptionalText } from "./demo-visitor-words";
@@ -136,5 +137,16 @@ export async function setDeckTheme(actor: Actor, id: number, themeId: number | n
   if (themeId !== null && !(await db().from("themes").select("id").eq("id", themeId).eq("workspace_id", actor.workspaceId).maybeSingle()).data) throw new Forbidden();
   await ensureBaseline("deck", id, actor.personId);
   await db().from("decks").update({ theme_id: themeId }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  await recordVersion("deck", id, actor.personId);
+}
+
+/** Gives a deck a Font Set of its own, or null to follow the team default and then its Theme's fonts. */
+export async function setDeckFontSet(actor: Actor, id: number, key: string | null) {
+  await assertCanEditDeck(actor, id);
+  await refuseSeeded(actor, "decks", id);
+  if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
+  await ensureBaseline("deck", id, actor.personId);
+  const { error } = await db().from("decks").update({ font_set: key }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The fonts could not be changed.");
   await recordVersion("deck", id, actor.personId);
 }
