@@ -312,7 +312,8 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
 
 /** Whether the Workflow would ask for Approval of this value as it will stand, and why (onValue, without writing). */
 function approvalFor(m: Metric, period: string, value: number, now: Map<string, number>, o: ValueOutlook | null, imported: boolean, s: Setting, targets: { period_start: string; value: number | string }[]): PasteRow["approval"] {
-  if (!o || !o.approves) return null;
+  // A total that is still running is checked and asked about only once it is final.
+  if (!o || !o.approves || o.soFar?.(period)) return null;
   let reasons: string[] = [];
   if (o.check && !imported) {
     const before = shiftPeriod(period, m.period, -1);

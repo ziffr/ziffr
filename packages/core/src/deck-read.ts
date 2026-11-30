@@ -43,6 +43,7 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     condensed: pick(full.condensed ?? {}, ids),
     breakdowns: pick(full.breakdowns, ids),
     pending: pick(full.pending, ids),
+    ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
     locked: pick(full.locked, ids),
     ...(lists.length ? { totalLists: Object.fromEntries(lists) } : {}),
     themes: full.themes.filter((t) => t.id === themeId || t.is_default).map((t) => ({ ...t, owner_id: "" })),

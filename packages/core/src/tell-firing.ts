@@ -15,8 +15,8 @@ import { getGroups, visibleMetricIds } from "./access";
 import { TELL_PEOPLE_PER_STEP } from "./alert-limits";
 import { effectiveLimit } from "./limits";
 import { sendingLimit } from "./sending-limit";
-import { alertHolds, alertStep, isPerPeriod, validCondition, type AlertCondition } from "./alert-rules";
-import { alertContext, alertText, latestView, ALERT_LIMIT_NOTE, type Ctx } from "./alert-firing";
+import { alertHolds, alertStep, isPerPeriod, validCondition, waitsForFinal, type AlertCondition } from "./alert-rules";
+import { alertContext, alertText, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx } from "./alert-firing";
 import { db } from "./db";
 import { deliverAlert } from "./deliveries";
 import { queueAlertFired } from "./webhook-events";
@@ -53,8 +53,9 @@ export async function tellRecipients(ws: string, workflowId: number, step: Pick<
 
 /** Checks the Tell steps of a Metric's Workflow after a value counted: recorded, approved or corrected. Called from the
  * core's one submit and approval path next to the Alerts (workflow-engine.ts). `imported` is an Import: nothing is
- * told, the steps are only brought up to date. Never throws: a failing check must not fail the value that caused it. */
-export async function checkTells(metricId: number, opts: { imported?: boolean } = {}): Promise<void> {
+ * told, the steps are only brought up to date. `period` is the period whose value counted (see checkAlerts). Never
+ * throws: a failing check must not fail the value that caused it. */
+export async function checkTells(metricId: number, opts: { imported?: boolean; period?: string } = {}): Promise<void> {
   try {
     const { data: row } = await db().from("metrics").select("workspace_id, workflow_id, archived_at, formula").eq("id", metricId).maybeSingle();
     // Nothing is sent from the demo, for a Derived or Archived Metric, or one without a Workflow.
@@ -66,11 +67,16 @@ export async function checkTells(metricId: number, opts: { imported?: boolean } 
     const ctx = await alertContext(ws);
     const m = ctx.metrics.find((x) => x.id === metricId);
     if (!m) return;
-    const view = await latestView(ctx, m);
-    // A value waiting for Approval is not looked at until it is approved; then it is checked as if it had just arrived.
-    if (!view || view.pending) return;
+    const latest = await latestView(ctx, m);
+    if (!latest) return;
+    // While the latest total is still running, "falls below" and "changes by" look at the last final one (spec 0077).
+    const final = latest.soFar ? await finalView(ctx, m, opts.period) : latest;
     const { data: states } = await db().from("tell_states").select("step_id, state, fired_period").eq("workflow_id", wf.id).eq("metric_id", metricId);
     for (const step of steps) {
+      const c = tellCondition(step);
+      const view = c && waitsForFinal(c.kind) ? final : latest;
+      // A value waiting for Approval is not looked at until it is approved; then it is checked as if it had just arrived.
+      if (!view || view.pending) continue;
       const was = (states ?? []).find((s) => s.step_id === step.id);
       await handle(ctx, m, Number(wf.id), step, view, was ? { state: was.state as "armed" | "fired", firedPeriod: (was.fired_period as string | null) ?? null } : null, !!opts.imported);
     }

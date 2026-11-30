@@ -10,7 +10,7 @@ import { format, parseISO } from "date-fns";
 import { visibleMetricIds } from "./access";
 import { effectiveLimit } from "./limits";
 import { sendingLimit } from "./sending-limit";
-import { alertHolds, alertStep, isPerPeriod, latestAndPrevious, valueCounts, validCondition, type AlertCondition, type AlertKind } from "./alert-rules";
+import { alertHolds, alertStep, isPerPeriod, latestAndPrevious, valueCounts, validCondition, waitsForFinal, type AlertCondition, type AlertKind } from "./alert-rules";
 import type { AlertDelivery } from "./alerts";
 import { attainment, attainmentText, targetFor } from "./compare";
 import { db } from "./db";
@@ -47,6 +47,8 @@ export type View = {
   previous: string | null;
   /** Whether the value waits for Approval or was sent back. */
   pending: boolean;
+  /** Whether it is a running total that is not final yet (spec 0077); `pending` is then false. */
+  soFar?: boolean;
   target: { min: number | null; max: number | null; value: number | null };
   due?: string;
   today?: string;
@@ -77,8 +79,10 @@ function reached(metrics: readonly Metric[], id: number): Metric[] {
 /** Checks the Alerts of a Metric (and of the Derived Metrics computed from it) after a value counted: recorded, approved,
  * corrected, or recomputed. Called once, from the core's one submit and approval path (workflow-engine.ts), whatever
  * the Source. `imported` is an Import: nothing fires, the Alerts are only brought up to date. `only` limits it to some
- * Alerts, for ones whose sight just came back. Never throws: a failing check must not fail the value that caused it. */
-export async function checkAlerts(metricId: number, opts: { imported?: boolean; only?: number[] } = {}): Promise<void> {
+ * Alerts, for ones whose sight just came back. `period` is the period whose value counted, which the kinds that wait
+ * for a final total look at while a later total is still running. Never throws: a failing check must not fail the
+ * value that caused it. */
+export async function checkAlerts(metricId: number, opts: { imported?: boolean; only?: number[]; period?: string } = {}): Promise<void> {
   try {
     const { data: row } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
     // Nothing is sent from the demo (spec 0032).
@@ -101,7 +105,8 @@ export async function checkAlerts(metricId: number, opts: { imported?: boolean; 
       // A Total is worked out for each Alert's own person; any other Metric once.
       const shared = restsOnTotal(m) ? null : await latestView(ctx, m);
       for (const a of mine) {
-        const view = shared ?? (restsOnTotal(m) ? await latestView(ctx, m, a.person_id) : null);
+        const latest = shared ?? (restsOnTotal(m) ? await latestView(ctx, m, a.person_id) : null);
+        const view = latest?.soFar && waitsForFinal(a.kind) ? await finalView(ctx, m, opts.period) : latest;
         if (view) await handle(ctx, m, a, view, !!opts.imported);
       }
     }
@@ -168,18 +173,35 @@ export async function viewAt(ctx: Ctx, m: Metric, period: string, person?: strin
   return finishView(ctx, m, at, points.find((p) => p.period === before)?.value ?? null, aims);
 }
 
+/** While a Metric's latest total is still running, what the kinds that wait for a final one look at (spec 0077): the
+ * period that just counted, if it is the latest one whose total no longer runs. Null otherwise. */
+export async function finalView(ctx: Ctx, m: Metric, period: string | undefined): Promise<View | null> {
+  if (!period) return null;
+  const [{ series }, { data, error }] = await Promise.all([
+    seriesAsRead(ctx, m, undefined),
+    db().from("period_states").select("period_start").eq("metric_id", m.id).eq("so_far", true).eq("state", "submitted"),
+  ]);
+  if (error) throw new Error("The running totals could not be read.", { cause: error });
+  const running = new Set((data ?? []).map((r) => String(r.period_start)));
+  const last = series.map((p) => p.period).filter((p) => !running.has(p)).sort().at(-1);
+  return last === period ? viewAt(ctx, m, period) : null;
+}
+
 /** What a view needs besides the value itself: whether it waits for Approval, and the target for its period. */
 async function finishView(ctx: Ctx, m: Metric, latest: { period: string; value: string | null }, previous: string | null, aims: Record<number, Point[]>): Promise<View> {
   // What it is worked out from, a Total's parts too.
   const inputs = withInputs(ctx.metrics, [m.id]);
   const [{ data: states }, { targets }] = await Promise.all([
-    db().from("period_states").select("state").in("metric_id", inputs).eq("period_start", latest.period),
+    db().from("period_states").select("state, so_far").in("metric_id", inputs).eq("period_start", latest.period),
     getSeriesValues(ctx.ws, [m.id]),
   ]);
   // Waiting for Approval, or sent back: the value is not approved yet. No state at all (a Metric without a Workflow) counts.
-  const pending = (states ?? []).some((s) => !isFinalState(s.state));
+  const open = (states ?? []).filter((s) => !isFinalState(s.state));
+  // A running total of the Metric itself is "so far"; what is worked out from one is not approved yet.
+  const soFar = !m.formula && inputs.length === 1 && open.length > 0 && open.every((s) => s.state === "submitted" && s.so_far);
+  const pending = !soFar && open.length > 0;
   const t = targetFor(m, latest.period, m.total?.targets === "parts" ? aims[m.id] ?? [] : targets[m.id]);
-  return { period: latest.period, value: latest.value, previous, pending, target: { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) } };
+  return { period: latest.period, value: latest.value, previous, pending, ...(soFar ? { soFar } : {}), target: { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max), value: t.value === null ? null : Number(t.value) } };
 }
 
 /** The set of Metrics a person sees now, read once per call and person. */
@@ -254,10 +276,10 @@ const mid = (label: string) => label.replace(/^Week of/, "week of");
 
 /** What an Alert's message says (spec 0032, "What an Alert message says"): the Metric's name, period, value, target and
  * change as its page shows them, in the Workspace's number style, nothing of any other Metric. Pure. */
-export function alertText(m: Pick<Metric, "name" | "period" | "format" | "decimals" | "unit" | "unit_position" | "polarity" | "attainment_method">, c: AlertCondition, v: Pick<View, "period" | "value" | "previous" | "pending" | "target" | "due">, ctx: { style: NumberStyle; method: AttainmentMethod }, yearStart: YearStart): string {
+export function alertText(m: Pick<Metric, "name" | "period" | "format" | "decimals" | "unit" | "unit_position" | "polarity" | "attainment_method">, c: AlertCondition, v: Pick<View, "period" | "value" | "previous" | "pending" | "soFar" | "target" | "due">, ctx: { style: NumberStyle; method: AttainmentMethod }, yearStart: YearStart): string {
   const at = (n: number | string | null) => formatValue(m, n === null ? null : Number(n), ctx.style);
   const when = mid(periodLabel(v.period, m.period, yearStart));
-  const unapproved = v.pending ? " Not approved yet." : "";
+  const unapproved = v.soFar ? " So far." : v.pending ? " Not approved yet." : "";
   switch (c.kind) {
     case "missing_after_due":
       return `No value yet for ${m.name}, ${when}. It was due on ${v.due ? format(parseISO(v.due), "d MMMM") : "its Due Date"}.`;

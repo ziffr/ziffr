@@ -52,6 +52,8 @@ export type PeriodRecord = {
   originalValue: number | null;
   /** Where the period is in its Workflow; null for a Metric without one, or before it started. */
   state: PeriodStateName | null;
+  /** With "submitted": the value is a running total that is not final yet (GLOSSARY: Submission Rule). */
+  soFar?: boolean;
   /** The Workflow's note on the period, such as why a value waits. */
   note: string | null;
   steps: PeriodStep[];
@@ -87,7 +89,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
     db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
     // Filled-in Values the submitter later replaced stay in the history with who entered them (a Superseded Value).
     db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by, source, recorded_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).not("entered_by", "is", null).order("recorded_at").order("id"),
-    db().from("period_states").select("row_key, state, note, updated_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle().then(async (r) => ({ data: r.data ? (await openRows("period_states", ws, [r.data]))[0] : null })),
+    db().from("period_states").select("row_key, state, note, updated_at, so_far").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle().then(async (r) => ({ data: r.data ? (await openRows("period_states", ws, [r.data]))[0] : null })),
     db().from("actions").select("*").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id"),
     // The few events of this Metric that belong to a period's story; their details are opened below.
     db().from("audit_events").select("id, at, actor_id, actor_name, kind, details").eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", String(metric.id))
@@ -213,5 +215,5 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // A Derived Metric has no values of its own: its value for the period is computed from its inputs.
   if (metric.formula) value = (await getSeriesOf(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period)?.value ?? null;
   const { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position } = metric;
-  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue: last && last.original_value !== null ? Number(last.original_value) : null, state, note: (stateRow?.note as string | null) ?? null, steps, threads, fillIn };
+  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue: last && last.original_value !== null ? Number(last.original_value) : null, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note: (stateRow?.note as string | null) ?? null, steps, threads, fillIn };
 }

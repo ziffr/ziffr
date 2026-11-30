@@ -51,7 +51,7 @@ export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
   actions: { words: ["question", "breakdown_label"], other: ["kind", "status", "asker_id", "assignee_id", "purpose", "checklist_item_id", "previous_assignee_id"] },
   thread_messages: { words: ["body", "correction_rows"], other: ["author_id", "correction_status", "correction_apply", "via", "correction_value_sealed"] },
   series_values: { words: ["note"], other: ["kind", "value_sealed"] },
-  period_states: { words: ["note"], other: ["state", "done_steps", "approval_for", "row_key"] },
+  period_states: { words: ["note"], other: ["state", "done_steps", "approval_for", "row_key", "so_far"] },
   prompts: { words: ["text"], other: ["submitter_id", "source", "answered_source", "stands_in_for"] },
   deliveries: {
     words: ["subject", "body"],

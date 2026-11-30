@@ -21,7 +21,7 @@ import { localTime, workspaceClock } from "./workspace-clock";
 import { ensureBaseline, recordVersion } from "./versions";
 import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
-import { stopWaiting } from "./lock-wait";
+import { releaseRunningTotals, stopWaiting } from "./lock-wait";
 import { getGroups } from "./access";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition } from "./alert-rules";
@@ -274,7 +274,10 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
   if (seen) q = q.eq("updated_at", seen);
   const { data: gone } = await q.select("id");
   if (seen && !gone?.length) throw new WorkflowRefused("The Workflow changed meanwhile. Read it again and retry.");
-  if (gone?.length) await stopWaiting((used ?? []).map((m) => Number(m.id)));
+  if (!gone?.length) return;
+  const ids = (used ?? []).map((m) => Number(m.id));
+  await stopWaiting(ids);
+  await releaseRunningTotals(ids);
 }
 
 /** A Metric's owner decides which Workflow its values take (none for Derived Metrics). */
@@ -291,6 +294,8 @@ export async function setMetricWorkflow(actor: Actor, metricId: number, workflow
   if (opts.from !== undefined) write = opts.from === null ? write.is("workflow_id", null) : write.eq("workflow_id", opts.from);
   const { data: changed } = await write.select("id");
   if (opts.from !== undefined && !changed?.length) throw new WorkflowRefused("The Metric's Workflow changed meanwhile. Read it again and retry.");
+  // With no Workflow nothing takes a running total onward: it counts as it is, like every value of such a Metric.
+  if (workflowId === null) await releaseRunningTotals([metricId]);
   if ((m.workflow_id ?? null) !== workflowId) {
     await audit(actor, { kind: "metric.workflow_set", object: { type: "metric", id: metricId, name: m.name }, details: { workflow_id: workflowId, workflow_name: (wf?.name as string | undefined) ?? null, from_workflow_id: m.workflow_id ?? null } });
   }

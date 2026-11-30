@@ -261,7 +261,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     db().from("themes").select("id, owner_id, name, tokens, slides, is_default, updated_at").eq("workspace_id", ws).order("id"),
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle(),
     getGroups(ws),
-    db().from("period_states").select("metric_id, period_start, state").eq("workspace_id", ws).in("state", ["approval", "locked"]),
+    db().from("period_states").select("metric_id, period_start, state, so_far").eq("workspace_id", ws).in("state", ["approval", "locked", "submitted"]),
     yearStartOf(ws),
     numberStyleOf(ws),
     attainmentMethodOf(ws),
@@ -277,6 +277,10 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
   // A Total's period is not approved yet while one of its parts' is not (spec 0058).
   const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
+  // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
+  const soFar = byMetric((states ?? []).filter((r) => r.so_far), "submitted", ids);
+  const waiting = byMetric(states, "approval", ids);
+  for (const [id, periods] of Object.entries(soFar)) waiting[Number(id)] = [...(waiting[Number(id)] ?? []), ...periods];
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
   const canRead = threadReader(viewer, groups, (id) => owners.get(id), ws, ids);
   const openActions: Record<number, number> = {};
@@ -304,7 +308,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // A Guest shares nothing (GLOSSARY: Workspace Role), so of the Groups they get only the ones they are in, and of
     // their members only themselves: never who else is in which (AGENTS.md rule 3).
     groups: guest ? groups.filter((g) => g.members.includes(viewer)).map((g) => ({ ...g, members: [viewer] })) : groups,
-    pending: { ...byMetric(states, "approval", ids), ...unapproved },
+    pending: { ...waiting, ...unapproved },
+    ...(Object.keys(soFar).length ? { soFar } : {}),
     locked: byMetric(states, "locked", ids),
     yearStart,
     numberStyle,

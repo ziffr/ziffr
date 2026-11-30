@@ -82,6 +82,8 @@ export type Observation = {
   period: string;
   value: number;
   state: "recorded" | "awaiting_approval" | "locked";
+  /** True only on a running total that is not final yet: the number can still grow. */
+  so_far?: true;
   /** The submitter's person id (see `people`), or null. */
   submitter: string | null;
   /** The submitter's name, or null. */

@@ -78,6 +78,8 @@ The steps are drawn as a timeline, from top to bottom. Each step shows in words 
 
 **Publish** always comes last and cannot be moved or removed. Its one setting is **lock the period once published**. When ticked, the step reads "Publish and lock the period": the value is published and the period is **Lock**ed, at once when the period has ended. A value for a period that is still running is published, and the period locks later, at the first run after it has ended (see [Locks](#locks)). When not ticked, the period is published and stays open for later values.
 
+A Metric that **adds up all values** is not published or locked by its first value: its total is shown as **so far** and [becomes final after the Due Date](#a-running-total).
+
 Changes take effect with **Save workflow**.
 
 **Delete** removes the Workflow for everyone. It is offered only while no Metric uses it.
@@ -141,9 +143,19 @@ If the panel says that nothing has run by the clock yet, whoever runs Ziffr for 
 
 ### Close the period
 
-**Close the period** locks the last ended period for every Metric on this Workflow that has a value for it, all at once. Metrics still missing their value are left open, and so are values still waiting for Approval or sent back: closing a period approves nothing. Ziffr asks you to confirm first: afterwards a late value or a correction waits for the Metric Owner to accept it, and only a Metric's owner can unlock it. A message says how many Metrics were locked.
+**Close the period** locks the last ended period for every Metric on this Workflow that has a value for it, all at once. Metrics still missing their value are left open, and so are values still waiting for Approval or sent back: closing a period approves nothing. A [running total](#a-running-total) that is not final yet is finished first: it is checked as at its Due Date, and one that is unusual or needs Approval waits and is not locked. Ziffr asks you to confirm first: afterwards a late value or a correction waits for the Metric Owner to accept it, and only a Metric's owner can unlock it. A message says how many Metrics were locked.
 
 Only the Workflow's owner sees this button, and only while Metrics use the Workflow.
+
+## A running total
+
+A Metric that **adds up all values** collects its period's value in pieces, so on a Workflow the total **becomes final after its Due Date**, not with its first value.
+
+1. While the period runs, and until the Due Date, values add up. The total is shown as **so far**. Nothing is checked, nobody is asked to approve it, and it is not published or locked. The Submitter is not asked again once a value is in. A value that names the ended period, or answers its request, still counts in it; a value that names no period counts in the running one.
+2. The first run of the Workflow after the Due Date takes the total onward: **Check**, **Approve** where needed, **Publish**, and a Lock where the Publish step locks. With a Due Date of 0 working days this is the first run after the period has ended.
+3. Once the period has ended, [Close the period](#close-the-period) does the same sooner. A total that is so far cannot be locked with **Lock …**.
+
+When the Publish step does not lock, the timing is the same and the period stays open: a later value adds to the total, which is checked again. **Tell** steps that **reach** a value or a share of the target tell at once; **falls below** and **changes more than** wait for the final total. **Send Snapshot** and the lock summary follow the final total.
 
 ## Filling in from the Workflows page
 
@@ -214,7 +226,7 @@ A **Lock**ed period takes no more values. A period is locked in one of three way
 
 **No period locks before it has ended**, in any of the three ways. A period has ended on the day after its last day, in the Workspace's time zone.
 
-- A value sent early, for a period that is still running, is checked, approved and published as any other. It stays open, so the Submission Rule applies to later values as before. This also holds for an Approval or a Self-check given before the end: the value is published and the period is not locked yet.
+- A value sent early, for a period that is still running, is checked, approved and published as any other, except for a [running total](#a-running-total), which waits for its Due Date. It stays open, so the Submission Rule applies to later values as before. This also holds for an Approval or a Self-check given before the end: the value is published and the period is not locked yet.
 - With a locking Publish step, the first run of the Workflow after the period has ended locks it: the daily run, the Workflow's own schedule where it has one, or a run you start by hand. What follows a Lock, such as the owner's summary and **Send Snapshot**, happens then.
 - A period that somebody unlocked is not locked again by a run. Neither is one published while the Publish step did not lock. A waiting period also stays published, and no later run locks it, when its Metric changes or leaves its Workflow or is archived, or when a run finds that the Publish step no longer locks.
 - **Lock …** and **Close the period** take the last period that has ended.

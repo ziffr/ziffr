@@ -263,7 +263,7 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
     db().from("period_states").select("*").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", current).maybeSingle().then(async (r) => ({ data: r.data ? (({ row_key, lock_waits, ...rest }) => (void [row_key, lock_waits], rest))((await openRows("period_states", ws, [r.data]))[0] as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown }) : null })),
     // Every period whose value waits for Approval, not only the Workflow's: the page marks those values as not
     // approved yet, as widgets do (GLOSSARY: Approval).
-    db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("state", "approval"),
+    db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", metricId).in("state", ["approval", "submitted"]),
   ]);
   // A Token code opens someone's submission form, so a code goes to the browser only for the person's own Tokens, or
   // to the Metric's owner and admins, who hand the links out (also in the demo, for the person viewed as). Everyone else sees who submits.
@@ -272,10 +272,12 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
   const { data: feeds } = await db().from("feeds").select("person_id").eq("workspace_id", ws).in("person_id", (tokens ?? []).map((t) => t.submitter_id));
   const feedIds = new Set((feeds ?? []).map((f) => f.person_id as string));
   const shown = (tokens ?? []).map((t) => ({ ...t, feed: feedIds.has(t.submitter_id), code: !feedIds.has(t.submitter_id) && (allCodes || t.submitter_id === actor.personId) ? t.code : null }));
-  const pending = (waiting ?? []).map((p) => p.period_start as string);
+  // Not final: waiting for Approval, or a running total (`soFar`, which reads "so far").
+  const soFar = (waiting ?? []).filter((p) => p.state === "submitted" && p.so_far).map((p) => p.period_start as string);
+  const pending = [...(waiting ?? []).filter((p) => p.state === "approval").map((p) => p.period_start as string), ...soFar];
   // A Guest is shown only the Workflows of Metrics shared with them, not every Workflow's steps and people (rule 3).
   const guestSees = await guestWorkflowIds(actor);
-  return { tokens: shown, workflows: await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number))))), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending };
+  return { tokens: shown, workflows: await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number))))), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
 }
 
 /** The actor's saved widgets (their Pool). */

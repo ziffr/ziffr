@@ -22,7 +22,7 @@ import { personalWebhookMayRun, tellPersonSwitchedOff } from "./personal-webhook
 import { mayPeekWaitingValue, personalWebhookMayHear } from "./personal-webhook-hearing";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { alertConditionOf, alertContext, viewAt } from "./alert-firing";
-import { alertHolds } from "./alert-rules";
+import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
 import type { DoneReason } from "./webhook-events";
@@ -101,7 +101,8 @@ async function alertFired(send: Send, env: Omit<MessageEnvelope, "replyText">, m
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at || m.formula) return null;
   const view = await viewAt(ctx, m, period);
-  if (!view || view.pending || view.value === null) return null;
+  // A total that is running again says nothing to a step that waits for a final one (spec 0077).
+  if (!view || view.pending || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
   // The Metric must still be on the Workflow whose step fired, and the step's condition must still be true of that value:
   // a value corrected, or a level edited, since it was queued is not announced as a crossing.
   if ((await db().from("metrics").select("workflow_id").eq("id", m.id).eq("workspace_id", ws).maybeSingle()).data?.workflow_id !== send.workflow_id) return null;
@@ -127,7 +128,8 @@ async function personalValueMessage(send: Send, env: Omit<MessageEnvelope, "repl
   const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
   const link = linkTo(`/metrics/${metric.id}`);
   if (send.type === "value.recorded") {
-    if (!view || view.pending || view.value === null) return null;
+    // Nor a running total: it is told once it is final.
+    if (!view || view.pending || view.soFar || view.value === null) return null;
     return buildValueRecordedMessage({ metric, period, value: at(view.value) ?? "", target: at(view.target.value), link }, env);
   }
   if (!view) return null;
@@ -158,7 +160,7 @@ async function personalAlertFired(send: Send, env: Omit<MessageEnvelope, "replyT
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at) return null;
   const view = await viewAt(ctx, m, period, personId);
-  if (!view || view.value === null) return null;
+  if (!view || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
   // A Derived Metric waits when any input waits, and who may see that input is not who owns the Derived Metric: its
   // waiting value is never sent out.
   if (view.pending && (m.formula || !(alert.include_unapproved === true && (await mayPeekWaitingValue(ws, personId, m, period))))) return null;
