@@ -447,7 +447,8 @@ const partsOf = (document: unknown): string[] =>
 function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
   const data: LinkData = { ...view.data, rests };
   if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
-  return { ...view, document: undefined, data: { ...data, document: view.document } };
+  const withDeck: LinkData = { ...data, document: view.document };
+  return { ...view, document: undefined, data: withDeck };
 }
 
 /** Makes a View Link to the actor's dashboard or deck, live or frozen, ending on a day within MAX_DAYS; for a
