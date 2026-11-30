@@ -1,6 +1,7 @@
 // The Workspace's day against the real database (spec 0077, ticket 1, #1518): near midnight UTC, the Period a value is
 // for, what is refused as in the future and what "yesterday" names follow the Workspace's time zone, east and west of
 // UTC, never the day of the server's clock.
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { submitObservation } from "./api-submissions";
 import { db } from "./db";
@@ -26,10 +27,11 @@ async function dailyIn(timeZone: string, now: string) {
   cleanups.push(w.cleanup);
   const { error } = await db().from("workspaces").update({ time_zone: timeZone }).eq("id", w.id);
   if (error) throw new Error(`Test setup failed: ${error.message}`);
-  const sara = await w.person("owner");
+  const email = `sara-${randomUUID()}@field.test`;
+  const sara = await w.person("owner", { email });
   const m = await w.metric(sara, { period: "day", sources: ["web_form", "api"] });
   const code = await w.token(m.id, sara);
-  return { w, sara, m, code, actor: w.actor(sara) };
+  return { w, sara, email, m, code, actor: w.actor(sara) };
 }
 
 describe.each([
@@ -51,8 +53,9 @@ describe.each([
   });
 
   it("reads \"yesterday\" as the day before the Workspace's day", async () => {
-    const { m, code } = await dailyIn(zone, now);
-    expect(await submitValue({ source: "web_form", sender: code, text: "yesterday 7" }, quiet())).toMatchObject({ ok: true });
+    const { w, m, email } = await dailyIn(zone, now);
+    // By mail: a form link takes only the running Period or one asked for, so it records no unasked "yesterday".
+    expect(await submitValue({ source: "mail", sender: email, text: "yesterday 7", workspaceId: w.id }, quiet())).toMatchObject({ ok: true });
     const { data } = await db().from("observations").select("period_start").eq("metric_id", m.id);
     expect(data).toEqual([{ period_start: yesterday }]);
   });

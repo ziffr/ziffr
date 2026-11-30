@@ -22,6 +22,7 @@ vi.mock("@/lib/access", async () => ({
   getGroups: async () => [], getRawShares: async () => [], revealedBy: async () => ({}),
 }));
 vi.mock("@ziffr/core/deck-snapshots", () => ({ readKeptNumbers: async (_actor: unknown, requests: unknown) => { asked.kept(requests); return []; }, snapshotAddition: async () => null }));
+vi.mock("@/lib/data", () => ({ getToday: async () => "2026-01-15" }));
 vi.mock("@/lib/viewer", () => ({ viewerId: async () => "sara", currentActor: async () => ({ personId: "sara", workspaceId: "w", role: "member" }) }));
 vi.mock("@ziffr/core/page-data", () => ({ deckView: async () => ({ role: "owner", deck: { id: 5, name: "Review", document, theme_id: null, footer: null, owner_id: "sara" } }), savedWidgets: async () => [] }));
 vi.mock("@ziffr/core/deck-templates", () => ({ listDeckTemplates: async () => [], deckTemplateSeed: async () => null, importSeedOf: () => null, readFills: () => [] }));
