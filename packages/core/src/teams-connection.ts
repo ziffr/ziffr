@@ -97,6 +97,8 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
   if (role !== "owner" && role !== "admin") return refused(workspaceId);
   const workspace = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
   if (workspace.error || !workspace.data) throw new Error("The Workspace could not be read.");
+  // Accepted: a disconnect in the milliseconds between taking the code and this write does not stop it. It needs a
+  // valid code sent at that very moment, and the page then shows the connection, where it can be ended again.
   const { error } = await db().from("teams_connections").upsert(
     { workspace_id: workspaceId, tenant_id: tenantId.toLowerCase(), connected_by: personId, connected_at: new Date().toISOString() },
     { onConflict: "workspace_id" },

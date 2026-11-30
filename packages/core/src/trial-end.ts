@@ -147,7 +147,8 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("telegram_links").delete().eq("workspace_id", w.id);
-    await endTeamsConnection(w.id as string);
+    // Logged, not thrown: the Workspaces are already marked closed, so the rest of this batch is never looked at again.
+    await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
   }
