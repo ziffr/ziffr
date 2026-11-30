@@ -8,6 +8,7 @@ import { periodLabel } from "@ziffr/core/periods";
 import { themeFor } from "@ziffr/core/themes";
 import type { ViewPayload } from "@ziffr/core/view-links";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
+import { plainTheme } from "../file/plain";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -27,18 +28,19 @@ function periodOf(read: Drawable): string {
 /** The drawing of every slide of a deck as one person is sent it, or null when the Workspace has no Theme to draw in.
  * `today` is the day it is in the Workspace (yyyy-mm-dd): it decides which periods run and is the date on the slides,
  * so that the server's or UTC's day never stands there. A file asks for its own fonts and for links at the
- * Installation's address. */
-export function drawMadeDeck(read: Drawable, today: string, file: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink"> = {}): DeckDrawing | null {
+ * Installation's address; a plain file is drawn without the Theme's logo and words. */
+export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink"> & { plain?: boolean } = {}): DeckDrawing | null {
   const theme = themeFor(read.data.themes, read.deck.themeId);
   if (!theme) return null;
   const { description } = read.deck;
+  const look = { tokens: theme.tokens, slides: theme.slides };
   return drawDeck({
     name: read.deck.name,
     design: description.design,
     emphasis: description.emphasis,
     slides: description.slides,
     data: read.data,
-    theme: { tokens: theme.tokens, slides: theme.slides },
+    theme: plain ? plainTheme(look) : look,
     footer: read.deck.footer,
     period: periodOf(read),
     date: DAY.format(Date.parse(today)),

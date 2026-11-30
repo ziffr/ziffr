@@ -32,7 +32,8 @@ function paintOf(css: string, opacity = 1): Paint {
 /** The font PowerPoint knows for a CSS font list. */
 function officeFont(family: string): string {
   const first = family.split(",")[0].replace(/["']/g, "").trim();
-  return Object.values(FONTS).find((f) => f.stack.replace(/["']/g, "").startsWith(first))?.office ?? first;
+  // With no Theme the words are in Ziffr's interface font, which a computer that opens the file may not have.
+  return Object.values(FONTS).find((f) => f.stack.replace(/["']/g, "").startsWith(first))?.office ?? (first === "General Sans" ? "Arial" : first);
 }
 
 type Out = { pptx: Pptx; slide: Slide; at: Placed; origin: DOMRect };

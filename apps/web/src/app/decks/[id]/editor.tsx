@@ -397,7 +397,7 @@ function DeckCanvas({ deck, data, saved, sharing, seed, templateSeed, deckTempla
             <DialogContent>
               <DialogTitle>Theme</DialogTitle>
               <DialogDescription>The colours and fonts this deck is drawn in. Ziffr&rsquo;s own screens keep their look.</DialogDescription>
-              <ThemePicker themes={data.themes} value={themeId} onChange={async (id) => { setThemeId(id); return setDeckTheme(deck.id, id); }} />
+              <ThemePicker themes={data.themes} canAdd={data.canEditThemes} value={themeId} onChange={async (id) => { setThemeId(id); return setDeckTheme(deck.id, id); }} />
             </DialogContent>
           </Dialog>
         )}

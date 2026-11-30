@@ -4,17 +4,32 @@ import Link from "next/link";
 import { useTransition } from "react";
 import { Palette } from "lucide-react";
 import { toast } from "sonner";
-import { themeLogoSource } from "@/app/theme-actions";
+import { addStandardTheme, themeLogoSource } from "@/app/theme-actions";
 import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
+import { addedStandardTheme, STANDARD_THEMES, standardTheme } from "@ziffr/core/standard-themes";
 import type { Theme } from "@ziffr/core/types";
+
+/** The value of a standard Theme's option: this and its key. A Workspace's own Theme has its id. */
+const STANDARD = "standard:";
 
 /** `onChange` saves the pick; a refusal it answers is shown in a toast. A Theme that shows a Pack's logo asks whose it is
  * first, as "Make team default" does (spec 0039), through the same core call. */
-export function ThemePicker({ themes, value, onChange, disabled }: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; disabled?: boolean }) {
+export function ThemePicker({ themes, value, onChange, disabled, canAdd = false }: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; disabled?: boolean; canAdd?: boolean }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const def = themes.find((t) => t.is_default);
+  // The standard Themes the Workspace does not have yet, for whoever may add Themes (`canAdd`; the core checks again).
+  const standard = canAdd ? STANDARD_THEMES.filter((s) => !addedStandardTheme(s, themes)) : [];
+  // Picking a standard Theme adds it first, then it is picked like any other.
+  const pick = async (picked: string) => {
+    const std = picked.startsWith(STANDARD) ? standardTheme(picked.slice(STANDARD.length)) : undefined;
+    const v = std ? unwrap(await addStandardTheme(std.key, true)) : picked ? Number(picked) : null;
+    if (std) toast.success(`${std.name} added to this Workspace`);
+    const from = v === null ? null : unwrap(await themeLogoSource(v));
+    if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? std?.name ?? "this Theme"}?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Pack ${from.pack}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this Theme", destructive: false }))) return;
+    unwrap(await onChange(v));
+  };
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <label className="flex min-w-0 items-center gap-1.5">
@@ -23,14 +38,16 @@ export function ThemePicker({ themes, value, onChange, disabled }: { themes: The
         <select
           value={value ?? ""}
           disabled={disabled || pending}
-          onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; start(async () => { try {
-            const from = v === null ? null : unwrap(await themeLogoSource(v));
-            if (from && !(await confirm({ title: `Use ${themes.find((t) => t.id === v)?.name ?? "this Theme"}?`, description: `This Theme shows ${from.author || "the author"}\u2019s logo, from the Pack ${from.pack}. It will show wherever this is drawn, in presentations and View Links too.`, confirmLabel: "Use this Theme", destructive: false }))) return;
-            unwrap(await onChange(v)); } catch (err) { toast.error("Theme not changed", { description: shown(err) }); } }); }}
+          onChange={(e) => { const picked = e.target.value; start(async () => { try { await pick(picked); } catch (err) { toast.error("Theme not changed", { description: shown(err) }); } }); }}
           className="h-9 min-w-0 rounded-[var(--radius-input)] border border-input bg-card px-2 max-md:h-11 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
         >
           <option value="">{def ? `${def.name} (team default)` : "Team default"}</option>
           {themes.filter((t) => !t.is_default).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          {standard.length > 0 && (
+            <optgroup label="Standard Themes">
+              {standard.map((s) => <option key={s.key} value={`${STANDARD}${s.key}`}>{s.name}</option>)}
+            </optgroup>
+          )}
         </select>
       </label>
       {dialog}

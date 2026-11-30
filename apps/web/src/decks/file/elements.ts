@@ -4,6 +4,7 @@
 // goes through the escaping of ./xml. Pure.
 import { boundsOf, type Box, type ConnectorObj, type LineObj, type Obj, type Para, type PictureObj, type Run, type ShapeObj, type TableObj, type TextBody, type TextObj } from "@ziffr/core/deck-drawing/objects";
 import { hexOf, paintOf, type Emphasis, type Role, type Slots } from "@ziffr/core/deck-drawing/theme";
+import { plainPaint, type PlainPaint } from "./plain";
 import { emu, esc, hundredths, type Links } from "./xml";
 
 /** What the writers need to turn a role into a colour, and how Google Slides needs things said. */
@@ -12,6 +13,8 @@ export type Look = {
   emphasis: Emphasis;
   /** A file for Google Slides: it reads some things differently from PowerPoint and Keynote. */
   google: boolean;
+  /** A plain file, for the person's own template: its own colour places, and line spacing that follows the size. */
+  plain: boolean;
   /** The family name of the text face. */
   bodyFamily: string;
 };
@@ -24,10 +27,11 @@ export const bulletFont = (look: Look): string => (look.google ? `<a:buFont type
 
 /**
  * Line spacing. PowerPoint takes exact points. Google Slides reads those as a share of its own line, about 1.2 times
- * the size, and spreads the lines by a fifth; its file therefore says the share.
+ * the size, and spreads the lines by a fifth; its file therefore says the share. So does a plain file: its lines then
+ * grow with the sizes of another template, and it may be opened in any of the three.
  */
 export function lineSpacing(look: Look, size: number, line: number): string {
-  const spacing = look.google ? `<a:spcPct val="${Math.round((line / 1.2) * 100000)}"/>` : `<a:spcPts val="${hundredths(size * line)}"/>`;
+  const spacing = look.google || look.plain ? `<a:spcPct val="${Math.round((line / 1.2) * 100000)}"/>` : `<a:spcPts val="${hundredths(size * line)}"/>`;
   return `<a:lnSpc>${spacing}</a:lnSpc>`;
 }
 
@@ -39,8 +43,9 @@ const share = (v: number) => Math.round(v * 100000);
 /** A role as a reference to the theme's colour, with the pale roles' changes and an opacity. Google Slides does not
  * apply the changes, so its file says a pale colour itself. */
 export function color(look: Look, role: Role, opacity?: number): string {
-  const paint = paintOf(look.slots, role, look.emphasis);
-  const alpha = opacity === undefined ? "" : `<a:alpha val="${share(Math.min(1, Math.max(0, opacity)))}"/>`;
+  const paint: PlainPaint = look.plain ? plainPaint(role) : paintOf(look.slots, role, look.emphasis);
+  const through = opacity === undefined && paint.alpha === undefined ? undefined : (opacity ?? 1) * (paint.alpha ?? 1);
+  const alpha = through === undefined ? "" : `<a:alpha val="${share(Math.min(1, Math.max(0, through)))}"/>`;
   if (look.google && paint.lumMod !== undefined) {
     const literal = hex(hexOf(look.slots, role, look.emphasis));
     return `<a:srgbClr val="${literal}">${alpha}</a:srgbClr>`;

@@ -7,6 +7,7 @@ import { workedOutDark } from "@ziffr/pack/theme-dark";
 import { checkSchema, type Schema } from "./json-check";
 import { cleanDark, darkOf } from "./theme-dark";
 import { PLAIN } from "./file-text";
+import { currentFont } from "./themes";
 import type { ThemeSlides, ThemeTokens } from "./types";
 
 export * from "@ziffr/pack/theme-file";
@@ -59,7 +60,7 @@ export function themeToFile(name: unknown, tokens: ThemeTokens, slides: Partial<
     // The oldest format that holds what the Theme names, so an older Ziffr reads every file it can.
     format: dark || newer ? "ziffr.theme/3" : slideColors.length ? "ziffr.theme/2" : "ziffr.theme/1", name: fit(name, 60) || "Theme",
     colors: { ...Object.fromEntries(COLOR_NAMES.map((c) => [c, tokens[c]])), ...Object.fromEntries(slideColors), data: tokens.data } as ThemeFile["colors"],
-    fonts: { heading: tokens.fontHeading, body: tokens.fontBody, figures: tokens.fontFigures }, radius: tokens.radius, cards: tokens.cards,
+    fonts: { heading: currentFont(tokens.fontHeading), body: currentFont(tokens.fontBody), figures: currentFont(tokens.fontFigures) }, radius: tokens.radius, cards: tokens.cards,
     ...(dark ? { dark } : {}),
     slides: { ...(usesPackLogo ? { logo: "pack" as const } : {}), ...(s.logo_position ? { logoPosition: s.logo_position } : {}), ...(s.logo_width ? { logoWidth: s.logo_width } : {}), ...(footer ? { footer } : {}), showSlideNumber: Boolean(s.show_slide_number), ...(s.title_size ? { titleSize: s.title_size } : {}), ...(s.body_size ? { bodySize: s.body_size } : {}) },
   };

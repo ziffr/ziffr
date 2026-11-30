@@ -265,7 +265,8 @@ describe("the Pack kit's lists", () => {
     const { ATTAINMENT_METHODS } = await import("./attainment-method");
     const kinds = await import("@ziffr/pack/kinds");
     expect([...kinds.TEMPLATE_VIEWS]).toEqual(Object.keys(TEMPLATES).filter((t) => !NOT_IN_DASHBOARD_TEMPLATES.includes(t as never)));
-    expect([...kinds.FONT_IDS]).toEqual(Object.keys(FONTS));
+    // `general-sans` stays an id a file may name, and is offered no longer (currentFont).
+    expect(kinds.FONT_IDS.filter((f) => f !== "general-sans")).toEqual(Object.keys(FONTS));
     expect([...kinds.ATTAINMENT_METHODS]).toEqual([...ATTAINMENT_METHODS]);
   });
 });

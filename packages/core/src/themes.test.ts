@@ -5,7 +5,7 @@ import type { Theme, ThemeTokens } from "./types";
 const tokens: ThemeTokens = {
   canvas: "#F0EBE7", surface: "#FDFBF8", ink: "#221B19", muted: "#615955", rule: "#D9D3CF", accent: "#BB3D31",
   data: ["#312926"], good: "#21763C", bad: "#BE2323", band: "#E8E1DD",
-  fontHeading: "general-sans", fontBody: "general-sans", fontFigures: "geist-mono", radius: 8, cards: "paper",
+  fontHeading: "inter", fontBody: "inter", fontFigures: "geist-mono", radius: 8, cards: "paper",
 };
 const slides = { background_image: null, logo: null, logo_ratio: 3, logo_position: "top-right" as const, logo_width: 140, footer: "Northwind", show_slide_number: true, title_size: 56, body_size: 24 };
 const coral: Theme = { id: 1, owner_id: "sara", name: "Coral", tokens, slides, is_default: true, updated_at: "" };

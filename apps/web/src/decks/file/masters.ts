@@ -18,8 +18,9 @@ const PLACEHOLDERS: Record<Kind, { ph: string; name: string; sample: string }> =
   number: { ph: '<p:ph type="sldNum" sz="quarter" idx="12"/>', name: "Page number", sample: "" },
 };
 
-/** The theme part: the Theme's colours in PowerPoint's places and its two fonts. */
-export function themeXml(deck: DeckLook): string {
+/** The theme part: the deck's colours in PowerPoint's places and its two fonts. Without colours for links, they take
+ * two of the accents. */
+export function themeXml(deck: Pick<DeckLook, "slots" | "fonts">, links?: { hlink: string; folHlink: string }, name = "Ziffr"): string {
   const s = deck.slots;
   const rgb = (tag: string, value: string) => `<a:${tag}><a:srgbClr val="${hex(value)}"/></a:${tag}>`;
   const face = (family: string) => `<a:latin typeface="${esc(family)}"/><a:ea typeface=""/><a:cs typeface=""/>`;
@@ -28,9 +29,9 @@ export function themeXml(deck: DeckLook): string {
   const effect = "<a:effectStyle><a:effectLst/></a:effectStyle>";
   const accents = (["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"] as const).map((a) => rgb(a, s[a])).join("");
   return (
-    `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Ziffr"><a:themeElements>` +
-    `<a:clrScheme name="Ziffr">${rgb("dk1", s.dk1)}${rgb("lt1", s.lt1)}${rgb("dk2", s.dk2)}${rgb("lt2", s.lt2)}${accents}${rgb("hlink", s.accent1)}${rgb("folHlink", s.accent5)}</a:clrScheme>` +
-    `<a:fontScheme name="Ziffr"><a:majorFont>${face(DECK_FONT_FAMILIES[deck.fonts.head].family)}</a:majorFont><a:minorFont>${face(DECK_FONT_FAMILIES[deck.fonts.body].family)}</a:minorFont></a:fontScheme>` +
+    `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${name}"><a:themeElements>` +
+    `<a:clrScheme name="${name}">${rgb("dk1", s.dk1)}${rgb("lt1", s.lt1)}${rgb("dk2", s.dk2)}${rgb("lt2", s.lt2)}${accents}${rgb("hlink", links?.hlink ?? s.accent1)}${rgb("folHlink", links?.folHlink ?? s.accent5)}</a:clrScheme>` +
+    `<a:fontScheme name="${name}"><a:majorFont>${face(DECK_FONT_FAMILIES[deck.fonts.head].family)}</a:majorFont><a:minorFont>${face(DECK_FONT_FAMILIES[deck.fonts.body].family)}</a:minorFont></a:fontScheme>` +
     `<a:fmtScheme name="Plain"><a:fillStyleLst>${fill}${fill}${fill}</a:fillStyleLst><a:lnStyleLst>${line(9525)}${line(19050)}${line(28575)}</a:lnStyleLst>` +
     `<a:effectStyleLst>${effect}${effect}${effect}</a:effectStyleLst><a:bgFillStyleLst>${fill}${fill}${fill}</a:bgFillStyleLst></a:fmtScheme>` +
     `</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`
@@ -116,7 +117,7 @@ export function masterXml(look: Look, defaults: Placeholders, layoutIds: string)
 export function layoutXml(
   look: Look,
   links: Links,
-  layout: { name: string; cover: boolean; objects: Obj[]; placeholders: Placeholders },
+  layout: { name: string; type: "title" | "obj" | "titleOnly" | "blank"; objects: Obj[]; placeholders: Placeholders },
   defaults: Placeholders,
 ): string {
   const own = KINDS.flatMap((kind) => (layout.placeholders[kind] ? [{ kind, o: layout.placeholders[kind] }] : []))
@@ -130,7 +131,7 @@ export function layoutXml(
     })
     .join("");
   const tree = shapeTree(look, links, layout.objects, () => "", own);
-  return `${XML}<p:sldLayout ${NS} type="${layout.cover ? "title" : "obj"}" preserve="1" userDrawn="1"><p:cSld name="${esc(layout.name)}">${tree}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+  return `${XML}<p:sldLayout ${NS} type="${layout.type}" preserve="1" userDrawn="1"><p:cSld name="${esc(layout.name)}">${tree}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 }
 
 /** The words of one paragraph of a slide's placeholder, saying only what differs from the layout's. */

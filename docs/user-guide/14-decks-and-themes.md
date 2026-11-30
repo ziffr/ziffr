@@ -71,7 +71,7 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a band at the top; **Column** puts it in a column at the left. |
+| **Design** | **Band** puts the headline in a band at the top; **Column** puts it in a column at the left. A new choice applies at once. |
 | **Theme** | Colours, fonts, logo and footer words. A new choice applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
@@ -313,10 +313,13 @@ Whoever may open the deck, Viewers included, can download and print it. The file
 |---|---|
 | **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
 | **Google Slides** | A .pptx file in the Theme's fonts, with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
+| **Plain, for your own template** | The same slides in white, Office's colours and Arial, without the Theme's logo and footer words, to apply your own theme to. |
 
 Charts are shapes, not editable chart data: change numbers in Ziffr and download again. Changes to the file do not come back to Ziffr.
 
-Sample files of the **PowerPoint or Keynote** download were checked in PowerPoint and Keynote. How Google Slides converts the other file has not been checked.
+Sample files of the **PowerPoint or Keynote** download were checked in PowerPoint and Keynote. How Google Slides converts its file has not been checked.
+
+In the **Plain** file, headlines are titles and colours come from the theme, so yours restyles them; the deck's footer, sources and page numbers stay. Text and charts do not move to your template's places. Applying a template has not been checked in any program.
 
 **Print or PDF** opens the deck's print page. Choose **Print or save as PDF**, then **Save as PDF** where your browser asks for a printer. The slides print one to a page of 13.333 by 7.5 in; if the paper is not set for you, choose landscape.
 
@@ -364,7 +367,7 @@ Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dash
 
 The page shows every Theme of the Workspace on the left. The one marked **team default** is used everywhere a dashboard or deck has not picked another. Choose a theme to see and change it.
 
-Below your Themes, **Standard Themes** lists the six that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained) and Print (black on white, for PDF and PowerPoint). Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes a Theme of your own, which you can pick for dashboards and decks and change like any other. Every standard Theme keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. A standard Theme you added never changes when Ziffr improves the original.
+Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained), Print (black on white, for PDF and PowerPoint) and Survey (calm greys with one signal colour, light and dark). Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes a Theme of your own, which you can pick for dashboards and decks and change like any other. Every standard Theme keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. A standard Theme you added never changes when Ziffr improves the original.
 
 On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
 
@@ -420,7 +423,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads.
+The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes draw Geologica and Geologica Sharp in Inter, and Bricolage Grotesque and Newsreader in Arial. A Theme that names General Sans shows Inter.
 
 ### Slides
 
@@ -461,6 +464,8 @@ Ziffr's own screens, such as menus, settings and this guide, keep their look wha
 Every dashboard and deck has a theme picker, shown with a palette icon. The first choice is the team default, shown with its name and "(team default)". A dashboard or deck on that choice follows the team default, even when the default changes later. Any other choice sticks to that one theme.
 
 Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **Themes** link next to the picker opens the Themes page.
+
+Owners and Admins also see the group **Standard Themes** in the picker, with those the Workspace does not have yet. Choosing one adds it to the Workspace and applies it at once.
 
 In the demo, where visitors may change it, a deck that the demo started fresh without sends you to its new copy.
 

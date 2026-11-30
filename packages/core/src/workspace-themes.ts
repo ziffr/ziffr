@@ -4,7 +4,7 @@ import { db } from "./db";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
-import { standardTheme } from "./standard-themes";
+import { addedStandardTheme, standardTheme } from "./standard-themes";
 import { checkThemeFile, themeFromFile, type ThemeFile } from "./theme-file";
 import type { Problem } from "./json-check";
 import { ensureBaseline, recordVersion } from "./versions";
@@ -86,11 +86,18 @@ async function assertRoom(actor: Actor) {
 }
 
 /** Adds a standard Theme (STANDARD_THEMES) to the Workspace as an ordinary Theme of its own, which can be changed
- * like any other (Owners and Admins; audited). Returns its id. */
-export async function addStandardTheme(actor: Actor, key: string): Promise<number> {
+ * like any other (Owners and Admins; audited). Returns its id. With `reuse`, a Workspace that has it already
+ * (`addedStandardTheme`) gets that Theme's id and no second copy: how the Theme picker adds one. */
+export async function addStandardTheme(actor: Actor, key: string, { reuse = false }: { reuse?: boolean } = {}): Promise<number> {
   assertCan(actor, "manage-themes");
   const std = standardTheme(key);
   if (!std) throw new Error("There is no such standard Theme.");
+  if (reuse) {
+    const { data: own, error: unread } = await db().from("themes").select("id, name, tokens").eq("workspace_id", actor.workspaceId).order("id");
+    if (unread) throw new Error("The theme could not be added.");
+    const added = addedStandardTheme(std, (own ?? []) as { id: number; name: string; tokens: ThemeTokens }[]);
+    if (added) return Number(added.id);
+  }
   await assertRoom(actor);
   const { data, error } = await db().from("themes").insert({ owner_id: actor.personId, name: std.name, tokens: std.tokens, slides: std.slides, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The theme could not be added.");

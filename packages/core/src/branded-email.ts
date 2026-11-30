@@ -7,7 +7,7 @@
 // The plain-text part is the caller's own text and is always sent too. Pure.
 import { aroundAction, shownTarget, unlinked, type MailAction } from "./mail-links";
 import { contrastRatio, onFill, readableOn, type ThemeLook } from "./theme-look";
-import { FONTS } from "./themes";
+import { FONTS, fontOf } from "./themes";
 
 /** The content id the logo is attached under; the layout refers to it as cid:ziffr-logo. */
 export const LOGO_CID = "ziffr-logo";
@@ -75,8 +75,8 @@ export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?:
   // A Theme that is itself dark keeps its own colours: no override for a reader's dark mode, it already is.
   const themeIsDark = contrastRatio(look.surface, "#FFFFFF") > contrastRatio(look.surface, "#000000");
   const base = opts.scheme === "dark" ? night : lightBase;
-  const heading = FONTS[look.fontHeading]?.stack ?? FONTS.arial.stack;
-  const body = FONTS[look.fontBody]?.stack ?? FONTS.arial.stack;
+  const heading = fontOf(look.fontHeading)?.stack ?? FONTS.arial.stack;
+  const body = fontOf(look.fontBody)?.stack ?? FONTS.arial.stack;
   // Quoted font names inside a style attribute use single quotes.
   const stack = (s: string) => s.replace(/"/g, "'");
   const width = Math.min(look.logoWidth, 200);

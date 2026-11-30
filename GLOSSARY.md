@@ -452,7 +452,7 @@ A named look for everything that shows numbers: colours for text, surfaces, data
 _Avoid_: Master, skin, style, brand kit, palette
 
 **Standard Theme**:
-One of the Themes Ziffr delivers (Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo, Print), each with a designed dark variant unless it is dark already (Ziffr Dark, Tokyo). It is part of Ziffr, not of a Workspace: an Owner or Admin looks at it on the Themes page and adds it, which makes a Theme of the Workspace's own that can be changed like any other. Ziffr changing a Standard Theme later never changes a Theme already added.
+One of the Themes Ziffr delivers (Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo, Print, Survey), each with a designed dark variant unless it is dark already (Ziffr Dark, Tokyo). It is part of Ziffr, not of a Workspace: an Owner or Admin looks at it on the Themes page and adds it, or picks it in the Theme picker of a dashboard or deck, which adds it once, and either way there is then a Theme of the Workspace's own that can be changed like any other. Ziffr changing a Standard Theme later never changes a Theme already added.
 _Avoid_: Preset, built-in theme, template theme
 
 **Snapshot**:

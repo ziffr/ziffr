@@ -6,18 +6,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const source = vi.fn(async (_id: number): Promise<{ pack: string; author: string } | null> => null);
-vi.mock("@/app/theme-actions", () => ({ themeLogoSource: (id: number) => source(id) }));
+const add = vi.fn(async (_key: string, _reuse?: boolean) => 7);
+vi.mock("@/app/theme-actions", () => ({ themeLogoSource: (id: number) => source(id), addStandardTheme: (key: string, reuse?: boolean) => add(key, reuse) }));
 vi.mock("next/link", () => ({ default: (p: { href: string; children: unknown }) => <a href={p.href}>{p.children as string}</a> }));
 import { ThemePicker } from "./theme-picker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const themes = [{ id: 1, name: "Standard", is_default: true }, { id: 2, name: "Acme board", is_default: false }] as never;
+const themes = [{ id: 1, name: "Standard", is_default: true, tokens: {} }, { id: 2, name: "Acme board", is_default: false, tokens: {} }] as never[];
 let host: HTMLElement; let root: Root;
 const onChange = vi.fn(async (_id: number | null) => undefined);
-async function mount() {
+async function mount(canAdd?: boolean) {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<ThemePicker themes={themes} value={null} onChange={onChange} />); });
+  await act(async () => { root.render(<ThemePicker themes={themes} value={null} onChange={onChange} canAdd={canAdd} />); });
 }
 async function pick(v: string) {
   const sel = host.querySelector("select") as HTMLSelectElement;
@@ -25,7 +26,7 @@ async function pick(v: string) {
   await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
 }
 const dialogText = () => document.body.textContent ?? "";
-afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ""; onChange.mockClear(); source.mockClear(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ""; onChange.mockClear(); source.mockClear(); add.mockClear(); });
 
 describe("the Theme picker", () => {
   it("saves at once when the Theme carries no Pack logo", async () => {
@@ -46,5 +47,23 @@ describe("the Theme picker", () => {
     await mount(); await pick("");
     expect(source).not.toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith(null);
+  });
+  it("offers no standard Theme to whoever may not add Themes", async () => {
+    await mount();
+    expect(host.querySelector("optgroup")).toBeNull();
+    expect([...host.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Standard (team default)", "Acme board"]);
+  });
+  it("adds a standard Theme and applies it in one step", async () => {
+    await mount(true); await pick("standard:survey");
+    expect(add).toHaveBeenCalledWith("survey", true);
+    expect(onChange).toHaveBeenCalledWith(7);
+  });
+  it("does not list a standard Theme the Workspace has already", async () => {
+    themes.push({ id: 3, name: "Paris", is_default: false, tokens: {} } as never);
+    await mount(true);
+    const names = [...host.querySelectorAll("optgroup option")].map((o) => o.textContent);
+    expect(names).toContain("Survey");
+    expect(names).not.toContain("Paris");
+    expect([...host.querySelectorAll("option")].filter((o) => o.textContent === "Paris")).toHaveLength(1);
   });
 });

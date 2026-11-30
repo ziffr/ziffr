@@ -64,7 +64,7 @@ A form, never an editor: the deck's name, design, Theme and footer; per slide, s
 
 ## Visibility
 
-One core operation, `readDeck(actor, id)`, returns what this person gets: the description with only their slides, the data of only those slides' Metrics, and how many slides are left out. The viewer, PDF and both downloads are made from that answer and nothing else.
+One core operation, `readDeck(actor, id)`, returns what this person gets: the description with only their slides, the data of only those slides' Metrics, and how many slides are left out. The viewer, PDF and every download are made from that answer and nothing else.
 
 - **A slide goes out whole or not at all.** Unless the viewer gets every Metric it lists, no headline, answer, row or title of it goes out. Page numbers and agenda are counted after that. Totals keep today's rule for periods and parts.
 - A deck's **Share** opens the Metrics its slides list, as today. Saving checks that the saver sees every Metric newly named. A document of a form no reader knows opens nothing and cannot be saved.
@@ -79,6 +79,7 @@ Pure drawing turns what `readDeck` returns into one list of objects. The screen 
 
 - Slides are always drawn as designed: no dark-Appearance variant.
 - **Two downloads:** **PowerPoint or Keynote** (fonts any computer has) and **Google Slides** (Theme fonts, with its own line spacing and bullets). Headlines are bold.
+- **A third, Plain, for your own template:** the same slides in Office's neutral theme and Arial, every colour a theme place, without the Theme's logo and footer words, with PowerPoint's layout names. The deck's design and own footer stay.
 - Charts are shapes in groups; tables are tables; headlines sit in title placeholders; colours and fonts come from the file's theme and slide master. Ziffr uses PptxGenJS and writes the slides' XML itself.
 - **PDF:** the same slides printed by the browser at 13.333 by 7.5 in, text selectable. Chromium is proven by a local proof; Safari and Firefox are checked and the guide says the result.
 
