@@ -17,11 +17,11 @@ import { currentActor } from "@/lib/viewer";
  * from `readDeck`'s answer to this person alone, so it holds no slide or number they are not sent. */
 export async function readDeckForFile(id: number, kind: DeckFileKind) {
   return attempt(async () => {
-    // The kind comes from a browser: only the two there are.
-    if (!MADE_DECKS_ON || !Number.isSafeInteger(id) || (kind !== "powerpoint" && kind !== "google")) throw new Forbidden();
+    // The kind comes from a browser: only the three there are.
+    if (!MADE_DECKS_ON || !Number.isSafeInteger(id) || typeof kind !== "string" || !Object.hasOwn(FONT_SET, kind)) throw new Forbidden();
     const actor = await currentActor();
     const read = await readDeck(actor, id);
-    const drawing = drawMadeDeck(read, await getToday(), { fonts: FONT_SET[kind], address: SITE_URL });
+    const drawing = drawMadeDeck(read, await getToday(), { fonts: FONT_SET[kind], address: SITE_URL, plain: kind === "plain" });
     if (!drawing) throw new Forbidden();
     await recordDeckExport(actor, id, "pptx");
     return { name: read.deck.name, drawing, address: SITE_URL };

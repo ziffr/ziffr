@@ -4,7 +4,7 @@ A **Theme** is the look of everything that shows numbers: colours for text, surf
 
 ## Start from something that works
 
-- **A standard Theme.** On **Themes**, the list under **Standard Themes** holds the six Ziffr delivers: Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo and Print. Look at one on real Widgets, add it to the Workspace, and change it.
+- **A standard Theme.** On **Themes**, the list under **Standard Themes** holds the seven Ziffr delivers: Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo, Print and Survey. Look at one on real Widgets, add it to the Workspace, and change it. Owners and Admins can also add one straight from the Theme picker of a dashboard or deck.
 - **Duplicate** one of your Themes and change the copy.
 - **Export as file** on any Theme, standard ones too, gives you a file to edit by hand.
 
@@ -49,7 +49,7 @@ A Theme file is JSON, at most 8 KiB, in the format `ziffr.theme/1`. The exact fo
 |---|---|
 | `name` | At most 60 characters of plain text. |
 | `colors` | Nine colours as `#` and six hex digits: `canvas` (behind the cards), `surface` (cards and slides), `ink` (text and values), `muted` (labels and axes), `rule` (lines and grid), `accent`, `good`, `bad` and `band` (the target band). `data` holds one to six data colours; the first is used for a single series. |
-| `fonts` | `heading`, `body` and `figures`, each one of `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial`, `geist-mono`, `ibm-plex-mono`. `ziffr.theme/3` (below) may also name the newer ones: `geologica`, `geologica-sharp`, `bricolage-grotesque`, `bricolage-condensed` and `newsreader`. |
+| `fonts` | `heading`, `body` and `figures`, each one of `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial`, `geist-mono`, `ibm-plex-mono`. `ziffr.theme/3` (below) may also name the newer ones: `geologica`, `geologica-sharp`, `bricolage-grotesque`, `bricolage-condensed` and `newsreader`. `general-sans` is still read, and shown and drawn as Inter; Ziffr writes `inter` in its place. |
 | `radius` | How round cards are, 0 to 24 pixels. |
 | `cards` | `paper` (textured, soft shadow), `flat` (a hairline edge) or `plain` (no edge). |
 | `slides` | Optional. Logo position and width, a footer of at most 120 characters, whether slides show their number, and the sizes of titles and text. |

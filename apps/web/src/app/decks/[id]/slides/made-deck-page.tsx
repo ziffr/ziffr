@@ -26,7 +26,7 @@ import type { DeckDescription } from "@ziffr/pack/deck-description";
 import type { ComponentProps } from "react";
 import { DeleteDeckDialog } from "../delete-deck";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
 
 /** What the owner's Share panel needs; nobody else is sent it. */
 type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "shares" | "groups" | "reveals" | "canInvite">;
@@ -34,7 +34,7 @@ type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "s
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-input)] border border-input px-4 text-sm font-medium no-underline";
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, description, drawing, leftOut, sharing = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, description, drawing, leftOut, sharing = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
@@ -83,6 +83,13 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, description, d
       return first;
     }, "Saved");
 
+  // The preview draws the stored deck, so a design is saved as soon as it is picked, as the Theme is. Where saving is
+  // refused, the pick stays in the form and Save sends it again.
+  const chooseDesign = (next: typeof design) => {
+    setDesign(next);
+    run(() => saveMadeSlides(id, { design: next, slides: [] }), "Design changed");
+  };
+
   // The boxes empty with the stored answers, or the next save would write the old words back. Other changes stay.
   const clear = () => run(() => clearMadeAnswers(id), "Answers cleared", () => setEdits((all) => Object.fromEntries(Object.entries(all).map(([slideId, e]) => [slideId, { ...e, answers: e.answers.map(() => "") }]))));
 
@@ -110,14 +117,14 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, description, d
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm">
           <span className="text-muted-foreground">Design</span>
-          <select value={design} onChange={(e) => setDesign(e.target.value as typeof design)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm">
+          <select value={design} disabled={pending} onChange={(e) => chooseDesign(e.target.value as typeof design)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm">
             <option value="band">Band</option>
             <option value="column">Column</option>
           </select>
         </label>
         <div className="min-w-0 text-sm">
           <span className="text-muted-foreground">Theme</span>
-          <div className="mt-1"><ThemePicker themes={themes} value={themeId} onChange={(v) => themeOfMadeDeck(id, v).then((r) => { router.refresh(); return r; })} /></div>
+          <div className="mt-1"><ThemePicker themes={themes} canAdd={canAddThemes} value={themeId} onChange={(v) => themeOfMadeDeck(id, v).then((r) => { router.refresh(); return r; })} /></div>
         </div>
         <label className="text-sm">
           <span className="text-muted-foreground">Footer</span>

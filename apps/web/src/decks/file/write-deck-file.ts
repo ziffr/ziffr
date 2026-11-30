@@ -1,21 +1,25 @@
 // The download of a deck Ziffr makes (spec 0069; GLOSSARY: Deck, Slide, Theme): the drawing written as a .pptx, in the
 // browser, for PowerPoint or Keynote, or for Google Slides. PptxGenJS writes the package; the XML of the theme, the
 // master, the layouts and every slide is Ziffr's own, so charts are groups of shapes, tables are tables and headlines
-// sit in title placeholders. Visibility: the file holds what the drawing holds and nothing else. The drawing is made
-// from `readDeck`'s answer alone, so a hidden slide, or one the person may not see, is in no part of the file.
+// sit in title placeholders. A plain file (./plain) is the same for the person's own template. Visibility: the file
+// holds what the drawing holds and nothing else. The drawing is made from `readDeck`'s answer alone, so a hidden
+// slide, or one the person may not see, is in no part of the file.
 import type { DeckDrawing, SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import { DECK_FONT_FAMILIES } from "@ziffr/core/deck-drawing/fonts";
 import { flatten, type PictureObj } from "@ziffr/core/deck-drawing/objects";
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped } from "fflate";
 import { shapeTree, type Look } from "./elements";
 import { layoutXml, masterPlaceholders, masterXml, placeholdersOf, slidePlaceholder, themeXml } from "./masters";
+import { PLAIN_LINKS, PLAIN_SLOTS, plainLayout } from "./plain";
 import { clean, esc, partLinks, XML } from "./xml";
 
-/** Which program a file is for. The drawing has to be made in that program's fonts: see `FONT_SET`. */
-export type DeckFileKind = "powerpoint" | "google";
+/** Which program a file is for, or that it is for the person's own template. The drawing has to be made in that kind's
+ * fonts: see `FONT_SET`. A plain file's drawing is also made without the Theme's logo and words: `plainTheme`. */
+export type DeckFileKind = "powerpoint" | "google" | "plain";
 
-/** The fonts the drawing of each kind is made in: any computer's for PowerPoint and Keynote, the Theme's for Google. */
-export const FONT_SET = { powerpoint: "office", google: "theme" } as const;
+/** The fonts the drawing of each kind is made in: any computer's for PowerPoint, Keynote and the plain file, the
+ * Theme's for Google. */
+export const FONT_SET = { powerpoint: "office", google: "theme", plain: "office" } as const;
 
 /** How a file is to be written. */
 export type DeckFileOptions = {
@@ -103,10 +107,13 @@ function core(title: string, now: Date): string {
 
 /** Writes a drawn deck as a .pptx. */
 export async function writeDeckFile(drawing: DeckDrawing, options: DeckFileOptions): Promise<Uint8Array> {
-  const { slides } = drawing;
-  if (!slides.length) throw new Error("A deck without slides makes no file.");
+  if (!drawing.slides.length) throw new Error("A deck without slides makes no file.");
   const google = options.kind === "google";
-  const look: Look = { slots: drawing.look.slots, emphasis: drawing.look.emphasis, google, bodyFamily: DECK_FONT_FAMILIES[drawing.look.fonts.body].family };
+  const plain = options.kind === "plain";
+  // A plain file's layouts are called what PowerPoint's are.
+  const slides = plain ? drawing.slides.map((s) => ({ ...s, layout: { ...s.layout, name: plainLayout(s, drawing.look.design).name } })) : drawing.slides;
+  const slots = plain ? PLAIN_SLOTS : drawing.look.slots;
+  const look: Look = { slots, emphasis: drawing.look.emphasis, google, plain, bodyFamily: DECK_FONT_FAMILIES[drawing.look.fonts.body].family };
   const { names, media } = await pictures(slides, options.png);
   const files = await emptyPackage(slides);
 
@@ -123,7 +130,10 @@ export async function writeDeckFile(drawing: DeckDrawing, options: DeckFileOptio
     if (relations) set(relationsOf(part), get(relationsOf(part)).replace("</Relationships>", () => `${relations}</Relationships>`));
   };
 
-  set("ppt/theme/theme1.xml", themeXml(drawing.look));
+  set("ppt/theme/theme1.xml", plain ? themeXml({ slots, fonts: drawing.look.fonts }, PLAIN_LINKS, "Plain") : themeXml(drawing.look));
+  // The library outlines the slide's picture on the notes page in a fixed black.
+  const notesMaster = "ppt/notesMasters/notesMaster1.xml";
+  if (plain && files[notesMaster]) set(notesMaster, get(notesMaster).replace('<a:prstClr val="black"/>', '<a:schemeClr val="tx1"/>'));
 
   const defaults = masterPlaceholders(slides);
   const master = "ppt/slideMasters/slideMaster1.xml";
@@ -138,9 +148,10 @@ export async function writeDeckFile(drawing: DeckDrawing, options: DeckFileOptio
     const using = layouts.get(name);
     const links = partLinks(options.address, names);
     // The library's own first layout has no slides; it stays, empty.
+    const type = (s: SlideDrawing) => (plain ? plainLayout(s, drawing.look.design).type : s.form === "cover" ? ("title" as const) : ("obj" as const));
     const layout = using
-      ? { name, cover: using[0]!.form === "cover", objects: using[0]!.layout.objects, placeholders: placeholdersOf(using) }
-      : { name: "Blank", cover: false, objects: [], placeholders: {} };
+      ? { name, type: type(using[0]!), objects: using[0]!.layout.objects, placeholders: placeholdersOf(using) }
+      : { name: "Blank", type: plain ? ("blank" as const) : ("obj" as const), objects: [], placeholders: {} };
     const xml = layoutXml(look, links, layout, defaults);
     write(part, xml, links.relations());
   }

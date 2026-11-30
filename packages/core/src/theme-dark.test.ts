@@ -34,7 +34,7 @@ describe.each(STANDARD_THEMES.map((t) => [t.name, t] as const))("%s in both vari
 
 describe("the dark variant", () => {
   it("is designed for the light Standard Themes and absent for the dark ones", () => {
-    expect(STANDARD_THEMES.filter((t) => t.tokens.dark).map((t) => t.key)).toEqual(["ziffr-light", "paris", "oslo", "print"]);
+    expect(STANDARD_THEMES.filter((t) => t.tokens.dark).map((t) => t.key)).toEqual(["ziffr-light", "paris", "oslo", "print", "survey"]);
   });
   it("is derived from the colours of a Theme without one, in its own hue, never inverted", () => {
     const warm: ThemeTokens = { ...without(base), canvas: "#F0EBE7", surface: "#FDFBF8", ink: "#221B19", muted: "#615955", rule: "#D9D3CF", accent: "#BB3D31", data: ["#312926", "#8C7B6E", "#C7BFBA", "#5E7C6B"], good: "#21763C", bad: "#BE2323", band: "#E8E1DD" };

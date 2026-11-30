@@ -29,7 +29,7 @@ export type ObjectToolbarProps = {
   phone?: React.ReactNode;
   share?: { name: string; ownerId: string; shares: Share[]; groups?: Group[]; reveals?: Record<string, string[]>; canInvite?: boolean; warning?: string } | null;
   viewLinks?: boolean;
-  theme?: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown> } | null;
+  theme?: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; canAdd: boolean } | null;
   /** This page's own entries at the top of the ⋯ menu, such as Make a deck. An entry with `sub` opens a submenu of
    * choices instead (a dashboard to add to); `danger` marks one that cannot be undone; `separated` puts a rule above it;
    * `checked` makes it a switch that shows whether it is on ("Home dashboard"), and `dimmed` draws it as off while it still answers. */

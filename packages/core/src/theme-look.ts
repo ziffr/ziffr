@@ -4,7 +4,7 @@
 // replaced by a readable shade of it. Never Appearance, which is only for Ziffr's own screens. Pure.
 import { cleanLogo } from "@ziffr/pack/logo";
 import { contrastRatio, readableOn } from "@ziffr/pack/theme-dark";
-import { FONTS, HEX } from "./themes";
+import { currentFont, fontOf, HEX } from "./themes";
 import type { FontId, Theme } from "./types";
 
 /** The part of a Theme that may leave the app (AGENTS.md rule 3: only what is needed), with the Workspace's name. */
@@ -40,7 +40,7 @@ export function themeLook(theme: Pick<Theme, "tokens" | "slides"> | undefined, w
   const ok = (c: string | undefined, d: string) => (typeof c === "string" && HEX.test(c) ? c.toUpperCase() : d);
   const surface = ok(t?.surface, "#FFFFFF");
   const ink = readableOn(ok(t?.ink, "#14161A"), surface, 7);
-  const font = (f: FontId | undefined): FontId => (f && f in FONTS ? f : "arial");
+  const font = (f: FontId | undefined): FontId => (f && fontOf(f) ? currentFont(f) : "arial");
   const logo = theme?.slides?.logo ?? null;
   return {
     name: String(workspaceName ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Ziffr",

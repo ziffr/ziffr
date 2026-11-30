@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
+import type { SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import type { ReadDeck } from "@ziffr/core/deck-read";
 import type { Theme } from "@ziffr/core/types";
 
@@ -12,6 +13,7 @@ import { DECK, THEMES } from "../slides/check/samples";
 import { drawMadeDeck } from "../slides/made-drawing";
 import { sampleDrawing, sampleInput, SAMPLE_SLIDES } from "./check/sample-deck";
 import { sampleFiles, standInLogo } from "./check/sample-files";
+import { plainLayout } from "./plain";
 import { writeDeckFile, type DeckFileKind } from "./write-deck-file";
 import { clean, esc, partLinks } from "./xml";
 
@@ -136,6 +138,57 @@ describe("a deck's PowerPoint file", () => {
   it("drops the characters XML forbids and keeps the rest", () => {
     expect(clean("a\u0000b\u000Bc￿d\uD800e\uDC00f\t\n\r😀")).toBe("abcdef\t\n\r😀");
     expect(esc(`<a b="c" d='e'>&`)).toBe("&lt;a b=&quot;c&quot; d=&apos;e&apos;&gt;&amp;");
+  });
+
+  it.each(["band", "column"] as const)("makes a plain file with no colour, font, logo or Theme words of its own (%s)", async (design) => {
+    const input = sampleInput(design, "powerpoint");
+    // A Theme with colours, fonts, a logo and footer words, drawn the way the download draws it.
+    const theme: Theme = { id: 1, owner_id: "", name: "Paris", ...THEMES.paris!, is_default: true, updated_at: "" };
+    theme.slides = { ...theme.slides, logo: input.theme.slides.logo, footer: "Words of the Theme" };
+    const read = (footer: string | null) =>
+      ({
+        deck: { id: 1, name: "Review", role: "viewer", themeId: null, footer, description: { format: "ziffr.deck/1", design, emphasis: "strong", slides: SAMPLE_SLIDES } },
+        data: { ...input.data, themes: [theme] },
+        leftOut: 0,
+      }) as unknown as ReadDeck;
+    const file = async (footer: string | null, plain: boolean) => {
+      const drawing = drawMadeDeck(read(footer), "2026-10-09", { fonts: "office", address: DECK.address, plain })!;
+      return open(await writeDeckFile(drawing, { kind: plain ? "plain" : "powerpoint", title: "Review", address: DECK.address, png }));
+    };
+    const files = await file(null, true);
+    for (const [name, xml] of xmlParts(files)) {
+      expect(fault(xml), name).toBeNull();
+      // The one exception: theme parts are where colours and fonts are said. The notes master has one of its own.
+      if (name.startsWith("ppt/theme/")) continue;
+      expect(xml, name).not.toMatch(/<a:(srgbClr|scrgbClr|hslClr|sysClr|prstClr)\b/);
+      expect(xml, name).not.toMatch(/<a:(latin|ea|cs|sym|buFont) typeface="(?!\+m[jn]-|")/);
+      expect(xml, name).not.toMatch(/<(p:pic|a:blip)\b/);
+    }
+    expect(Object.keys(files).filter((f) => f.startsWith("ppt/media/"))).toEqual([]);
+    // Office's neutral theme, in a font every computer has.
+    expect(files["ppt/theme/theme1.xml"]).toContain('<a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>');
+    expect([...files["ppt/theme/theme1.xml"]!.matchAll(/<a:latin typeface="([^"]*)"/g)].map((m) => m[1])).toEqual(["Arial", "Arial"]);
+    const of = (parts: Record<string, string>, folder: string) =>
+      Object.entries(parts).filter(([n]) => new RegExp(`ppt/${folder}s/${folder}\\d+\\.xml$`).test(n));
+    const layouts = of(files, "slideLayout").map(([, x]) => /type="(\w+)"[^>]*><p:cSld name="([^"]*)"/.exec(x)!.slice(1).join(" "));
+    expect(layouts.sort()).toEqual(["blank Blank", "title Title Slide", "titleOnly Title Only"]);
+    // A form no slide type takes yet: its own name, so the two forms of the column design never share a layout.
+    expect(plainLayout({ form: "full" } as SlideDrawing, design).name).toBe(design === "column" ? "Title Only, side column" : "Title Only");
+    const slides = of(files, "slide").map(([, x]) => x);
+    expect(slides.every((x) => x.includes('<p:ph type="title"/>'))).toBe(true);
+    expect(slides.join("")).toContain('type="slidenum"');
+    // The same slides, words and links as the other download, but for the Theme's footer words.
+    const themed = await file(null, false);
+    expect(Object.keys(themed).filter((f) => f.startsWith("ppt/media/"))).toHaveLength(1);
+    expect(Object.values(themed).join("")).toContain("Words of the Theme");
+    expect(Object.values(files).join("")).not.toContain("Words of the Theme");
+    expect(external(files)).toEqual(external(themed));
+    // Another font breaks the lines elsewhere: the words are compared, not the lines.
+    const words = (parts: Record<string, string>) =>
+      of(parts, "slide").map(([n, x]) => [n, [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(" ").replace(/\s+/g, " ")]);
+    const own = await file("Own words of the deck", true);
+    expect(words(own)).toEqual(words(await file("Own words of the deck", false)));
+    expect(Object.values(own).join("")).toContain("Own words of the deck");
   });
 
   it("holds nothing of a hidden slide, not in any part", async () => {

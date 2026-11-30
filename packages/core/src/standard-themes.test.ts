@@ -1,6 +1,6 @@
 // The standard Themes (GLOSSARY: Standard Theme): contrast and colour-blind checks, computed for every one.
 import { describe, expect, it } from "vitest";
-import { STANDARD_THEMES, standardTheme } from "./standard-themes";
+import { addedStandardTheme, STANDARD_THEMES, standardTheme } from "./standard-themes";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { checkThemeFileValue, themeFileText, themeToFile } from "./theme-file";
 
@@ -50,12 +50,27 @@ describe.each(VARIANTS)("%s", (_n, t, k) => {
 });
 
 describe("the list", () => {
-  it("has six Themes with different keys and names, found by key", () => {
-    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Tokyo", "Paris", "Oslo", "Print"]);
-    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(6);
+  it("has seven Themes with different keys and names, found by key", () => {
+    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Tokyo", "Paris", "Oslo", "Print", "Survey"]);
+    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(7);
     expect(standardTheme("tokyo")?.name).toBe("Tokyo");
     expect(standardTheme("nope")).toBeUndefined();
     expect(standardTheme({})).toBeUndefined();
+  });
+});
+
+describe("a standard Theme the Workspace has already", () => {
+  const paris = standardTheme("paris")!;
+  const other = standardTheme("oslo")!.tokens;
+  it("is the one with its name, even when it was changed since", () => {
+    expect(addedStandardTheme(paris, [{ name: "Paris", tokens: other }])?.name).toBe("Paris");
+  });
+  it("is a renamed copy with the same tokens, whatever order the keys are kept in", () => {
+    const tokens = Object.fromEntries(Object.entries(paris.tokens).reverse()) as typeof paris.tokens;
+    expect(addedStandardTheme(paris, [{ name: "Board", tokens }])?.name).toBe("Board");
+  });
+  it("is none for any other Theme", () => {
+    expect(addedStandardTheme(paris, [{ name: "Board", tokens: { ...paris.tokens, accent: "#000000" } }])).toBeUndefined();
   });
 });
 

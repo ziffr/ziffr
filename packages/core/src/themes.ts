@@ -9,9 +9,11 @@ const G = (family: string) => `https://fonts.googleapis.com/css2?family=${family
 // A font Ziffr serves itself, from apps/web/public/fonts, its licence beside it. Relative, so it comes from this Installation.
 const OWN = (id: FontId) => `/fonts/${id}/font.css`;
 
+/** A font a Theme can be given today. */
+type OfferedFontId = Exclude<FontId, "general-sans">;
+
 /** The fonts a Theme can use, with the stylesheet that loads them and the name PowerPoint knows. */
-export const FONTS: Record<FontId, Font> = {
-  "general-sans": { label: "General Sans", stack: '"General Sans", ui-sans-serif, system-ui, sans-serif', href: "https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap", office: "Arial", kind: "sans" },
+export const FONTS: Record<OfferedFontId, Font> = {
   inter: { label: "Inter", stack: '"Inter", ui-sans-serif, system-ui, sans-serif', href: G("Inter:wght@400;500;600;700"), office: "Inter", kind: "sans" },
   "ibm-plex-sans": { label: "IBM Plex Sans", stack: '"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif', href: G("IBM+Plex+Sans:wght@400;500;600;700"), office: "IBM Plex Sans", kind: "sans" },
   "libre-franklin": { label: "Libre Franklin", stack: '"Libre Franklin", ui-sans-serif, system-ui, sans-serif', href: G("Libre+Franklin:wght@400;500;600;700"), office: "Libre Franklin", kind: "sans" },
@@ -27,6 +29,19 @@ export const FONTS: Record<FontId, Font> = {
   "bricolage-condensed": { label: "Bricolage Grotesque Condensed", stack: '"Bricolage Grotesque Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif', href: OWN("bricolage-condensed"), office: "Bricolage Grotesque", kind: "sans" },
   newsreader: { label: "Newsreader", stack: '"Newsreader", Georgia, serif', href: OWN("newsreader"), office: "Newsreader", kind: "serif" },
 };
+
+/** The font a saved or filed id stands for. `general-sans` is offered no longer, but Themes, Theme files, Packs and
+ * Snapshots may still name it: it is shown and drawn as Inter. Every reader of a font id goes through here. */
+export const currentFont = (id: FontId): OfferedFontId => (id === "general-sans" ? "inter" : id);
+
+/** What Ziffr knows of the font a Theme names, or undefined for an id it does not know. */
+export function fontOf(id: FontId | undefined): Font | undefined {
+  const now = id && currentFont(id);
+  return now && Object.hasOwn(FONTS, now) ? FONTS[now] : undefined;
+}
+
+/** A Theme's tokens with each font id as it is offered today (`currentFont`). */
+export const withCurrentFonts = (t: ThemeTokens): ThemeTokens => ({ ...t, fontHeading: currentFont(t.fontHeading), fontBody: currentFont(t.fontBody), fontFigures: currentFont(t.fontFigures) });
 
 /** A colour as stored in a Theme: # and six hex digits. */
 export const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -80,9 +95,9 @@ export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Recor
   const pick = (k: "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "good" | "bad" | "band", base: string = t[k]) => (dark ? `light-dark(${base}, ${dark[k]})` : base);
   const dataAt = (i: number, fallback: string) => (dark && t.data[i] ? `light-dark(${t.data[i]}, ${dark.data[i] ?? dark.data[dark.data.length - 1]})` : t.data[i] ?? fallback);
   t = { ...t, canvas: pick("canvas"), surface: pick("surface"), ink: pick("ink"), muted: pick("muted"), rule: pick("rule"), accent: pick("accent"), good: pick("good"), bad: pick("bad"), band: pick("band"), data: [0, 1, 2, 3, 4].map((i) => dataAt(i, "")).filter(Boolean) };
-  const heading = FONTS[t.fontHeading]?.stack ?? FONTS["general-sans"].stack;
-  const body = FONTS[t.fontBody]?.stack ?? FONTS["general-sans"].stack;
-  const figures = FONTS[t.fontFigures]?.stack ?? body;
+  const heading = fontOf(t.fontHeading)?.stack ?? FONTS.inter.stack;
+  const body = fontOf(t.fontBody)?.stack ?? FONTS.inter.stack;
+  const figures = fontOf(t.fontFigures)?.stack ?? body;
   const paper2 = mix(t.ink, t.surface, 5);
   const paper3 = mix(t.ink, t.surface, 9);
   const rule2 = mix(t.ink, t.rule, 12);
@@ -107,7 +122,7 @@ export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Recor
 }
 
 /** Stylesheets for the theme's web fonts. */
-export const fontHrefs = (t: ThemeTokens) => [...new Set([t.fontHeading, t.fontBody, t.fontFigures].map((f) => FONTS[f]?.href).filter(Boolean) as string[])];
+export const fontHrefs = (t: ThemeTokens) => [...new Set([t.fontHeading, t.fontBody, t.fontFigures].map((f) => fontOf(f)?.href).filter(Boolean) as string[])];
 
 /** Is a theme light? Decides things like the tldraw canvas mode. */
 export function isDark(t: ThemeTokens) {
@@ -123,7 +138,7 @@ export const STARTER_THEME: { name: string; tokens: ThemeTokens; slides: ThemeSl
     canvas: "#F0EBE7", surface: "#FDFBF8", ink: "#221B19", muted: "#615955", rule: "#D9D3CF", accent: "#BB3D31",
     data: ["#312926", "#8C7B6E", "#C7BFBA", "#5E7C6B"], good: "#21763C", bad: "#BE2323", band: "#E8E1DD",
     // Figures in the body font (with tabular digits): monospaced numbers read like code.
-    fontHeading: "general-sans", fontBody: "general-sans", fontFigures: "general-sans", radius: 8, cards: "paper",
+    fontHeading: "inter", fontBody: "inter", fontFigures: "inter", radius: 8, cards: "paper",
   },
   slides: { background_image: null, logo: null, logo_ratio: 3, logo_position: "top-right", logo_width: 140, footer: "", show_slide_number: true, title_size: 56, body_size: 24 },
 };
