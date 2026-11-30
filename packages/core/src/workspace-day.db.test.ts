@@ -29,7 +29,7 @@ async function dailyIn(timeZone: string, now: string) {
   if (error) throw new Error(`Test setup failed: ${error.message}`);
   const email = `sara-${randomUUID()}@field.test`;
   const sara = await w.person("owner", { email });
-  const m = await w.metric(sara, { period: "day", sources: ["web_form", "api"] });
+  const m = await w.metric(sara, { period: "day", sources: ["web_form", "mail", "api"] });
   const code = await w.token(m.id, sara);
   return { w, sara, email, m, code, actor: w.actor(sara) };
 }
