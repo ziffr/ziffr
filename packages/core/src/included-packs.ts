@@ -11,9 +11,8 @@ import { checkPack, versionBelow, type Pack } from "./pack";
 import { INCLUDED_PACK_FILES } from "./included-packs.generated";
 import { assertManages, installPack, previewPack, safeLogo, type PackOrigin, type PackRead } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
-import { rankPacks, SUGGESTED, type RankAnswers, type Reason } from "./pack-ranking";
-import { businessFunctions, myBusinessFunction, type BusinessFunction } from "./business-function";
-import { workspaceProfile } from "./workspace-settings";
+import { rankPacks, SUGGESTED, type Reason } from "./pack-ranking";
+import { rankAnswers } from "./pack-suggestions";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** Where an install of one of Ziffr's own Packs is recorded: signed, because it is part of Ziffr's code. */
@@ -166,15 +165,8 @@ export type RecommendedPack = {
  * keys: never a person, a function's owner or another Workspace's data. Computed on every call, never stored. */
 export async function recommendedPacks(actor: Actor): Promise<RecommendedPack[]> {
   if ((actor as { key?: unknown }).key || (actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return [];
-  const [listing, profile, mine, all, { data: managers }] = await Promise.all([
-    listIncludedPacks(actor), workspaceProfile(actor), myBusinessFunction(actor), businessFunctions(actor),
-    db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).in("role", ["owner", "admin"]),
-  ]);
+  const [listing, answers] = await Promise.all([listIncludedPacks(actor), rankAnswers(actor)]);
   if (listing.length === 0) return [];
-  const managing = new Set((managers ?? []).map((m) => String(m.user_id)));
-  const functions = new Set<BusinessFunction>(all.filter((f) => managing.has(f.personId)).map((f) => f.function));
-  if (mine) functions.add(mine);
-  const answers: RankAnswers = { industry: profile.industry, segment: profile.segment, country: profile.country, employeeBand: profile.employeeBand, revenueBand: profile.revenueBand, functions: [...functions] };
   const bundle = bundledPacks();
   const ranked = rankPacks(answers, listing.map((l) => ({ id: l.id, name: l.name, audience: bundle.get(l.id)?.pack.audience })), INCLUDED_PACK_ORDER);
   const byId = new Map(listing.map((l) => [l.id, l]));

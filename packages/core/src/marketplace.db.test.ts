@@ -4,7 +4,9 @@
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { checkMarketplaceVersions, installFromMarketplace, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { installIncludedPack } from "./included-packs";
+import { setWorkspaceProfile } from "./workspace-settings";
 import { listInstalledPacks } from "./packs";
 import { updatePackFile } from "./pack-updates";
 import { forgetStoredSettings } from "./settings-in-effect";
@@ -342,5 +344,47 @@ describe("the Marketplace connection", () => {
     // Updated again from an uploaded file, it is no longer shown as from the Marketplace.
     await updatePackFile(a.actor(ann), ups[0].installId, JSON.stringify({ ...NO_THEMES, version: "1.4.0" }), { unsigned: true, assistantTexts: true });
     expect((await listInstalledPacks(a.actor(ann)))[0]).toMatchObject({ version: "1.4.0", source: "upload", signed: false });
+    // The uploaded Pack is not the Marketplace's: it cannot be read against or replaced by one of its versions.
+    sent = [];
+    await expect(readMarketplaceUpdate(a.actor(ann), ups[0].installId, "1.3.0")).rejects.toThrow("installed from a file");
+    await expect(updateFromMarketplace(a.actor(ann), ups[0].installId, "1.3.0", { assistantTexts: true })).rejects.toThrow("installed from a file");
+    expect(sent).toEqual([]);
+    expect((await listInstalledPacks(a.actor(ann)))[0]).toMatchObject({ version: "1.4.0", source: "upload" });
+  });
+
+  it("asks about a Pack that came with Ziffr while the connection is on, and records its update as from the Marketplace (spec 0072)", async () => {
+    const w = await ws("Alpha Corp"); const ann = await w.person("owner");
+    const installId = await installIncludedPack(w.actor(ann), "ziffr/saas-metrics", { assistantTexts: true });
+    const newer = JSON.stringify({ ...NO_THEMES, version: "99.0.0" });
+    answers["POST /v1/updates"] = () => ({ status: 200, body: JSON.stringify({ updates: [{ id: "ziffr/saas-metrics", version: "99.0.0" }] }) });
+    answers["GET /v1/packs/ziffr/saas-metrics/versions/99.0.0"] = () => ({ status: 200, body: JSON.stringify(keys.version(newer)) });
+    sent = [];
+    await checkMarketplaceVersions(true);
+    expect((JSON.parse(sent[0].body!) as { installed: { id: string }[] }).installed.map((i) => i.id)).toContain("ziffr/saas-metrics");
+    expect(await marketplaceUpdates(w.actor(ann))).toEqual([{ installId, version: "99.0.0" }]);
+    // Off, only the Pack that comes with this Ziffr offers it a version.
+    process.env.ZIFFR_MARKETPLACE = "off"; forgetStoredSettings();
+    expect(await marketplaceUpdates(w.actor(ann))).toEqual([]);
+    process.env.ZIFFR_MARKETPLACE = "on"; forgetStoredSettings();
+    await updateFromMarketplace(w.actor(ann), installId, "99.0.0", { assistantTexts: true });
+    expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "99.0.0", source: "marketplace", signed: true });
+  });
+
+  it("finds Packs, suggests those that fit without sending anything of the Workspace, and says when there is no answer", async () => {
+    const w = await ws("Northwind"); const ann = await w.person("owner"); const mia = await w.person("member");
+    await setWorkspaceProfile(w.actor(ann), { industry: "saas" });
+    const pack = (id: string, audience?: object) => ({ id, name: id, summary: "A Pack.", author: "Ziffr", license: "CC-BY-4.0", version: "1.0.0", ...(audience ? { audience } : {}) });
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [pack("ziffr/plain"), pack("ziffr/fits", { industries: ["saas"] })] }) });
+    expect(await findPacks(w.actor(ann), "")).toMatchObject({ reachable: true, full: false, suggested: [{ id: "ziffr/fits", because: ["industry"] }] });
+    // A search or a filter suggests nothing; the request names nothing of the Workspace.
+    expect(await findPacks(w.actor(ann), "plain")).toMatchObject({ reachable: true, suggested: [] });
+    expect(await findPacks(w.actor(ann), "", { size: "11-50" })).toMatchObject({ reachable: true, suggested: [] });
+    expect(sent.map((s) => s.url)).toEqual([search(""), search("plain"), `${search("")}&size=11-50`]);
+    // A full answer says so, even when Ziffr takes none of its listings.
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: Array.from({ length: 50 }, () => ({})) }) });
+    expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: true, packs: [], full: true, suggested: [] });
+    answers["GET /v1/packs"] = () => ({ status: 503, body: "" });
+    expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: false });
+    await expect(findPacks(w.actor(mia, "member"), "")).rejects.toThrow();
   });
 });

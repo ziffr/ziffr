@@ -81,8 +81,10 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
 }
 
 /** One Marketplace Pack in a list; the whole card opens it. */
-export function MarketplacePackCard({ listing: l, drawing, installed, pending, onOpen, viewer, numberStyle }: {
+export function MarketplacePackCard({ listing: l, drawing, because, installed, pending, onOpen, viewer, numberStyle }: {
   listing: MarketplaceListing; drawing: PackCardDrawing | null | undefined; installed: boolean;
+  /** Why the Pack is suggested for this Workspace, in words. */
+  because?: string;
   /** A Pack is being opened: no second one is asked for. */
   pending: boolean; onOpen: () => void; viewer: string; numberStyle: NumberStyle;
 }) {
@@ -98,6 +100,7 @@ export function MarketplacePackCard({ listing: l, drawing, installed, pending, o
           {installed && <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs"><Check aria-hidden className="size-3" /> Installed</span>}
         </div>
         <p className="leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? drawing?.line ?? l.summary}</p>
+        {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
         {community && (
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             <span>By {l.author}</span>

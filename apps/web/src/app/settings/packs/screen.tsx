@@ -1,6 +1,7 @@
 "use client";
 // The Packs page (specs 0030 and 0072, GLOSSARY: Pack, Preview, Sample Data): its views. Owners and Admins have Find a
-// Pack (Ziffr's own Packs, the Marketplace, and adding one from a file, after its Preview) and Installed; whoever has
+// Pack (the Marketplace, or Ziffr's own Packs while the connection is off, and adding one from a file, after its
+// Preview) and Installed; whoever has
 // Pack Drafts has My Packs beside them; everyone else sees the installed Packs only. What a view holds is decided by
 // what the page was given: nothing here decides who may see or do something.
 import { useRef, useState, useTransition } from "react";
@@ -13,7 +14,8 @@ import { installPack, readPack } from "@/app/pack-actions";
 import { PACK_LIMITS } from "@ziffr/core/pack";
 import type { OfferedItem } from "@ziffr/core/pack-updates";
 import { Offers } from "./manage";
-import { MarketplaceSearch } from "./marketplace";
+import { FindPacks } from "./find";
+import type { FoundPacks } from "@ziffr/core/marketplace";
 import { IncludedPacks } from "./included";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { ExportOptions } from "@ziffr/core/pack-export";
@@ -33,7 +35,7 @@ export type PacksView = "find" | "installed" | "mine";
 const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
 
 /** The Packs page's views, with what the page found the viewer may see. */
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = false, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view }: { installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Pack Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackListing[]; marketplace?: boolean; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Pack's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[]; /** The view the address asks for; one the viewer does not have opens the first. */ view?: string }) {
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view }: { installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Pack Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackListing[]; /** The Marketplace's newest list; null while the connection is off. */ marketplace?: FoundPacks | null; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Pack's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[]; /** The view the address asks for; one the viewer does not have opens the first. */ view?: string }) {
   const views: PacksView[] = [...(manages ? ["find" as const] : []), "installed", ...(drafts ? ["mine" as const] : [])];
   const [asked, setAsked] = useState(view);
   const open = views.find((v) => v === asked) ?? views[0]!;
@@ -97,7 +99,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
             </ul>
           )}
           {included.length > 0 && <IncludedPacks packs={included} viewer={viewer} numberStyle={numberStyle} />}
-          {marketplace && <MarketplaceSearch installed={installed.map((p) => ({ packId: p.packId, version: p.version }))} viewer={viewer} numberStyle={numberStyle} />}
+          {marketplace && <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} viewer={viewer} numberStyle={numberStyle} />}
           <InstallFromFile viewer={viewer} numberStyle={numberStyle} />
         </TabsContent>
       )}

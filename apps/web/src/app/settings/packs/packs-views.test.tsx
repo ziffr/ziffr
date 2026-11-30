@@ -11,7 +11,8 @@ vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ open: vi
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => null, Preview: () => null }));
 vi.mock("@/components/slide-preview", () => ({ SlidesPreview: () => null }));
 vi.mock("@/components/fill-from-n8n", () => ({ FillFromN8n: () => null }));
-vi.mock("./marketplace", () => ({ MarketplaceSearch: () => <p>The Marketplace search</p>, MarketplaceUpdate: ({ version }: { version: string }) => <button>Version {version} on the Marketplace…</button> }));
+vi.mock("./find", () => ({ FindPacks: () => <p>The Marketplace search</p> }));
+vi.mock("./marketplace", () => ({ MarketplaceUpdate: ({ version }: { version: string }) => <button>Version {version} on the Marketplace…</button> }));
 vi.mock("./included", () => ({ IncludedPacks: () => <p>Ziffr&rsquo;s own Packs</p>, IncludedUpdate: () => null }));
 vi.mock("./export", () => ({ ExportPack: () => <button>Export as Pack…</button> }));
 const actions = vi.hoisted(() => ({ removePackDraft: vi.fn(), checkDraftStatuses: vi.fn(), checkDraftStatus: vi.fn() }));
@@ -62,7 +63,7 @@ afterEach(async () => { await act(async () => root.unmount()); document.body.inn
 
 describe("the views each person gets", () => {
   it("opens Find a Pack for an Owner, with Installed counted and what needs a look said", async () => {
-    await show({ ...owner, drafts: [draft], marketplace: true, updates: [{ installId: 7, version: "1.6.0" }], withdrawn: [{ installId: 7, reason: "Broken." }] });
+    await show({ ...owner, drafts: [draft], marketplace: { reachable: true, packs: [], full: false, suggested: [] }, updates: [{ installId: 7, version: "1.6.0" }], withdrawn: [{ installId: 7, reason: "Broken." }] });
     expect(tabs()).toEqual(["Find a Pack", "Installed (1)", "My Packs (1)"]);
     expect(selected()).toBe("Find a Pack");
     expect(host.textContent).toContain("The Marketplace search");

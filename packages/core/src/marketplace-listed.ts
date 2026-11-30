@@ -8,7 +8,10 @@
 /** How many listed Pack versions are remembered, and for how long after a search last named one. */
 export const MARKETPLACE_LISTED = { kept: 2000, keptMs: 60 * 60 * 1000 } as const;
 
-const listed = new Map<string, number>();
+// One list for the whole process: Next builds a page and a server action apart, each with its own copy of this module,
+// and a page's search must count for the action that draws its cards.
+const shared = globalThis as { [key: symbol]: Map<string, number> | undefined };
+const listed = (shared[Symbol.for("ziffr.marketplace.listed")] ??= new Map<string, number>());
 const nameOf = (marketplace: string, packId: string, version: string) => `${marketplace} ${packId}@${version}`;
 
 /** Remembers the versions a search answer of this Marketplace (its address) listed, dropping the ones named longest ago. */
