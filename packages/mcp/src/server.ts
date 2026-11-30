@@ -196,12 +196,22 @@ async function whoIsAsked(ziffr: Ziffr, m: MetricDetail): Promise<string | null>
   }
 }
 
+/** What Ziffr says happened about the first message of each Submitter of a Metric just made (ticket #1497): its own
+ * sentences, each after the person's name, so an assistant reports a fact and claims no more. Names are only those of the
+ * Metric's Submitters, whom the caller just named; a key that may not read them goes with their ids. */
+async function firstMessageText(ziffr: Ziffr, slug: string, messages: MetricDetail["first_messages"]): Promise<string | null> {
+  if (!messages) return null;
+  if (!messages.length) return "Nobody was sent a first message: the Metric has no Submitter.";
+  const people = await ziffr.metrics.submitters(slug).catch(() => []);
+  return messages.map((m) => `${people.find((p) => p.id === m.person_id)?.name ?? `Person ${m.person_id}`}: ${m.words}`).join(" ");
+}
+
 /** create_metric (ticket #612, #614): one call does the whole job for someone new to Ziffr: the Metric, its schedule,
  * who is asked and where, a first value, with sensible defaults, and an answer that says which were used. */
 function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
   server.registerTool("create_metric", {
     title: "Create a Metric",
-    description: "Creates a Metric for the user in one call: the number, how often it has a value, who is asked for it and when, and its first value. Only when the user asks for a new number, even in few words (\"ask me every day at 1 pm for the kilometres driven\"). First check list_metrics that it does not exist, and get_workspace for the time zone and default time. Then propose the whole Metric in one short message and ask once: a name, a one-sentence description, the unit, how often (period), whether higher or lower is better (the only question that changes its meaning, unless obvious) and when they want to be asked. Call this once, only after a clear yes or \"do it\" to that proposal (\"you choose, just do it\" counts): a shrug, \"whatever\", \"never mind\", a new subject or an unrelated reply is no yes. A request that contradicts itself (daily but monthly, a new number but nothing new) is settled first. Whoever is asked, the user included, is normally sent a first message at once, schedule or not: say so when you propose it; never claim it arrived. Everything left out gets a default, and the answer lists them: period month, higher is better, the user is the one asked (submit), values may arrive by every channel including the API, no schedule unless `schedule` or `workflow` is given. Do not ask about channels, submission rules or Workflows, and ask who else sends values only if they mention others; mention the defaults and offer to change them (update_metric). With `first_value` the first value is recorded in the same call: only one the user gave, never one you suggested or guessed. The answer carries the Metric's url (give the user the link) and when they are asked next. For a number worked out from other numbers (a Derived Metric), pass `formula` (read its description first). Needs a key that may create metrics; `schedule`, `workflow` and `submitters` also need one that may change metrics, and `schedule` one that may build workflows; `first_value` needs one that may submit values.",
+    description: "Creates a Metric for the user in one call: the number, how often it has a value, who is asked for it and when, and its first value. Only when the user asks for a new number, even in few words (\"ask me every day at 1 pm for the kilometres driven\"). First check list_metrics that it does not exist, and get_workspace for the time zone and default time. Then propose the whole Metric in one short message and ask once: a name, a one-sentence description, the unit, how often (period), whether higher or lower is better (the only question that changes its meaning, unless obvious) and when they want to be asked. Call this once, only after a clear yes or \"do it\" to that proposal (\"you choose, just do it\" counts): a shrug, \"whatever\", \"never mind\", a new subject or an unrelated reply is no yes. A request that contradicts itself (daily but monthly, a new number but nothing new) is settled first. Whoever is asked, the user too, normally gets a first message at once: say so when proposing; afterwards report only what `first_message` says. Everything left out gets a default, and the answer lists them: period month, higher is better, the user is the one asked (submit), values may arrive by every channel including the API, no schedule unless `schedule` or `workflow` is given. Do not ask about channels, submission rules or Workflows, and ask who else sends values only if they mention others; mention the defaults and offer to change them (update_metric). With `first_value` the first value is recorded in the same call: only one the user gave, never one you suggested or guessed. The answer carries the Metric's url (give the user the link) and when they are asked next. For a number worked out from other numbers (a Derived Metric), pass `formula` (read its description first). Needs a key that may create metrics; `schedule`, `workflow` and `submitters` also need one that may change metrics, and `schedule` one that may build workflows; `first_value` needs one that may submit values.",
     inputSchema: {
       name: z.string().trim().min(1).max(120).describe("What it is called, in the user's language, such as Weekly signups."),
       description: z.string().max(2000).optional().describe("One sentence on what it measures and why it matters, proposed by you with the rest and confirmed by the user."),
@@ -235,9 +245,10 @@ function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
       // refused here in words the assistant can act on instead of being ignored. The API says what it chose.
       const misplaced = Object.entries({ submit, submitters: metric.submitters, sources: given, aggregation: metric.aggregation, submission_rule: metric.submission_rule, schedule, workflow: metric.workflow, first_value }).filter(([, v]) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length)).map(([k]) => k);
       if (misplaced.length) return { isError: true, content: [{ type: "text", text: `A Metric with a formula is calculated from other Metrics: nobody is asked and it takes no values, so leave out ${misplaced.join(", ")}. Create it again with just its name, formula and, if wanted, unit, decimals, description and calculation_note.` }] };
-      const created = await ziffr.metrics.create(metric, { idempotencyKey: idempotency_key });
+      const { first_messages, ...created } = await ziffr.metrics.create(metric, { idempotencyKey: idempotency_key });
       return answer({
         metric: created, url: created.url,
+        ...(first_messages ? { first_message: "Nobody was sent a message: a calculated Metric asks nobody." } : {}),
         defaults_used: [...(created.defaults ?? []), "Nobody is asked for it: it is worked out from its inputs whenever they have values."],
         next_ask: null,
       });
@@ -288,8 +299,11 @@ function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
     // The Metric exists: a limit on Tags (never the user's doing) is said with what to do, not as a failure (#614, principle 3).
     if (created.tags_left_out?.length) used.push(`These Tags were not added because the workspace already has as many Tags as it allows: ${created.tags_left_out.join(", ")}. The Metric itself is made. Tell the user, and that Tags can be merged or removed in Ziffr, on the Tags page (Owners and Admins), or reuse one that exists (list_tags).`);
     const asked = await whoIsAsked(ziffr, created);
+    const { first_messages, ...shown } = created;
+    const message = await firstMessageText(ziffr, created.slug, first_messages);
     return answer({
-      metric: created, url: created.url, defaults_used: used,
+      metric: shown, url: created.url, defaults_used: used,
+      ...(message ? { first_message: message } : {}),
       next_ask: created.next_asked ? `You are asked next on ${askedText(created.next_asked)}.` : null,
       ...(asked ? { who_is_asked: asked } : {}),
       ...(first ? { first_value: first } : {}),
@@ -839,7 +853,7 @@ export function createServer(ziffr: Ziffr): McpServer {
       "- Report the defaults you used, offer to change them, and give the link (url), with next_ask and who_is_asked when there.",
       "",
       "Someone who asks where to begin: call get_starter with what_can_i_do.",
-      "You cannot approve a value or send it back, set a Retention, make a View Link or choose who approves or who is told: say they do that in Ziffr.",
+      "You cannot delete Metrics, approve a value or send it back, set Retention, make a View Link or choose who approves or is told: say they do that in Ziffr.",
     ].join("\n"),
   });
 
@@ -891,15 +905,14 @@ export function createServer(ziffr: Ziffr): McpServer {
   registerSending(server, ziffr);
   registerMetricCreation(server, ziffr);
 
+  // Deleting cannot be undone, so it is the person's own step in Ziffr (ticket #1497): this tool only reads, and Ziffr
+  // refuses a deletion with an assistant's sign-in whatever calls it.
   server.registerTool("delete_metric", {
-    title: "Delete a Metric",
-    description: "Deletes a Metric the key's creator owns, with all its values. It cannot be undone: only when the user explicitly asks to delete this Metric, after confirming its name with them. Refused while another Metric's formula, a widget, a deck or a View Link uses it. Needs a key that may write metrics.",
-    inputSchema: {
-      slug: z.string().min(1).max(120).describe("The Metric's slug, from list_metrics."),
-      confirm_name: z.string().min(1).max(200).describe("The Metric's exact name, as the user confirmed it."),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  }, ({ slug, confirm_name }) => guarded(async () => answer({ ...(await ziffr.metrics.delete(slug, confirm_name)) })));
+    title: "Delete a Metric (the user does it in Ziffr)",
+    description: "Deletes nothing: deleting a Metric cannot be undone, so only its owner does it, in Ziffr. Answers what deleting would remove, what stands in the way and the url of the Metric's page, where it is deleted. When the user asks to delete a Metric: tell them this in plain words, give them the url and never say it is deleted. archive_metric puts a Metric aside instead and keeps everything. Needs a key that may write metrics.",
+    inputSchema: { slug: z.string().min(1).max(120).describe("The Metric's slug, from list_metrics.") },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ slug }) => guarded(async () => answer({ deleted: false, ...(await ziffr.metrics.deletion(slug)) })));
 
   // Archived Metrics (spec 0029): archiving keeps the values and history and is undone by restore_metric, so neither
   // is destructive; both still change what people are asked for, so only when the user asks.

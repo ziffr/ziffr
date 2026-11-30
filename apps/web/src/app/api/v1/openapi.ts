@@ -35,7 +35,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/metrics", scope: "metrics:write", body: S.CreateMetric, idempotent: true, ok: { status: 201, name: "MetricDetail", schema: S.MetricDetail },
     summary: "Create a Metric",
-    description: "Creates a Metric owned by the key's creator, checked like one made in the web form; its history names the key. `sources` sets how values may arrive (every Source when left out); `submitters` names who sends them, people and Contacts from GET /people and Feeds from GET /feeds, each with a first Prompt, and needs the scope metrics:edit as well; so does `workflow`, one of your own Workflows by id or exact name, so the Metric is asked for on its schedule at once. `tags` puts Tags on it (at most 10 words): a word that exists is the same Tag Workspace-wide, and if the Workspace's limit of 200 Tags refuses a new word the Metric is still made and `tags_left_out` names the words. Each key may create 50 Metrics in any 24 hours.",
+    description: "Creates a Metric owned by the key's creator, checked like one made in the web form; its history names the key. `sources` sets how values may arrive (every Source when left out); `submitters` names who sends them, people and Contacts from GET /people and Feeds from GET /feeds, each with a first Prompt, and needs the scope metrics:edit as well; so does `workflow`, one of your own Workflows by id or exact name, so the Metric is asked for on its schedule at once. `tags` puts Tags on it (at most 10 words): a word that exists is the same Tag Workspace-wide, and if the Workspace's limit of 200 Tags refuses a new word the Metric is still made and `tags_left_out` names the words. `first_messages` in the answer says what happened about each Submitter's first message: sent, waiting, not sent, held back by the limit of 5 a day to one person, or a Feed, which gets none; empty: nobody. Each key may create 50 Metrics in any 24 hours.",
     errors: [
       { status: 403, description: "Or the key's creator's role may not create Metrics (Guests), or `submitters` without the scope metrics:edit. `workspace_limit`: the workspace holds as many Metrics as its Workspace Limit allows (after 14 days over it, or beyond 10 % more); the answer says how many it holds and its limit, and nothing was created." },
       { status: 422, description: "A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created." },
@@ -49,11 +49,16 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "delete", path: "/metrics/{slug}", scope: "metrics:write", query: S.deleteMetricQuery, ok: { status: 200, name: "DeletedMetric", schema: S.DeletedMetric },
     summary: "Delete a Metric",
-    description: "Deletes a Metric the key's creator owns, with its values, targets, questions and form links, as in the app: refused while another Metric's formula, a widget, a deck or a working View Link uses it. The Audit Log names the key.",
+    description: "Deletes a Metric the key's creator owns, with its values, targets, questions and form links, as in the app: refused while another Metric's formula, a widget, a deck or a working View Link uses it. The Audit Log names the key. For a program's key only: an assistant's sign-in deletes no Metric.",
     errors: [
-      { status: 403, description: "Or the key's creator sees the Metric but does not own it." },
+      { status: 403, description: "Or the key's creator sees the Metric but does not own it, or the sign-in is an assistant's." },
       { status: 422, description: "The name does not match, or something still uses the Metric; nothing was deleted." },
     ],
+  },
+  {
+    method: "get", path: "/metrics/{slug}/deletion", scope: "metrics:write", ok: { status: 200, name: "MetricDeletion", schema: S.MetricDeletion },
+    summary: "What deleting a Metric would do",
+    description: "Deletes nothing. Says what deleting this Metric would remove, what stands in the way and what its owner is asked to agree to, with the url of the Metric's page, where its owner deletes it. An assistant's sign-in, which deletes no Metric, answers its person with this. A Metric the key's creator may not see is not found.",
   },
   {
     method: "patch", path: "/metrics/{slug}", scope: "metrics:edit", body: S.UpdateMetric, ok: { status: 200, name: "MetricDetail", schema: S.MetricDetail },

@@ -54,6 +54,11 @@ export const MetricDetail = MetricDescription.extend({
   }).optional().describe("Only for a Total, a Metric that adds up a list of others (its formula is null). Programs read it; only a person makes, changes or opens one, in the app."),
   defaults: z.array(z.string()).optional().describe("Only in the answer to creating a Derived Metric: what was chosen where you left a field out, in plain words."),
   tags_left_out: z.array(z.string()).optional().describe("Only in the answer to creating a Metric with `tags` that the Workspace's limit of 200 Tags refused: the words left out. The Metric was made without them."),
+  first_messages: z.array(z.object({
+    person_id: z.string().describe("The person, Contact or Feed named as a Submitter."),
+    state: z.enum(["sent", "waiting", "not_sent", "limit", "feed"]).describe("sent: handed to the way it goes by (arrival is not known); waiting: not gone out yet; not_sent; limit: held back by the daily limit on first messages set off by programs; feed: a Feed gets none."),
+    words: z.string().describe("The same as a sentence to pass on."),
+  })).optional().describe("Only in the answer to creating a Metric: what happened about each Submitter's first message at that moment. Empty: nobody was named, so nobody got one."),
   url: z.string().describe("Where the Metric is in Ziffr, to give the person a link; needs a sign-in."),
   next_asked: z.object({
     day: z.string().describe("The day, YYYY-MM-DD."),
@@ -353,6 +358,16 @@ export const deleteMetricQuery = z.object({ confirm: z.string().min(1).max(200).
 
 /** What DELETE /metrics/{slug} answers: the slug deleted and how many values went with it. */
 export const DeletedMetric = z.object({ deleted: z.string(), values: z.number().int().nonnegative() });
+
+/** GET /metrics/{slug}/deletion answers this: nothing is deleted by asking. */
+export const MetricDeletion = z.object({
+  metric: z.string().describe("The slug."),
+  name: z.string(),
+  url: z.string().describe("The Metric's page in Ziffr, where its owner deletes it."),
+  summary: z.string().describe("What deleting would do, or that you cannot, in words."),
+  in_the_way: z.array(z.string()).describe("What must change first, counted, never named; empty: nothing stands in the way."),
+  also_changes: z.array(z.string()).describe("What the owner is asked to agree to while deleting."),
+});
 
 // Feeds (spec 0012, GLOSSARY: Feed, Feed Key, Import): what a Feed Key reads and sends.
 

@@ -42,8 +42,8 @@ describe("@ziffr/mcp against the app", () => {
       "list_actions", "list_alerts", "list_dashboards", "list_feeds", "list_metrics", "list_people", "list_projections", "list_snapshots", "list_submitters", "list_tags", "list_target_series", "list_templates", "list_workflows", "mark_task_done", "my_schedule", "period_status", "propose_share", "remove_widget", "reply_to_action", "restore_metric", "self_check", "set_action_status", "set_metric_workflow", "set_projections", "set_submitters", "set_target_series", "set_unusual_value_check",
       "submit_value", "take_snapshot", "undo_value", "update_alert", "update_dashboard", "update_finding", "update_metric", "update_widget", "update_workflow",
     ]);
-    // Deleting cannot be undone: assistants are told so, and to confirm with the person first.
-    expect(tools.find((t) => t.name === "delete_metric")?.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false });
+    // Deleting cannot be undone, so the tool only reads: the person deletes in Ziffr (ticket #1497).
+    expect(tools.find((t) => t.name === "delete_metric")?.annotations).toMatchObject({ destructiveHint: false, readOnlyHint: true });
     const metrics = json(await client.callTool({ name: "list_metrics", arguments: {} })).metrics;
     expect(metrics.map((m: { slug: string }) => m.slug)).toEqual([orders.slug]);
     expect(JSON.stringify(metrics)).not.toContain(hidden.slug);

@@ -382,7 +382,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `makeGuideFeedKey` (trial-feed-key.ts): a Trial's key for n8n
 - `makeTrialExample` (trial-seed.ts): a Trial's example, made when its Owner chooses it in the app; a program makes Metrics and dashboards of its own (#1292)
 - `chooseTrialExample` (trial-example.ts): "Try the example" on Home, which also sets the person's own Home (#1292)
-- `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with delete_metric (#1292)
+- `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
