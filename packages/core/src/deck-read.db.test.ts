@@ -108,7 +108,6 @@ describe("reading a made deck", () => {
   it("tells only the owner which Metrics a Share would open, and none the owner no longer sees", async () => {
     const { w, sara, ben, open, secret } = await setup();
     await w.share(secret.id, ben);
-    await w.share(open.id, ben);
     const bens = w.actor(ben, "member");
     const dashboard = await createDashboard(bens, "Ben's board");
     for (const m of [open, secret]) await placeWidget(bens, dashboard, { type: "metric", id: m.id });
