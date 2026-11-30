@@ -115,7 +115,9 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
     value: { value, breakdown }, period: named, valueNote: input.note ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
   }, effects);
   // Visibility: why a note was not kept can tell what a period holds (as many notes as it keeps), so a key that may not
-  // read metrics is told only what is wrong with the words it sent.
+  // read metrics is told only what is wrong with the words it sent. Accepted: such a key still sees `saved: false` on a
+  // valid note when the period holds as many as it keeps, as a note that was not kept is never reported as kept; the
+  // words give no reason.
   const kept = result.valueNote && !result.valueNote.saved && !reads ? { saved: false as const, reason: ownNoteProblem(input.note) } : result.valueNote;
   const noted = kept ? { note: kept } : {};
   if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction.", ...noted };
@@ -209,8 +211,8 @@ export async function undoObservation(actor: Actor | KeyActor, slug: string, inp
   return undoValue(actor, { metric: String(slug), period }, source);
 }
 
-/** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted from
- * the Access Log's submitted values of the last 24 hours. */
+/** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted over
+ * the last 24 hours: the Access Log's submitted values and the claims of calls with several (`claimValues`). */
 export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: true } | { ok: false; retryAfter: number; limit: number }> {
   const perDay = await sendingLimit("valuesPerKey");
   const key = Number(actor.key.id);
@@ -224,6 +226,30 @@ export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: tru
   const { data: freeAt } = await db().rpc("key_values_free_at", { p_key: key, p_since: since, p_need: Number(total) + count - perDay });
   const at = freeAt ? new Date(String(freeAt)).getTime() : Date.now();
   return { ok: false, retryAfter: Math.max(1, Math.ceil((at + 86_400_000 - Date.now()) / 1000)), limit: perDay };
+}
+
+/** Claims `count` values of the key's day for a call with several, before it takes any, in one locked database step
+ * (claim_key_values; scope values:submit), so calls that run at the same time share one count. The claim counts whole
+ * until `settleValues` says what became of it. When the limit would be crossed nothing is claimed, and the answer is
+ * `admitValues`'. */
+export async function claimValues(actor: KeyActor, count: number): Promise<{ ok: true; claim: number } | { ok: false; retryAfter: number; limit: number }> {
+  assertScope(actor, "values:submit");
+  const perDay = await sendingLimit("valuesPerKey");
+  const { data, error } = await db().rpc("claim_key_values", { p_key: Number(actor.key.id), p_items: Math.trunc(count), p_limit: perDay });
+  // A claim that cannot be made refuses the call, never lets it through.
+  if (error) throw new Error("The day's values could not be counted. Try again in a moment.");
+  const claim = Number(data);
+  if (claim > 0) return { ok: true, claim };
+  const now = await admitValues(actor, count);
+  // Room that freed up since the claim was refused: the next try gets it.
+  return now.ok ? { ok: false, retryAfter: 1, limit: perDay } : now;
+}
+
+/** Sets this key's claim to the number of its values that count towards the day. It never throws, as the values are
+ * written by now: a claim that cannot be set stays counted whole. */
+export async function settleValues(actor: KeyActor, claim: number, counted: number): Promise<void> {
+  const { error } = await db().from("api_value_claims").update({ submitted: Math.max(0, Math.trunc(counted)) }).eq("id", claim).eq("key_id", Number(actor.key.id));
+  if (error) console.error("The claim of a call with several values could not be settled; it counts whole.", error);
 }
 
 /** A stored answer: its HTTP status and body. `keep: false` answers once without storing (a refusal for the limit,
