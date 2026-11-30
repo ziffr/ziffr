@@ -97,9 +97,9 @@ async function handle(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, v
   const was = row ?? { state: "armed" as const, firedPeriod: null };
   const next = alertStep(c.kind, was, holds, view.period, imported);
   // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves is told at once only where all
-  // it would reach may see a waiting value. Otherwise the step is neither claimed nor armed again, so it tells when the
-  // total is final, and not a second time for the period before.
-  if (view.held && (next.fire || next.next.state === "armed") && !(await allMayHearEarly(ctx, m, workflowId, step, view.period))) return;
+  // it would reach may see a waiting value. Otherwise nothing about the step's state changes, also not silently (after
+  // an Import): it neither tells, fires nor arms again, so it is judged when the total is final.
+  if (view.held && !(await allMayHearEarly(ctx, m, workflowId, step, view.period))) return;
   if (next.fire) {
     // Claimed before anyone is told: only the call that changed the row sends.
     const { data: claimed } = await db().rpc("claim_tell_fire", { p_workflow: workflowId, p_step: step.id, p_metric: m.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(c.kind) });

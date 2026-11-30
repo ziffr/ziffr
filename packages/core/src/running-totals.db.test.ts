@@ -187,6 +187,23 @@ describe("a message about a running total", () => {
     expect([await told(sara), await told(ben), await told(cat), await queued()]).toEqual([2, 2, 1, 1]);
   });
 
+  it("leaves an Alert armed that comes back after a pause, until the total is final, for who may not have it early", async () => {
+    const { w, cat, told, alert, arrive, finish } = await seenBy(checked);
+    await alert(cat);
+    const row = async () => (await db().from("alerts").select("state, fired_period, paused").eq("workspace_id", w.id).eq("person_id", cat).single()).data;
+    // As after the person lost sight of the Metric and has it again.
+    await db().from("alerts").update({ paused: "no_access", no_access_since: new Date().toISOString() }).eq("workspace_id", w.id).eq("person_id", cat);
+    await arrive(running(), 5);
+    expect(await row()).toEqual({ state: "armed", fired_period: null, paused: null });
+    expect(await told(cat)).toBe(0);
+    // The resume is over by now, so the final total is a crossing like any other: one message.
+    await finish();
+    expect(await row()).toEqual({ state: "fired", fired_period: running(), paused: null });
+    expect(await told(cat)).toBe(1);
+    await finish();
+    expect(await told(cat)).toBe(1);
+  });
+
   it("goes once a total is final, though the next period has a running total by then", async () => {
     vi.stubEnv("ZIFFR_SECRETS_KEY", Buffer.alloc(32, 86).toString("base64"));
     vi.stubEnv("ZIFFR_WEBHOOK_PRIVATE_HOSTS", "localhost");

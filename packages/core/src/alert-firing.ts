@@ -266,9 +266,9 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   const was = { state: a.state, firedPeriod: a.fired_period };
   const step = alertStep(a.kind, was, holds, view.period, silent);
   // SECURITY (AGENTS.md rule 3): a running total the Workflow still checks or approves goes at once only to a person
-  // who may have it early. For anyone else it neither sends nor arms the Alert again, so the Alert fires when the
-  // total is final, and not a second time for the period before.
-  if (view.held && (step.fire || step.next.state === "armed") && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
+  // who may have it early. For anyone else nothing about the Alert's state changes, also not silently (after an Import,
+  // or when sight comes back): it neither sends, fires nor arms again, so it is judged when the total is final.
+  if (view.held && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
   if (step.fire) {
     // Claimed before it is sent: only the call that changed the row sends.
     const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
