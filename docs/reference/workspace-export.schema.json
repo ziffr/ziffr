@@ -113,7 +113,7 @@
     },
     {
       "type": "object",
-      "description": "A Theme of the Workspace, as a ziffr.theme/1 document.",
+      "description": "A Theme of the Workspace, as a Theme file (ziffr.theme/1 to /3).",
       "properties": {
         "kind": {
           "const": "theme",
@@ -126,7 +126,7 @@
         },
         "theme": {
           "type": "object",
-          "description": "A ziffr.theme/1 document, checked by its own schema."
+          "description": "A ziffr.theme/1, /2 or /3 document, checked by its own schema."
         }
       },
       "required": [

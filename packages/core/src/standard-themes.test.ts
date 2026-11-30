@@ -75,6 +75,8 @@ describe("a Theme as a file", () => {
   it("names the download with letters, digits and dashes", () => {
     expect(themeFileText(themeToFile("Zürich: Q4 / Plan", t.tokens, null)).name).toBe("zurich-q4-plan.ziffr-theme.json");
     expect(themeFileText({ ...themeToFile("A", t.tokens, null), name: "???" }).name).toBe("theme.ziffr-theme.json");
-    expect(JSON.parse(themeFileText(themeToFile("A", t.tokens, null)).text).format).toBe("ziffr.theme/1");
+    // Ziffr Light carries a designed dark variant, which only /3 holds (spec 0074); without one the file stays /1.
+    expect(JSON.parse(themeFileText(themeToFile("A", t.tokens, null)).text).format).toBe("ziffr.theme/3");
+    expect(themeToFile("A", { ...t.tokens, dark: undefined }, null).format).toBe("ziffr.theme/1");
   });
 });
