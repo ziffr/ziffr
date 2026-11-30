@@ -128,7 +128,7 @@ export async function packSetupOptions(actor: Actor, installId: number): Promise
 }
 
 /** What a Set up has made so far, by the numbers that stood for it. */
-type Progress = {
+export type Progress = {
   workflows: Map<PlannedWorkflow, number>;
   metrics: Map<number, PackSetupResult["metrics"][number]>;
   dashboards: Map<number, { id: number; name: string }>;
@@ -141,7 +141,7 @@ type Progress = {
 
 /** Of the Metrics made, those whose targets the Pack's formulas read. For a Total that adds its parts' targets up they
  * are the parts, since the targets are set there. */
-function targetsToSet(entries: Iterable<EntryRow>, made: PackSetupResult["metrics"]): PackSetupResult["targetsToSet"] {
+export function targetsToSet(entries: Iterable<EntryRow>, made: PackSetupResult["metrics"]): PackSetupResult["targetsToSet"] {
   const all = [...entries];
   const parts = new Map(all.flatMap((e): [string, string][] => { const total = entryTotal(e); return total?.targets === "parts" ? [[e.pack_key, total.of]] : []; }));
   const keys = new Set(all.flatMap((e) => (e.formula ? targetInputs(e.formula).map((k) => parts.get(k) ?? k) : [])));
@@ -160,7 +160,7 @@ async function makeWorkflows(actor: Actor, b: Blueprint, record: SetupRecord, do
 }
 
 /** Makes some of the Metrics, in the order given: a Derived Metric after its inputs. */
-async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetric[], record: SetupRecord, done: Progress) {
+export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetric[], record: Pick<SetupRecord, "beat" | "made">, done: Progress) {
   for (const planned of todo) {
     await record.beat?.();
     const e = planned.entry;
@@ -280,7 +280,7 @@ async function takeUp(actor: Actor, b: Blueprint, made: MadeThing[], done: Progr
 
 /** What to say when a Set up stops: Ziffr's own words, and what was made before. Only they reach a person; anything
  * else (a database's or a provider's text) goes to the log. */
-function stoppedWords(e: unknown, done: Progress, earlier: number): Error {
+export function stoppedWords(e: unknown, done: Progress, earlier: number): Error {
   const so = [...[...done.metrics.values()].map((m) => m.name), ...[...done.workflows.keys()].map((w) => `the Workflow ${w.name}`), ...[...done.dashboards.values()].map((d) => `the dashboard ${d.name}`)];
   if (!wordsForPeople(e)) console.error("Set up from a Pack stopped:", e);
   const why = wordsForPeople(e) ?? "Setting up stopped on something unexpected.";

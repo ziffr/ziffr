@@ -125,6 +125,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveSeriesRows` (metrics.ts): editing Target Series and Projections in a table (the API has its own)
 - `removeSeriesRows` (metrics.ts): editing Target Series and Projections in a table (the API has its own)
 - `setAskNote` (metrics.ts): setting Ask for a note on the Metrics ticked in the app's list; a program changes it one Metric at a time through the API's update (ask_for_note)
+- `packMetricChoices` (pack-pick.ts): Packs
+- `pickPackMetrics` (pack-pick.ts): Packs
+- `makeMetrics` (pack-setup.ts): Packs
 - `packSetupOptions` (pack-setup.ts): Packs
 - `planPackSetup` (pack-setup-plan.ts): Packs
 - `buildSetup` (pack-setup-build.ts): Packs
