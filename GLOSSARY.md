@@ -77,6 +77,10 @@ _Avoid_: Admin, maintainer
 A library of predefined metric descriptions: the entries every Workspace has, and the Workspace's own part, from the Packs it installed. Picking one copies its description into a new metric of your own, with no link back to the catalog.
 _Avoid_: Template library, presets
 
+**Origin**:
+Where a Metric came from, as the Metrics list shows and filters it: the installed Pack whose Metric Catalog entry it was made from, or **made here** for every other Metric, among them duplicates, imports, Metrics a program made and those whose Pack was uninstalled. A person is told it only for Metrics they see and only when they see the installed Packs, so never a Guest or an Access Key. Not a Source, which is how values arrive, and not Comes From, which says where a Pack's numbers come from.
+_Avoid_: Provenance, source (for this)
+
 **Tag**:
 A free word of a Workspace that people put on Metrics to find and group them, such as "finance" or "weekly review". Anyone who may change a Metric's description adds Tags to it; Owners and Admins rename, merge and delete them. Tags filter the Metrics list, Search and what programs read, and a widget that takes several Metrics may take all those tagged with one. A person is shown a Tag only through a Metric they may see, and a Tag never shares anything. Not a Group, which is a set of people; not an industry or segment key, which Ziffr sets on Metric Catalog entries; not a Breakdown's labels, which split one value.
 _Avoid_: Label, category, folder, hashtag, keyword
