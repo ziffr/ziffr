@@ -406,6 +406,12 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
   }
 }
 
+/** After an Undo (GLOSSARY: Undo), the Workflow looks again at a restored value that had not been settled. It is not a
+ * new value, so no "value recorded" Webhook and no Alert follows. */
+export async function rejudgeRestored(metricId: number, period: string, submitterId: string, opts: { withheld?: boolean } = {}): Promise<void> {
+  await workflowStep(metricId, period, submitterId, opts);
+}
+
 /** The Workflow's own part of a new value: check, Approval or publish. */
 async function workflowStep(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; withheld?: boolean; asOf?: string }): Promise<string[]> {
   const found = await metricCtx(metricId, period);
@@ -605,7 +611,10 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   const patch = await sealRow("observations", ws, { id: obs.id, value, original_value: original });
   delete patch.id;
   // The number is the submitter's own now, typed by them: a value someone else had entered for them is theirs (spec 0046).
-  const { error: unwritten } = await db().from("observations").update({ ...patch, entered_by: null }).eq("id", obs.id).eq("workspace_id", ws).eq("metric_id", a.metric_id);
+  const target = db().from("observations").update({ ...patch, entered_by: null }).eq("id", obs.id).eq("workspace_id", ws).eq("metric_id", a.metric_id);
+  // Only the value that was read: an Undo or another change in between is not overwritten.
+  const { data: written, error: unwritten } = await (obs.value_sealed ? target.eq("value_sealed", obs.value_sealed) : target.eq("value", obs.value as number)).select("id");
+  if (!unwritten && !written?.length) throw new Error("This value changed meanwhile. Nothing was corrected.");
   // The notes of the value it replaced become history (spec 0064).
   if (!unwritten) await notesAfterValue(ws, { metricId: a.metric_id, period: a.period_start, observationId: Number(obs.id), before: typeof was.value === "number" ? was.value : null, after: value, replaces: true });
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Corrected by the submitter.", correction_value: value, correction_status: "accepted" }]);
@@ -629,6 +638,14 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   if (by === from) throw new Error("Nobody approves their own value. Ask someone else to approve it.");
   // Nor a value one entered for someone else (spec 0046, GLOSSARY: Filled-in Value).
   if (value?.entered_by && by === value.entered_by) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
+  // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked first: an Undo that comes before this
+  // closes the task, so the claim below fails; one that comes after finds the mark.
+  const { error: unmarked } = await db().from("value_recordings").update({ approved_at: new Date().toISOString() })
+    .eq("workspace_id", ws).eq("metric_id", a.metric_id).eq("period_start", a.period_start).is("undone_at", null).neq("sender_id", by);
+  if (unmarked) {
+    console.error("The approval could not be marked on the value:", unmarked);
+    throw new Error("The approval could not be saved. Try again.");
+  }
   // Closed only while still open, in one statement: two presses at once (a double tap on a button, a reply and a
   // press) approve once, and the second is refused like an approval that is done.
   if (!(await changeActionState(ws, actionId, { to: "closed", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
