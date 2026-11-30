@@ -54,6 +54,13 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     expect(html).not.toContain("Download");
   });
 
+  it("tells of downloaded files in Ziffr, and says nothing of them through a View Link", () => {
+    const shown = read([theme]);
+    expect(JSON.stringify(drawMadeDeck(shown, "2026-11-30"))).toContain("downloaded");
+    const view = { type: "deck", id: 1, name: "Review", themeId: null, data: shown.data, footer: null, asOf: "2026-11-30T08:00:00Z", document: shown.deck.description } as ViewPayload;
+    expect(JSON.stringify(drawLinkDeck(view, "2026-11-30"))).not.toContain("downloaded");
+  });
+
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {
     const drawing = drawMadeDeck(read([theme]), "2026-11-30")!;
     const html = renderToStaticMarkup(<Presenter name="Review" drawing={drawing} start={1} back="/decks" />);

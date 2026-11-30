@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 
-const calls = vi.hoisted(() => ({ clear: vi.fn(async () => ({ ok: true })), save: vi.fn<(id: number, change: unknown) => Promise<{ ok: boolean }>>(async () => ({ ok: true })), push: vi.fn() }));
+const calls = vi.hoisted(() => ({ clear: vi.fn(async () => ({ ok: true })), save: vi.fn<(id: number, change: unknown) => Promise<{ ok: boolean }>>(async () => ({ ok: true })), push: vi.fn(), links: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: calls.push }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/app/made-deck-actions", () => ({ clearMadeAnswers: calls.clear, saveMadeSlides: calls.save, renameMadeDeck: vi.fn(), footerOfMadeDeck: vi.fn(), themeOfMadeDeck: vi.fn() }));
@@ -13,6 +13,10 @@ vi.mock("@/app/made-deck-actions", () => ({ clearMadeAnswers: calls.clear, saveM
 vi.mock("@/app/deck-file-actions", () => ({ readDeckForFile: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, onClick, ...rest }: { href: string; children: React.ReactNode; onClick?: (e: React.MouseEvent) => void }) => <a href={href} {...rest} onClick={(e) => { onClick?.(e); if (!e.defaultPrevented) calls.push(href); e.preventDefault(); }}>{children}</a> }));
 vi.mock("@/components/theme-picker", () => ({ ThemePicker: () => null }));
+// Sharing, View Links and deleting have tests of their own: here only who gets the way to them.
+vi.mock("@/components/share-sheet", () => ({ ShareSheet: () => <button type="button">Share</button> }));
+vi.mock("@/components/view-links", () => ({ useShowViewLinks: () => calls.links }));
+vi.mock("../delete-deck", () => ({ DeleteDeckDialog: ({ deckId, made }: { deckId: number; made?: boolean }) => <p>Deleting {deckId} {String(made)}</p> }));
 vi.mock("@/decks/slides/slide-view", () => ({ SlideView: () => null }));
 
 import { MadeDeckPage } from "./made-deck-page";
@@ -23,12 +27,13 @@ const description = (answer: string, hidden = false): DeckDescription => ({
   slides: [{ id: "sl_1", type: "questions", metrics: [], options: {}, headline: null, hidden, answers: [{ question: "What next?", text: answer, writtenOn: answer ? "2026-11-01" : null }] }],
 });
 let host: HTMLElement; let root: Root;
-const page = (d: DeckDescription) => <MadeDeckPage id={5} name="Review" footer={null} themeId={null} themes={[]} description={d} drawing={null} leftOut={0} />;
+let sharing: React.ComponentProps<typeof MadeDeckPage>["sharing"] = null;
+const page = (d: DeckDescription) => <MadeDeckPage id={5} name="Review" footer={null} themeId={null} themes={[]} description={d} drawing={null} leftOut={0} sharing={sharing} />;
 const show = async (d: DeckDescription) => {
   if (!root) { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); }
   await act(async () => { root.render(page(d)); });
 };
-afterEach(() => { act(() => root.unmount()); host.remove(); root = undefined as never; vi.clearAllMocks(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); root = undefined as never; sharing = null; vi.clearAllMocks(); });
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === words)!;
 const press = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
 /** Types into a field as a person does, so React hears it. */
@@ -38,6 +43,29 @@ const type = async (field: HTMLInputElement | HTMLTextAreaElement, words: string
 };
 const answer = () => host.querySelector("textarea")!;
 const headline = () => host.querySelector<HTMLInputElement>('input[placeholder="Ziffr writes one"]')!;
+
+describe("what the owner and an Editor may do", () => {
+  const link = (words: string) => [...host.querySelectorAll("a")].find((a) => a.textContent === words);
+
+  it("offers the owner Share, View links, Print or PDF, the download and Delete", async () => {
+    sharing = { ownerId: "me", people: [], shares: [], groups: [], canInvite: false, reveals: {} };
+    await show(description(""));
+    expect(link("Print or PDF")?.getAttribute("href")).toBe("/decks/5/print");
+    expect(host.textContent).toContain("Download");
+    expect(button("Share")).toBeDefined();
+    await press(button("View links"));
+    expect(calls.links).toHaveBeenCalledWith("deck", 5);
+    await press(button("Delete…"));
+    expect(host.textContent).toContain("Deleting 5 true");
+  });
+
+  it("offers an Editor Print or PDF and the download, and nothing of the owner's", async () => {
+    await show(description(""));
+    expect(link("Print or PDF")).toBeDefined();
+    expect(host.textContent).toContain("Download");
+    expect([button("Share"), button("View links"), button("Delete…")]).toEqual([undefined, undefined, undefined]);
+  });
+});
 
 describe("Clear answers", () => {
   it("empties the boxes, keeps other changes, and the next save does not write the old answer back", async () => {
@@ -70,7 +98,7 @@ describe("a hidden slide", () => {
 });
 
 describe("Present", () => {
-  const present = () => host.querySelector("a")!;
+  const present = () => [...host.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/decks/5/present")!;
 
   it("goes straight to the presentation when nothing waits to be saved", async () => {
     await show(description("Hire two people"));

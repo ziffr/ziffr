@@ -166,11 +166,11 @@ To connect Slack workspaces other than the one that owns the app, turn on **Mana
 
 ## Slide editor
 
-Decks and free layouts are drawn with a program called **tldraw**, which has a license of its own. Without a license key, Ziffr offers no free layout: those already made are kept and cannot be shown, added or changed. Decks need the key on an `https://` address. Without one, a notice stands where the slide or free layout would be, with **Add the license key** for Installation Admins.
+Decks drawn in the slide editor, and free layouts, use a program called **tldraw**, which has a license of its own. Without a license key, Ziffr offers no free layout: those already made are kept and cannot be shown, added or changed. Drawn decks need the key on an `https://` address. Without one, a notice stands where the slide or free layout would be, with **Add the license key** for Installation Admins. The [decks that Ziffr makes](14-decks-and-themes.md#making-a-deck) need no key: they are shown, presented, printed and downloaded without it.
 
 1. Get a key at <https://tldraw.dev/pricing> (a free trial of 100 days, commercial licenses, a hobby license for non-commercial use). Name the domain people reach this Ziffr at.
 2. Paste the whole key into **tldraw license key** and choose **Save**.
-3. Open a deck and look for more than five seconds. Ziffr checks only the shape of the key; "Working" next to the title means a key is set. If tldraw does not accept it, the notice says so and offers **Check the license key**.
+3. Open a drawn deck or a free layout and look for more than five seconds. Ziffr checks only the shape of the key; "Working" next to the title means a key is set. If tldraw does not accept it, the notice says so and offers **Check the license key**.
 
 Everyone who sees a deck or a free layout gets the key in their browser, people with a View Link included.
 

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { Forbidden, Refused } from "@ziffr/core/actor";
-import { readDeck } from "@ziffr/core/deck-read";
-import { getCanvasData } from "@/lib/access";
+import { can, Forbidden, Refused } from "@ziffr/core/actor";
+import { deckMetricsToShare, readDeck } from "@ziffr/core/deck-read";
+import { getCanvasData, getGroups, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { countView } from "@/lib/count-view";
@@ -22,6 +22,12 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   void countView(actor, { kind: "deck", id });
   // The Themes to choose from: the Workspace's own, as everywhere a Theme is picked. Editors may be Guests, so nobody's
   // id goes with them (rule 3), as in the deck as read (deck-read.ts).
-  const themes = (await getCanvasData(await viewerId(), [])).themes.map((t) => ({ ...t, owner_id: "" }));
-  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} />;
+  const viewer = await viewerId();
+  const data = await getCanvasData(viewer, []);
+  const themes = data.themes.map((t) => ({ ...t, owner_id: "" }));
+  // Sharing is the owner's alone: only their browser gets the people, Groups and Shares, as in the slide editor.
+  const sharing = read.deck.role === "owner"
+    ? { ownerId: viewer, people: data.people, shares: await getRawShares(), groups: await getGroups(), canInvite: can(actor, "manage-members"), reveals: await revealedBy(await deckMetricsToShare(actor, id), viewer) }
+    : null;
+  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} sharing={sharing} />;
 }

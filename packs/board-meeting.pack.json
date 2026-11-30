@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/board-meeting",
   "name": "Board meeting deck",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "summary": "A Deck Template for a quarterly board meeting, a Theme for it, and the Workflow for the quarter's close.",
   "author": {
     "name": "Ziffr"

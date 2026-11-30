@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
+import { readDeck } from "./deck-read";
 import { createFilledDeck, deckTemplateSeed, importSeedOf } from "./deck-templates";
+import { makeDeckFromTemplate } from "./deck-write";
 import { bundledPacks, installIncludedPack } from "./included-packs";
 import { addSubmitters } from "./metrics";
-import { checkStart, startDrawing, startOptions, startPackStep, type PackStartRef, type PackStartResult } from "./pack-start";
+import { checkStart, startDrawing, startOptions, startPackStep, type PackStartRef, type PackStartResult, type PackStartView } from "./pack-start";
 import { defaultChoices, startSelection, startSteps, type StartChoices, type StartPerson } from "./pack-start-steps";
 import { periodStart } from "./periods";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -26,6 +28,10 @@ vi.mock("./metrics", async (original) => {
 vi.mock("./deck-templates", async (original) => {
   const real = await original<typeof import("./deck-templates")>();
   return { ...real, createFilledDeck: vi.fn(real.createFilledDeck) };
+});
+vi.mock("./deck-write", async (original) => {
+  const real = await original<typeof import("./deck-write")>();
+  return { ...real, makeDeckFromTemplate: vi.fn(real.makeDeckFromTemplate) };
 });
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
@@ -61,9 +67,9 @@ async function nothingSent(ws: string) {
 }
 
 /** Presses until it is done. */
-async function setUp(by: Actor, ref: PackStartRef, choices: StartChoices): Promise<PackStartResult> {
-  let step = await startPackStep(by, ref, choices);
-  for (let i = 0; !step.done && i < 20; i++) step = await startPackStep(by, ref, choices, step.run);
+async function setUp(by: Actor, ref: PackStartRef, choices: StartChoices, view: PackStartView = {}): Promise<PackStartResult> {
+  let step = await startPackStep(by, ref, choices, null, view);
+  for (let i = 0; !step.done && i < 20; i++) step = await startPackStep(by, ref, choices, step.run, view);
   if (!step.done) throw new Error("The set-up did not finish.");
   return step.result;
 }
@@ -103,15 +109,22 @@ describe.each(["an ordinary Workspace", "a trial"])("every Pack Ziffr ships, in 
     expect(result.invite).toEqual([]);
     await nothingSent(t.id);
 
-    // Each deck holds its template and Metrics the person sees, so that it shows filled slides however it is opened.
-    const decks = await rows("decks", t.id, "id, owner_id, document");
+    // Each deck shows filled slides however it is opened: one Ziffr makes lists Metrics the person sees, a drawn one
+    // holds its template and such Metrics.
+    const decks = await rows("decks", t.id, "id, owner_id, document, made");
     expect(decks).toHaveLength(selected.decks.length);
     for (const deck of decks) {
+      expect(deck.owner_id).toBe(t.owner);
+      if (deck.made) {
+        const read = await readDeck(t.by, deck.id as number);
+        expect(read.leftOut).toBe(0);
+        expect(read.deck.description.slides.some((s) => s.metrics.length > 0)).toBe(true);
+        continue;
+      }
       const waiting = importSeedOf(deck.document)!;
       const seed = await deckTemplateSeed(t.by, waiting.template, waiting.fills);
       expect(seed?.slides.length).toBeGreaterThan(0);
       expect(seed!.fills.every((slot) => slot.length > 0)).toBe(true);
-      expect(deck.owner_id).toBe(t.owner);
     }
 
     // Whoever provides a number can send it, and a Workflow asks them from its next run.
@@ -332,7 +345,7 @@ describe("a set-up that stops half way", () => {
   it("goes on only with the people it started with, in any order and with other answers", async () => {
     const t = await space();
     const sam = someone("Sam", address("sam"));
-    vi.mocked(createFilledDeck).mockImplementationOnce(async () => { throw new Error("The deck could not be created."); });
+    vi.mocked(makeDeckFromTemplate).mockImplementationOnce(async () => { throw new Error("The deck could not be created."); });
     await expect(startPackStep(t.by, FORECAST, forecast({ who: "me" }, sam, { who: "me" }))).rejects.toThrow(/The deck could not be created/);
     const before = await counts(t.id);
     for (const others of [forecast({ who: "me" }, sam), forecast({ who: "me" }, sam, someone("Kim"))]) {
@@ -346,6 +359,22 @@ describe("a set-up that stops half way", () => {
     expect(await count("metrics", t.id)).toBe(before.metrics);
     // Pressed again, it answers the same.
     expect((await startPackStep(t.by, FORECAST, finished)).done).toBe(true);
+  });
+
+  it("makes no drawn deck where the slide editor shows nothing, and says so on every press", async () => {
+    const t = await space();
+    const choices = await preselected(t.by, "ziffr/saas-metrics");
+    const view = { slideEditor: false };
+    // The check screen does not list what will be passed over.
+    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices, view)).decks).toEqual([]);
+    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices)).decks).toHaveLength(2);
+    const result = await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view);
+    expect(result.decks).toEqual([]);
+    expect(await count("decks", t.id)).toBe(0);
+    const why = "Its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
+    expect(result.leftOut).toEqual([{ name: "Monthly management report", why }, { name: "Quarterly board meeting", why }]);
+    expect(await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view)).toEqual(result);
+    expect(await count("decks", t.id)).toBe(0);
   });
 
   it("makes a deck once when it stops at the decks", async () => {

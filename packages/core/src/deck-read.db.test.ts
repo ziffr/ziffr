@@ -5,7 +5,7 @@ import { visibleMetricIds } from "./access";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { readDeck } from "./deck-read";
+import { deckMetricsToShare, readDeck } from "./deck-read";
 import { describedFrom } from "./deck-edits";
 import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "./deck-write";
 import { saveDeck } from "./decks";
@@ -103,6 +103,19 @@ describe("reading a made deck", () => {
     // Nor does Ben bring back a Version that holds words about it.
     const [latest] = (await listVersions(bens, "deck", deck)).versions;
     await expect(restoreVersion(bens, latest.id, noEffects)).rejects.toThrow();
+  });
+
+  it("tells only the owner which Metrics a Share would open, and none the owner no longer sees", async () => {
+    const { w, sara, ben, open, secret } = await setup();
+    await w.share(secret.id, ben);
+    const bens = w.actor(ben, "member");
+    const dashboard = await createDashboard(bens, "Ben's board");
+    for (const m of [open, secret]) await placeWidget(bens, dashboard, { type: "metric", id: m.id });
+    const deck = await makeDeckFromDashboard(bens, dashboard);
+    expect((await deckMetricsToShare(bens, deck)).sort()).toEqual([open.id, secret.id].sort());
+    await expect(deckMetricsToShare(w.actor(sara), deck)).rejects.toThrow(Forbidden);
+    await w.unshare(secret.id, ben);
+    expect(await deckMetricsToShare(bens, deck)).toEqual([open.id]);
   });
 
   it("lets an Editor of the deck change it", async () => {

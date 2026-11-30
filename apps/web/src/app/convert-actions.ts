@@ -10,6 +10,8 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { deckSeed } from "@ziffr/core/conversions";
 import { createDeck } from "@ziffr/core/decks";
+import { makeDeckFromDashboard } from "@ziffr/core/deck-write";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { newDeckFromSnapshot, snapshotAddition } from "@ziffr/core/deck-snapshots";
 import type { Actor } from "@ziffr/core/actor";
 import { deckAddition, deckTargets, newDeckFor } from "@ziffr/core/deck-additions";
@@ -48,10 +50,17 @@ async function openWith(personId: string, deckId: number, what: DeckAddIntent): 
   redirect(`/decks/${deckId}?add=${intent.nonce}`);
 }
 
-/** Starts a deck named after this dashboard and opens it; the deck editor lays out its slides. */
+/** Makes a new deck from a dashboard's Metrics as they are now and opens it; the core checks the person opens the
+ * dashboard, may create and sees every Metric it shows. */
 export async function makeDeck(sourceId: number) {
   return attemptAsVisitor("convert-actions:makeDeck", async () => {
     const actor = await currentActor();
+    // Spec 0069: Ziffr makes the new deck. The demo keeps drawn decks until made decks are opened to its visits.
+    if (actor.workspaceId !== DEMO_WORKSPACE_ID) {
+      const made = await makeDeckFromDashboard(actor, Number(sourceId));
+      revalidatePath("/", "layout");
+      redirect(`/decks/${made}/slides`);
+    }
     const seed = await deckSeed(actor, Number(sourceId));
     const id = await createDeck(actor, seed.name, { derived: true });
     revalidatePath("/", "layout");

@@ -1,12 +1,17 @@
 // The Deck Template format that lists Slide Types, ziffr.deck-template/4 (GLOSSARY: Deck Template, Slot, Slide Type,
 // Pack; spec 0069): its limits and the words it refuses, the Ziffr version a Pack holding one must state, that a Pack
-// leaves such templates aside while decks Ziffr makes are switched off, and that slides the Metrics cannot carry are not made.
-import { describe, expect, it } from "vitest";
+// keeps such templates, and leaves them aside while decks Ziffr makes are switched off, and that slides the Metrics
+// cannot carry are not made.
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkDescribedDeckTemplateFile, DESCRIBED_DECK_TEMPLATE_LIMITS } from "@ziffr/pack/described-deck-template";
 import { checkPackValue as checkAll } from "@ziffr/pack/pack";
 import { describeFromTemplate } from "./deck-template-slides";
 import { checkPack } from "./pack";
 import salesForecast from "../../../packs/sales-forecast.pack.json";
+
+const made = vi.hoisted(() => ({ on: true }));
+vi.mock("./made-decks-on", () => ({ get MADE_DECKS_ON() { return made.on; } }));
+beforeEach(() => { made.on = true; });
 
 const base = { format: "ziffr.deck-template/4", name: "Weekly", slots: [{ label: "Revenue" }, { label: "Quota" }], slides: [{ type: "cover" }, { type: "summary", slots: [0, 1] }] };
 const check = (over: Record<string, unknown>) => checkDescribedDeckTemplateFile(JSON.stringify({ ...base, ...over }));
@@ -52,9 +57,15 @@ describe("ziffr.deck-template/4", () => {
     expect(checkAll(salesForecast, new Map(), "0.30.0").ok).toBe(true);
   });
 
-  it("is left aside while decks Ziffr makes are switched off", () => {
+  const formats = () => {
     const res = checkPack(JSON.stringify(salesForecast), "0.30.0");
-    expect(res.ok && res.pack.contents.decks?.map((d) => d.template.format)).toEqual(["ziffr.deck-template/3"]);
+    return res.ok ? res.pack.contents.decks?.map((d) => d.template.format) : res.problems;
+  };
+
+  it("comes with its Pack, and is left aside while decks Ziffr makes are switched off", () => {
+    expect(formats()).toEqual(["ziffr.deck-template/3", "ziffr.deck-template/4"]);
+    made.on = false;
+    expect(formats()).toEqual(["ziffr.deck-template/3"]);
   });
 });
 

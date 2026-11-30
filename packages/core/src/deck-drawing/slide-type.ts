@@ -39,6 +39,8 @@ export type DeckFacts = {
   listed: number[];
   /** Ziffr's own address, without a slash at the end, for links to a Metric; null: no links. */
   address: string | null;
+  /** Shown through a View Link, where nobody can download the deck. */
+  viewLink?: boolean;
   /** The Theme's or the deck's footer words. */
   footer: string;
   agenda: AgendaEntry[];

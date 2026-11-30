@@ -5,6 +5,7 @@ import { db } from "./db";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { createDeck, setDeckTheme } from "./decks";
+import { MADE_DECKS_ON } from "./made-decks-on";
 import { metricChoices } from "./dashboard-templates";
 import { assertSeesMetrics } from "./sharing";
 import { fillsComplete, fromSlideLayout } from "./team-templates";
@@ -14,9 +15,9 @@ import { assertWidgetDesigns } from "./widget-designs";
 import { getMetrics } from "./workspace-data";
 import type { DeckTemplate, SlideBody, WidgetSettings } from "./types";
 
-/** A Deck Template as a person picks one: its Slots with the suggested Metrics this person sees, and its slides, which
- * hold Slot numbers and never Metrics. */
-export type DeckTemplateSummary = Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots"> & { slides: number };
+/** A Deck Template as a person picks one: its Slots with the suggested Metrics this person sees, how many slides its
+ * deck gets, and whether Ziffr makes them (it lists Slide Types) or they are drawn in the slide editor. */
+export type DeckTemplateSummary = Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots"> & { slides: number; made: boolean };
 
 /** A Deck Template of the actor's Workspace by id, or null. */
 async function deckTemplate(actor: Pick<Actor, "workspaceId" | "role">, id: number): Promise<DeckTemplate | null> {
@@ -33,11 +34,13 @@ export async function listDeckTemplates(actor: Pick<Actor, "workspaceId" | "pers
   // A Guest creates nothing, so the team's templates are not theirs to read (rule 3).
   if (actor.role === "guest") return [];
   const { data } = await db().from("team_templates").select("id, owner_id, name, description, slots, body").eq("workspace_id", actor.workspaceId).eq("kind", "deck").order("name");
-  const rows = ((data ?? []) as Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots" | "body">[]).filter((t) => !t.body.made);
+  const rows = ((data ?? []) as Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots" | "body">[]).filter((t) => MADE_DECKS_ON || !t.body.made);
   if (!rows.length) return [];
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   return rows.map((t) => ({
-    id: t.id, owner_id: t.owner_id, name: t.name, description: t.description, slides: t.body.slides.length,
+    id: t.id, owner_id: t.owner_id, name: t.name, description: t.description, made: !!t.body.made,
+    // A deck Ziffr makes ends with the about slide, which no template lists.
+    slides: t.body.made ? t.body.made.slides.length + 1 : t.body.slides.length,
     slots: t.slots.map((s) => ({ label: s.label, multiple: s.multiple, exampleIds: (s.exampleIds ?? []).filter((id) => seen.has(id)) })),
   }));
 }

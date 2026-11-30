@@ -11,8 +11,12 @@ import { setPackProviders } from "@ziffr/core/pack-after-providers";
 import { checkStart, startPackStep, type PackStartRef } from "@ziffr/core/pack-start";
 import type { SetupRun } from "@ziffr/core/pack-setup";
 import type { StartChoices, StartPerson } from "@ziffr/core/pack-start-steps";
+import { settingsInEffect } from "@ziffr/core/settings-in-effect";
+import { slideEditorLicenseKey } from "@ziffr/core/slide-editor-license";
+import { headers } from "next/headers";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
+import { needsLicenseKey } from "@/decks/slide-license-rules";
 
 // A read after the set-up, and a change after it, whose pages are read again once it ends: one stopped half way has
 // changed things too.
@@ -29,9 +33,20 @@ async function changed<T>(work: (actor: Actor) => Promise<T>) {
   });
 }
 
+// Whether a Deck drawn in the slide editor would show to this browser: with a license key, or at an address that
+// needs none. The headers are the browser's word and decide only whether their own set-up lists and makes such a deck.
+async function slideEditorShows() {
+  if (slideEditorLicenseKey((await settingsInEffect()).ZIFFR_TLDRAW_LICENSE_KEY)) return true;
+  const h = await headers();
+  const first = (name: string) => h.get(name)?.split(",")[0]?.trim();
+  const protocol = `${first("x-forwarded-proto") ?? "http"}:`;
+  const hostname = (first("x-forwarded-host") ?? first("host") ?? "").replace(/:\d+$/, "");
+  return !needsLicenseKey({ protocol, hostname }, process.env.NODE_ENV === "production");
+}
+
 /** What the answers would make; nothing is written. */
 export async function checkPackStart(ref: PackStartRef, choices: StartChoices) {
-  return asked((actor) => checkStart(actor, ref, choices));
+  return asked(async (actor) => checkStart(actor, ref, choices, { slideEditor: await slideEditorShows() }));
 }
 
 /** Takes one step of setting a Pack up: the first without `run`, each further one with the `run` the last answered, and
@@ -40,7 +55,7 @@ export async function takePackStartStep(ref: PackStartRef, choices: StartChoices
   return attempt(async () => {
     let more = false;
     try {
-      const step = await startPackStep(await currentActor(), ref, choices, run);
+      const step = await startPackStep(await currentActor(), ref, choices, run, { slideEditor: await slideEditorShows() });
       more = !step.done;
       return step;
     } finally {

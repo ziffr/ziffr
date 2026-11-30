@@ -8,7 +8,7 @@ import { readDeckForFile } from "@/app/deck-file-actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
-import { deckFileName } from "./file-name";
+import { deckFileName, downloadedWords } from "./file-name";
 import { rasterise } from "./rasterise";
 import type { DeckFileKind } from "./write-deck-file";
 
@@ -37,7 +37,7 @@ export function DownloadDeck({ id, className }: { id: number; className?: string
       const { writeDeckFile } = await import("./write-deck-file");
       const bytes = await writeDeckFile(drawing, { kind, title: name, address, png: rasterise });
       save(bytes, deckFileName(name, kind));
-      toast.success("PowerPoint file downloaded");
+      toast.success(downloadedWords(kind));
     } catch (err) {
       toast.error("Not downloaded", { description: shown(err) });
     } finally {

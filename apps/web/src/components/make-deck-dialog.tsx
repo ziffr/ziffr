@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { makeDeck, makeDeckFromSnapshot } from "@/app/convert-actions";
+import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { SlideOverWindow } from "./slide-over-window";
 
 /** Where the deck is made from: a dashboard with its shown Snapshots, or one Snapshot, which may still be a draft. */
@@ -25,7 +26,10 @@ export function MakeDeckDialog({ source, onClose }: { source: DeckSource; onClos
 function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => void }) {
   const one = "snapshot" in source ? source.snapshot : null;
   const choices = "snapshots" in source ? source.snapshots : one!.shown ? [one!] : [];
-  const [kept, setKept] = useState(Boolean(one?.shown));
+  // A Snapshot's slides are drawn in the slide editor, so they are offered only where that can show.
+  const editor = useSlideEditorShows();
+  const [wanted, setKept] = useState(Boolean(one?.shown));
+  const kept = wanted && editor !== false;
   const [snapshot, setSnapshot] = useState(choices[0]?.id);
   const [pending, start] = useTransition();
   const none = one ? "Show this Snapshot to everyone with access to use its numbers." : "Take a Snapshot of the dashboard and show it to use its numbers.";
@@ -45,7 +49,7 @@ function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => 
       <input type="radio" name="deck-numbers" checked={!kept} onChange={() => setKept(false)} className={radio} />
       <span>
         <span className="block font-medium">Live numbers</span>
-        <span className="block text-xs text-muted-foreground">A slide for each widget on the dashboard as it is now. The numbers change as values are recorded or corrected, and you can change the widgets.</span>
+        <span className="block text-xs text-muted-foreground">Slides with the dashboard&rsquo;s Metrics. The numbers change as values are recorded or corrected.</span>
       </span>
     </label>
   );
@@ -69,11 +73,11 @@ function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => 
       <fieldset className="space-y-2">
         <legend className="sr-only">Numbers</legend>
         {/* The default stands first. */}
-        {one?.shown ? <>{snapshotChoice}{live}</> : <>{live}{snapshotChoice}</>}
+        {editor === false ? <>{live}<p className="text-xs text-muted-foreground">Slides with a Snapshot&rsquo;s numbers need the slide editor, which has no license key on this Installation.</p></> : one?.shown ? <>{snapshotChoice}{live}</> : <>{live}{snapshotChoice}</>}
       </fieldset>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={pending}>Make deck</Button>
+        <Button type="submit" disabled={pending || editor === null}>Make deck</Button>
       </div>
     </form>
   );

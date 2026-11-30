@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// A Pack's note about slides (GLOSSARY: Pack, Deck): only for a Pack with a deck, only where the slide editor needs a
-// license key and has none.
+// A Pack's note about slides (GLOSSARY: Pack, Deck): only for a Pack whose decks are all drawn, only where the slide
+// editor needs a license key and has none.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,6 +38,12 @@ describe("SlidesNote", () => {
   it("asks nothing for a Pack without a deck", async () => {
     useSlideLicense.mockReturnValue(null);
     await show([{ kind: "metric" }]);
+    expect(host.textContent).toBe("");
+    expect(useSlideLicense).toHaveBeenCalledWith(false);
+  });
+
+  it("says nothing for a Pack with a deck that Ziffr makes", async () => {
+    await show([{ kind: "deck" }, { kind: "deck", made: true }]);
     expect(host.textContent).toBe("");
     expect(useSlideLicense).toHaveBeenCalledWith(false);
   });
