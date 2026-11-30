@@ -27,7 +27,7 @@ import { cachedLoader, ObservationDetailsProvider } from "@/views/observation-ti
 import { Sparkline } from "@/views/sparkline";
 
 /** The line every Front page ends with. */
-export const CLOSING_LINE = "Every sentence on this page follows from the values by fixed rules. It states no cause and no opinion.";
+const CLOSING_LINE = "Every sentence on this page follows from the values by fixed rules. It states no cause and no opinion.";
 
 // Labels are set in the Theme's figures font, headlines condensed in its heading font, sentences in its body font.
 const LABEL = "text-xs tracking-wide uppercase text-muted-foreground [font-family:var(--font-outlier)]";
