@@ -329,7 +329,7 @@ export async function valueOutlook(metricId: number, submitterId: string, entere
  * once, as the Approve step says. `selfChecked` is set only by correctSelfCheck, the id of the value the submitter
  * just typed while checking: if it is still the latest, it counts as confirmed instead of asking them again.
  * `withoutDetails` gives the short words a form link's reply shows: no reason and no Approver. */
-export async function onValue(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean } = {}): Promise<string[]> {
+export async function onValue(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean } = {}): Promise<string[]> {
   const done = await workflowStep(metricId, period, submitterId, opts);
   // An Import is silent, as for Alerts; a value waiting for Approval is announced when it is approved (publishDecided).
   if (!opts.imported) await announceRecorded(metricId, period);
@@ -360,7 +360,7 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
 }
 
 /** The Workflow's own part of a new value: check, Approval or publish. */
-async function workflowStep(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean }): Promise<string[]> {
+async function workflowStep(metricId: number, period: string, submitterId: string, opts: { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; withheld?: boolean }): Promise<string[]> {
   const ctx = await metricCtx(metricId, period);
   if (!ctx) return [];
   const value = await latestValue(ctx.ws, metricId, period);
@@ -400,6 +400,11 @@ async function workflowStep(metricId: number, period: string, submitterId: strin
       return [`counted without approval: nobody else could approve it; ${await publish(ctx, COUNTED_NOTE)}`];
     }
     if (opts.selfChecked !== undefined && opts.selfChecked === value.id) return [`corrected and confirmed by the submitter; ${await publish(ctx, CONFIRMED_NOTE)}`];
+    // A Self-check shows the value to its submitter, so a total they must not be told waits for another Approver.
+    if (opts.withheld) {
+      await setState(metricId, period, { state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: "Waits for Approval: nobody can check it who may be shown it. Add an Approver to the Workflow." });
+      return ["waits for approval: add an Approver to the Workflow"];
+    }
     const actionId = await requestSelfCheck(ctx, submitterId, reasons, Number(value.value), value.id as number);
     await setState(metricId, period, { state: "approval", approval_step: null, approval_action_id: actionId, approval_for: submitterId, note: `Waits for its submitter to check it: nobody else can approve it.${reasons.length ? ` ${reasons.join("; ")}` : ""}` });
     // Queued after the state is set, so a send can never see the value as published.
@@ -407,7 +412,7 @@ async function workflowStep(metricId: number, period: string, submitterId: strin
     return ["nobody else can approve it: its submitter checks it"];
   }
   if ((reasons.length || every) && approvers.length) {
-    const actionId = await requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value));
+    const actionId = await requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld);
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
     await setState(metricId, period, { state: "approval", approval_step: 0, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") });
     // Queued after the state is set, so a send can never see the value as published.
@@ -419,9 +424,13 @@ async function workflowStep(metricId: number, period: string, submitterId: strin
 }
 
 /** Asks the next approver for Approval, as a task. */
-async function requestApproval(ctx: Ctx, approver: string, submitterId: string, reasons: string[], value: number) {
+async function requestApproval(ctx: Ctx, approver: string, submitterId: string, reasons: string[], value: number, withheld = false) {
+  // A task's asker reads its Thread, which holds the value: a submitter who must not be told it never asks. The Metric
+  // Owner does, or, where they are the approver, the Workflow's owner if they see the Metric.
+  const instead = async () => (approver === ctx.m.owner_id && ctx.wf.owner_id !== submitterId && (await seesMetric(ctx, ctx.wf.owner_id)) ? ctx.wf.owner_id : ctx.m.owner_id);
+  const asker = withheld ? await instead() : submitterId === approver ? ctx.wf.owner_id : submitterId;
   const [data] = await insertSealed("actions", ctx.ws, [{
-    metric_id: ctx.m.id, period_start: ctx.period, asker_id: submitterId === approver ? ctx.wf.owner_id : submitterId, assignee_id: approver,
+    metric_id: ctx.m.id, period_start: ctx.period, asker_id: asker, assignee_id: approver,
     // Without reasons the value waits because every value is approved here, not because it is unusual.
     question: `Approve ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}: ${formatValue(ctx.m, value, ctx.numberStyle)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Reply “approve”, or “send back:” with what to check.`,
     kind: "task", purpose: "approval",
@@ -567,7 +576,8 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   const approvers = await approversFor(ctx, ctx.wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve"), from, value?.entered_by ?? null);
   const next = (state.approval_step ?? 0) + 1;
   if (next < approvers.length) {
-    const nextAction = await requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value));
+    // A round whose task was not asked by the one it is about withholds the value from them to the end.
+    const nextAction = await requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from);
     await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note });
     return `Approved; ${approvers[next]} approves next.`;
   }

@@ -16,6 +16,7 @@ import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
+import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
 import { peopleOf, recogniseSender, type ContactRow } from "./people";
 import { tokenValid } from "./tokens";
@@ -29,7 +30,7 @@ import { enteredByWords, settleFilled } from "./fill-in-tell";
 import { personBlocked } from "./user-block";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
-import type { Metric, Profile, SourceId, Token } from "./types";
+import type { Action, Metric, Profile, SourceId, Token } from "./types";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { yearStartOf } from "./fiscal-year";
 import { visitHeaders } from "./demo-visit-scope";
@@ -100,7 +101,7 @@ export type IntakeMark = "paste" | "import";
  * their own; everyone else gets the core's. */
 export type SubmissionEffects = {
   /** Tells the Metric owner about a late value proposed as a Correction. */
-  notifyCorrection: (e: { actionId: number; senderId: string; ownerId: string; value: number }) => Promise<void>;
+  notifyCorrection: (e: { actionId: number; senderId: string; ownerId: string; value: number; /** Set when accepting adds the value or keeps it beside the others, instead of replacing. */ apply?: LateApply }) => Promise<void>;
   /** Hands a new value to the Metric's Workflow; returns what it did, in words. An Import skips the check. With
    * `withoutDetails` the words give no reason and name nobody. */
   afterValue: (metricId: number, period: string, submitterId: string, opts?: { imported?: boolean; withoutDetails?: boolean }) => Promise<string[]>;
@@ -239,7 +240,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (condensedDay) return log({ ...base, ok: false, outcome: "rejected_period_condensed", detail: condensedRefusal(condensedDay) });
 
   // A locked period takes no more values: a late one becomes a proposal for the metric owner (GLOSSARY: Lock).
-  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt })) });
+  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt })) });
 
   // A Stand-in's answer to a Prompt sent in someone's place is the submitter's value, entered by the Stand-in; asked after
   // the Lock, so a late one is still proposed as a Correction, as any late value is.
@@ -437,28 +438,41 @@ async function notesOfRecorded(ws: string, input: SubmissionInput, v: { result: 
 
 /** A value for a locked period (GLOSSARY: Lock, Correction): it changes nothing; it becomes a proposal for the Metric's owner,
  * or, in a preview, says that it would. Returns the intake's outcome and words. */
-async function proposeLate(i: { ws: string; metric: Metric; period: string; value: number; senderName: string | undefined; senderId: string | null; note?: NoteArriving; /** Whether a note may be asked for (mayAskNote). */ mayAsk: boolean; preview: boolean; fv: (v: number) => string; when: string; notify: SubmissionEffects["notifyCorrection"] }): Promise<{ ok: false; outcome: string; detail: string; valueNote?: NoteSaved; numberOnly?: NumberOnly }> {
+async function proposeLate(i: { ws: string; metric: Metric; period: string; value: number; /** The Breakdown rows sent with the value, checked already. */ rows?: BreakdownInput[]; senderName: string | undefined; senderId: string | null; note?: NoteArriving; /** Whether a note may be asked for (mayAskNote). */ mayAsk: boolean; preview: boolean; fv: (v: number) => string; when: string; notify: SubmissionEffects["notifyCorrection"] }): Promise<{ ok: false; outcome: string; detail: string; valueNote?: NoteSaved; numberOnly?: NumberOnly }> {
   let valueNote: NoteSaved | undefined;
   let numberOnly: NumberOnly | undefined;
   const { ws, metric, period, value, senderId, fv, when } = i;
   const owner = metric.owner_id === senderId ? "you" : "the metric owner";
-  if (i.preview) return { ok: false, outcome: "proposed_locked", detail: `${metric.name}, ${when} is locked. ${fv(value)} would go to ${owner} as a proposed correction.` };
-  // It proposes a change to the value already there (GLOSSARY: Correction), so accepting it replaces that value.
-  const { data: latest } = await db().from("observations").select("id").eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
+  // Under "add" and "keep both" a late value is a part, not a new figure (late-values.ts).
+  const apply = lateApplyOf(metric.submission_rule);
+  const then = apply ? `, ${LATE_WORDS[apply].then}` : "";
+  if (i.preview) return { ok: false, outcome: "proposed_locked", detail: `${metric.name}, ${when} is locked. ${fv(value)} would go to ${owner} as a proposed correction${then}.` };
+  // Otherwise it proposes a change to the value already there (GLOSSARY: Correction), so accepting it replaces that value.
+  // Security: an addition's Action names no value, so no total travels with its Thread to whoever sent the late one.
+  const latest = apply ? null : await latestOfPeriod(ws, metric.id, period);
   const [a] = await insertSealed("actions", ws, [{
-    metric_id: metric.id, period_start: period, observation_id: latest?.[0]?.id ?? null, asker_id: senderId, assignee_id: metric.owner_id, kind: "question", purpose: "approval",
-    question: `${metric.name} for ${when} is locked. ${i.senderName?.split(" ")[0]} sent ${fv(value)} late: accept it as a correction?`,
+    metric_id: metric.id, period_start: period, observation_id: latest?.id ?? null, asker_id: senderId, assignee_id: metric.owner_id, kind: "question", purpose: "approval",
+    question: `${metric.name} for ${when} is locked. ${i.senderName?.split(" ")[0]} sent ${fv(value)} late: ${apply ? LATE_WORDS[apply].ask : "accept it as a correction?"}`,
   }]) as { id: number }[];
   if (a) {
     await announceNewAction(a.id, { type: "system" });
-    const [message] = await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: senderId, body: "Late value for a locked period.", correction_value: value, correction_status: "proposed" }]);
+    const [message] = await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: senderId, body: "Late value for a locked period.", correction_value: value, correction_status: "proposed", correction_apply: apply, correction_rows: apply ? keptRows(i.rows) : null }]);
     // Its note waits with the proposal and becomes the period's only if the Correction is accepted.
     if (i.note) valueNote = await noteWithProposal(ws, { messageId: Number(message!.id), metricId: metric.id, period, value }, i.note);
     else if (i.mayAsk && senderId) numberOnly = { metricId: metric.id, period, authorId: senderId, value, proposal: Number(message!.id) };
-    if (senderId) await i.notify({ actionId: a.id, senderId, ownerId: metric.owner_id, value });
+    if (senderId) await i.notify({ actionId: a.id, senderId, ownerId: metric.owner_id, value, ...(apply ? { apply } : {}) });
   }
-  return { ok: false, outcome: "proposed_locked", detail: `${metric.name}, ${when} is locked. ${fv(value)} went to ${owner} as a proposed correction.`, ...(valueNote ? { valueNote } : {}), ...(numberOnly ? { numberOnly } : {}) };
+  return { ok: false, outcome: "proposed_locked", detail: `${metric.name}, ${when} is locked. ${fv(value)} went to ${owner} as a proposed correction${then}.`, ...(valueNote ? { valueNote } : {}), ...(numberOnly ? { numberOnly } : {}) };
 }
+
+/** What a late value that is a part, not a new figure, says: asked of the owner, and told to the sender and the owner. */
+const LATE_WORDS: Record<LateApply, { ask: string; then: string }> = {
+  add: { ask: "add it to the value?", then: "to be added to the value if accepted" },
+  keep_both: { ask: "keep it beside the other values?", then: "to be kept beside the other values if accepted" },
+};
+
+/** What the Metric Owner is told when a late value's rows cannot be added to the Breakdown recorded by then. */
+const LATE_ROWS_REFUSED = "The Breakdown rows sent with this late value cannot be added to the Breakdown recorded now. Decline it; a new figure can be proposed in the Thread.";
 
 /** What a sender is told when rows cannot be added to the Breakdown already recorded, whatever the reason. */
 const GENERIC_BREAKDOWN = "These rows cannot be added to this Breakdown.";
@@ -668,49 +682,83 @@ export async function isLocked(metricId: number, period: string): Promise<boolea
 export type CorrectionEffects = {
   /** Tells whoever proposed it what the owner decided. */
   notifyDecision: (e: { actionId: number; ownerId: string; authorId: string; accepted: boolean }) => Promise<void>;
-  /** Hands the corrected value to the Metric's Workflow again. */
-  afterValue: (metricId: number, period: string, submitterId: string) => Promise<string[]>;
+  /** Hands the corrected value to the Metric's Workflow again. With `withheld` the value is a total the submitter must
+   * not be told, so no task or message holding it goes to them. */
+  afterValue: (metricId: number, period: string, submitterId: string, opts?: { withheld?: boolean }) => Promise<string[]>;
 };
 
 /** The Metric owner accepts or declines a proposed Correction (GLOSSARY: Correction). An accepted one replaces the
- * value (the first value is kept as the original) and goes through the Workflow again, so a locked period unlocks
- * for re-approval. Refuses anyone but the owner, and anything outside the actor's workspace. */
+ * value (the first value is kept as the original), or, for a late value on a Metric that adds up or keeps all values,
+ * is added to the value as it is at that moment or kept beside the others. It goes through the Workflow again, so a
+ * locked period unlocks for re-approval. Refuses anyone but the owner, and anything outside the actor's workspace. */
 export async function decideCorrection(actor: Actor, messageId: number, accept: boolean, effects: CorrectionEffects = correctionEffects): Promise<void> {
-  const { data: msg } = await db().from("thread_messages").select("*, actions(*, metrics(owner_id, archived_at))").eq("id", messageId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: msg } = await db().from("thread_messages").select("*, actions(*, metrics(owner_id, archived_at, submission_rule))").eq("id", messageId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!msg || msg.actions?.metrics?.owner_id !== actor.personId) throw new Forbidden();
   // An Archived Metric takes no values, a Correction neither; it stays proposed for when the Metric is brought back.
   if (accept && msg.actions?.metrics?.archived_at) throw new Error(ARCHIVED_REFUSAL);
+  const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"] } };
+  const apply = (msg.correction_apply ?? null) as LateApply | null;
+  // An addition needs the rule it was proposed under; it can still be declined.
+  if (accept && apply && lateApplyOf(act.metrics.submission_rule) !== apply) throw new Error(lateRuleChanged(apply));
+  // A late value proposed before additions would replace the whole total (lateBeforeAdding); it can still be declined.
+  if (accept && lateBeforeAdding(act.metrics.submission_rule, act, msg)) {
+    const { data: first, error } = await db().from("thread_messages").select("id").eq("workspace_id", actor.workspaceId).eq("action_id", msg.action_id).order("id").limit(1);
+    if (error) throw new Error("The Correction could not be saved. Try again in a moment.");
+    if (first?.[0]?.id === msg.id) throw new Error(LATE_BEFORE_ADDING);
+  }
+  // A late value's Action may name no value. Where all values are kept, a figure proposed in its Thread is then one more
+  // of them: the period's latest may be another person's.
+  const beside = !apply && act.kind === "question" && act.purpose === "approval" && act.observation_id === null && act.metrics.submission_rule === "keep_both";
+  // The value the Correction is about: the one its Action names, else the period's latest, as for a late addition.
+  const target = beside ? null : (apply ? null : act.observation_id) ?? (await latestOfPeriod(actor.workspaceId, act.metric_id, act.period_start))?.id ?? null;
   // A Filled-in Value's Correction is not decided, either way, by the person who entered it: someone else decides, so a
   // Correction cannot be declined to keep their number (spec 0046, ticket #800).
-  if (msg.actions?.observation_id) {
-    const { data: entered } = await db().from("observations").select("entered_by").eq("id", msg.actions.observation_id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (target !== null) {
+    const { data: entered } = await db().from("observations").select("entered_by").eq("id", target).eq("workspace_id", actor.workspaceId).maybeSingle();
     if (entered?.entered_by && entered.entered_by === actor.personId) throw new Error("You entered this value, so someone else decides its Correction: hand the Metric over to someone else first.");
   }
   // Decided once only: the status changes first and only if it was still proposed, so a second click does nothing.
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
-  const act = msg.actions as { metric_id: number; period_start: string; observation_id: number | null };
   if (accept) {
-    let written: { error: { code?: string } | null };
-    let writtenTo = act.observation_id;
+    let written: { error: { code?: string; message?: string } | null };
+    let writtenTo = target;
     let before: number | null = null;
+    let replaces = !beside;
+    let after: number;
     // The proposed value is sealed in the message; it is opened here and sealed again for the value's row.
     const [opened] = await openRows("thread_messages", actor.workspaceId, [msg as Record<string, unknown>]);
     const proposed = opened.correction_value;
     if (typeof proposed !== "number") throw new Error("The Correction could not be read.");
-    if (act.observation_id) {
+    after = proposed;
+    if (apply) {
+      // Added, or kept beside the others, in the one write every value takes (record-value.ts): it works on the value as
+      // it is now and under the period's lock, so two accepted at the same moment both count.
+      const rows = readKeptRows(opened.correction_rows);
+      const rec = rows
+        ? await recordObservation(actor.workspaceId, { id: act.metric_id, submission_rule: apply } as Metric, act.period_start, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
+          .catch((e: Error) => ({ data: null, error: { message: e.message, code: undefined } }))
+        : { data: null, error: { message: "The rows of a late value did not open.", code: undefined } };
+      written = { error: rec.data ? null : (rec.error ?? { message: "Nothing was recorded." }) };
+      if (rec.data) {
+        writtenTo = Number(rec.data.observation_id);
+        before = rec.data.before === null ? null : Number(rec.data.before);
+        after = Number(rec.data.after);
+        replaces = rec.data.outcome === "overwritten";
+      }
+    } else if (target !== null) {
       // Only the value of this Metric in this workspace is changed.
-      const { data: obs } = await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed, submitter_id").eq("id", act.observation_id).eq("workspace_id", actor.workspaceId).eq("metric_id", act.metric_id).maybeSingle();
+      const { data: obs } = await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed, submitter_id").eq("id", target).eq("workspace_id", actor.workspaceId).eq("metric_id", act.metric_id).maybeSingle();
       if (!obs) throw new Forbidden();
       const [was] = await openRows("observations", actor.workspaceId, [obs as Record<string, unknown>]);
       const original = was.original_value ?? was.value;
       if (typeof was.value === "number") before = was.value;
       if (typeof original !== "number") throw new Error("The Correction could not be saved. Try again in a moment.");
-      const sealedNow = await sealRow("observations", actor.workspaceId, { id: act.observation_id, value: proposed, original_value: original });
+      const sealedNow = await sealRow("observations", actor.workspaceId, { id: target, value: proposed, original_value: original });
       delete sealedNow.id;
       // The submitter's own Correction is their number: it no longer counts as entered by someone else.
       if (msg.author_id === obs.submitter_id) sealedNow.entered_by = null;
-      written = await db().from("observations").update(sealedNow).eq("id", act.observation_id).eq("workspace_id", actor.workspaceId).eq("metric_id", act.metric_id);
+      written = await db().from("observations").update(sealedNow).eq("id", target).eq("workspace_id", actor.workspaceId).eq("metric_id", act.metric_id);
     } else {
       // The new value's id is taken first: its number is sealed for that row.
       const [id] = await reserveIds("observations", 1);
@@ -725,19 +773,21 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
         await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
         throw new Error(await condensedWords(actor.workspaceId, act.metric_id, act.period_start));
       }
-      if (written.error.code !== ARCHIVED_CODE) console.error("Accepting a Correction failed:", (written.error as { message?: string }).message ?? written.error.code);
+      if (written.error.code !== ARCHIVED_CODE) console.error("Accepting a Correction failed:", written.error.message ?? written.error.code);
       await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
+      if (apply && (written.error.code === BREAKDOWN_REFUSED || written.error.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(written.error.code ?? ""))) throw new Error(LATE_ROWS_REFUSED);
       throw new Error(written.error.code === ARCHIVED_CODE ? ARCHIVED_REFUSAL : "The Correction could not be saved. Try again in a moment.");
     }
     // The replaced value's notes become history; the note sent with the proposal is now the period's (spec 0064).
-    await notesAfterValue(actor.workspaceId, { metricId: act.metric_id, period: act.period_start, observationId: Number(writtenTo), before, after: proposed, replaces: true });
-    await decideProposedNote(actor.workspaceId, messageId, { metricId: act.metric_id, period: act.period_start, observationId: Number(writtenTo), sameNumber: before === proposed });
+    await notesAfterValue(actor.workspaceId, { metricId: act.metric_id, period: act.period_start, observationId: Number(writtenTo), before, after, replaces });
+    await decideProposedNote(actor.workspaceId, messageId, { metricId: act.metric_id, period: act.period_start, observationId: Number(writtenTo), sameNumber: replaces && before === proposed });
   }
   // A declined proposal takes its note with it: it never was a Value Note.
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);
   if (accept) {
     await db().from("period_states").update({ state: "submitted" }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
-    await effects.afterValue(act.metric_id, act.period_start, msg.author_id);
+    // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
+    await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }
   // Who decided, about which period, once it took effect: never the proposed or the old value.
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name").eq("id", act.metric_id).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
@@ -748,8 +798,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
 /** The core's own effects of a submission. */
 export const submissionEffects: SubmissionEffects = {
   /** Tells the owner through their Connector. */
-  notifyCorrection: ({ actionId, senderId, ownerId, value }) =>
-    deliver({ kind: "correction", actionId, senderId, recipientId: ownerId, correction: value, text: "Late value for a locked period." }),
+  notifyCorrection: ({ actionId, senderId, ownerId, value, apply }) =>
+    deliver({ kind: "correction", actionId, senderId, recipientId: ownerId, correction: value, text: apply ? `Late value for a locked period, ${LATE_WORDS[apply].then}.` : "Late value for a locked period." }),
   afterValue: onValue,
 };
 
