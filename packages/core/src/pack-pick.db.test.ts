@@ -47,8 +47,8 @@ describe("picking single Metrics from a Pack", () => {
   it("refuses a Member, another Workspace's install, a key the Pack lacks and an empty pick, making nothing", async () => {
     const { w, sara, install } = await withPack("online-shop");
     const mia = await w.person("member");
-    await expect(packMetricChoices(w.actor(mia))).rejects.toThrow(/Owners and Admins/);
-    await expect(pickPackMetrics(w.actor(mia), install, ["orders"])).rejects.toThrow(/Owners and Admins/);
+    await expect(packMetricChoices(w.actor(mia, "member"))).rejects.toThrow(/Owners and Admins/);
+    await expect(pickPackMetrics(w.actor(mia, "member"), install, ["orders"])).rejects.toThrow(/Owners and Admins/);
     await expect(pickPackMetrics({ ...w.actor(sara), key: {} } as never, install, ["orders"])).rejects.toThrow();
     const other = await withPack("online-shop");
     await expect(pickPackMetrics(w.actor(sara), other.install, ["orders"])).rejects.toThrow();
