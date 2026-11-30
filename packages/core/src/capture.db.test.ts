@@ -203,21 +203,23 @@ describe("several values in one message", () => {
 
   it("lets an unclear part hold up no other, and takes a pick for that part alone", async () => {
     const s = await several();
-    const message = "81, steps 9000, calories lots, Payroll 5";
+    const message = "81 kg, steps 9000, calories lots, Payroll lots";
     const answer = await s.sayAll(message);
     expect(answer.map((p) => p.kind)).toEqual(["which_metric", "recorded", "unclear", "no_match"]);
     expect(JSON.stringify(answer.map((p) => ({ ...p, words: "" })))).not.toContain("Payroll");
     expect(await s.values(s.hidden.id)).toBe(0);
     await expect(s.sayAll(message, { pick: { part: 0, words: "steps 9000", metric: s.weight.slug } })).rejects.toThrow("Say which part");
-    const picked = await s.sayAll(message, { pick: { part: 0, words: "81", metric: s.weight.slug } });
-    expect(picked).toMatchObject([{ part: 0, words: "81", kind: "recorded", value: 81, metric: { slug: s.weight.slug } }]);
+    const picked = await s.sayAll(message, { pick: { part: 0, words: "81 kg", metric: s.weight.slug } });
+    expect(picked).toMatchObject([{ part: 0, words: "81 kg", kind: "recorded", value: 81, metric: { slug: s.weight.slug } }]);
     expect([await s.values(s.weight.id), await s.values(s.steps.id)]).toEqual([1, 1]);
   });
 
   it("records nothing for a pick that names no part of several, or none that exists", async () => {
     const s = await several();
     for (const part of [undefined, 2, -1, 0.5, "0" as never])
-      await expect(s.sayAll("weight 81, steps 9000", { pick: { part, metric: s.steps.slug } })).rejects.toThrow("which part");
+      await expect(s.sayAll("weight 81, steps 9000", { pick: { part, words: "steps 9000", metric: s.steps.slug } })).rejects.toThrow("which part");
+    // A place among several parts without that part's words is refused too.
+    await expect(s.sayAll("weight 81, steps 9000", { pick: { part: 1, metric: s.steps.slug } })).rejects.toThrow("which part");
     expect([await s.values(s.weight.id), await s.values(s.steps.id)]).toEqual([0, 0]);
   });
 
@@ -227,7 +229,7 @@ describe("several values in one message", () => {
     const question = { kind: "which_period", why: "period_elsewhere", choices: [{ period: s.yesterday }, { period: s.today }] };
     expect(await s.sayAll(message)).toMatchObject([question, question]);
     expect(await s.values(s.weight.id)).toBe(0);
-    expect(await s.sayAll(message, { pick: { part: 1, period: s.yesterday } })).toMatchObject([{ part: 1, kind: "recorded", period: { period: s.yesterday } }]);
+    expect(await s.sayAll(message, { pick: { part: 1, words: "steps 9000", period: s.yesterday } })).toMatchObject([{ part: 1, kind: "recorded", period: { period: s.yesterday } }]);
     expect(await s.sayAll("weight 81 today, steps 8000")).toMatchObject([{ kind: "recorded" }, { kind: "recorded" }]);
   });
 

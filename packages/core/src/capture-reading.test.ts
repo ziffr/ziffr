@@ -264,8 +264,54 @@ describe("several values in one message", () => {
     expect(values("kcal\nsteps\n900\n9000")).toEqual(["which_value", "which_value", "which_metric", "which_metric"]);
   });
 
-  it("lets no unclear part hold up another", () => {
-    expect(values("kcal 900, steps lots, thanks, bananas 5, Gewicht 81")).toEqual([[calories.id, 900], "unclear", "no_match", "no_match", [weight.id, 81]]);
+  it("lets an unclear part that cannot correct another hold up none", () => {
+    expect(values("kcal 900, steps lots, thanks, Gewicht 81")).toEqual([[calories.id, 900], "unclear", "no_match", [weight.id, 81]]);
+    expect(values("kcal 900, steps about 9000")).toEqual([[calories.id, 900], "unclear"]);
+  });
+
+  it.each([
+    "Steps 5000, actually 7000",
+    "Steps 5000, I mean 7000",
+    "Steps 5000, oops 6000",
+    "Steps 5000, no 6000",
+    "Steps 5000, oops6000",
+    "Steps 5000; actually 7000",
+    "Steps 5000\nactually 7000",
+    "Steps 5000\n7000",
+    "Steps 5000; 7000",
+    "Steps 5000\n*7000",
+    "Steps 5000, actually, 7000",
+    "Steps 5000\nactually\n7000",
+    "Steps 5000, 7000 yesterday",
+    "Steps 5000, actually 7000, Gewicht 81",
+    "Steps 5000\nactually 7000\nkcal",
+    "kcal\n900\nactually 1000",
+    "Schritte 5000, nein 6000",
+    "Schritte 5000\neigentlich 7000",
+    "pasos 5000, no, mejor 6000",
+    "pas 5000; en fait 7000",
+    "passi 5000, anzi 7000",
+    "stappen 5000\neigenlijk 7000",
+    "歩数5000、やっぱり7000",
+    "kg 80, 81 kg",
+    "Gewicht 80\n81 kg",
+    "Gewicht 80, no 81 kg",
+    "81 kg, actually 82 kg",
+    "81 kg\n82",
+    "Steps 5000, actually steps 7000",
+    "Steps 5000\nsteps\nactually 7000",
+    "Steps 5000, no, steps 7000",
+    "bananas 5, kcal 900",
+  ])("records nothing from %j, where one piece may correct another", (message) => {
+    expect(cut(message)).toEqual([message]);
+    expect(["unclear", "which_value", "which_metric", "no_match"]).toContain(values(message)[0]);
+  });
+
+  it("records several values beside a number of another Metric's unit, or beside a Metric named twice", () => {
+    expect(values("steps 9000\n81 kg")).toEqual([[steps.id, 9000], "which_metric"]);
+    expect(values("kcal 900, Gewicht 81 kg, steps 9000")).toEqual([[calories.id, 900], [weight.id, 81], [steps.id, 9000]]);
+    expect(values("kcal\n1.5k\nsteps\n9000")).toEqual([[calories.id, 1500], [steps.id, 9000]]);
+    expect(values("steps 9000, steps 200")).toEqual([[steps.id, 9000], [steps.id, 200]]);
   });
 
   it("cuts nothing inside a name or a date", () => {

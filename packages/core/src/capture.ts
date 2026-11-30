@@ -4,8 +4,9 @@
 // may hold several values; each is a part with an outcome of its own. For each, the operation finds the Metric among
 // those the sender submits to, settles the period, reads the value, records it through the intake (submissions.ts), so
 // that every rule of any other value applies, and answers with a typed outcome. Where it is unsure it asks and records
-// nothing of that part, which holds up no other. The sender's choice comes back as a second call with the same message
-// and a pick for that one part, which is checked from the start like the first. A choice between several Metrics is
+// nothing of that part, which holds up no other; a message where one piece may correct another is not cut at all
+// (capture-reading.ts). The sender's choice comes back as a second call with the same message and a pick for that one
+// part, which is checked from the start like the first. A choice between several Metrics is
 // remembered for those words, for that person (remembered-choices.ts), and counts the next time while the message still
 // fits that Metric among those they send to.
 // Visibility: an outcome names only Metrics the sender submits to. A replaced value, a total, what became of an earlier
@@ -51,8 +52,8 @@ export type CaptureInput = {
    * has several), a Metric's slug, and the first day of a period. All are checked again; a choice the message does not
    * allow is asked about again. With a pick only that part is looked at, so no other value is recorded again. A way in
    * passes the Metric along with a period wherever the sender has chosen one before. `words` are that part's words as
-   * the answer gave them: where the message is cut differently by now (a Metric was renamed in between), the pick is
-   * refused rather than put on another value. */
+   * the answer gave them, needed too when the message has several: where the message is cut differently by now (a Metric
+   * was renamed in between), the pick is refused rather than put on another value. */
   pick?: { part?: number; words?: string; metric?: string; period?: string };
 };
 
@@ -143,7 +144,9 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
   if (!split.ok) return all({ kind: "unclear", metrics: [], why: split.why, unread: [] });
   // A pick is for one part, and only that one is looked at.
   const picking = pick === undefined ? undefined : pick.part ?? (split.parts.length === 1 ? 0 : -1);
-  const meant = (i: number) => Number.isInteger(i) && i >= 0 && i < split.parts.length && (pick?.words === undefined || split.parts[i].words === pick.words);
+  // Of several parts, the place alone does not say which value was meant: the cut may differ from the one answered.
+  const sameWords = (i: number) => (pick?.words === undefined ? split.parts.length === 1 : split.parts[i].words === pick.words);
+  const meant = (i: number) => Number.isInteger(i) && i >= 0 && i < split.parts.length && sameWords(i);
   if (picking !== undefined && !meant(picking))
     throw new Error("Say which part of the message the choice is for.");
 

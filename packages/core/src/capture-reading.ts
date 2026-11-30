@@ -264,10 +264,36 @@ function pairHalves(segments: Segment[]): Segment[] {
   return out;
 }
 
+/** Whether one piece of a message may correct the value of another ("steps 5000, actually 7000", "nein 6000"), so that
+ * recording the other would be a guess. No words are looked for, in any language; the shape of the pieces decides:
+ * a number with other words and no name; where something could be recorded, a number with no name that no other
+ * Metric's unit sets apart; and, for a Metric named in two parts, other words in one of them or between them.
+ * `pieces` are the message's stretches, `parts` the same with halves joined, `figuresIn` the figures a stretch names,
+ * and `beside` the figures (of those given) whose unit a stretch writes, with whether other words are left in it. */
+function mayCorrect(
+  pieces: readonly Segment[],
+  parts: readonly Segment[],
+  figures: readonly CaptureFigure[],
+  figuresIn: (s: Stretch) => CaptureFigure[],
+  beside: (s: Stretch, among: readonly CaptureFigure[]) => { units: CaptureFigure[]; words: boolean },
+): boolean {
+  if (pieces.some((s) => !s.named && s.numbered && beside(s, figures).words)) return true;
+  const of = parts.map(figuresIn);
+  const mentioned = new Set(of.flat());
+  const units = parts.map((p) => (!p.named && p.numbered ? beside(p, figures).units : null));
+  // A part may be recorded when it names a Metric, or has a unit whose Metric may have been chosen before.
+  const recordable = parts.some((p, i) => p.numbered && (p.named || !!units[i]?.length));
+  if (recordable && units.some((u) => u && (!u.length || u.some((f) => mentioned.has(f))))) return true;
+  const again = of.map((mine, i) => of.some((other, j) => i !== j && other.some((f) => mine.includes(f))));
+  if (parts.some((p, i) => again[i] && p.numbered && beside(p, of[i]).words)) return true;
+  return again.includes(true) && parts.some((p) => !p.named && !p.numbered);
+}
+
 /** Cuts a message into the parts that each hold one value, at line breaks, semicolons and commas. A separator inside a
  * name or a period's words cuts nothing, and neither does a comma between two digits. A comma after one number and
  * before another that names nothing of its own ("81, 5") may be a mark inside one number, so both stay together and are
- * asked about. A message with at most one value is one part, the whole message. `figures` are all the sender submits to,
+ * asked about. A message with at most one value is one part, the whole message, and so is one where a piece may correct
+ * another (`mayCorrect`): it is then asked about and nothing of it is recorded. `figures` are all the sender submits to,
  * so that a part is the same whichever of them takes values this way. */
 export function splitCapture(message: string, figures: readonly CaptureFigure[], ctx: CaptureContext): CaptureSplit {
   // Counted before anything is done with the text.
@@ -276,7 +302,8 @@ export function splitCapture(message: string, figures: readonly CaptureFigure[],
   const text = prepared(message);
   if (!SEPARATOR.test(text)) return whole;
   const folded = fold(text);
-  const names = figures.flatMap((f) => named(folded, f));
+  const mentions = figures.map((figure) => ({ figure, at: named(folded, figure) }));
+  const names = mentions.flatMap((m) => m.at);
   const withoutNames = blank(text, names);
   const periods = periodWordsIn(withoutNames, ctx);
   const bare = blank(withoutNames, periods);
@@ -314,6 +341,16 @@ export function splitCapture(message: string, figures: readonly CaptureFigure[],
   // value nor only a period are otherwise a part of their own, to be asked about.
   if (found.filter((part) => part.named || part.numbered).length < 2) return whole;
   if (found.length > CAPTURE_VALUES) return { ok: false, why: "too_many" };
+  const figuresIn = (s: Stretch) => mentions.filter((m) => overlaps(m.at, s)).map((m) => m.figure);
+  const beside = (s: Stretch, among: readonly CaptureFigure[]) => {
+    const piece = bare.slice(s.from, s.to);
+    const inPiece = fold(piece);
+    const written = among.map((figure) => ({ figure, at: unitPlaces(inPiece, unitsOf(figure)) })).filter((u) => u.at.length > 0);
+    // Units first: a number with its unit against it ("81kg") is read as a number only then.
+    const left = blank(piece, written.flatMap((u) => u.at));
+    return { units: written.map((u) => u.figure), words: /\p{L}/u.test(blank(left, numbersIn(left, ctx.style))) };
+  };
+  if (mayCorrect(kept, found, figures, figuresIn, beside)) return whole;
   return {
     ok: true,
     parts: found.map((part) => ({
