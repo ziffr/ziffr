@@ -25,6 +25,10 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     expect(drawMadeDeck(read([theme], true), "2026-11-30")!.slides.map((s) => s.type)).toEqual(["cover"]);
   });
 
+  it("dates the slides the Workspace's day, whatever day it is where the server stands", () => {
+    expect(JSON.stringify(drawMadeDeck(read([theme]), "2027-01-01"))).toContain("1 January 2027");
+  });
+
   it("draws nothing when the Workspace has no Theme", () => {
     expect(drawMadeDeck(read([]), "2026-11-30")).toBeNull();
   });
@@ -35,14 +39,15 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     // As the core sends it through a link: without a description or a Calculation Note.
     const metric = { id: 1, slug: "m1", name: "Visits", period: "month", description: "", calculation_note: "", formula: null, total: null, sources: ["manual"] } as unknown as Metric;
     const data = { ...shown.data, metrics: [metric], series: {} };
-    const view = { type: "deck", id: 1, name: "Review", themeId: null, data, footer: null, asOf: "2026-03-05T10:00:00Z", document: { ...shown.deck.description, slides } } as ViewPayload;
+    const view = { type: "deck", id: 1, name: "Review", themeId: null, data, footer: null, asOf: "2026-03-04T23:30:00Z", document: { ...shown.deck.description, slides } } as ViewPayload;
     const drawing = drawLinkDeck(view, "2026-03-05")!;
     expect(drawing.slides.map((s) => s.type)).toEqual(["cover", "definitions", "about"]);
     const words = JSON.stringify(drawing);
     expect(words).toContain("Not shown through a View Link.");
     expect(words).not.toMatch(/No description|No calculation described|"href"/);
-    // Dated the day the numbers are from, which for a frozen link is the day it was made.
+    // Dated the Workspace's day the numbers are from (already the 5th there, the 4th in UTC).
     expect(words).toContain("5 March 2026");
+    expect(words).not.toContain("4 March 2026");
     const html = renderToStaticMarkup(<Presenter name="Review" drawing={drawing} start={0} note="Numbers as of 5 March" />);
     expect(html).toContain("Numbers as of 5 March");
     expect(html).not.toContain("Leave the presentation");
