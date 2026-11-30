@@ -140,26 +140,31 @@ describe("a deck's PowerPoint file", () => {
 
   it("holds nothing of a hidden slide, not in any part", async () => {
     const theme: Theme = { id: 1, owner_id: "", name: "Light", ...THEMES["ziffr-light"]!, is_default: true, updated_at: "" };
-    const data = structuredClone(sampleInput("band", "powerpoint").data);
-    // A Metric only the hidden slides show, with words and a number found nowhere else.
-    data.metrics.push({ ...data.metrics[0]!, id: 99, slug: "m99", name: "Secretmetric", description: "Secretmeaning", unit: "Secretunit" });
-    data.series.m99 = data.series.m1!.map((p) => ({ ...p, value: 7777.7 }));
-    const slides = [
-      ...SAMPLE_SLIDES.slice(0, 3).map((s) => ({ ...s, hidden: false, answers: [] })),
-      { id: "sl_secret", type: "chart", metrics: [99], options: { periods: 12 }, headline: "Secretheadline", hidden: true, answers: [] },
-      { id: "sl_secret2", type: "questions", metrics: [99], options: {}, headline: null, hidden: true, answers: [{ question: "Secretquestion", text: "Secretanswer", writtenOn: "2026-09-01" }] },
+    const plain = structuredClone(sampleInput("band", "powerpoint").data);
+    const shown = SAMPLE_SLIDES.slice(0, 3).map((s) => ({ ...s, hidden: false, answers: [] }));
+    // A Metric only the hidden slides show, with words, a number and a later month found nowhere else.
+    const data = structuredClone(plain);
+    data.metrics.unshift({ ...data.metrics[0]!, id: 99, slug: "m99", name: "Secretmetric", description: "Secretmeaning", unit: "Secretunit" });
+    data.series.m99 = [...data.series.m1!.map((p) => ({ ...p, value: 7777.7 })), { ...data.series.m1![0]!, period: "2031-12-01", value: 7777.7 }];
+    const secret = (hidden: boolean) => [
+      { id: "sl_secret", type: "chart", metrics: [99], options: { periods: 12 }, headline: "Secretheadline", hidden, answers: [] },
+      { id: "sl_secret2", type: "questions", metrics: [99], options: {}, headline: null, hidden, answers: [{ question: "Secretquestion", text: "Secretanswer", writtenOn: "2026-09-01" }] },
     ];
-    const read = {
-      deck: { id: 1, name: "Review", role: "viewer", themeId: null, footer: null, description: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides } },
-      data: { ...data, themes: [theme] },
-      leftOut: 0,
-    } as unknown as ReadDeck;
-    const drawing = drawMadeDeck(read, new Date("2026-10-09T10:00:00Z"))!;
-    const files = open(await writeDeckFile(drawing, { kind: "powerpoint", title: read.deck.name, address: DECK.address, png }));
-    expect(drawing.slides.every((s) => !s.id.startsWith("sl_secret"))).toBe(true);
-    expect(Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))).toHaveLength(drawing.slides.length);
-    for (const [name, part] of Object.entries(files)) {
-      expect(`${name} ${part}`, name).not.toMatch(/secret|7,777|7777|metrics\/m99/i);
-    }
+    const file = async (sent: unknown[], numbers: typeof data) => {
+      const read = {
+        deck: { id: 1, name: "Review", role: "editor", themeId: null, footer: null, description: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: sent } },
+        data: { ...numbers, themes: [theme] },
+        leftOut: 0,
+      } as unknown as ReadDeck;
+      const drawing = drawMadeDeck(read, new Date("2026-10-09T10:00:00Z"), { address: DECK.address })!;
+      return open(await writeDeckFile(drawing, { kind: "powerpoint", title: read.deck.name, address: DECK.address, png, now: new Date("2026-10-09T10:00:00Z") }));
+    };
+    const SECRET = /secret|7,777|7777\.7|2031|metrics\/m99/i;
+    // Shown, the same slides are in the file: the search below would find them.
+    expect(Object.values(await file([...shown, ...secret(false)], data)).join("")).toMatch(/Secretheadline[\s\S]*Secretanswer/);
+    const files = await file([...shown, ...secret(true)], data);
+    for (const [name, part] of Object.entries(files)) expect(`${name} ${part}`, name).not.toMatch(SECRET);
+    // Not only no word of them: the file is the one the deck would make without those slides and their Metric.
+    expect(files).toEqual(await file(shown, plain));
   });
 });

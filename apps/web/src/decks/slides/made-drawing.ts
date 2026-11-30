@@ -8,10 +8,13 @@ import { themeFor } from "@ziffr/core/themes";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-/** The latest period any of the slides' Metrics has a value for, written as the period of the first of them. */
+/** The latest period any Metric of the slides that are shown has a value for, written as the period of the first of
+ * them. A hidden slide's Metric does not count: nothing of a hidden slide reaches the cover or a file. */
 function periodOf(read: ReadDeck): string {
-  const first = read.data.metrics[0];
-  const latest = read.data.metrics.flatMap((m) => (read.data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
+  const shown = new Set(read.deck.description.slides.filter((s) => !s.hidden).flatMap((s) => s.metrics));
+  const metrics = read.data.metrics.filter((m) => shown.has(m.id));
+  const first = metrics[0];
+  const latest = metrics.flatMap((m) => (read.data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
   return first && latest ? periodLabel(latest, first.period, read.data.yearStart) : "";
 }
 
