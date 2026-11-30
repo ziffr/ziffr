@@ -238,7 +238,7 @@ Finding things from the sidebar's Search field (⌘K or Ctrl+K): a Metric (also 
 _Avoid_: Global search, omnibox, command palette
 
 **Lock**:
-A period of a metric that takes no more values. A late value or a correction becomes a proposed Correction that the metric owner accepts or declines; only the metric owner unlocks it, with a reason.
+A period of a metric that takes no more values; no period locks before it has ended. A late value or a correction becomes a proposed Correction that the metric owner accepts or declines; only the metric owner unlocks it, with a reason.
 _Avoid_: Freeze, finalize, close
 
 ### Presentation
@@ -287,11 +287,11 @@ A starting point for a new dashboard: its widgets with their views, settings, wo
 _Avoid_: Preset, blueprint, starter dashboard
 
 **Deck Template**:
-A starting point for a new deck: its slides with their widgets, words and layout, with the metrics left open as Slots. A deck made from one is an independent copy.
+A starting point for a new deck, with the metrics left open as Slots. It holds either drawn slides, with their widgets, words and layout, or a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. A deck made from one is an independent copy.
 _Avoid_: Preset, blueprint, master
 
 **Slot**:
-A place in a Widget Template or Dashboard Template that is filled with a metric when the template is used. A slot takes exactly one metric, or one or more for small multiples.
+A place in a Widget Template, Dashboard Template or Deck Template that is filled with a metric when the template is used. A slot takes exactly one metric, or one or more for small multiples.
 _Avoid_: Variable, parameter, input
 
 **Placeholder**:

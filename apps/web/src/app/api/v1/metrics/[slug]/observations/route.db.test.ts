@@ -2,9 +2,10 @@
 // Idempotency-Key and what lands in the Access Log. The rules themselves are proven in api-submissions.db.test.ts.
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
-import { accessLogOf, workspace } from "@ziffr/core/test/db-fixtures";
+import { accessLogOf, changeRows, workspace } from "@ziffr/core/test/db-fixtures";
 import { POST } from "./route";
-import { JANUARY, periodStart } from "@ziffr/core/periods";
+import { JANUARY, periodStart, shiftPeriod } from "@ziffr/core/periods";
+import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -18,7 +19,7 @@ async function setup(scopes: ("metrics:read" | "values:submit")[] = ["metrics:re
   const post = (body: unknown, headers: Record<string, string> = {}) => POST(new Request(`http://ziffr.test/api/v1/metrics/${m.slug}/observations`, {
     method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", ...headers },
   }), { params: Promise.resolve({ slug: m.slug }) });
-  return { w, m, id, post };
+  return { w, ben, m, id, post };
 }
 
 describe("POST /api/v1/metrics/{slug}/observations", () => {
@@ -48,5 +49,21 @@ describe("POST /api/v1/metrics/{slug}/observations", () => {
     for (const bad of ["not json", { value: "12" }, { value: 1, extra: true }, { value: 1, period: "May" }]) expect((await post(bad)).status).toBe(400);
     expect((await post({ value: 1 }, { "idempotency-key": "x".repeat(201) })).status).toBe(400);
     expect((await (await setup(["metrics:read"])).post({ value: 1 })).status).toBe(403);
+  });
+  it("answers 422 which_period only when asked to, and answers the retry under the same Idempotency-Key afresh", async () => {
+    const { w, ben, m, post } = await setup();
+    const close = await saveWorkflow(w.actor(await w.person("owner")), null, "Close", { dueWorkingDays: 30, steps: [{ type: "publish", lock: false }] });
+    await setMetricWorkflow(w.actor(ben, "member"), m.id, close);
+    await changeRows("metrics", { id: m.id }, { created_at: new Date(Date.now() - 100 * 86_400_000).toISOString() });
+    const running = periodStart(new Date(), "month", JANUARY);
+    const ended = shiftPeriod(running, "month", -1);
+    const asked = await post({ value: 5, ask_which_period: true }, { "idempotency-key": "run-2" });
+    expect(asked.status).toBe(422);
+    expect(await asked.json()).toMatchObject({ error: { code: "which_period", message: expect.stringContaining(ended) } });
+    const named = await post({ value: 5, period: ended }, { "idempotency-key": "run-2" });
+    expect(named.status).toBe(201);
+    expect(await named.json()).toMatchObject({ status: "recorded", period: ended });
+    // With the period that ended filled, nothing is missing any more.
+    expect(await (await post({ value: 6 })).json()).not.toHaveProperty("missing_period");
   });
 });

@@ -216,8 +216,10 @@ export function SlideView({ slide, look }: { slide: SlideDrawing; look: DeckLook
           width: 1280,
           height: 720,
           overflow: "hidden",
-          // The width of the element over 1280, as a plain number, without any code in the browser.
-          transform: "scale(tan(atan2(100cqw, 1280px)))",
+          // The width of the element over 1280, as a plain number, without any code in the browser. The width goes
+          // through a property registered as a length (globals.css): WebKit gets a container unit wrong inside atan2().
+          ["--slide-width" as string]: "100cqw",
+          transform: "scale(tan(atan2(var(--slide-width), 1280px)))",
           transformOrigin: "0 0",
           background: paint.colour("surface"),
           color: paint.colour("ink"),
