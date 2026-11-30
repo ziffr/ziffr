@@ -30,6 +30,7 @@
 16. **Publishers get notice before a format change.**
 17. **A change to a `/0` format is announced at least 14 days before the release that makes it.**
 18. **A fix for a security or visibility problem applies at once**, without that notice.
+19. **Front page is built first** (2026-11-30). It does not wait for the token map or for Appearance Designs, which Survey needs.
 
 Constraints given with these decisions:
 
@@ -62,7 +63,7 @@ A Pack's type is **worked out from what it holds,** never declared, so it cannot
 
 - The Marketplace filter **What it adds** gains these four values. It works like spec 0072's filters: one value at a time, and it starts empty.
 - The Pack page shows the types as plain words under the name. A Pack holding only Themes and designs says that it adds no Metric.
-- The Pack format becomes `ziffr.pack/5`: `/4` plus `contents.appearances` and `contents.dashboardDesigns`, each item `{ key, design }`, at most 4 of each. A `/5` file states a `ziffr` minimum of the release that adds it (`DESIGNS_SINCE`).
+- The Pack format becomes `ziffr.pack/5`: `/4` plus `contents.appearances` and `contents.dashboardDesigns`, each item `{ key, design }`, at most 4 of each. A `/5` file states a `ziffr` minimum of the release that adds it (`DESIGNS_SINCE`). `dashboardDesigns` comes first (decision 19). `appearances` joins `/5` with ticket 3, and a file that uses it states that later release as its minimum, as a file with Pack Tags does.
 
 ## Appearance Design: `ziffr.appearance/0`
 
@@ -452,30 +453,30 @@ Others may publish `/0` designs from the start, and people are clearly warned th
 
 ## Tickets
 
-Ordered so that something visible works early: Survey on one's own screens after ticket 4, and Front page after ticket 7. Each ticket that changes a screen updates its user guide chapter, and each one that changes who sees what gets a security review.
+Ordered so that something visible works early. Front page comes first (decision 19): it shows after ticket 7. Each ticket that changes a screen updates its user guide chapter, and each one that changes who sees what gets a security review.
 
 | # | Ticket | Blocked by | Done when |
 |---|---|---|---|
 | 1 | Ship the five fonts (OFL, self-hosted, loaded only when used) and add them to `FONT_IDS` | none | They appear in the Theme editor; licence files present; no page loads a font it does not use |
 | 2 | One token map for Ziffr's own screens; today's look as the built-in "Ziffr" Appearance Design; the named choices drawn | none | Screenshots of today's screens unchanged in light, dark and High contrast; a guard test lists screens with colours of their own, and the list is empty or each entry is ticketed |
-| 3 | `ziffr.appearance/0` schema, checker with `level` and `fix`, generated reference | 2 | The Survey file passes with its two notes; every refusal in the examples above comes out word for word |
-| 4 | Try-out for an Appearance Design from a Pack Draft: the Experimental warning, band, Stop trying, 24 hours, first paint right | 3 | The warning shows before it starts; Survey tried at 390 and 320, light and dark; a second person sees nothing; a database test for "only its person" |
+| 3 | `ziffr.appearance/0` schema, checker with `level` and `fix` (as ticket 9 brings them), generated reference; `contents.appearances` in `ziffr.pack/5` | 2, 14 | The Survey file passes with its two notes; every refusal in the examples above comes out word for word |
+| 4 | Try-out for an Appearance Design from a Pack Draft, in the Try-out ticket 10 builds; first paint right | 3, 10 | The warning shows before it starts; Survey tried at 390 and 320, light and dark; a second person sees nothing; a database test for "only its person" |
 | 5 | Ziffr's Survey Pack: Appearance Design and `ziffr.theme/3` Theme | 1, 4, 6 | Survey looks like the mock-up in a browser check, except the gaps listed above |
 | 6 | `ziffr.theme/3`: a designed `dark` block | none | A `/3` Theme draws its own dark colours; `/1` and `/2` files load unchanged |
 | 7 | The Edition in the core (pure: Usual Change, Prominence, Placement, sentence structures), per viewer; Front page reading with the built-in defaults, tried from a switch only the Try-out shows | none | The mock-up's three months (good, bad, quiet) give its placements and sentences in a unit test; a database test shows a hidden Metric changes nothing |
 | 8 | **The rules behind the page** side panel | 7 | Every number in it matches the Edition; only the viewer's Metrics |
-| 9 | `ziffr.dashboard-design/0` schema, checker, generated reference | 7 | The Front page file passes; the threshold-order refusals come out as written |
-| 10 | Try-out for a Dashboard Design (reading switch on every dashboard, for that person) | 4, 9 | Front page tried on the demo-like dashboards of a Practice Workspace at 390 and 320 |
+| 9 | `ziffr.dashboard-design/0` schema, checker with `level` and `fix`, generated reference | 7 | The Front page file passes; the threshold-order refusals come out as written |
+| 10 | The Try-out for a Dashboard Design from a Pack Draft: the Experimental warning, band, Stop trying, 24 hours, kept with the person; the reading switch on every dashboard, for that person | 9 | The warning shows before it starts; Front page tried on the demo-like dashboards of a Practice Workspace at 390 and 320; a second person sees nothing; a database test for "only its person" |
 | 11 | Sentences as structures, and a catalogue: English, then German | 7 | Changing the language changes the words, not the placements; a Snapshot's sentences render in both |
 | 12 | Snapshots keep their Edition; per viewer without hidden Metrics; "now: …" for corrected values | 7, 11 | Database tests: a Snapshot never re-scores; a viewer without the lead's Metric sees the next stored story lead |
 | 13 | Ziffr's Front page Pack: Dashboard Design and `/3` Theme | 1, 6, 10 | Front page looks like the mock-up in a browser check, except the gaps listed above |
-| 14 | `ziffr.pack/5` with `appearances` and `dashboardDesigns`; Pack Types worked out; Publish takes `/0` with every publish check and the Experimental warning; the threat model's section on designs; security review | 3, 9 | A `/4` Pack loads unchanged; a `/5` Pack states its `ziffr` minimum; a `/0` design that fails a check is refused as any other; the publisher sees the warning |
+| 14 | `ziffr.pack/5` with `dashboardDesigns`; Pack Types worked out; Publish takes `/0` with every publish check and the Experimental warning; the threat model's section on designs; security review | 9 | A `/4` Pack loads unchanged; a `/5` Pack states its `ziffr` minimum; a `/0` design that fails a check is refused as any other; the publisher sees the warning |
 | 15 | Authoring: worked examples, the assistant brief and **Ask your assistant**, `check_design_file` in both MCP servers, MCP resources | 3, 9 | The five-description test from [Authoring with an assistant](#authoring-with-an-assistant) passes |
 | 16 | Marketplace: takes and checks `/0` files, from Ziffr and other publishers; the **Experimental** mark; `types` in the listing and the **What it adds** filter; the version rule checked or added | 14, 17 | An older Installation is not offered a `/5` Pack; a `/0` Pack that fails a check is not listed; every listed `/0` Pack is marked Experimental; each of Survey and Front page is listed as soon as it works, and the filter finds it |
-| 17 | Using a design for real: **Design** in Your settings, which a person adds for themselves with no Owner or Admin approval; a Dashboard Design from an installed Pack in the reading switch beside Grid and Read, picked by each viewer; the Experimental warning before installing or adding; the fallback for a design Ziffr cannot read | 14, and 5 or 13 | Grid stays the default; a viewer's pick changes nothing for others; a person's Appearance Design follows them; the warning shows first; a test with an unreadable stored design shows the standard look and the plain line, and nothing breaks; Survey does not wait for Front page, nor the other way round |
+| 17 | Using a design for real: **Design** in Your settings, which a person adds for themselves with no Owner or Admin approval; a Dashboard Design from an installed Pack in the reading switch beside Grid and Read, picked by each viewer; the Experimental warning before installing or adding; the fallback for a design Ziffr cannot read. Two halves, each shipped on its own: the reading switch with Front page, **Design** with Survey | 14, and 5 or 13 | Grid stays the default; a viewer's pick changes nothing for others; a person's Appearance Design follows them; the warning shows first; a test with an unreadable stored design shows the standard look and the plain line, and nothing breaks; Survey does not wait for Front page, nor the other way round |
 | 18 | From `/0` to `/1`: formats frozen, the checker explains the change, threat model and glossary final | 16, 17, owner's go | Publish accepts `/1`; a `/0` file gets the message saying what to change |
 
-That is 18 tickets. Survey can be tried after 1 to 4, Front page after 7 and 10.
+That is 18 tickets. **Front page needs 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17 (its half) and 16**, none of which waits for 2 or 3. It can be tried after 10. Survey follows with 2, 3, 4, 5, 15 and the other half of 17.
 
 ## Open questions
 
