@@ -87,11 +87,11 @@ export function Tour({ guest = false, changes = false }: { guest?: boolean; /** 
     );
   }
   return (
-    <div role={phone ? "dialog" : undefined} aria-label={phone ? "Guided tour" : undefined} className="fixed right-4 bottom-4 z-40 w-[min(24rem,calc(100vw-2rem))] stock rounded-[var(--radius-card)] max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:w-auto max-md:rounded-b-none">
+    <div role={phone ? "dialog" : undefined} aria-label={phone ? "Guided tour" : undefined} className="fixed right-4 bottom-4 z-40 w-[min(26rem,calc(100vw-2rem))] stock rounded-[var(--radius-card)] max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:w-auto max-md:rounded-b-none">
       <div className="flex items-center">
         <button onClick={() => save(done, !open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-4 text-left text-sm font-medium">
           <Compass className="size-4 shrink-0 text-primary" />
-          Guided tour
+          <span className="shrink-0">Guided tour</span>
           {!open && count < STEPS.length && <span className="truncate font-normal text-muted-foreground">Next: {STEPS[done.findIndex((d) => !d)].title}</span>}
           <span className="ml-auto shrink-0 text-xs text-muted-foreground">{count}/{STEPS.length}</span>
           {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronUp className="size-4 shrink-0" />}

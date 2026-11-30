@@ -23,7 +23,7 @@ The list shows every Metric you may see, one row each.
 
 | Column | What it shows |
 | --- | --- |
-| **Metric** | Its name, how often it is counted (Daily, Weekly, Monthly, Quarterly or Yearly) and how its values arrive, such as "via Web form or Mail". A **Derived Metric** says "derived from other metrics" instead. |
+| **Metric** | Its name, how often it is counted (Daily, Weekly, Monthly, Quarterly or Yearly) and how its values arrive, such as "via Web form or Mail". A **Derived Metric** has a sum sign beside its name and says "calculated" instead. A Metric made from a Pack also names it, such as "From People and HR". |
 | **Latest** | The most recent value, its period and its on-target label, marked "not approved yet" while it waits for **Approval**. "No values yet" when nothing has arrived. |
 | **Change** | The change against the period before, as an arrow and a percentage. |
 | **Trend** | A small line of the last 30 periods, on wider screens. |
@@ -31,6 +31,8 @@ The list shows every Metric you may see, one row each.
 | **Owner** | The **Metric Owner**, on wide screens. |
 
 Under a Metric's name, its **Tags** show as small chips, at most three and then "+2". Above the list, the **Tag** row offers the Tags of the Metrics you may see, each with how many Metrics of this view carry it (Archived Metrics count under **Archived** only). Click a Tag to show only the Metrics that carry it; click a second one to narrow further, so "finance" and "monthly" show the Metrics that carry both. **Clear** shows all again. The picked Tags are in the page address, so a filtered list can be bookmarked or sent to someone, who sees only the Metrics they may see themselves. You are offered a Tag only through a Metric you may see; a Tag that only Metrics out of your sight carry is not in the row.
+
+In the same row, **Origin** (**Made here**, or a Pack) and **Kind** (**Takes values** or **Calculated**) narrow the list further, together with the Tags. Each shows only when there is more than one choice; click a picked one again to drop it. A Guest is shown no Pack and no **Origin**.
 
 On a phone (under 640 px wide) each Metric is a small card instead of a table row: its name with the quick-look button, how often and where its values come from, the target, then the latest value with its status and date, and the change as an arrow and a signed percentage. Nothing is cut off at the side, text is at least 14 px, and the whole card is one tap. In the **Metric Catalog** on **New metric**, the category chips are one row that scrolls sideways, so the first entries stay on screen. On **Paste values** the labels sit above their fields and the fields and buttons are 44 px tall. Click a row to open the Metric's page. **New metric** (top right) starts a new one. **Paste values** opens a page that records many values at once from a spreadsheet (see [Paste values from a spreadsheet](#paste-values-from-a-spreadsheet)). With no Metrics yet, the list says "No metrics yet" and offers **New metric**.
 
@@ -133,7 +135,7 @@ On a phone the page says at the top that it is easier on a larger screen; see [S
 **New metric** opens a page with these ways to begin. You can change everything afterwards.
 
 - **Start from scratch**: an empty form, for a number nobody has described before.
-- **From a Pack** (Owners and Admins): opens [Packs](19-packs.md), for ready-made sets for your kind of work. An empty Metrics list offers the same as **Start from a Pack**.
+- **From a Pack** (Owners and Admins): tick Metrics of an added [Pack](19-packs.md) and press **Make Metrics**. Only those, and what a calculated one needs, are made. An empty Metrics list has **Start from a Pack**, which opens Packs.
 - **Metric Catalog**: a library of ready-made descriptions. Picking one copies its description into a new Metric of your own. It is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, it holds those of the Packs your Workspace installed, under each entry's category or the Pack's name (see [Packs](19-packs.md)). A Pack's entry may say how it is calculated, which fills in **How it is calculated** in the form. It may also carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
 
 Owners, Admins and Members create Metrics. Guests create nothing: they see no **New metric**, **Paste values** or Metric Catalog, and the Metrics list says "Nothing has been shared with you yet" when nothing is. When the Workspace has a **Workspace Limit** and holds as many Metrics as it allows (see [Installation settings](18-installation-settings.md)), the form says so at the top, such as "This Workspace holds 50 Metrics, as many as its Size Small allows. Archive a Metric, or ask an Owner to change the Size.", and creating waits until a Metric is archived or the limit is raised. Values keep arriving for every Metric meanwhile. From 90 % of the limit on, the page shows how many Metrics the Workspace holds of how many, such as "This Workspace holds 48 of 50 Metrics." Guests see neither.

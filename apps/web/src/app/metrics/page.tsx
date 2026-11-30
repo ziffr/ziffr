@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FromAPack } from "@/components/from-a-pack";
-import { ClipboardPaste, Plus } from "lucide-react";
+import { ClipboardPaste, Plus, Sigma } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { Person } from "@/components/avatar";
@@ -22,9 +22,28 @@ import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
 import { QuickLookButton } from "@/components/metric-quick-look";
 import { TagChips } from "@/components/tag-chips";
 import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
-import { tagFilterHref, tagsFromParam } from "@/lib/tag-filter";
+import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
+import { metricOrigins } from "@ziffr/core/metric-origins";
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[] }> }) {
+// A filter chip of the row above the list: 44 px tall to tap on a phone, small beside a pointer.
+const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--color-ink-2)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
+
+// One filter above the list: its word and its choices, each a link to the list with that choice made or taken back.
+function FilterRow({ label, name = label, choices }: { label: string; name?: string; choices: { key: string; label: string; n: number; on: boolean; href: string }[] }) {
+  if (!choices.length) return null;
+  return (
+    <nav aria-label={name} className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
+      <span className="mr-1 text-xs text-muted-foreground">{label}</span>
+      {choices.map((c) => (
+        <Link key={c.key} href={c.href} aria-current={c.on ? "true" : undefined} className={chip(c.on)}>
+          {c.label} <span className="fig">{c.n}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[] }> }) {
   // The list shows the latest value, the change and a trend line of 30 periods: only those are read.
   const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, sp, actor] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), searchParams, currentActor()]);
   // The demo does not offer the download (spec 0056): the core refuses it there.
@@ -40,15 +59,30 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
   // Metrics this person may see, so a word never shows what is out of their sight. A word that is none of them matches nothing.
   const picked = tagsFromParam(sp.tag);
-  const sight = await tagSight(actor);
+  const [sight, origins] = await Promise.all([tagSight(actor), metricOrigins(actor)]);
   const tagged = picked.length ? new Set(await metricIdsWithTags(actor, picked)) : null;
-  const metrics = tagged ? byView.filter((m) => tagged.has(m.id)) : byView;
+  // The Origin and Kind filters (GLOSSARY: Origin, Derived Metric) narrow what the Tag filter shows. Someone who is told
+  // no Origin (a Guest) gets no Origin choice, and an Origin in their address matches nothing.
+  const origin = originFromParam(sp.origin);
+  const kind = kindFromParam(sp.kind);
+  const originOf = (id: number) => (origins ? (origins.get(id)?.packId ?? MADE_HERE) : null);
+  const kindOf = (m: (typeof byView)[number]): MetricKind => (m.formula || m.total ? "calculated" : "values");
+  const metrics = byView.filter((m) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind));
   // The Target Series of the listed Metrics only, all of which this person sees.
   const [{ targets: own }, today] = await Promise.all([getSeriesValues(metrics.map((m) => m.id)), getToday()]);
   const pickedKeys = new Set(picked.map((t) => t.toLowerCase()));
   // A Tag's count is what this view lists: Archived Metrics count under Archived only.
   const offered = sight.tags.map((t) => ({ name: t.name, n: showArchived ? t.archived : t.metrics - t.archived })).filter((t) => t.n > 0 || pickedKeys.has(t.name.toLowerCase()));
   const toggled = (name: string) => (pickedKeys.has(name.toLowerCase()) ? picked.filter((p) => p.toLowerCase() !== name.toLowerCase()) : [...picked, name]);
+  // The address with one filter changed and the others kept.
+  const href = (change: { tags?: string[]; archived?: boolean } & MoreFilters = {}) =>
+    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind });
+  const none = href({ tags: [], origin: null, kind: null });
+  // The Packs named are those of Metrics this person sees; a choice's count, like a Tag's, is what this view lists.
+  const packs = [...new Map([...(origins?.values() ?? [])].map((o) => [o.packId, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin) : [];
+  const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind);
+  const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind);
   // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
   const listed = metrics.map((m) => m.slug).join(" ");
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
@@ -69,28 +103,22 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
 
       {(archivedCount > 0 || showArchived) && (
         <nav aria-label="Which Metrics" className="mb-3 flex flex-wrap gap-1 text-sm">
-          <Link href={tagFilterHref(picked)} aria-current={!showArchived ? "true" : undefined} className={filter(false)}>In use</Link>
-          <Link href={tagFilterHref(picked, true)} aria-current={showArchived ? "true" : undefined} className={filter(true)}>Archived ({archivedCount})</Link>
+          <Link href={href({ archived: false })} aria-current={!showArchived ? "true" : undefined} className={filter(false)}>In use</Link>
+          <Link href={href({ archived: true })} aria-current={showArchived ? "true" : undefined} className={filter(true)}>Archived ({archivedCount})</Link>
         </nav>
       )}
 
-      {offered.length > 0 && (
-        <nav aria-label="Tags" className="mb-3 flex flex-wrap items-center gap-1 text-sm">
-          <span className="mr-1 text-xs text-muted-foreground">Tag</span>
-          {offered.map((t) => {
-            const on = pickedKeys.has(t.name.toLowerCase());
-            return (
-              <Link key={t.name} href={tagFilterHref(toggled(t.name), showArchived)} aria-current={on ? "true" : undefined} className={cn("rounded-full border px-2.5 py-0.5 text-xs no-underline", on ? "stock border-[var(--color-ink-2)] font-medium" : "border-border text-muted-foreground hover:bg-muted")}>
-                {t.name} <span className="fig">{t.n}</span>
-              </Link>
-            );
-          })}
-          {picked.length > 0 && <Link href={tagFilterHref([], showArchived)} className="ml-1 text-xs text-muted-foreground underline">Clear</Link>}
-        </nav>
+      {(offered.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || filtered) && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <FilterRow label="Tag" name="Tags" choices={offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) }))} />
+          <FilterRow label="Origin" choices={originChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === origin, href: href({ origin: c.value === origin ? null : c.value }) }))} />
+          <FilterRow label="Kind" choices={kindChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === kind, href: href({ kind: c.value === kind ? null : c.value }) }))} />
+          {filtered && <Link href={none} className="inline-flex items-center text-xs text-muted-foreground underline max-md:min-h-11 max-md:min-w-11 max-md:text-sm pointer-coarse:min-h-11">Clear</Link>}
+        </div>
       )}
 
-      {picked.length > 0 && metrics.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">No Metric carries {picked.length > 1 ? "all of these Tags" : "this Tag"}. <Link href={tagFilterHref([], showArchived)} className="underline">Show all Metrics</Link></p>
+      {filtered && metrics.length === 0 ? (
+        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">{origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></p>
       ) : showArchived && metrics.length === 0 ? (
         <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">No Archived Metrics. Archiving a Metric keeps its values and history and stops asking for it.</p>
       ) : metrics.length === 0 ? (
@@ -137,9 +165,18 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <Link href={`/metrics/${m.slug}`} className="font-medium no-underline after:absolute after:inset-0 group-hover:underline">
                         {m.name}
                       </Link>
+                      {kindOf(m) === "calculated" && (
+                        // Above the row's stretched link, so the word shows on hover.
+                        <span title="Calculated" className="relative z-10 ml-1 inline-flex align-middle text-muted-foreground">
+                          <Sigma aria-hidden className="size-3.5" />
+                          <span className="sr-only">Calculated</span>
+                        </span>
+                      )}
                       <QuickLookButton slug={m.slug} name={m.name} />
                       <div className="mt-0.5 text-xs text-muted-foreground max-sm:text-sm">
-                        {PERIOD_LABEL[m.period]}, {m.total ? "adds up other metrics" : m.formula ? "derived from other metrics" : `via ${m.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}`}
+                        {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${m.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}`}
+                        {/* A Pack's name is a stranger's words, shown as plain text. */}
+                        {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>
                       <div className="fig mt-0.5 text-sm text-[var(--color-ink-2)] sm:hidden">Target {target.words}</div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1" />

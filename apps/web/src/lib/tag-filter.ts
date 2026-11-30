@@ -1,4 +1,4 @@
-// The Tag filter of the Metrics list lives in the address (GLOSSARY: Tag; spec 0038): `?tag=finance&tag=monthly` shows the
+// The filters of the Metrics list (Tag, Origin, Kind) live in the address. The Tag filter (GLOSSARY: Tag; spec 0038): `?tag=finance&tag=monthly` shows the
 // Metrics that carry all of them, so a filtered list can be bookmarked and shared. The address is untrusted input: it is
 // cut to a few short words here and compared by the core against the Tags the person sees, never built into a query.
 import { TAG_NAME_MAX, TAGS_PER_METRIC, normaliseTagName } from "@ziffr/pack/tag-names";
@@ -14,10 +14,44 @@ export function tagsFromParam(param: string | string[] | undefined): string[] {
   return [...seen.values()].slice(0, TAGS_PER_METRIC);
 }
 
-/** The Metrics list's address for these Tags (and the Archived view when asked). */
-export function tagFilterHref(tags: readonly string[], archived = false): string {
+/** The Origin filter's value for the Metrics made from no Pack. A Pack's id always holds a "/", so none is this. */
+export const MADE_HERE = "here";
+
+/** The Kind filter's values (GLOSSARY: Derived Metric): a Metric that takes values, or a calculated one. */
+export type MetricKind = "values" | "calculated";
+
+/** The filters beside the Tag filter, each one choice or none. */
+export type MoreFilters = { origin?: string | null; kind?: MetricKind | null };
+
+const first = (param: string | string[] | undefined) => (Array.isArray(param) ? param[0] : param);
+
+/** The `origin` parameter of an address, cut to the length of a Pack id. It is only ever compared with the choices. */
+export function originFromParam(param: string | string[] | undefined): string | null {
+  return String(first(param) ?? "").slice(0, 100) || null;
+}
+
+/** The `kind` parameter of an address; any other word is no filter. */
+export function kindFromParam(param: string | string[] | undefined): MetricKind | null {
+  const kind = first(param);
+  return kind === "values" || kind === "calculated" ? kind : null;
+}
+
+/** One choice of the Origin or Kind filter, with how many Metrics of this view it has. */
+export type Choice<V extends string = string> = { value: V; label: string; n: number };
+
+/** The choices a filter row offers: those with a Metric in this view, and the picked one. None, so no row, when there is
+ * nothing to choose between and nothing picked to take back. */
+export function offeredChoices<V extends string>(all: readonly Choice<V>[], picked: string | null): Choice<V>[] {
+  const listed = all.filter((c) => c.n > 0 || c.value === picked);
+  return listed.length > 1 || listed.some((c) => c.value === picked) ? listed : [];
+}
+
+/** The Metrics list's address for these Tags, the Archived view when asked, and the Origin and Kind filters. */
+export function tagFilterHref(tags: readonly string[], archived = false, more: MoreFilters = {}): string {
   const q = new URLSearchParams();
   for (const t of tags) q.append("tag", t);
+  if (more.origin) q.set("origin", more.origin);
+  if (more.kind) q.set("kind", more.kind);
   if (archived) q.set("show", "archived");
   const s = q.toString();
   return s ? `/metrics?${s}` : "/metrics";

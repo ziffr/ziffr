@@ -7,6 +7,7 @@ import { attempt } from "@/lib/action-result";
 import { packSetupOptions, setUpStep, type PackSetupInput, type SetupRun } from "@ziffr/core/pack-setup";
 import { planPackSetup } from "@ziffr/core/pack-setup-plan";
 import { packLineStart } from "@ziffr/core/pack-setup-adding";
+import { pickPackMetrics } from "@ziffr/core/pack-pick";
 import { fillSetUpNumbers } from "@ziffr/core/practice-fill";
 
 /** What setting up from an installed Pack offers. */
@@ -30,6 +31,14 @@ export async function setUpPack(installId: number, input: PackSetupInput, run: S
   return attempt(async () => {
     // A step that stops has made things too: the pages are read again either way.
     try { return await setUpStep(await currentActor(), Number(installId), input, run); } finally { revalidatePath("/", "layout"); }
+  });
+}
+
+/** Makes the Metrics picked from an installed Pack on New metric, with what a calculated one needs and nothing else. */
+export async function pickMetrics(installId: number, keys: string[]) {
+  return attempt(async () => {
+    // A pick that stops has made Metrics too: the pages are read again either way.
+    try { return await pickPackMetrics(await currentActor(), Number(installId), keys); } finally { revalidatePath("/", "layout"); }
   });
 }
 

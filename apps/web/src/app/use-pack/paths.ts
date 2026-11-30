@@ -3,6 +3,8 @@
 
 /** The Packs page, where a person goes who leaves the flow. */
 export const PACKS_PAGE = "/settings/packs";
+/** Where a person on New metric ticks single Metrics of the installed Packs. */
+export const PICK_FROM_PACK_PAGE = "/metrics/new/from-pack";
 
 /** The ways after a set-up, each a screen of its own. */
 export const AFTER_TASKS = ["providers", "targets", "approver", "invite"] as const;
