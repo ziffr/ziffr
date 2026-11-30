@@ -1,6 +1,6 @@
 "use client";
 // The deck page of a deck Ziffr makes (GLOSSARY: Deck, Slide, Theme; spec 0069): its slides as drawn, and a form to show
-// or hide each, write an own headline, type the answers and choose the design, Theme and footer. What a Viewer sees is
+// or hide each, write an own headline, type the answers and choose the design, emphasis, Theme and footer. What a Viewer sees is
 // only the presentation, so this page is for the owner and Editors. The owner also shares, links and deletes the deck
 // here; both may print or download it. It sends changes, never a document.
 import Link from "next/link";
@@ -33,6 +33,8 @@ type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "s
 
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-input)] border border-input px-4 text-sm font-medium no-underline";
 
+const SELECT = "mt-1 h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
+
 /** The deck as an owner or Editor sees it. */
 export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, description, drawing, leftOut, sharing = null }: Props) {
   const router = useRouter();
@@ -41,6 +43,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
   const showLinks = useShowViewLinks();
   const { confirm, dialog } = useConfirm();
   const [design, setDesign] = useState(description.design);
+  const [emphasis, setEmphasis] = useState(description.emphasis);
   const [deckName, setDeckName] = useState(name);
   const [deckFooter, setDeckFooter] = useState(footer ?? "");
   const [edits, setEdits] = useState<Record<string, { hidden: boolean; headline: string; answers: string[] }>>(() => Object.fromEntries(description.slides.map((s) => [s.id, { hidden: s.hidden, headline: s.headline ?? "", answers: s.answers.map((a) => a.text) }])));
@@ -64,7 +67,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
     const same = e.hidden === s.hidden && e.headline.trim() === (s.headline ?? "") && e.answers.every((t, i) => t.replace(/\r\n?/g, "\n").trim() === s.answers[i]!.text);
     return same ? [] : [{ id: s.id, hidden: e.hidden, headline: e.headline.trim() || null, answers: s.answers.map((a, i) => ({ question: a.question, text: e.answers[i] ?? "" })) }];
   });
-  const unsaved = slides.length > 0 || design !== description.design || deckName.trim() !== name || deckFooter.trim() !== (footer ?? "");
+  const unsaved = slides.length > 0 || design !== description.design || emphasis !== description.emphasis || deckName.trim() !== name || deckFooter.trim() !== (footer ?? "");
 
   // Present and the print page show the stored deck, and leaving this page drops the form, so it asks first. A click
   // that opens another tab leaves the form as it is.
@@ -77,17 +80,21 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
 
   const save = () =>
     run(async () => {
-      const first = await saveMadeSlides(id, { ...(design === description.design ? {} : { design }), slides });
+      const first = await saveMadeSlides(id, { ...(design === description.design ? {} : { design }), ...(emphasis === description.emphasis ? {} : { emphasis }), slides });
       if (deckName.trim() !== name) unwrap(await renameMadeDeck(id, deckName));
       if (deckFooter.trim() !== (footer ?? "")) unwrap(await footerOfMadeDeck(id, deckFooter));
       return first;
     }, "Saved");
 
-  // The preview draws the stored deck, so a design is saved as soon as it is picked, as the Theme is. Where saving is
-  // refused, the pick stays in the form and Save sends it again.
+  // The preview draws the stored deck, so a design or emphasis is saved as soon as it is picked, as the Theme is. Where
+  // saving is refused, the pick stays in the form and Save sends it again.
   const chooseDesign = (next: typeof design) => {
     setDesign(next);
     run(() => saveMadeSlides(id, { design: next, slides: [] }), "Design changed");
+  };
+  const chooseEmphasis = (next: typeof emphasis) => {
+    setEmphasis(next);
+    run(() => saveMadeSlides(id, { emphasis: next, slides: [] }), "Emphasis changed");
   };
 
   // The boxes empty with the stored answers, or the next save would write the old words back. Other changes stay.
@@ -114,12 +121,20 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
 
       {leftOut > 0 && <p className="mb-4 rounded-[var(--radius-input)] border border-dashed border-[var(--color-rule-2)] p-3 text-sm">{leftOut === 1 ? "1 slide is left out" : `${leftOut} slides are left out`}: it shows a Metric you cannot see.</p>}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">
           <span className="text-muted-foreground">Design</span>
-          <select value={design} disabled={pending} onChange={(e) => chooseDesign(e.target.value as typeof design)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm">
+          <select value={design} disabled={pending} onChange={(e) => chooseDesign(e.target.value as typeof design)} className={SELECT}>
             <option value="band">Band</option>
-            <option value="column">Column</option>
+            <option value="column">Column left</option>
+            <option value="column-right">Column right</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="text-muted-foreground">Emphasis</span>
+          <select value={emphasis} disabled={pending} onChange={(e) => chooseEmphasis(e.target.value as typeof emphasis)} className={SELECT}>
+            <option value="strong">Strong</option>
+            <option value="quiet">Quiet</option>
           </select>
         </label>
         <div className="min-w-0 text-sm">

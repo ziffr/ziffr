@@ -112,6 +112,18 @@ describe("drawing a deck", () => {
     expect(drawDeck(input({ design: "column", slides: [slide("chart"), slide("bridge")] }), types).slides.map((s) => s.form)).toEqual(["full", "wide"]);
   });
 
+  it("mirrors the column design: the panel at the right, the content at the left", () => {
+    const [left, right] = (["column", "column-right"] as const).map((design) => drawDeck(input({ design, footer: "Deck words" }), types));
+    for (const [i, s] of right!.slides.entries()) {
+      const panel = s.layout.objects[0] as { x: number; w: number };
+      expect(panel.x + panel.w).toBe(1280);
+      expect(s.form).toBe(left!.slides[i]!.form);
+      expect(words(s.objects)).toEqual(words(left!.slides[i]!.objects));
+    }
+    // The cover's footer words stand beside the panel in both.
+    expect([left!, right!].map((d) => role(d.slides[0]!.objects, "footer")!.x)).toEqual([408, 64]);
+  });
+
   it("draws a logo only from a picture carried as data, never an address to fetch", () => {
     const logo = "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>').toString("base64");
     const pictures = (src: string) => flatten(drawDeck(input({ theme: { ...STARTER_THEME, slides: { ...STARTER_THEME.slides, logo: src } } }), types).slides[1]!.layout.objects).filter((o) => o.type === "picture");

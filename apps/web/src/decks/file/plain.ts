@@ -65,6 +65,6 @@ export const plainPaint = (role: Role): PlainPaint => PAINTS[role];
  * content slide has a headline, source line and page number only; a design's second form keeps a name of its own. */
 export function plainLayout(slide: SlideDrawing, design: string): { name: string; type: "title" | "titleOnly" } {
   if (slide.form === "cover") return { name: "Title Slide", type: "title" };
-  const side = design === "column" && slide.form === "full";
+  const side = design !== "band" && slide.form === "full";
   return { name: side ? "Title Only, side column" : "Title Only", type: "titleOnly" };
 }

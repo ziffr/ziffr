@@ -251,6 +251,9 @@ export type Submission = { status: "recorded" | "awaiting_approval"; period: str
   /** When no period was named: the period that ended last and still has no value although it is asked for. */
   missing_period?: string };
 
+/** What `matchMetrics` answers for one set of words: the Metrics they fit, with what is needed to ask which is meant. */
+export type MetricMatch = { words: string; metrics: { slug: string; name: string; unit: string; period: Period }[] };
+
 /** Most values one `observations.submitMany` call sends. */
 export const VALUES_PER_CALL_MAX = 50;
 
@@ -720,6 +723,12 @@ export class Ziffr {
   /** Finds Metrics by name, and "Metric + period" for words such as "churn march 2026" (scope metrics:read). Period
    * results come first; `slug` and `period` are what `metrics.get` and `observations` take. */
   find = async (words: string): Promise<Found[]> => (await this.get<{ items: Found[] }>("/find", { q: words })).items;
+
+  /** Which of the Metrics the key's creator sends values to each set of words names, by name or Other Name (scopes
+   * metrics:read and values:submit): none, one, or several to choose from, one match per set of words in order. 1 to 50
+   * sets of at most 200 characters, each a Metric's words alone, without value or period. Records nothing. An older
+   * Ziffr answers with a ZiffrError of status 404. */
+  matchMetrics = async (words: string[]): Promise<MetricMatch[]> => (await this.request<{ matches: MetricMatch[] }>("POST", "/metric-matches", undefined, { words })).body.matches;
 
   /** The workspace's Workflows, to find the one to ask about (scope metrics:read). */
   readonly workflows = {
