@@ -10,7 +10,7 @@ import type { CanvasData, Metric } from "../../types";
 import { chartTitle, drawChart, type ChartSeries, type ChartSpec } from "../chart";
 import type { Box, Obj } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
-import { nameOf, unitWords } from "./listed";
+import { afterWord, nameOf, unitWords } from "./listed";
 
 /** How many periods a slide shows where its description does not say. */
 const PERIODS = 8;
@@ -63,7 +63,7 @@ export function figureOf(metric: Metric, data: CanvasData): Figure {
     latest: found.value === undefined ? "–" : written(metric, data, found.value),
     before: prev?.previous === undefined ? "–" : written(metric, data, prev.previous),
     change,
-    since: prev?.abs === undefined || !previous ? "Nothing to compare with yet" : `${change} since ${periodLabel(previous, metric.period, data.yearStart)}`,
+    since: prev?.abs === undefined || !previous ? "Nothing to compare with yet" : `${change} since ${afterWord(periodLabel(previous, metric.period, data.yearStart))}`,
     onTarget: found.value === undefined ? null : found.onTarget,
   };
 }

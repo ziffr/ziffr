@@ -5,7 +5,7 @@ import type { Obj, Row } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import { figureOf, historyOf, onTargetWords, periodCount, type Figure } from "./figures";
 import { headlinesOf, subjectOf } from "./headlines";
-import { listedData, NOT_THERE, sourceOf } from "./listed";
+import { listedData, midLine, NOT_THERE, sourceOf } from "./listed";
 import { FOOT, figureColumn, rowsShown, tableCell } from "./rows";
 
 /** One Metric's row: its figures and the values its trend is drawn from. */
@@ -48,7 +48,7 @@ function draw(content: TableContent, region: Region): Obj[] {
     { h: HEAD, header: true, cells: HEADINGS.map((words, i) => tableCell(measure, words, cols[i]!, { header: true, right: i > 0 && i < 4 })) },
     ...content.rows.map((r) => {
       const name = tableCell(measure, r.name, cols[0]!);
-      const when = r.period ? `${r.unit}, ${r.period}` : "No value yet";
+      const when = r.period ? `${r.unit}, ${midLine(r.period)}` : "No value yet";
       name.body.paras.push({ runs: [{ t: measure.fit(when, cols[0]! - 16, { size: 11 }, 1) }], size: 11, color: "muted" });
       const status = tableCell(measure, onTargetWords(r.onTarget), cols[4]!, { fill: r.onTarget === false ? "badsoft" : undefined });
       const middle = [r.latest, r.before, r.change].map((words, i) => tableCell(measure, words, cols[i + 1]!, { right: true }));

@@ -15,7 +15,7 @@ import { chartTitle } from "../chart";
 import { para, textBody, type Obj, type ShapeObj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import { cannotHeadline, headlineOf } from "./headlines";
-import { latestPoint, listedData, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, valueIn, type Listed } from "./listed";
+import { latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, valueIn } from "./listed";
 
 /** One Metric of the tree: its figures in words, whether its change is good, how it is calculated where it is opened,
  * and the Metrics that calculation reads. */
@@ -142,7 +142,7 @@ export const driverTree: SlideType<TreeContent> = {
     return {
       headline: headlineOf({ show: "metric", metric }, listed.data, deck.today),
       source: sourceOf(listed.metrics, words),
-      content: { title: `${name} and what it is calculated from, ${words}`, root },
+      content: { title: `${name} and what it is calculated from, ${midLine(words)}`, root },
     };
   },
   draw,

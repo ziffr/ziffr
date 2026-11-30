@@ -62,6 +62,16 @@ describe("a chart's axis", () => {
   });
 });
 
+describe("a week inside a sentence", () => {
+  it("reads \"since the week of\" and, further on in a line, \"week of\"", () => {
+    const leads = metric(4, "Leads", { unit: "leads", period: "week" });
+    const weeks = data([leads], {});
+    weeks.series[leads.slug] = [{ period: "2026-08-31", value: 1 }, { period: "2026-09-07", value: 3 }];
+    expect(filled(summary, slide("summary", [4]), weeks).content.figures[0]!.since).toMatch(/ since the week of /);
+    expect(JSON.stringify(deckOf([slide("table", [4])], weeks).slides[0]!.objects)).toContain("leads, week of ");
+  });
+});
+
 describe("a summary and a table in one deck", () => {
   const two = data([revenue, heads], { 1: [10, 15], 3: [4, 5] });
   const headlines = (slides: DeckDrawingInput["slides"], from = two) => deckOf(slides, from).slides.map((s) => s.headline);
