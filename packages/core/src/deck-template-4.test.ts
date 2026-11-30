@@ -72,6 +72,15 @@ describe("making a deck description from a template", () => {
     expect(made.notes.map((n) => [n.slide, n.made])).toEqual([[2, false], [3, false]]);
   });
 
+  it("does not count the inputs of a Metric to a maker who does not see them", () => {
+    const parts = Array.from({ length: 60 }, (_, i) => ({ ...metrics[0]!, id: 100 + i, slug: `p${i}`, name: `Part ${i}`, formula: null, total: undefined }));
+    const big = { ...metrics[0]!, id: 99, slug: "big", name: "Big", formula: parts.map((p) => `{${p.slug}}`).join(" + "), total: undefined };
+    const slides = [{ type: "bridge" as const, slots: [0] }, { type: "table" as const, slots: [0] }];
+    const why = (sees: (id: number) => boolean) => describeFromTemplate({ ...template, slides }, [[99], [99]], [...parts, big], sees).notes[0]!.why;
+    expect(why(() => true)).toContain("made of 60 Metrics");
+    expect(why((id) => id !== 100)).toBe("It reads a Metric you cannot see.");
+  });
+
   it("leaves out a slide that would read a Metric the maker does not see, naming nothing", () => {
     expect(() => describeFromTemplate({ ...template, slides: [template.slides[0]!] }, [[1], [4]], metrics, (id) => id !== 3)).toThrow(/No slide/);
     const made = describeFromTemplate(template, [[1], [2]], metrics, (id) => id !== 3);

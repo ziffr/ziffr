@@ -227,7 +227,9 @@ function onTargetDraft(w: Writer, metrics: Metric[]): Draft | null {
   const off = counted.filter((c) => !c.on).map((c) => c.metric.name);
   const [m, n] = [counted.length, counted.length - off.length];
   const slots = { m, n, when: phrase };
-  if (off.length === 0 || n === 0) return { rule: "on-target", names: [], build: () => w.say(n === 0 ? "hl-none-on" : "hl-all-on", slots) };
+  // Two that are both met are "both", never "all 2"; one alone is no count and gets its Metric's own headline.
+  const whole = n === 0 ? "hl-none-on" : m === 2 ? "hl-both-on" : "hl-all-on";
+  if (off.length === 0 || n === 0) return { rule: "on-target", names: [], build: () => w.say(whole, slots) };
   // As many of the Metrics that are not on target as the budget holds, the rest counted.
   return fullest(off.length, (shown) => ({ rule: "on-target", names: off.slice(0, shown), build: (names) => w.say("hl-some-off", { ...slots, names: nameList(w, names, off.length) }) }));
 }

@@ -792,6 +792,10 @@ _Avoid_: Conversation, chat, comments
 A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the Submission Rule adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), and where it keeps all values, accepting keeps it beside the others. Only the metric owner is shown what accepting makes of the total.
 _Avoid_: Fix, edit, amendment
 
+**Undo** (of a value):
+The sender taking back their own latest value for a metric and period within 24 hours, which restores what was there before and closes its open Approval or Self-check; a period it leaves empty is asked for again. Not once the period is locked, someone else has approved the value or a Correction was accepted: that stays a Correction. A value with a Breakdown, an imported value and a Filled-in Value cannot be undone. The undone value stays in the metric's history.
+_Avoid_: Retract, revoke, delete a value
+
 **Held Reply**:
 A reply by email that no provider vouched for, which changes nothing until the person it went to confirms it with a one-time link Ziffr emails to the address the Workspace keeps for them (never the address it came from). The link works once, for 48 hours, and shows the reply and what it would do before its Confirm button takes it, with a field for a note on each value that came without one. Replies a provider vouched for are taken at once. Not an Approval, which is never taken by email unvouched.
 _Avoid_: Quarantined reply, pending reply

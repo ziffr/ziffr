@@ -20,6 +20,15 @@ const TREE_LEVELS = 3;
  * `slide` counts the template's slides from 1. */
 export type DeckMakingNote = { slide: number; type: SlideType; made: boolean; why: string };
 
+const UNSEEN = "It reads a Metric you cannot see.";
+
+/** The refusal of a template of which not one slide can be made. */
+export class NoSlide extends Refused {
+  constructor() {
+    super("No slide of this Deck Template can be made from these Metrics.");
+  }
+}
+
 type Source = Pick<Metric, "id" | "slug" | "name" | "formula" | "total" | "unit" | "period">;
 type Listed = { metrics: number[]; trimmed?: string } | { cannot: string };
 
@@ -42,6 +51,8 @@ export function describeFromTemplate(template: DescribedDeckTemplateFile, fills:
     const read = inputs(m);
     if (!read) return { cannot: "It reads a Metric that is gone." };
     if (!read.length) return { cannot: none };
+    // Before any reason that counts or describes them: of unseen inputs only that they are unseen is said.
+    if (!read.every(sees)) return { cannot: UNSEEN };
     if (1 + read.length > L.metrics) return { cannot: `${m.name} is made of ${read.length} Metrics, and a slide takes ${L.metrics}, its own included.` };
     return { metrics: [m.id, ...read] };
   };
@@ -84,6 +95,7 @@ export function describeFromTemplate(template: DescribedDeckTemplateFile, fills:
       case "bridge": {
         if (subject!.total) return withInputs(subject!, `${subject!.name} has no part yet.`);
         if (!subject!.formula) return { metrics: [subject!.id] };
+        if (!(inputs(subject!) ?? []).every(sees)) return { cannot: UNSEEN };
         if (!onlyAdds(subject!.formula)) return { cannot: `${subject!.name} is not calculated by adding and subtracting alone, so its change cannot be split.` };
         return withInputs(subject!, `${subject!.name} reads no other Metric.`);
       }
@@ -120,12 +132,12 @@ export function describeFromTemplate(template: DescribedDeckTemplateFile, fills:
     });
   template.slides.forEach((slide, i) => {
     const got = listed(slide);
-    const why = "cannot" in got ? got.cannot : got.metrics.every(sees) ? null : "It reads a Metric you cannot see.";
+    const why = "cannot" in got ? got.cannot : got.metrics.every(sees) ? null : UNSEEN;
     if (why !== null || "cannot" in got) return notes.push({ slide: i + 1, type: slide.type, made: false, why: why! });
     add(slide.type, got.metrics, slide);
     if (got.trimmed) notes.push({ slide: i + 1, type: slide.type, made: true, why: got.trimmed });
   });
-  if (!slides.some((s) => s.type !== "cover")) throw new Refused("No slide of this Deck Template can be made from these Metrics.");
+  if (!slides.some((s) => s.type !== "cover")) throw new NoSlide();
   add("about", []);
   const checked = checkDeckDescription({ format: DECK_DESCRIPTION_FORMAT, design: template.design ?? "band", emphasis: template.emphasis ?? "strong", slides });
   if (!checked.ok) throw new Refused("No deck can be made from this Deck Template.");

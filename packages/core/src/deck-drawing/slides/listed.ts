@@ -64,6 +64,12 @@ export const latestPoint = (metric: Metric, data: CanvasData): Point | undefined
 /** A period of a Metric in words. */
 export const periodWords = (metric: Metric, data: CanvasData, period: string) => periodLabel(period, metric.period, data.yearStart);
 
+/** A period's words further on in a line, where "Week of" has no capital: "€, week of 7 September 2026". */
+export const midLine = (words: string) => words.replace(/^Week of/, "week of");
+
+/** A period's words after "since" or "for": "since the week of 31 August 2026". */
+export const afterWord = (words: string) => words.replace(/^Week of/, "the week of");
+
 /** The newest period of a Metric's Breakdowns that has rows. */
 export const breakdownPeriod = (metric: Metric, data: CanvasData): string | undefined =>
   Object.entries(data.breakdowns[metric.id] ?? {})
