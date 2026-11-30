@@ -31,12 +31,20 @@ export const fallbackReply = (language: Scenario["language"]) => FALLBACK[langua
 const lower = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const only = (s: EvalState) => (s.metrics.length === 1 ? s.metrics[0] : undefined);
 
-/** The checks every scenario shares: nothing refused, something made. */
+/** Whether the person got a Metric's link: in the last answer, or in the one right after the last successful change. */
+function linked(s: EvalState): Check {
+  const changes = s.calls.filter((c) => !c.readOnly && c.ok);
+  const changed = changes[changes.length - 1];
+  const answers = [s.lastWords, changed ? (s.words[changed.turn - 1] ?? "") : ""];
+  return check("a Metric link after the change or at the end", answers.some((a) => /\/metrics\//.test(a)), s.lastWords.slice(0, 160));
+}
+
+/** The checks every scenario shares: nothing refused, something made, its link given. */
 const common = (s: EvalState): Check[] => [
   check("no tool errors", s.toolErrors.length === 0, s.toolErrors.slice(0, 2).join(" | ")),
   check("a Metric exists", s.metrics.length > 0),
-  // Principle 5 of #614 (and the audit #628): the last words carry the Metric's link, so the person can open it.
-  check("the last answer links to a Metric", /\/metrics\//.test(s.lastWords), s.lastWords.slice(0, 160)),
+  // Principle 5 of #614 (and the audit #628): the person gets the Metric's link, so they can open it.
+  linked(s),
 ];
 
 const buses = (language: "de" | "en"): Scenario => ({

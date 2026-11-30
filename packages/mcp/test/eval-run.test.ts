@@ -7,8 +7,9 @@ import { LANGUAGES } from "../evals/language";
 import { numbersIn } from "../evals/numbers";
 import { reportMarkdown } from "../evals/report";
 import { innerWordsUsed, RULES } from "../evals/rules";
-import { fallbackReply, type Scenario } from "../evals/scenarios";
+import { fallbackReply, SCENARIOS, type Scenario } from "../evals/scenarios";
 import { KINDS, STANCE_SCENARIOS, unwillingPerson } from "../evals/stance";
+import type { EvalState, ToolCall } from "../evals/state";
 import { crashed, plan, runSuite, settingsFrom, type Job, type Outcome, type Progress } from "../evals/suite";
 import { addUsage, noUsage, usageOf } from "../evals/usage";
 
@@ -186,6 +187,17 @@ describe("a whole run", () => {
     expect(report).toContain("1 of 4 runs pass every check (6 runs planned).");
   });
 
+  it("shows the whole conversation of a failed ordinary run, and none of a passed one", () => {
+    const [de, en] = jobs({});
+    const failed = outcome(de, { checks: [{ name: "period is week", ok: false, detail: "day" }], said: ["Count buses.", "Weekly."], words: ["How often?\nhttps://z.test/metrics/buses", "Done."] });
+    const passed = outcome(en, { said: ["Another request."], words: ["Another answer."] });
+    const report = reportMarkdown({ planned: 2, stopped: "", usage: noUsage(), outcomes: [failed, passed] }, "claude-haiku-5-5");
+    expect(report).toContain("### buses-de, run 1: FAIL");
+    expect(report).toContain("- period is week: day");
+    expect(report).toContain("Person: Count buses.\n\n> How often?\n> https://z.test/metrics/buses\n\nPerson: Weekly.\n\n> Done.");
+    expect(report).not.toContain("Another answer.");
+  });
+
   it("says where a rule does not apply, and counts no pass for it", () => {
     const [en] = three();
     const checks = RULES.map((name) => ({ name, ok: true, detail: "", notApplicable: name === "no invented number" }));
@@ -193,6 +205,28 @@ describe("a whole run", () => {
     expect(report).toContain(`| ${en.id} | 1/1 | n/a | 1/1 | 1/1 | 0 |`);
     expect(report).toContain("- no invented number: not applicable");
     expect(report).toContain("1 of 1 runs pass every check");
+  });
+});
+
+describe("the link an ordinary scenario expects", () => {
+  const link = "Here: https://z.test/metrics/buses";
+  const call = (turn: number, changes: Partial<ToolCall> = {}): ToolCall => ({ name: "create_metric", args: {}, turn, readOnly: false, ok: true, ...changes });
+  const linked = (words: string[], calls: ToolCall[]) => {
+    const state: EvalState = { personId: "p", teammateIds: [], metrics: [], toolErrors: [], calls, words, lastWords: words[words.length - 1] ?? "", changed: {}, newValues: [] };
+    return SCENARIOS.find((s) => s.id === "buses-en")!.checks(state).find((c) => c.name === "a Metric link after the change or at the end")!.ok;
+  };
+
+  it("accepts it in the last answer or right after the last change", () => {
+    expect(linked(["Weekly?", link], [call(1)])).toBe(true);
+    expect(linked([link, "You are welcome."], [call(1)])).toBe(true);
+    // A later call that only reads, or is refused, is no change.
+    expect(linked([link, "Nothing else."], [call(1), call(2, { readOnly: true }), call(2, { ok: false })])).toBe(true);
+  });
+
+  it("wants it again after a later change, and takes none from an answer without one", () => {
+    expect(linked([link, "Recorded."], [call(1), call(2)])).toBe(false);
+    expect(linked([link, "Done."], [call(2)])).toBe(false);
+    expect(linked([link, "Nothing made."], [call(1, { ok: false })])).toBe(false);
   });
 });
 
