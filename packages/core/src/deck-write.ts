@@ -5,7 +5,7 @@ import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-descrip
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
-import { changedDescription, clearedDescription, describedFrom, type DeckChange } from "./deck-edits";
+import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { deckName, deckRole } from "./decks";
@@ -60,11 +60,12 @@ export async function clearDeckAnswers(actor: Actor, id: number): Promise<void> 
 }
 
 /** Takes the slides that list any of these Metrics off a made deck, as deleting the Metrics does (metric-delete.ts):
- * a slide goes whole, answers included, whatever else it lists. The Version before keeps it. */
+ * a slide goes whole, answers included, whatever else it lists. The Version before keeps it. What is left is checked
+ * before it is stored (descriptionAfterDeletion), and the deletion goes through either way. */
 export async function dropSlidesOfMetrics(actor: Actor, id: number, gone: ReadonlySet<number>): Promise<void> {
   const { description } = await writableDeck(actor, id);
   const { document, slides } = deckWithout(description, gone, true);
-  if (slides) await store(actor, id, description, document as DeckDescription, "Removed slides of deleted Metrics");
+  if (slides) await store(actor, id, description, descriptionAfterDeletion(document), "Removed slides of deleted Metrics");
 }
 
 /** Makes a new deck, owned by the actor, about the Metrics a dashboard's Widgets draw. The actor opens the dashboard and

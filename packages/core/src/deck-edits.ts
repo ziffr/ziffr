@@ -96,10 +96,28 @@ export function describedFrom(metricIds: readonly number[]): DeckDescription {
     ...groups.map((g): [SlideType, number[]] => ["definitions", g]),
     ["about", []],
   ];
+  return describedAs(slides);
+}
+
+/** A new description with these slides, in the first design: Ziffr's headlines, nothing hidden, no answers. */
+function describedAs(slides: readonly [SlideType, number[]][]): DeckDescription {
   return checked({
     format: DECK_DESCRIPTION_FORMAT,
     design: "band",
     emphasis: "strong",
     slides: slides.map(([type, metrics], i) => ({ id: `sl_${i + 1}`, type, metrics, options: {}, headline: null, hidden: false, answers: [] })),
   });
+}
+
+/** A made deck's description once a deletion has dropped the Metrics' slides (metric-delete-rules.ts), as it may be
+ * stored: checked as every other write. A Metric's deletion is never refused for what is left of a deck, and what fails
+ * the checks is never stored: such a deck keeps only a new cover and the last slide, which name no Metric and hold
+ * nobody's words. The Version before holds the rest. */
+export function descriptionAfterDeletion(left: unknown): DeckDescription {
+  try {
+    return checked(left);
+  } catch (err) {
+    if (!(err instanceof Refused)) throw err;
+    return describedAs([["cover", []], ["about", []]]);
+  }
 }

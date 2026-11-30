@@ -19,7 +19,8 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   if (!read) notFound();
   if (read.deck.role === "viewer") redirect(`/decks/${id}/present`);
   void countView(actor, { kind: "deck", id });
-  // The Themes to choose from: the Workspace's own, as everywhere a Theme is picked.
-  const { themes } = await getCanvasData(await viewerId(), []);
+  // The Themes to choose from: the Workspace's own, as everywhere a Theme is picked. Editors may be Guests, so nobody's
+  // id goes with them (rule 3), as in the deck as read (deck-read.ts).
+  const themes = (await getCanvasData(await viewerId(), [])).themes.map((t) => ({ ...t, owner_id: "" }));
   return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} description={read.deck.description} drawing={drawMadeDeck(read)} leftOut={read.leftOut} />;
 }
