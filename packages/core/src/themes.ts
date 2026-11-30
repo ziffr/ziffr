@@ -67,10 +67,10 @@ export function slideTones(t: ThemeTokens): Record<SlideTone | "bad-soft", strin
  * page inherits from the viewer's Appearance (appearance.css), so the first paint is right with no script. Without it
  * the Theme is always as designed. */
 export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Record<string, string | number | undefined> {
-  // The colours Slide Elements name. In the dark variant the cover stays as designed (it is a dark panel already); the
-  // rest follows the dark colours.
+  // The colours Slide Elements name. In the dark variant the cover stays as designed (it is a dark panel already) unless
+  // the dark colours name it; the rest follows the dark colours.
   const designed = slideTones(t);
-  const darkTones = dark ? { ...slideTones({ ...t, ...dark, soft: undefined }), cover: designed.cover, "cover-text": designed["cover-text"], "cover-accent": designed["cover-accent"] } : null;
+  const darkTones = dark ? { ...slideTones({ ...t, ...dark, soft: dark.soft }), cover: dark.cover ?? designed.cover, "cover-text": dark.coverText ?? designed["cover-text"], "cover-accent": dark.coverAccent ?? designed["cover-accent"] } : null;
   const tones = Object.fromEntries((Object.keys(designed) as (keyof typeof designed)[]).map((k) => [`--tone-${k}`, darkTones && darkTones[k] !== designed[k] ? `light-dark(${designed[k]}, ${darkTones[k]})` : designed[k]]));
   const pick = (k: "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "good" | "bad" | "band", base: string = t[k]) => (dark ? `light-dark(${base}, ${dark[k]})` : base);
   const dataAt = (i: number, fallback: string) => (dark && t.data[i] ? `light-dark(${t.data[i]}, ${dark.data[i] ?? dark.data[dark.data.length - 1]})` : t.data[i] ?? fallback);

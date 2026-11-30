@@ -56,6 +56,25 @@ A Theme file is JSON, at most 8 KiB, in the format `ziffr.theme/1`. The exact fo
 
 A Theme may also name the colours that [Slide Elements](packs.md#slides-that-look-designed) use, in the format `ziffr.theme/2` ([`theme-2.schema.json`](../reference/theme-2.schema.json)): `cover` (a dark panel), `coverText` and `coverAccent` (words and accent on it) and `soft` (a pale accent). Each is optional; Ziffr works out the missing ones from the others. Ziffr writes `ziffr.theme/1` for a Theme that names none of them, so older Ziffr reads it.
 
+### Your own dark colours
+
+A Theme may carry the colours it wears when the viewer's Appearance is dark, in the format `ziffr.theme/3` ([`theme-3.schema.json`](../reference/theme-3.schema.json)). It is `ziffr.theme/2` with a `dark` block that uses the same names as `colors`:
+
+```json
+"dark": {
+  "canvas": "#0C1017", "surface": "#0C1017", "ink": "#EDF0F5", "muted": "#8F99AA", "rule": "#222A37",
+  "accent": "#9DB2FF", "good": "#6FDC9F", "bad": "#FF9E7A", "band": "#121824",
+  "data": ["#EDF0F5", "#8F99AA", "#9DB2FF"]
+}
+```
+
+- Every name is optional. Ziffr works out a colour you leave out from `colors`, as it does for a Theme without dark colours, and keeps the result with the Theme. `data` is replaced as a whole.
+- `dark` may name the slide colours too (`cover`, `coverText`, `coverAccent`, `soft`). Their contrast is not checked, so look at your slides in a dark Appearance.
+- With the colours you left out filled in, `ink`, `muted`, `accent`, `good` and `bad` must reach 4.5 to 1 on `surface`, `ink` and `muted` also on `canvas`, `ink` on `band`, and each data colour 3 to 1 on `surface`. A file that does not is refused, with the pair that fails.
+- A Theme whose `colors` are dark already may not have a `dark` block.
+
+Ziffr writes `ziffr.theme/3` only for a Theme with designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file.
+
 A Theme file holds **no image of its own, no font file and no web address**; the one thing it may say about its logo is `"logo": "pack"` inside a Pack that has a logo, to use the Pack's. Fonts are the ones Ziffr ships, so a file can never load anything from anywhere. Set the logo and background image in Ziffr after importing a file on its own. A name or footer with a web address or markup is refused.
 
 ## Import and export

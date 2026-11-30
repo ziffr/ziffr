@@ -1,4 +1,4 @@
-// The Theme file format, ziffr.theme/1 (GLOSSARY: Theme, Pack): a Theme's colours, fonts, cards and slide settings as
+// The Theme file formats, ziffr.theme/1 to /3 (GLOSSARY: Theme, Pack): a Theme's colours, fonts, cards and slide settings as
 // a file. The schema below is the only definition, checked wherever such a file is read; docs/reference is generated
 // from it. Security: a Theme file holds no image, no font of its own and no web address: only fonts Ziffr ships, and
 // no background image (spec 0030). Its logo is only ever "pack": the one logo of the Pack it is in (spec 0039), so a
@@ -6,13 +6,16 @@
 import { checkFormat, parseJson, type FormatCheck, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
 import { FONT_IDS, type FontId, type LogoPosition } from "./kinds.js";
+import { darkAlready, darkProblems, workedOutDark } from "./theme-dark.js";
 
 /** The first format, which Ziffr writes for a Theme that names no colour of format /2, so an older Ziffr reads it. */
 export const THEME_FILE_FORMAT = "ziffr.theme/1";
 /** The format with the colours of Slide Elements (spec 0057). */
 export const THEME_FILE_FORMAT_2 = "ziffr.theme/2";
+/** The format with a designed dark variant (spec 0074). */
+export const THEME_FILE_FORMAT_3 = "ziffr.theme/3";
 /** Every Theme file format Ziffr ever published, oldest first. */
-export const THEME_FILE_FORMATS = [THEME_FILE_FORMAT, THEME_FILE_FORMAT_2] as const;
+export const THEME_FILE_FORMATS = [THEME_FILE_FORMAT, THEME_FILE_FORMAT_2, THEME_FILE_FORMAT_3] as const;
 /** The exact limits a Theme file is held to, as the Theme editor keeps them. */
 export const THEME_FILE_LIMITS = { bytes: 8_192, depth: 4, name: 60, footer: 120 } as const;
 
@@ -30,6 +33,8 @@ export type ThemeFile = {
   fonts: { heading: FontId; body: FontId; figures: FontId };
   radius: number;
   cards: "paper" | "flat" | "plain";
+  /** Format /3: the colours for a dark Appearance; one left out is worked out from `colors`. */
+  dark?: Partial<ThemeFile["colors"]>;
   slides?: { logo?: "pack"; logoPosition?: LogoPosition; logoWidth?: number; footer?: string; showSlideNumber?: boolean; titleSize?: number; bodySize?: number };
 };
 
@@ -92,6 +97,27 @@ export const THEME_FILE_2_SCHEMA: Schema = (() => {
   };
 })();
 
+/** The JSON Schema of ziffr.theme/3: schema /2 with the colours for a dark Appearance. */
+export const THEME_FILE_3_SCHEMA: Schema = (() => {
+  const { type, properties } = THEME_FILE_2_SCHEMA.properties!.colors;
+  return {
+    ...THEME_FILE_2_SCHEMA,
+    $id: "https://ziffr.net/schemas/ziffr.theme-3.json",
+    title: "Ziffr Theme (ziffr.theme/3)",
+    description: "A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance.",
+    properties: {
+      ...THEME_FILE_2_SCHEMA.properties,
+      format: { const: THEME_FILE_FORMAT_3, description: "The format and its version." },
+      dark: {
+        type,
+        description: "The colours for a dark Appearance, each optional: one left out is worked out from “colors”. Text and values must read at 4.5 : 1 and data colours at 3 : 1 (WCAG AA). Not for a Theme whose “colors” are dark already.",
+        properties,
+        additionalProperties: false,
+      },
+    },
+  };
+})();
+
 /** Where a Theme file is read: on its own (no logo may be named), in a Pack without a logo or in one with a logo. */
 export type ThemeLogoContext = "standalone" | "pack-without-logo" | "pack-with-logo";
 
@@ -104,6 +130,15 @@ function logoMeaning(context: ThemeLogoContext) {
   };
 }
 
+/** What the schema cannot say about dark colours: a dark Theme has none, and with those left out worked out as Ziffr
+ * will, every pair reads (WCAG AA). So what is accepted is exactly what a dark Appearance draws. */
+function darkMeaning(t: ThemeFile, at: (path: string, message: string) => void) {
+  if (t.dark === undefined) return;
+  if (darkAlready(t.colors.surface)) return at("dark", "is not allowed: “colors” are dark already, so the Theme looks the same in every Appearance.");
+  for (const p of darkProblems({ ...workedOutDark(t.colors).colours, ...t.dark }))
+    at("dark", `does not read well enough: ${p} (contrast, WCAG AA). A colour left out is worked out from “colors”.`);
+}
+
 /** Checks a Theme file's text: size and depth, then the schema. */
 export function checkThemeFile(textIn: string): FormatCheck<ThemeFile> {
   const parsed = parseJson(textIn, { maxBytes: THEME_FILE_LIMITS.bytes, maxDepth: THEME_FILE_LIMITS.depth });
@@ -112,7 +147,9 @@ export function checkThemeFile(textIn: string): FormatCheck<ThemeFile> {
 }
 
 /** Checks a Theme file already read from JSON (`lines` names where each path starts, when known). */
-export function checkThemeFileValue(value: unknown, lines: Map<string, number> = new Map(), context: ThemeLogoContext = "standalone", schemas: { v1: Schema; v2: Schema } = { v1: THEME_FILE_SCHEMA, v2: THEME_FILE_2_SCHEMA }): FormatCheck<ThemeFile> {
-  const schema = (value as { format?: unknown } | null)?.format === THEME_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
-  return checkFormat({ family: "ziffr.theme", reads: THEME_FILE_FORMATS, schema, meaning: logoMeaning(context) }, value, lines);
+export function checkThemeFileValue(value: unknown, lines: Map<string, number> = new Map(), context: ThemeLogoContext = "standalone", schemas: { v1: Schema; v2: Schema; v3: Schema } = { v1: THEME_FILE_SCHEMA, v2: THEME_FILE_2_SCHEMA, v3: THEME_FILE_3_SCHEMA }): FormatCheck<ThemeFile> {
+  const format = (value as { format?: unknown } | null)?.format;
+  const schema = format === THEME_FILE_FORMAT_3 ? schemas.v3 : format === THEME_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
+  const logo = logoMeaning(context);
+  return checkFormat({ family: "ziffr.theme", reads: THEME_FILE_FORMATS, schema, meaning: (t: ThemeFile, at) => { logo(t, at); darkMeaning(t, at); } }, value, lines);
 }

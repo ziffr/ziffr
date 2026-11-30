@@ -8,7 +8,7 @@ import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA,
 import { aimsAtAssistant } from "./assistant-words";
 import { METRIC_FILE_2_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
-import { THEME_FILE_2_SCHEMA, THEME_FILE_SCHEMA } from "./theme-file";
+import { THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA } from "./theme-file";
 import { EXAMPLE as VIEW, WITH_RECIPE } from "./view-design.test";
 import { repoFile } from "./test/repo-file";
 import { WIDGET_TEMPLATE_SCHEMA } from "./widget-template-file";
@@ -251,6 +251,7 @@ describe("the published schemas", () => {
     ["docs/reference/dashboard-template.schema.json", DASHBOARD_TEMPLATE_SCHEMA],
     ["docs/reference/theme.schema.json", THEME_FILE_SCHEMA],
     ["docs/reference/theme-2.schema.json", THEME_FILE_2_SCHEMA],
+    ["docs/reference/theme-3.schema.json", THEME_FILE_3_SCHEMA],
     ["docs/reference/deck-template.schema.json", DECK_TEMPLATE_SCHEMA],
     ["docs/reference/deck-template-2.schema.json", DECK_TEMPLATE_2_SCHEMA],
     ["docs/reference/deck-template-3.schema.json", DECK_TEMPLATE_3_SCHEMA],
