@@ -52,6 +52,8 @@ The last screen says who is asked and when, and opens the dashboard or slides. I
 
 **Later, on the installed Pack** (its main action, or under **More**): **Set it up** (never set up), **Open dashboard**, **Choose who provides them**, **Add a** line, set a number **for a new quarter**, **Change who approves**, **Invite the people from this set-up**, and [Choose parts yourself](#set-up-with-positions), a form where you pick each part. Only what applies to the Pack and to you is shown.
 
+**A Pack with a deck where slides cannot be shown yet.** On a Ziffr reached over `https` that has no [slide editor](18-installation-settings.md#slide-editor) license key, the page of a Pack that brings a deck says before you add it: **Slides cannot be shown on this Ziffr yet. The rest of this Pack works.** You can add the Pack all the same; its slides show once the person who runs your Ziffr has added a key.
+
 ## Who does what in a Pack
 
 A Pack may name **Positions**, such as "Sales lead" or "Salesperson": places that people fill when the Pack is set up. It names no person. It may also have **Repeats**: parts that are made once for each line of a list, such as each salesperson or site.

@@ -29,6 +29,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { checkedByPublisher } from "./made-for-words";
 import { PackLogo, Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
+import { SlidesNote } from "./slides-note";
 
 /** What each kind of item in a Pack is called. */
 export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", widget: "Widget Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
@@ -119,6 +120,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
           <DashboardTemplatePreview template={dashboard} viewer={viewer} numberStyle={numberStyle} width={w || undefined} pack={own} stacked={w > 0 && w < SCALED_FROM ? STACKED_WIDGETS : undefined} />
         </figure>
       )}
+      {!draft && <SlidesNote items={preview.items} />}
       {use?.actions}
       <div className="space-y-3 break-words">
         {draft ? null : preview.unsigned

@@ -25,6 +25,7 @@ import { shown } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
 import { Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
+import { SlidesNote } from "./slides-note";
 import { ListingLink, PackItems, ReportLink } from "./preview-view";
 
 // Narrower than this, a whole dashboard drawn to scale cannot be read: its widgets are shown one below the other.
@@ -113,6 +114,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="accent-[var(--color-ink)]" /> I read the words aimed at assistants.</label>}
           </div>
         )}
+        <SlidesNote items={preview.items} />
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button size="lg" className="h-11 px-6" disabled={!ready || pending} onClick={press}>{guided ? "Use this pack" : "Add to my Workspace"}</Button>
           <Button size="lg" variant="outline" className="h-11" onClick={panel.back}><ArrowLeft aria-hidden /> Back to the list</Button>
