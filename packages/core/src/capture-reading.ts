@@ -158,6 +158,13 @@ function unitsOf(figure: CaptureFigure): string[] {
   return units;
 }
 
+/** Whether a unit may stand beside this character of a folded text. */
+const apart = (c: string) => !/[\p{L}\p{M}]/u.test(c) || UNSPACED.test(c);
+
+/** Where a folded text writes one of a figure's units. */
+const unitPlaces = (folded: Folded, units: string[]): Stretch[] =>
+  units.flatMap((u) => places(folded, u, (a, b) => apart(before(folded.text, a)) && apart(after(folded.text, b))));
+
 type Fit =
   | { ok: true; value: number; period: string | null }
   | { ok: false; kind: "which_value"; why: CaptureValueProblem }
@@ -170,8 +177,7 @@ function readFor(rest: string, figure: CaptureFigure, ctx: CaptureContext): Fit 
   // "5M" beside a unit of "m" or "k" is five metres or five million: asked about.
   if (units.some((u) => u === "k" || u === "m") && /\d\s?[kKM](?!\p{L})/u.test(rest)) return { ok: false, kind: "unclear", words: [figure.unit] };
   const folded = fold(rest);
-  const apart = (c: string) => !/[\p{L}\p{M}]/u.test(c) || UNSPACED.test(c);
-  const text = place(rest, units.flatMap((u) => places(folded, u, (a, b) => apart(before(folded.text, a)) && apart(after(folded.text, b)))));
+  const text = place(rest, unitPlaces(folded, units));
   const yearStart = ctx.yearStartOf(figure.period);
   const languages = ctx.languages ?? DEFAULT_ANSWER_LANGUAGES;
   const reading = readAnswer(text, { style: ctx.style, today: ctx.today, period: figure.period, yearStart, languages, monthFirst: ctx.monthFirst });
@@ -324,6 +330,22 @@ export function periodsNamed(words: readonly string[], period: Period, ctx: Capt
   const found = words.flatMap((text) => findPeriodWords(text, ctx.today, yearStart, ctx.languages ?? DEFAULT_ANSWER_LANGUAGES, ctx.monthFirst ?? false));
   const starts = found.flatMap((w) => (w.start !== null && (w.span === period || w.span === "day") ? [periodStart(parseISO(w.start), period, yearStart)] : []));
   return [...new Set(starts)].sort();
+}
+
+/** What a part of a message calls the figures it fits, as a choice between them is remembered: the names it gives
+ * them, else the unit beside its value, folded. Empty where there is neither (a bare number says nothing a choice could
+ * be for) or where the words are longer than `most`. */
+export function chosenWords(part: string, fitting: readonly CaptureFigure[], most: number): string {
+  if (part.length > CAPTURE_CHARS) return "";
+  const text = prepared(part);
+  const folded = fold(text);
+  const names = fitting.flatMap((f) => named(folded, f));
+  const found = names.length ? names : fitting.flatMap((f) => unitPlaces(folded, unitsOf(f)));
+  const kept: Stretch[] = [];
+  for (const s of found.sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from))
+    if (!kept.some((k) => s.from < k.to && k.from < s.to)) kept.push(s);
+  const words = [...new Set(kept.sort((a, b) => a.from - b.from).map((s) => fold(text.slice(s.from, s.to)).text.trim()))].join(" ");
+  return words.length > most ? "" : words;
 }
 
 /** Reads one message for one value among the figures its sender may send to. A figure counts when the message names it

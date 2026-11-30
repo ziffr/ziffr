@@ -5,7 +5,9 @@
 // those the sender submits to, settles the period, reads the value, records it through the intake (submissions.ts), so
 // that every rule of any other value applies, and answers with a typed outcome. Where it is unsure it asks and records
 // nothing of that part, which holds up no other. The sender's choice comes back as a second call with the same message
-// and a pick for that one part, which is checked from the start like the first.
+// and a pick for that one part, which is checked from the start like the first. A choice between several Metrics is
+// remembered for those words, for that person (remembered-choices.ts), and counts the next time while the message still
+// fits that Metric among those they send to.
 // Visibility: an outcome names only Metrics the sender submits to. A replaced value, a total, what became of an earlier
 // value and the intake's own words go only to a sender who holds a Token of their own and sees the Metric. Anyone else
 // is asked which period only about one they were asked for themselves.
@@ -16,12 +18,13 @@ import { visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { REFUSED } from "./api-submissions";
 import { missingAskedPeriod, oldestAsked } from "./asked-periods";
-import { CAPTURE_CHARS, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFit, type CaptureFigure, type CapturePart, type CapturePeriodProblem, type CaptureReading, type CaptureValueProblem } from "./capture-reading";
+import { CAPTURE_CHARS, chosenWords, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFit, type CaptureFigure, type CapturePart, type CapturePeriodProblem, type CaptureReading, type CaptureValueProblem } from "./capture-reading";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
 import { periodLabel, periodStart, shiftPeriod, JANUARY, type YearStart } from "./periods";
 import { recordingToken, RECORDABLE_PERIODS } from "./record-own-value";
 import { submitCaptured, peopleIn, submissionEffects, type SubmissionEffects } from "./submissions";
+import { REMEMBERED_WORDS_CHARS, rememberChoice, rememberedMetric } from "./remembered-choices";
 import { namesOfSubmittedMetrics } from "./submitted-names";
 import { DEMO_WORKSPACE_ID } from "./team";
 import type { TokenRow } from "./tokens";
@@ -103,8 +106,9 @@ async function askedEnded(ws: string, person: string, metric: Metric, token: Tok
   return (await oldestAsked(ws, person, [{ metric, token, starts, has: new Set<string>() }])).get(metric.id) ?? null;
 }
 
-/** A part that is read: either what came of it already, or the one Metric and value to record. */
-type Read = { part: number; words: string; periodsElsewhere: string[] } & ({ outcome: CaptureOutcome } | { fit: CaptureFit; metric: Metric });
+/** A part that is read: either what came of it already, or the one Metric and value to record. `choice` holds the words
+ * whose choice between several Metrics is to be remembered once the value is in. */
+type Read = { part: number; words: string; periodsElsewhere: string[] } & ({ outcome: CaptureOutcome } | { fit: CaptureFit; metric: Metric; choice?: string });
 
 /** Records the values a person sent without being asked, or says for each what must be settled first. `actor` is the
  * proven sender; their Workspace Role is not looked at, since only their own Tokens give a right to record. */
@@ -155,7 +159,7 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
   const metricsOf = (ids: number[]) => ids.map((id) => named(byId(id)));
 
   /** Which Metric and value one part gives. */
-  const readPart = ({ words, periodsElsewhere }: CapturePart, part: number): Read => {
+  const readPart = async ({ words, periodsElsewhere }: CapturePart, part: number): Promise<Read> => {
     const at = { part, words, periodsElsewhere };
     const reading: CaptureReading = readCapture(words, open, context);
     switch (reading.kind) {
@@ -171,8 +175,18 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
       case "which_period": return { ...at, outcome: { kind: "which_period", metrics: metricsOf(reading.figures), why: reading.why, choices: [] } };
     }
     const fits = reading.kind === "value" ? [reading] : reading.fits;
+    // What the sender calls these Metrics, where there is a choice between several to remember or to look up.
+    const called = () => chosenWords(words, open.filter((f) => fits.some((o) => o.figure === f.id)), REMEMBERED_WORDS_CHARS);
     // A pick settles which of the readings is meant; it never adds one the message does not give.
-    const fit = pick?.metric === undefined ? (reading.kind === "value" ? reading : undefined) : fits.find((f) => byId(f.figure).slug === pick.metric);
+    if (pick?.metric !== undefined) {
+      const picked = fits.find((f) => byId(f.figure).slug === pick.metric);
+      return picked ? { ...at, fit: picked, metric: byId(picked.figure), choice: fits.length > 1 ? called() : undefined } : { ...at, outcome: choices(fits) };
+    }
+    if (reading.kind === "value") return { ...at, fit: reading, metric: byId(reading.figure) };
+    // A choice made before counts only for a reading the message gives now, so only for a Metric the sender still
+    // sends to this way. Where it cannot be looked up, the sender is asked.
+    const before = await rememberedMetric(actor, called()).catch(() => null);
+    const fit = fits.find((f) => f.figure === before);
     return fit ? { ...at, fit, metric: byId(fit.figure) } : { ...at, outcome: choices(fits) };
   };
 
@@ -237,7 +251,7 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
     };
   };
 
-  const read = split.parts.flatMap((p, i) => (picking === undefined || picking === i ? [readPart(p, i)] : []));
+  const read = await Promise.all(split.parts.flatMap((p, i) => (picking === undefined || picking === i ? [readPart(p, i)] : [])));
   // Two values of one message for the same Metric and period, where the later would not add to the earlier: which is
   // meant is not clear, so neither is recorded.
   const slot = (r: Read) => ("fit" in r && r.metric.submission_rule !== "add" ? `${r.metric.id}:${r.fit.period ?? periodStart(today, r.metric.period, yearStartFor(r.metric.period))}` : null);
@@ -251,6 +265,8 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
     else {
       try {
         outcome = await record(r, r.fit, r.metric);
+        // The choice is kept only once it led somewhere, and keeping it never turns the answer into a failure.
+        if (r.choice && (outcome.kind === "recorded" || outcome.kind === "proposed")) await rememberChoice(actor, r.choice, r.metric.id).catch(() => {});
       } catch (error) {
         // A single value fails as a whole; of several, the answers about the others must still reach the sender.
         if (read.length === 1) throw error;

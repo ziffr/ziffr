@@ -1,7 +1,7 @@
 // The reading of a value nobody asked for (spec 0077): names in several languages and scripts, short names, and every
 // message that must be asked about instead of recorded.
 import { describe, expect, it } from "vitest";
-import { CAPTURE_CHARS, CAPTURE_VALUES, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
+import { chosenWords, CAPTURE_CHARS, CAPTURE_VALUES, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
 
 const ctx: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de", "es", "fr", "it", "nl"], yearStartOf: () => 1 };
 
@@ -299,6 +299,28 @@ describe("several values in one message", () => {
     expect(values("5\n".repeat(CAPTURE_VALUES), {}, many)).toHaveLength(CAPTURE_VALUES);
     expect(values(",".repeat(CAPTURE_CHARS), {}, many)).toEqual(["no_match"]);
     expect(Date.now() - started).toBeLessThan(3000);
+  });
+});
+
+describe("chosenWords", () => {
+  const distance = figure("Running distance", { otherNames: ["run", "Lauf"], unit: "km" });
+  const time = figure("Running time", { otherNames: ["run", "Lauf"], unit: "min" });
+
+  it("keeps the name the figures share, however the rest of the message reads", () => {
+    for (const message of ["run 5", "5 Run yesterday", "RUN: 7,5"]) expect(chosenWords(message, [distance, time], 100)).toBe("run");
+    expect(chosenWords("Lauf 5", [distance, time], 100)).toBe("lauf");
+  });
+
+  it("keeps the unit where no figure is named", () => {
+    const luggage = figure("Luggage", { unit: "kg" });
+    expect(chosenWords("81.2 kg", [weight, luggage], 100)).toBe("kg");
+    expect(chosenWords("81kg yesterday", [weight, luggage], 100)).toBe("kg");
+  });
+
+  it("keeps nothing for a bare number or for words past the limit", () => {
+    expect(chosenWords("81", [weight, steps], 100)).toBe("");
+    expect(chosenWords("run 5", [distance, time], 2)).toBe("");
+    expect(chosenWords(`run ${"5".repeat(CAPTURE_CHARS)}`, [distance, time], 100)).toBe("");
   });
 });
 

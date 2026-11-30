@@ -4,6 +4,8 @@ import { addDays, format, parseISO } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { captureValue, type CaptureInput, type CaptureOutcome, type CapturedPart } from "./capture";
+import { listRememberedChoices, removeRememberedChoice } from "./remembered-choices";
+import { isSealed, workspaceCipher } from "./workspace-keys";
 import { db } from "./db";
 import { updateMetricDetails } from "./metrics";
 import { setQuickAdd, workspaceQuickAdd } from "./workspace-settings";
@@ -20,7 +22,9 @@ const quiet = { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async
 /** The one part of an answer, without its place and words, for a message that holds one value. */
 function only(parts: CapturedPart[]): CaptureOutcome {
   expect(parts).toHaveLength(1);
-  const { part: _part, words: _words, ...outcome } = parts[0];
+  const outcome: Record<string, unknown> = { ...parts[0] };
+  delete outcome.part;
+  delete outcome.words;
   return outcome as CaptureOutcome;
 }
 
@@ -202,7 +206,7 @@ describe("several values in one message", () => {
     const message = "81, steps 9000, calories lots, Payroll 5";
     const answer = await s.sayAll(message);
     expect(answer.map((p) => p.kind)).toEqual(["which_metric", "recorded", "unclear", "no_match"]);
-    expect(JSON.stringify(answer.map(({ words: _words, ...rest }) => rest))).not.toContain("Payroll");
+    expect(JSON.stringify(answer.map((p) => ({ ...p, words: "" })))).not.toContain("Payroll");
     expect(await s.values(s.hidden.id)).toBe(0);
     const picked = await s.sayAll(message, { pick: { part: 0, metric: s.weight.slug } });
     expect(picked).toMatchObject([{ part: 0, words: "81", kind: "recorded", value: 81, metric: { slug: s.weight.slug } }]);
@@ -246,6 +250,94 @@ describe("several values in one message", () => {
     failing.afterValue.mockRejectedValueOnce(new Error("boom"));
     const { parts } = await captureValue(s.w.actor(s.sender, "member"), { message: "weight 81, steps 9000", source: "slack" }, failing);
     expect(parts).toMatchObject([{ part: 0, kind: "failed" }, { part: 1, kind: "recorded" }]);
+  });
+});
+
+describe("remembered choices", () => {
+  /** Beside "Calories": two daily Metrics the sender submits to that are both known as "run", and a second sender of both. */
+  async function shared() {
+    const s = await setup();
+    const make = async (name: string) => {
+      const m = await s.w.metric(s.owner, { name, period: "day", sources: ["slack"], submission_rule: "overwrite" });
+      await updateMetricDetails(s.w.actor(s.owner), m.id, { name, otherNames: ["run"] });
+      await s.w.token(m.id, s.sender);
+      await s.w.token(m.id, s.other);
+      return m;
+    };
+    const distance = await make("Running distance");
+    const time = await make("Running time");
+    const mine = s.w.actor(s.sender, "member");
+    return { ...s, distance, time, mine };
+  }
+  const asked = { kind: "which_metric" };
+
+  it("asks once, then sends the same words to the chosen Metric", async () => {
+    const s = await shared();
+    expect(await s.say("run 5")).toMatchObject(asked);
+    expect(await listRememberedChoices(s.mine)).toEqual([]);
+    expect(await s.say("run 5", { pick: { metric: s.time.slug } })).toMatchObject({ kind: "recorded", metric: { slug: s.time.slug } });
+    expect(await s.say("RUN 6")).toMatchObject({ kind: "recorded", metric: { slug: s.time.slug }, value: 6 });
+    expect(await listRememberedChoices(s.mine)).toEqual([{ id: expect.any(String), words: "run", metric: { slug: s.time.slug, name: "Running time" } }]);
+    // A later choice takes the earlier one's place.
+    await s.say("run 7", { pick: { metric: s.distance.slug } });
+    expect(await listRememberedChoices(s.mine)).toMatchObject([{ words: "run", metric: { slug: s.distance.slug } }]);
+  });
+
+  it("keeps the words sealed where the Workspace seals", async () => {
+    const s = await shared();
+    await s.say("run 5", { pick: { metric: s.time.slug } });
+    const { data } = await db().from("remembered_choices").select("words, words_index").eq("workspace_id", s.w.id).throwOnError();
+    expect(data).toHaveLength(1);
+    expect(isSealed(data![0].words as string)).toBe((await workspaceCipher(s.w.id)).sealing);
+  });
+
+  it("is one person's alone: another is asked, sees none and removes none", async () => {
+    const s = await shared();
+    await s.say("run 5", { pick: { metric: s.time.slug } });
+    const [choice] = await listRememberedChoices(s.mine);
+    expect(await s.sayAs(s.other, "run 5")).toMatchObject(asked);
+    for (const actor of [s.w.actor(s.other, "member"), s.w.actor(s.owner, "owner")]) {
+      expect(await listRememberedChoices(actor)).toEqual([]);
+      await removeRememberedChoice(actor, choice.id);
+    }
+    expect(await listRememberedChoices(s.mine)).toHaveLength(1);
+    await removeRememberedChoice(s.mine, choice.id);
+    expect(await listRememberedChoices(s.mine)).toEqual([]);
+    expect(await s.say("run 6")).toMatchObject(asked);
+  });
+
+  it("counts only while the person still submits to the Metric, and then does not name it", async () => {
+    const s = await shared();
+    await s.say("run 5", { pick: { metric: s.time.slug } });
+    await db().from("tokens").delete().eq("metric_id", s.time.id).eq("submitter_id", s.sender).throwOnError();
+    // Only one reading is left, which the message does not choose by itself: it is read as the one Metric it names.
+    expect(await s.say("run 6")).toMatchObject({ kind: "recorded", metric: { slug: s.distance.slug } });
+    expect(await listRememberedChoices(s.mine)).toMatchObject([{ words: "run", metric: null }]);
+    expect(await s.values(s.time.id)).toBe(1);
+  });
+
+  it("remembers nothing for a bare number", async () => {
+    const s = await shared();
+    await s.say("5", { pick: { metric: s.time.slug } });
+    expect(await listRememberedChoices(s.mine)).toEqual([]);
+  });
+
+  it("is a Contact's too, and ends when they are removed", async () => {
+    const s = await shared();
+    const contact = await s.w.contact({ slack_handle: "@cleo" });
+    for (const m of [s.distance, s.time]) await s.w.token(m.id, contact);
+    await s.sayAs(contact, "run 5", { pick: { metric: s.time.slug } });
+    const kept = async () => (await db().from("remembered_choices").select("id").eq("workspace_id", s.w.id).throwOnError()).data?.length;
+    expect(await kept()).toBe(1);
+    await db().from("contacts").delete().eq("workspace_id", s.w.id).eq("person_id", contact).throwOnError();
+    expect(await kept()).toBe(0);
+  });
+
+  it("ends with the person's membership", async () => {
+    const s = await shared();
+    await s.say("run 5", { pick: { metric: s.time.slug } });
+    await s.w.dropMember(s.sender);
+    expect((await db().from("remembered_choices").select("id").eq("workspace_id", s.w.id).throwOnError()).data).toEqual([]);
   });
 });
 

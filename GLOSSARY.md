@@ -808,6 +808,10 @@ _Avoid_: Retract, revoke, delete a value
 Sending a value without being asked: a person writes the Metric's name or one of its other names with the value, and Ziffr records it, or asks where it is unsure; it never guesses. Only Metrics they submit to are considered, it gives no new right, and the value follows the Metric's rules like any other. One switch of the Workspace, on by default and set by an Owner or Admin, turns it off for chat, email and the home page; what programs and assistants send by the API does not change with it. Not a reply to a Prompt or to another Delivery, which works whether it is on or off.
 _Avoid_: Capture (the name of the operation in code only), spontaneous value, ad hoc value
 
+**Remembered Choice**:
+Which Metric a person meant by some words of a Quick add that fitted several of their Metrics, such as "run" for the one that counts kilometres; screens call them **Remembered choices**. The next time they write those words it goes there without asking. It is that person's alone, in one Workspace: only they see it and remove it, whatever anyone's Workspace Role. It counts only while they submit to that Metric, and gives no right of its own. The words are the Metric's name or Other Name as they wrote it, or the unit, of at most 100 characters, sealed with the Workspace Key; a bare number is not remembered. A person has at most 100, the oldest going first. They are deleted with the Metric, when the person leaves the Workspace or is erased, and are in no Workspace Export.
+_Avoid_: alias, shortcut, preference, rule, learned word
+
 **Held Reply**:
 A reply by email that no provider vouched for, which changes nothing until the person it went to confirms it with a one-time link Ziffr emails to the address the Workspace keeps for them (never the address it came from). The link works once, for 48 hours, and shows the reply and what it would do before its Confirm button takes it, with a field for a note on each value that came without one. Replies a provider vouched for are taken at once. Not an Approval, which is never taken by email unvouched.
 _Avoid_: Quarantined reply, pending reply
