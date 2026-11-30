@@ -1,4 +1,4 @@
-// The sample .pptx files of a deck (spec 0069; GLOSSARY: Deck, Deck Design): the sample deck in both kinds of file and
+// The sample .pptx files of a deck (spec 0069; GLOSSARY: Deck, Deck Design): the sample deck in every kind of file and
 // both Deck Designs. CI validates them with Microsoft's Open XML validator, and the owner opens them in PowerPoint and
 // Keynote. Test material: no screen imports it.
 import { crc32, deflateSync } from "node:zlib";
@@ -34,7 +34,7 @@ export function standInLogo(width: number, height: number): Uint8Array {
   return new Uint8Array(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]));
 }
 
-const KINDS: Record<DeckFileKind, string> = { powerpoint: "powerpoint-keynote", google: "google-slides" };
+const KINDS: Record<DeckFileKind, string> = { powerpoint: "powerpoint-keynote", google: "google-slides", plain: "plain" };
 const DESIGNS: DeckDesignId[] = ["band", "column"];
 
 /** Every sample file with the name it is saved under. */
