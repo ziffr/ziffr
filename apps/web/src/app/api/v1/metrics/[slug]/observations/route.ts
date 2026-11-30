@@ -15,8 +15,8 @@ export const GET = metricRoute("metrics:read", async (actor, req, slug) => {
   return json(ObservationList.parse({ items: page.items, next: toCursor(page.next) }));
 });
 
-/** Submits a value for one Metric. 201 when taken, 422 when locked or refused by a rule, 409 for a reused
- * Idempotency-Key with another body. */
+/** Submits a value for one Metric. 201 when taken, 422 when locked, refused by a rule, or without the period a call
+ * asked to be asked for, 409 for a reused Idempotency-Key with another body. */
 export const POST = metricRoute("values:submit", async (actor, req, slug) => {
   const idem = idempotencyKey(req);
   const input = SubmitObservation.parse(await jsonBody(req));
@@ -28,7 +28,9 @@ export const POST = metricRoute("values:submit", async (actor, req, slug) => {
       return { ...errorBody("rate_limited", `This key submitted ${admitted.limit} values in the last 24 hours; try again in ${admitted.retryAfter} seconds.`), keep: false };
     }
     const r = await submitObservation(actor, slug, input);
-    if (r.ok) return { status: 201, body: SubmissionAnswer.parse({ status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}) }) };
+    if (r.ok) return { status: 201, body: SubmissionAnswer.parse({ status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}) }) };
+    // Not stored under the Idempotency-Key: nothing was recorded, and a retry, with a period, is answered afresh.
+    if (r.reason === "which_period") return { ...errorBody("which_period", r.detail), keep: false };
     if (r.reason === "locked") return errorBody("locked", r.detail);
     if (r.reason === "period_condensed") return errorBody("period_condensed", r.detail);
     if (r.reason === "not_submitter") return errorBody("forbidden", r.detail);

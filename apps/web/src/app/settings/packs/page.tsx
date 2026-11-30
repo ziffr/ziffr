@@ -1,10 +1,13 @@
-// The Packs page (spec 0030, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for everyone in
-// it but Guests; Owners and Admins install one from a file, after seeing every item drawn with Sample Data.
+// The Packs page (specs 0030 and 0072, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for
+// everyone in it but Guests; Owners and Admins find and install one, after seeing every item drawn with Sample Data;
+// whoever has Pack Drafts has theirs beside them. Which view opens may be named in the address (?view=).
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
-import { marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
+import { findPacks, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { exportOptions } from "@ziffr/core/pack-export";
+import { listPackDrafts, mayHavePackDrafts } from "@ziffr/core/pack-drafts";
+import { packPublishing } from "@ziffr/core/pack-draft-publish";
 import { can } from "@ziffr/core/actor";
 import { offeredItems } from "@ziffr/core/pack-updates";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
@@ -16,17 +19,23 @@ import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 
-export default async function PacksPage() {
+export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> }) {
+  // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
+  const view = (await searchParams)?.view;
   const actor = await currentActor();
   const [installed, demo, numberStyle, people, offers] = await Promise.all([listInstalledPacks(actor), isDemo(), numberStyleOf(actor.workspaceId), getProfileMap(), offeredItems(actor)]);
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
   // What this person may put into a Pack: names only, of what they see. Nothing for a Guest.
   const options = can(actor, "create") ? await exportOptions(actor) : null;
-  // Ziffr's own Packs, with what each brings, for those who install; counts and names from the bundled files only.
-  const included = manages ? await listIncludedPacks(actor) : [];
   // The Marketplace only for those who install, and only when the Installation turned the connection on.
   const market = manages && (await marketplaceOn());
-  const updates = market ? await marketplaceUpdates(actor) : [];
+  // Where Packs come from (spec 0072): the Marketplace's newest list, asked here with a short time limit so that the page
+  // is never held for long; or, while the connection is off, Ziffr's own Packs, from the bundled files only.
+  const [found, included, updates] = await Promise.all([
+    market ? findPacks(actor, "") : null,
+    manages && !market ? listIncludedPacks(actor) : [],
+    market ? marketplaceUpdates(actor) : [],
+  ]);
   // "Report this Pack" on installed Marketplace Packs, for everyone who sees them, while the connection is on.
   const reports = await marketplaceReportLinks(actor);
   // Packs the Marketplace withdrew, as its last answer said: one line for everyone who sees the installed Packs.
@@ -35,20 +44,28 @@ export default async function PacksPage() {
   const practice = manages && (await offersMadeUpNumbers(actor));
   // What is left to do after a Pack's set-up, while "Use this pack" is switched on (spec 0068).
   const after = manages ? await packCards(actor) : [];
+  // The viewer's own Pack Drafts (spec 0073), while the Installation has them switched on; never in the demo.
+  const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
+  const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
     <>
-      <PageHeader title="Packs" sub="Ready-made Metric Catalog entries, templates, View Designs and Themes, each a file with no code. Installing one adds them to the Workspace; it makes no Metric until you use them." />
+      <PageHeader title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work." />
       <DesktopOnly path="/settings/packs" />
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.
         installed={installed.map((p) => ({ ...p, installedBy: p.installedBy ? people[p.installedBy]?.name ?? null : null }))}
         manages={manages}
-        exportable={options}
+        // "Export as Pack" gives way to Pack Drafts where those are switched on (spec 0073).
+        exportable={drafts === null ? options : null}
+        // Ids, names and versions of the viewer's own drafts, no document.
+        drafts={drafts}
+        publishing={publishing}
         // The exporter's own name, as the editable Author of the Pack they export.
         authorName={people[actor.personId]?.name ?? ""}
         offers={offers}
         included={included}
-        marketplace={market}
+        // The newest list, of the Marketplace's public fields, and which of it is suggested and why; null while off.
+        marketplace={found}
         updates={updates}
         reports={reports}
         withdrawn={withdrawn}
@@ -58,6 +75,7 @@ export default async function PacksPage() {
         numberStyle={numberStyle}
         practice={practice}
         after={after}
+        view={typeof view === "string" ? view : undefined}
       />
     </>
   );

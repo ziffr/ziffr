@@ -1,4 +1,5 @@
 /** The shapes of Ziffr's domain objects, shared by the core, the web app, the API and the MCP server (GLOSSARY.md). */
+import type { DescribedDeckTemplateFile } from "@ziffr/pack/described-deck-template";
 import type { AskNote } from "./ask-note";
 import type { NumberStyle } from "./number-style";
 import type { AttainmentMethod } from "./attainment-method";
@@ -196,6 +197,8 @@ export type ThreadMessage = {
   body: string;
   correction_value: number | null;
   correction_status: "proposed" | "accepted" | "declined" | null;
+  /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
+  correction_apply?: "add" | "keep_both" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;
@@ -363,6 +366,9 @@ export type CanvasData = {
   /** Periods per metric id whose value waits for Approval, and periods that are locked (GLOSSARY: Approval, Lock). */
   pending: Record<number, string[]>;
   locked: Record<number, string[]>;
+  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: Submission Rule):
+   * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
+  soFar?: Record<number, string[]>;
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
    * is drawn or compared begins. Always the workspace's own now, also for a Snapshot taken under another. */
   yearStart: YearStart;
@@ -381,7 +387,8 @@ export type CanvasData = {
 /** exampleIds: the metrics it was made with; each viewer sees only the names of those they can see. */
 /** suggests: in a template from a Pack, the key of the Pack's Metric Catalog entry it suggests. */
 export type Slot = { label: string; multiple: boolean; exampleIds?: number[]; suggests?: string };
-type TemplateBase = { id: number; owner_id: string; name: string; description: string; slots: Slot[]; w: number; h: number; updated_at: string };
+/** pack: the name of the installed Pack a template came with, offered under that name. */
+type TemplateBase = { id: number; owner_id: string; name: string; description: string; slots: Slot[]; w: number; h: number; updated_at: string; pack?: string };
 /** A widget saved with its metrics left open: settings keep Panel.slot instead of metric ids. */
 export type WidgetTemplate = TemplateBase & { kind: "widget"; view: TemplateId; body: { metricSlots: number[]; settings: WidgetSettings; title?: string | null } };
 /** One shape on a slide, in slide coordinates. In a template, widget shapes carry their template part instead of
@@ -407,7 +414,12 @@ export type TeamTemplate = WidgetTemplate | SlideTemplate;
 
 /** The slides a Deck Template keeps (GLOSSARY: Deck Template), all sharing the template's Slots, and the Theme a deck
  * made from it starts with, if the Workspace still has it. */
-export type DeckTemplateBody = { slides: SlideBody[]; themeId?: number | null };
+export type DeckTemplateBody = {
+  slides: SlideBody[];
+  themeId?: number | null;
+  /** The ziffr.deck-template/4 file of a template Ziffr makes a deck from (spec 0069); its `slides` are then empty. */
+  made?: DescribedDeckTemplateFile;
+};
 /** A whole deck saved with its Metrics left open (GLOSSARY: Deck Template). */
 export type DeckTemplate = TemplateBase & { kind: "deck"; view: "deck"; body: DeckTemplateBody };
 /** A step of a Workflow Template: a Workflow's step with its Approvers left open, only how many to pick. */
@@ -458,7 +470,7 @@ export type ThemeSlides = {
 export type SlideDesign = ThemeSlides & { background_color: string; text_color: string };
 
 /** GLOSSARY: Theme. Colours are hex so the PowerPoint export can use them as they are. */
-export type FontId = "general-sans" | "inter" | "ibm-plex-sans" | "libre-franklin" | "source-serif" | "playfair" | "georgia" | "arial" | "geist-mono" | "ibm-plex-mono";
+export type FontId = "general-sans" | "inter" | "ibm-plex-sans" | "libre-franklin" | "source-serif" | "playfair" | "georgia" | "arial" | "geist-mono" | "ibm-plex-mono" | "geologica" | "geologica-sharp" | "bricolage-grotesque" | "bricolage-condensed" | "newsreader";
 /** The colours, fonts and card style of a Theme. Colours are hex so the PowerPoint export can use them as they are. */
 export type ThemeTokens = {
   /** Behind the cards: the dashboard desk. */
@@ -497,8 +509,8 @@ export type ThemeTokens = {
    * designed, for brand decks and anything that must look the same for everyone. */
   appearance?: "follow" | "fixed";
 };
-/** The colours of a Theme's dark variant. */
-export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band">;
+/** The colours of a Theme's dark variant. A colour of Slide Elements left out is worked out, the cover as designed. */
+export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band" | "cover" | "coverText" | "coverAccent" | "soft">;
 /** A named look for everything that shows numbers (GLOSSARY: Theme). */
 export type Theme = { id: number; owner_id: string; name: string; tokens: ThemeTokens; slides: ThemeSlides; is_default: boolean; updated_at: string };
 
@@ -553,4 +565,4 @@ export type Workflow = { id: number; owner_id: string; name: string; config: Wor
 /** Where a metric's period is in its Workflow. */
 export type PeriodStateName = "asked" | "submitted" | "approval" | "published" | "locked";
 /** A metric's period in its Workflow, with the steps done and the current approval. */
-export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string };
+export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean };

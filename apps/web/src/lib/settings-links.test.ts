@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inSettings, onPage, settingsGroups, workspaceLinks, workspaceTree } from "./settings-links";
+import { inSettings, onPage, packsInSidebar, settingsGroups, workspaceLinks, workspaceTree } from "./settings-links";
 
 const hrefs = (role: Parameters<typeof settingsGroups>[0]) => settingsGroups(role).flatMap((g) => g.links.map((l) => l.href));
 
@@ -22,6 +22,24 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     }
     expect(workspaceLinks("guest").map((l) => l.href)).not.toContain("/settings/library");
     expect(hrefs("guest")).toEqual([]);
+  });
+  it("puts Packs in the sidebar for Owners and Admins, and for Members with My Packs; never in the demo", () => {
+    const real = { demo: false, packDrafts: false };
+    for (const role of ["owner", "admin"] as const) expect(packsInSidebar(role, real)).toBe(true);
+    expect(packsInSidebar("member", real)).toBe(false);
+    expect(packsInSidebar("member", { demo: false, packDrafts: true })).toBe(true);
+    expect(packsInSidebar("guest", { demo: false, packDrafts: true })).toBe(false);
+    for (const role of ["owner", "admin", "member", "guest"] as const) expect(packsInSidebar(role, { demo: true, packDrafts: true })).toBe(false);
+  });
+  it("leaves Packs out of the Settings list, and the page out of Settings, for whoever has it in the sidebar", () => {
+    const moved = settingsGroups("owner", true);
+    expect(moved.flatMap((g) => g.links.map((l) => l.href))).not.toContain("/settings/packs");
+    expect(inSettings("/settings/packs", moved)).toBe(false);
+    expect(inSettings("/settings/packs/drafts", moved)).toBe(false);
+    expect(inSettings("/settings/library", moved)).toBe(true);
+    expect(inSettings("/settings/packs", settingsGroups("member"))).toBe(true);
+    // Search finds it either way.
+    expect(workspaceLinks("owner").map((l) => l.href)).toContain("/settings/packs");
   });
   it("lists Tags for everyone but Guests", () => {
     for (const role of ["owner", "admin", "member"] as const) expect(hrefs(role)).toContain("/settings/tags");

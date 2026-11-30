@@ -1,14 +1,17 @@
 // The Marketplace contract (spec 0059, #1192): answers a service may send, and a table of answers it may not, held to
 // the check a service and Ziffr share; and the published schema, generated from the definitions the checks run.
 // UPDATE_REFERENCE=1 writes it.
+import { PACK_LIMITS } from "./pack.js";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-  checkMarketplaceAnswer, checkRevocation, checkWithdrawal, marketplaceKeyId, marketplacePackPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMA,
-  packSha256, REVOCATION_FORMAT, STATEMENT_FORMAT, verifyPackStatement, WITHDRAWAL_FORMAT, type MarketplaceAnswerKind, type MarketplaceKeys,
+  checkHandOverStatus, listedExtras, marketplaceSearchPath, UNSTATED_ZIFFR, checkMarketplaceAnswer, checkRevocation, checkWithdrawal, marketplaceKeyId, marketplacePackPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMA,
+  packSha256, REVOCATION_FORMAT, STATEMENT_FORMAT, statusFindings, verifyPackStatement, WITHDRAWAL_FORMAT, type MarketplaceAnswerKind, type MarketplaceKeys,
 } from "./marketplace.js";
+import { checkSchema } from "./json-check.js";
+import { packWithHandle } from "./marketplace-publish.js";
 import { run } from "./run.js";
 
 /** A key pair as a Marketplace would hold one: the public key as readers take it, its id, and a way to sign a text. */
@@ -49,6 +52,11 @@ function withdrawal(change: Record<string, unknown> = {}, by = SIGNING) {
 const restored = (change: Record<string, unknown> = {}, by = SIGNING) => withdrawal({ state: "restored", reason: undefined, ...change }, by);
 
 const LISTING = { id: "someone/shop", name: "Shop", summary: "Orders and revenue.", author: "Someone", license: "MIT", version: "1.0.0" };
+const KEY = "k".repeat(43);
+const ABOUT = { ...ASKED, sha256: packSha256(FILE) };
+const status = (state: string, more: Record<string, unknown> = {}) => ({ state, ...ABOUT, ...more });
+const FINDING = { path: "contents.metrics[0]", line: 3, message: "needs the field “name”." };
+
 const GOOD: [MarketplaceAnswerKind, string, unknown][] = [
   ["packs", "no Pack", { packs: [] }],
   ["packs", "a listing, with a new creator's mark and a field a reader does not know", { packs: [{ ...LISTING, newCreator: true, later: 1 }] }],
@@ -60,6 +68,16 @@ const GOOD: [MarketplaceAnswerKind, string, unknown][] = [
   ["updates", "a withdrawal taken back, beside an update of that Pack", { updates: [{ id: "other/club", version: "1.1.0" }], withdrawals: [restored()] }],
   ["updates", "a withdrawal signed by the reserve key after it revoked the signing key", { updates: [], withdrawals: [withdrawal({}, RESERVE)], revocations: [revocation()] }],
   ["updatesRequest", "what an Installation sends", { ziffr: "0.50.0", installed: [ASKED] }],
+  ["statusRequest", "a Status Key and nothing else", { statusKey: KEY }],
+  ["status", "a version that waits for the person", status("waiting-for-person")],
+  ["status", "a first version whose handle is not chosen yet", status("waiting-for-person", { id: "unpublished/shop" })],
+  ["status", "a version that waits for the signer", status("waiting-for-signer")],
+  ["status", "a version of Ziffr's own that waits for its release", status("waiting-for-release", { id: "ziffr/shop" })],
+  ["status", "a held version", status("held", { reasons: ["The first Pack of a new creator."] })],
+  ["status", "a refused version, with a finding with a line and one without", status("refused", { findings: [FINDING, { path: "", message: "Bad <name>, see https://x.example." }] })],
+  ["status", "a published version", status("published")],
+  ["status", "a withdrawn version", status("withdrawn", { reason: "It copied another Pack." })],
+  ["status", "a hand-over that expired", { state: "expired" }],
 ];
 
 const BAD: [MarketplaceAnswerKind, string, unknown, string][] = [
@@ -101,6 +119,29 @@ const BAD: [MarketplaceAnswerKind, string, unknown, string][] = [
   ["updates", "a revocation by the signing key", { updates: [], revocations: [revocation(RESERVE.id, SIGNING)] }, "signed by a reserve key"],
   ["updatesRequest", "a Workspace's name beside the list", { ziffr: "0.50.0", installed: [], workspace: "Acme" }, "workspace"],
   ["updatesRequest", "a Workspace beside a Pack", { ziffr: "0.50.0", installed: [{ ...ASKED, workspace: "Acme" }] }, "installed[0].workspace"],
+  ["statusRequest", "no key", {}, "needs the field “statusKey”"],
+  ["statusRequest", "a short key", { statusKey: "k".repeat(42) }, "statusKey"],
+  ["statusRequest", "a key that is a path", { statusKey: `../${"k".repeat(40)}` }, "statusKey"],
+  ["statusRequest", "a Workspace beside the key", { statusKey: KEY, workspace: "Acme" }, "workspace"],
+  ["status", "no state", ABOUT, "state"],
+  ["status", "a state nobody knows", status("approved"), "state"],
+  ["status", "a state without the file's fingerprint", { state: "published", ...ASKED }, "needs the field “sha256”"],
+  ["status", "an address beside a state", status("waiting-for-release", { id: "ziffr/shop", url: "https://evil.example" }), "url"],
+  ["status", "an id that is a path", status("published", { id: "../../etc/passwd" }), "id"],
+  ["status", "an expired hand-over that still names a file", status("expired"), "id"],
+  ["status", "a hold without a reason", status("held"), "needs the field “reasons”"],
+  ["status", "an empty list of reasons", status("held", { reasons: [] }), "reasons"],
+  ["status", "too many reasons", status("held", { reasons: Array.from({ length: MARKETPLACE_CONTRACT.reasons + 1 }, () => "Spam.") }), "reasons"],
+  ["status", "a reason with a link", status("held", { reasons: ["See https://evil.example"] }), "reasons[0]"],
+  ["status", "markup in a withdrawal's reason", status("withdrawn", { reason: "<b>Spam</b>" }), "reason"],
+  ["status", "a refusal without a finding", status("refused", { findings: [] }), "findings"],
+  ["status", "too many findings", status("refused", { findings: Array.from({ length: MARKETPLACE_CONTRACT.findings + 1 }, () => FINDING) }), "findings"],
+  ["status", "a control character in a finding", status("refused", { findings: [{ ...FINDING, message: "a\u001Bb" }] }), "findings[0].message"],
+  ["status", "a finding too long", status("refused", { findings: [{ ...FINDING, message: "x".repeat(MARKETPLACE_CONTRACT.findingMessage + 1) }] }), "findings[0].message"],
+  ["status", "a finding with a field of its own", status("refused", { findings: [{ ...FINDING, html: "x" }] }), "findings[0].html"],
+  ["status", "a line that is no line", status("refused", { findings: [{ ...FINDING, line: 0 }] }), "findings[0].line"],
+  ["status", "a published version without a handle", status("published", { id: "unpublished/shop" }), "no handle yet"],
+  ["status", "a wait for a release outside Ziffr's own", status("waiting-for-release"), "“ziffr/” only"],
 ];
 
 describe("the Marketplace's answers", () => {
@@ -113,6 +154,102 @@ describe("the Marketplace's answers", () => {
   });
   it("refuses what is not JSON, too big, too deep or says a field twice", () => {
     for (const text of ["<html>", "x".repeat(MARKETPLACE_CONTRACT.listBytes + 1), `{"packs":${"[".repeat(20)}${"]".repeat(20)}}`, '{"packs":[],"packs":[]}']) expect(checkMarketplaceAnswer("packs", text).ok).toBe(false);
+  });
+});
+
+/** A listing with everything spec 0072 added. */
+const FOUND = {
+  ...LISTING, description: "The moderator’s words.", audience: { functions: ["sales"], industries: ["saas"] }, tags: ["Sales", "B2B"], firstSteps: true, topics: ["money"],
+  featured: { rank: 1, line: "A good place to start." },
+};
+const listings = (...packs: unknown[]) => checkMarketplaceAnswer("packs", JSON.stringify({ packs }));
+
+describe("finding Packs (spec 0072)", () => {
+  it("takes an old listing and a new one", () => {
+    expect(listings(LISTING, { ...FOUND, id: "someone/other" }).ok).toBe(true);
+    expect(listings({ ...LISTING, audience: { industries: ["added-later"], laterPart: ["x"] }, topics: ["added-later"] }).ok).toBe(true);
+  });
+  it("is read by an older reader, which knows none of the new fields", () => {
+    const now = MARKETPLACE_SCHEMA.$defs!.packs!.properties!.packs!.items!;
+    const added = ["description", "audience", "tags", "madeFor", "firstSteps", "topics", "featured"];
+    const properties = Object.fromEntries(Object.entries(now.properties!).filter(([name]) => !added.includes(name)));
+    expect(checkSchema({ ...now, properties }, FOUND)).toEqual([]);
+  });
+  it.each([
+    ["too many tags", { tags: ["aa", "bb", "cc", "dd", "ee", "ff"] }, "tags"],
+    ["a description that is too long", { description: "x".repeat(PACK_LIMITS.summary + 1) }, "description"],
+    ["a description with a web address", { description: "See https://example.com" }, "description"],
+    ["an empty description", { description: "" }, "description"],
+    ["a tag twice", { tags: ["Sales", "sales"] }, "tags[1]"],
+    ["a fourth rank", { featured: { rank: 4, line: "x" } }, "featured.rank"],
+    ["a featured line that is too long", { featured: { rank: 1, line: "x".repeat(141) } }, "featured.line"],
+    ["a featured line with a web address", { featured: { rank: 1, line: "See https://example.com" } }, "featured.line"],
+    ["a featured Pack without a line", { featured: { rank: 1 } }, "featured"],
+  ])("a service may not send %s", (_name, change, path) => {
+    const r = listings({ ...LISTING, ...change });
+    expect(!r.ok && r.problems.some((p) => p.path.startsWith(`packs[0].${path}`))).toBe(true);
+  });
+  it("a service may not give a rank to two Packs", () => {
+    expect(listings(FOUND, { ...FOUND, id: "someone/other" }).ok).toBe(false);
+  });
+  it("a reader keeps what it knows and drops the rest, never the listing", () => {
+    expect(listedExtras(FOUND)).toEqual({ description: FOUND.description, audience: FOUND.audience, tags: FOUND.tags, firstSteps: true, topics: ["money"], featured: FOUND.featured });
+    expect(listedExtras({
+      audience: { industries: ["saas", "added-later", 3], functions: "sales", laterPart: ["x"] }, tags: ["<b>", "ok tag"], firstSteps: "yes",
+      topics: [1, "x".repeat(41), "money", "money"], featured: { rank: 1, line: "Read https://example.com" },
+    })).toEqual({ audience: { industries: ["saas"] }, tags: ["ok tag"], topics: ["money"] });
+    for (const description of ["", "<b>x</b>", "x".repeat(PACK_LIMITS.summary + 1), 7, null]) expect(listedExtras({ description })).toEqual({});
+    for (const odd of [null, 3, "x", [], { audience: null, tags: {}, topics: "money", featured: [] }]) expect(listedExtras(odd)).toEqual({});
+  });
+  it("a search is a request of its own, with nothing but its parameters", () => {
+    const asks = (value: unknown) => checkMarketplaceAnswer("searchRequest", JSON.stringify(value)).ok;
+    expect(asks({})).toBe(true);
+    expect(asks({ q: "sales", ziffr: UNSTATED_ZIFFR, function: "sales", industry: "saas", size: "11-50", customer: "b2b", tag: "B2B", firstSteps: "true" })).toBe(true);
+    expect(asks({ workspace: "x" })).toBe(false);
+    expect(asks({ tag: "<x>" })).toBe(false);
+    expect(asks({ firstSteps: "false" })).toBe(false);
+  });
+  it("builds the address of a search with every value encoded, and only what is given", () => {
+    expect(marketplaceSearchPath({})).toBe("v1/packs?q=");
+    expect(marketplaceSearchPath({ q: "a&tag=x #", ziffr: "0.22.0", tag: "B2B SaaS", industry: "", firstSteps: false }))
+      .toBe("v1/packs?q=a%26tag%3Dx%20%23&ziffr=0.22.0&tag=B2B%20SaaS");
+    expect(marketplaceSearchPath({ q: "half \ud800", size: "11-50", customer: "b2b", function: "sales", firstSteps: true }))
+      .toBe("v1/packs?q=half%20%EF%BF%BD&function=sales&size=11-50&customer=b2b&firstSteps=true");
+  });
+});
+
+describe("the status of a hand-over", () => {
+  const FIRST = JSON.stringify({ ...PACK, id: "unpublished/shop" }, null, 2);
+  const answer = (about: Record<string, unknown>, state = "waiting-for-signer") => JSON.stringify({ state, id: "someone/shop", version: "1.0.0", sha256: packSha256(FILE), ...about });
+  it("is taken for the file that was handed over", () => {
+    expect(checkHandOverStatus(answer({}), FILE)).toMatchObject({ ok: true, file: FILE });
+    expect(checkHandOverStatus(JSON.stringify({ state: "expired" }), FILE)).toMatchObject({ ok: true, file: FILE });
+  });
+  it("takes a handle put in the place of the one not chosen yet, and answers with the file as it is now", () => {
+    expect(checkHandOverStatus(answer({ id: "unpublished/shop", sha256: packSha256(FIRST) }, "waiting-for-person"), FIRST)).toMatchObject({ ok: true, file: FIRST });
+    const named = packWithHandle(FIRST, "someone")!;
+    expect(checkHandOverStatus(answer({ sha256: packSha256(named) }), FIRST)).toMatchObject({ ok: true, file: named });
+  });
+  it.each([
+    ["another Pack", FILE, { id: "someone/other" }, "id"],
+    ["another handle", FILE, { id: "thief/shop" }, "id"],
+    ["another name under a new handle", FIRST, { id: "someone/other" }, "id"],
+    ["another version", FILE, { version: "1.0.1" }, "version"],
+    ["another file", FILE, { sha256: "0".repeat(64) }, "sha256"],
+    ["the old fingerprint under a new handle", FIRST, { sha256: packSha256(FIRST) }, "sha256"],
+  ])("is refused about %s", (_name, file, about, path) => {
+    const res = checkHandOverStatus(answer(about), file);
+    expect(res.ok ? "" : res.problems[0].path).toBe(path);
+  });
+  it("carries the problems of a file cut to the contract's lengths", () => {
+    const many = Array.from({ length: 60 }, () => ({ path: "p".repeat(500), line: null, message: `\u0000${"\u{1F600}".repeat(500)}` }));
+    const findings = statusFindings(many);
+    expect(findings).toHaveLength(MARKETPLACE_CONTRACT.findings);
+    expect(findings[0]).not.toHaveProperty("line");
+    expect(checkHandOverStatus(answer({ findings }, "refused"), FILE).ok).toBe(true);
+    // The longest answer the contract allows fits its limit, with every character escaped.
+    const longest = statusFindings(Array.from({ length: 50 }, () => ({ path: "\\".repeat(200), line: Number.MAX_SAFE_INTEGER, message: "\\".repeat(300) })));
+    expect(checkHandOverStatus(answer({ findings: longest }, "refused"), FILE).ok).toBe(true);
   });
 });
 
@@ -198,6 +335,11 @@ describe("the addresses", () => {
 
 describe("ziffr-pack check-answer", () => {
   const answer = JSON.stringify({ file: FILE, ...signed() });
+  it("checks the status question and its answer", () => {
+    expect(run(["check-answer", "status-request", "s.json"], () => JSON.stringify({ statusKey: KEY })).code).toBe(0);
+    expect(run(["check-answer", "status", "s.json"], () => JSON.stringify(status("published"))).code).toBe(0);
+    expect(run(["check-answer", "status", "s.json"], () => JSON.stringify(status("approved"))).code).toBe(1);
+  });
   it("checks one answer, with the keys given", () => {
     expect(run(["check-answer", "version", "v.json", "--key", SIGNING.raw], () => answer)).toEqual({ out: ["v.json: a valid version answer."], code: 0 });
     expect(run(["check-answer", "version", "v.json", "--key", STRANGER.raw], () => answer).code).toBe(1);

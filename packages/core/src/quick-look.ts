@@ -13,12 +13,12 @@ import { currentValueNotes, type ShownNote } from "./value-notes";
 import { peopleIn } from "./submissions";
 import { noValuesWords } from "./total-rules";
 import { numberStyleOf } from "./workspace-settings";
-import { workspaceToday } from "./retention-setting";
 import { targetInEffect, type TargetInEffect } from "./target-in-effect";
 import { getSeriesValues } from "./workspace-data";
 import type { NumberStyle } from "./number-style";
 import type { YearStart } from "./periods";
 import type { Metric, Point } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** The Metric fields the panel draws, no more. */
 export type QuickLookMetric = Pick<Metric, "name" | "slug" | "period" | "sources" | "decimals" | "unit" | "unit_position" | "polarity" | "target_min" | "target_max" | "calculation_note" | "total"> & {

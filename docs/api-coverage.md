@@ -63,14 +63,60 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deleteDeck` (decks.ts): Deck building
 - `setDeckFooter` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
+- `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
+- `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
+- `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
+- `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
+- `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
+- `marketplacePackToStart` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace
 - `updateFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplaceUpdates` (marketplace.ts): the Marketplace
 - `marketplaceReportLinks` (marketplace.ts): the Marketplace
+- `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
+- `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
+- `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
+- `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `comparePackDraftUpload` (pack-draft-upload.ts): shows a creator what an uploaded file would do to their draft (spec 0073); no Access Key reaches a draft
+- `uploadPackDraft` (pack-draft-upload.ts): a creator uploads a Pack file at the Packs page (spec 0073); no Access Key reaches a draft
+- `replacePackDraftFromUpload` (pack-draft-upload.ts): a creator replaces their draft at the Packs page after seeing what changes (spec 0073)
+- `importPackDraftFromGithub` (pack-draft-github.ts): a creator imports a Pack file from GitHub at the Packs page (spec 0073); no Access Key reaches a draft
+- `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
+- `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
+- `packPublishing` (pack-draft-publish.ts): whether the Packs page offers a creator to publish (spec 0073); publishing needs a person in a browser
+- `preparePackHandOver` (pack-draft-publish.ts): a creator publishes their draft in a browser, where the Marketplace asks for a code (spec 0073); no Access Key reaches a draft
+- `keepPackStatusKey` (pack-draft-publish.ts): keeps what the Marketplace's window answered in the creator's browser (spec 0073); no Access Key reaches a draft
+- `refreshPackStatus` (pack-draft-publish.ts): a creator asks at the Packs page where their draft stands (spec 0073); no Access Key reaches a draft
+- `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
+- `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
+- `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
+- `widgetAsTemplate` (templates.ts): a widget read as a Widget Template for a Pack Draft, in memory (spec 0073); no Access Key reaches a draft
+- `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft
+- `addToPackDraft` (pack-draft-items.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftItems` (pack-draft-items.ts): what is in a Pack Draft is shown to its creator in person (spec 0073), never to an Access Key
+- `previewPackDraftRetake` (pack-draft-items.ts): the changes are shown to the draft's creator before one item is taken again (spec 0073); no Access Key reaches a draft
+- `retakePackDraftItem` (pack-draft-items.ts): a person confirms taking one item of their Pack Draft again (spec 0073); no Access Key reaches a draft
+- `previewPackDraftRemoval` (pack-draft-remove.ts): the draft's creator sees what else would go before confirming a removal (spec 0073); no Access Key reaches a draft
+- `removePackDraftItem` (pack-draft-remove.ts): a person confirms removing one item from their Pack Draft (spec 0073); no Access Key reaches a draft
+- `packDraftAbout` (pack-draft-steps.ts): what "Tell people" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftAbout` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftSetUp` (pack-draft-steps.ts): what "Set-up questions" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftMadeFor` (pack-draft-made-for.ts): the creator's own statement and tick, given in person after looking (spec 0073); no Access Key reaches a draft
+- `madeForOf` (pack-draft-made-for.ts): what a draft says it is made for and whether the tick holds, read for its creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `readPublishing` (pack-draft-record.ts): the sealed record of a draft's publishing, read by the core for its creator (spec 0073); no Access Key reaches a draft
+- `keepPublishing` (pack-draft-record.ts): writes that record for the draft's creator (spec 0073); no Access Key reaches a draft
+- `savePackDraftSetUp` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `previewPackDraft` (pack-draft-steps.ts): a draft is previewed by its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `readIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `installIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `readIncludedUpdate` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
@@ -96,6 +142,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `startPackStep` (pack-start.ts): Packs
 - `checkStart` (pack-start.ts): Packs
 - `startDrawing` (pack-start.ts): Packs
+- `startScreen` (pack-start.ts): Packs
 - `packAfter` (pack-after.ts): Packs
 - `packCards` (pack-after-card.ts): after a guided set-up, on the Pack's own screens
 - `holderPositions` (pack-after-holder.ts): after a guided set-up, on the Pack's own screens
@@ -147,6 +194,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
 - `fillInValue` (fill-in.ts): the Metric's or Workflow's owner filling in for a Submitter, on the Period Record in the app; the API and the MCP Server do not fill in for anyone (spec 0046, owner's decision), and a program submits its own values with its Access Key
 - `fillInOffer` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for, to draw the button in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
+- `undoOffers` (undo-offer.ts): reads what the viewer may still undo, to draw the Undo button in the app; changes nothing, and a program learns it from the refusal of an Undo
 - `workflowFillIns` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for on the Workflows page, to draw the buttons in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
@@ -158,6 +206,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveWorkflowTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveDashboardTemplate` (templates.ts): saving and managing templates and slide layouts
+- `knownOfPicked` (pack-export-guide.ts): what installed Packs say of things already picked, a part of Export as Pack and of a Pack Draft's steps; not a read of its own
+- `previewOfChecked` (packs.ts): the preview of a file already checked, a part of previewing a Pack and a Pack Draft; not a read of its own
+- `deckAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
+- `workflowAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
+- `dashboardAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `renameTemplate` (templates.ts): saving and managing templates and slide layouts
 - `deleteTemplate` (templates.ts): saving and managing templates and slide layouts
 - `nameVersion` (version-history.ts): a page's version history
@@ -314,6 +367,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `teamsConnection` (teams-connection.ts): the Teams connection
+- `startTeamsConnect` (teams-connection.ts): the Teams connection
+- `disconnectTeams` (teams-connection.ts): the Teams connection
+- `teamsAppFile` (teams-connection.ts): the Teams connection
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n
@@ -385,6 +442,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
 - `metricHistory` (dashboards.ts): the history page
+- `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
+- `frontPage` (front-page.ts): what the Front page of a dashboard draws for the person at the screen (spec 0074); switched off, and the API for it is not built
 - `canvasSeries` (access.ts): the dashboard canvas fetching more series; reads sealed Breakdown labels and Condensed Values, which opening makes a read that may create a Workspace Key
 - `connectorsView` (page-data.ts): what a page reads
 - `sourcesView` (page-data.ts): what a page reads

@@ -6,7 +6,7 @@ import { planStart } from "@ziffr/core/pack-start-plan";
 import { startSteps, type StartDeclarations, type StartRoom } from "@ziffr/core/pack-start-steps";
 import { addPasted, eligible, limitWords, readPeopleList, startAnswers, stepProblem, tickedShares, toChoices, type Answers, type LinesStep } from "./answers";
 import { draftKey, dropAllDrafts, keepDraft, loadDraft, readDraft } from "./draft";
-import { packRefOf } from "./paths";
+import { marketplaceSetUpPath, packRefOf } from "./paths";
 import { askedWhen } from "./when";
 
 const room: StartRoom = { metrics: null, trial: null, practice: false };
@@ -140,6 +140,10 @@ describe("addresses and days", () => {
   it("reads which Pack an address names", () => {
     expect(packRefOf("ziffr--sales-forecast")).toEqual({ included: "ziffr/sales-forecast" });
     expect(packRefOf("12")).toEqual({ install: 12 });
+    // A Marketplace Pack by id and version, an id with two hyphens in a row included.
+    expect(packRefOf(marketplaceSetUpPath("someone/a--b", "1.2.0").slice("/use-pack/".length))).toEqual({ marketplace: "someone/a--b", version: "1.2.0" });
+    expect(marketplaceSetUpPath("ziffr/online-shop", "1.5.0")).toBe("/use-pack/ziffr~online-shop~1.5.0");
+    for (const bad of ["a~b", "a~b~1.2", "a~b~latest", "a~b~01.0.0", "a~..~1.0.0", "A~b~1.0.0", "a~b~1.0.0~c", `a~${"b".repeat(61)}~1.0.0`]) expect(packRefOf(bad)).toBeNull();
     for (const bad of ["0", "ziffr", "a--b--c", "../x", "A--b", "1e3"]) expect(packRefOf(bad)).toBeNull();
   });
 

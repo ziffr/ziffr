@@ -31,6 +31,7 @@ import { CALCULATION_NOTE_MAX } from "./calculation-note";
 import { getMetrics, getSeriesValues } from "./workspace-data";
 import { peopleFor, visibleMetricIds } from "./access";
 import type { Metric, SourceId } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** Metrics one key may create in any 24 hours; the database enforces it (migration 20261116090000). */
 export const METRICS_PER_DAY = 50;
@@ -402,7 +403,7 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
   if (!Array.isArray(items) || items.length < 1 || items.length > SERIES_ITEMS_MAX) throw new MetricChangeRefused(`Send 1 to ${SERIES_ITEMS_MAX} items.`);
   const span = metric.period;
   const ys = await yearStartFor(actor.workspaceId, span);
-  const now = periodStart(new Date(), span, ys);
+  const now = periodStart(await workspaceToday(actor.workspaceId), span, ys);
   const last = new Map<string, number | null>();
   for (const it of items) {
     const period = typeof it?.period === "string" ? it.period : "";

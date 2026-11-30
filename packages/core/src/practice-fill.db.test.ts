@@ -10,16 +10,17 @@ import { Forbidden } from "./actor";
 import { db } from "./db";
 import { fillSetUpNumbers, offersMadeUpNumbers, type PracticeFillStep } from "./practice-fill";
 import { madeUpPeriods } from "./practice-numbers";
+import { installIncludedPack } from "./included-packs";
 import { setUpFromPack } from "./pack-setup";
 import { installPackFile } from "./packs";
 import { openRows } from "./sealed-columns";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
-import { workspaceToday } from "./retention-setting";
 import { getMetrics } from "./workspace-data";
 import { runWorkflows } from "./workflow-engine";
 import { workingPeriod } from "./workflow-rules";
 import { repoFile } from "./test/repo-file";
 import { workspace } from "./test/db-fixtures";
+import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -102,7 +103,8 @@ async function forecast() {
   const me = await w.person("owner", { id: w.practiceFor! });
   const [anna, ben] = [await w.madeUp("member"), await w.madeUp("member")];
   const actor = w.actor(me);
-  const install = await installPackFile(actor, readFileSync(repoFile("packs/sales-forecast.pack.json"), "utf8"), { unsigned: true, assistantTexts: true });
+  // Ziffr's own, so the numbers fit together as its relations say: an uploaded file would get the general ones.
+  const install = await installIncludedPack(actor, "ziffr/sales-forecast", { assistantTexts: true });
   const line = (name: string, person: string) => ({ repeat: "rep", name, people: [{ position: "seller", people: [person] }] });
   const made = await setUpFromPack(actor, install, {
     metrics: ["commit", "best-case", "closed-quarter", "pipeline", "team-commit", "team-best-case", "team-closed", "team-pipeline", "quota", "commit-gap", "commit-share", "coverage"],

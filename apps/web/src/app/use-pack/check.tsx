@@ -46,7 +46,7 @@ function summaryRows(steps: StartStep[], plan: StartPlan, answers: Answers, decl
   rows.push(["Asked", namesWords(plan.asked.map((a) => nameOf(a.person))) || "Nobody for now"]);
   const when = askedWhen(plan, declarations, clock);
   if (when.length) rows.push(["When", when.join(" ")]);
-  rows.push(["Ziffr creates", together([count(plan.metrics.length, "Metric"), count(plan.dashboards.length, "dashboard"), count(plan.decks.length, "slide deck"), count(plan.workflows.length, "Workflow")].filter((x) => x !== null))]);
+  rows.push(["Ziffr creates", together([count(plan.metrics.length, "Metric"), count(plan.dashboards.length, "dashboard"), count(plan.decks.length, "slide deck"), count(plan.workflows.length, "Workflow"), count(declarations.widgets ?? 0, "Widget Template")].filter((x) => x !== null))]);
   if (plan.contacts.length) rows.push(["Added as Contacts", namesWords(plan.contacts.map(nameOf))]);
   return rows;
 }

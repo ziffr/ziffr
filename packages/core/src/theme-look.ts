@@ -3,6 +3,7 @@
 // nothing else. Every colour is checked for contrast here (WCAG AA), so a brand colour that is too light to read is
 // replaced by a readable shade of it. Never Appearance, which is only for Ziffr's own screens. Pure.
 import { cleanLogo } from "@ziffr/pack/logo";
+import { contrastRatio, readableOn } from "@ziffr/pack/theme-dark";
 import { FONTS, HEX } from "./themes";
 import type { FontId, Theme } from "./types";
 
@@ -25,34 +26,10 @@ export type ThemeLook = {
   fontBody: FontId;
 };
 
-const channel = (n: number) => { const c = n / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-const rgb = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const hex = ([r, g, b]: number[]) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-
 // The logo checks live in @ziffr/pack (MIT), so `npx @ziffr/pack check` and the server run one copy (spec 0039).
 export { cleanLogo, LOGO_MAX_BYTES, LOGO_MAX_PIXELS, logoOk, svgIsPlain } from "@ziffr/pack/logo";
-
-/** The contrast ratio of two colours written as #RRGGBB (1 to 21). */
-export function contrastRatio(a: string, b: string): number {
-  const l = (h: string) => { const [r, g, bl] = rgb(h); return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(bl); };
-  const [hi, lo] = [l(a), l(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-/** The colour, or the nearest shade of it that reads on `ground` at `min` : 1 (darker on a light ground, lighter on a
- * dark one); the plain text colour of the ground when no shade does. */
-export function readableOn(color: string, ground: string, min = 4.5): string {
-  if (!HEX.test(color) || !HEX.test(ground)) return "#000000";
-  if (contrastRatio(color, ground) >= min) return color.toUpperCase();
-  const target = contrastRatio(ground, "#FFFFFF") > contrastRatio(ground, "#000000") ? 255 : 0;
-  const from = rgb(color);
-  for (let step = 1; step <= 20; step++) {
-    const t = step / 20;
-    const shade = hex(from.map((v) => v + (target - v) * t));
-    if (contrastRatio(shade, ground) >= min) return shade;
-  }
-  return target ? "#FFFFFF" : "#000000";
-}
+// So do the contrast functions: a Theme file's dark colours are held to them (spec 0074).
+export { contrastRatio, readableOn };
 
 /** Black or white, whichever reads better on a fill of this colour (the text of a button in the accent). */
 export const onFill = (fill: string): string => (contrastRatio("#FFFFFF", fill) >= contrastRatio("#000000", fill) ? "#FFFFFF" : "#000000");

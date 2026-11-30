@@ -15,7 +15,7 @@ import type { Action, Metric, PeriodStateName } from "./types";
 
 /** One step of a period's value, in the order it happened. */
 export type PeriodStep = {
-  kind: "submitted" | "filled_in" | "replaced" | "correction_proposed" | "correction_accepted" | "correction_declined" | "approved" | "sent_back" | "published" | "locked" | "unlocked";
+  kind: "submitted" | "filled_in" | "replaced" | "correction_proposed" | "correction_accepted" | "correction_declined" | "approved" | "sent_back" | "published" | "locked" | "unlocked" | "undone";
   /** When it happened; null for a step whose time was not kept. */
   at: string | null;
   /** Who did it, by name; null when nobody did (a Workflow closing the period). For a Filled-in Value, whose it is. */
@@ -24,7 +24,8 @@ export type PeriodStep = {
   enteredBy: string | null;
   /** Where it came from, such as "Slack" or "Web form"; null for steps that have no channel. */
   channel: string | null;
-  /** The value the step is about, for a submitted, replaced or Correction step. */
+  /** The value the step is about, for a submitted, replaced, Correction or undone step; null for an undone addition,
+   * of which only the total before the Undo was kept. */
   value: number | null;
   /** Whether a later step replaced this value: shown struck through. */
   superseded: boolean;
@@ -52,6 +53,8 @@ export type PeriodRecord = {
   originalValue: number | null;
   /** Where the period is in its Workflow; null for a Metric without one, or before it started. */
   state: PeriodStateName | null;
+  /** With "submitted": the value is a running total that is not final yet (GLOSSARY: Submission Rule). */
+  soFar?: boolean;
   /** The Workflow's note on the period, such as why a value waits. */
   note: string | null;
   steps: PeriodStep[];
@@ -65,6 +68,28 @@ const unlockReason = (note: string | null | undefined) => /^Unlocked by [^\n]*? 
 
 /** How much of a Thread's first message the page shows: the rest is one click away. */
 const FIRST_WORDS = 280;
+
+/** The values undone in one period, and the history rows an Undo made current again, which are therefore not shown as
+ * replaced. Only for `periodRecord`, which has checked that the Metric is the viewer's to see. */
+async function undoneValues(ws: string, metricId: number, period: string): Promise<{ values: { sender: string; at: string; value: number | null; source: string | null }[]; restored: Set<number> }> {
+  const { data, error } = await db().from("value_recordings").select("op, sender_id, undone_at, undone_history_id, previous_history_id")
+    .eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).not("undone_at", "is", null).order("undone_at").order("id");
+  if (error) throw new Error("The undone values could not be read.", { cause: error });
+  const found = data ?? [];
+  const restored = new Set(found.filter((r) => r.op === "overwrite" && r.previous_history_id).map((r) => Number(r.previous_history_id)));
+  if (!found.length) return { values: [], restored };
+  const { data: kept, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, source")
+    .eq("workspace_id", ws).eq("metric_id", metricId).in("id", found.map((r) => Number(r.undone_history_id)));
+  if (unread) throw new Error("The undone values could not be read.", { cause: unread });
+  const rows = new Map((await openRows("observation_history", ws, (kept ?? []) as Record<string, unknown>[])).map((h) => [Number(h.id), h]));
+  const values = found.map((r) => {
+    const row = rows.get(Number(r.undone_history_id));
+    // The history row of an addition holds the total, which is not what was sent.
+    const value = r.op !== "add" && typeof row?.value === "number" ? row.value : null;
+    return { sender: String(r.sender_id), at: String(r.undone_at), value, source: row?.source ? String(row.source) : null };
+  });
+  return { values, restored };
+}
 
 type Draft = PeriodStep & { sort: number };
 type Message = { id: number; action_id: number; author_id: string; body: string; correction_value: unknown; correction_status: string | null; created_at: string };
@@ -83,17 +108,18 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   if (!visible.has(metric.id)) return null;
   if (periodStart(period, metric.period, yearStart) !== period) return null;
 
-  const [{ data: obsRows }, { data: filledRows }, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn] = await Promise.all([
+  const [{ data: obsRows }, { data: filledRows }, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn, undos] = await Promise.all([
     db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
     // Filled-in Values the submitter later replaced stay in the history with who entered them (a Superseded Value).
     db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by, source, recorded_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).not("entered_by", "is", null).order("recorded_at").order("id"),
-    db().from("period_states").select("row_key, state, note, updated_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle().then(async (r) => ({ data: r.data ? (await openRows("period_states", ws, [r.data]))[0] : null })),
+    db().from("period_states").select("row_key, state, note, updated_at, so_far").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle().then(async (r) => ({ data: r.data ? (await openRows("period_states", ws, [r.data]))[0] : null })),
     db().from("actions").select("*").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id"),
     // The few events of this Metric that belong to a period's story; their details are opened below.
     db().from("audit_events").select("id, at, actor_id, actor_name, kind, details").eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", String(metric.id))
       .in("kind", ["approval.given", "approval.sent_back", "approval.skipped", "self_check.confirmed", "self_check.corrected", "correction.accepted", "correction.declined", "period.locked", "period.unlocked"])
       .order("id", { ascending: false }).limit(2000),
     fillInOffer(actor, metric.id, period),
+    undoneValues(ws, metric.id, period),
   ]);
 
   // Threads this person may read, and no others: what is not theirs to read is left out whole, with its Corrections.
@@ -113,6 +139,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   }
   for (const m of messages) people.add(m.author_id);
   for (const e of events) if (e.actor_id) people.add(e.actor_id);
+  for (const u of undos.values) people.add(u.sender);
   // A Guest is told only their own name (peopleFor), and no Feed's: everyone else is "Someone".
   const guest = actor.role === "guest";
   const [inWorkspace, { data: feeds }] = await Promise.all([
@@ -133,7 +160,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   const channelOf = (o: Record<string, unknown>) => (o.imported ? "Import" : SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? String(o.source));
   // A Filled-in Value the submitter replaced: kept in the history, struck through, still saying who entered it.
   // A Guest is not told that a value was filled in at all (as in the widget's history, spec 0046 story 10): it reads as the submitter's own.
-  const replacedFilled = guest ? [] : (await openRows("observation_history", ws, (filledRows ?? []) as Record<string, unknown>[])).filter((o) => typeof o.value === "number");
+  const replacedFilled = guest ? [] : (await openRows("observation_history", ws, ((filledRows ?? []) as Record<string, unknown>[]).filter((o) => !undos.restored.has(Number(o.id))))).filter((o) => typeof o.value === "number");
   for (const o of replacedFilled) push({ kind: "filled_in", at: o.recorded_at as string, person: who(o.submitter_id), enteredBy: who(o.entered_by), value: Number(o.value), superseded: true, channel: channelOf(o) });
   obs.forEach((o, i) => {
     // A value a Correction changed in place was submitted as its original; the Correction's own steps carry the new one.
@@ -144,6 +171,9 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
     push({ kind: filled ? "filled_in" : first ? "submitted" : "replaced", at: o.created_at as string, person: who(o.submitter_id), enteredBy: filled ? who(o.entered_by) : null, value: corrected ? Number(o.original_value) : Number(o.value), superseded: i < obs.length - 1 || corrected,
       channel: channelOf(o) });
   });
+
+  // Values their sender took back (GLOSSARY: Undo), struck through, with who and when.
+  for (const u of undos.values) push({ kind: "undone", at: u.at, person: who(u.sender), value: u.value, channel: u.source ? channelOf({ source: u.source }) : null, superseded: true });
 
   // Corrections proposed in a Thread this person reads, and how each was decided: by the owner (Audit Log event), or by
   // the submitter for their own value in a Self-check.
@@ -213,5 +243,5 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // A Derived Metric has no values of its own: its value for the period is computed from its inputs.
   if (metric.formula) value = (await getSeriesOf(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period)?.value ?? null;
   const { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position } = metric;
-  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue: last && last.original_value !== null ? Number(last.original_value) : null, state, note: (stateRow?.note as string | null) ?? null, steps, threads, fillIn };
+  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue: last && last.original_value !== null ? Number(last.original_value) : null, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note: (stateRow?.note as string | null) ?? null, steps, threads, fillIn };
 }

@@ -47,7 +47,7 @@ Making a Workspace is part of **First Steps**, which the next section describes.
 
 ## First Steps
 
-**First Steps** is the guided start of a new Workspace: one question to a screen, in three chapters, **About you**, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes.
+**First Steps** is the guided start of a new Workspace: one question to a screen, in three chapters, **About you**, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**.
 
 ### The questions
 
@@ -101,6 +101,8 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 | An invited **Member** | The short [Setup Guide](#the-setup-guide). |
 | A **Guest** | Nothing. |
 | The demo and a Practice Workspace | Never. |
+
+Where a new Workspace is a trial, **New workspace** first says whether you can make another one. One trial holds [three Workspaces](16-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (**Sign out** if you have no Workspace yet) and any Workspace you may ask to join.
 
 ## The Setup Guide
 
@@ -186,7 +188,7 @@ Under **Workspace → Members and Groups**, invite colleagues by email or with a
 
 People who only send in a number, such as an outside bookkeeper, can be added as **Contacts**. They need no login and use their personal form link, email or Slack. Create **Groups** such as "Management" or "Sales" so you can share with many people at once.
 
-Your time zone, the hour at which Ziffr asks for values and sends reminders each day, and the month your year starts in are changed under **Workspace → General**. Ziffr counts working days and Due Dates in this time zone.
+Your time zone, the hour at which Ziffr asks for values and sends reminders each day, and the month your year starts in are changed under **Workspace → General**. Ziffr counts working days and Due Dates in this time zone, and it decides which day, week, month, quarter or year a value is for.
 
 ### Let Ziffr ask for the numbers
 

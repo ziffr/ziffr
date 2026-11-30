@@ -41,7 +41,7 @@ function runExport(file: string, read: (path: string) => string): { out: string[
   return { out: [`${file}: a valid Workspace Export of “${res.header.workspace.name}”, ${res.records.toLocaleString("en")} records, ${res.counts.metric} Metrics and ${res.counts.value.toLocaleString("en")} values.`], code: 0 };
 }
 
-const ANSWERS: Record<string, MarketplaceAnswerKind> = { packs: "packs", version: "version", updates: "updates", "updates-request": "updatesRequest" };
+const ANSWERS: Record<string, MarketplaceAnswerKind> = { packs: "packs", version: "version", updates: "updates", "updates-request": "updatesRequest", status: "status", "status-request": "statusRequest" };
 
 /** `check-answer`: one answer of a Marketplace held to the contract; the keys given also verify its signatures. */
 function runAnswer(kind: string, file: string, options: string[], read: (path: string) => string): { out: string[]; code: number } {

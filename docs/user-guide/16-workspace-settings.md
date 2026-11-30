@@ -25,7 +25,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Members and Groups** | Everyone but Guests | Below |
 | **Connectors** | Everyone | Below |
 | **Workflows** | Everyone but Guests | In [Workflows](11-workflows.md) |
-| **Packs** | Everyone but Guests | In [Packs](19-packs.md) |
+| **Packs** | Members without My Packs, and the demo; for everyone else it is a row of the sidebar | In [Packs](19-packs.md) |
 | **Library** | Everyone but Guests | Below |
 | **Access Keys** | Everyone but Guests | Below |
 | **Feeds** | Owners and Admins | Below |
@@ -37,11 +37,11 @@ On a phone these pages are listed under **More** in the bar at the bottom, and *
 
 A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone", **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Version history of a Theme is not open to them. Their **Connectors** page shows their own Delivery Preferences, their **Workflows** are those of the Metrics shared with them (the page still opens from a link), and **Changes** lists changes to what they may see.
 
-General, Packs, Library, Access Keys, Feeds and Usage open inside the settings area. It has a side list in three parts: **Workspace** (**General**, **Size and Retention**, **Themes**, **Packs**, **Library**, **Tags** and, for the Owner, **Workspace Export**), **Programs** (**Access Keys**, **Feeds**, **Webhooks**) and **Records** (**Changes**, **Usage**, **Audit log**), showing only the pages your role can use. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr name. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
+General, Library, Access Keys, Feeds and Usage open inside the settings area, and so does Packs for those who have no **Packs** row in the sidebar. It has a side list in three parts: **Workspace** (**General**, **Size and Retention**, **Themes**, **Packs** (only without the sidebar row), **Library**, **Tags** and, for the Owner, **Workspace Export**), **Programs** (**Access Keys**, **Feeds**, **Webhooks**) and **Records** (**Changes**, **Usage**, **Audit log**), showing only the pages your role can use. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr name. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
 
 ### In the sidebar
 
-In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens four places: **Members and Groups**, **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Outbox** and **Who gets what**) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Size and Retention** for Owners and Admins, **Themes**, **Packs**, **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in the side panel beside the page you land on.
+In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens four places: **Members and Groups**, **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Outbox** and **Who gets what**) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Size and Retention** for Owners and Admins, **Themes**, **Packs** for those without the sidebar row (see [Packs](#packs)), **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in the side panel beside the page you land on.
 
 ## Starting a Workspace
 
@@ -79,6 +79,10 @@ An Installation can lower or raise the size the import accepts with `ZIFFR_IMPOR
 Hosted Ziffr offers **Trial Workspaces** instead; a Ziffr that somebody else runs has none, and every Workspace made there is an ordinary one. What the page then says works in a trial, email first, follows what this Ziffr is set up with, also on its [Installation settings](18-installation-settings.md) page. The sign-in page then says, in one line under its heading, that a new address gets an account from the same link; the demo, where it is offered, is a small **Try the demo** link below the form. Where the Ziffr has set it up, a short check against bots by Cloudflare sits above **Send me a sign-in link**; the button works once it has passed. After signing in, First Steps makes one Trial Workspace for you alone. It starts empty, and First Steps leads you to your first metric (a team can start with a ready-made set instead); nothing in it is made up, so the first value is yours. Add the Metrics you really track as in any Workspace; once you have recorded a value of your own, you can invite colleagues by email (see below), nothing is sent to a Contact for real, and the trial is deleted after the number of days the page names.
 
 A new trial starts with [First Steps](07-getting-started.md#first-steps), the same as every new Workspace. What is different in a trial: invitations, and choosing a colleague to send the values, stay closed until your first value has arrived, and the line above the page, the trial's own, has **Try it** and **Download your values**. **Try it**, under its **Feeds** card, offers the trial's Owner **A key for n8n** once the trial has [the example](#the-example-in-a-trial): a page that makes a Feed for Cups of coffee, named "n8n (from the Trial guide)", and a Feed Key that works until the trial ends. It shows the key once with **Copy**, the settings of n8n's HTTP Request node, the same call for a terminal and a ready n8n workflow filled in with this Ziffr's address, Cups of coffee and the key: **Download the n8n workflow** or **Copy it**, then in n8n open a new workflow, paste it (Ctrl/Cmd+V) or import the file, and press Execute workflow; a number from 1 to 5 arrives in Ziffr. The key sits in the workflow's request so it works at once; for real use it belongs in an n8n credential (Header Auth). Pressing it again makes no second Feed: it says a key already works, and **Replace the key** stops the old one and shows a new one. The address for connecting Claude is on **Connected assistants**, and Webhooks are on **Webhooks**, both within the trial's limits.
+
+#### Three Workspaces in a trial
+
+One trial may hold **three Workspaces**. As the Owner of a running trial, choose **New workspace** in the Workspace switcher to make a second or third one, for example for a Pack you want to look at on its own. All of them end on the same day as your first: a new one gives no extra time. Each has its own Trial limits and reaches only what a trial reaches. The page says so before you name it, or says why you cannot make one: your trial already holds three, you belong to a Workspace without owning a running trial (you were invited, or you are a Member of a full Workspace), your trial has ended, or this Ziffr takes no more trials just now. Deleting one frees its place, and the end day stays. What it had sent (invitation emails and messages of the last 24 hours, and that day's Webhook sends) still counts for the other Workspaces of the trial and for a new one, until that time has passed. When you own more than one, ending one deletes only that Workspace; you stay signed in, and your account goes with your last one.
 
 #### The example in a trial
 
@@ -167,7 +171,7 @@ On the same page as the Workspace's time, Owners and Admins can set the default 
 
 ### Workspace time
 
-Ziffr counts days, working days and Due Dates in the Workspace's own time. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
+Ziffr counts days, working days and Due Dates in the Workspace's own time. So is the day, week, month, quarter or year a value is for: a value sent just after midnight here counts for the new day, a period that has not begun here is refused as in the future, and "yesterday" in a reply means the day before this Workspace's today. This is the same for everyone in the Workspace, wherever they are. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
 
 | Option | What it does |
 | --- | --- |
@@ -413,6 +417,16 @@ A bot cannot find anyone by email or phone number, so everyone connects their ow
 
 Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The box says so as well.
 
+### Microsoft Teams
+
+Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Only Owners and Admins see it (never in the demo or a Practice Workspace). Ziffr does not send anything by Teams yet beyond the answer to your code.
+
+1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
+2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
+3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+
+**Disconnect Teams** makes the Workspace forget the organisation and ends a code still waiting; the app stays in Teams until your administrator removes it.
+
 ### When an account is connected to you
 
 Ziffr emails a Member when a Telegram or Slack account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
@@ -517,7 +531,7 @@ In the demo, a **Demo controls** box shows two pretend inboxes, one for Slack an
 
 ## Packs
 
-Packs, ready-made Metric Catalog entries, templates, designs and Themes, have a chapter of their own: [Packs](19-packs.md). Open them with **Workspace → Packs**.
+Packs, ready-made Metric Catalog entries, templates, designs and Themes, have a chapter of their own: [Packs](19-packs.md). Owners and Admins, and Members while My Packs is switched on, open them with **Packs** in the sidebar (on a phone, in **More**); other Members with **Workspace → Settings → Packs**.
 
 ## Tags
 
@@ -679,7 +693,7 @@ Under the Metrics not opened, **Archive these Metrics?** lists the ones that are
 
 ### Your Usage as Metrics
 
-If you want these figures as Metrics of their own, with a dashboard, Targets and Alerts, install the **Workspace usage** Pack (**Workspace → Packs → Ziffr's own Packs**, or **Choose a Pack file…** with `packs/workspace-usage.pack.json`) and set it up with [Use this pack](19-packs.md#use-this-pack). A program then sends the figures: make an Access Key with **Read usage figures** and a Feed with a Feed Key, and run the Usage Feed with `--workspace` (see the [Usage guide](../guides/usage.md#your-own-workspaces-figures)). They are ordinary Metrics: the Pack has 18 of them, they count towards the Workspace Limit, and everyone who sees them sees the numbers, so while fewer than three people are in the Workspace the values, views and Submitters without values stay out. They count only what the key's creator sees (a Workspace Role grants no Metric), so a Metric that is private to someone else is not in them.
+If you want these figures as Metrics of their own, with a dashboard, Targets and Alerts, install the **Workspace usage** Pack (**Packs → Find a Pack**, or **Choose a Pack file…** with `packs/workspace-usage.pack.json`) and set it up with [Use this pack](19-packs.md#use-this-pack). A program then sends the figures: make an Access Key with **Read usage figures** and a Feed with a Feed Key, and run the Usage Feed with `--workspace` (see the [Usage guide](../guides/usage.md#your-own-workspaces-figures)). They are ordinary Metrics: the Pack has 18 of them, they count towards the Workspace Limit, and everyone who sees them sees the numbers, so while fewer than three people are in the Workspace the values, views and Submitters without values stay out. They count only what the key's creator sees (a Workspace Role grants no Metric), so a Metric that is private to someone else is not in them.
 
 ### The monthly email
 

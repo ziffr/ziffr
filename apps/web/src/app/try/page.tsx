@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckCircle2, Circle } from "lucide-react";
-import { currentActor } from "@/lib/viewer";
+import { currentActor, myWorkspaces } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { WayLine } from "@/components/way-state";
@@ -49,6 +49,8 @@ export default async function TryItPage() {
   // The core gives it to the trial's Owner only, once there is something to send to; nobody else gets the link.
   const n8n = Boolean(await trialFeedKey(actor).catch(() => null));
   const done = ways.filter((w) => tried[w.way]).length;
+  // Whether their account goes with this Workspace, for the words of the delete button (spec 0072).
+  const only = (await myWorkspaces(actor.personId)).length <= 1;
   return (
     <>
       <PageHeader title="Try it" sub={`How values and messages travel in your trial, and how to try each way. ${done} of ${ways.filter((w) => w.state === "real").length} real ways tried so far.`} />
@@ -90,7 +92,7 @@ export default async function TryItPage() {
           {NEVER.map((n) => <li key={n}>{n}</li>)}
         </ul>
         <p className="mt-3 text-muted-foreground">Your trial ends on {ends.toISOString().slice(0, 10)}. A week later it is deleted with everything in it. <a href="/try/download" className="underline">Download your values</a> to keep them, or end it now.</p>
-        <div className="mt-3"><EndTrialButton /></div>
+        <div className="mt-3"><EndTrialButton only={only} /></div>
       </section>
     </>
   );

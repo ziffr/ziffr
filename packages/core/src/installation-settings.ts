@@ -17,6 +17,7 @@ import { secretsKey, sealSecret } from "./secrets";
 import { botUsername, forgetTelegramBot, registerTelegramWebhook, TELEGRAM_NEEDS_HTTPS, telegramBot, telegramWebhookUrl } from "./telegram-connection";
 import { callTelegram, TELEGRAM_TOKEN, TelegramError, telegramEnabled, telegramPolling, telegramToken } from "./telegram-api";
 import { slackEnabled } from "./slack-api";
+import { teamsApp, teamsId, teamsPreview } from "./teams-api";
 import { slackCreateAppLink, slackEventsCheckedAt } from "./slack-setup";
 import { defaultLimitFrom, limitLabel, limitNumber, syncDefaultLimit } from "./workspace-limits";
 import { marketplaceConfig, marketplaceUrlProblem, MARKETPLACE_DEFAULT_URL } from "./marketplace";
@@ -107,6 +108,9 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_SLACK_CLIENT_ID: (v) => (/^\d{4,20}\.\d{4,20}$/.test(v) ? null : "The Client ID is two numbers with a dot between them, such as 1234567890.1234567890."),
   ZIFFR_SLACK_CLIENT_SECRET: (v) => (/^[A-Za-z0-9]{32,128}$/.test(v) ? null : "The Client Secret is letters and digits, as Slack shows it under App Credentials."),
   ZIFFR_SLACK_SIGNING_SECRET: (v) => (/^[A-Za-z0-9]{32,128}$/.test(v) ? null : "The Signing Secret is letters and digits, as Slack shows it under App Credentials."),
+  ZIFFR_TEAMS_APP_ID: (v) => (teamsId(v) ? null : "The App ID has 36 letters, digits and dashes, such as 00000000-0000-0000-0000-000000000000."),
+  ZIFFR_TEAMS_APP_SECRET: (v) => (/^\S{8,256}$/.test(v) ? null : "The client secret has 8 to 256 characters, without spaces."),
+  ZIFFR_TEAMS_TENANT_ID: (v) => (teamsId(v) ? null : "The Tenant ID has 36 letters, digits and dashes, such as 00000000-0000-0000-0000-000000000000."),
   ZIFFR_DEFAULT_METRICS_LIMIT: (v) => problemOf(() => limitNumber(v)),
   ZIFFR_DEFAULT_LIMIT_LABEL: (v) => problemOf(() => limitLabel(v)),
   ZIFFR_TURNSTILE_SITE_KEY: (v) => (/^[A-Za-z0-9_-]{10,100}$/.test(v) ? null : "The site key is letters, digits, - and _, as Cloudflare shows it, such as 0x4AAAAAAA…."),
@@ -193,6 +197,11 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (!/^https?:\/\/[^\s/]+/.test(settings.ZIFFR_SITE_URL ?? "")) return { working: false, detail: "Needs ZIFFR_SITE_URL on the server." };
     return { working: false, detail: "Needs all three values from Slack." };
   }
+  if (id === "teams") {
+    if (teamsApp(settings)) return { working: true, detail: null };
+    if (!["ZIFFR_TEAMS_APP_ID", "ZIFFR_TEAMS_APP_SECRET", "ZIFFR_TEAMS_TENANT_ID"].some((n) => settings[n])) return { working: false, detail: null };
+    return { working: false, detail: "Needs all three values from Microsoft, and ZIFFR_SITE_URL on the server as a public https address." };
+  }
   if (id === "slides") {
     const set = settings.ZIFFR_TLDRAW_LICENSE_KEY?.trim();
     if (!set) return { working: false, detail: null };
@@ -262,8 +271,9 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     return { ...s, source, value: s.secret ? null : raw, hint, unreadable: stored.unreadable.has(s.name) };
   };
   return {
-    // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040).
-    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
+    // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040). No Teams section without
+    // its preview switch (spec 0076).
+    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
     canSeal: secretsKey() !== null,
     siteUrl: process.env.ZIFFR_SITE_URL ?? null,
     slack: { createAppLink: slackCreateAppLink(process.env.ZIFFR_SITE_URL), eventsCheckedAt: await slackEventsCheckedAt(settings) },
@@ -277,7 +287,7 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   await assertInstallationAdmin(actor);
   const sec = SETTINGS_SECTIONS.find((s) => s.id === section);
   if ((sec?.id === "trials" || sec?.id === "trial_limits") && !hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
-  if (!sec?.ready) throw new Error("This section cannot be set up here yet.");
+  if (!sec?.ready || (sec.id === "teams" && !teamsPreview())) throw new Error("This section cannot be set up here yet.");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Nothing to save.");
   // Read fresh: what Ziffr Cloud set a moment ago must not look like the page's (the database refuses it anyway).
   if (sec.id === "trial_limits") forgetStoredSettings();

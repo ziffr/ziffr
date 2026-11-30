@@ -31,11 +31,24 @@ export function packSetUpPath(packId: string): string {
   return `/use-pack/${packId.replace("/", "--")}`;
 }
 
-/** Which Pack an address of the flow names: an install's number, or one of Ziffr's own Packs by its id written with two
- * hyphens for the slash (`ziffr--sales-forecast`). Null for anything else; the core checks that the Pack exists. */
-export function packRefOf(segment: string): { install: number } | { included: string } | null {
+// A Marketplace Pack's address divides its parts with a character no id has: an id may hold two hyphens in a row. The
+// parts are those of the Pack format (@ziffr/pack): a handle, a name and a version of three numbers.
+const NUMBER = "(?:0|[1-9][0-9]{0,5})";
+const MARKETPLACE = new RegExp(`^([a-z0-9][a-z0-9-]{0,38})~([a-z0-9][a-z0-9-]{0,59})~(${NUMBER}\\.${NUMBER}\\.${NUMBER})$`);
+
+/** The flow's address for a Marketplace Pack, by its id and version: the other way round from `packRefOf`. */
+export function marketplaceSetUpPath(packId: string, version: string): string {
+  return `/use-pack/${packId.replace("/", "~")}~${version}`;
+}
+
+/** Which Pack an address of the flow names: an install's number, one of Ziffr's own Packs by its id written with two
+ * hyphens for the slash (`ziffr--sales-forecast`), or a Marketplace Pack as `handle~name~1.2.0`. Null for anything
+ * else; the core checks that the Pack exists. */
+export function packRefOf(segment: string): { install: number } | { included: string } | { marketplace: string; version: string } | null {
   if (typeof segment !== "string" || segment.length > 130) return null;
   if (/^[1-9]\d{0,14}$/.test(segment)) return { install: Number(segment) };
+  const listed = MARKETPLACE.exec(segment);
+  if (listed) return { marketplace: `${listed[1]}/${listed[2]}`, version: listed[3] };
   const m = SLUG.exec(segment);
   return m ? { included: `${m[1]}/${m[2]}` } : null;
 }

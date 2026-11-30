@@ -4,6 +4,7 @@
 import * as optOut from "@ziffr/core/email-opt-out";
 import * as slackConnection from "@ziffr/core/slack-connection";
 import * as slackPeople from "@ziffr/core/slack-people";
+import * as teamsConnection from "@ziffr/core/teams-connection";
 import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
 import * as practiceWays from "@ziffr/core/practice-ways";
@@ -26,6 +27,22 @@ const done = () => revalidatePath("/", "layout");
 export async function setPracticeWay(way: string, on: boolean) {
   return attempt(async () => {
     await practiceWays.switchPracticeWay(await currentActor(), way, on === true);
+    done();
+  });
+}
+
+/** A one-time code that connects a Microsoft Teams organisation when it is sent to the bot (spec 0076; Owners and
+ * Admins, the core checks). Only the code and how long it works go back. */
+export async function teamsConnectCode() {
+  return attempt(async () => {
+    return teamsConnection.startTeamsConnect(await currentActor());
+  });
+}
+
+/** Disconnects the Workspace's Microsoft Teams organisation (spec 0076; Owners and Admins, the core checks). */
+export async function disconnectTeams() {
+  return attempt(async () => {
+    await teamsConnection.disconnectTeams(await currentActor());
     done();
   });
 }

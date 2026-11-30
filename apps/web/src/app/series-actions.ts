@@ -10,6 +10,8 @@ import { attemptAsVisitor } from "@/lib/demo-write";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import { askMeNow as coreAskMeNow, type AskNowResult } from "@ziffr/core/ask-now";
 import { recordOwnValue } from "@ziffr/core/record-own-value";
+import { undoOffers, type UndoOffer } from "@ziffr/core/undo-offer";
+import { undoValue } from "@ziffr/core/undo-value";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { archiveMetric as coreArchiveMetric, restoreMetric as coreRestoreMetric } from "@ziffr/core/archived-metrics";
 import { sameNamedMetrics as coreSameNamedMetrics } from "@ziffr/core/metric-name-check";
@@ -94,21 +96,34 @@ export async function askMeNow(metricId: number): Promise<AskNowResult | { error
 /** What the Record a value form shows after sending: the intake's own words, whether the value counted, `noteKept`
  * when its note was not saved, so the field keeps its words, and `ask`, the code under which a note asked for after
  * the value is saved. */
-export type RecordedValue = { ok: boolean; detail: string; noteKept?: boolean; ask?: string };
+export type RecordedValue = { ok: boolean; detail: string; noteKept?: boolean; ask?: string; /** The value may be taken back (GLOSSARY: Undo). */ undo?: UndoOffer };
 
 /** A Submitter records a value for a Metric from its page, through the same intake as their form link (Submission Rule,
  * Locks, Approvals, Retention); the core checks they submit it and reads the text, so only strings are taken here. */
 export async function recordValue(metricId: number, input: { value: string; breakdown?: string; period?: string; note?: string }): Promise<RecordedValue | { error: string }> {
   // A visitor's texts (the total, the Breakdown's labels) go through the text rules first (spec 0051).
   return attempt(() => inDemoVisit("series-actions:recordValue", async (visiting) => {
-    const r = await recordOwnValue(await currentActor(), Number(metricId), {
+    const actor = await currentActor();
+    const r = await recordOwnValue(actor, Number(metricId), {
       value: demoTextForVisit(visiting, String(input?.value ?? ""), "name"), breakdown: demoTextForVisit(visiting, String(input?.breakdown ?? ""), "message"), period: input?.period ? String(input.period) : undefined,
       // The demo keeps no notes.
       note: !visiting && typeof input?.note === "string" ? input.note : undefined,
     });
     revalidatePath("/", "layout");
-    return { ok: r.ok, detail: r.detail, ...(r.valueNote?.saved === false ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}) };
+    // The value is recorded whatever happens here: without an offer the Metric's page still has the button.
+    const [undo] = r.ok && input?.period ? await undoOffers(actor, Number(metricId), String(input.period)).catch((e) => { console.error("What may be undone could not be read:", e); return []; }) : [];
+    return { ok: r.ok, detail: r.detail, ...(r.valueNote?.saved === false ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}), ...(undo ? { undo } : {}) };
   }));
+}
+
+/** A Submitter takes back their own latest value (GLOSSARY: Undo), the one they were shown; the core checks that it is
+ * theirs and everything else an Undo asks, and refuses in a demo. Only whether the period is empty again comes back. */
+export async function undoRecordedValue(metric: string, period: string, recording: number): Promise<{ empty: boolean } | { error: string }> {
+  return attempt(async () => {
+    const r = await undoValue(await currentActor(), { metric: String(metric), period: String(period), recording: Number(recording) });
+    revalidatePath("/", "layout");
+    return { empty: Boolean(r.empty) };
+  });
 }
 
 /** Metrics the person sees that already have this name, to warn before a Metric gets it (a warning, not a refusal). */

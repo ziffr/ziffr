@@ -213,7 +213,9 @@ describe("invitation emails a day", () => {
   it("holds for all trials together, also when they send at once", async () => {
     const [a, b, c] = await Promise.all([trial(), trial(), trial()]);
     const { count: already } = await db().from("invitation_emails").select("id", { count: "exact", head: true }).eq("in_trial", true).gt("sent_at", new Date(Date.now() - 86_400_000).toISOString());
-    await setCloudTrialLimits(caller, { invitationsAllPerDay: (already ?? 0) + 4 });
+    // What deleted Trial Workspaces sent counts in the shared number too (spec 0072).
+    const { count: carried } = await db().from("trial_spent").select("id", { count: "exact", head: true }).eq("kind", "invitation").gt("spent_at", new Date(Date.now() - 86_400_000).toISOString());
+    await setCloudTrialLimits(caller, { invitationsAllPerDay: (already ?? 0) + (carried ?? 0) + 4 });
     forgetStoredSettings();
     const r = await Promise.all([a, a, b, b, c, c].map((t) => invite(t)));
     expect(r.filter((x) => x.emailed)).toHaveLength(4);

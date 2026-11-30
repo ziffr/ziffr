@@ -3,7 +3,7 @@
 
 /** The columns' words, as the page says them; a test keeps this list, SEALED_COLUMNS and the job's SQL in step. */
 export const SEALED_LABELS: Record<string, string> = {
-  "thread_messages.body": "Thread messages", "actions.question": "Questions and Tasks", "actions.breakdown_label": "Breakdown rows Actions point at", "contacts.email": "Contacts' addresses", "contacts.slack_handle": "Contacts' Slack handles",
+  "thread_messages.body": "Thread messages", "thread_messages.correction_rows": "Breakdown rows of late values", "actions.question": "Questions and Tasks", "actions.breakdown_label": "Breakdown rows Actions point at", "contacts.email": "Contacts' addresses", "contacts.slack_handle": "Contacts' Slack handles",
   "contacts.phone": "Contacts' phone numbers", "profiles.name": "Contacts' names", "prompts.text": "Prompt texts", "deliveries.subject": "Outbox subjects", "deliveries.body": "Outbox texts",
   "intake_log.sender": "Intake senders", "intake_log.raw": "Intake texts", "intake_log.detail": "Intake details", "audit_events.object_name": "Audit Log names",
   "audit_events.details": "Audit Log details", "alerts.level": "Alert levels", "webhooks.url": "Webhook addresses", "webhooks.secret": "Webhook secrets", "webhooks.secret_previous": "Webhook previous secrets", "condensed_values.payload": "Condensed values", "dashboards.intro": "Dashboard introductions", "widgets.title": "Widget titles", "metrics.description": "Metric descriptions", "metrics.calculation_note": "Calculation notes", "webhook_external_ids.external_id": "External task ids", "webhook_external_ids.url": "External task addresses",
@@ -14,4 +14,6 @@ export const SEALED_LABELS: Record<string, string> = {
   "breakdown_history.value": "Replaced Breakdown row values", "series_values.value": "Targets and Projections",
   "period_states.note": "Period notes", "slack_installations.bot_token": "Slack bot tokens", "tags.name": "Tag names", "pack_setup_lines.name": "Names of Set up lines",
   "value_notes.words": "Value Notes", "value_notes.said_of": "Values notes were said of",
+  "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",
+  "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts",
 };

@@ -19,7 +19,7 @@ import { displayPeriodsFor, isLonger, shownSeries, type Shown } from "./display-
 import { yearStartOf } from "./fiscal-year";
 import { periodEnd, periodStart, type YearStart } from "./periods";
 import { keptFrom, ownPeriodsOf, type Retention, type RetentionPlan } from "./retention-rules";
-import { planRetention, settleRetentions, workspaceToday, type PeriodCount } from "./retention-setting";
+import { planRetention, settleRetentions, type PeriodCount } from "./retention-setting";
 import { storedCap, storedRetention, type RetentionCap } from "./retention-words";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { isPracticeWorkspace } from "./practice";
@@ -27,6 +27,7 @@ import type { CondensedPoint } from "./condensed-parts";
 import type { Metric, Point } from "./types";
 import { allRows, getMetrics } from "./workspace-data";
 import { daysNow } from "./keep-days";
+import { workspaceToday } from "./workspace-clock";
 
 /** The most original values one Metric's run takes in a day unless the Installation sets otherwise (ZIFFR_RETENTION_VALUES_PER_RUN);
  * the next day carries on. Years of daily values take days. */

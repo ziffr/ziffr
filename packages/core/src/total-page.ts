@@ -13,6 +13,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { getLatestObservations, getMetrics } from "./workspace-data";
 import { yearStartFor } from "./fiscal-year";
 import type { Metric, Period, Point } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 // As many of the latest periods as the page lists.
 const LISTED_PERIODS = 8;
@@ -63,7 +64,7 @@ export async function totalPage(actor: Actor, totalId: number): Promise<TotalPag
   const values = await getLatestObservations(ws, { metricIds: parts.map((p) => p.part) });
   const there = new Set(values.map((o) => `${o.metric_id} ${o.period_start}`));
   // The latest periods by the calendar, so the list itself says nothing of what a hidden Metric has a value for.
-  const current = periodStart(new Date(), total.period as Period, await yearStartFor(ws, total.period as Period));
+  const current = periodStart(await workspaceToday(ws), total.period as Period, await yearStartFor(ws, total.period as Period));
   const latest = Array.from({ length: LISTED_PERIODS }, (_, i) => shiftPeriod(current, total.period as Period, -i));
   const standing = total.inputs_withheld ? [] : totalStanding(parts, (part, period) => there.has(`${part} ${period}`), latest, total.total.open, (id) => seen.has(id));
   const periods = listedStanding(standing, parts, latest[1], values.filter((o) => seen.has(o.metric_id)).map((o) => o.period_start));
@@ -96,6 +97,6 @@ export async function totalsCounting(actor: Actor, metricId: number): Promise<{ 
   const { data } = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).order("period_start", { ascending: false }).limit(1);
   return Promise.all(out.filter(({ page }) => page?.mayChange && page.parts.some((p) => p.id === metricId)).map(async ({ m, page }) => ({
     id: m.id, name: m.name, period: m.period as Period, open: page!.open,
-    last: (data?.[0]?.period_start as string | undefined) ?? periodStart(new Date(), m.period as Period, await yearStartFor(ws, m.period as Period)),
+    last: (data?.[0]?.period_start as string | undefined) ?? periodStart(await workspaceToday(ws), m.period as Period, await yearStartFor(ws, m.period as Period)),
   })));
 }

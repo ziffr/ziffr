@@ -30,7 +30,7 @@ export type StartSlot = { suggests: string | null; multiple: boolean };
 /** A Dashboard Template of the Pack. */
 export type StartDashboard = { key: string; name: string; per?: string; viewers?: string[]; editors?: string[]; slots: StartSlot[] };
 /** A Deck Template of the Pack. */
-export type StartDeck = { key: string; name: string; slots: StartSlot[] };
+export type StartDeck = { key: string; name: string; slots: StartSlot[]; /** Ziffr makes its deck from Slide Types (spec 0069). */ made?: boolean };
 /** A Workflow Template of the Pack: how many Approvers it asks for, the Positions that approve, in order, and the other
  * places Positions take in its steps. */
 export type StartWorkflow = { key: string; name: string; per?: string; approvers: number; approveBy?: string[]; uses?: { position: string; place: Place }[] };
@@ -46,6 +46,8 @@ export type StartDeclarations = {
   dashboards?: StartDashboard[];
   decks?: StartDeck[];
   workflows?: StartWorkflow[];
+  /** How many Widget Templates setting up adds; none where the Pack is installed already. */
+  widgets?: number;
   /** The n8n templates the Pack says fill its entries. */
   feeds?: { template: string; fills: string[] }[];
 };
@@ -100,7 +102,8 @@ export type StartChoices = {
   source?: "typed" | "system";
   /** The ids of the proposed Shares that are ticked. */
   shares?: string[];
-  confirmed?: { assistantTexts?: boolean };
+  /** Said with "Set it up"; `fileMark` is the one the offer gave for a Marketplace file not installed yet. */
+  confirmed?: { assistantTexts?: boolean; fileMark?: string };
 };
 
 const SPAN_LENGTH: Record<Period, number> = { day: 1, week: 7, month: 31, quarter: 92, year: 366 };
@@ -137,7 +140,12 @@ export function startSelection(d: StartDeclarations) {
   const entries = new Map(d.metrics.map((m) => [m.key, m]));
   const dashboards = firstPerScope(d.dashboards ?? [], (t) => fills(t.slots, t.per, entries));
   const workflows = firstPerScope(d.workflows ?? []);
-  const decks = (d.decks ?? []).filter((t) => t.slots.length > 0 && fills(t.slots, undefined, entries));
+  const fillable = (d.decks ?? []).filter((t) => t.slots.length > 0 && fills(t.slots, undefined, entries));
+  // A Pack that brings both kinds brings the same meeting twice: only the decks Ziffr makes are made (spec 0069).
+  const madeByZiffr = fillable.filter((t) => t.made);
+  const decks = madeByZiffr.length ? madeByZiffr : fillable;
+  // The preview draws a template's own slides, which one that lists Slide Types does not have.
+  const drawn = fillable.find((t) => !t.made);
   const places = new Map<string, Set<Place>>();
   const use = (keys: string | string[] | undefined, place: Place) => {
     for (const key of keys === undefined ? [] : [keys].flat()) places.set(key, (places.get(key) ?? new Set()).add(place));
@@ -148,7 +156,7 @@ export function startSelection(d: StartDeclarations) {
     use(w.approveBy, "approve");
     for (const u of w.uses ?? []) use(u.position, u.place);
   }
-  return { entries, dashboards, workflows, decks, places };
+  return { entries, dashboards, workflows, decks, drawn, places };
 }
 
 /** The numbers a person provides: those that take values and are not set as a target. */
@@ -184,7 +192,7 @@ function blockedBy(d: StartDeclarations, room: StartRoom): string | null {
 
 /** The steps of setting this Pack up here, in order, with their questions, defaults and limits. */
 export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
-  const { entries, dashboards, workflows, decks, places } = startSelection(d);
+  const { entries, dashboards, workflows, drawn, places } = startSelection(d);
   const asked = (p: StartPosition): StartAsked => {
     const its = [...(places.get(p.key) ?? [])];
     return { position: p.key, name: p.name, question: p.question || `Who is ${p.name}?`, hint: p.hint || null, needsRole: needsRole(its), places: its };
@@ -200,7 +208,7 @@ export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
   const preview: StartStep = {
     step: "preview", name: d.name, line: d.setUp?.line || d.summary || "", heading: rhythm ? HEADINGS[rhythm] : "What happens",
     happens: d.setUp?.happens ?? [], needs: d.setUp?.needs ?? [],
-    draws: board ? { kind: "dashboard", key: board.key } : decks[0] ? { kind: "deck", key: decks[0].key } : null,
+    draws: board ? { kind: "dashboard", key: board.key } : drawn ? { kind: "deck", key: drawn.key } : null,
     setsUp, blocked: blockedBy(d, room),
   };
   const lines = (d.repeats ?? []).flatMap((r): StartStep[] => {
