@@ -63,7 +63,7 @@ The body is `{ "items": [ … ] }` with 1 to 500 items. A field Ziffr does not k
 
 ## Which period a value goes to
 
-- Without `period`, the value is for the running period. With it, send the period's first day: a week's Monday, `2026-11-01` for a month, and for quarters and years the day your Workspace's year makes them start.
+- Without `period`, a Feed's value is for the running period, also while the period before it has no value. With it, send the period's first day: a week's Monday, `2026-11-01` for a month, and for quarters and years the day your Workspace's year makes them start.
 - A day that does not start a period of that Metric, or lies in the future, is refused.
 - A value for a **past period that has none** is an [Import](../../GLOSSARY.md): it is recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period the Workflow is closing, or a later one, still waits for approval.
 - A value for a period that **has one** follows the Metric's **Submission Rule**: it may replace it, add to it, stand beside it or be refused. For a number your system keeps current, choose "overwrite".
