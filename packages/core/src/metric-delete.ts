@@ -306,7 +306,7 @@ export async function metricDeletionWords(actor: Actor, metricId: number): Promi
   const widgets = f.widgets.filter((w) => w.uses.includes(m.id));
   const decks = f.decks.filter((d) => d.uses.includes(m.id));
   const links = f.links.filter((l) => l.metricIds.includes(m.id));
-  const stuck = (d: Facts["decks"][number]) => !d.changeable || allDeckMetricIds(deckWithout(d.document, new Set([m.id])).document).includes(m.id);
+  const stuck = (d: Facts["decks"][number]) => !d.changeable || allDeckMetricIds(deckWithout(d.document, new Set([m.id]), d.made).document, d.made).includes(m.id);
   const said = (n: number, words: (n: number) => string) => (n ? [words(n)] : []);
   const in_the_way = [
     ...said(calculated, (n) => `Calculated from it: ${count(n, "other Metric")}. Their formulas must change first, or they are deleted together with it.`),
