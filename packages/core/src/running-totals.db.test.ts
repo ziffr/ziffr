@@ -4,8 +4,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, format, parseISO } from "date-fns";
 import { createAlert } from "./alerts";
+import { submitObservation } from "./api-submissions";
 import { db } from "./db";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
+import { submissionEffects } from "./submissions";
+import { undoValue } from "./undo-value";
 import { closePeriod, onValue, runWorkflows } from "./workflow-engine";
 import { dueDate } from "./workflow-rules";
 import { createWebhook } from "./webhooks";
@@ -118,6 +121,31 @@ describe("Close the period before the Due Date", () => {
     expect(await stored(ended())).toEqual(waiting);
     expect(await tasks()).toBe(1);
     expect(await summaries()).toEqual([]);
+  });
+});
+
+describe("Undo of a value added to a running total", () => {
+  async function added() {
+    const x = await setup();
+    await x.w.share(x.m.id, x.ann);
+    const ann = x.w.actor(x.ann, "member");
+    const period = running();
+    for (const value of [5, 2]) expect(await submitObservation(ann, x.m.slug, { value, period }, { notifyCorrection: vi.fn(async () => {}), afterValue: submissionEffects.afterValue })).toMatchObject({ ok: true });
+    return { ...x, undo: () => undoValue(ann, { metric: x.m.slug, period }) };
+  }
+
+  it("leaves the total before it running", async () => {
+    const { stored, undo } = await added();
+    expect(await undo()).toMatchObject({ empty: false, value: 5 });
+    expect(await stored(running())).toEqual(soFar);
+  });
+
+  it("has the Workflow look again where the total is no longer running, so it is not left waiting", async () => {
+    const { m, stored, undo } = await added();
+    // As after a run that took the total onward.
+    await db().from("period_states").update({ state: "published", so_far: false }).eq("metric_id", m.id).eq("period_start", running());
+    expect(await undo()).toMatchObject({ value: 5 });
+    expect((await stored(running()))?.state).toBe("published");
   });
 });
 
