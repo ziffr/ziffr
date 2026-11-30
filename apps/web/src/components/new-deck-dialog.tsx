@@ -1,14 +1,17 @@
 "use client";
-// Starting a deck from a Deck Template (spec 0030, GLOSSARY: Deck Template, Slot): a name, a template and a Metric for
-// each of its Slots, picked once however many slides show it. The core checks every Metric again; this only offers
-// what the page sent.
+// Starting a deck from a Deck Template (spec 0030, spec 0069; GLOSSARY: Deck Template, Slot): a name, a template and
+// a Metric for each of its Slots, picked once however many slides show it. Where Ziffr leaves a slide out, the dialog
+// says which and why before the deck opens. The core checks every Metric again; this only offers what the page sent.
 import { fillsComplete } from "@ziffr/core/team-templates";
+import type { DeckMakingNote } from "@ziffr/core/deck-template-slides";
 import type { DeckTemplateSummary } from "@ziffr/core/deck-templates";
 import { createDeckFromTemplate } from "@/app/deck-workflow-template-actions";
 import { FromAPack } from "@/components/from-a-pack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { TYPE_WORDS } from "@/decks/slides/type-words";
+import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { LayoutTemplate } from "lucide-react";
@@ -25,7 +28,11 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [fills, setFills] = useState<number[][]>([]);
-  const t = templates.find((x) => x.id === picked) ?? null;
+  const [made, setMade] = useState<{ href: string; notes: DeckMakingNote[] } | null>(null);
+  // A drawn template's deck opens in the slide editor, so it is offered only where that can show.
+  const editor = useSlideEditorShows(templates.some((x) => !x.made));
+  const offered = templates.filter((x) => x.made || editor);
+  const t = offered.find((x) => x.id === picked) ?? null;
   const pick = (x: DeckTemplateSummary) => {
     setPicked(x.id);
     // Each Slot starts with the first Metric it was made with that this viewer sees; a Slot with none, such as a Pack's,
@@ -39,26 +46,43 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
   const ready = !!t && fillsComplete(t.slots, fills);
   const make = () => start(async () => {
     try {
-      const href = unwrap(await createDeckFromTemplate(t!.id, name, fills));
+      const answer = unwrap(await createDeckFromTemplate(t!.id, name, fills));
+      if (answer.notes.length) return setMade(answer);
       setOpen(false);
-      router.push(href);
+      router.push(answer.href);
     } catch (e) {
       toast.error("Not done", { description: shown(e) });
     }
   });
+  // Nothing to pick: only drawn templates, and the slide editor cannot show.
+  if (!offered.length) return null;
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}><LayoutTemplate aria-hidden /> From a Deck Template</Button>
+      <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => { setMade(null); setOpen(true); }}><LayoutTemplate aria-hidden /> From a Deck Template</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[min(48rem,calc(100vh-2rem))] flex-col sm:max-w-2xl">
           <DialogTitle className="flex items-center gap-2"><LayoutTemplate aria-hidden className="size-4" /> New deck from a Deck Template</DialogTitle>
-          <DialogDescription>Pick a template, then a Metric for each of its places, once even when several slides show it. The deck is yours; the template stays as it is.</DialogDescription>
+          <DialogDescription>{made ? "The deck is made. This is what Ziffr left out." : "Pick a template, then a Metric for each of its places, once even when several slides show it. The deck is yours; the template stays as it is."}</DialogDescription>
+          {made ? (
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+              <ul aria-label="Slides left out or cut short" className="space-y-2 text-sm">
+                {made.notes.map((n, i) => (
+                  <li key={i} className="break-words rounded-[var(--radius-input)] border border-dashed border-[var(--color-rule-2)] p-3">
+                    <span className="font-medium">{TYPE_WORDS[n.type] ?? n.type}, slide {n.slide} of the template: {n.made ? "shows less" : "not made"}.</span> {n.why}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-end">
+                <Button type="button" className="max-md:min-h-11" onClick={() => { setOpen(false); router.push(made.href); }}>Open the deck</Button>
+              </div>
+            </div>
+          ) : (
           <form className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>
-            <label className="block text-sm font-medium">Name<Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={t?.name ?? "Name of the new deck"} className="mt-1" /></label>
+            <label className="block text-sm font-medium">Name<Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={t?.name ?? "Name of the new deck"} className="mt-1 max-md:h-11 max-md:text-base" /></label>
             <fieldset>
               <legend className="mb-1 text-sm font-medium">Template</legend>
               <ul className="grid gap-2 sm:grid-cols-2">
-                {templates.map((x) => (
+                {offered.map((x) => (
                   <li key={x.id}>
                     <label className={cn("flex h-full cursor-pointer items-start gap-2 rounded-[var(--radius-stock)] border p-2.5 text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === x.id ? "border-[var(--color-ink)] bg-muted" : "border-input")}>
                       <input type="radio" name="deck-template" checked={picked === x.id} onChange={() => pick(x)} className="mt-0.5 accent-[var(--color-ink)]" />
@@ -79,10 +103,11 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
               </div>
             )}
             <div className="flex justify-end gap-2 pt-1">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={!ready || pending}>Create deck</Button>
+              <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" className="max-md:min-h-11" disabled={!ready || pending}>Create deck</Button>
             </div>
           </form>
+          )}
         </DialogContent>
       </Dialog>
     </>

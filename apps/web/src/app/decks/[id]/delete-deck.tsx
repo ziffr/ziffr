@@ -9,17 +9,19 @@ import { deleteDeck } from "@/app/deck-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-/** The confirmation that "Delete…" in the editor's ⋯ menu opens. Owner only: the page offers it only to the owner, and the core checks again. */
-export function DeleteDeckDialog({ deckId, name, onClose }: { deckId: number; name: string; onClose: () => void }) {
+/** The confirmation behind "Delete…", in the editor's ⋯ menu and on the page of a deck Ziffr makes (`made`). Owner
+ * only: the page offers it only to the owner, and the core checks again. */
+export function DeleteDeckDialog({ deckId, name, made = false, onClose }: { deckId: number; name: string; made?: boolean; onClose: () => void }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogTitle>Delete {name}?</DialogTitle>
-        <p className="text-sm text-muted-foreground">Its slides, Shares and View Links go with it, and this cannot be undone. Its widgets and the Metrics behind them stay.</p>
+        <p className="text-sm text-muted-foreground">Its slides, Shares and View Links go with it, and this cannot be undone. {made ? "The Metrics behind them stay." : "Its widgets and the Metrics behind them stay."}</p>
         <Button
           variant="destructive"
+          className="max-md:min-h-11"
           disabled={pending}
           onClick={() => start(async () => {
             try {

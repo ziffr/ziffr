@@ -1,33 +1,44 @@
 "use client";
 // The deck page of a deck Ziffr makes (GLOSSARY: Deck, Slide, Theme; spec 0069): its slides as drawn, and a form to show
 // or hide each, write an own headline, type the answers and choose the design, Theme and footer. What a Viewer sees is
-// only the presentation, so this page is for the owner and Editors. It sends changes, never a document.
+// only the presentation, so this page is for the owner and Editors. The owner also shares, links and deletes the deck
+// here; both may print or download it. It sends changes, never a document.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { clearMadeAnswers, footerOfMadeDeck, renameMadeDeck, saveMadeSlides, themeOfMadeDeck } from "@/app/made-deck-actions";
 import { useConfirm } from "@/components/confirm-dialog";
+import { ShareSheet } from "@/components/share-sheet";
 import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useShowViewLinks } from "@/components/view-links";
 import { shown, unwrap } from "@/lib/action-error";
 import { DownloadDeck } from "@/decks/file/download-deck";
 import { slideFontsHref } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
+import { TYPE_WORDS } from "@/decks/slides/type-words";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import type { Theme } from "@ziffr/core/types";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
+import type { ComponentProps } from "react";
+import { DeleteDeckDialog } from "../delete-deck";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
 
-const TYPE_WORDS: Record<string, string> = { cover: "Cover", summary: "Summary", chart: "Chart", table: "Table", "gap-table": "Gap table", bridge: "Bridge", mosaic: "Mosaic", "driver-tree": "Driver tree", questions: "Questions", definitions: "Definitions", about: "About" };
+/** What the owner's Share panel needs; nobody else is sent it. */
+type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "shares" | "groups" | "reveals" | "canInvite">;
+
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-input)] border border-input px-4 text-sm font-medium no-underline";
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, description, drawing, leftOut }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, description, drawing, leftOut, sharing = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [deleting, setDeleting] = useState(false);
+  const showLinks = useShowViewLinks();
   const { confirm, dialog } = useConfirm();
   const [design, setDesign] = useState(description.design);
   const [deckName, setDeckName] = useState(name);
@@ -55,12 +66,13 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, description, d
   });
   const unsaved = slides.length > 0 || design !== description.design || deckName.trim() !== name || deckFooter.trim() !== (footer ?? "");
 
-  // Present shows the stored deck and leaving this page drops the form, so it asks first. A click that opens another tab
-  // leaves the form as it is.
-  const present = async (e: MouseEvent) => {
+  // Present and the print page show the stored deck, and leaving this page drops the form, so it asks first. A click
+  // that opens another tab leaves the form as it is.
+  const leave = (to: "present" | "print") => async (e: MouseEvent) => {
     if (!unsaved || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    if (await confirm({ title: "Present without saving?", description: "What you changed here is not saved. It is lost if you present now.", confirmLabel: "Present without saving" })) router.push(`/decks/${id}/present`);
+    const word = to === "present" ? "Present" : "Print";
+    if (await confirm({ title: `${word} without saving?`, description: `What you changed here is not saved. It is lost if you ${word.toLowerCase()} now.`, confirmLabel: `${word} without saving` })) router.push(`/decks/${id}/${to}`);
   };
 
   const save = () =>
@@ -82,8 +94,15 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, description, d
           <span className="text-sm text-muted-foreground">Name</span>
           <Input value={deckName} maxLength={120} onChange={(e) => setDeckName(e.target.value)} className="h-11 text-base md:h-9" />
         </label>
+        {sharing && (
+          <div className="[&_button]:min-h-11">
+            <ShareSheet objectType="deck" objectId={id} name={name} {...sharing} />
+          </div>
+        )}
+        {sharing && <Button type="button" variant="outline" className="min-h-11" onClick={() => showLinks("deck", id)}>View links</Button>}
+        <Link href={`/decks/${id}/print`} onClick={leave("print")} className={ACTION}>Print or PDF</Link>
         <DownloadDeck id={id} className="rounded-[var(--radius-input)] border border-input px-4" />
-        <Link href={`/decks/${id}/present`} onClick={present} className="inline-flex min-h-11 items-center rounded-[var(--radius-input)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
+        <Link href={`/decks/${id}/present`} onClick={leave("present")} className="inline-flex min-h-11 items-center rounded-[var(--radius-input)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
       </div>
 
       {leftOut > 0 && <p className="mb-4 rounded-[var(--radius-input)] border border-dashed border-[var(--color-rule-2)] p-3 text-sm">{leftOut === 1 ? "1 slide is left out" : `${leftOut} slides are left out`}: it shows a Metric you cannot see.</p>}
@@ -146,8 +165,10 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, description, d
       <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 max-md:bottom-16">
         <Button onClick={save} disabled={pending} className="min-h-11">{pending ? "Saving…" : "Save changes"}</Button>
         {description.slides.some((s) => s.answers.length > 0) && <Button variant="outline" disabled={pending} onClick={clear} className="min-h-11">Clear answers</Button>}
+        {sharing && <Button variant="ghost" onClick={() => setDeleting(true)} className="ml-auto min-h-11 text-destructive">Delete…</Button>}
       </div>
       {dialog}
+      {deleting && <DeleteDeckDialog deckId={id} name={name} made onClose={() => setDeleting(false)} />}
     </div>
   );
 }

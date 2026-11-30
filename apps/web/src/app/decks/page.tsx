@@ -16,6 +16,8 @@ import { FromAPack } from "@/components/from-a-pack";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isDemo } from "@/lib/auth";
+import { SlideEditorOnly } from "@/decks/slide-editor-only";
 
 export default async function DecksPage() {
   const viewer = await viewerId();
@@ -26,17 +28,21 @@ export default async function DecksPage() {
   // their creators go to the browser, never the rest of a profile.
   const choices = await deckTemplateChoices(actor);
   // Spec 0069: a deck made from a dashboard; only the dashboards this person opens are offered.
-  const dashboards = MADE_DECKS_ON && can(actor, "create") ? await visibleDashboards(viewer) : [];
+  // Not in the demo, whose visits make no such deck yet.
+  const dashboards = MADE_DECKS_ON && can(actor, "create") && !(await isDemo()) ? await visibleDashboards(viewer) : [];
   const [people, decks] = [await getProfileMap(), access.map((d) => ({ ...d, ...rows.find((r) => r.id === d.id) }))];
   return (
     <>
-      <PageHeader title="Decks" sub="Lay out widgets, text and arrows on 16:9 slides, then export a PowerPoint or a PDF.">
+      <PageHeader title="Decks" sub="16:9 slides with your numbers: present them, share them and download a PowerPoint.">
         {can(actor, "create") && <Link href="/themes" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Themes</Link>}
         {can(actor, "create") && (
-          <AnsweredForm action={createDeck} className="flex gap-2 max-sm:flex-wrap">
-            <Input name="name" placeholder="Name of the new deck" aria-label="Name of the new deck" className="w-56 max-sm:w-auto max-sm:min-w-40 max-sm:flex-1" />
-            <Button type="submit">New deck</Button>
-          </AnsweredForm>
+          // An empty deck is drawn by hand in the slide editor, so it is offered only where that can show.
+          <SlideEditorOnly>
+            <AnsweredForm action={createDeck} className="flex gap-2 max-sm:flex-wrap">
+              <Input name="name" placeholder="Name of the new deck" aria-label="Name of the new deck" className="w-56 max-sm:h-11 max-sm:w-auto max-sm:min-w-40 max-sm:flex-1 max-sm:text-base" />
+              <Button type="submit" className="max-md:min-h-11">New deck</Button>
+            </AnsweredForm>
+          </SlideEditorOnly>
         )}
         {dashboards.length > 0 && (
           <AnsweredForm action={makeDeckFromDashboardForm} className="flex gap-2 max-sm:flex-wrap">
@@ -53,7 +59,7 @@ export default async function DecksPage() {
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center">
           <Presentation aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No decks yet" : "Nothing has been shared with you yet"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Name one above. It starts with a title slide." : "Ask whoever invited you."}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Make one from a dashboard or a Deck Template. A Pack brings templates." : "Ask whoever invited you."}</p>
           <FromAPack start className="mt-4" />
         </div>
       ) : (

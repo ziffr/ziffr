@@ -9,6 +9,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { addSnapshotToDeck, addToDeck, deckChoices } from "@/app/convert-actions";
 import type { DeckTarget } from "@ziffr/core/deck-additions";
+import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { SlideOverWindow } from "./slide-over-window";
 
 const NEW = "new";
@@ -34,6 +35,9 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
   const [slide, setSlide] = useState<string>(NEW);
   const [pending, start] = useTransition();
   const widget = "widgetId" in source;
+  // A new deck here is drawn in the slide editor, so it is offered only where that can show.
+  const editor = useSlideEditorShows();
+  const nowhere = editor === false && decks?.length === 0;
 
   useEffect(() => {
     if (decks) return;
@@ -64,14 +68,15 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
     <div className="space-y-3">
         {!decks ? <p className="text-sm text-muted-foreground">Listing your decks…</p> : (
           <div className="space-y-3 text-sm">
-            <label className="block space-y-1">
+            {!nowhere && <label className="block space-y-1">
               <span className="text-xs font-medium">Deck</span>
               <select className={field} value={deck} onChange={(e) => { setDeck(e.target.value); setSlide(NEW); }} aria-label="Deck">
                 {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                <option value={NEW}>New deck</option>
+                {editor && <option value={NEW}>New deck</option>}
               </select>
-            </label>
-            {!decks.length && <p className="text-xs text-muted-foreground">You may change no deck yet: a new one is made, named after the {widget ? "widget" : "Snapshot"}.</p>}
+            </label>}
+            {nowhere && <p className="text-xs text-muted-foreground">Only decks drawn in the slide editor take {widget ? "a widget" : "a Snapshot"}, and it has no license key on this Installation. Make a deck from a dashboard or a Deck Template instead.</p>}
+            {editor && !decks.length && <p className="text-xs text-muted-foreground">You may change no deck yet: a new one is made, named after the {widget ? "widget" : "Snapshot"}.</p>}
             {chosen && widget && (
               <label className="block space-y-1">
                 <span className="text-xs font-medium">Slide</span>
@@ -85,7 +90,7 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
         )}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={!decks || pending} onClick={add}>Add to {chosen ? "deck" : "a new deck"}</Button>
+          <Button disabled={!decks || pending || (!chosen && !editor)} onClick={add}>Add to {chosen ? "deck" : "a new deck"}</Button>
         </div>
     </div>
   );

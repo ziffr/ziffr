@@ -2,7 +2,8 @@
 // when, what a change to a file does, and for each Metric the other slides show what kind of source its numbers come
 // from, its latest period and a link to it. Visibility: it names only Metrics the viewer sees on the other slides, and
 // no person, Feed or email address. The only links are Ziffr's own, built from the configured address and the Metric,
-// each asking for sign-in; through a View Link there is no address and so no link. Pure.
+// each asking for sign-in; through a View Link there is no address and so no link, and nothing is said of downloaded
+// files. Pure.
 import type { CanvasData, Metric } from "../../types";
 import type { Measure } from "../measure";
 import type { Region, SlideType } from "../slide-type";
@@ -82,7 +83,8 @@ export const about: SlideType<AboutContent> = {
     const where = deck.address ? "Where each number comes from is listed below, with a link that asks you to sign in." : "Where each number comes from is listed below.";
     const words = [
       `Ziffr made these slides. They show the numbers as of ${deck.date}.`,
-      "Changes made in a downloaded file stay in the file and do not go back to Ziffr. Creating the slides again makes a new file with current numbers: Ziffr never overwrites a file you may have edited, and your changes are not carried over.",
+      // A View Link gives no file, so it says nothing of one.
+      ...(deck.viewLink ? [] : ["Changes made in a downloaded file stay in the file and do not go back to Ziffr. Creating the slides again makes a new file with current numbers: Ziffr never overwrites a file you may have edited, and your changes are not carried over."]),
       `Charts are drawn as shapes, so numbers are changed in Ziffr.${rows.length ? ` ${where}` : ""}`,
     ];
     return { headline: "About these slides", source: "Ziffr", content: { words, rows, from: 1, of: rows.length } };

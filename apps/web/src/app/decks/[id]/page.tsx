@@ -81,7 +81,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         addition={addition}
         snapshot={snapshot}
         kept={{ asked, read: numbers }}
-        deckTemplates={(await listDeckTemplates(actor)).filter((t) => t.owner_id === actor.personId).map(({ id, name, description, slots }) => ({ id, name, description, slots }))}
+        deckTemplates={(await listDeckTemplates(actor)).filter((t) => !t.made && t.owner_id === actor.personId).map(({ id, name, description, slots }) => ({ id, name, description, slots }))}
         sharing={role === "owner" ? { shares, groups, ownerId: deck.owner_id, canInvite: can(actor, "manage-members"), reveals: await revealedBy(deckMetricIds(deck.document, deck.made), deck.owner_id) } : null}
       />
     </>

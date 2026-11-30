@@ -32,6 +32,8 @@ export type DeckDrawingInput = {
   today: string;
   /** The Installation's own address, for the about slide's links. Left out through a View Link, which gets none. */
   address?: string;
+  /** The deck is shown through a View Link: the about slide says nothing of downloaded files, which a link never gives. */
+  viewLink?: boolean;
 };
 
 /** How a drawn deck looks: its design, emphasis, fonts and colours. */
@@ -102,7 +104,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     footer: input.footer ?? theme.footer,
     agenda: [],
     listed: [...new Set(shown.flatMap(({ source }) => source.metrics.filter((id) => held.has(id))))],
-    address: ownAddress(input.address),
+    address: input.viewLink ? null : ownAddress(input.address),
+    viewLink: input.viewLink === true,
   };
   // The content slides say what they say first: the cover's agenda is made from their headlines.
   const filling = shown.filter((s) => !s.type.cover).map((s) => {

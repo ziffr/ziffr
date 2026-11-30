@@ -86,8 +86,8 @@ describe.each([
     const { w, by } = await setUp(packId);
     const decks = (await db().from("decks").select("id, name, made").eq("workspace_id", w.id)).data!;
     expect(decks.map((d) => [d.name, d.made])).toEqual([[name, true]]);
-    // The template that lists Slide Types is not offered among those with drawn slides.
-    expect((await listDeckTemplates(by)).map((t) => t.name)).toEqual([name]);
+    // Both templates of the Pack are offered, and the one that lists Slide Types says so.
+    expect((await listDeckTemplates(by)).map((t) => [t.name, t.made]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([[name, false], [name, true]]);
     await fillWithSamples(w, by, packId);
     const read = await readDeck(by, decks[0]!.id as number);
     const { description } = read.deck;

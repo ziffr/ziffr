@@ -28,7 +28,7 @@ function periodOf(read: Drawable): string {
  * `today` is the day it is in the Workspace (yyyy-mm-dd): it decides which periods run and is the date on the slides,
  * so that the server's or UTC's day never stands there. A file asks for its own fonts and for links at the
  * Installation's address. */
-export function drawMadeDeck(read: Drawable, today: string, file: Pick<DeckDrawingInput, "fonts" | "address"> = {}): DeckDrawing | null {
+export function drawMadeDeck(read: Drawable, today: string, file: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink"> = {}): DeckDrawing | null {
   const theme = themeFor(read.data.themes, read.deck.themeId);
   if (!theme) return null;
   const { description } = read.deck;
@@ -52,10 +52,11 @@ const NOT_ON_A_LINK = "Not shown through a View Link.";
 
 /** The drawing of the slides a View Link shows (spec 0069; GLOSSARY: View Link). `today` is the Workspace's day when
  * its numbers are from: the slides are dated that day, and a period that was running then is drawn as running.
- * Visibility: no address is given, so no slide links into Ziffr. The core sends no description and no Calculation Note,
+ * Visibility: no address is given, so no slide links into Ziffr, and the about slide says nothing of downloaded files.
+ * The core sends no description and no Calculation Note,
  * so their places say that, rather than that there is none. */
 export function drawLinkDeck(view: ViewPayload, today: string): DeckDrawing | null {
   const metrics = view.data.metrics.map((m) => ({ ...m, description: NOT_ON_A_LINK, calculation_note: m.formula || m.total ? "" : NOT_ON_A_LINK }));
   const deck = { name: view.name, themeId: view.themeId, footer: view.footer ?? null, description: view.document as DeckDescription };
-  return drawMadeDeck({ deck, data: { ...view.data, metrics } }, today);
+  return drawMadeDeck({ deck, data: { ...view.data, metrics } }, today, { viewLink: true });
 }

@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sales-forecast",
   "name": "Sales forecast",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "summary": "A weekly sales forecast for a team: each salesperson's commit, best case, closed this quarter and pipeline, the team's figures added up, the gap to quota and pipeline coverage worked out, a dashboard and a deck for the weekly meeting and a Workflow that asks on Monday and has the sales lead approve.",
   "author": {
     "name": "Ziffr"
