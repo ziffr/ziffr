@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { STARTER_THEME } from "../../themes";
 import type { CanvasData, Metric } from "../../types";
+import { drawChart } from "../chart";
 import { drawDeck, type DeckDrawingInput } from "../draw-deck";
-import { flatten, type Obj } from "../objects";
+import { createMeasure } from "../measure";
+import { createPen, flatten, type Obj } from "../objects";
 import type { SlideType } from "../slide-type";
 import { about } from "./about";
 import { chartSlide } from "./chart-slide";
 import { definitions } from "./definitions";
+import { trendOf } from "./figures";
 import { SLIDE_TYPES } from "./index";
 import { NOT_THERE } from "./listed";
 import { questions } from "./questions";
@@ -46,6 +49,16 @@ describe.each([summary, chartSlide, table, definitions] as SlideType[])("a $id s
   it("says nothing of any Metric where one it lists is not there, or it lists none", () => {
     expect(type.fill(slide(type.id, [1, 9]), both, DECK)).toBe(NOT_THERE);
     expect(type.fill(slide(type.id, []), both, DECK)).toBe(NOT_THERE);
+  });
+});
+
+describe("a chart's axis", () => {
+  it("keeps each period's name on one line, naming fewer where it is narrow", () => {
+    const months = trendOf(revenue, data([revenue], { 1: [10, 15] }), { count: 12, line: false, target: false });
+    expect(months.spec!.categories.every((name) => !name.includes(" "))).toBe(true);
+    const measure = createMeasure({ head: "arial", body: "arial" });
+    const drawn = text([drawChart(createPen(), measure, { x: 0, y: 0, w: 200, h: 200 }, months.spec!).object]);
+    expect(drawn).toContain("Sep\u00a026");
   });
 });
 

@@ -143,7 +143,8 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
     ...title,
     spec: {
       kind: options.line ? "line" : "columns",
-      categories: periods.map((p) => periodLabel(p, metric.period, data.yearStart, true)),
+      // A period stays on one line ("May 26"): a narrow chart then names every n-th period instead of wrapping each.
+      categories: periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", "\u00a0")),
       series,
       alt: `${name} over ${periods.length === 1 ? "one period" : `${periods.length} periods`}`,
     },
