@@ -235,7 +235,7 @@ A Metric's page has one main button, **Edit** for those who may change the Metri
 
 | Button | What it does | Who sees it |
 | --- | --- | --- |
-| **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). While a request of yours waits, such as last week's, the form starts at the oldest such period among those, marked **asked for**; else it starts at the current one. It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. **Add a note** saves a few words with the value, saying what is behind it. The same form opens from the box above a closed invite form in a trial; closing it there reads again whether invitations are open ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)). | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
+| **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). While a request of yours waits, such as last week's, the form starts at the oldest such period among those, marked **asked for**; else it starts at the current one. It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. Under the answer, **Undo** takes the value back where it can be (see [Undoing a value](#undoing-a-value)). **Add a note** saves a few words with the value, saying what is behind it. The same form opens from the box above a closed invite form in a trial; closing it there reads again whether invitations are open ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)). | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
 | **Share** | Gives people or Groups access (see below). | The Metric Owner |
 | **Edit** | Opens the **Description** tab with the form of **Edit details…** open (see [Description](#description)). On a phone it is **⋯** → **Edit**. | The Metric Owner and Editors |
 | **⋯** → **Ask me now** | Sends you this period's **Prompt** for the Metric at once, by your own Connector (email, Slack or Telegram), instead of waiting for the Workflow. A message says where it went ("Sent to you on Slack", with a note when that is not your usual way because the Metric does not accept values that way), why it stayed in the Outbox, or why it could not ask now, such as when it already asked in the last ten minutes. At most once every ten minutes per Metric. | The Metric's owner, when they submit it too |
@@ -355,7 +355,7 @@ A Derived Metric and a [Total](#adding-up-metrics-a-total) have no values sent t
 Click a period on the History tab, or **Open this period** after clicking a point on the chart, to open one Metric's page for one period, such as `/metrics/churn-rate/2026-03-01` (a month may also be written `2026-03`). The Metric's name on it leads to the Metric, and on a phone it is large enough to tap with a thumb. The page shows:
 
 - the Metric, the period and its state (for example **Locked** or **Waiting for Approval**), with the value in large figures; after a Correction, the value it was submitted as is struck through;
-- **History**: every step of that period's value in order, with the person, the channel and the date: submitted, entered by someone for the person ("Entered 42 by Ben for Sara"), replaced by a newer value, a Correction proposed, accepted or declined, approved, sent back, published, locked, and unlocked with its reason. A replaced value is struck through, and a value entered for someone that they replaced stays in the list with who entered it;
+- **History**: every step of that period's value in order, with the person, the channel and the date: submitted, entered by someone for the person ("Entered 42 by Ben for Sara"), replaced by a newer value, a Correction proposed, accepted or declined, approved, sent back, published, locked, unlocked with its reason, and [undone](#undoing-a-value), with who undid it and when. A replaced value is struck through, and a value entered for someone that they replaced stays in the list with who entered it;
 - **Fill in for …** under the value, for those who may (see [Filling in a value for someone](#filling-in-a-value-for-someone));
 - **Notes**: the period's [Value Notes](#value-notes), where they are written and changed;
 - **Threads**: the Questions and tasks about the period that you may read, each with its first message and how many replies follow. Click one to open and answer it.
@@ -771,6 +771,23 @@ Dashboards and decks keep their Versions, but a Version that showed a deleted Me
 Programs and AI assistants that delete a Metric (the API and the MCP Server) are not asked for the record, and are refused while anything uses the Metric.
 
 The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors may change the demo, they can define Metrics of their own, change their details, Sources, targets and projections, tag, archive and bring them back, but not delete or hand them over, and not change the names and descriptions of the Metrics the demo started with (see [Trying Metrics, questions and sharing in a demo that can be changed](07-getting-started.md#trying-metrics-questions-and-sharing-in-a-demo-that-can-be-changed)).
+
+## Undoing a value
+
+You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything.
+
+- What was there before comes back. If there was nothing, the period is empty again and still to be sent. On a Metric that adds up values, only your latest addition is taken off.
+- A question to approve or check that value is closed. Where the earlier value comes back, it is checked again as the Metric's **Workflow** says.
+- The value stays in the **History** of the [period's page](#a-periods-page), struck through and marked **Undone**.
+
+**Undo** is shown only where it works. It is not offered when:
+
+- someone else's value, or a newer one of yours, has arrived for that period;
+- the period is locked, someone else has approved the value, or a **Correction** was made for the period;
+- the value has a **Breakdown**, was imported, or was entered for someone else;
+- you no longer submit values for the Metric, or the Metric is archived.
+
+In those cases propose a Correction instead (see [Locks and corrections](#locks-and-corrections-on-a-metric)).
 
 ## Filling in a value for someone
 
