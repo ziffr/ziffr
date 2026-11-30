@@ -203,6 +203,23 @@ The four Submission Rules:
 | **Add up all values** | It is added to the first. Values that arrive at the same moment all count. | Counts reported in pieces: "3 deals", then "2 more". |
 | **Keep every value** | Both are kept. | Repeated measurements, such as weight twice a day. |
 
+#### When a running total counts
+
+With **Add up all values** and a [Workflow](11-workflows.md), a period's value is a running total, and it **becomes final after its Due Date**.
+
+- Until then values add up and the total is shown as **so far**: there is no check, Approval, publishing or lock yet.
+- Between the period's end and the Due Date the period still takes values that name it or answer its request. A value that names no period counts in the running one.
+- The first run of the Workflow after the Due Date takes the total onward: it is checked, approved where needed, published, and locked where the Publish step locks. This never happens before the first run after the period has ended.
+- Once the period has ended, **Close the period** [finishes it sooner](11-workflows.md#close-the-period).
+- The Submitter is not asked again once a value is in.
+- A value added after the total is final, to a period that stays open, adds to the total, which is checked again.
+
+An [Alert](#a-metrics-page) that a total **reaches** a value or a share of its target tells you at once. **Falls below** and **changes more than** wait for the final total.
+
+Where the Workflow has a **Check** or **Approve** step, a total so far is not approved yet, so fewer people hear of it early: the Metric Owner, the Workflow's Approvers, and, for a message in Ziffr, anyone who ticked **Include values not approved yet** on the Alert. A Personal Webhook hears early only for the Metric Owner and the Approvers. Everyone else is told once the total is final, if it still reaches the value.
+
+A Metric with no Workflow has no Due Date: each value counts as it arrives.
+
 What is replaced, kept and undone is on one page: [How your numbers are kept](08-how-your-numbers-are-kept.md).
 
 After **Create metric**, the Metric's page opens with the note "Metric created. It has no values yet." Under it, one sentence says what really happened: who got a form link and a first request and by which way ("Ana got a form link and a first request by email."); that nobody submits it yet, with where to add Submitters; or, when this Ziffr sends no email, that nothing was sent and the request waits in the Outbox. Only the Metric's owner, who made it, sees who was asked. In the demo, where nothing is really sent, the note ends with **Go to Sources**, which opens the **Sources** tab of **Connectors** so you can answer the request there.

@@ -366,6 +366,9 @@ export type CanvasData = {
   /** Periods per metric id whose value waits for Approval, and periods that are locked (GLOSSARY: Approval, Lock). */
   pending: Record<number, string[]>;
   locked: Record<number, string[]>;
+  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: Submission Rule):
+   * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
+  soFar?: Record<number, string[]>;
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
    * is drawn or compared begins. Always the workspace's own now, also for a Snapshot taken under another. */
   yearStart: YearStart;
@@ -562,4 +565,4 @@ export type Workflow = { id: number; owner_id: string; name: string; config: Wor
 /** Where a metric's period is in its Workflow. */
 export type PeriodStateName = "asked" | "submitted" | "approval" | "published" | "locked";
 /** A metric's period in its Workflow, with the steps done and the current approval. */
-export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string };
+export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean };

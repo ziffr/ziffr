@@ -119,6 +119,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     canEditThemes: false,
     groups: [],
     pending: numbers.pending,
+    // Only the shown Metrics', like `pending`.
+    ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
     locked: pick(full.locked, ids),
     yearStart: full.yearStart,
     numberStyle: full.numberStyle,

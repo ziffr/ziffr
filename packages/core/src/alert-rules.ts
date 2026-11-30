@@ -110,6 +110,12 @@ export function valueCounts(status: "published" | "approved" | "pending", includ
   return status === "published" || status === "approved" || includeNotApproved;
 }
 
+/** Whether a kind waits until a running total is final (spec 0077): a total that only grows can reach a value or a
+ * share of the target for good, but "falls below" and "changes by" mean nothing before it is complete. */
+export function waitsForFinal(kind: AlertKind): boolean {
+  return kind === "below" || kind === "changed_more";
+}
+
 /** An Alert's memory: armed (quiet, waiting) or fired, and the period it fired for. */
 export type AlertState = { state: "armed" | "fired"; firedPeriod: string | null };
 
