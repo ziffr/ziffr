@@ -2,7 +2,9 @@
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
-import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { isPeriodWord } from "./period-words";
+import { wordedPeriod } from "./worded-period";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
@@ -304,14 +306,20 @@ export const MAX_THREADS = 20;
 /** At most this many messages of one Thread are returned, the newest. */
 export const MAX_THREAD_MESSAGES = 100;
 
-/** The Threads on one Metric's period that the key's creator may read, messages oldest first with their authors' names,
- * sealed words opened (scope metrics:read). A period with none, and one whose Threads they may not read, answer the same:
+/** The Threads on one Metric's period (its first day, or a period word) that the key's creator may read, messages
+ * oldest first with their authors' names, sealed words opened (scope metrics:read). A period with none, and one whose Threads they may not read, answer the same:
  * an empty list. A Metric they do not see is Forbidden, as everywhere in the API. */
 export async function getThreads(actor: Actor | KeyActor, slug: string, period: string): Promise<{ metric: string; period: string; threads: ApiThread[] }> {
   assertScope(actor, "metrics:read");
   const { metric } = await visibleMetric(actor, String(slug));
-  if (!isDay(period)) return { metric: metric.slug, period: String(period), threads: [] };
   const ws = actor.workspaceId;
+  // Only after the visibility check: a refused word tells how often the Metric takes a value.
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(ws, metric, period, true);
+    if (!worded.ok) throw new Refused(worded.detail);
+    period = worded.period;
+  }
+  if (!isDay(period)) return { metric: metric.slug, period: String(period), threads: [] };
   const actions = (await readableThreads(actor, metric, [period])).slice(0, MAX_THREADS);
   if (!actions.length) return { metric: metric.slug, period, threads: [] };
   const { data } = await db().from("thread_messages").select("*").eq("workspace_id", ws).in("action_id", actions.map((a) => a.id)).order("created_at").order("id");

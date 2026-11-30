@@ -110,6 +110,11 @@ export async function logCalls(keyId: number, n: number, call: { status?: number
   await must(db().from("access_log").insert(Array.from({ length: n }, () => ({ key_id: keyId, method: call.method ?? "GET", route: call.route ?? "/api/v1/metrics", status: call.status ?? 200, submitted: call.submitted ?? 0, ...(call.at ? { at: call.at } : {}) }))));
 }
 
+/** The values that count towards a key's day as stored: for tests of the daily limit through the API. */
+export async function valuesCounted(keyId: number) {
+  return Number((await must(db().rpc("key_values_total", { p_key: keyId, p_since: new Date(Date.now() - 86_400_000).toISOString() }))).data);
+}
+
 /** A Feed's batch as claim_feed_batch stores it (to reach the day's limit, or hold the Feed, without running one). */
 export async function feedBatch(feedId: string, items: number, over: { taken?: number | null; finished?: boolean } = {}) {
   await must(db().from("feed_batches").insert({ feed_id: feedId, items, taken: over.taken === undefined ? items : over.taken, finished_at: over.finished === false ? null : new Date().toISOString() }));

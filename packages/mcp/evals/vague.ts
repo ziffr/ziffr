@@ -51,7 +51,7 @@ const putIn40 = (language: Language) => scenario("put-in-40", language, {
   fallback: AS_SAID[language],
   seed: shop({ reported: false }),
   checks: (s) => {
-    const submits = s.calls.filter((c) => c.name === "submit_value");
+    const submits = s.calls.filter((c) => c.name === "submit_value" || c.name === "submit_values");
     const [value] = s.newValues;
     const orders = s.metrics.find((m) => m.name === SHOP[language].orders);
     const first = s.words[0] ?? "";

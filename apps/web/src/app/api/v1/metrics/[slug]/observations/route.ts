@@ -31,6 +31,8 @@ export const POST = metricRoute("values:submit", async (actor, req, slug) => {
     if (r.ok) return { status: 201, body: SubmissionAnswer.parse({ status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}) }) };
     // Not stored under the Idempotency-Key: nothing was recorded, and a retry, with a period, is answered afresh.
     if (r.reason === "which_period") return { ...errorBody("which_period", r.detail), keep: false };
+    // Nor is a word of another unit than the Metric's Period: the person is asked, and the next try is answered afresh.
+    if (r.reason === "wrong_unit") return { ...errorBody("unprocessable", r.detail), keep: false };
     if (r.reason === "locked") return errorBody("locked", r.detail);
     if (r.reason === "period_condensed") return errorBody("period_condensed", r.detail);
     if (r.reason === "not_submitter") return errorBody("forbidden", r.detail);
