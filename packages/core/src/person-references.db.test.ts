@@ -157,6 +157,33 @@ describe("erasing a person", () => {
     await w.person("member", { email: address });
   });
 
+  // A Workspace that lets a member go forgets their Teams link at once, so these rows are written afterwards: what a
+  // session still open could leave behind.
+  it("takes what Teams keeps of a person, also where their row stays", async () => {
+    const w = await ws(); await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    await w.metric(ben).then((m) => w.value(m.id, "2026-01-01", 4, ben));
+    await w.dropMember(ben);
+    const tenant = randomUUID(); const mine = `29:${randomUUID()}`; const theirs = `29:${randomUUID()}`;
+    const account = (userId: string) => ({ tenant_id: tenant, teams_user_id: userId, conversation_id: `a:${userId}`, service_url: "https://smba.trafficmanager.net/emea/" });
+    cleanups.push(async () => { await db().from("teams_installs").delete().eq("tenant_id", tenant).throwOnError(); });
+    await db().from("teams_installs").insert([account(mine), account(theirs)]).throwOnError();
+    await db().from("teams_links").insert([
+      { ...account(mine), workspace_id: w.id, person_id: ben, matched_by: "email", address_mark: "a".repeat(32) },
+      { ...account(theirs), workspace_id: w.id, person_id: ann, matched_by: "code" },
+    ]).throwOnError();
+    await db().from("teams_link_codes").insert({ ...account(mine), code_hash: createHash("sha256").update(ben).digest("hex"), workspace_id: w.id,
+      person_id: ben, kind: "confirm", address_mark: "a".repeat(32), number_mark: "b".repeat(32) }).throwOnError();
+
+    expect(await erasePerson({ personId: ben })).toBe("kept");
+
+    for (const table of ["teams_links", "teams_link_codes"] as const) {
+      expect((await db().from(table).select("person_id").eq("person_id", ben).throwOnError()).data).toEqual([]);
+    }
+    expect(await holding(mine)).toEqual([]);
+    expect((await db().from("teams_installs").select("teams_user_id").eq("tenant_id", tenant).throwOnError()).data).toEqual([{ teams_user_id: theirs }]);
+    expect((await db().from("teams_links").select("person_id").eq("workspace_id", w.id).throwOnError()).data).toEqual([{ person_id: ann }]);
+  });
+
   it("deletes a person entirely when nothing refers to them", async () => {
     const w = await ws(); await w.person("owner");
     const address = someAddress(); const ben = await w.person("member", { email: address });

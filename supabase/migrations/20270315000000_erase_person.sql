@@ -34,7 +34,8 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'erased', 'row' from unnest
   'pinned_dashboards.person_id', 'quiet_hours.person_id', 'setup_guide_people.person_id', 'share_proposals.proposer_id',
   'share_proposals.recipient_person_id', 'shares.user_id', 'slack_install_states.person_id', 'slack_link_codes.person_id',
   'slack_links.person_id', 'slack_opt_outs.person_id', 'telegram_link_codes.person_id', 'telegram_links.person_id',
-  'telegram_opt_outs.person_id', 'teams_connect_codes.person_id', 'tell_stops.person_id', 'test_message_sends.person_id', 'tokens.stands_in_for',
+  'telegram_opt_outs.person_id', 'teams_connect_codes.person_id', 'teams_link_codes.person_id',
+  'teams_links.person_id', 'tell_stops.person_id', 'test_message_sends.person_id', 'tokens.stands_in_for',
   'tokens.submitter_id', 'usage_digest_opt_outs.person_id', 'usage_digests.person_id', 'webhook_person_send_days.person_id',
   'webhooks.owner_id'
 ]) c
@@ -51,12 +52,15 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'erased', 'statement' from 
   'contacts.email', 'contacts.email_index', 'contacts.phone', 'contacts.slack_handle', 'installation_telegram_tests.chat_id',
   'installation_telegram_tests.telegram_user_id', 'invitations.email_error', 'slack_links.email', 'slack_links.slack_user_id',
   'telegram_links.chat_id', 'telegram_links.telegram_user_id', 'pack_drafts.github_address',
+  'teams_link_codes.address_mark', 'teams_link_codes.conversation_id', 'teams_link_codes.number_mark',
+  'teams_link_codes.service_url', 'teams_link_codes.teams_user_id', 'teams_links.address_mark',
+  'teams_links.conversation_id', 'teams_links.service_url', 'teams_links.teams_user_id',
   -- Found by the person's address or chat handle.
   'deliveries.telegram_chat_id', 'email_opt_outs.address_hash', 'email_sends.address_key', 'held_replies.address_hash',
   'intake_log.sender', 'invitation_emails.address_key', 'invitation_stops.address_key', 'invitations.address_key',
   'invitations.email', 'practice_ways.address_key', 'practice_ways.destination', 'share_proposals.recipient_email',
   'share_proposals.recipient_key', 'sign_in_requests.address_key', 'slack_sends.recipient_key', 'telegram_sends.chat_id',
-  'telegram_updates.telegram_user_id', 'trial_spent.address_hash'
+  'teams_installs.teams_user_id', 'telegram_updates.telegram_user_id', 'trial_spent.address_hash'
 ]) c
 union all
 select split_part(c, '.', 1), split_part(c, '.', 2), 'kept', null from unnest(array[
@@ -92,10 +96,7 @@ select split_part(c, '.', 1), split_part(c, '.', 2), 'handed_over', null from un
 union all
 select split_part(c, '.', 1), split_part(c, '.', 2), 'not_a_person', null from unnest(array[
   'installation_settings.set_by', 'share_proposals.email_state', 'slack_installations.bot_user_id', 'slack_links.matched_by',
-  -- A Teams id Ziffr links to nobody: it goes when the app is removed, or after 90 days while no Workspace is
-  -- connected. A migration that links people to Teams ids marks it erased.
-  'teams_installs.teams_user_id',
-  'workspace_limits.set_by', 'workspaces.used_by'
+  'teams_links.matched_by', 'workspace_limits.set_by', 'workspaces.used_by'
 ]) c;
 
 -- Who a hand-over was between (hand-over versions made from now on). No foreign key: a version is history and never
@@ -199,6 +200,7 @@ begin
   update deliveries set telegram_chat_id = null where recipient_id = p_person and telegram_chat_id is not null;
   update telegram_sends set chat_id = 0 where chat_id in (select chat_id from telegram_links where person_id = p_person);
   delete from telegram_updates where telegram_user_id in (select telegram_user_id from telegram_links where person_id = p_person);
+  delete from teams_installs where teams_user_id in (select teams_user_id from teams_links where person_id = p_person);
   delete from practice_ways where (way = 'telegram' and destination in (select chat_id::text from telegram_links where person_id = p_person))
     or (way = 'slack' and split_part(destination, ':', 2) in (select lower(slack_user_id) from slack_links where person_id = p_person));
   update slack_sends set recipient_key = 'deleted-person'
