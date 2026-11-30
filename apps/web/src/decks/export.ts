@@ -25,7 +25,7 @@ import { noteTextOf } from "@/views/note-view";
 import { noteBlocks } from "@ziffr/core/note-widget";
 import { storyBreakdown, storyDefaults } from "@/views/story";
 import { fillSettings, fillWidgetText } from "@ziffr/core/placeholders";
-import { FONTS } from "@ziffr/core/themes";
+import { fontOf } from "@ziffr/core/themes";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
 import type { Theme } from "@ziffr/core/types";
 import { dayAfter, pointName, shownSeries, type DisplayPoint } from "@ziffr/core/display-periods";
@@ -51,8 +51,8 @@ function applyExportTheme(theme: Theme | undefined) {
   const h = (c: string) => c.replace("#", "").toUpperCase();
   INK = h(t.ink); INK_2 = h(t.data[0] ?? t.ink); MUTED = h(t.muted); COTTON = h(t.surface); RULE = h(t.rule); ERROR = h(t.bad);
   PAPER = h(t.canvas);
-  FONT = FONTS[t.fontBody]?.office ?? "Arial";
-  HEAD_FONT = FONTS[t.fontHeading]?.office ?? FONT;
+  FONT = fontOf(t.fontBody)?.office ?? "Arial";
+  HEAD_FONT = fontOf(t.fontHeading)?.office ?? FONT;
   TL_COLORS.black = INK;
   TL_COLORS.grey = MUTED;
 }

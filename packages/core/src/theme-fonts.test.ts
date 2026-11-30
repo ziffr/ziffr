@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import { FONT_IDS, THEME_FILE_FONT_IDS } from "@ziffr/pack/kinds";
 import { exportDocumentProblem } from "@ziffr/pack/workspace-export";
 import { STANDARD_THEMES } from "./standard-themes";
-import { checkThemeFile, themeToFile } from "./theme-file";
+import { checkThemeFile, themeFromFile, themeToFile } from "./theme-file";
 import { cleanTokens } from "./theme-tokens";
-import { FONTS, fontHrefs } from "./themes";
+import { addedStandardTheme } from "./standard-themes";
+import { themeLook } from "./theme-look";
+import { FONTS, fontHrefs, STARTER_THEME, themeVars } from "./themes";
 
 const NEWER = ["geologica", "geologica-sharp", "bricolage-grotesque", "bricolage-condensed", "newsreader"] as const;
 const base = STANDARD_THEMES[0];
@@ -28,6 +30,44 @@ describe("the five newer fonts", () => {
     expect(fontHrefs(STANDARD_THEMES.find((t) => t.key === "survey")!.tokens)).toEqual(["/fonts/geologica-sharp/font.css", "/fonts/geologica/font.css"]);
     const one = { ...base.tokens, fontHeading: "arial", fontBody: "newsreader", fontFigures: "arial" } as const;
     expect(fontHrefs(one)).toEqual(["/fonts/newsreader/font.css"]);
+  });
+});
+
+describe("a Theme that names General Sans", () => {
+  const old = { ...base.tokens, fontHeading: "general-sans", fontBody: "general-sans", fontFigures: "general-sans" } as const;
+  const inter = { fontHeading: "inter", fontBody: "inter", fontFigures: "inter" };
+
+  it("is not what Ziffr offers or starts with", () => {
+    expect(Object.keys(FONTS)).not.toContain("general-sans");
+    for (const t of [STARTER_THEME, ...STANDARD_THEMES]) expect(JSON.stringify(t.tokens), t.name).not.toContain("general-sans");
+  });
+
+  it("is drawn in Inter and loads only Inter's stylesheet", () => {
+    expect(fontHrefs(old)).toEqual([FONTS.inter.href]);
+    const vars = themeVars(old);
+    for (const k of ["--font-display", "--font-body", "--font-outlier"]) expect(vars[k], k).toBe(FONTS.inter.stack);
+    expect(themeLook({ tokens: old, slides: base.slides }, "Northwind")).toMatchObject({ fontHeading: "inter", fontBody: "inter" });
+  });
+
+  it("is read from a file of each format, and stored and written as Inter", () => {
+    for (const format of ["ziffr.theme/1", "ziffr.theme/2", "ziffr.theme/3"]) {
+      const file = { ...themeToFile(base.name, { ...base.tokens, dark: undefined }, base.slides), format, fonts: { heading: "general-sans", body: "general-sans", figures: "general-sans" } };
+      const res = checkThemeFile(JSON.stringify(file));
+      expect(res.ok, format).toBe(true);
+      if (res.ok) expect(cleanTokens(themeFromFile(res.value).tokens), format).toMatchObject(inter);
+    }
+    expect(cleanTokens(old)).toMatchObject(inter);
+    expect(themeToFile("Ours", old, base.slides).fonts).toEqual({ heading: "inter", body: "inter", figures: "inter" });
+  });
+
+  it("still counts as the standard Theme it is a copy of", () => {
+    const std = STANDARD_THEMES.find((t) => t.key === "ziffr-light")!;
+    const renamed = { name: "Ours", tokens: { ...std.tokens, ...{ fontHeading: "general-sans", fontBody: "general-sans", fontFigures: "general-sans" } as const } };
+    expect(addedStandardTheme(std, [renamed])).toBe(renamed);
+  });
+
+  it("takes no name that only an object has", () => {
+    for (const bad of ["constructor", "toString", "__proto__"]) expect(cleanTokens({ ...base.tokens, fontBody: bad as never }), bad).toBeNull();
   });
 });
 

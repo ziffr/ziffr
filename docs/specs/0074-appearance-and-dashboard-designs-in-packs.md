@@ -91,7 +91,7 @@ The limits: 8 KiB, depth 4, unknown fields refused.
 | `name` | plain text | required | 1–40 characters, no markup or web address |
 | `description` | plain text | none | at most 300 characters |
 | `light`, `dark` | a colour set (below), one for each | both required | each checked on its own |
-| `fonts.heading`, `fonts.body`, `fonts.figures` | a font Ziffr ships (`FONT_IDS`, with the additions under [what the renderer must build first](#what-ziffrs-renderer-must-build-first)) | `general-sans` for all three | only ids from the list |
+| `fonts.heading`, `fonts.body`, `fonts.figures` | a font Ziffr ships (`FONT_IDS`, with the additions under [what the renderer must build first](#what-ziffrs-renderer-must-build-first)) | `inter` for all three | only ids from the list; `general-sans` is read as `inter` |
 | `weights.light`, `weights.dark` | `{ body, heading, figures }`, each one of 200, 250, 300, 350, 400, 450, 500, 600, 700 | body 400, heading 600, figures 600 | body 300–500. A figure weight under 300 applies only to figures drawn at 28 px or larger; smaller ones are drawn at 400 or more (a renderer rule, not a choice) |
 | `headingTracking` | `"tight"`, `"normal"` | `"normal"` | |
 | `density` | `"regular"`, `"airy"` | `"regular"` | `airy` adds space between sections, never inside a tap target |

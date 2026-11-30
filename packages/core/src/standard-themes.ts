@@ -3,6 +3,7 @@
 // one (addStandardTheme), so dashboards never change under anyone when Ziffr improves a standard Theme. Every one
 // has a designed dark variant (#583; the two dark ones are dark already) and, in both variants, passes WCAG AA for text and values on cards and keeps Good and Bad apart for people with red-green colour blindness
 // (standard-themes.test.ts computes both). Pure.
+import { withCurrentFonts } from "./themes";
 import type { ThemeSlides, ThemeTokens } from "./types";
 
 /** A standard Theme: its key, a line on what it is for, and what a Theme stores. */
@@ -14,12 +15,12 @@ const slides = (o: Partial<ThemeSlides> = {}): ThemeSlides => ({ background_imag
 export const STANDARD_THEMES: StandardTheme[] = [
   {
     key: "ziffr-light", name: "Ziffr Light", about: "Clean and neutral, with a blue accent. The safe choice for most dashboards.",
-    tokens: { canvas: "#F3F4F6", surface: "#FFFFFF", ink: "#14161A", muted: "#565C66", rule: "#D8DBE0", accent: "#2F5BEA", data: ["#2F5BEA", "#6B7488", "#7C849A", "#B9690A"], good: "#0B7A55", bad: "#C8401E", band: "#E4E8F0", fontHeading: "general-sans", fontBody: "general-sans", fontFigures: "general-sans", radius: 10, cards: "flat", dark: { canvas: "#0E1014", surface: "#171A21", ink: "#ECEEF2", muted: "#9AA1AD", rule: "#2B303A", accent: "#6C8CFF", data: ["#6C8CFF", "#9AA1AD", "#6F7888", "#F2B84B"], good: "#3CCB8A", bad: "#FF7A5C", band: "#222733" } },
+    tokens: { canvas: "#F3F4F6", surface: "#FFFFFF", ink: "#14161A", muted: "#565C66", rule: "#D8DBE0", accent: "#2F5BEA", data: ["#2F5BEA", "#6B7488", "#7C849A", "#B9690A"], good: "#0B7A55", bad: "#C8401E", band: "#E4E8F0", fontHeading: "inter", fontBody: "inter", fontFigures: "inter", radius: 10, cards: "flat", dark: { canvas: "#0E1014", surface: "#171A21", ink: "#ECEEF2", muted: "#9AA1AD", rule: "#2B303A", accent: "#6C8CFF", data: ["#6C8CFF", "#9AA1AD", "#6F7888", "#F2B84B"], good: "#3CCB8A", bad: "#FF7A5C", band: "#222733" } },
     slides: slides(),
   },
   {
     key: "ziffr-dark", name: "Ziffr Dark", about: "The same look on a dark ground, for screens in dim rooms.",
-    tokens: { canvas: "#0E1014", surface: "#171A21", ink: "#ECEEF2", muted: "#9AA1AD", rule: "#2B303A", accent: "#6C8CFF", data: ["#6C8CFF", "#9AA1AD", "#6F7888", "#F2B84B"], good: "#3CCB8A", bad: "#FF7A5C", band: "#222733", fontHeading: "general-sans", fontBody: "general-sans", fontFigures: "general-sans", radius: 10, cards: "flat" },
+    tokens: { canvas: "#0E1014", surface: "#171A21", ink: "#ECEEF2", muted: "#9AA1AD", rule: "#2B303A", accent: "#6C8CFF", data: ["#6C8CFF", "#9AA1AD", "#6F7888", "#F2B84B"], good: "#3CCB8A", bad: "#FF7A5C", band: "#222733", fontHeading: "inter", fontBody: "inter", fontFigures: "inter", radius: 10, cards: "flat" },
     slides: slides(),
   },
   {
@@ -59,7 +60,8 @@ export function addedStandardTheme<T extends { name: string; tokens: ThemeTokens
   // The database keeps no order of keys, so both sides are written with their keys sorted.
   const text = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
   const own = text(std.tokens);
-  return themes.find((t) => t.name === std.name) ?? themes.find((t) => text(t.tokens) === own);
+  // A copy made while the standard Theme named a font Ziffr offers no longer is still that copy.
+  return themes.find((t) => t.name === std.name) ?? themes.find((t) => text(withCurrentFonts(t.tokens)) === own);
 }
 
 /** A standard Theme by its key, or undefined. */

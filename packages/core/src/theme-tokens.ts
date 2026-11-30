@@ -1,6 +1,6 @@
 // Theme checks (GLOSSARY: Theme): a theme's tokens and slide settings before they are stored. Colours are hex,
 // fonts are known, sizes are sane, images are inline pictures of a limited size.
-import { FONTS, HEX } from "./themes";
+import { currentFont, fontOf, HEX } from "./themes";
 import { SLIDE_COLOR_NAMES } from "./theme-file";
 import { cleanLogo } from "./theme-look";
 import { cleanDark } from "./theme-dark";
@@ -13,7 +13,7 @@ export function cleanTokens(t: ThemeTokens): ThemeTokens | null {
   if (!t || typeof t !== "object") return null;
   if (!COLORS.every((k) => typeof t[k] === "string" && HEX.test(t[k]))) return null;
   if (!Array.isArray(t.data) || t.data.length < 1 || t.data.length > 6 || !t.data.every((c) => typeof c === "string" && HEX.test(c))) return null;
-  const font = (f: FontId) => (f in FONTS ? f : null);
+  const font = (f: FontId) => (fontOf(f) ? currentFont(f) : null);
   const [fontHeading, fontBody, fontFigures] = [font(t.fontHeading), font(t.fontBody), font(t.fontFigures)];
   if (!fontHeading || !fontBody || !fontFigures) return null;
   if (!["paper", "flat", "plain"].includes(t.cards)) return null;

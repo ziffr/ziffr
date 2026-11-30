@@ -7,6 +7,7 @@ import { tokenValid } from "./tokens";
 import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
+import { withCurrentFonts } from "./themes";
 import { allRows, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
@@ -302,7 +303,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // Guests place nothing; a row that no longer passes the checks is never sent.
     designs: me && me.role !== "guest" ? (designRows ?? []).flatMap((r) => { const c = checkViewDesignValue(r.body); return c.ok ? [{ id: Number(r.id), name: String(r.name), body: c.design }] : []; }) : [],
     // A stored logo that fails today's logo checks is shown as no logo (never deleted): the canvas draws it in an img.
-    themes: ((themes ?? []) as Theme[]).map((t) => (t.slides?.logo ? { ...t, slides: { ...t.slides, logo: cleanLogo(t.slides.logo) } } : t)),
+    // Font ids as they are offered today, so the Theme editor shows and saves what is drawn.
+    themes: ((themes ?? []) as Theme[]).map((t) => ({ ...t, tokens: withCurrentFonts(t.tokens), ...(t.slides?.logo ? { slides: { ...t.slides, logo: cleanLogo(t.slides.logo) } } : {}) })),
     // Owners and admins manage themes (GLOSSARY: Workspace Role).
     canEditThemes: me?.role === "owner" || me?.role === "admin",
     // A Guest shares nothing (GLOSSARY: Workspace Role), so of the Groups they get only the ones they are in, and of

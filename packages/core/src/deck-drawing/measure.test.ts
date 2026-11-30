@@ -9,7 +9,13 @@ const at14 = { size: 14 };
 describe("the fonts a deck is drawn in", () => {
   it("are the Theme's own where Ziffr has their widths, and Arial where it has none", () => {
     expect(deckFonts({ fontHeading: "playfair", fontBody: "inter" })).toEqual({ head: "playfair", body: "inter" });
-    expect(deckFonts({ fontHeading: "general-sans", fontBody: "general-sans" })).toEqual({ head: "arial", body: "arial" });
+    expect(deckFonts({ fontHeading: "bricolage-condensed", fontBody: "newsreader" })).toEqual({ head: "arial", body: "arial" });
+  });
+
+  it("are Inter for a Theme that names General Sans, and Arial in the set any computer has", () => {
+    const named = { fontHeading: "general-sans", fontBody: "general-sans" } as const;
+    expect(deckFonts(named)).toEqual({ head: "inter", body: "inter" });
+    expect(deckFonts(named, "office")).toEqual({ head: "arial", body: "arial" });
   });
 
   it("are Inter for Geologica, which has no width table yet", () => {
