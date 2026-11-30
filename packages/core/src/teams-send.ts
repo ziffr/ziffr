@@ -117,14 +117,17 @@ export async function sendTeamsDelivery(id: number): Promise<SendResult> {
  * as a failed attempt. Only the error code is kept. */
 async function trouble(e: unknown, id: number, attempts: number, claimed: boolean): Promise<SendResult> {
   const code = e instanceof TeamsError ? e.code : "error";
+  // Before the claim another sender may have taken the Delivery meanwhile: it is changed only in the state this send
+  // left it in, so one on its way is never queued again.
+  const state = claimed ? "sending" : "queued";
   if (e instanceof TeamsError && e.code === "ratelimited") {
     // Microsoft's wait, not ours: the send it refused does not count against Ziffr's limits either.
     if (claimed) await db().from("teams_sends").delete().eq("delivery_id", id);
-    await db().from("deliveries").update({ mail_state: "queued", not_before: new Date(Date.now() + (e.retryAfter ?? 60) * 1000).toISOString(), last_error: "Teams asked to wait." }).eq("id", id);
+    await db().from("deliveries").update({ mail_state: "queued", not_before: new Date(Date.now() + (e.retryAfter ?? 60) * 1000).toISOString(), last_error: "Teams asked to wait." }).eq("id", id).eq("mail_state", state);
     return "waiting";
   }
   const next = attempts + 1;
-  await db().from("deliveries").update({ mail_state: next >= (await sendingLimit("sendAttempts")) ? "failed" : "queued", attempts: next, last_attempt_at: new Date().toISOString(), last_error: `Teams refused it (${code}).`.slice(0, 200) }).eq("id", id);
+  await db().from("deliveries").update({ mail_state: next >= (await sendingLimit("sendAttempts")) ? "failed" : "queued", attempts: next, last_attempt_at: new Date().toISOString(), last_error: `Teams refused it (${code}).`.slice(0, 200) }).eq("id", id).eq("mail_state", state);
   return "failed";
 }
 
