@@ -265,11 +265,23 @@ describe("Undo needs the sender's own Token and tells a key little", () => {
         // An Approval that is closed while the period still waits on it: someone is deciding at this moment.
         const waiting = { workspace_id: t.w.id, metric_id: t.m.id, period_start: period, state: "approval", approval_step: 0, approval_action_id: actionId };
         expect((await db().from("period_states").upsert(waiting, { onConflict: "metric_id,period_start" })).error).toBeNull();
-        expect((await db().from("actions").update({ status: "closed" }).eq("id", actionId)).error).toBeNull();
+        const close = { p_workspace: t.w.id, p_id: actionId, p_from: "open", p_to: "closed", p_asker: t.owner, p_assignee: t.ann };
+        expect(await db().rpc("change_action_status", close)).toMatchObject({ error: null, data: true });
       }
     }
     await expect(undoValue(key, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.unavailable);
     await expect(undoValue(reading, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS[code]);
+    expect(await t.values()).toEqual([10]);
+  });
+
+  it("does not tell a key without metrics:read that the value it replaced was filled in", async () => {
+    const t = await setup("overwrite");
+    const { key, reading } = await submitOnly(t);
+    await t.w.value(t.m.id, period, 5, t.ann);
+    expect((await db().from("observations").update({ entered_by: t.owner }).eq("metric_id", t.m.id)).error).toBeNull();
+    expect(await submitObservation(key, t.m.slug, { value: 10, period }, quiet())).toMatchObject({ ok: true });
+    await expect(undoValue(key, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.unavailable);
+    await expect(undoValue(reading, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.filled_in);
     expect(await t.values()).toEqual([10]);
   });
 

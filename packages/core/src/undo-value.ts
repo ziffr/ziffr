@@ -43,7 +43,7 @@ export type Undone = { metric: string; period: string; empty?: boolean; value?: 
 type Answer = { refused?: UndoRefusal; empty?: boolean; rejudge?: boolean; closed?: { id: number; from: "open" | "answered" }[] };
 
 /** Refusals that tell what others did with the period. A key that may not read values gets one answer for all of them. */
-const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "being_decided", "corrected"]);
+const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "being_decided", "corrected", "filled_in", "breakdown", "unchanged"]);
 
 /** Keeps the database's words in the log; the person is told in Ziffr's own. */
 function broke(words: string, cause: unknown): never {
