@@ -23,6 +23,7 @@ import { visitorSharedStaysSeen } from "./demo-visitor-sharing";
 import { demoData } from "./demo-query";
 import { DEMO_STORE_MAX } from "./demo-limits";
 import { refuseSeeded } from "./demo-seeded-rows";
+import { fontSet } from "./font-sets";
 import { assertNoOutsideContent } from "./deck-content";
 import { holdsSnapshotPart } from "./snapshot-parts";
 import { firstFreePlace } from "./free-place";
@@ -391,6 +392,18 @@ export async function setDashboardTheme(actor: Actor, dashboardId: number, theme
   if (themeId !== null && !(await db().from("themes").select("id").eq("id", themeId).eq("workspace_id", actor.workspaceId).maybeSingle()).data) throw new Forbidden();
   await ensureBaseline("dashboard", dashboardId, actor.personId);
   await db().from("dashboards").update({ theme_id: themeId }).eq("id", dashboardId).eq("workspace_id", actor.workspaceId);
+  await recordVersion("dashboard", dashboardId, actor.personId);
+}
+
+/** Gives a dashboard a Font Set of its own, or null to follow the team default and then its Theme's fonts. */
+export async function setDashboardFontSet(actor: Actor, dashboardId: number, key: string | null) {
+  await assertCanEditDashboard(actor, dashboardId);
+  // Fonts, like a Theme, change how everyone sees what the seed made.
+  await refuseSeeded(actor, "dashboards", dashboardId);
+  if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
+  await ensureBaseline("dashboard", dashboardId, actor.personId);
+  const { error } = await db().from("dashboards").update({ font_set: key }).eq("id", dashboardId).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The fonts could not be changed.");
   await recordVersion("dashboard", dashboardId, actor.personId);
 }
 

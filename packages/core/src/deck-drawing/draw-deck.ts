@@ -5,7 +5,7 @@
 import { cleanLogo } from "../theme-look";
 import type { CanvasData, ThemeSlides, ThemeTokens } from "../types";
 import { DECK_DESIGNS, type DeckDesignId } from "./designs";
-import { deckFonts, type DeckFonts, type FontSet } from "./fonts";
+import { deckFonts, type DeckFonts, type DrawingFonts } from "./fonts";
 import { cannotObjects, contentLayout, frame, logoObjects, panelObject, type Logo, type SlideForm, type SlideLayout } from "./frame";
 import { createMeasure } from "./measure";
 import { createPen, SLIDE, type Box, type Obj, type Pen } from "./objects";
@@ -25,7 +25,7 @@ export type DeckDrawingInput = {
   /** The deck's own footer words; absent or null: the Theme's. */
   footer?: string | null;
   /** The Theme's fonts (the screen's choice) or the ones any computer has. */
-  fonts?: FontSet;
+  fonts?: DrawingFonts;
   period: string;
   date: string;
   /** The day the deck shows, yyyy-mm-dd. */

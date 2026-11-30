@@ -45,6 +45,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
+- `setDashboardFontSet` (dashboards.ts): Themes
 - `setDashboardTheme` (dashboards.ts): Themes
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
@@ -62,6 +63,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `renameDeck` (decks.ts): Deck building
 - `deleteDeck` (decks.ts): Deck building
 - `setDeckFooter` (decks.ts): Deck building
+- `setDeckFontSet` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
 - `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
@@ -190,6 +192,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packLogo` (brand-logo.ts): Packs
 - `previewValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
 - `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
+- `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
 - `recordingOffer` (record-own-value.ts): the Metric page's Record a value form; a program submits through the API's own path
 - `recordingOffers` (record-own-value.ts): the Metrics list's Record a value forms; a program submits through the API's own path
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
@@ -227,6 +230,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addStandardTheme` (workspace-themes.ts): Themes
 - `importTheme` (workspace-themes.ts): Themes
 - `deleteTheme` (workspace-themes.ts): Themes
+- `setDefaultFontSet` (workspace-themes.ts): Themes
 - `setDefaultTheme` (workspace-themes.ts): Themes
 
 ## app-only: a person's own settings and channels
@@ -426,6 +430,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setNumberStyle` (workspace-settings.ts): Workspace settings
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
+- `setQuickAdd` (workspace-settings.ts): Workspace settings
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
 - `workspaceSettableLimits` (limits.ts): Workspace settings, Limits (#518)
 - `sizeAndUsage` (workspace-usage.ts): the Usage page

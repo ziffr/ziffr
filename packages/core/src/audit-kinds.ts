@@ -135,6 +135,7 @@ export const AUDIT_KINDS = {
   "workspace.answer_languages_changed": "changed the languages answers are read in",
   "workspace.retention_default_set": "set the Workspace's default Retention",
   "workspace.attainment_method_changed": "changed how the workspace computes Attainment",
+  "workspace.quick_add_changed": "switched Quick add on or off",
   "workspace.settable_limit_changed": "changed a limit of the workspace",
   "person.settable_limit_changed": "changed a limit of their own",
   "connector.test_sent": "sent themselves a Test Message by",

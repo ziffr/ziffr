@@ -14,7 +14,7 @@ import { readAnswer, type AnswerReading } from "./numbers";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
-import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recording } from "./record-value";
+import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
@@ -118,13 +118,37 @@ export function submitValue(input: SubmissionInput, effects: SubmissionEffects =
   return takeValue(input, effects, provenSenderId, false, recordObservation);
 }
 
+/** What the capture operation settles before it records, and what the intake tells it back. Built by the core only,
+ * never from what a browser sends: it is an argument of its own so that no submission can carry it. */
+type Captured = {
+  metricId: number;
+  /** Whether the Token used stands in for someone. */
+  standIn?: boolean;
+  recorded?: Recorded;
+};
+
+/** Takes a value its sender sent without being asked (spec 0077; capture.ts), as submitValue does, for the Metric the
+ * capture operation settled on. Value and period come read already (`input.value`, `input.period`); everything else
+ * applies unchanged: the sender's own Token, the Metric's Sources, its Submission Rule, Locks, Workflow, limits and
+ * the intake log. `provenSenderId` is as for submitValue. */
+export async function submitCaptured(input: SubmissionInput, metricId: number, effects: SubmissionEffects = submissionEffects, provenSenderId?: string): Promise<{ result: SubmissionResult; standIn: boolean; recorded: Recorded | null }> {
+  const captured: Captured = { metricId };
+  const keep: Recording = async (...args) => {
+    const written = await recordObservation(...args);
+    if (written.data) captured.recorded = written.data;
+    return written;
+  };
+  const result = await takeValue(input, effects, provenSenderId, false, keep, captured);
+  return { result, standIn: captured.standIn ?? true, recorded: captured.recorded ?? null };
+}
+
 /** What submitValue would do with a value, saving nothing: no value, no log entry, no proposal, no Workflow step.
  * For the demo's simulated channels, where nothing a visitor does is saved (#271). */
 export function previewValue(input: SubmissionInput): Promise<SubmissionResult> {
   return takeValue(input, { notifyCorrection: async () => {}, afterValue: async () => [] }, undefined, true, previewObservation);
 }
 
-async function takeValue(input: SubmissionInput, effects: SubmissionEffects, provenSenderId: string | undefined, preview: boolean, record: Recording): Promise<SubmissionResult> {
+async function takeValue(input: SubmissionInput, effects: SubmissionEffects, provenSenderId: string | undefined, preview: boolean, record: Recording, captured?: Captured): Promise<SubmissionResult> {
   let workspaceId = input.workspaceId;
   // A paste arrives on the web form only; anywhere else the field is ignored, as `import` is for anyone but a Feed.
   const pasted = input.source === "web_form" && input.paste ? input.paste : null;
@@ -174,7 +198,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (candidates.length === 0) return log({ ok: false, senderId, outcome: "rejected_no_token", detail: `${sender?.name} has no Token for any metric, so nothing can be recorded.` });
 
   // 2. Which metric? Prompt reply > metric named in the message (among the sender's own Tokens) > the only Token.
-  const chosen = await chooseToken(input, workspaceId, sender, candidates, metricById, pasted !== null, feed !== null);
+  const chosen = await tokenFor(captured, input, workspaceId, sender, candidates, metricById, pasted !== null, feed !== null);
   if ("refused" in chosen) return log({ ok: false, senderId: sender.id, ...chosen.refused });
   const { token, prompt, how } = chosen;
   const metric = metricById[token.metric_id];
@@ -191,7 +215,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // `today` is the Workspace's day: which period runs, which is still to come and what "yesterday" names.
   const current = periodStart(today, metric.period, ys);
   // A program names its value and period; so does a paste, whose cells the paste reader has read already, and a value typed on the Metric's page.
-  const given = valueIsGiven(input, pasted !== null);
+  const given = valueIsGiven(input, pasted !== null, captured);
   const byLink = typedOnLink(input.source, given);
   const sent = given ? input.value : undefined;
   // The period the value answers when it names none itself: the one picked on the form link, else the Prompt's.
@@ -349,6 +373,19 @@ async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, 
   if (candidates.length === 1) return { token: candidates[0], prompt: null, how: viaWords(input.source, pasted, isFeed) };
   const names = candidates.map((t) => metricById[t.metric_id]?.name).join(", ");
   return { refused: { outcome: "rejected_ambiguous", detail: `${sender.name} has Tokens for ${names}. Reply to a Prompt or name the metric.` } };
+}
+
+/** The Token a submission records with: for a captured value the sender's Token for the Metric the capture operation
+ * settled on, their own before one that stands in for someone; else what chooseToken finds. The refusal of a captured
+ * value names no Metric: the sender may have no right to know it. */
+async function tokenFor(captured: Captured | undefined, ...rest: Parameters<typeof chooseToken>): ReturnType<typeof chooseToken> {
+  if (!captured) return chooseToken(...rest);
+  const [, , sender, candidates] = rest;
+  const mine = candidates.filter((t) => t.metric_id === captured.metricId);
+  const token = mine.find((t) => !t.stands_in_for) ?? mine[0];
+  if (!token) return { refused: { outcome: "rejected_no_token", detail: `${sender.name} has no Token for that metric.` } };
+  captured.standIn = Boolean(token.stands_in_for);
+  return { token, prompt: null, how: "metric named in the message" };
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */
@@ -514,9 +551,10 @@ function breakdownOf(input: SubmissionInput, sent: SubmissionInput["value"], sty
   return input.unread ? null : parseBreakdown(input.text, style, { parents: input.source === "web_form" });
 }
 
-/** Whether the value and period come read already: a program's, a paste's, or one typed on the Metric's own page. */
-function valueIsGiven(input: SubmissionInput, pasted: boolean): boolean {
-  return input.source === "api" || pasted || input.offered === true || (input.typed === true && input.source === "web_form");
+/** Whether the value and period come read already: a program's, a paste's, one typed on the Metric's own page, or a
+ * captured one. */
+function valueIsGiven(input: SubmissionInput, pasted: boolean, captured: Captured | undefined): boolean {
+  return captured !== undefined || input.source === "api" || pasted || input.offered === true || (input.typed === true && input.source === "web_form");
 }
 
 /** How a value with the sender's only Token arrived, in words for the reply. */

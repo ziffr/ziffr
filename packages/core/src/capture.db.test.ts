@@ -1,0 +1,182 @@
+// The capture operation against the database (spec 0077, "Capture" and "Security"): every outcome, each refusal, and
+// that a Metric the sender does not submit to is never named.
+import { addDays, format, parseISO } from "date-fns";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Forbidden } from "./actor";
+import { captureValue, type CaptureInput } from "./capture";
+import { db } from "./db";
+import { updateMetricDetails } from "./metrics";
+import { setQuickAdd, workspaceQuickAdd } from "./workspace-settings";
+import { workspaceToday } from "./workspace-clock";
+import { workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  for (const c of cleanups.splice(0)) await c();
+});
+
+const quiet = { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) };
+
+/** A Workspace with a sender who submits to a daily "Calories" (also "kcal"), and a colleague with a Metric of their own. */
+async function setup() {
+  const w = await workspace();
+  cleanups.push(w.cleanup);
+  const owner = await w.person("owner");
+  const sender = await w.person("member");
+  const other = await w.person("member");
+  const calories = await w.metric(owner, { name: "Calories", period: "day", sources: ["slack", "web_form"], submission_rule: "overwrite" });
+  const hidden = await w.metric(owner, { name: "Payroll", period: "day", sources: ["slack"] });
+  await w.token(calories.id, sender);
+  await w.token(hidden.id, other);
+  const say = (message: string, over: Partial<CaptureInput> = {}) => captureValue(w.actor(sender, "member"), { message, source: "slack", sender: "U1", ...over }, quiet);
+  const today = await workspaceToday(w.id);
+  const yesterday = format(addDays(parseISO(today), -1), "yyyy-MM-dd");
+  const values = async (metricId: number) => (await db().from("observations").select("id").eq("workspace_id", w.id).eq("metric_id", metricId)).data?.length ?? 0;
+  const sayAs = (person: string, message: string, over: Partial<CaptureInput> = {}) => captureValue(w.actor(person, "member"), { message, source: "slack", sender: "U2", ...over }, quiet);
+  /** A Prompt for "Calories" that nobody answered yet. */
+  const ask = async (person: string, period: string, over: Record<string, unknown> = {}) => {
+    const { error } = await db().from("prompts").insert({ workspace_id: w.id, metric_id: calories.id, submitter_id: person, source: "slack", text: "Calories?", period_start: period, ...over });
+    expect(error).toBeNull();
+  };
+  return { w, owner, sender, other, calories, hidden, say, sayAs, ask, today, yesterday, values };
+}
+
+/** Someone, a member unless `role` says otherwise, who stands in for the sender of "Calories". */
+async function standInFor(s: Awaited<ReturnType<typeof setup>>, role: "member" | "guest" = "member") {
+  const standIn = await s.w.person(role);
+  await db().from("tokens").update({ stand_in_id: standIn }).eq("metric_id", s.calories.id).eq("submitter_id", s.sender);
+  await s.w.token(s.calories.id, standIn, { stands_in_for: s.sender });
+  return standIn;
+}
+
+describe("captureValue", () => {
+  it("records a value for a named Metric and answers with the total and Undo", async () => {
+    const s = await setup();
+    const first = await s.say("Calories 900");
+    expect(first).toMatchObject({ kind: "recorded", status: "recorded", value: 900, metric: { slug: s.calories.slug, name: "Calories" }, period: { period: s.today }, total: { before: null, after: 900 } });
+    expect(first.kind === "recorded" && first.undo).toBeTruthy();
+    expect(await s.say("calories 1000")).toMatchObject({ kind: "recorded", status: "overwritten", total: { before: 900, after: 1000 } });
+  });
+
+  it("matches an Other Name, on the home page too", async () => {
+    const s = await setup();
+    await updateMetricDetails(s.w.actor(s.owner), s.calories.id, { name: "Calories", otherNames: ["kcal"] });
+    expect(await s.say("1233 kcal", { source: "web_form", sender: undefined })).toMatchObject({ kind: "recorded", value: 1233 });
+  });
+
+  it("asks which Metric for a number alone, and records the pick", async () => {
+    const s = await setup();
+    expect(await s.say("900")).toEqual({ kind: "which_metric", choices: [{ slug: s.calories.slug, name: "Calories", value: 900, period: null }] });
+    expect(await s.values(s.calories.id)).toBe(0);
+    expect(await s.say("900", { pick: { metric: s.calories.slug } })).toMatchObject({ kind: "recorded", value: 900 });
+  });
+
+  it("never names or records a Metric the sender does not submit to", async () => {
+    const s = await setup();
+    expect(await s.say("Payroll 5")).toEqual({ kind: "no_match" });
+    const picked = await s.say("900", { pick: { metric: s.hidden.slug } });
+    expect(picked.kind).toBe("which_metric");
+    expect(JSON.stringify(picked)).not.toContain("Payroll");
+    expect(JSON.stringify(await s.say("Payroll 900", { pick: { metric: s.hidden.slug } }))).not.toContain("Payroll");
+    expect(await s.values(s.hidden.id)).toBe(0);
+  });
+
+  it("asks about words, values and periods it cannot settle, and records nothing", async () => {
+    const s = await setup();
+    expect(await s.say("Calories about 900")).toMatchObject({ kind: "unclear", why: "unread_words" });
+    expect(await s.say(`Calories ${"9".repeat(600)}`)).toEqual({ kind: "unclear", metrics: [], why: "too_long", words: [] });
+    expect(await s.say("Calories")).toMatchObject({ kind: "which_value", why: "no_number" });
+    expect(await s.say("Calories 900 yesterday today")).toMatchObject({ kind: "which_period", why: "several_periods", choices: [] });
+    expect(await s.say("Calories 900", { pick: { period: "2999-01-01" } })).toMatchObject({ kind: "which_period", why: "future_period" });
+    expect(await s.say("Calories 900", { pick: { period: "x' or 1=1" } })).toMatchObject({ kind: "which_period", why: "no_such_period" });
+    expect(await s.say("Calories 900 yesterday", { pick: { period: s.today } })).toMatchObject({ kind: "which_period", choices: [{ period: s.yesterday }] });
+    expect(await s.values(s.calories.id)).toBe(0);
+    expect(await s.say("Calories 900", { pick: { period: s.yesterday } })).toMatchObject({ kind: "recorded", period: { period: s.yesterday } });
+  });
+
+  it("refuses a way the Metric does not take, in words", async () => {
+    const s = await setup();
+    expect(await s.say("Calories 900", { source: "telegram" })).toMatchObject({ kind: "refused", reason: "rejected_source", metric: { slug: s.calories.slug } });
+    expect(await s.values(s.calories.id)).toBe(0);
+  });
+
+  it("hands on the intake's refusal", async () => {
+    const s = await setup();
+    await db().from("metrics").update({ submission_rule: "reject" }).eq("id", s.calories.id);
+    await s.say("Calories 900");
+    expect(await s.say("Calories 901")).toMatchObject({ kind: "refused", reason: "rejected_duplicate" });
+    expect(await s.values(s.calories.id)).toBe(1);
+  });
+
+  it("proposes a Correction for a locked period", async () => {
+    const s = await setup();
+    await s.say("Calories 900 yesterday");
+    await db().from("period_states").upsert({ workspace_id: s.w.id, metric_id: s.calories.id, period_start: s.yesterday, state: "locked" }, { onConflict: "metric_id,period_start" });
+    expect(await s.say("Calories 950 yesterday")).toMatchObject({ kind: "proposed", value: 950, period: { period: s.yesterday } });
+  });
+
+  it("tells a sender who only stands in no total and no replaced value", async () => {
+    const s = await setup();
+    await s.say("Calories 777 yesterday");
+    const standIn = await standInFor(s);
+    const answer = await s.sayAs(standIn, "Calories 5 yesterday");
+    // Nobody asked them, so they may not fill in: refused, in words that hold nothing of the period.
+    expect(answer).toMatchObject({ kind: "refused", reason: "rejected_fill_in" });
+    expect(JSON.stringify(answer)).not.toContain("777");
+    expect(await s.values(s.calories.id)).toBe(1);
+  });
+
+  it("asks a Stand-in which period by their own Prompts only, whatever others filled in", async () => {
+    const s = await setup();
+    const standIn = await standInFor(s);
+    await s.ask(standIn, s.yesterday, { stands_in_for: s.sender });
+    const question = { kind: "which_period", why: "last_missing", choices: [{ period: s.yesterday }, { period: s.today }] };
+    const before = await s.sayAs(standIn, "Calories 5");
+    expect(before).toMatchObject(question);
+    expect(await s.values(s.calories.id)).toBe(0);
+    await s.say("Calories 777 yesterday");
+    expect(await s.sayAs(standIn, "Calories 5")).toEqual(before);
+  });
+
+  it("does not ask a Stand-in about a period only the submitter was asked for", async () => {
+    const s = await setup();
+    const standIn = await standInFor(s);
+    await s.ask(s.sender, s.yesterday);
+    // Straight to the running period, which nobody asked them about, so they may not fill it in.
+    expect(await s.sayAs(standIn, "Calories 5")).toMatchObject({ kind: "refused", reason: "rejected_fill_in" });
+    expect(await s.values(s.calories.id)).toBe(0);
+  });
+
+  it("answers a sender who may not read with plain recorded, whatever became of an earlier value", async () => {
+    const s = await setup();
+    await s.say("Calories 777");
+    // A Guest who stands in records their own value, so the Submission Rule meets the value already there.
+    const guest = await standInFor(s, "guest");
+    const answer = await s.sayAs(guest, "Calories 5");
+    expect(answer).toMatchObject({ kind: "recorded", status: "recorded", period: { period: s.today }, total: null, undo: null, detail: "Recorded." });
+    expect(JSON.stringify(answer)).not.toContain("777");
+    await s.ask(guest, s.yesterday, { stands_in_for: s.sender });
+    expect(await s.sayAs(guest, "Calories 6")).toMatchObject({ kind: "which_period", choices: [{ period: s.yesterday }, { period: s.today }] });
+    expect(await s.sayAs(guest, "Calories 6", { pick: { period: s.yesterday } })).toMatchObject({ kind: "recorded", status: "recorded", period: { period: s.yesterday } });
+  });
+
+  it("says nothing to someone without a Token, and refuses an Access Key", async () => {
+    const s = await setup();
+    const nobody = await s.w.person("admin");
+    expect(await captureValue(s.w.actor(nobody, "admin"), { message: "Calories 5", source: "slack" }, quiet)).toEqual({ kind: "no_match" });
+    await expect(captureValue({ ...s.w.actor(s.sender, "member"), key: { id: "1", scopes: [] } } as never, { message: "Calories 5", source: "slack" }, quiet)).rejects.toThrow(Forbidden);
+    await expect(s.say("Calories 5", { source: "api" as never })).rejects.toThrow();
+  });
+});
+
+describe("the Quick add switch", () => {
+  it("is on by default, is set by an Owner or Admin only, and stops capture", async () => {
+    const s = await setup();
+    expect(await workspaceQuickAdd(s.w.actor(s.sender, "member"))).toBe(true);
+    await expect(setQuickAdd(s.w.actor(s.sender, "member"), false)).rejects.toThrow(Forbidden);
+    await expect(setQuickAdd(s.w.actor(s.owner), "off")).rejects.toThrow();
+    await setQuickAdd(s.w.actor(s.owner), false);
+    expect(await s.say("Calories 900")).toEqual({ kind: "off" });
+    expect(await s.values(s.calories.id)).toBe(0);
+  });
+});
