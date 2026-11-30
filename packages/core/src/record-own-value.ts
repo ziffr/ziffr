@@ -52,7 +52,7 @@ type Own = { metric: Metric; code: string; yearStart: YearStart };
 
 /** The Token a person records a Metric's value with, among the Metric's Tokens: their own first, a Stand-in's only when
  * they hold no valid Token of their own. */
-function recordingToken<T extends TokenRow>(all: T[], person: string): T | undefined {
+export function recordingToken<T extends TokenRow>(all: T[], person: string): T | undefined {
   const mine = all.filter((t) => t.submitter_id === person).sort((a, b) => Number(Boolean(a.stands_in_for)) - Number(Boolean(b.stands_in_for)));
   return mine.find((t) => tokenValid(t, all));
 }

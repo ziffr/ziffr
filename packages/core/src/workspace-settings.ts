@@ -1,6 +1,6 @@
 // Workspace settings (spec 0006, tickets #96 and #97; spec 0022, tickets #108, #118 and #130; GLOSSARY: Workspace,
-// Workspace Role, Workspace Profile, Number Style, Answer Language, Attainment): the workspace's name, its Workspace
-// Profile, its Number Style, its Answer Languages and its Attainment method. Owners and Admins change them, never in
+// Workspace Role, Workspace Profile, Number Style, Answer Language, Attainment, Quick add): the workspace's name, its
+// Workspace Profile, its Number Style, its Answer Languages, its Attainment method and its Quick add switch (spec 0077). Owners and Admins change them, never in
 // the demo; every member reads.
 import { Forbidden, type Actor } from "./actor";
 import { DEFAULT_ATTAINMENT_METHOD, isAttainmentMethod, type AttainmentMethod } from "./attainment-method";
@@ -166,4 +166,32 @@ export async function setAttainmentMethod(actor: Actor, method: unknown): Promis
   // Two keys, nothing a person typed.
   await audit(actor, { kind: "workspace.attainment_method_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before, to: method } });
   return method;
+}
+
+/** Whether the Workspace lets people send a value without being asked, by chat, email and the home page (GLOSSARY:
+ * Quick add), for code that has already checked who is asking. On unless switched off; a read that fails is an error,
+ * never "on". */
+export async function quickAddOf(workspaceId: string): Promise<boolean> {
+  const { data, error } = await db().from("workspaces").select("quick_add").eq("id", workspaceId).maybeSingle();
+  if (error) throw new Error("The Quick add setting could not be read.");
+  return data?.quick_add === true;
+}
+
+/** Whether Quick add is on in the actor's workspace, for any member. */
+export async function workspaceQuickAdd(actor: Pick<Actor, "workspaceId">): Promise<boolean> {
+  return quickAddOf(actor.workspaceId);
+}
+
+/** Switches Quick add on or off for the workspace, for Owners and Admins; audited. What the API and assistants may
+ * send does not change with it. */
+export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
+  assertManages(actor, "Quick add setting");
+  if (typeof on !== "boolean") throw new Error("Switch Quick add on or off.");
+  const before = await quickAddOf(actor.workspaceId);
+  if (before === on) return on;
+  const { error } = await db().from("workspaces").update({ quick_add: on }).eq("id", actor.workspaceId);
+  if (error) throw new Error("The Quick add setting could not be saved.");
+  // Two words, nothing a person typed.
+  await audit(actor, { kind: "workspace.quick_add_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before ? "on" : "off", to: on ? "on" : "off" } });
+  return on;
 }
