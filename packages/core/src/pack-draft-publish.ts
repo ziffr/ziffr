@@ -14,6 +14,7 @@ import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
 import { MADE_FOR_SINCE } from "@ziffr/pack";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
+import { holdsTheme3, THEME_3_SINCE } from "@ziffr/pack/theme-file";
 import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, versionBelow } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
 import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
@@ -52,7 +53,7 @@ export function nextPackVersion(published: PackPublished | undefined, parts: str
 }
 
 /** The first release that reads each format, and the first that reads a Pack's audience and logo (its Pack Tags came
- * later still: TAGS_SINCE, and what it is made for: MADE_FOR_SINCE). */
+ * later still: TAGS_SINCE, what it is made for: MADE_FOR_SINCE, and a ziffr.theme/3 Theme: THEME_3_SINCE). */
 const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"]] as const;
 const AUDIENCE_AND_LOGO = "0.16";
 
@@ -66,6 +67,7 @@ export function preparedPackFile(doc: Doc, published?: PackPublished): { file: s
     let least = format === PACK_FORMAT && (doc.audience !== undefined || doc.logo !== undefined) ? AUDIENCE_AND_LOGO : since;
     if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
     if (doc.madeFor !== undefined && versionBelow(least, MADE_FOR_SINCE)) least = MADE_FOR_SINCE;
+    if (holdsTheme3(doc.contents.themes) && versionBelow(least, THEME_3_SINCE)) least = THEME_3_SINCE;
     const asked = doc.ziffr?.replace(/^>=/, "");
     if (asked && versionBelow(least, asked)) least = asked;
     const next = { ...doc, format, id, version, ziffr: `>=${least}` };

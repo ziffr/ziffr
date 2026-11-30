@@ -500,8 +500,8 @@ export type ThemeTokens = {
    * designed, for brand decks and anything that must look the same for everyone. */
   appearance?: "follow" | "fixed";
 };
-/** The colours of a Theme's dark variant. */
-export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band">;
+/** The colours of a Theme's dark variant. A colour of Slide Elements left out is worked out, the cover as designed. */
+export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band" | "cover" | "coverText" | "coverAccent" | "soft">;
 /** A named look for everything that shows numbers (GLOSSARY: Theme). */
 export type Theme = { id: number; owner_id: string; name: string; tokens: ThemeTokens; slides: ThemeSlides; is_default: boolean; updated_at: string };
 

@@ -1,10 +1,10 @@
 // The fonts Ziffr serves itself (GLOSSARY: Theme): which files may name them. A Theme file /1 and /2 are published, so
-// they keep their ten fonts; a Workspace Export keeps every Theme. A Theme file is untrusted input.
+// they keep their ten fonts; /3 names every one, and a Workspace Export keeps every Theme. A Theme file is untrusted input.
 import { describe, expect, it } from "vitest";
 import { FONT_IDS, THEME_FILE_FONT_IDS } from "@ziffr/pack/kinds";
 import { exportDocumentProblem } from "@ziffr/pack/workspace-export";
 import { STANDARD_THEMES } from "./standard-themes";
-import { checkThemeFile, themeFileFontProblem, themeToFile } from "./theme-file";
+import { checkThemeFile, themeToFile } from "./theme-file";
 import { cleanTokens } from "./theme-tokens";
 import { FONTS, fontHrefs } from "./themes";
 
@@ -40,13 +40,23 @@ describe("a Theme file and a newer font", () => {
     }
   });
 
-  it("says why a Theme that uses one cannot be a file, in whichever of the three places", () => {
-    for (const t of STANDARD_THEMES) expect(themeFileFontProblem(t.tokens), t.key).toBeNull();
+  it("is written as /3 for a newer font, in whichever of the three places, and read back", () => {
+    for (const t of STANDARD_THEMES) expect(["ziffr.theme/1", "ziffr.theme/2"], t.key).toContain(themeToFile(t.name, { ...t.tokens, dark: undefined }, t.slides).format);
     for (const slot of SLOTS) {
-      expect(themeFileFontProblem({ ...base.tokens, [slot]: "bricolage-condensed" })).toBe("A Theme file cannot hold the font Bricolage Grotesque Condensed yet. Choose another font to put this Theme in a file.");
+      for (const id of NEWER) {
+        const file = themeToFile("Ours", { ...base.tokens, [slot]: id }, base.slides);
+        expect(file.format, `${slot} ${id}`).toBe("ziffr.theme/3");
+        expect(checkThemeFile(JSON.stringify(file)).ok, `${slot} ${id}`).toBe(true);
+      }
     }
-    // A name every object inherits is not a font: it is left to the check of the file's shape.
-    for (const name of ["constructor", "toString"]) expect(themeFileFontProblem({ ...base.tokens, fontBody: name as never })).toBeNull();
+  });
+
+  it("is refused as /3 too when it names a font Ziffr does not ship", () => {
+    const file = themeToFile("Ours", { ...base.tokens, fontBody: "newsreader" }, base.slides);
+    for (const bad of ["comic-sans", "../newsreader", "https://example.com/a.css", "constructor"]) {
+      const res = checkThemeFile(JSON.stringify({ ...file, fonts: { ...file.fonts, body: bad } }));
+      expect(res.ok ? [] : res.problems.map((p) => p.path), bad).toContain("fonts.body");
+    }
   });
 });
 
