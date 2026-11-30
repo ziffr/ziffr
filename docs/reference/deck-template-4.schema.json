@@ -62,7 +62,8 @@
       "enum": [
         "band",
         "column",
-        "column-right"
+        "column-right",
+        "takeaway-bar"
       ],
       "description": "The Deck Design the deck starts with; left out, “band”."
     },

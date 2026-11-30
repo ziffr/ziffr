@@ -6,7 +6,7 @@ import { cleanLogo } from "../theme-look";
 import type { CanvasData, ThemeSlides, ThemeTokens } from "../types";
 import { DECK_DESIGNS, type DeckDesignId } from "./designs";
 import { deckFonts, type DeckFonts, type DrawingFonts } from "./fonts";
-import { cannotObjects, contentLayout, frame, logoObjects, panelObject, type Logo, type SlideForm, type SlideLayout } from "./frame";
+import { cannotObjects, contentLayout, frame, logoObjects, panelObject, soWhat, type Logo, type SlideForm, type SlideLayout } from "./frame";
 import { createMeasure } from "./measure";
 import { createPen, SLIDE, type Box, type Obj, type Pen } from "./objects";
 import type { AgendaEntry, DeckFacts, SlideSource, SlideType } from "./slide-type";
@@ -130,13 +130,14 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
       const filled = type.fill(source, input.data, { ...facts, agenda });
       const whole: Box = { x: 0, y: 0, w: SLIDE.w, h: SLIDE.h };
       const objects = "cannot" in filled ? cannotObjects(pen, measure, whole, filled.cannot) : type.draw(filled.content, { ...whole, design, pen, measure });
-      const layout = { name: `${design.id}, cover`, objects: [panelObject(design.cover.panel), ...logoObjects(logo, { ...design.cover.logo, onPanel: true }, "left", input.emphasis)] };
+      const layout = { name: `${design.id}, cover`, objects: [panelObject(design.cover.panel), ...logoObjects(logo, { ...design.cover.logo, onPanel: design.full.aside !== "bar" }, "left", input.emphasis)] };
       return [{ ...base, form: "cover", layout, objects, regions: [whole], headline: filled.headline }];
     }
     const { filled, headline } = content.find((s) => s.source === source)!;
     const aside = "cannot" in filled ? undefined : filled.aside;
-    // A design that keeps its so-what in a column of the content's width gives the content that width where there is none.
-    const form = type.wide || (design.full.aside === "lead" && !aside) ? "wide" : "full";
+    // A design that keeps its so-what in a column of the content's width gives the content that width where there is
+    // none; a design with a bar makes its bar slim.
+    const form = design.full.aside === "bar" ? (soWhat(aside) ? "full" : "wide") : type.wide || (design.full.aside === "lead" && !aside) ? "wide" : "full";
     const framing = (on: Pen, page: number) =>
       frame({
         design,

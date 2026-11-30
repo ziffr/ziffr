@@ -1,10 +1,10 @@
 // The Deck Designs (spec 0069; GLOSSARY: Deck Design): where the regions of every slide are. A design names no colour
 // and no font. `band` has a headline band across the top; `column` a side column at the left, and `column-right` is its
-// mirror. Pure.
+// mirror; `takeaway-bar` has a progress strip at the top and a bar at the bottom that carries the so-what. Pure.
 import type { Box } from "./objects";
 
 /** The id of a Deck Design. */
-export type DeckDesignId = "band" | "column" | "column-right";
+export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar";
 
 /** The places of one form of a content slide. */
 export type Form = {
@@ -15,14 +15,17 @@ export type Form = {
   title: Box;
   /** Where a slide's content stands. */
   body: Box;
-  /** Where the so-what stands: a column left of the content, the side panel, or columns under the content. */
-  aside: "lead" | "panel" | "row";
+  /** Where the so-what stands: a column left of the content, the side panel, columns under the content, or the panel
+   * as a bar at the bottom, which also makes the section line a progress strip. */
+  aside: "lead" | "panel" | "row" | "bar";
   /** The lead column's place, where the form has one. */
   lead?: Box;
-  /** The footer: its left edge and width, from the rule above it. */
-  footer: { x: number; w: number };
+  /** The footer: its left edge and width, from the rule above it, and its top where it is not the usual one. */
+  footer: { x: number; w: number; y?: number };
   /** The largest box the Theme's logo gets, and whether it stands on the panel. */
   logo: Box & { onPanel?: boolean };
+  /** The page number's place where it stands on the panel; left out, the end of the footer. */
+  page?: Box;
 };
 
 /** One Deck Design, as data. */
@@ -45,6 +48,18 @@ const bandCommon = {
   footer: { x: 64, w: 1152 },
   logo: { x: 1048, y: 673, w: 112, h: 22 },
 };
+
+/** A form of the takeaway bar: its bar is tall where it carries a so-what, and slim where there is none. */
+const barForm = (panel: Box, bodyH: number, footerY: number, logo: Box, page: Box): Form => ({
+  panel,
+  tracker: { x: 64, y: 28, w: 1152 },
+  title: { x: 64, y: 54, w: 1152, h: 74 },
+  body: { x: 64, y: 142, w: 1152, h: bodyH },
+  aside: "bar",
+  footer: { x: 64, w: 1152, y: footerY },
+  logo: { ...logo, onPanel: true },
+  page,
+});
 
 /** Every design. */
 export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
@@ -97,5 +112,11 @@ export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
       footer: { x: 64, w: 1128 },
       logo: { x: 1024, y: 673, w: 112, h: 22 },
     },
+  },
+  "takeaway-bar": {
+    id: "takeaway-bar",
+    cover: { panel: { x: 0, y: 512, w: 1280, h: 208 }, logo: { x: 64, y: 48, w: 140, h: 30 }, x: 64 },
+    full: barForm({ x: 0, y: 596, w: 1280, h: 124 }, 408, 558, { x: 1112, y: 616, w: 104, h: 22 }, { x: 1112, y: 668, w: 104, h: 24 }),
+    wide: barForm({ x: 0, y: 672, w: 1280, h: 48 }, 484, 634, { x: 988, y: 685, w: 104, h: 22 }, { x: 1120, y: 684, w: 96, h: 24 }),
   },
 };
