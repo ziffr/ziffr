@@ -798,9 +798,11 @@ What **Accept** does with a late value follows the Metric's **Submission Rule**:
 | **Keep all values** | Keeps it beside the other values: "… sent … late: keep it beside the other values?" |
 | Any other | Replaces the value. |
 
-The total is shown to the Metric Owner only. It is not written into the Thread or into any message, because the sender may not be allowed to see it. For the same reason, if a Workflow would ask the sender to check the new total themselves (a [Self-check](11-workflows.md#approving-a-value)), it waits for Approval instead: add an Approver to the Workflow. If the Submission Rule has changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
+The total is shown to the Metric Owner only. It is not written into the Thread or into any message, because the sender may not be allowed to see it. For the same reason the sender is not asked to approve or check the new total themselves: where they are the only Approver of the Metric's Workflow, the Metric Owner is asked to approve it. If the Submission Rule has changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
 
 Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it, and replaces the value, also on a Metric that adds up or keeps all values. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again. A locked period is then no longer locked, unless the Workflow's Publish step locks it again. See [Workflows and approvals](11-workflows.md#locks).
+
+There are two exceptions. On a Metric that keeps all values, a figure proposed in the Thread of a late value is kept as one more value, beside the others. On a Metric that adds up all values, a late value sent before Ziffr added such values to the total cannot be accepted, because it would replace the total: **Decline** it and propose a new figure in the Thread.
 
 ## Several numbers in one request
 

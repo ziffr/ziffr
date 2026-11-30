@@ -141,7 +141,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
                     <>Correction: {was !== null && <><span className="line-through text-muted-foreground">{formatValue(m, was, numberStyle)}</span> → </>}<span className="font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span></>
                   )}
                   {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">{t.correction_apply === "add" ? "Added" : t.correction_apply ? "Kept" : "Corrected"}</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
-                  {t.correction_status === "proposed" && isOwner && t.correction_apply && <span className="w-full">{whatAccepting(late?.accepting[t.id], (v) => formatValue(m, v, numberStyle))}</span>}
+                  {t.correction_status === "proposed" && isOwner && (t.correction_apply || late?.accepting[t.id]) && <span className="w-full">{whatAccepting(late?.accepting[t.id], (v) => formatValue(m, v, numberStyle))}</span>}
                   {t.correction_status === "proposed" && isOwner && (
                     <span className="flex gap-1.5">
                       {!late?.accepting[t.id]?.refused && <form action={decideCorrection.bind(null, t.id, true)}><Button type="submit" size="sm"><Check /> Accept</Button></form>}

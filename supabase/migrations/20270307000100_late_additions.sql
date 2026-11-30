@@ -10,7 +10,7 @@ alter table thread_messages add column correction_rows text;
 -- (spec 0051). Only this table of rules is written: no demo row is read or changed (rule 5).
 insert into demo_words_columns (table_name, column_name, kind) values ('thread_messages', 'correction_rows', 'words');
 
--- The re-encryption job and its counts know the new sealed column: seal_table as it was (spec 0073), with the rows kept
+-- The re-encryption job and its counts know the new sealed column: seal_table as in 20270303090400, with the rows kept
 -- with a late value added. The column has no default, so no existing row is rewritten.
 create or replace function seal_table(p_table text, out key text, out cols text[], out ncols text[], out extra text[], out scope text) language plpgsql immutable as $$
 begin
@@ -52,8 +52,9 @@ begin
     when 'pack_setup_lines' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     -- A Value Note's words and the number it was said of (spec 0064).
     when 'value_notes' then key := 'id'; cols := array['words']; ncols := array['said_of']; scope := 'workspace_id = $1';
-    -- A Pack Draft's document, as exact text, and the Pack's name copied from it (spec 0073).
-    when 'pack_drafts' then key := 'id'; cols := array['document', 'name']; scope := 'workspace_id = $1';
+    -- A Pack Draft's document, as exact text, the Pack's name copied from it, its address on GitHub, and what it keeps
+    -- of its publishing (spec 0073).
+    when 'pack_drafts' then key := 'id'; cols := array['document', 'name', 'github_address', 'publishing', 'publish_status']; scope := 'workspace_id = $1';
     else raise exception 'Not a table with sealed columns: %', p_table;
   end case;
 end;

@@ -157,7 +157,7 @@ A late value for a locked period on a Metric that adds up or keeps all values is
 
 The Metric Owner sees two buttons:
 
-- **Accept** (for a figure proposed in the Thread): the new value takes the old one's place, and the Correction is marked **Corrected**. Ziffr keeps the first value, shown crossed out. The value then goes through the Metric's Workflow again. If the period was Locked, it opens for Approval again.
+- **Accept** (for a figure proposed in the Thread; for the exceptions see [Locks and corrections on a Metric](10-metrics.md#locks-and-corrections-on-a-metric)): the new value takes the old one's place, and the Correction is marked **Corrected**. Ziffr keeps the first value, shown crossed out. The value then goes through the Metric's Workflow again. If the period was Locked, it opens for Approval again.
 - **Decline**: the value stays as it was, and the Correction is marked declined.
 
 Once a Correction is accepted, the Action shows the Metric Owner the period's [Value Notes](10-metrics.md#value-notes), with **Add a note** to say what is behind the new value.

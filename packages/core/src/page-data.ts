@@ -14,7 +14,7 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { getMetrics, getObservation, getSeriesOf } from "./workspace-data";
-import { afterAdding, lateApplyOf, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
+import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -395,7 +395,7 @@ export async function actionThread(actor: Actor, id: number) {
   const named: ActionMetric = { id: metric.id, name: metric.name, slug: metric.slug, period: metric.period, owner_id: metric.owner_id, decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position };
   const thread = withoutKeptRows(await openRows("thread_messages", ws, messages));
   // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
-  const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action.period_start, thread) : null;
+  const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
   return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };
 }
 
@@ -405,17 +405,22 @@ function withoutKeptRows<T extends object>(messages: T[]): T[] {
 }
 
 // What the Metric Owner is shown on a Thread with a late addition: the period's value now, and for each one still open
-// what accepting it makes of that value, or that the Submission Rule no longer allows it.
-async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"] }, period: string, messages: object[]) {
-  const open = (messages as ThreadMessage[]).filter((m) => m.correction_apply);
+// what accepting it makes of that value, or why it cannot be accepted.
+async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"] }, action: Action, messages: object[]) {
+  const thread = messages as ThreadMessage[];
+  const first = thread.reduce<ThreadMessage | null>((f, m) => (f === null || m.id < f.id ? m : f), null);
+  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(metric.submission_rule, action, first) ? first : null;
+  const open = thread.filter((m) => m.correction_apply || m === earlier);
   if (!open.length) return null;
-  const latest = await latestOfPeriod(ws, metric.id, period);
+  const latest = await latestOfPeriod(ws, metric.id, action.period_start);
   const accepting = Object.fromEntries(open.filter((m) => m.correction_status === "proposed").map((m) => {
+    if (m === earlier) return [m.id, { refused: LATE_BEFORE_ADDING, change: null }];
     const apply = m.correction_apply as LateApply;
     const refused = lateApplyOf(metric.submission_rule) === apply ? null : lateRuleChanged(apply);
     return [m.id, { refused, change: apply === "add" ? afterAdding(latest, Number(m.correction_value), m.author_id) : null }];
   }));
-  return { current: latest?.value ?? null, accepting };
+  // Where all values are kept, a figure proposed in this Thread replaces none of them, so none is shown beside it.
+  return { current: metric.submission_rule === "keep_both" ? null : (latest?.value ?? null), accepting };
 }
 
 /** A personal form link's page, for anyone holding the code: the Metric, whose form it is, this period's value, and

@@ -16,7 +16,7 @@ import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
-import { keptRows, lateApplyOf, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
+import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
 import { peopleOf, recogniseSender, type ContactRow } from "./people";
 import { tokenValid } from "./tokens";
@@ -30,7 +30,7 @@ import { enteredByWords, settleFilled } from "./fill-in-tell";
 import { personBlocked } from "./user-block";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
-import type { Metric, Profile, SourceId, Token } from "./types";
+import type { Action, Metric, Profile, SourceId, Token } from "./types";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { yearStartOf } from "./fiscal-year";
 import { visitHeaders } from "./demo-visit-scope";
@@ -696,12 +696,21 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   if (!msg || msg.actions?.metrics?.owner_id !== actor.personId) throw new Forbidden();
   // An Archived Metric takes no values, a Correction neither; it stays proposed for when the Metric is brought back.
   if (accept && msg.actions?.metrics?.archived_at) throw new Error(ARCHIVED_REFUSAL);
-  const act = msg.actions as { metric_id: number; period_start: string; observation_id: number | null; metrics: { submission_rule: Metric["submission_rule"] } };
+  const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"] } };
   const apply = (msg.correction_apply ?? null) as LateApply | null;
   // An addition needs the rule it was proposed under; it can still be declined.
   if (accept && apply && lateApplyOf(act.metrics.submission_rule) !== apply) throw new Error(lateRuleChanged(apply));
+  // A late value proposed before additions would replace the whole total (lateBeforeAdding); it can still be declined.
+  if (accept && lateBeforeAdding(act.metrics.submission_rule, act, msg)) {
+    const { data: first, error } = await db().from("thread_messages").select("id").eq("workspace_id", actor.workspaceId).eq("action_id", msg.action_id).order("id").limit(1);
+    if (error) throw new Error("The Correction could not be saved. Try again in a moment.");
+    if (first?.[0]?.id === msg.id) throw new Error(LATE_BEFORE_ADDING);
+  }
+  // A late value's Action may name no value. Where all values are kept, a figure proposed in its Thread is then one more
+  // of them: the period's latest may be another person's.
+  const beside = !apply && act.kind === "question" && act.purpose === "approval" && act.observation_id === null && act.metrics.submission_rule === "keep_both";
   // The value the Correction is about: the one its Action names, else the period's latest, as for a late addition.
-  const target = (apply ? null : act.observation_id) ?? (await latestOfPeriod(actor.workspaceId, act.metric_id, act.period_start))?.id ?? null;
+  const target = beside ? null : (apply ? null : act.observation_id) ?? (await latestOfPeriod(actor.workspaceId, act.metric_id, act.period_start))?.id ?? null;
   // A Filled-in Value's Correction is not decided, either way, by the person who entered it: someone else decides, so a
   // Correction cannot be declined to keep their number (spec 0046, ticket #800).
   if (target !== null) {
@@ -715,7 +724,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     let written: { error: { code?: string; message?: string } | null };
     let writtenTo = target;
     let before: number | null = null;
-    let replaces = true;
+    let replaces = !beside;
     let after: number;
     // The proposed value is sealed in the message; it is opened here and sealed again for the value's row.
     const [opened] = await openRows("thread_messages", actor.workspaceId, [msg as Record<string, unknown>]);

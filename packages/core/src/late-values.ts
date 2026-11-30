@@ -7,7 +7,7 @@ import { addUp } from "./adding-up";
 import { db } from "./db";
 import type { BreakdownInput } from "./record-value";
 import { openRows } from "./sealed-columns";
-import type { Metric } from "./types";
+import type { Action, Metric } from "./types";
 
 /** How accepting a late value applies it; a Correction without one replaces the value. */
 export type LateApply = "add" | "keep_both";
@@ -20,6 +20,16 @@ export function lateApplyOf(rule: Metric["submission_rule"]): LateApply | null {
 /** What the Metric Owner is told when the Submission Rule changed after the late value was proposed. */
 export function lateRuleChanged(apply: LateApply): string {
   return `This Metric no longer ${apply === "add" ? "adds up all values" : "keeps all values"}, so this late value cannot be accepted. Decline it; a new figure can be proposed in the Thread.`;
+}
+
+/** What the Metric Owner is told about a late value proposed before such values were added, on a Metric that adds up. */
+export const LATE_BEFORE_ADDING = "This late value was sent before late values were added to the total, so accepting it would replace the whole total. Decline it and propose a new figure in the Thread.";
+
+/** Whether a Thread's first message is such an earlier late value: its Action asks about a late value and names the value
+ * that was there, its asker sent the proposal, and the proposal does not say how to apply it. Only the first message of
+ * the Thread may be asked about: a figure proposed there afterwards, also by the same person, is a new figure. */
+export function lateBeforeAdding(rule: Metric["submission_rule"], action: Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id">, first: { author_id: string; correction_apply?: string | null }): boolean {
+  return rule === "add" && action.kind === "question" && action.purpose === "approval" && action.observation_id !== null && first.author_id === action.asker_id && !first.correction_apply;
 }
 
 /** The Breakdown rows sent with a late value, as the proposal keeps them (sealed with the Workspace Key); null for none. */

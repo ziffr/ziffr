@@ -335,6 +335,45 @@ describe("a late value on a Metric that adds up or keeps all values", () => {
     expect(await numbers(m.id)).toEqual([1500]);
   });
 
+  // As proposed before additions: the Action names the value that was there, and the proposal says nothing of how to apply it.
+  async function earlierProposal(t: Awaited<ReturnType<typeof lockedTotal>>) {
+    const a = await t.late("400");
+    const { data: obs } = await db().from("observations").select("id").eq("metric_id", t.m.id).single();
+    await db().from("actions").update({ observation_id: obs!.id }).eq("id", a.actionId);
+    await db().from("thread_messages").update({ correction_apply: null }).eq("id", a.messageId);
+    return a;
+  }
+
+  it("refuses to accept an earlier late proposal that would replace the total, which can still be declined", async () => {
+    const t = await lockedTotal();
+    const a = await earlierProposal(t);
+    const page = await actionThread(t.w.actor(t.sara), a.actionId);
+    expect(page!.late!.accepting[a.messageId].refused).toMatch(/would replace the whole total/);
+    await expect(decideCorrection(t.w.actor(t.sara), a.messageId, true, quiet())).rejects.toThrow(/Decline it and propose a new figure in the Thread/);
+    expect(await numbers(t.m.id)).toEqual([1233]);
+    expect((await messagesOf(t.w.id, a.actionId))[0].correction_status).toBe("proposed");
+    await decideCorrection(t.w.actor(t.sara), a.messageId, false, quiet());
+    expect((await messagesOf(t.w.id, a.actionId))[0].correction_status).toBe("declined");
+    // Its sender then proposes the new figure in that Thread, which is accepted as any other.
+    await postReply(t.w.id, a.actionId, t.ben, "It is 1633 in all.", 1633);
+    const proposed = (await messagesOf(t.w.id, a.actionId)).find((x) => Number(x.correction_value) === 1633)!;
+    await decideCorrection(t.w.actor(t.sara), Number(proposed.id), true, quiet());
+    expect(await numbers(t.m.id)).toEqual([1633]);
+  });
+
+  it("inserts a new figure proposed in the Thread where all values are kept, replacing no one's", async () => {
+    const { w, sara, m, late } = await lockedTotal("1233", "keep_both");
+    const a = await late("400");
+    // Another person's value, the period's latest.
+    const ada = await w.person("member");
+    await w.value(m.id, month(), 77, ada);
+    await postReply(w.id, a.actionId, sara, "It was 450.", 450);
+    const proposed = (await messagesOf(w.id, a.actionId)).find((x) => Number(x.correction_value) === 450)!;
+    expect((await actionThread(w.actor(sara), a.actionId))!.late!.current).toBeNull();
+    await decideCorrection(w.actor(sara), Number(proposed.id), true, quiet());
+    expect(await numbers(m.id)).toEqual([1233, 77, 450]);
+  });
+
   it("refuses to accept once the Metric no longer adds up all values, and can still be declined", async () => {
     const { w, sara, m, late } = await lockedTotal();
     const a = await late("400");
@@ -398,9 +437,9 @@ describe("a late value on a Metric that adds up or keeps all values", () => {
       for (const words of await told(t.w.id, t.ben)) expect(words).not.toMatch(TOTALS);
     });
 
-    it("asks them for no Self-check of the total", async () => {
+    it("asks them for no Self-check of the total where they are the only Approver: the Metric Owner approves it", async () => {
       const t = await approved("ben");
-      expect(t.tasks).toEqual([]);
+      expect(t.tasks).toEqual([{ asker_id: t.sara, assignee_id: t.sara }]);
       expect((await getState(t.m.id, month()))?.state).toBe("approval");
       for (const words of await told(t.w.id, t.ben)) expect(words).not.toMatch(TOTALS);
     });
