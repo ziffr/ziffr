@@ -27,7 +27,10 @@ describe("GET /api/v1/metrics/{slug}/thread", () => {
     expect((await (await get("2026-09-01")).json()).threads).toEqual([]);
   });
   it("refuses a bad period and a key without metrics:read", async () => {
-    expect((await (await setup(["metrics:read"]))("yesterday")).status).toBe(400);
+    const get = await setup(["metrics:read"]);
+    expect((await get("soon")).status).toBe(400);
+    // A period word of another unit than the Metric's Period: understood, and refused.
+    expect((await get("yesterday")).status).toBe(422);
     expect((await (await setup(["values:submit"]))("2026-10-01")).status).toBe(403);
   });
 });
