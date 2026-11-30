@@ -189,11 +189,12 @@ export function checkDeckTemplateFileValue(value: unknown, lines: Map<string, nu
   return checkFormat({ family: "ziffr.deck-template", reads: DECK_TEMPLATE_FORMATS, schema, meaning: (t: DeckTemplateFile, at: (path: string, message: string) => void) => meaning(t, at, designSchema) }, value, lines);
 }
 
-/** The keys of the Pack items a Deck Template names: the entries its Slots suggest, its widgets' View Designs, its Theme. */
-export function deckTemplateReferences(t: DeckTemplateFile): { metrics: { path: string; key: string }[]; views: { path: string; key: string }[]; themes: { path: string; key: string }[] } {
+/** The keys of the Pack items a Deck Template names: the entries its Slots suggest, its widgets' View Designs, its Theme.
+ * A ziffr.deck-template/4 file has no shapes, so it names no View Design. */
+export function deckTemplateReferences(t: Pick<DeckTemplateFile, "slots" | "theme"> & { slides: readonly object[] }): { metrics: { path: string; key: string }[]; views: { path: string; key: string }[]; themes: { path: string; key: string }[] } {
   return {
     metrics: t.slots.flatMap((s, i) => (s.suggests ? [{ path: `slots[${i}].suggests`, key: s.suggests }] : [])),
-    views: t.slides.flatMap((s, i) => s.shapes.flatMap((sh, k) => (sh.shape === "widget" && typeof sh.settings?.design === "string" ? [{ path: `slides[${i}].shapes[${k}].settings.design`, key: sh.settings.design }] : []))),
+    views: t.slides.flatMap((s, i) => ((s as Partial<DeckTemplateFile["slides"][number]>).shapes ?? []).flatMap((sh, k) => (sh.shape === "widget" && typeof sh.settings?.design === "string" ? [{ path: `slides[${i}].shapes[${k}].settings.design`, key: sh.settings.design }] : []))),
     themes: t.theme ? [{ path: "theme", key: t.theme }] : [],
   };
 }

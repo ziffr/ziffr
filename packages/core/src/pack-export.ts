@@ -100,12 +100,13 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   const [metrics, cat, tpl, des, thm] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
-    db().from("team_templates").select("id, kind, name").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
+    db().from("team_templates").select("id, kind, name, slideTypes:body->made->>format").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
-  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind);
+  // A Deck Template that lists Slide Types cannot be put into a Pack yet (spec 0069, second release): not offered.
+  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind && !r.slideTypes);
   return {
     metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })),
     catalog: opt(cat.data, (r) => String(r.category)),
@@ -315,6 +316,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); }
     } else if (r.kind === "deck" && ids("decks").includes(Number(r.id))) {
       const body = r.body as DeckTemplateBody;
+      if (body.made) {
+        leftOut.push({ name, why: "A Deck Template that lists Slide Types cannot be put into a Pack yet." });
+        continue;
+      }
       const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
       const file = deckFile({ ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}), slides: body.slides.map((s) => ({ ...(s.cover ? { cover: true } : {}), shapes: s.shapes.flatMap((sh) => slideShapeOf(sh, designKey)) })) });
       if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); }

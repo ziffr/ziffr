@@ -5,6 +5,7 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
+import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -124,6 +125,9 @@ export function themeHashInput(name: unknown, tokens: unknown, slides: Record<st
   return { name, tokens, slides: { ...own, logo: isPack ? "pack" : has ? "other" : null, logo_ratio: isPack ? logoRatio(packLogo) : 3 } };
 }
 
+/** How many slides a deck from this template starts with: one that lists Slide Types gets “About these slides” too. */
+const deckSlideCount = (body: DeckTemplateBody) => (body.made ? body.made.slides.length + 1 : body.slides.length);
+
 /** Every item of a checked Pack as it would be stored, in the order of its kinds. View Designs, and Analysis Recipes
  * as View Designs that draw them (the Workspace keeps recipes inside designs), are checked again as they are stored. */
 export function storedItems(pack: Pack) {
@@ -153,7 +157,11 @@ export function storedItems(pack: Pack) {
   };
   const templates = [
     ...(c.dashboards ?? []).map(({ key, template: t }) => { const made = dashboardTemplateFromFile(t, designs); return template("dashboard", key, t.name, t.description ?? "", made.slots, made.body); }),
-    ...(c.decks ?? []).map(({ key, template: t }) => template("deck", key, t.name, t.description ?? "", templateSlots(t.slots), deckTemplateFromFile(t, designs, null) as DeckTemplateBody, t.theme ? { theme_key: t.theme } : {})),
+    ...(c.decks ?? []).map(({ key, template: t }) => {
+      // A template that lists Slide Types is kept as its file: a deck is described from it when it is made (spec 0069).
+      const body: DeckTemplateBody = isDescribedDeckTemplate(t) ? { slides: [], themeId: null, made: t } : deckTemplateFromFile(t, designs, null);
+      return template("deck", key, t.name, t.description ?? "", templateSlots(t.slots), body, t.theme ? { theme_key: t.theme } : {});
+    }),
     ...(c.workflows ?? []).map(({ key, template: t }) => template("workflow", key, t.name, t.description ?? "", [], workflowTemplateFromFile(t))),
     ...(c.widgets ?? []).map(({ key, template: t }) => {
       const made = widgetTemplateFromFile(t, designs);
@@ -287,7 +295,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...(pack.contents.metrics ?? []).map(({ key, metric: m, total }): PackPreviewItem => ({ kind: "metric", key, name: m.name, description: m.description ?? "", calculationNote: m.calculationNote ?? "", period: m.period, unit: m.unit ?? "", derived: m.formula !== undefined || Boolean(total), ...(total ? { total: true } : {}) })),
     ...(pack.contents.dashboards ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "dashboard", key, name: t.name, description: t.description, slots: t.slots, body: t.body as DashboardTemplateBody }; }),
     ...(pack.contents.widgets ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key) as (typeof stored.templates)[number] & Pick<WidgetTemplate, "view" | "body" | "w" | "h">; return { kind: "widget", key, name: t.name, description: t.description, slots: t.slots, view: t.view, body: t.body, w: t.w, h: t.h }; }),
-    ...(pack.contents.decks ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "deck", key, name: t.name, description: t.description, slots: t.slots, slides: (t.body as DeckTemplateBody).slides.length }; }),
+    ...(pack.contents.decks ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "deck", key, name: t.name, description: t.description, slots: t.slots, slides: deckSlideCount(t.body as DeckTemplateBody) }; }),
     ...(pack.contents.workflows ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "workflow", key, name: t.name, description: t.description, body: t.body as WorkflowTemplateBody }; }),
     ...[...(pack.contents.views ?? []), ...(pack.contents.analyses ?? [])].map(({ key }): PackPreviewItem => { const v = views.get(key)!; return { kind: "view", key, name: v.name, description: v.body.description ?? "", body: v.body }; }),
     ...stored.themes.map((t): PackPreviewItem => ({ kind: "theme", key: t.key, name: t.name, tokens: t.tokens, logo: Boolean(t.slides.logo) })),

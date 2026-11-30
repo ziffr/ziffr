@@ -12,6 +12,7 @@
 // (askNow is never set) and nothing is shared unless ticked: whoever was named is asked by their Workflow's next run.
 // What comes back names only what this Owner or Admin may see: the Pack's words, the people of the Workspace by name,
 // and what they just made.
+import { makeDeckFromTemplate } from "./deck-write";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
@@ -445,7 +446,8 @@ async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, 
     if (!template) continue;
     await kept.beat();
     const fills = t.slots.map((s) => b.metrics.filter((m) => m.entry.pack_key === s.suggests).map((m) => madeId(made, m)).slice(0, s.multiple ? 50 : 1));
-    const id = await createFilledDeck(actor, { template: Number(template.id), name: String(template.name), fills });
+    const input = { template: Number(template.id), name: String(template.name), fills };
+    const id = t.made ? (await makeDeckFromTemplate(actor, input)).id : await createFilledDeck(actor, input);
     await kept.made({ kind: "deck", key: t.key, line: null, id });
   }
 }

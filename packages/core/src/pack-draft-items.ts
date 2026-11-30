@@ -7,6 +7,7 @@
 // of the Workspace (anyone who may create reads them), never the words of a Checklist Item they may not read. A Metric:
 // one they see. A widget or a saved Widget Template: see pack-draft-widgets.ts. The templates are built here from what is stored, never from what a browser sends; a browser sends ids.
 // A draft keeps no value and no person, and its creator alone reads it (pack-drafts.ts).
+import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { visibleDashboards } from "./access";
@@ -244,7 +245,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   // A template keeps widgets, words and simple boxes: say so when a deck had more.
   for (const [id, deck] of shapesOfDeck) {
     const entry = made.pack.contents.decks?.find((d) => sources[d.key] === `deck:${id}`);
-    if (entry && entry.template.slides.reduce((n, s) => n + s.shapes.length, 0) < deck.shapes) leftOut.push({ name: deck.name, why: "Pictures, drawings and other shapes a template cannot hold stay out." });
+    if (entry && !isDescribedDeckTemplate(entry.template) && entry.template.slides.reduce((n, s) => n + s.shapes.length, 0) < deck.shapes) leftOut.push({ name: deck.name, why: "Pictures, drawings and other shapes a template cannot hold stay out." });
   }
   const contents = made.pack.contents as Doc["contents"];
   const nameOf = (k: PackDraftKind, e: Entry) => String((e[KIND[k].field] as { name?: unknown }).name ?? e.key);

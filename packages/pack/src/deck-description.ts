@@ -67,7 +67,8 @@ export type SlideOptions = {
 /** A Slide Type (GLOSSARY: Slide Type). */
 export type SlideType = keyof SlideOptions;
 
-type TypeRule = {
+/** What a Slide Type lets a slide hold. */
+export type SlideTypeRule = {
   description: string;
   /** How many Metrics a slide of this type lists: the fewest and the most. */
   metrics: readonly [number, number];
@@ -82,7 +83,7 @@ const chartOptions: Record<string, Schema> = { periods, target: flag("Draws the 
 
 // The order is the one the Slide Types are listed in. A slide reads only the Metrics it lists, so a type whose Metric
 // is built from others (a Total, a Derived Metric) lists those too.
-const TYPES: Record<SlideType, TypeRule> = {
+const TYPES: Record<SlideType, SlideTypeRule> = {
   cover: { description: "The deck's name, the period and an agenda made from the headlines.", metrics: [0, 0] },
   summary: { description: "Up to 4 figures and a chart of the first.", metrics: [1, 4], options: chartOptions },
   chart: {
@@ -103,6 +104,9 @@ const TYPES: Record<SlideType, TypeRule> = {
   definitions: { description: "Each Metric and how it is calculated.", metrics: [1, L.metrics] },
   about: { description: "About these slides, written by Ziffr: always the last slide, never changed or hidden.", metrics: [0, 0] },
 };
+
+/** What each Slide Type lets a slide hold: the one list, which Deck Templates are checked against too. */
+export const SLIDE_TYPE_RULES: Readonly<Record<SlideType, SlideTypeRule>> = TYPES;
 
 /** Every Slide Type of this format. */
 export const SLIDE_TYPES = Object.keys(TYPES) as SlideType[];
@@ -144,6 +148,9 @@ export type DeckDescription = {
 const CHARACTER = `[^${APP_REFUSED}\\uFFFE\\uFFFF]`;
 const oneLine = (max: number, description: string): Schema => ({ type: "string", minLength: 1, maxLength: max, pattern: `^${CHARACTER}*$`, description });
 const headlineWords = "one line of text without control characters or characters that reverse its direction";
+const TYPED_LINE = new RegExp(`^${CHARACTER}*$`, "u");
+/** Whether a text is one line a deck description takes as a headline or a question. */
+export const isTypedLine = (text: string): boolean => TYPED_LINE.test(text);
 
 const object = (description: string, properties: Record<string, Schema>): Schema => ({ type: "object", description, properties, required: Object.keys(properties), additionalProperties: false });
 const orNull = (s: Schema, description: string): Schema => ({ description, oneOf: [{ type: "null" }, s] });
@@ -210,13 +217,19 @@ function meaning(d: DeckDescription, at: (path: string, message: string) => void
   });
 }
 
-/** A chart's Metrics are one each of up to 2 charts, or those of one chart with a filled part or a reference line. */
-function chartMeaning(s: SlideDescription<"chart">, here: string, at: (path: string, message: string) => void) {
-  const { part, reference, form } = s.options;
-  if (part && form === "line") at(`${here}.options.part`, "needs columns: a line has no part to fill.");
+/** What is wrong with a chart of `count` Metrics under these options: its Metrics are one each of up to 2 charts, or
+ * those of one chart with a filled part or a reference line. */
+export function chartMetricsProblem({ part, reference, form }: ChartSlideOptions, count: number): { field: "options.part" | "metrics"; message: string } | null {
+  if (part && form === "line") return { field: "options.part", message: "needs columns: a line has no part to fill." };
   const extra = Number(part ?? false) + Number(reference ?? false);
-  if (!extra && s.metrics.length > 2) at(`${here}.metrics`, "lists at most 2 Metrics, a chart each, unless “part” or “reference” is on.");
-  if (extra && s.metrics.length !== 1 + extra) at(`${here}.metrics`, `must list ${1 + extra} Metrics: the chart's, then its part and its reference as the options say.`);
+  if (!extra && count > 2) return { field: "metrics", message: "lists at most 2 Metrics, a chart each, unless “part” or “reference” is on." };
+  if (extra && count !== 1 + extra) return { field: "metrics", message: `must list ${1 + extra} Metrics: the chart's, then its part and its reference as the options say.` };
+  return null;
+}
+
+function chartMeaning(s: SlideDescription<"chart">, here: string, at: (path: string, message: string) => void) {
+  const wrong = chartMetricsProblem(s.options, s.metrics.length);
+  if (wrong) at(`${here}.${wrong.field}`, wrong.message);
 }
 
 const NOT_PLAIN = "holds something that is not plain data (text, numbers, true or false, null, lists and objects).";
