@@ -1,6 +1,6 @@
 // The calls to Microsoft for the Teams bot (spec 0076): which addresses a call can go to, how long the token and the
 // signing keys are kept, and the checks on a Bot Connector token that a request over HTTP cannot reach.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetTeamsKeys, sendTeamsActivity, teamsActivitiesUrl, teamsApiOverride, teamsAppNow, teamsSigningKey, teamsToken, TEAMS_KEYS_REFRESH_MS, TEAMS_KEYS_RETRY_MS, TEAMS_KEYS_UNKNOWN_MS } from "./teams-api";
 import { teamsRequestToken, TEAMS_SKEW_SECONDS } from "./teams-inbound";
 import { fakeTeams, fakeTeamsKey, teamsJwt, TEAMS_SERVICE_URL } from "./test/fake-teams";
@@ -22,6 +22,12 @@ describe("where a call can go", () => {
     }
     for (const conversationId of ["", ".", "..", "x".repeat(501)]) expect(teamsActivitiesUrl({ ...TO, conversationId }, {})).toBeNull();
     expect(teamsActivitiesUrl({ ...TO, replyToId: ".." }, {})).toBeNull();
+  });
+
+  it("ignores ZIFFR_TEAMS_API_URL in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(teamsApiOverride({ ZIFFR_TEAMS_API_URL: "http://127.0.0.1:4000" })).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it("lets ZIFFR_TEAMS_API_URL name only an address on this machine", () => {

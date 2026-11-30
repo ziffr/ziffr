@@ -1,7 +1,7 @@
 // Microsoft's services for the Teams bot (spec 0076, ticket #1507; GLOSSARY: Connector). Every call Ziffr makes to
 // Microsoft for Teams goes through here: the token of the bot's organisation, the Bot Connector's published signing
 // keys and the messages the bot sends. The addresses are fixed in this file; none is ever taken from data. Only
-// ZIFFR_TEAMS_API_URL, a server on this machine for tests, takes their place. The bot's App ID, secret and tenant ID
+// ZIFFR_TEAMS_API_URL, a server on this machine for tests (ignored in production), takes their place. The bot's App ID, secret and tenant ID
 // are the ones in effect (spec 0025). Until ticket 6 of the spec, Teams exists only with ZIFFR_TEAMS_PREVIEW=1.
 // The secret and the tokens stay on the server: never in a page, an error or a log.
 import { createHash } from "node:crypto";
@@ -41,8 +41,9 @@ export const teamsId = (text: string): boolean => GUID.test(text);
 export const teamsPreview = (env: Settings = process.env): boolean => env.ZIFFR_TEAMS_PREVIEW === "1";
 
 /** The local test server that stands in for Microsoft (ZIFFR_TEAMS_API_URL), or null. Only an address on this machine
- * is taken: anywhere else, the bot's secret and its messages go to Microsoft and nowhere else. */
+ * is taken, and never in production, where anything else listening there would be handed the bot's secret. */
 export function teamsApiOverride(env: Settings = process.env): string | null {
+  if (process.env.NODE_ENV === "production") return null;
   const set = (env.ZIFFR_TEAMS_API_URL ?? "").trim().replace(/\/+$/, "");
   return /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?(\/[a-z0-9_-]+)*$/i.test(set) ? set : null;
 }
