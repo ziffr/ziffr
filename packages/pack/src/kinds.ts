@@ -21,8 +21,11 @@ export const ATTAINMENT_METHODS = ["ratio", "distance"] as const;
 /** One of ATTAINMENT_METHODS. */
 export type AttainmentMethod = (typeof ATTAINMENT_METHODS)[number];
 
+/** The fonts a Theme file of format /1 or /2, and so a Pack, can name: an Installation that reads those formats may
+ * ship no other. A published list: never add to it. */
+export const THEME_FILE_FONT_IDS = ["general-sans", "inter", "ibm-plex-sans", "libre-franklin", "source-serif", "playfair", "georgia", "arial", "geist-mono", "ibm-plex-mono"] as const;
 /** The fonts Ziffr ships, which a Theme may use. */
-export const FONT_IDS = ["general-sans", "inter", "ibm-plex-sans", "libre-franklin", "source-serif", "playfair", "georgia", "arial", "geist-mono", "ibm-plex-mono"] as const;
+export const FONT_IDS = [...THEME_FILE_FONT_IDS, "geologica", "geologica-sharp", "bricolage-grotesque", "bricolage-condensed", "newsreader"] as const;
 /** One of FONT_IDS. */
 export type FontId = (typeof FONT_IDS)[number];
 /** Where a Theme puts the logo on a slide. */

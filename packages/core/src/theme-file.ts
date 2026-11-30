@@ -2,6 +2,8 @@
 // this module adds how a checked file becomes what a Theme stores.
 import { COLOR_NAMES, SLIDE_COLOR_NAMES, type ThemeFile } from "@ziffr/pack/theme-file";
 import { logoRatio } from "@ziffr/pack/logo";
+import { THEME_FILE_FONT_IDS } from "@ziffr/pack/kinds";
+import { FONTS } from "./themes";
 import { checkSchema, type Schema } from "./json-check";
 import { PLAIN } from "./file-text";
 import type { ThemeSlides, ThemeTokens } from "./types";
@@ -28,6 +30,13 @@ export function themeFromFile(t: ThemeFile, packLogo: string | null = null): { n
       show_slide_number: s.showSlideNumber ?? false, title_size: s.titleSize ?? 56, body_size: s.bodySize ?? 24,
     },
   };
+}
+
+/** Why a Theme cannot be written as a Theme file or go into a Pack: it uses a font that formats /1 and /2 cannot name
+ * (those formats are published; an Installation that reads them may not have the font). Null when it can. */
+export function themeFileFontProblem(tokens: Pick<ThemeTokens, "fontHeading" | "fontBody" | "fontFigures">): string | null {
+  const newer = [tokens.fontHeading, tokens.fontBody, tokens.fontFigures].find((f) => Object.hasOwn(FONTS, f) && !(THEME_FILE_FONT_IDS as readonly string[]).includes(f));
+  return newer ? `A Theme file cannot hold the font ${FONTS[newer].label} yet. Choose another font to put this Theme in a file.` : null;
 }
 
 // Plain text only: a name or footer that is not (a web address, markup) leaves the file rather than breaking it.

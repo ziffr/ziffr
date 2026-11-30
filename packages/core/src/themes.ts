@@ -5,6 +5,8 @@ import type { FontId, SlideDesign, Theme, ThemeDarkColours, ThemeSlides, ThemeTo
 
 type Font = { label: string; stack: string; href?: string; /** The name PowerPoint looks for. */ office: string; kind: "sans" | "serif" | "mono" };
 const G = (family: string) => `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+// A font Ziffr serves itself, from apps/web/public/fonts, its licence beside it. Relative, so it comes from this Installation.
+const OWN = (id: FontId) => `/fonts/${id}/font.css`;
 
 /** The fonts a Theme can use, with the stylesheet that loads them and the name PowerPoint knows. */
 export const FONTS: Record<FontId, Font> = {
@@ -18,6 +20,11 @@ export const FONTS: Record<FontId, Font> = {
   arial: { label: "Arial", stack: "Arial, Helvetica, sans-serif", office: "Arial", kind: "sans" },
   "geist-mono": { label: "Geist Mono", stack: '"Geist Mono", ui-monospace, monospace', href: G("Geist+Mono:wght@400"), office: "Consolas", kind: "mono" },
   "ibm-plex-mono": { label: "IBM Plex Mono", stack: '"IBM Plex Mono", ui-monospace, monospace', href: G("IBM+Plex+Mono:wght@400;500"), office: "IBM Plex Mono", kind: "mono" },
+  geologica: { label: "Geologica", stack: '"Geologica", ui-sans-serif, system-ui, sans-serif', href: OWN("geologica"), office: "Geologica", kind: "sans" },
+  "geologica-sharp": { label: "Geologica Sharp", stack: '"Geologica Sharp", ui-sans-serif, system-ui, sans-serif', href: OWN("geologica-sharp"), office: "Geologica", kind: "sans" },
+  "bricolage-grotesque": { label: "Bricolage Grotesque", stack: '"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif', href: OWN("bricolage-grotesque"), office: "Bricolage Grotesque", kind: "sans" },
+  "bricolage-condensed": { label: "Bricolage Grotesque Condensed", stack: '"Bricolage Grotesque Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif', href: OWN("bricolage-condensed"), office: "Bricolage Grotesque", kind: "sans" },
+  newsreader: { label: "Newsreader", stack: '"Newsreader", Georgia, serif', href: OWN("newsreader"), office: "Newsreader", kind: "serif" },
 };
 
 /** A colour as stored in a Theme: # and six hex digits. */

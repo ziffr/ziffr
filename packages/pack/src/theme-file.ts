@@ -5,7 +5,7 @@
 // Theme file on its own holds no image at all.
 import { checkFormat, parseJson, type FormatCheck, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
-import { FONT_IDS, type FontId, type LogoPosition } from "./kinds.js";
+import { THEME_FILE_FONT_IDS, type FontId, type LogoPosition } from "./kinds.js";
 
 /** The first format, which Ziffr writes for a Theme that names no colour of format /2, so an older Ziffr reads it. */
 export const THEME_FILE_FORMAT = "ziffr.theme/1";
@@ -34,7 +34,7 @@ export type ThemeFile = {
 };
 
 const HEX_COLOR: Schema = { type: "string", pattern: "^#[0-9a-fA-F]{6}$", description: "a colour as # and six hex digits, such as “#1A2B3C”" };
-const FONT: Schema = { enum: [...FONT_IDS], description: "One of the fonts Ziffr ships." };
+const FONT: Schema = { enum: [...THEME_FILE_FONT_IDS], description: "One of the fonts Ziffr ships." };
 const int = (minimum: number, maximum: number, description: string): Schema => ({ type: "integer", minimum, maximum, description });
 
 /** The JSON Schema of ziffr.theme/1: the one definition the checks run and docs/reference is generated from. */
