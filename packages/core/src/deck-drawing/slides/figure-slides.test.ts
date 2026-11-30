@@ -49,6 +49,30 @@ describe.each([summary, chartSlide, table, definitions] as SlideType[])("a $id s
   });
 });
 
+describe("a summary and a table in one deck", () => {
+  const two = data([revenue, heads], { 1: [10, 15], 3: [4, 5] });
+  const headlines = (slides: DeckDrawingInput["slides"], from = two) => deckOf(slides, from).slides.map((s) => s.headline);
+  const sum = slide("summary", [1, 3]);
+  const tab = slide("table", [1, 3]);
+
+  it("do not say the same headline, in whichever order they stand", () => {
+    const alone = headlines([tab])[0];
+    const [first, second] = headlines([sum, tab]);
+    expect(first).toBe(alone);
+    expect(second).not.toBe(first);
+    expect(headlines([tab, sum])).toEqual([second, first]);
+  });
+
+  it("give the table a plain headline where the rules have no other", () => {
+    expect(headlines([slide("summary", [3]), slide("table", [3])], data([heads], { 3: [null, 5] }))[1]).toBe("The figures, Metric by Metric");
+  });
+
+  it("leave a person's own headline as it is", () => {
+    const own = headlines([sum])[0]!;
+    expect(headlines([sum, { ...tab, headline: own }])).toEqual([own, own]);
+  });
+});
+
 describe("the summary", () => {
   it("gives each figure its change and target, and charts the first", () => {
     const out = filled(summary, slide("summary", [1, 3]), both);

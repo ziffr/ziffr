@@ -4,7 +4,7 @@
 import type { Obj, Row } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import { figureOf, historyOf, onTargetWords, periodCount, type Figure } from "./figures";
-import { headlineOf, subjectOf } from "./headlines";
+import { headlinesOf, subjectOf } from "./headlines";
 import { listedData, NOT_THERE, sourceOf } from "./listed";
 import { FOOT, figureColumn, rowsShown, tableCell } from "./rows";
 
@@ -75,10 +75,12 @@ export const table: SlideType<TableContent> = {
     if (!listed) return NOT_THERE;
     const { metrics } = listed;
     const rows = metrics.map((m) => ({ ...figureOf(m, listed.data), trend: historyOf(m, listed.data, periodCount(slide)).values }));
-    const headline = headlineOf(subjectOf(metrics), listed.data, deck.today);
+    const [headline = "", ...next] = headlinesOf(subjectOf(metrics), listed.data, deck.today);
     const source = sourceOf(metrics);
-    if (rows.every((r) => !r.period)) return { headline, source, cannot: "No value to show yet." };
-    return { headline, source, content: { rows, from: 1, of: rows.length } };
+    // A summary of the same Metrics says the same first: the table then takes the next, or this where there is none.
+    const others = [...next, "The figures, Metric by Metric"];
+    if (rows.every((r) => !r.period)) return { headline, others, source, cannot: "No value to show yet." };
+    return { headline, others, source, content: { rows, from: 1, of: rows.length } };
   },
   /** As many rows to a slide as the region holds. */
   pages(content, region) {
