@@ -23,13 +23,14 @@ const STATE: Record<PeriodStateName, string> = { asked: "Asked, waiting for the 
 function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => string }) {
   const words: Record<PeriodStep["kind"], string> = {
     submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
-    approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked",
+    approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked", undone: "Undone",
   };
   return (
     <li className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-t border-border py-2.5 text-sm first:border-t-0">
       <span className="text-xs text-muted-foreground">{s.at ? format(new Date(s.at), "d MMM yyyy") : ""}</span>
       <span>
         <span className="font-medium">{words[s.kind]}</span>
+        {s.kind === "undone" && s.value === null && <> addition</>}
         {s.value !== null && <> <span className={s.superseded ? "fig text-muted-foreground line-through" : "fig"}>{text(s.value)}</span></>}
         <span className="text-muted-foreground">
           {/* A Filled-in Value says whose it is and who typed it (GLOSSARY: Filled-in Value): never one without the other. */}

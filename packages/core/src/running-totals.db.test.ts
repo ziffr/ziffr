@@ -3,13 +3,17 @@
 // finishes an ended one sooner.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, format, parseISO } from "date-fns";
+// Imported first: "./access" imports the engine in a circle, and an engine loaded from inside the mock below would
+// hold the real module, so that the hook never ran.
+import "./workflow-engine";
 import { createAlert } from "./alerts";
 import { submitObservation } from "./api-submissions";
 import { db } from "./db";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects } from "./submissions";
-import { undoValue } from "./undo-value";
-import { closePeriod, onValue, runWorkflows } from "./workflow-engine";
+import { periodsToJudgeAgain } from "./undo-recheck";
+import { undoValue, UNDO_REFUSALS } from "./undo-value";
+import { approve, closePeriod, getState, onValue, runWorkflows } from "./workflow-engine";
 import { dueDate } from "./workflow-rules";
 import { createWebhook } from "./webhooks";
 import { lockPeriod, saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -17,8 +21,14 @@ import { opened, workspace } from "./test/db-fixtures";
 import type { WorkflowConfig, WorkflowStep } from "./types";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+// A moment inside a Workflow step at which a test may act: it runs once, then the real function does.
+const at = vi.hoisted(() => ({ lookingForApprovers: null as null | (() => Promise<unknown>) }));
+vi.mock("./access", async (original) => {
+  const real = await original<typeof import("./access")>();
+  return { ...real, visibleMetricIds: async (...args: Parameters<typeof real.visibleMetricIds>) => { const act = at.lookingForApprovers; at.lookingForApprovers = null; await act?.(); return real.visibleMetricIds(...args); } };
+});
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); vi.unstubAllEnvs(); });
+afterEach(async () => { at.lookingForApprovers = null; for (const c of cleanups.splice(0)) await c(); vi.unstubAllEnvs(); });
 
 /** The month running now in these Workspaces (time zone UTC), and the one before it. */
 const running = () => periodStart(new Date().toISOString().slice(0, 10), "month", JANUARY);
@@ -125,14 +135,16 @@ describe("Close the period before the Due Date", () => {
 });
 
 describe("Undo of a value added to a running total", () => {
-  async function added() {
-    const x = await setup();
+  /** Ann adds `values` to one period's total, as values arriving on the day `asOf` (today without it). */
+  async function added({ steps, period = running(), values = [5, 2], asOf }: { steps?: (ben: string) => WorkflowStep[]; period?: string; values?: number[]; asOf?: (due: string) => string } = {}) {
+    const x = await setup(steps);
     await x.w.share(x.m.id, x.ann);
     const ann = x.w.actor(x.ann, "member");
-    const period = running();
-    for (const value of [5, 2]) expect(await submitObservation(ann, x.m.slug, { value, period }, { notifyCorrection: vi.fn(async () => {}), afterValue: submissionEffects.afterValue })).toMatchObject({ ok: true });
-    return { ...x, undo: () => undoValue(ann, { metric: x.m.slug, period }) };
+    const afterValue: typeof submissionEffects.afterValue = (metricId, p, submitterId, opts) => onValue(metricId, p, submitterId, { ...opts, ...(asOf ? { asOf: asOf(x.due(p)) } : {}) });
+    for (const value of values) expect(await submitObservation(ann, x.m.slug, { value, period }, { notifyCorrection: vi.fn(async () => {}), afterValue })).toMatchObject({ ok: true });
+    return { ...x, period, undo: () => undoValue(ann, { metric: x.m.slug, period }) };
   }
+  const every = (ben: string, lock = true): WorkflowStep[] => [{ type: "approve", approvers: [ben], values: "every" }, { type: "publish", lock }];
 
   it("leaves the total before it running", async () => {
     const { stored, undo } = await added();
@@ -146,6 +158,62 @@ describe("Undo of a value added to a running total", () => {
     await db().from("period_states").update({ state: "published", so_far: false }).eq("metric_id", m.id).eq("period_start", running());
     expect(await undo()).toMatchObject({ value: 5 });
     expect((await stored(running()))?.state).toBe("published");
+  });
+
+  it("leaves a total whose Due Date is over to the next run, which takes it onward once", async () => {
+    // A period whose Due Date is over by today, with values that arrived while it still ran and no run since.
+    const { w, sara, m, period, stored, tasks, summaries, due, undo } = await added({ steps: every, period: shiftPeriod(ended(), "month", -1), asOf: (day) => day });
+    expect(await undo()).toMatchObject({ empty: false });
+    expect(await stored(period)).toEqual(soFar);
+    expect(await tasks()).toBe(0);
+    expect(await summaries()).toEqual([]);
+    // Not one of the periods a run judges again after an Undo, however long ago that was.
+    await db().from("period_states").update({ updated_at: new Date(Date.now() - 3600_000).toISOString() }).eq("metric_id", m.id);
+    expect(await periodsToJudgeAgain(w.id, [m.id])).toEqual([]);
+    await runWorkflows(w.id, nextDay(due(period)), sara);
+    expect(await stored(period)).toEqual(waiting);
+    expect(await tasks()).toBe(1);
+    await runWorkflows(w.id, nextDay(due(period)), sara);
+    expect(await tasks()).toBe(1);
+  });
+
+  it("asks again for a total the Undo has emptied", async () => {
+    const { w, sara, period, stored, tasks, due, undo } = await added({ values: [5] });
+    expect(await undo()).toMatchObject({ empty: true });
+    expect(await stored(period)).toBeNull();
+    await runWorkflows(w.id, nextDay(due(period)), sara);
+    expect(await stored(period)).toEqual({ state: "asked", so_far: false });
+    expect(await tasks()).toBe(0);
+  });
+
+  it("writes no task for a total undone while it is being finished", async () => {
+    const x = await added();
+    // Ann is the only Approver, so who else may approve is looked up before anything is written.
+    await saveWorkflow(x.w.actor(x.sara), x.workflowId, "Close", { dueWorkingDays: 3, lockSummary: true, steps: every(x.ann) });
+    const day = nextDay(x.due(x.period));
+    at.lookingForApprovers = () => x.undo();
+    await onValue(x.m.id, x.period, x.ann, { asOf: day });
+    expect(at.lookingForApprovers).toBeNull();
+    expect(await x.stored(x.period)).toEqual(soFar);
+    expect(await x.tasks()).toBe(0);
+    await runWorkflows(x.w.id, day, x.sara);
+    expect(await x.stored(x.period)).toEqual(waiting);
+    expect(await x.tasks()).toBe(1);
+  });
+
+  it("is refused once the total is final and locked", async () => {
+    const { w, sara, period, stored, due, undo } = await added();
+    await runWorkflows(w.id, nextDay(due(period)), sara);
+    expect(await stored(period)).toEqual(locked);
+    await expect(undo()).rejects.toThrow(UNDO_REFUSALS.locked);
+  });
+
+  it("is refused once someone else has approved the final total", async () => {
+    const { w, sara, ben, m, period, stored, due, undo } = await added({ steps: (b) => every(b, false) });
+    await runWorkflows(w.id, nextDay(due(period)), sara);
+    await approve(w.id, (await getState(m.id, period))!.approval_action_id!, ben);
+    expect((await stored(period))?.state).toBe("published");
+    await expect(undo()).rejects.toThrow(UNDO_REFUSALS.approved);
   });
 });
 
