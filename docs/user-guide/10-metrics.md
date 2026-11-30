@@ -807,6 +807,8 @@ You can take back your latest value for a period for 24 hours after sending it. 
 
 In those cases propose a Correction instead (see [Locks and corrections](#locks-and-corrections-on-a-metric)).
 
+A program or an assistant with **Submit values** can undo what it sent itself in the same way: its own latest value for a period, for 24 hours. It does not reach a value you sent here or through another key.
+
 ## Filling in a value for someone
 
 When a Submitter has not sent a value, the **Metric Owner** or the owner of the Metric's **Workflow** can enter it for them. The value is recorded as the Submitter's, counts for them in their Schedule, the period's progress and the reports, and always shows who typed it: "Entered by Ben for Sara".

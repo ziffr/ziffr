@@ -1,6 +1,7 @@
 // Values from programs (spec 0002, ticket #49; GLOSSARY: Access Key, Source, Submission Rule, Lock, Approval). A key
 // submits through its creator's own Token and the same submitValue as a form or Slack, so a program meets every rule a
-// person meets; the value names the key. Idempotency keys and the daily limit on values live here too, in Postgres.
+// person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
+// on values live here too, in Postgres.
 import { createHash } from "node:crypto";
 import { assertScope, Forbidden, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
@@ -10,6 +11,8 @@ import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
 import { submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
+import { undoValue, type Undone } from "./undo-value";
+import type { ChangeSource } from "./webhook-events";
 import { getMetrics } from "./workspace-data";
 import { periodLabel, periodStart } from "./periods";
 import { SOURCE_LABEL } from "./format";
@@ -50,10 +53,10 @@ export type ApiSubmissionResult =
   | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
   | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period"; detail: string };
 
-/** Submits a value for the Metric with this slug (scope values:submit). A Metric the key's creator does not see is
- * Forbidden, like one that does not exist. */
-export async function submitObservation(actor: Actor | KeyActor, slug: string, input: ApiSubmissionInput, effects: SubmissionEffects = submissionEffects): Promise<ApiSubmissionResult> {
-  assertScope(actor, "values:submit");
+/** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
+ * Visibility: a Metric the creator does not see is Forbidden, like one that does not exist; so is, for a key that may
+ * only submit, one they hold no Token for, as such a key learns nothing it could not send. */
+async function sendingTo(actor: Actor | KeyActor, slug: string) {
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((m) => m.slug === String(slug));
   if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
@@ -62,10 +65,17 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   // A key that may only submit learns nothing it could not send: not which Metrics its creator sees, not a value
   // already there. Its answers name no Metric and no earlier value (they are the submitter's own words otherwise).
   const reads = !actor.key || actor.key.scopes.includes("metrics:read");
-  if (!tokens?.length) {
-    if (!reads) throw new Forbidden();
-    return { ok: false, reason: "not_submitter", detail: `You do not submit values for ${metric.name}.` };
-  }
+  const token = tokens?.[0] as { code: string } | undefined;
+  if (!token && !reads) throw new Forbidden();
+  return { metric, token, reads };
+}
+
+/** Submits a value for the Metric with this slug (scope values:submit). A Metric the key's creator does not see is
+ * Forbidden, like one that does not exist. */
+export async function submitObservation(actor: Actor | KeyActor, slug: string, input: ApiSubmissionInput, effects: SubmissionEffects = submissionEffects): Promise<ApiSubmissionResult> {
+  assertScope(actor, "values:submit");
+  const { metric, token, reads } = await sendingTo(actor, slug);
+  if (!token) return { ok: false, reason: "not_submitter", detail: `You do not submit values for ${metric.name}.` };
   const value = Number(input.value);
   const breakdown = (input.breakdown ?? []).map((r) => ({ label: Array.from(String(r.label)).slice(0, 200).join(""), value: Number(r.value), ...(typeof r.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
   let period = input.period;
@@ -88,7 +98,7 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
     }
   }
   const result = await submitValue({
-    source: "api", sender: tokens[0].code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
+    source: "api", sender: token.code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
     value: { value, breakdown }, period: input.period ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
   }, effects);
   if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction." };
@@ -110,6 +120,15 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   // A warning, never a refusal: the value is in (or waits for Approval); a key that reads learns why it looks unusual.
   const unusual = await unusualWarning(metric.id, period);
   return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}) };
+}
+
+/** Undoes the latest value of the Metric with this slug for one period (scope values:submit; GLOSSARY: Undo), for a key
+ * only one that key sent itself. The Metric is found as for submitting; what may be undone is `undoValue`'s to say, and
+ * it answers a key that may not read values without a word of what others did. */
+export async function undoObservation(actor: Actor | KeyActor, slug: string, input: { period: string }, source: ChangeSource): Promise<Undone> {
+  assertScope(actor, "values:submit");
+  await sendingTo(actor, slug);
+  return undoValue(actor, { metric: String(slug), period: input.period }, source);
 }
 
 /** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted from

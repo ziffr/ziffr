@@ -122,7 +122,7 @@ export async function undoRecordedValue(metric: string, period: string, recordin
   return attempt(async () => {
     const r = await undoValue(await currentActor(), { metric: String(metric), period: String(period), recording: Number(recording) });
     revalidatePath("/", "layout");
-    return { empty: r.empty };
+    return { empty: Boolean(r.empty) };
   });
 }
 

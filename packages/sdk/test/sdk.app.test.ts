@@ -54,6 +54,13 @@ describe("@ziffr/sdk against the app", () => {
     expect(first).toMatchObject({ value: 8, replayed: false });
     expect(again).toMatchObject({ value: 8, replayed: true });
   });
+  it("undoes the key's latest value, once", async () => {
+    const { orders, ziffr } = await setup();
+    await ziffr.observations.submit(orders.slug, { value: 5 });
+    const { period } = await ziffr.observations.submit(orders.slug, { value: 2 });
+    expect(await ziffr.observations.undo(orders.slug, period)).toEqual({ metric: orders.slug, period, empty: false, value: 5, replayed: false });
+    await expect(ziffr.observations.undo(orders.slug, period)).rejects.toMatchObject({ status: 422, code: "unprocessable" });
+  });
   it("creates a Metric, replays a given idempotency key, and submits its first value", async () => {
     const { ziffr } = await setup(["metrics:read", "values:submit", "metrics:write"]);
     const created = await ziffr.metrics.create({ name: "Weekly signups", period: "week", unit: "signups", submit: true }, { idempotencyKey: "setup-1" });
