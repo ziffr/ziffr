@@ -20,12 +20,14 @@ import type { Metric, Period, Polarity, SubmissionRule, UnitPosition } from "@zi
 import { NameField } from "../name-field";
 import { UnitFields } from "../unit-fields";
 import { CalculationNoteField } from "../calculation-note-field";
+import { OtherNamesField } from "../other-names-field";
 import { AskNoteField } from "../ask-note-field";
 import { AttainmentMethodField } from "../attainment-method-field";
 import type { AttainmentMethod } from "@ziffr/core/attainment-method";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "@ziffr/core/number-style";
 import { readNumber } from "@ziffr/core/numbers";
+import { otherNamesFromLines } from "@ziffr/core/other-names";
 import { EDIT_PANEL } from "./edit-panel";
 
 const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
@@ -33,7 +35,7 @@ type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
-export function EditDetails({ metric, fixed, money, numberStyle, attainmentMethod }: { metric: M; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
+export function EditDetails({ metric, otherNames, fixed, money, numberStyle, attainmentMethod }: { metric: M; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
   // In the address, so Edit in the page header opens the form on this tab; the dialog then takes the focus.
   const [open, setOpen] = usePanel(EDIT_PANEL);
   const [pending, start] = useTransition();
@@ -58,10 +60,12 @@ export function EditDetails({ metric, fixed, money, numberStyle, attainmentMetho
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
+            // Sent only while the field is shown: a closed field changes nothing.
+            const others = f.get("other_names");
             start(async () => {
               try {
                 const r = await updateMetricDetails(metric.id, {
-                  name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), calculationNote: String(f.get("calculation_note") ?? ""), unit: String(f.get("unit") ?? ""), unitPosition: String(f.get("unit_position") ?? "after"),
+                  name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), calculationNote: String(f.get("calculation_note") ?? ""), otherNames: others === null ? undefined : otherNamesFromLines(String(others)), unit: String(f.get("unit") ?? ""), unitPosition: String(f.get("unit_position") ?? "after"),
                   format: String(f.get("format")), decimals: Number(f.get("decimals")), period: String(f.get("period") ?? metric.period),
                   submissionRule: metric.formula ? undefined : String(f.get("submission_rule")), polarity: String(f.get("polarity")),
                   aggregation: String(f.get("aggregation")), targetMin: num(f.get("target_min")), targetMax: num(f.get("target_max")),
@@ -81,6 +85,7 @@ export function EditDetails({ metric, fixed, money, numberStyle, attainmentMetho
           <div className="sm:col-span-2"><Label htmlFor="ed-name">Name</Label><NameField id="ed-name" defaultValue={metric.name} exceptMetricId={metric.id} /></div>
           <div className="sm:col-span-2"><Label htmlFor="ed-desc">Description</Label><Textarea id="ed-desc" name="description" defaultValue={metric.description ?? ""} maxLength={2000} rows={3} placeholder="What is it, and why does it matter?" /></div>
           <CalculationNoteField id="ed-calc" defaultValue={metric.calculation_note} className="sm:col-span-2" />
+          <OtherNamesField id="ed-other-names" defaultValue={otherNames} className="sm:col-span-2" />
           <UnitFields format={metric.format} unit={metric.unit ?? ""} unitPosition={metric.unit_position} decimals={metric.decimals} money={money} numberStyle={numberStyle} idPrefix="ed" />
           <div>
             <Label htmlFor="ed-period">Period</Label>

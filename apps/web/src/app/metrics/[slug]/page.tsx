@@ -24,6 +24,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { canEditMetric } from "@ziffr/core/metrics";
+import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
 import { WhoSubmits } from "./who-submits";
 import { StopNotes } from "./stop-notes";
@@ -213,6 +214,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
   const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
+  // Other Names go to the browser only for the Edit details form of someone who may change them.
+  const otherNames = canEdit && tab === "settings" ? (await otherNamesOfMetrics(actor, [metric.id])).get(metric.id) ?? [] : [];
   const createdNote = await createdNoteFor(sp.created, canEdit, actor, metric.id);
   const tagsLeftOff = sp.created && canEdit ? await tagsLeftOffEntry(actor, metric.id) : [];
 
@@ -406,7 +409,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           <section className="stock rounded-[var(--radius-card)] p-5 text-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="font-medium">Description</h2>
-              {canEdit && <EditDetails metric={shown} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}
+              {canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}
             </div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
               <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>

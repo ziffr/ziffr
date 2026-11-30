@@ -29,7 +29,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `group` | A Group's name. | |
 | `theme` | A Theme, as a `ziffr.theme/1`, `/2` or `/3` document. | |
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |
-| `metric` | A Metric's `ziffr.metric/1` document (`ziffr.metric/2` when it has a Calculation Note), its `key` (how a Derived Metric's formula names it), Tags, owner and Submitters. | `person` |
+| `metric` | A Metric's `ziffr.metric/1` document (`ziffr.metric/2` when it has a Calculation Note), its `key` (how a Derived Metric's formula names it), its Other Names (`otherNames`, only when it has some), Tags, owner and Submitters. | `person` |
 | `total` | What makes a Metric of the file a **Total**: whether its target is its own or its Metrics' added up (`targets`), whether its owner had opened it (`open`), and the Metrics it adds up (`parts`), each with the first period it counts in (`first`) and, once it has left, the last (`last`). The Total's `metric` record then has no formula and no Sources. | `metric` |
 | `dashboard` | A `ziffr.dashboard-template/1` document and the Metrics that fill its Slots. | `metric` |
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
@@ -49,6 +49,8 @@ Access Keys, Feed Keys, Webhook addresses and secrets, Connector links (Slack, T
 Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Delivery Preferences; each addition is a new version number. A reader of version 1 refuses a record kind it does not know rather than skip it.
 
 **Version 2** adds the `total` record. A file is written as version 2 only when it holds one, so an older Ziffr reads every other file and refuses this one by naming its format.
+
+The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
 A writer lists `target` and `projection` records sorted by Metric label and then period, comparing labels by JavaScript code units (in SQL, `COLLATE "C"`), so “m10” comes before “m9”.
 

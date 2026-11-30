@@ -11,12 +11,16 @@ A named, fully described number tracked over time. It must be defined before any
 _Avoid_: Number, KPI, measure, series
 
 **Metric Description**:
-Everything that defines a metric: name, description, Calculation Note, unit and which side of the number it stands on, format, period, submission rule, sources, target range, polarity, how its Attainment is computed (or the Workspace's way), owner, its Tags, when it asks for a Value Note (**Ask for a note**: always, which is the default, only when off target or unusual, or never; not for a derived metric) and, for a derived metric, its formula.
+Everything that defines a metric: name, Other Names, description, Calculation Note, unit and which side of the number it stands on, format, period, submission rule, sources, target range, polarity, how its Attainment is computed (or the Workspace's way), owner, its Tags, when it asks for a Value Note (**Ask for a note**: always, which is the default, only when off target or unusual, or never; not for a derived metric) and, for a derived metric, its formula.
 _Avoid_: Settings, config, schema
 
 **Calculation Note**:
 How a Metric is calculated, in words; screens call it **How it is calculated**: exactly what counts and what does not, where the figure comes from and which adjustments are made (for annual recurring revenue: one-off fees, discounts, contracts not yet started), while the Metric's description says what the number is and why it matters. It is part of the Metric Description: its owner and Editors change it, each change is a Version that says so, it is sealed with the Workspace Key, and it is shown to nobody who may not see the Metric, never on a View Link, a Snapshot shown outside the Workspace or the form link. A Derived Metric's formula stands beside it and is not it.
 _Avoid_: Methodology, counting rules, business logic
+
+**Other Name**:
+Another word a Metric is known by, such as "kcal" or "Kalorien" for a Metric named "Calories"; screens call them **Other names**. A Metric has at most 10, each at most 60 characters, in any language and script. They are part of the Metric Description: its owner and Editors change them, each change is a Version, they are sealed with the Workspace Key, a Workspace Export carries them, and they are given to nobody who may not see the Metric, never on a View Link, in a Snapshot or in a Pack. An Other Name is shared by everyone who sees the Metric; it renames nothing and does not stand in the Metric's address.
+_Avoid_: Alias, synonym, nickname, abbreviation, keyword
 
 **Value Note**:
 Words about one period's value of a Metric saying what is behind it, written by who sent the value or by who looks after the Metric. It never changes a number and is seen by whoever sees the value. Where a person sends only a number by a reply or a form, Ziffr may ask once, inside the confirmation, whether anything is behind it, as the Metric's **Ask for a note** says. It sends no message of its own for that and gives no reason; whoever may not see the Metric, or types into a form without signing in, is asked every time unless the setting is never. Not the Calculation Note (how a Metric is calculated) and not a Thread.

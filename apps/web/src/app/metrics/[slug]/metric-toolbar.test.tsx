@@ -65,7 +65,7 @@ describe("Edit in the header of a Metric's page", () => {
   it("opens Edit details with the focus in the form", async () => {
     seen.search = EDIT_HREF.slice(1);
     const metric = { id: 7, name: "Orders", description: "", calculation_note: null, unit: "", unit_position: "after", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", aggregation: "sum", target_min: null, target_max: null, formula: null, total: null, attainment_method: null, ask_note: "never" } as unknown as Parameters<typeof EditDetails>[0]["metric"];
-    await mount(<EditDetails metric={metric} fixed={null} money={{ unit: "EUR", unit_position: "after" }} numberStyle="1,234.5" attainmentMethod="ratio" />);
+    await mount(<EditDetails otherNames={[]} metric={metric} fixed={null} money={{ unit: "EUR", unit_position: "after" }} numberStyle="1,234.5" attainmentMethod="ratio" />);
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Edit Orders");
     expect(dialog?.contains(document.activeElement)).toBe(true);
