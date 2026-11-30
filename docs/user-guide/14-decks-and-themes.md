@@ -4,7 +4,7 @@
 
 A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a weekly review. Ziffr **makes** it from your Metrics: you pick a Deck Template or a dashboard, choose which slides show, and write headlines and answers where you want your own words. You present it in Ziffr, share it, and download it for PowerPoint, Keynote or Google Slides, or print it as a PDF. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows.
 
-There are also decks **drawn in the slide editor**, built from Widgets, text, arrows and shapes. Decks made before Ziffr made its own are of this kind and stay as they were: Ziffr does not convert, rewrite or delete them, and they keep [their editor](#the-deck-editor).
+There are also decks **drawn in the slide editor** from Widgets, text, arrows and shapes. Older decks are of this kind and keep [their editor](#the-deck-editor): Ziffr never converts them.
 
 Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests only see decks that someone shared with them: they get no **New deck** and no **Themes** link, and an empty list says "Nothing has been shared with you yet. Ask whoever invited you." The **Themes** page opens from the **Themes** link on the Decks page, or next to the theme picker on any deck or dashboard. Everyone can look at it, but only Owners and Admins change themes.
 
@@ -24,7 +24,7 @@ If you follow a link to a deck that is not shared with you, Ziffr says "This dec
 
 ## Making a deck
 
-You need to be able to create things in the Workspace (Guests cannot). The new deck is yours, and nobody else sees it until you share it.
+The new deck is yours; nobody else sees it until you share it. Guests cannot make decks.
 
 ### From a Deck Template
 
@@ -42,7 +42,7 @@ Ziffr makes a deck named after the dashboard with these slides: a cover, a summa
 
 **You must see every Metric of the dashboard.** If it shows one you cannot see, Ziffr makes no deck and says "This dashboard shows a Metric you cannot see, so no slides are made from it." Ask the Metric's owner to share it with you, or ask someone who sees them all to make the deck and share it.
 
-The deck is not tied to the dashboard afterwards: a Widget added to the dashboard later does not appear in the deck. Make the deck again for that.
+A Widget added to the dashboard later does not appear in the deck: make the deck again.
 
 ### The slides Ziffr makes
 
@@ -60,9 +60,9 @@ The deck is not tied to the dashboard afterwards: a Widget added to the dashboar
 | **Definitions** | Each Metric and how it is calculated. |
 | **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
 
-Which slides a deck has is set by what made it; you cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A table that does not fit goes on to another slide. A slide reads only the Metrics it was made with; where the numbers can no longer carry it, the slide stays and says so in a sentence. The values are read each time the slides are shown.
+You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
 
-**About these slides** says that Ziffr made them and on which day, that changes made in a downloaded file stay in the file, that making the slides again gives a new file with current numbers, and, for each Metric, where its numbers come from (typed in, from a connected system or calculated), the latest period and a link that asks for sign-in. It names no people, Feeds or email addresses.
+**About these slides** says that Ziffr made them and when, that changes to a downloaded file stay in that file, and for each Metric where its numbers come from (typed in, a connected system or calculated), the latest period and a link that asks for sign-in. It names no people, Feeds or email addresses.
 
 ## Changing a made deck
 
@@ -78,7 +78,7 @@ The deck's page is a form beside the slides.
 | **Own headline** (on a slide) | Your headline, up to 140 characters. Empty means Ziffr writes it. |
 | A question's box | Your answer, up to 400 characters in at most four lines. The questions come with the template. |
 
-Choose **Save changes**. **Present** and **Print or PDF** show the saved deck, so with unsaved changes Ziffr asks before it leaves the page. An answer shows the day it was written once a newer period has begun, so nobody reads last month's words as this month's. **Clear answers** empties and saves all answers at once, ready for the next meeting.
+Choose **Save changes**. **Present** and **Print or PDF** show the saved deck, so with unsaved changes Ziffr asks before it leaves the page. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
 
 The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
 
@@ -307,8 +307,6 @@ People you shared the deck with as Viewers always open it this way.
 
 Whoever may open the deck, Viewers included, can download and print it. The file holds the slides and numbers you may see, without hidden slides, as they are at that moment. Each download and print is noted in the Workspace's Audit Log.
 
-### The two downloads
-
 **Download** offers:
 
 | Choice | The file |
@@ -316,15 +314,13 @@ Whoever may open the deck, Viewers included, can download and print it. The file
 | **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
 | **Google Slides** | A .pptx file in the Theme's fonts, with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
 
-Charts are drawn as shapes, so their numbers cannot be edited as chart data: change numbers in Ziffr and download again. Changes you make in the file do not come back to Ziffr.
+Charts are shapes, not editable chart data: change numbers in Ziffr and download again. Changes to the file do not come back to Ziffr.
 
 Sample files of the **PowerPoint or Keynote** download were checked in PowerPoint and Keynote. How Google Slides converts the other file has not been checked.
 
-### PDF
-
 **Print or PDF** opens the deck's print page. Choose **Print or save as PDF**, then **Save as PDF** where your browser asks for a printer. The slides print one to a page of 13.333 by 7.5 in; if the paper is not set for you, choose landscape.
 
-This page has not been checked in the print window of Chrome, Safari or Firefox yet. In tests without a print window, Chromium (the engine of Chrome) printed a deck with charts one slide to a page, and WebKit (the engine of Safari) a copy with text and a logo, also on A4 landscape. Look through the preview before you save or print.
+Printing has not been checked in the print window of any browser yet, so look through the preview before you save or print.
 
 ## Exporting a drawn deck to PowerPoint and PDF
 
@@ -361,7 +357,7 @@ Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dash
 - **Who will not see what.** On a deck with [slides that keep numbers](#slides-that-keep-numbers), the Share panel says under each person and Group, before and after you share, such as "Cannot see 3 Snapshot Parts (Sales, Q3 2026). Ask the dashboard's owner to share it." A Group is listed when any member cannot. The panel names only what you may see yourself, and counts other parts without saying what they are.
 - **Invite someone…** at the bottom of the Share panel invites a person who is not in the Workspace yet, by email, as **Member** or **Guest**; only Owners and Admins see it, others are told "Ask an Owner or Admin to invite them".
 - **View link** lets someone outside the team watch the deck slide by slide, without signing in. Under **For**, say who it is for; under **Works until**, choose when it ends (at most 90 days ahead). Tick **Freeze today's numbers** to keep the values as they are now; otherwise the link shows live numbers until it ends. A View Link shows no Snapshot Part and nothing of a slide that keeps numbers; the panel says how many are left out. You can copy or revoke each link.
-- **A View Link to a made deck** opens as its presented slides: only the slides and Metrics there when you made the link, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A slide added to the presentation later, one you had hidden for example, is not part of the link. Names read "Someone" unless you ticked **Show names**.
+- **A View Link to a made deck** opens as its presented slides: only the slides and Metrics there when you made the link, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A slide you show later is not part of the link. Names read "Someone" unless you ticked **Show names**.
 - **Versions** keeps earlier states of a drawn deck. Going back to one makes a new version.
 
 ## The Themes page

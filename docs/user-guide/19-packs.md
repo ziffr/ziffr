@@ -52,7 +52,7 @@ The last screen says who is asked and when, and opens the dashboard or slides. I
 
 **Later, on the installed Pack** (its main action, or under **More**): **Set it up** (never set up), **Open dashboard**, **Choose who provides them**, **Add a** line, set a number **for a new quarter**, **Change who approves**, **Invite the people from this set-up**, and [Choose parts yourself](#set-up-with-positions), a form where you pick each part. Only what applies to the Pack and to you is shown.
 
-**A Pack with a deck where slides cannot be shown yet.** On a Ziffr reached over `https` that has no [slide editor](18-installation-settings.md#slide-editor) license key, the page of a Pack whose decks are all drawn in the slide editor says before you add it: **Slides cannot be shown on this Ziffr yet. The rest of this Pack works.** You can add the Pack all the same. Set up then leaves those decks out: **Ready to start?** does not count them, and the last screen lists them as not made. Once the person who runs your Ziffr has added a key, start them on the Decks page. A Pack with a deck that [Ziffr makes](14-decks-and-themes.md#making-a-deck), such as Sales forecast or Board meeting, shows no such note, since that deck needs no key.
+**A Pack with a deck where slides cannot be shown yet.** On a Ziffr reached over `https` that has no [slide editor](18-installation-settings.md#slide-editor) license key, the page of a Pack whose decks are all drawn in the slide editor says before you add it: **Slides cannot be shown on this Ziffr yet. The rest of this Pack works.** You can add the Pack all the same. Set up leaves those decks out and lists them as not made; start them on the Decks page once a key is added. A Pack with a deck that [Ziffr makes](14-decks-and-themes.md#making-a-deck) shows no such note.
 
 ## Who does what in a Pack
 
@@ -158,7 +158,7 @@ To go back, choose **Its Metrics’ targets added up** under **Target** on the *
 
 **A new salesperson** joins with **Add a Salesperson** under the installed Pack (see [Add a line](#add-a-line)): tick the team figures that should count them, then set their quota. **Someone who leaves:** archive their Metrics, choosing up to which week each team figure counts them; earlier weeks stay.
 
-The Pack also has two Deck Templates named **Weekly forecast meeting**. Set up makes the one whose slides [Ziffr makes](14-decks-and-themes.md#making-a-deck): a cover, a summary, charts, a gap table, the change since the week before, a table of the figures, questions to answer, definitions and **About these slides**. It needs no slide editor. If you installed the Pack before, update it on the Packs page, then start the deck with **From a Deck Template**.
+The Pack also has two Deck Templates named **Weekly forecast meeting**. Set up makes the one whose slides [Ziffr makes](14-decks-and-themes.md#making-a-deck), which needs no slide editor. If you installed the Pack before, update it on the Packs page, then start the deck with **From a Deck Template**.
 
 The other one is drawn from [Slide Elements](14-decks-and-themes.md#slide-elements) for the slide editor, so every colour and font follows the deck's Theme and the words fill themselves in each week:
 
