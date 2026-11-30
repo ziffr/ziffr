@@ -1,7 +1,8 @@
 // Receiving from Microsoft Teams (spec 0076, ticket #1507; GLOSSARY: Connector). The Bot Connector signs every
 // request with a token; it is checked as Microsoft documents it before anything of the request is read. Each activity
 // is then claimed once, before anything else, so a repeated one changes nothing; only a hash of its ids is kept for
-// that, for 31 days. Acted on so far (ticket #1508): installing and removing the app, and `connect <code>`. The token
+// that, for 31 days. Acted on so far (tickets #1508, #1509): installing and removing the app, `connect <code>` and
+// `link <code>`. The token
 // covers the sender, the bot and the service address, not the body, so what an activity says is only as trustworthy
 // as the connection it came over: no identity in it proves anything, and answers go only to the token's address.
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -11,6 +12,7 @@ import { teamsEventOf } from "./teams-activity";
 import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
 import { redeemTeamsCode } from "./teams-connection";
 import { forgetTeamsInstall, keepTeamsInstall } from "./teams-installs";
+import { linkTeamsByCode, TEAMS_LINK_REFUSED, teamsLinkWords } from "./teams-people";
 
 /** The largest request the bot takes. */
 export const MAX_TEAMS_BYTES = 256 * 1024;
@@ -91,11 +93,22 @@ async function connect(request: TeamsRequest, conversationId: string, tenantId: 
   const result = await redeemTeamsCode(code, tenantId);
   // Asked before anything is sent about a Workspace: a Practice Workspace and the demo send nothing.
   if (result.workspaceId && (await heldBack(result.workspaceId, "teams"))) return;
+  await say(request, conversationId, result.outcome === "connected" ? teamsConnectedWords(result.workspaceName) : TEAMS_CODE_REFUSED);
+}
+
+/** One line back to the conversation that wrote: to the token's service address, never one the body names; plain text,
+ * so a name is never read as formatting. Nothing while Teams is off. */
+async function say(request: TeamsRequest, conversationId: string, text: string): Promise<void> {
   const app = await teamsAppNow();
-  if (!app) return;
-  const text = result.outcome === "connected" ? teamsConnectedWords(result.workspaceName) : TEAMS_CODE_REFUSED;
-  // To the token's service address, never one the body names; plain text, so a name is never read as formatting.
-  await sendTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId }, { type: "message", textFormat: "plain", text });
+  if (app) await sendTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId }, { type: "message", textFormat: "plain", text });
+}
+
+/** Answers `link <code>`: links or asks a Contact to confirm, and says what came of it. Nothing is answered where the
+ * Workspace the code was made in holds messages back. */
+async function link(request: TeamsRequest, event: { tenantId: string; conversationId: string; userId: string; code: string }): Promise<void> {
+  const result = await linkTeamsByCode({ serviceUrl: request.serviceUrl, tenantId: event.tenantId, conversationId: event.conversationId, userId: event.userId }, event.code);
+  if (result.workspaceId && (await heldBack(result.workspaceId, "teams", result.personId ? { recipientId: result.personId } : {}))) return;
+  await say(request, event.conversationId, result.outcome === "refused" ? TEAMS_LINK_REFUSED : teamsLinkWords(result));
 }
 
 /** Takes one activity of a signed request. It must come from Teams and name the service address the token names; then
@@ -113,10 +126,10 @@ export async function receiveTeamsActivity(request: TeamsRequest, activity: unkn
   if (error) throw new Error("The Teams activity could not be recorded.");
   const event = teamsEventOf(activity);
   if (!event) return { outcome: "ignored" };
-  if (event.kind === "connect") {
+  if (event.kind === "connect" || event.kind === "link") {
     // The code is used up whatever happens next, so a failure here is logged by its code and not asked for again.
-    await connect(request, event.conversationId, event.tenantId, event.code)
-      .catch((e: unknown) => console.error(`Teams: a connect message could not be answered (${e instanceof TeamsError ? e.code : "error"})`));
+    await (event.kind === "connect" ? connect(request, event.conversationId, event.tenantId, event.code) : link(request, event))
+      .catch((e: unknown) => console.error(`Teams: a ${event.kind} message could not be answered (${e instanceof TeamsError ? e.code : "error"})`));
     return { outcome: "handled" };
   }
   try {
