@@ -8,6 +8,7 @@ import { getCanvasData } from "@/lib/access";
 import { DeckEditorLoader } from "./loader";
 import { countView } from "@/lib/count-view";
 import { deckSeed } from "@ziffr/core/conversions";
+import { deckMetricsToShare } from "@ziffr/core/deck-read";
 import { readKeptNumbers, snapshotAddition } from "@ziffr/core/deck-snapshots";
 import { keptRequests } from "@ziffr/core/snapshot-parts";
 import { withParts } from "@/decks/kept/kept-drawing";
@@ -82,7 +83,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
         snapshot={snapshot}
         kept={{ asked, read: numbers }}
         deckTemplates={(await listDeckTemplates(actor)).filter((t) => !t.made && t.owner_id === actor.personId).map(({ id, name, description, slots }) => ({ id, name, description, slots }))}
-        sharing={role === "owner" ? { shares, groups, ownerId: deck.owner_id, canInvite: can(actor, "manage-members"), reveals: await revealedBy(deckMetricIds(deck.document, deck.made), deck.owner_id) } : null}
+        sharing={role === "owner" ? { shares, groups, ownerId: deck.owner_id, canInvite: can(actor, "manage-members"), reveals: await revealedBy(await deckMetricsToShare(actor, deck.id), deck.owner_id) } : null}
       />
     </>
   );
