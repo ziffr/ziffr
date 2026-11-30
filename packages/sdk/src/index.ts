@@ -15,6 +15,8 @@ export type Metric = {
   description: string;
   /** How it is calculated (a Calculation Note): what counts and what does not, where the figure comes from, adjustments; "" where nothing is written. */
   calculation_note: string;
+  /** The other words it is known by (Other Names), in any language; empty where it has none. */
+  other_names: string[];
   period: Period;
   format: "number" | "currency" | "percent";
   unit: string;
@@ -148,6 +150,8 @@ export type NewMetric = {
   description?: string;
   /** How it is calculated (a Calculation Note), at most 2000 characters; "" takes it away. */
   calculation_note?: string;
+  /** Its Other Names, at most 10 of at most 60 characters. */
+  other_names?: string[];
   unit?: string;
   unit_position?: Metric["unit_position"];
   format?: Metric["format"];
@@ -183,6 +187,8 @@ export type MetricPatch = {
   description?: string;
   /** How it is calculated (a Calculation Note), at most 2000 characters; "" takes it away. */
   calculation_note?: string;
+  /** All its Other Names, at most 10 of at most 60 characters; [] takes them away. */
+  other_names?: string[];
   unit?: string;
   format?: Metric["format"];
   /** Only while the Metric has no values and no targets or projections by period. */

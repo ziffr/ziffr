@@ -27,6 +27,7 @@ import { valueStateWords } from "./value-state";
 import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
 import { zipFile } from "./zip";
+import { otherNamesFrom } from "./other-names";
 
 /** The most values, replaced ones included, one Metric Record holds; over it the person picks fewer Metrics. Nothing is
  * ever cut short. */
@@ -133,7 +134,7 @@ async function definitionFile(s: Shared, m: Metric & Row): Promise<RecordFile> {
   const named = (found: Metric | undefined) => (found && s.seen.has(found.id) ? found.name : "A Metric you cannot see");
   const formula = m.formula && !m.total ? withoutUnseenInputs([m], seenSlugs)[0].formula ?? "" : "";
   const rows: [string, Cell][] = [
-    ["name", word(m.name)], ["short name", word(m.slug)], ["description", word(m.description)], ["how it is calculated", word(m.calculation_note)],
+    ["name", word(m.name)], ["short name", word(m.slug)], ["description", word(m.description)], ["how it is calculated", word(m.calculation_note)], ["other names", otherNamesFrom(m.other_names).join("; ")],
     ["owner", name(m.owner_id)], ["period", word(m.period)], ["unit", word(m.unit)], ["unit stands", word(m.unit_position)], ["format", word(m.format)], ["decimals", word(m.decimals)],
     ["submission rule", word(m.submission_rule)], ["good direction", word(m.polarity)], ["aggregation", word(m.aggregation)],
     ["target from", value(m.target_min)], ["target to", value(m.target_max)], ["attainment", word(m.attainment_method ?? "as the Workspace computes it")], ["ask for a note", word(m.formula || m.total_targets ? "" : ASK_NOTE_LABEL[isAskNote(m.ask_note) ? m.ask_note : ASK_NOTE_DEFAULT])],
@@ -249,8 +250,10 @@ const fingerprint = (files: RecordFile[]) => sha(files.map((f) => [f.name, f.tex
 async function recordOf(s: Shared, m: Metric): Promise<{ metric: RecordedMetric; rows: number }> {
   const { data: stored } = await mustRead<Row>(db().from("metrics").select("*").eq("workspace_id", s.actor.workspaceId).eq("id", m.id), UNREAD);
   if (!stored?.length) throw new Refused("One of these Metrics is gone already. Look again.");
-  // The list carries the opened words, and for a Total its parts; the stored row the columns it does not.
-  const full = { ...stored[0], ...m } as Metric & Row;
+  // The list carries the opened words, and for a Total its parts; the stored row the columns it does not, of which the
+  // Other Names are sealed and opened here.
+  const [opened] = await openRows("metrics", s.actor.workspaceId, stored);
+  const full = { ...stored[0], ...m, other_names: opened.other_names as string | null } as Metric & Row;
   const values = await valueFiles(s, m);
   // What is stored for the Metric and goes with it, apart from how it is set up and what is calculated from others.
   const kept = [...values.files, ...(await seriesFiles(s, m)), await conversationFile(s, m), await notesFile(s, m)];

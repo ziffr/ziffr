@@ -26,6 +26,7 @@ import { SOURCES } from "@/sources";
 import { isDemo } from "@/lib/auth";
 import { NameField } from "../name-field";
 import { CalculationNoteField } from "../calculation-note-field";
+import { OtherNamesField } from "../other-names-field";
 import { AskNoteField } from "../ask-note-field";
 import { ASK_NOTE_DEFAULT } from "@ziffr/core/ask-note";
 import { CatalogBrowser } from "./catalog-browser";
@@ -163,6 +164,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <F label="Name" className="sm:col-span-2"><NameField defaultValue={d.name} placeholder="e.g. Customer satisfaction" /></F>
               <F label="Description" className="sm:col-span-2"><Textarea name="description" defaultValue={d.description} rows={2} placeholder="What is it, and why does it matter?" /></F>
               <CalculationNoteField id="new-calc" defaultValue={d.calculation_note} className="sm:col-span-2" />
+              <OtherNamesField id="new-other-names" className="sm:col-span-2" />
               <UnitFormat />
               <UnitInput />
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />

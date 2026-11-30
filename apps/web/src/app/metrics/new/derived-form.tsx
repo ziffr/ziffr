@@ -14,6 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CalculationNoteField } from "../calculation-note-field";
+import { OtherNamesField } from "../other-names-field";
 import { Textarea } from "@/components/ui/textarea";
 
 const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
@@ -109,6 +110,7 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
             </>
           )}
           <CalculationNoteField id="derived-calc" label="In words (optional)" className="mt-4" />
+          <OtherNamesField id="derived-other-names" className="mt-4" />
         </section>
 
         <section className="stock rounded-[var(--radius-card)] p-5">

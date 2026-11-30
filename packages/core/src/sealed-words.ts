@@ -135,7 +135,7 @@ export function mapViewWords<T extends { intro?: unknown; widgets?: unknown }>(v
   return out as T;
 }
 
-/** A Metric Version's name, description, Calculation Note and Targets passed through a change, by their place in the Version. A Target is a
+/** A Metric Version's name, description, Calculation Note, Other Names, Tags and Targets passed through a change, by their place in the Version. A Target is a
  * number: it goes through as text and comes back a number, or stays a number where the change leaves it plain; one that
  * does not open is left out, and so is a name that does not open, so a restore never writes a placeholder back. */
 function mapMetricVersion(snapshot: Obj, change: Change): Obj {
@@ -157,8 +157,12 @@ function mapMetricVersion(snapshot: Obj, change: Change): Obj {
     const value = next === undefined ? undefined : next === text && typeof v === "number" ? v : isSealed(next) ? next : Number.isFinite(n) ? n : undefined;
     if (value === undefined) delete out[column]; else out[column] = value;
   }
-  // A Metric's Tags (spec 0038) are Workspace words: each name sealed for its place in the Version; one that does not open is left out.
-  if (Array.isArray(out.tags)) out.tags = out.tags.flatMap((t, i) => (typeof t === "string" ? [change(`snapshot.tags.${i}`, t)] : [])).filter((t): t is string => t !== undefined);
+  // A Metric's Tags (spec 0038) and Other Names (spec 0077) are Workspace words: each name sealed for its place in the
+  // Version; one that does not open is left out.
+  for (const list of ["tags", "other_names"]) {
+    const names = out[list];
+    if (Array.isArray(names)) out[list] = names.flatMap((t, i) => (typeof t === "string" ? [change(`snapshot.${list}.${i}`, t)] : [])).filter((t): t is string => t !== undefined);
+  }
   return out;
 }
 

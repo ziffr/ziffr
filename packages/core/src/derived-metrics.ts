@@ -27,6 +27,8 @@ export type DerivedMetricInput = {
   description?: string;
   /** How it is calculated, in words, beside the formula (GLOSSARY: Calculation Note). */
   calculationNote?: string | null;
+  /** Its Other Names (GLOSSARY: Other Name). */
+  otherNames?: string[];
   unit?: string;
   unitPosition?: string;
   format?: string;
@@ -99,7 +101,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   // A Derived Metric takes no values: no Source, no Submitter, no Workflow. Aggregation none keeps a default Retention
   // from condensing what it does not hold; it combines into longer periods through its inputs anyway.
   const made = await createMetric(actor, {
-    name: input.name, description: input.description, calculationNote: input.calculationNote, format: input.format, decimals, period, polarity: input.polarity, aggregation: "none",
+    name: input.name, description: input.description, calculationNote: input.calculationNote, otherNames: input.otherNames, format: input.format, decimals, period, polarity: input.polarity, aggregation: "none",
     targetMin: input.targetMin, targetMax: input.targetMax, attainmentMethod: input.attainmentMethod, sources: [],
     ...(unit ?? {}),
   }, effects, origin);
