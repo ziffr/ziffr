@@ -13,12 +13,12 @@ import { formulaInputs } from "./formula";
 import { keptFrom, type Retention } from "./retention-rules";
 import { storedPending, storedRetention, SUGGEST_KEEP_MONTHS, SUGGEST_MIN_VALUES, suggestedRetention } from "./retention-words";
 import { effectiveLimit } from "./limits";
-import { workspaceToday } from "./retention-setting";
 import { peopleIn } from "./submissions";
 import { allRows, getMetrics, getRecentObservations } from "./workspace-data";
 import { widgetMetricIds } from "./widget-metrics";
 import { deckMetricIds } from "./visibility";
 import type { Metric, Period, WidgetSettings } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** Days without being opened, or without values, before something is listed: the default; a Workspace may set 30 to 365 (limits.ts). */
 export const UNUSED_DAYS = 90;

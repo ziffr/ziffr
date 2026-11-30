@@ -35,6 +35,8 @@ import { yearStartOf } from "./fiscal-year";
 import { visitHeaders } from "./demo-visit-scope";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { demoValuePeriodRefusal } from "./demo-values";
+import { parseISO } from "date-fns";
+import { workspaceToday } from "./workspace-clock";
 
 /** A value as it arrived: who sent it on which Source, the text, and the Prompt it answers if any. */
 export type SubmissionInput = {
@@ -182,10 +184,11 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
 
   // 3. What value, for which period? A program names both; a breakdown's total (or the sum of its rows) is the value
   // for the Prompt's or the current period; any other text is read as an answer (numbers.ts, spec 0022).
-  const [style, workspaceYearStart, reading] = await Promise.all([numberStyleOf(workspaceId), yearStartOf(workspaceId), answerReadingOf(workspaceId)]);
+  const [style, workspaceYearStart, reading, today] = await Promise.all([numberStyleOf(workspaceId), yearStartOf(workspaceId), answerReadingOf(workspaceId), workspaceToday(workspaceId)]);
   // A day, week or month is the same whatever the year start; quarters and years follow the workspace's.
   const ys: YearStart = metric.period === "quarter" || metric.period === "year" ? workspaceYearStart : JANUARY;
-  const current = periodStart(new Date(), metric.period, ys);
+  // `today` is the Workspace's day: which period runs, which is still to come and what "yesterday" names.
+  const current = periodStart(today, metric.period, ys);
   // A program names its value and period; so does a paste, whose cells the paste reader has read already, and a value typed on the Metric's page.
   const given = valueIsGiven(input, pasted !== null);
   const byLink = typedOnLink(input.source, given);
@@ -214,7 +217,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     // Period words are read with the workspace's Fiscal Year even for a monthly Metric, so the reply names "Q3"
     // rightly when it says that is not one of its periods.
     // A period picked on the form holds like a Prompt's: words naming another one record nothing.
-    const answer = input.unread ?? readAnswer(input.text, { style, today: new Date(), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, ...reading });
+    const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, ...reading });
     if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked) });
     value = answer.value;
     period = answer.period;

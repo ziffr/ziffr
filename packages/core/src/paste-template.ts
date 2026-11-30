@@ -12,6 +12,7 @@ import { pasteMetrics } from "./paste-values";
 import { periodStart, shiftPeriod, type Span } from "./periods";
 import { getMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
+import { workspaceToday } from "./workspace-clock";
 
 /** Which layout the file has: one value per row for each Metric's current period, Metrics down and periods across, or one
  * Metric's periods that still have no value. */
@@ -46,7 +47,7 @@ export async function pasteTemplate(actor: Actor, input: PasteTemplateInput): Pr
   if (!metrics.length) throw new Error("There is no Metric you can paste values for.");
   const sep = NUMBER_STYLE_MARKS[style].decimal === "," ? ";" : ",";
   const line = (cells: string[]) => cells.map((c) => cell(c, sep)).join(sep);
-  const today = new Date();
+  const today = await workspaceToday(ws);
   const currentOf = (span: Span) => periodStart(today, span, yearStart);
   const wanted = (n: unknown, fallback: number) => (Number.isSafeInteger(n) && (n as number) >= 1 ? Math.min(MAX_PERIODS, n as number) : fallback);
   const file = (name: string, rows: string[][], metricCount: number, periodCount: number): PasteTemplate => ({ fileName: name, text: BOM + rows.map(line).join("\r\n") + "\r\n", metrics: metricCount, periods: periodCount });

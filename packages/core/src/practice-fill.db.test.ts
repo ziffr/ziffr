@@ -15,12 +15,12 @@ import { setUpFromPack } from "./pack-setup";
 import { installPackFile } from "./packs";
 import { openRows } from "./sealed-columns";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
-import { workspaceToday } from "./retention-setting";
 import { getMetrics } from "./workspace-data";
 import { runWorkflows } from "./workflow-engine";
 import { workingPeriod } from "./workflow-rules";
 import { repoFile } from "./test/repo-file";
 import { workspace } from "./test/db-fixtures";
+import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000 });
 const cleanups: (() => Promise<void>)[] = [];

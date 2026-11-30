@@ -3,6 +3,7 @@ import { Forbidden, Refused } from "@ziffr/core/actor";
 import { readDeck } from "@ziffr/core/deck-read";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { currentActor } from "@/lib/viewer";
+import { getToday } from "@/lib/data";
 import { Presenter } from "./presenter";
 
 /** Present for a deck Ziffr makes: the slides this person is sent, drawn on the server by the one renderer. Someone who
@@ -12,7 +13,7 @@ export async function MadePresentation({ id, role, start }: { id: number; role: 
     if (err instanceof Forbidden || err instanceof Refused) return null;
     throw err;
   });
-  const drawing = read && drawMadeDeck(read);
+  const drawing = read && drawMadeDeck(read, await getToday());
   if (!read || !drawing) notFound();
   return <Presenter name={read.deck.name} drawing={drawing} start={start} back={role === "viewer" ? "/decks" : `/decks/${id}/slides`} />;
 }
