@@ -23,7 +23,7 @@ export const MORE_DEFAULTS = {
   decimals: 0,
   submission_rule: "overwrite",
   aggregation: "sum",
-  sources: ["web_form", "mail", "slack", "telegram", "api"],
+  sources: ["web_form", "mail", "slack", "teams", "telegram", "api"],
   attainment_method: "",
   ask_note: ASK_NOTE_DEFAULT,
 } as const;

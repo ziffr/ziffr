@@ -16,7 +16,7 @@ export function conditionWords(c: AlertCondition): string {
 }
 
 /** The ways of delivery as the person reads them. */
-export const DELIVERY_WORDS: Record<AlertDelivery, string> = { usual: "my usual way", email: "email", slack: "Slack", telegram: "Telegram" };
+export const DELIVERY_WORDS: Record<AlertDelivery, string> = { usual: "my usual way", email: "email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
 
 /** Why Ziffr itself holds an Alert back, in words for its owner. */
 const PAUSE_WORDS = {

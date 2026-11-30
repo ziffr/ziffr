@@ -19,6 +19,8 @@ const isChat = (via: ConnectorId) => via === "slack" || via === "telegram";
 /** Splits the figures of one person and way into messages of at most 50. A chat message lists 20, so it is split earlier
  * only when more than 20 of its figures cannot be answered on the form and so could not be answered if left out. */
 export function combinedChunks<T extends { form: boolean }>(via: ConnectorId, figures: T[]): T[][] {
+  // A Teams card has one number field (spec 0076), so each figure is a message of its own there.
+  if (via === "teams") return figures.map((f) => [f]);
   const out: T[][] = [];
   let chunk: T[] = [];
   let off = 0;

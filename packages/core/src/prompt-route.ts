@@ -3,16 +3,17 @@
 // fixed order, where the person can be reached. Pure: no database, so the whole table is unit-tested.
 import type { SourceId } from "./types";
 
-/** The ways a Prompt can go: by chat on Slack or Telegram (the answer is a reply), or by email (a reply, a form link). */
-export type PromptWay = "slack" | "telegram" | "email";
+/** The ways a Prompt can go: by chat on Slack, Teams or Telegram (the answer is a reply), or by email (a reply, a form
+ * link). */
+export type PromptWay = "slack" | "teams" | "telegram" | "email";
 /** The most ways one person's Prompts go by at once (GLOSSARY: Delivery Preference). */
 export const MAX_PROMPT_WAYS = 3;
 /** The order tried when the person's own choice is not allowed or cannot reach them. */
-export const PROMPT_WAYS: readonly PromptWay[] = ["slack", "telegram", "email"];
+export const PROMPT_WAYS: readonly PromptWay[] = ["slack", "teams", "telegram", "email"];
 
 /** What the decision needs to know, all of it already read. */
 export type RouteInput = {
-  /** The Connector the person chose (or their team's, or email) for Prompts; any id, only the three ways count. */
+  /** The Connector the person chose (or their team's, or email) for Prompts; any id, only the Prompt ways count. */
   chosen: string;
   /** The Metric's Sources: how values may arrive. */
   accepts: readonly SourceId[];
@@ -26,6 +27,7 @@ export type RouteInput = {
 export function allowedWays(accepts: readonly SourceId[], mailReplies: boolean): Record<PromptWay, boolean> {
   return {
     slack: accepts.includes("slack"),
+    teams: accepts.includes("teams"),
     telegram: accepts.includes("telegram"),
     // An email is useful with a form link (Web form accepted) or as a reply (Mail accepted, and replies come back).
     email: accepts.includes("web_form") || (accepts.includes("mail") && mailReplies),
@@ -71,9 +73,9 @@ export const isNotSentReason = (s: string): boolean => /^Not sent: this Metric t
 export const NOT_SENT = "Not sent:";
 
 /** Each way in words. */
-export const WAY_LABEL: Record<PromptWay, string> = { slack: "Slack", telegram: "Telegram", email: "email" };
+export const WAY_LABEL: Record<PromptWay, string> = { slack: "Slack", teams: "Teams", telegram: "Telegram", email: "email" };
 /** Why a way does not reach the person, in words. */
-const UNREACHABLE: Record<PromptWay, string> = { slack: "have no linked Slack account", telegram: "have not connected Telegram", email: "have no email address" };
+const UNREACHABLE: Record<PromptWay, string> = { slack: "have no linked Slack account", teams: "were not found in Teams", telegram: "have not connected Telegram", email: "have no email address" };
 
 /** The ways the Metric allows, named for a sentence: "Slack", "Slack or Telegram". */
 function named(ways: PromptWay[]): string {
@@ -82,29 +84,29 @@ function named(ways: PromptWay[]): string {
 }
 
 /** Why a Delivery by a way the person stopped is not sent, as it is stored and shown in the Outbox. */
-export const STOPPED_REASON: Record<PromptWay, string> = { email: "They unsubscribed from requests by email.", slack: "They stopped reminders on Slack.", telegram: "They stopped reminders on Telegram." };
+export const STOPPED_REASON: Record<PromptWay, string> = { email: "They unsubscribed from requests by email.", slack: "They stopped reminders on Slack.", teams: "They stopped reminders in Teams.", telegram: "They stopped reminders on Telegram." };
 /** A way someone stopped, as it stands beside their name under Who submits. */
-export const STOPPED_LINE: Record<PromptWay, string> = { email: "Not asked by email (unsubscribed)", slack: "Not asked on Slack (they stopped it)", telegram: "Not asked on Telegram (they stopped it)" };
+export const STOPPED_LINE: Record<PromptWay, string> = { email: "Not asked by email (unsubscribed)", slack: "Not asked on Slack (they stopped it)", teams: "Not asked in Teams (they stopped it)", telegram: "Not asked on Telegram (they stopped it)" };
 /** A way someone stopped, said to that person themselves. */
-export const STOPPED_SELF: Record<PromptWay, string> = { email: "You stopped requests for numbers by email.", slack: "You stopped requests for numbers on Slack.", telegram: "You stopped requests for numbers on Telegram." };
+export const STOPPED_SELF: Record<PromptWay, string> = { email: "You stopped requests for numbers by email.", slack: "You stopped requests for numbers on Slack.", teams: "You stopped requests for numbers in Teams.", telegram: "You stopped requests for numbers on Telegram." };
 
 /** Why no way reaches the person, as a sentence without any names (a stored reason holds none: Metric names are sealed):
  * "Not sent: this Metric takes values only by Slack, and they have no linked Slack account." */
 export function notSentReason(accepts: readonly SourceId[], mailReplies: boolean, reach: Record<PromptWay, boolean>): string {
   const allowed = PROMPT_WAYS.filter((w) => allowedWays(accepts, mailReplies)[w]);
-  if (!allowed.length) return `${NOT_SENT} this Metric takes values by none of Slack, Telegram, email replies or the Web form.`;
+  if (!allowed.length) return `${NOT_SENT} this Metric takes values by none of Slack, Teams, Telegram, email replies or the Web form.`;
   const why = allowed.filter((w) => !reach[w]).map((w) => UNREACHABLE[w]);
   return `${NOT_SENT} this Metric takes values only by ${named(allowed)}, and they ${why.join(" and ")}.`;
 }
 
 /** The place to fix it for a way the person cannot be reached by: where they connect it. */
-export const FIX_HREF: Record<PromptWay, string> = { slack: "/connectors", telegram: "/connectors", email: "/settings/profile" };
+export const FIX_HREF: Record<PromptWay, string> = { slack: "/connectors", teams: "/connectors", telegram: "/connectors", email: "/settings/profile" };
 
 /** The next Prompt as the Metric page says it, per submitter: where it goes and why, or what to fix. `stopped` names a
  * way they stopped while another way still reaches them. */
 export type RouteView = { ok: boolean; text: string; why: string | null; fix: { label: string; href: string } | null; stopped?: string };
 
-const FIX_LABEL: Record<PromptWay, string> = { slack: "Link Slack", telegram: "Connect Telegram", email: "Add an email address" };
+const FIX_LABEL: Record<PromptWay, string> = { slack: "Link Slack", teams: "Connect Teams", telegram: "Connect Telegram", email: "Add an email address" };
 
 /** Words for the decision. `chosen` is the person's own way (any Connector id); `route` is what routePrompt decided from
  * the same input. A way they chose that the Metric refuses, or that cannot reach them, is named with the reason. */

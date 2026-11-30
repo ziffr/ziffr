@@ -90,7 +90,7 @@ function DeliveryCard({ d, to, formCode, demo, changes, ways }: { d: DeliveryRow
   const Icon = ICON[d.connector];
   const isPrompt = d.kind === "prompt" && d.prompts;
   const takes = d.answer_source ?? d.prompts?.source;
-  const answerHere = isPrompt && (takes === "slack" || takes === "mail" || takes === "telegram") && !d.prompts!.answered_at;
+  const answerHere = isPrompt && (takes === "slack" || takes === "mail" || takes === "teams" || takes === "telegram") && !d.prompts!.answered_at;
   // Playing the recipient works in the demo only; the core refuses it elsewhere, so the buttons stay away too.
   const canReply = demo && ((c.capabilities.includes("replies") && d.action_id) || answerHere);
   const canClose = demo && d.connector === "tickets" && d.actions?.kind === "task" && d.actions.status === "open";
@@ -153,14 +153,14 @@ function DeliveryCard({ d, to, formCode, demo, changes, ways }: { d: DeliveryRow
 }
 
 /** Where an answer came from, in words. */
-const ANSWERED_ON: Record<string, string> = { slack: "Slack", telegram: "Telegram", mail: "email", web_form: "the form", api: "the API" };
+const ANSWERED_ON: Record<string, string> = { slack: "Slack", teams: "Teams", telegram: "Telegram", mail: "email", web_form: "the form", api: "the API" };
 const MAIL_STATE: Record<Exclude<DeliveryRow["mail_state"], "outbox">, string> = { queued: "Waiting to send", sending: "Sending", sent: "Emailed", failed: "Not sent" };
 
-/** Whether an email, Slack or Telegram Delivery really went out, and why not when it failed. */
+/** Whether an email, Slack, Teams or Telegram Delivery really went out, and why not when it failed. */
 function MailState({ state, error, connector }: { state: Exclude<DeliveryRow["mail_state"], "outbox">; error: string | null; connector: string }) {
   return (
     <span title={state === "failed" && error ? error : undefined} className={cn("rounded-[var(--radius-input)] border px-1.5", state === "failed" ? "border-destructive text-destructive" : "border-border")}>
-      {state === "sent" && connector === "slack" ? "Sent on Slack" : state === "sent" && connector === "telegram" ? "Sent on Telegram" : MAIL_STATE[state]}{state === "failed" && error ? `: ${error}` : ""}
+      {state === "sent" && connector === "slack" ? "Sent on Slack" : state === "sent" && connector === "teams" ? "Sent in Teams" : state === "sent" && connector === "telegram" ? "Sent on Telegram" : MAIL_STATE[state]}{state === "failed" && error ? `: ${error}` : ""}
     </span>
   );
 }

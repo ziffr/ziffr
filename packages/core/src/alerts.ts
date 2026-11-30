@@ -25,7 +25,7 @@ import type { Metric } from "./types";
 export const ALERT_NO_ACCESS_DAYS = 180;
 
 /** The ways of delivery: the person's Delivery Preference ("usual") or one way picked for one Alert. */
-export const ALERT_DELIVERIES = ["usual", "email", "slack", "telegram"] as const;
+export const ALERT_DELIVERIES = ["usual", "email", "slack", "teams", "telegram"] as const;
 /** One way of delivery. */
 export type AlertDelivery = (typeof ALERT_DELIVERIES)[number];
 

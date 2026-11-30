@@ -38,6 +38,7 @@ import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
+import { teamsPreview } from "@ziffr/core/teams-api";
 
 const RULE_HINT: Record<SubmissionRule, string> = {
   reject: "The first value for a period is final.",
@@ -59,7 +60,7 @@ const BLANK: MetricDescription = {
   polarity: "higher",
   target_min: null,
   target_max: null,
-  sources: ["web_form", "mail", "slack", "telegram", "api"],
+  sources: ["web_form", "mail", "slack", "teams", "telegram", "api"],
   attainment_method: null,
 };
 
@@ -235,12 +236,14 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               </F>
               <F label="Sources" className="sm:col-span-2">
                 <div className="flex flex-wrap gap-4">
-                  {SOURCES.map((s) => (
+                  {SOURCES.filter((s) => s.id !== "teams" || teamsPreview()).map((s) => (
                     <label key={s.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
                       <input type="checkbox" name="sources" value={s.id} defaultChecked={(d.sources as SourceId[]).includes(s.id)} className="size-4 accent-primary" />
                       {s.label} {s.simulated && demo && <span className="text-xs text-muted-foreground">(played in the demo)</span>}
                     </label>
                   ))}
+                  {/* While Teams is a preview (spec 0076) it has no box, and a new Metric still takes it. */}
+                  {!teamsPreview() && (d.sources as SourceId[]).includes("teams") && <input type="hidden" name="sources" value="teams" />}
                 </div>
               </F>
               <AttainmentMethodField id="new-attainment" value={d.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />

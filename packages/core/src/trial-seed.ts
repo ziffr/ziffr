@@ -97,7 +97,7 @@ async function makeTestMetric(actor: Actor): Promise<number> {
   // By hand only (no API), kept with the workspace by id so the guide finds it even after the Owner renames it.
   const { id } = await createMetric(actor, {
     ...TEST_METRIC, targetMin: null, targetMax: null,
-    sources: ["web_form", "mail", "slack", "telegram"], submitters: [actor.personId], workflowId,
+    sources: ["web_form", "mail", "slack", "teams", "telegram"], submitters: [actor.personId], workflowId,
   }, quiet);
   // Claimed only while the trial has none, so two servers making it at once still leave one.
   const { data: claimed, error } = await db().from("workspaces").update({ trial_test_metric_id: id }).eq("id", actor.workspaceId).is("trial_test_metric_id", null).select("id");

@@ -432,13 +432,17 @@ Telegram can read what its bots send and receive, so numbers and questions sent 
 
 ### Microsoft Teams
 
-Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace). Ziffr does not send requests for numbers by Teams yet: the app only answers the codes you send it.
+Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
 
 1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
 2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
 3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
 
-**Disconnect Teams** makes the Workspace forget the organisation, everyone's links to it, and any code still waiting; the app stays in Teams until your administrator removes it.
+**Disconnect Teams** makes the Workspace forget the organisation, everyone's links and any waiting code, and fails what still waits to go by Teams; the app stays until your administrator removes it.
+
+#### What Ziffr sends by Teams
+
+Once connected, Teams is a way to pick for your messages, usually after Slack and before Telegram. Each message is a card from the app, one for each number asked. Answering on the card does not work yet: open its link, or answer another way. The **Outbox** shows each as waiting, sent or failed, also when Ziffr finds nobody in Teams. One person gets at most 20 an hour and causes at most 300 a day.
 
 #### Who is who in Teams
 
