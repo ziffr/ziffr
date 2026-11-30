@@ -140,7 +140,7 @@ describe("a deck's PowerPoint file", () => {
     expect(esc(`<a b="c" d='e'>&`)).toBe("&lt;a b=&quot;c&quot; d=&apos;e&apos;&gt;&amp;");
   });
 
-  it.each(["band", "column"] as const)("makes a plain file with no colour, font, logo or Theme words of its own (%s)", async (design) => {
+  it.each(["band", "column", "column-right"] as const)("makes a plain file with no colour, font, logo or Theme words of its own (%s)", async (design) => {
     const input = sampleInput(design, "powerpoint");
     // A Theme with colours, fonts, a logo and footer words, drawn the way the download draws it.
     const theme: Theme = { id: 1, owner_id: "", name: "Paris", ...THEMES.paris!, is_default: true, updated_at: "" };
@@ -172,8 +172,8 @@ describe("a deck's PowerPoint file", () => {
       Object.entries(parts).filter(([n]) => new RegExp(`ppt/${folder}s/${folder}\\d+\\.xml$`).test(n));
     const layouts = of(files, "slideLayout").map(([, x]) => /type="(\w+)"[^>]*><p:cSld name="([^"]*)"/.exec(x)!.slice(1).join(" "));
     expect(layouts.sort()).toEqual(["blank Blank", "title Title Slide", "titleOnly Title Only"]);
-    // A form no slide type takes yet: its own name, so the two forms of the column design never share a layout.
-    expect(plainLayout({ form: "full" } as SlideDrawing, design).name).toBe(design === "column" ? "Title Only, side column" : "Title Only");
+    // A form no slide type takes yet: its own name, so the two forms of a column design never share a layout.
+    expect(plainLayout({ form: "full" } as SlideDrawing, design).name).toBe(design === "band" ? "Title Only" : "Title Only, side column");
     const slides = of(files, "slide").map(([, x]) => x);
     expect(slides.every((x) => x.includes('<p:ph type="title"/>'))).toBe(true);
     expect(slides.join("")).toContain('type="slidenum"');
@@ -189,6 +189,17 @@ describe("a deck's PowerPoint file", () => {
     const own = await file("Own words of the deck", true);
     expect(words(own)).toEqual(words(await file("Own words of the deck", false)));
     expect(Object.values(own).join("")).toContain("Own words of the deck");
+  });
+
+  it.each(["band", "column", "column-right"] as const)("draws every layout of a %s deck differently when it is quiet", async (design) => {
+    const layouts = async (emphasis: "strong" | "quiet") =>
+      Object.entries(open(await writeDeckFile(sampleDrawing(design, "powerpoint", "ziffr-light", { emphasis }), { kind: "powerpoint", title: "Review", png })))
+        // The Blank layout PowerPoint expects carries nothing of a design.
+        .filter(([name, xml]) => /ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(name) && !xml.includes('name="Blank"'));
+    const [strong, quiet] = [await layouts("strong"), new Map(await layouts("quiet"))];
+    expect(strong.length).toBeGreaterThan(1);
+    // The Design panel stands on every layout, so every slide follows the setting.
+    for (const [name, xml] of strong) expect(quiet.get(name), name).not.toBe(xml);
   });
 
   it("holds nothing of a hidden slide, not in any part", async () => {

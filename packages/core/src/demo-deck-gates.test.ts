@@ -29,7 +29,7 @@ function gatedBefore(file: string, fn: string, gate: string) {
 
 describe("every writer of a deck in decks.ts", () => {
   it("refuses the seed's decks before it writes", () => {
-    for (const fn of ["saveDeck", "renameDeck", "deleteDeck", "setDeckFooter", "setDeckTheme"]) gatedBefore("decks.ts", fn, 'refuseSeeded(actor, "decks", id)');
+    for (const fn of ["saveDeck", "renameDeck", "deleteDeck", "setDeckFooter", "setDeckTheme", "setDeckFontSet"]) gatedBefore("decks.ts", fn, 'refuseSeeded(actor, "decks", id)');
   });
 
   it("puts a visitor's document through the deck gate (words, shapes, size) before the save, and its names and footer through the text rules", () => {
@@ -43,8 +43,8 @@ describe("every writer of a deck in decks.ts", () => {
 
   it("names its writers, so a new one fails here until it is gated or says why it is not", () => {
     const writers = [...src("decks.ts").matchAll(/from\("decks"\)\.(?:insert|update|delete)\(/g)].length;
-    // createDeck (insert), saveDeck, renameDeck, setDeckFooter, setDeckTheme (update), deleteDeck (delete): one write each.
-    expect(writers).toBe(6);
+    // createDeck (insert), saveDeck, renameDeck, setDeckFooter, setDeckTheme, setDeckFontSet (update), deleteDeck (delete): one write each.
+    expect(writers).toBe(7);
   });
 });
 

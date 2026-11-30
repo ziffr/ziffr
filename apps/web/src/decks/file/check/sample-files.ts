@@ -1,5 +1,5 @@
 // The sample .pptx files of a deck (spec 0069; GLOSSARY: Deck, Deck Design): the sample deck in every kind of file and
-// both Deck Designs. CI validates them with Microsoft's Open XML validator, and the owner opens them in PowerPoint and
+// every Deck Design, the PowerPoint one in both emphases. CI validates them with Microsoft's Open XML validator, and the owner opens them in PowerPoint and
 // Keynote. Test material: no screen imports it.
 import { crc32, deflateSync } from "node:zlib";
 import type { DeckDesignId } from "@ziffr/core/deck-drawing/designs";
@@ -35,20 +35,23 @@ export function standInLogo(width: number, height: number): Uint8Array {
 }
 
 const KINDS: Record<DeckFileKind, string> = { powerpoint: "powerpoint-keynote", google: "google-slides", plain: "plain" };
-const DESIGNS: DeckDesignId[] = ["band", "column"];
+const DESIGNS: DeckDesignId[] = ["band", "column", "column-right"];
 
 /** Every sample file with the name it is saved under. */
 export async function sampleFiles(): Promise<{ name: string; bytes: Uint8Array }[]> {
   const files = [];
   for (const kind of Object.keys(KINDS) as DeckFileKind[]) {
     for (const design of DESIGNS) {
-      const bytes = await writeDeckFile(sampleDrawing(design, kind), {
-        kind,
-        title: "Northwind monthly review",
-        address: DECK.address,
-        png: async (_src, width, height) => standInLogo(width, height),
-      });
-      files.push({ name: `ziffr-sample-${KINDS[kind]}-${design}.pptx`, bytes });
+      // A plain file looks the same in both emphases, and the Google one differs from PowerPoint's in its fonts only.
+      for (const emphasis of kind === "powerpoint" ? (["strong", "quiet"] as const) : (["strong"] as const)) {
+        const bytes = await writeDeckFile(sampleDrawing(design, kind, "ziffr-light", { emphasis }), {
+          kind,
+          title: "Northwind monthly review",
+          address: DECK.address,
+          png: async (_src, width, height) => standInLogo(width, height),
+        });
+        files.push({ name: `ziffr-sample-${KINDS[kind]}-${design}${emphasis === "quiet" ? "-quiet" : ""}.pptx`, bytes });
+      }
     }
   }
   return files;

@@ -1,12 +1,13 @@
 // What may become of a made deck's description (GLOSSARY: Deck Description, Slide Type; spec 0069): the changes a
 // person's form makes, clearing the answers, and the slides made from a list of Metrics. Pure: deck-write.ts decides who
 // may do it and stores the result. A form sends changes, never a whole document, so a browser can name no Metric.
-import { checkDeckDescription, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
+import { checkDeckDescription, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
 import { Forbidden, Refused } from "./actor";
 
 /** What a form changes of a made deck. A field left out stays; an empty headline means Ziffr's own. */
 export type DeckChange = {
   design?: DeckDesign;
+  emphasis?: DeckEmphasis;
   slides?: { id: string; hidden?: boolean; headline?: string | null; answers?: { question: string; text: string }[] }[];
 };
 
@@ -51,7 +52,7 @@ function checked(description: unknown): DeckDescription {
 /** The stored description with a form's change. A slide the writer is not sent and a slide the deck does not have are
  * refused alike, so an id tells nothing. */
 export function changedDescription(stored: DeckDescription, change: unknown, by: DeckWriter): DeckDescription {
-  const { design, slides = [] } = only(change, ["design", "slides"]);
+  const { design, emphasis, slides = [] } = only(change, ["design", "emphasis", "slides"]);
   if (!Array.isArray(slides) || slides.length > LIMITS.slides) throw new Refused(UNREADABLE);
   const changed = new Map<string, unknown>();
   for (const entry of slides) {
@@ -66,7 +67,7 @@ export function changedDescription(stored: DeckDescription, change: unknown, by:
       ...(answers === undefined ? {} : { answers: answersFrom(answers, slide.answers, by) }),
     });
   }
-  return checked({ ...stored, ...(design === undefined ? {} : { design }), slides: stored.slides.map((s) => changed.get(s.id) ?? s) });
+  return checked({ ...stored, ...(design === undefined ? {} : { design }), ...(emphasis === undefined ? {} : { emphasis }), slides: stored.slides.map((s) => changed.get(s.id) ?? s) });
 }
 
 /** The description with the answers emptied on the slides the writer is sent; the questions stay for the next meeting. */

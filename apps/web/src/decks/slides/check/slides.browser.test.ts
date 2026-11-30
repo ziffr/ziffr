@@ -1,5 +1,5 @@
 // The browser check of the deck slides (spec 0069; GLOSSARY: Slide, Slide Type, Deck Design, Theme): every slide type in
-// both designs, both emphases, every check Theme and both font sets, drawn by the screen renderer in a headless
+// every design, both emphases, every check Theme and both font sets, drawn by the screen renderer in a headless
 // Chromium and measured there (quality-check.ts). ZIFFR_SLIDE_PICTURES=<folder> also saves pictures of the slides.
 import { readdirSync, readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";

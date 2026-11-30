@@ -90,6 +90,7 @@ describe("a visitor's own decks", () => {
       await decks.setDeckFooter(sara, id, "A footer");
       await decks.saveDeck(sara, id, slideWith("Revenue against cost"));
       await decks.setDeckTheme(sara, id, null);
+      await decks.setDeckFontSet(sara, id, "editorial");
       await saveNamedVersion(sara, "deck", id, "Before cleaning");
       const version = (await db().from("versions").select("id").eq("object_type", "deck").eq("object_id", id).eq("name", "Before cleaning").single()).data!.id as number;
       await nameVersion(sara, version, "Named again");
@@ -210,6 +211,7 @@ describe("what the seed made", () => {
       await expect(decks.renameDeck(sara, deck, "Renamed")).rejects.toBeInstanceOf(DemoShowcase);
       await expect(decks.setDeckFooter(sara, deck, "Footer")).rejects.toBeInstanceOf(DemoShowcase);
       await expect(decks.setDeckTheme(sara, deck, null)).rejects.toBeInstanceOf(DemoShowcase);
+      await expect(decks.setDeckFontSet(sara, deck, "plex")).rejects.toBeInstanceOf(DemoShowcase);
       await expect(decks.deleteDeck(sara, deck)).rejects.toBeInstanceOf(DemoShowcase);
       await expect(saveNamedVersion(sara, "deck", deck, "A name")).rejects.toBeInstanceOf(DemoShowcase);
       if (snapshot) {
