@@ -32,6 +32,8 @@ fi
 if ! $quick; then
   step "The deck slides in a headless browser (needs: pnpm --filter @ziffr/web exec playwright install chromium-headless-shell)"
   pnpm --filter @ziffr/web test:slides
+  step "The PowerPoint files of a deck against Microsoft's Open XML validator"
+  if command -v dotnet >/dev/null; then bash scripts/pptx-validate.sh; else echo "dotnet not installed: skipped (brew install dotnet)"; fi
 fi
 
 step "Security"

@@ -1,0 +1,165 @@
+// A deck's .pptx download (spec 0069; GLOSSARY: Deck, Slide): what the file holds, and what it must never hold.
+// With ZIFFR_PPTX_OUT set it also writes the sample files there, which CI then validates.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
+import { describe, expect, it } from "vitest";
+
+import type { ReadDeck } from "@ziffr/core/deck-read";
+import type { Theme } from "@ziffr/core/types";
+
+import { DECK, THEMES } from "../slides/check/samples";
+import { drawMadeDeck } from "../slides/made-drawing";
+import { sampleDrawing, sampleInput, SAMPLE_SLIDES } from "./check/sample-deck";
+import { sampleFiles, standInLogo } from "./check/sample-files";
+import { writeDeckFile, type DeckFileKind } from "./write-deck-file";
+import { clean, esc, partLinks } from "./xml";
+
+const KINDS: DeckFileKind[] = ["powerpoint", "google"];
+const png = async (_src: string, width: number, height: number) => standInLogo(width, height);
+
+const open = (bytes: Uint8Array) => Object.fromEntries(Object.entries(unzipSync(bytes)).map(([name, part]) => [name, strFromU8(part)]));
+const xmlParts = (files: Record<string, string>) => Object.entries(files).filter(([name]) => /\.(xml|rels)$/.test(name));
+
+/** The first thing that keeps a part from being well-formed XML, or null. */
+function fault(xml: string): string | null {
+  // Characters XML forbids, even escaped.
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F�￾￿]/.test(xml)) return "a forbidden character";
+  const open: string[] = [];
+  let at = 0;
+  const text = (words: string) => (/[<>]|&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(words) ? words.slice(0, 80) : null);
+  for (const tag of xml.matchAll(/<\?[\s\S]*?\?>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/g)) {
+    const between = text(xml.slice(at, tag.index));
+    if (between !== null) return `text: ${between}`;
+    at = tag.index + tag[0].length;
+    if (!tag[2]) continue;
+    for (const value of tag[3]!.matchAll(/=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      if (/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(value[1] ?? value[2]!)) return `an attribute of ${tag[2]}`;
+    }
+    if (tag[1]) {
+      if (open.pop() !== tag[2]) return `an end of ${tag[2]} that nothing opened`;
+    } else if (!tag[4]) open.push(tag[2]);
+  }
+  return text(xml.slice(at)) ?? (open.length ? `${open.at(-1)} left open` : null);
+}
+
+const external = (files: Record<string, string>) =>
+  Object.entries(files)
+    .filter(([name]) => name.endsWith(".rels"))
+    .flatMap(([, xml]) => [...xml.matchAll(/<Relationship [^>]*>/g)].map((m) => m[0]))
+    .filter((r) => r.includes('TargetMode="External"'))
+    .map((r) => /Target="([^"]*)"/.exec(r)![1]!);
+
+describe("a deck's PowerPoint file", () => {
+  it.runIf(process.env.ZIFFR_PPTX_OUT)("writes the sample files", async () => {
+    const out = resolve(process.env.ZIFFR_PPTX_OUT!);
+    mkdirSync(out, { recursive: true });
+    for (const file of await sampleFiles()) writeFileSync(join(out, file.name), file.bytes);
+  }, 60_000);
+
+  it.each(KINDS)("writes every slide natively for %s", async (kind) => {
+    const drawing = sampleDrawing("band", kind);
+    const files = open(await writeDeckFile(drawing, { kind, title: "Review", address: DECK.address, png }));
+    for (const [name, xml] of xmlParts(files)) expect(fault(xml), name).toBeNull();
+    const slides = drawing.slides.map((_, i) => files[`ppt/slides/slide${i + 1}.xml`]!);
+    expect(files[`ppt/slides/slide${drawing.slides.length + 1}.xml`]).toBeUndefined();
+    drawing.slides.forEach((slide, i) => {
+      if (slide.objects.some((o) => o.type === "text" && o.placeholder === "title")) expect(slides[i], slide.type).toContain('<p:ph type="title"/>');
+    });
+    const all = slides.join("");
+    for (const native of ["<p:grpSp>", "<a:tbl>", "<a:stCxn "]) expect(all).toContain(native);
+    // Theme colours and fonts, so a change of the file's theme reaches the slides.
+    expect(all).toContain("<a:schemeClr ");
+    expect(all).not.toMatch(/<a:latin typeface="(?!\+m[jn]-lt)/);
+    expect(files["ppt/theme/theme1.xml"]).toContain(kind === "powerpoint" ? 'typeface="Arial"' : 'name="Ziffr"');
+    expect(Object.keys(files).some((f) => f.startsWith("ppt/media/ziffr"))).toBe(true);
+    // No part is listed that does not exist, and nothing points at a part that does not.
+    for (const m of files["[Content_Types].xml"]!.matchAll(/PartName="\/([^"]+)"/g)) expect(files[m[1]!], m[1]).toBeDefined();
+    for (const [name, xml] of Object.entries(files).filter(([n]) => n.endsWith(".rels"))) {
+      const from = new URL(name.replace(/_rels\/([^/]*)\.rels$/, "$1"), "file:///");
+      for (const r of xml.matchAll(/<Relationship [^>]*>/g)) {
+        if (r[0].includes('TargetMode="External"')) continue;
+        const target = new URL(/Target="([^"]*)"/.exec(r[0])![1]!, from).pathname.slice(1);
+        expect(files[target], `${name} -> ${target}`).toBeDefined();
+      }
+    }
+  });
+
+  it("says line spacing and bullet fonts the way Google Slides reads them", async () => {
+    const files = open(await writeDeckFile(sampleDrawing("column", "google"), { kind: "google", title: "Review", png }));
+    const all = xmlParts(files).filter(([n]) => /ppt\/(slides|slideLayouts|slideMasters)\//.test(n)).map(([, x]) => x).join("");
+    expect(all).toContain("<a:spcPct ");
+    expect(all).not.toContain("<a:lnSpc><a:spcPts ");
+    expect(all).not.toContain("<a:buFontTx/>");
+    expect(files["ppt/presentation.xml"]).not.toContain("firstSlideNum");
+  });
+
+  it("links only to this Ziffr's own pages", async () => {
+    const drawing = sampleDrawing("band", "powerpoint");
+    const hrefs = ["https://evil.example.net/x", "javascript:alert(1)", "https://ziffr.example.com.evil.example.net/x", "https://ziffr.example.com@evil.example.net/x", "file:///etc/passwd", `${DECK.address}/metrics/m1`];
+    const texts = drawing.slides[1]!.objects.flatMap(function find(o): { runs: { t: string; href?: string }[] }[] {
+      return o.type === "group" ? o.children.flatMap(find) : o.type === "text" ? o.body.paras : [];
+    });
+    texts[0]!.runs.push(...hrefs.map((href) => ({ t: "link", href })));
+    const own = external(open(await writeDeckFile(drawing, { kind: "powerpoint", title: "Review", address: DECK.address, png })));
+    expect(own).toContain(`${DECK.address}/metrics/m1`);
+    for (const target of own) expect(target.startsWith(`${DECK.address}/`), target).toBe(true);
+    expect(external(open(await writeDeckFile(drawing, { kind: "powerpoint", title: "Review", png })))).toEqual([]);
+    expect(partLinks("javascript:alert(1)", new Map()).link("javascript:alert(1)/x")).toBeNull();
+  });
+
+  it.each(KINDS)("keeps hostile words as words in the %s file", async (kind) => {
+    // Markup, entities, replacement patterns, characters XML forbids and half of a surrogate pair.
+    const hostile = (n: string) => `${n} "><a:hlinkClick r:id="rId1"/></a:t><script>&amp; ]]> $& $' \u0000\u0008\u001F￾\uD800 end`;
+    const input = sampleInput("band", kind);
+    const data = structuredClone(input.data);
+    for (const m of data.metrics) Object.assign(m, { name: hostile("NAME"), unit: '<u>&"', description: hostile("MEANING") });
+    for (const month of Object.values(data.breakdowns[1]!)) month[0]!.label = hostile("LABEL");
+    const theme = { ...input.theme, slides: { ...input.theme.slides, footer: hostile("THEMEFOOTER") } };
+    const slides = SAMPLE_SLIDES.map((s) => ({
+      ...s,
+      headline: s.type === "cover" || s.type === "about" ? s.headline : hostile("HEADLINE"),
+      answers: s.answers?.map(() => ({ question: hostile("QUESTION"), text: hostile("ANSWER"), writtenOn: "2026-09-01" })),
+    }));
+    const drawing = sampleDrawing("band", kind, "ziffr-light", { name: hostile("DECK"), footer: hostile("FOOTER"), data, theme, slides });
+    const files = open(await writeDeckFile(drawing, { kind, title: hostile("TITLE"), address: DECK.address, png }));
+    for (const [name, xml] of xmlParts(files)) {
+      expect(fault(xml), name).toBeNull();
+      expect(xml, name).not.toContain("<script");
+      expect(xml, name).not.toContain('<a:hlinkClick r:id="rId1"/>');
+    }
+    const all = Object.values(files).join("");
+    expect(all).toContain("&lt;script&gt;&amp;amp; ]]&gt; $&amp; $&apos;");
+    for (const target of external(files)) expect(target.startsWith(`${DECK.address}/`), target).toBe(true);
+  });
+
+  it("drops the characters XML forbids and keeps the rest", () => {
+    expect(clean("a\u0000b\u000Bc￿d\uD800e\uDC00f\t\n\r😀")).toBe("abcdef\t\n\r😀");
+    expect(esc(`<a b="c" d='e'>&`)).toBe("&lt;a b=&quot;c&quot; d=&apos;e&apos;&gt;&amp;");
+  });
+
+  it("holds nothing of a hidden slide, not in any part", async () => {
+    const theme: Theme = { id: 1, owner_id: "", name: "Light", ...THEMES["ziffr-light"]!, is_default: true, updated_at: "" };
+    const data = structuredClone(sampleInput("band", "powerpoint").data);
+    // A Metric only the hidden slides show, with words and a number found nowhere else.
+    data.metrics.push({ ...data.metrics[0]!, id: 99, slug: "m99", name: "Secretmetric", description: "Secretmeaning", unit: "Secretunit" });
+    data.series.m99 = data.series.m1!.map((p) => ({ ...p, value: 7777.7 }));
+    const slides = [
+      ...SAMPLE_SLIDES.slice(0, 3).map((s) => ({ ...s, hidden: false, answers: [] })),
+      { id: "sl_secret", type: "chart", metrics: [99], options: { periods: 12 }, headline: "Secretheadline", hidden: true, answers: [] },
+      { id: "sl_secret2", type: "questions", metrics: [99], options: {}, headline: null, hidden: true, answers: [{ question: "Secretquestion", text: "Secretanswer", writtenOn: "2026-09-01" }] },
+    ];
+    const read = {
+      deck: { id: 1, name: "Review", role: "viewer", themeId: null, footer: null, description: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides } },
+      data: { ...data, themes: [theme] },
+      leftOut: 0,
+    } as unknown as ReadDeck;
+    const drawing = drawMadeDeck(read, new Date("2026-10-09T10:00:00Z"))!;
+    const files = open(await writeDeckFile(drawing, { kind: "powerpoint", title: read.deck.name, address: DECK.address, png }));
+    expect(drawing.slides.every((s) => !s.id.startsWith("sl_secret"))).toBe(true);
+    expect(Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))).toHaveLength(drawing.slides.length);
+    for (const [name, part] of Object.entries(files)) {
+      expect(`${name} ${part}`, name).not.toMatch(/secret|7,777|7777|metrics\/m99/i);
+    }
+  });
+});

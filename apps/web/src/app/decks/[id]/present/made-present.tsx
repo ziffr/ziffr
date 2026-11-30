@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { readDeck } from "@ziffr/core/deck-read";
+import { DownloadDeck } from "@/decks/file/download-deck";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { currentActor } from "@/lib/viewer";
 import { Presenter } from "./presenter";
@@ -14,5 +15,5 @@ export async function MadePresentation({ id, role, start }: { id: number; role: 
   });
   const drawing = read && drawMadeDeck(read);
   if (!read || !drawing) notFound();
-  return <Presenter name={read.deck.name} drawing={drawing} start={start} back={role === "viewer" ? "/decks" : `/decks/${id}/slides`} />;
+  return <Presenter name={read.deck.name} drawing={drawing} start={start} back={role === "viewer" ? "/decks" : `/decks/${id}/slides`} actions={<DownloadDeck id={id} className="rounded-full bg-white/10 px-4 text-white hover:bg-white/20" />} />;
 }
