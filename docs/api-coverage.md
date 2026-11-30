@@ -190,6 +190,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packLogo` (brand-logo.ts): Packs
 - `previewValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
 - `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
+- `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
 - `recordingOffer` (record-own-value.ts): the Metric page's Record a value form; a program submits through the API's own path
 - `recordingOffers` (record-own-value.ts): the Metrics list's Record a value forms; a program submits through the API's own path
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
@@ -426,6 +427,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setNumberStyle` (workspace-settings.ts): Workspace settings
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
+- `setQuickAdd` (workspace-settings.ts): Workspace settings
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
 - `workspaceSettableLimits` (limits.ts): Workspace settings, Limits (#518)
 - `sizeAndUsage` (workspace-usage.ts): the Usage page
