@@ -4,6 +4,7 @@
 // rules are the Formula Tree's (`treeFromData`). Visibility: only the slide's listed Metrics are read. Where one the
 // formula reads is not listed or not shown, the whole tree is refused. A Total whose parts are not all listed and shown
 // stays closed: no part of it is drawn beside a gap that would give a value away. Pure.
+import { difference } from "../../exact";
 import { formulaInputs } from "../../formula";
 import { treeFromData } from "../../formula-tree";
 import { shiftPeriod } from "../../periods";
@@ -57,7 +58,8 @@ function grow(root: Metric, { data }: Listed, period: string, levels: number): T
     boxes++;
     const value = valueIn(metric, data, period);
     const before = valueIn(metric, data, shiftPeriod(period, metric.period, -1));
-    const change = value === null || before === null ? null : value - before;
+    // Exact, as the table works it out: in floating point 1.1 − 1.15 rounds to ±0.0 where the table says −0.1.
+    const change = value === null || before === null ? null : difference(value, before);
     const scale = scaleOf(Math.max(Math.abs(value ?? 0), Math.abs(change ?? 0)));
     const parts = level === 1 || level >= levels || !metric.total ? [] : openParts(metric, data, period);
     const inputs = level === 1 ? read.map((slug) => bySlug.get(slug)!) : parts;
