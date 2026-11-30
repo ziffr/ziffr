@@ -1,6 +1,8 @@
 // Undo against the real database (ticket #1521; GLOSSARY: Undo, Submission Rule, Approval, Lock): what each Submission
 // Rule restores, and what is refused.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { actorForKey, createAccessKey } from "./access-keys";
+import type { KeyActor } from "./actor";
 import { submitObservation } from "./api-submissions";
 import { db } from "./db";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
@@ -8,8 +10,20 @@ import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import type { SubmissionRule, WorkflowStep } from "./types";
 import { undoValue, UNDO_REFUSALS } from "./undo-value";
-import { approve, getState } from "./workflow-engine";
+import { approve, getState, onValue, runWorkflows, sendBack } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
+
+// Moments inside a Workflow step at which a test may act: each runs once, then the real function does.
+const at = vi.hoisted(() => ({ delivering: null as null | (() => Promise<unknown>), lookingForApprovers: null as null | (() => Promise<unknown>) }));
+const once = vi.hoisted(() => async (moment: keyof typeof at) => { const act = at[moment]; at[moment] = null; await act?.(); });
+vi.mock("./deliveries", async (original) => {
+  const real = await original<typeof import("./deliveries")>();
+  return { ...real, deliver: async (...args: Parameters<typeof real.deliver>) => { await once("delivering"); return real.deliver(...args); } };
+});
+vi.mock("./access", async (original) => {
+  const real = await original<typeof import("./access")>();
+  return { ...real, visibleMetricIds: async (...args: Parameters<typeof real.visibleMetricIds>) => { await once("lookingForApprovers"); return real.visibleMetricIds(...args); } };
+});
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -170,5 +184,96 @@ describe("Undo and Approvals", () => {
     await approve(t.w.id, (await t.task()).id as number, t.ada);
     await expect(t.undo()).rejects.toThrow(UNDO_REFUSALS.approved);
     expect(await t.values()).toEqual([10]);
+  });
+});
+
+describe("Undo needs the sender's own Token and tells a key little", () => {
+  it("refuses someone who now holds only a Stand-in's Token, or none", async () => {
+    const t = await setup();
+    await t.send(10);
+    const { error } = await db().from("tokens").update({ stands_in_for: t.owner }).eq("metric_id", t.m.id);
+    expect(error).toBeNull();
+    await expect(t.undo()).rejects.toThrow(UNDO_REFUSALS.not_submitter);
+    await db().from("tokens").delete().eq("metric_id", t.m.id);
+    await expect(t.undo()).rejects.toThrow(UNDO_REFUSALS.not_submitter);
+    expect(await t.values()).toEqual([10]);
+  });
+
+  it("gives a key without metrics:read one refusal for what others did", async () => {
+    const t = await setup("keep_both");
+    const expiresOn = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const { secret } = await createAccessKey(t.ann_, { name: "Shop export", scopes: ["values:submit"], expiresOn });
+    const key = (await actorForKey(secret)) as KeyActor;
+    expect(await submitObservation(key, t.m.slug, { value: 10, period }, quiet())).toMatchObject({ ok: true });
+    const input = { metric: t.m.slug, period, recording: (await t.latest()).id as number };
+    await t.w.token(t.m.id, t.owner);
+    await submitObservation(t.w.actor(t.owner), t.m.slug, { value: 30, period }, quiet());
+    await expect(undoValue(key, input)).rejects.toThrow(UNDO_REFUSALS.unavailable);
+    await expect(undoValue({ ...key, key: { ...key.key, scopes: ["values:submit", "metrics:read"] } }, input)).rejects.toThrow(UNDO_REFUSALS.not_latest);
+    expect(await t.values()).toEqual([10, 30]);
+  });
+});
+
+describe("Undo while a Workflow works", () => {
+  const silent = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) });
+
+  async function judged(approver: "someone" | "submitter") {
+    const t = await setup();
+    const ada = await t.w.person("admin");
+    const steps: WorkflowStep[] = [{ type: "approve", approvers: [approver === "someone" ? ada : t.ann], values: "every" }, { type: "publish", lock: false }];
+    await setMetricWorkflow(t.w.actor(t.owner), t.m.id, await saveWorkflow(t.w.actor(t.owner), null, "Close", { dueWorkingDays: 2, steps }));
+    const open = async () => (await db().from("actions").select("id").eq("metric_id", t.m.id).eq("kind", "task").eq("status", "open")).data ?? [];
+    const submit = async (value: number, effects: SubmissionEffects = quiet()) => expect(await submitObservation(t.ann_, t.m.slug, { value, period }, effects)).toMatchObject({ ok: true });
+    return { ...t, ada, open, submit };
+  }
+
+  it("writes no task when the value is undone before one is asked", async () => {
+    // The submitter is the only Approver, so who else may approve is looked up before anything is written.
+    const t = await judged("submitter");
+    await t.submit(10, silent());
+    at.lookingForApprovers = () => t.undo();
+    await onValue(t.m.id, period, t.ann);
+    expect(await t.values()).toEqual([]);
+    expect(await t.open()).toEqual([]);
+    expect(await getState(t.m.id, period)).toBeFalsy();
+  });
+
+  it("closes the task again when the value is undone while it is sent out", async () => {
+    const t = await judged("someone");
+    await t.submit(10, silent());
+    at.delivering = () => t.undo();
+    await onValue(t.m.id, period, t.ann);
+    expect(await t.values()).toEqual([]);
+    expect(await t.open()).toEqual([]);
+    expect(await getState(t.m.id, period)).toBeFalsy();
+  });
+
+  const later = async (metricId: number) => { await db().from("period_states").update({ updated_at: new Date(Date.now() - 3600_000).toISOString() }).eq("metric_id", metricId); };
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  it("lets a run judge the restored value when that failed at the Undo", async () => {
+    const t = await judged("someone");
+    await t.submit(10);
+    await t.submit(20);
+    at.delivering = async () => { throw new Error("Nothing can be sent."); };
+    expect(await t.undo()).toMatchObject({ value: 10 });
+    expect((await getState(t.m.id, period))?.state).toBe("submitted");
+    await later(t.m.id);
+    await runWorkflows(t.w.id, today(), t.owner);
+    const state = await getState(t.m.id, period);
+    expect(state?.state).toBe("approval");
+    expect(await t.open()).toEqual([{ id: state?.approval_action_id }]);
+  });
+
+  it("leaves a value that had been sent back as it is", async () => {
+    const t = await judged("someone");
+    await t.submit(10);
+    await sendBack(t.w.id, (await t.open())[0]!.id as number, t.ada, "Please check.");
+    await t.submit(20);
+    await t.undo();
+    await later(t.m.id);
+    await runWorkflows(t.w.id, today(), t.owner);
+    expect((await getState(t.m.id, period))?.state).toBe("submitted");
+    expect(await t.open()).toEqual([]);
   });
 });

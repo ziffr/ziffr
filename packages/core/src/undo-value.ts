@@ -29,6 +29,8 @@ export const UNDO_REFUSALS = {
   being_decided: "This value is being decided right now. Try again in a moment.",
   corrected: "A Correction has been made for this period, so the value cannot be undone.",
   changed: "The value has changed since, so it cannot be undone. Propose a Correction instead.",
+  not_submitter: "You no longer submit values for this Metric. Propose a Correction instead.",
+  unavailable: "This value can no longer be undone. Propose a Correction instead.",
 } as const;
 
 /** A code of {@link UNDO_REFUSALS}. */
@@ -40,6 +42,9 @@ export type Undone = { metric: string; period: string; empty: boolean; value?: n
 type Answer = { refused?: UndoRefusal; empty?: boolean; rejudge?: boolean; closed?: { id: number; from: "open" | "answered" }[] };
 
 const refuse = (code: UndoRefusal) => new Refused(UNDO_REFUSALS[code]);
+
+/** Refusals that tell what others did with the period. A key that may not read values is told only that it is too late. */
+const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_latest", "changed", "approved"]);
 
 /** Keeps the database's words in the log; the person is told in Ziffr's own. */
 function broke(words: string, cause: unknown): never {
@@ -66,19 +71,28 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
   const metric = metrics.find((m) => m.slug === slug && visible.has(m.id));
   if (!metric) throw refuse("not_found");
 
-  const recordings = db().from("value_recordings").select("id, op").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period);
+  const recordings = db().from("value_recordings").select("id, op, sender_id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period);
   const { data: found, error: unread } = await (recording === undefined ? recordings.order("id", { ascending: false }).limit(1) : recordings.eq("id", recording));
   if (unread) broke(NOT_UNDONE, unread);
   const mine = found?.[0];
   if (!mine) throw refuse("not_found");
 
+  // Whoever undoes still submits the Metric, with their own Token and not one held as a Stand-in, as for sending.
+  // Asked only of the value's sender: anyone else is answered by the database as if there were no value.
+  if (mine.sender_id === actor.personId) {
+    const { data: tokens, error: untold } = await db().from("tokens").select("code").eq("workspace_id", ws).eq("metric_id", metric.id).eq("submitter_id", actor.personId).is("stands_in_for", null).limit(1);
+    if (untold) broke(NOT_UNDONE, untold);
+    if (!tokens?.length) throw refuse("not_submitter");
+  }
   const key = "key" in actor && actor.key ? actor.key : null;
+  // A key that cannot read values learns nothing new, neither from a refusal nor from the answer.
+  const reads = !key || key.scopes.includes("metrics:read");
   const { data, error } = await db().rpc("undo_value", {
     p_workspace: ws, p_metric: metric.id, p_period: period, p_recording: mine.id, p_person: actor.personId, p_access_key: key ? Number(key.id) : null,
   });
   if (error) broke(NOT_UNDONE, error);
   const answer = data as Answer;
-  if (answer.refused) throw refuse(answer.refused);
+  if (answer.refused) throw refuse(!reads && SAYS_OF_OTHERS.has(answer.refused) ? "unavailable" : answer.refused);
 
   // The database closed the period's Approvals and Self-checks; their Webhook events are the ones any closing queues.
   for (const task of answer.closed ?? []) {
@@ -93,9 +107,11 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
   };
   const restored = answer.empty ? undefined : await current();
   // The restored total of an addition may be one its sender must not be told (#1524).
-  if (answer.rejudge && typeof restored?.submitter_id === "string") await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" });
+  if (answer.rejudge && typeof restored?.submitter_id === "string") {
+    // The value is undone whatever happens here. The period stays held as not approved and a Workflow run looks again.
+    await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" }).catch((e) => console.error("Undo: the restored value could not be checked yet:", e));
+  }
   const done: Undone = { metric: slug, period, empty: Boolean(answer.empty) };
-  // A key that cannot read values learns nothing new.
-  if (!key || key.scopes.includes("metrics:read")) done.value = typeof restored?.value === "number" ? restored.value : null;
+  if (reads) done.value = typeof restored?.value === "number" ? restored.value : null;
   return done;
 }
