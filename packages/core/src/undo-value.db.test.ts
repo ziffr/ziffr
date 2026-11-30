@@ -1,6 +1,9 @@
 // Undo against the real database (ticket #1521; GLOSSARY: Undo, Submission Rule, Approval, Lock): what each Submission
 // Rule restores, and what is refused.
 import { afterEach, describe, expect, it, vi } from "vitest";
+// Imported first: "./access" and "./deliveries" import the engine in a circle, and an engine loaded from inside the
+// mocks below would hold the real modules, so that no hook ran.
+import "./workflow-engine";
 import { actorForKey, createAccessKey } from "./access-keys";
 import type { KeyActor } from "./actor";
 import { submitObservation } from "./api-submissions";
@@ -28,7 +31,11 @@ vi.mock("./access", async (original) => {
 });
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => {
+  // A hook that never ran must not act in the next test.
+  at.delivering = at.lookingForApprovers = null;
+  for (const c of cleanups.splice(0)) await c();
+});
 const period = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", -1);
 const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}), afterValue: submissionEffects.afterValue });
 
@@ -258,6 +265,7 @@ describe("Undo while a Workflow works", () => {
     await t.submit(10, silent());
     at.lookingForApprovers = () => t.undo();
     await onValue(t.m.id, period, t.ann);
+    expect(at.lookingForApprovers).toBeNull();
     expect(await t.values()).toEqual([]);
     expect(await t.open()).toEqual([]);
     expect(await getState(t.m.id, period)).toBeFalsy();
@@ -268,6 +276,7 @@ describe("Undo while a Workflow works", () => {
     await t.submit(10, silent());
     at.delivering = () => t.undo();
     await onValue(t.m.id, period, t.ann);
+    expect(at.delivering).toBeNull();
     expect(await t.values()).toEqual([]);
     expect(await t.open()).toEqual([]);
     expect(await getState(t.m.id, period)).toBeFalsy();
@@ -282,6 +291,7 @@ describe("Undo while a Workflow works", () => {
     await t.submit(20);
     at.delivering = async () => { throw new Error("Nothing can be sent."); };
     expect(await t.undo()).toMatchObject({ value: 10 });
+    expect(at.delivering).toBeNull();
     expect((await getState(t.m.id, period))?.state).toBe("submitted");
     await later(t.m.id);
     await runWorkflows(t.w.id, today(), t.owner);
@@ -322,6 +332,8 @@ describe("Where Undo is offered, and what stays in the record", () => {
   it("offers nothing where the Undo would be refused", async () => {
     const addition = await setup("add");
     await addition.send(10);
+    // The period's first value is the sender's own; from the next addition on only a total is held.
+    await addition.send(5);
     expect(await undoOffers(addition.ann_, addition.m.id)).toMatchObject([{ value: null }]);
     await db().from("tokens").update({ stands_in_for: addition.owner }).eq("metric_id", addition.m.id);
     expect(await undoOffers(addition.ann_, addition.m.id)).toEqual([]);

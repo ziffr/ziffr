@@ -76,7 +76,7 @@ async function undoneValues(ws: string, metricId: number, period: string): Promi
   const found = data ?? [];
   const restored = new Set(found.filter((r) => r.op === "overwrite" && r.previous_history_id).map((r) => Number(r.previous_history_id)));
   if (!found.length) return { values: [], restored };
-  const { data: kept, error: unread } = await db().from("observation_history").select("id, value, value_sealed, source")
+  const { data: kept, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, source")
     .eq("workspace_id", ws).eq("metric_id", metricId).in("id", found.map((r) => Number(r.undone_history_id)));
   if (unread) throw new Error("The undone values could not be read.", { cause: unread });
   const rows = new Map((await openRows("observation_history", ws, (kept ?? []) as Record<string, unknown>[])).map((h) => [Number(h.id), h]));
