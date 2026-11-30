@@ -14,8 +14,8 @@ Third-party software and assets
 - tldraw (deck editor and free layouts) is not open source. Production use
   needs a license from tldraw Inc. or shows tldraw's watermark. See
   https://tldraw.dev/legal
-- General Sans is loaded from Fontshare (Indian Type Foundry) and is not
-  bundled; it is used under the ITF Free Font License.
+- Inter and Geist Mono, the fonts of Ziffr's screens, are loaded from Google
+  Fonts and are not bundled; each is under the SIL Open Font License 1.1.
 - flag-icons (apps/web/public/flags) is MIT licensed.
 - Paper and felt textures (apps/web/src/app/cotton.svg, felt.svg) are SVG noise
   filters made for Ziffr and part of the Licensed Work.
