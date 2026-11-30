@@ -195,7 +195,11 @@ describe("Undo of a value added to a running total", () => {
   });
 
   it("is finished by one of two runs at the same moment", async () => {
-    const { w, sara, m, period, stored, due, tasks } = await added({ steps: every });
+    const x = await added();
+    const { w, sara, m, period, stored, due, tasks } = x;
+    // Ann is the only Approver, so who else may approve is looked up before anything is written. With another Approver
+    // named, nothing is looked up and the second run would never start.
+    await saveWorkflow(w.actor(sara), x.workflowId, "Close", { dueWorkingDays: 3, lockSummary: true, steps: every(x.ann) });
     const day = nextDay(due(period));
     const claim = async () => (await db().from("period_states").select("finishing_since").eq("metric_id", m.id).eq("period_start", period).single()).data!.finishing_since as string | null;
     let held: string | null = null;
