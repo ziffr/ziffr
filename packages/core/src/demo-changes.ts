@@ -166,6 +166,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "key-actions:createKey",
     "key-actions:revokeKey",
     "pack-actions:drawMarketplacePacks",
+    "pack-actions:offerDashboardPacks",
     "pack-actions:installFromTheMarketplace",
     "pack-actions:installIncludedPackFile",
     "pack-actions:installPack",

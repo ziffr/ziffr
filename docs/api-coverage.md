@@ -73,6 +73,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
+- `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplacePackToStart` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace

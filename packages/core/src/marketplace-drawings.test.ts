@@ -8,7 +8,7 @@ const drawing = vi.hoisted(() => ({ of: vi.fn() }));
 vi.mock("./marketplace", () => market);
 vi.mock("./packs", () => ({ assertManages: (a: { role: string }) => { if (a.role !== "owner") throw new Error("Not allowed."); } }));
 vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({}) }));
-vi.mock("./pack", () => ({ checkPack: (file: string) => ({ ok: file !== "bad", pack: { setUp: { line: `Set up ${file}` } } }) }));
+vi.mock("./pack", () => ({ checkPack: (file: string) => ({ ok: file !== "bad", pack: { setUp: { line: `Set up ${file}` }, contents: {} } }) }));
 vi.mock("./pack-start", () => ({ startFromPack: (p: unknown) => p, drawingOf: (source: unknown) => drawing.of(source) }));
 
 import { cardPicture, forgetMarketplaceDrawings, MARKETPLACE_DRAWINGS as LIMITS, marketplaceDrawings } from "./marketplace-drawings";
@@ -152,6 +152,6 @@ describe("marketplaceDrawings", () => {
     await marketplaceDrawings(owner, [asked(0)]);
     expect(market.signedFile).toHaveBeenCalledTimes(1);
     drawing.of.mockReturnValue(drawn([{ ...widget("number", 0), title: "x".repeat(LIMITS.bytesEach) }]));
-    expect(await marketplaceDrawings(owner, [asked(5000)])).toEqual([{ line: "Set up someone/pack-5000", picture: null }]);
+    expect(await marketplaceDrawings(owner, [asked(5000)])).toEqual([{ line: "Set up someone/pack-5000", dashboard: false, needsOwner: false, picture: null }]);
   });
 });

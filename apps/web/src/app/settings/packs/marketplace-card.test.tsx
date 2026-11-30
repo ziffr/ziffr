@@ -16,7 +16,7 @@ import { MarketplacePackView } from "./marketplace-pack";
 
 const listing = (over: Partial<MarketplaceListing> = {}): MarketplaceListing => ({ id: "someone/forecast", name: "Forecast", summary: "A weekly call.", author: "Someone", license: "MIT", version: "3.1.4", ...over });
 const card = (l: MarketplaceListing, line: string | null, installed = false) =>
-  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} drawing={line === null ? null : { line, picture: null }} installed={installed} pending={false} onOpen={() => {}} viewer="me" numberStyle={"en" as never} /></ul>);
+  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} pending={false} onOpen={() => {}} viewer="me" numberStyle={"en" as never} /></ul>);
 
 describe("a Marketplace Pack's card", () => {
   it("says the set-up line, else the summary, and a moderator's description before both", () => {
