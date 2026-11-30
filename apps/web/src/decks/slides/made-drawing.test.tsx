@@ -51,6 +51,7 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     const html = renderToStaticMarkup(<Presenter name="Review" drawing={drawing} start={0} note="Numbers as of 5 March" />);
     expect(html).toContain("Numbers as of 5 March");
     expect(html).not.toContain("Leave the presentation");
+    expect(html).not.toContain("Download");
   });
 
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {

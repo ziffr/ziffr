@@ -38,6 +38,7 @@ const READS: readonly string[] = [
   "dashboard-template-actions:draftDashboardTemplate",
   "deck-actions:deckShareLeftOut",
   "deck-actions:readDeckNumbers",
+  "deck-file-actions:readDeckForFile",
   "metric-actions-actions:metricActions",
   "observation-actions:observationDetailsAction",
   "pack-actions:exportAsPack",

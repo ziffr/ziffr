@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { shown, unwrap } from "@/lib/action-error";
+import { DownloadDeck } from "@/decks/file/download-deck";
 import { slideFontsHref } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
@@ -81,6 +82,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, description, d
           <span className="text-sm text-muted-foreground">Name</span>
           <Input value={deckName} maxLength={120} onChange={(e) => setDeckName(e.target.value)} className="h-11 text-base md:h-9" />
         </label>
+        <DownloadDeck id={id} className="rounded-[var(--radius-input)] border border-input px-4" />
         <Link href={`/decks/${id}/present`} onClick={present} className="inline-flex min-h-11 items-center rounded-[var(--radius-input)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
       </div>
 
