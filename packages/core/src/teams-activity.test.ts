@@ -17,6 +17,11 @@ describe("what a Teams activity means", () => {
     expect(teamsEventOf(personal({ text: "connect" }))).toEqual({ kind: "connect", ...ids, code: "" });
   });
 
+  it("reads link and its code, with the person's Teams id", () => {
+    expect(teamsEventOf(personal({ text: "Link ABC" }))).toEqual({ kind: "link", ...ids, userId: "29:someone", code: "ABC" });
+    expect(teamsEventOf(personal({ text: "link ABC", from: undefined }))).toBeNull();
+  });
+
   it("leaves other messages alone", () => {
     for (const text of ["12", "connected yesterday: 4", "please connect abc", "connect a b", `connect ${"a".repeat(65)}`, `connect ${" ".repeat(300)}abc`, 12, undefined]) {
       expect(teamsEventOf(personal({ text })), String(text)).toBeNull();

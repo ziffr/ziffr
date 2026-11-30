@@ -372,6 +372,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `startTeamsConnect` (teams-connection.ts): the Teams connection
 - `disconnectTeams` (teams-connection.ts): the Teams connection
 - `teamsAppFile` (teams-connection.ts): the Teams connection
+- `startTeamsLink` (teams-people.ts): a person's own Teams link
+- `myTeamsLink` (teams-people.ts): a person's own Teams link
+- `unlinkTeams` (teams-people.ts): a person's own Teams link
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n

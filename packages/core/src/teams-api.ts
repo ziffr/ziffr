@@ -26,7 +26,7 @@ export type TeamsApp = { appId: string; secret: string; tenantId: string };
 
 /** A call to Microsoft that did not work: a short code, and for a 429 the seconds Microsoft asks to wait. */
 export class TeamsError extends Error {
-  constructor(readonly code: string, readonly retryAfter: number | null = null) {
+  constructor(readonly code: string, readonly retryAfter: number | null = null, readonly status: number | null = null) {
     super(`Teams: ${code}`);
     this.name = "TeamsError";
   }
@@ -92,7 +92,7 @@ async function ask(url: string, init: RequestInit = {}): Promise<Record<string, 
     // Only the error's code is kept: Microsoft's descriptions name organisations and apps.
     const error = object?.error;
     const code = typeof error === "string" ? error : (error as { code?: unknown } | undefined)?.code;
-    throw new TeamsError(typeof code === "string" && /^[A-Za-z0-9_]{1,60}$/.test(code) ? code : `http_${res.status}`);
+    throw new TeamsError(typeof code === "string" && /^[A-Za-z0-9_]{1,60}$/.test(code) ? code : `http_${res.status}`, null, res.status);
   }
   // The Bot Connector answers some calls with an empty body.
   return object ?? {};
@@ -150,6 +150,67 @@ export async function sendTeamsActivity(app: TeamsApp, to: { serviceUrl: string;
   const token = await teamsToken(app, Date.now(), env);
   const json = await ask(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(activity) });
   return { id: typeof json.id === "string" ? json.id : null };
+}
+
+/** Where Microsoft is asked about one member of a conversation: on the same fixed host as messages; null for any
+ * other service address or an id that is not one. */
+export function teamsMemberUrl(of: { serviceUrl: string; conversationId: string; userId: string }, env: Settings = process.env): string | null {
+  const activities = teamsActivitiesUrl(of, env);
+  const user = segment(of.userId);
+  return activities && user ? activities.replace(/activities$/, `members/${user}`) : null;
+}
+
+/** A person of a conversation as Microsoft names them: their Teams id, organisation, display name and the addresses
+ * that say who they are (teamsAddresses). */
+export type TeamsMember = { userId: string; tenantId: string; name: string; addresses: string[] };
+
+/** The addresses of an account that count as the person's, in lower case: the sign-in name (`userPrincipalName`), and
+ * the email address only when it is on the sign-in name's domain. Security: Teams' `email` is Entra's `mail`, which an
+ * organisation's administrators can set to any address, proven or not; a sign-in name is on a domain the organisation
+ * proved to Microsoft. Without a sign-in name, nothing counts. */
+export function teamsAddresses(email: unknown, userPrincipalName: unknown): string[] {
+  const read = (a: unknown) => (typeof a === "string" && a.includes("@") && a.length <= 320 ? a.trim().toLowerCase() : null);
+  const domain = (a: string) => a.slice(a.lastIndexOf("@") + 1);
+  const signIn = read(userPrincipalName);
+  if (!signIn) return [];
+  const mail = read(email);
+  return mail && domain(mail) === domain(signIn) ? [mail, signIn] : [signIn];
+}
+
+/** Asks Microsoft who a member of a conversation is. Null when Microsoft says there is no such member (or no such
+ * conversation for this bot), or its answer names no person and organisation. Throws a TeamsError when it could not
+ * be asked. */
+export async function teamsMember(app: TeamsApp, of: { serviceUrl: string; conversationId: string; userId: string }, env: Settings = process.env): Promise<TeamsMember | null> {
+  const url = teamsMemberUrl(of, env);
+  if (!url) return null;
+  const token = await teamsToken(app, Date.now(), env);
+  let json: Record<string, unknown>;
+  try {
+    json = await ask(url, { headers: { authorization: `Bearer ${token}` } });
+  } catch (e) {
+    if (e instanceof TeamsError && (e.status === 400 || e.status === 403 || e.status === 404)) return null;
+    throw e;
+  }
+  const { id, tenantId, name, email, userPrincipalName } = json;
+  if (typeof id !== "string" || !id || id.length > 200 || typeof tenantId !== "string" || !GUID.test(tenantId)) return null;
+  return { userId: id, tenantId: tenantId.toLowerCase(), name: typeof name === "string" ? name.slice(0, 200) : "", addresses: teamsAddresses(email, userPrincipalName) };
+}
+
+/** Whether Microsoft says an account is not in a conversation, or the bot is not: only an answer of 403 or 404 says
+ * so. Any other answer, and an address Ziffr does not ask at, says nothing of the kind. Throws a TeamsError when it
+ * could not be asked. */
+export async function teamsMemberGone(app: TeamsApp, of: { serviceUrl: string; conversationId: string; userId: string }, env: Settings = process.env): Promise<boolean> {
+  const url = teamsMemberUrl(of, env);
+  if (!url) return false;
+  const token = await teamsToken(app, Date.now(), env);
+  try {
+    await ask(url, { headers: { authorization: `Bearer ${token}` } });
+    return false;
+  } catch (e) {
+    if (e instanceof TeamsError && (e.status === 403 || e.status === 404)) return true;
+    if (e instanceof TeamsError && e.status === 400) return false;
+    throw e;
+  }
 }
 
 /** One of the Bot Connector's signing keys: an RSA public key and the channels it may sign for. */

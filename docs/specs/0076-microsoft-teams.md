@@ -61,11 +61,11 @@ Ziffr calls no Microsoft Graph interface and nothing metered.
 
 ### Who is who
 
-- Installing the app tells Ziffr the person's Teams id, organisation and private conversation. Only these ids are kept until the organisation is connected, for at most 90 days; removing the app deletes them.
+- Installing the app tells Ziffr the person's Teams id, organisation and private conversation. Only these ids are kept until the organisation is connected, for at most 90 days; removing the app deletes them, once Microsoft confirms the app is gone.
 - A Delivery goes to the Teams account found, in this order:
   1. a link the person made with a code;
-  2. a **member** by their proven sign-in address, a **Contact** by the address the Workspace keeps, compared with the email address and sign-in name Teams gives for the people who have the app.
-- **A member with another address** presses **Link my Teams account** and sends the bot `link <code>` (ten minutes, single use). This overrides an address match.
+  2. a **member** by their proven sign-in address, a **Contact** by the address the Workspace keeps, compared with the sign-in name Teams gives for the people who have the app, and with the email address Teams gives only where it is on the sign-in name's domain (an administrator can set that email address to anything). Someone not matched that way links with a code.
+- **A member with another address** presses **Link my Teams account** and sends the bot `link <code>` (ten minutes, single use). This overrides an address match, never an account someone else linked with a code.
 - **A Contact with another address** makes a code on their personal form page, sends it to the bot, and confirms by email, with the rules and limits of Telegram (spec 0016). A form link travels in emails, so a code alone connects nothing.
 - **Nobody maps another person by hand**, Owners and Admins included, so nobody can send a person's questions to a different account.
 - One Teams account is one person per Workspace; a member's proven address outweighs a Contact's, as on Slack.
@@ -135,6 +135,7 @@ A throwaway bot registered as above, with its app file uploaded to the catalog o
 - **Testing later releases:** whether the organisation used for the test stays available, and at what price.
 - **Cost:** the Azure bill after a first full month shows nothing (check from January 2027).
 - **Phones:** the cards in the Teams apps for iOS and Android.
+- **After an uninstall:** what Microsoft really answers when asked about a person whose app was removed is still to be confirmed. Ziffr deletes only on an answer of 403 or 404, asked at the service address kept with the account, so if Microsoft answers otherwise after a real uninstall, nothing is deleted.
 
 ## Further Notes
 
