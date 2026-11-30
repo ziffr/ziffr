@@ -1,6 +1,6 @@
 // What installing the Teams app told Ziffr (spec 0076, ticket #1508; GLOSSARY: Connector): the organisation, the
 // person's Teams id, their private conversation with the bot and the service address the request's token named.
-// Nothing else, of no Workspace, and no loader returns it. Removing the app deletes it; while no Workspace is
+// Nothing else, of no Workspace, and no loader returns it. Removing the app deletes it (and the links made over it); while no Workspace is
 // connected to the organisation it is kept at most 90 days.
 import { db } from "./db";
 import { teamsActivitiesUrl } from "./teams-api";
@@ -18,9 +18,13 @@ export async function keepTeamsInstall(install: { tenantId: string; conversation
   if (error) throw new Error("The Teams install could not be kept.");
 }
 
-/** Deletes what was kept of an install. It is found by the conversation, as whoever removes an app need not be the
- * person who had it. */
+/** Deletes what was kept of an install, and with it who was linked over that conversation and what waited to be
+ * confirmed from it. It is found by the conversation, as whoever removes an app need not be the person who had it. */
 export async function forgetTeamsInstall(install: { tenantId: string; conversationId: string }): Promise<void> {
+  for (const table of ["teams_link_codes", "teams_links"] as const) {
+    const gone = await db().from(table).delete().eq("tenant_id", install.tenantId).eq("conversation_id", install.conversationId);
+    if (gone.error) throw new Error("The Teams link could not be deleted.");
+  }
   const { error } = await db().from("teams_installs").delete().eq("tenant_id", install.tenantId).eq("conversation_id", install.conversationId);
   if (error) throw new Error("The Teams install could not be deleted.");
 }

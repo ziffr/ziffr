@@ -1,5 +1,5 @@
 // What a Teams activity asks of Ziffr (spec 0076, ticket #1508; GLOSSARY: Connector): the app was installed or
-// removed, or somebody sent the bot `connect <code>`. The body of a request is not signed, so every part is checked
+// removed, or somebody sent the bot `connect <code>` or `link <code>`. The body of a request is not signed, so every part is checked
 // for shape and size here, and only these ids are taken from it. Pure: nothing is read or written.
 import { teamsId } from "./teams-api";
 
@@ -8,7 +8,9 @@ export type TeamsEvent =
   | { kind: "installed"; tenantId: string; conversationId: string; userId: string }
   | { kind: "removed"; tenantId: string; conversationId: string }
   /** `code` is what followed `connect`, unchecked but short; empty when nothing did. */
-  | { kind: "connect"; tenantId: string; conversationId: string; code: string };
+  | { kind: "connect"; tenantId: string; conversationId: string; code: string }
+  /** `userId` is who the body says sent it: Microsoft is asked about them before anything is made of it. */
+  | { kind: "link"; tenantId: string; conversationId: string; userId: string; code: string };
 
 /** A property of a value from outside, when the value is an object. */
 const of = (value: unknown, name: string): unknown => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[name] : undefined);
@@ -41,8 +43,12 @@ export function teamsEventOf(activity: unknown): TeamsEvent | null {
     // A card's button arrives as a message with a value; it is never read as words.
     const text = of(activity, "text");
     if (of(activity, "value") !== undefined || typeof text !== "string" || text.length > 200) return null;
-    const found = /^\s*connect(?:\s+(\S{1,64}))?\s*$/i.exec(text);
-    return found ? { kind: "connect", tenantId, conversationId, code: found[1] ?? "" } : null;
+    const found = /^\s*(connect|link)(?:\s+(\S{1,64}))?\s*$/i.exec(text);
+    if (!found) return null;
+    const code = found[2] ?? "";
+    if (found[1].toLowerCase() === "connect") return { kind: "connect", tenantId, conversationId, code };
+    const userId = id(of(of(activity, "from"), "id"), 200);
+    return userId ? { kind: "link", tenantId, conversationId, userId, code } : null;
   }
   const bot = id(of(of(activity, "recipient"), "id"), 200);
   if (!bot) return null;
