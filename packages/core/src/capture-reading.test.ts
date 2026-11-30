@@ -1,7 +1,7 @@
 // The reading of a value nobody asked for (spec 0077): names in several languages and scripts, short names, and every
 // message that must be asked about instead of recorded.
 import { describe, expect, it } from "vitest";
-import { chosenWords, CAPTURE_CHARS, CAPTURE_VALUES, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
+import { chosenWords, CAPTURE_CHARS, CAPTURE_VALUES, figuresNamed, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
 
 const ctx: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de", "es", "fr", "it", "nl"], yearStartOf: () => 1 };
 
@@ -375,5 +375,29 @@ describe("periodsNamed", () => {
     expect(periodsNamed(["yesterday", "today"], "day", ctx)).toEqual(["2026-11-17", "2026-11-18"]);
     expect(periodsNamed(["yesterday"], "month", ctx)).toEqual(["2026-11-01"]);
     expect(periodsNamed(["last month"], "day", ctx)).toEqual([]);
+  });
+});
+
+describe("a Metric by a person's words", () => {
+  const burned = figure("Calories burned", { otherNames: ["burn"] });
+  const energy = figure("Energy", { otherNames: ["calories"] });
+  const names = (words: string, figures: CaptureFigure[] = [...all, burned]) => figuresNamed(words, figures).map((f) => f.name);
+
+  it.each([
+    ["Calories", ["Calories"]],
+    ["  KALORIEN! ", ["Calories"]],
+    ["calories burned", ["Calories burned"]],
+    ["体重", ["Gewicht"]],
+    ["annual recurring revenue", ["Annual recurring revenue"]],
+  ])("%s is a whole name", (words, found) => {
+    expect(names(words)).toEqual(found);
+  });
+
+  it("gives every Metric the words fit, so that the person is asked", () => {
+    expect(names("calories", [calories, energy])).toEqual(["Calories", "Energy"]);
+  });
+
+  it.each(["", "!", "cal", "my calories", "calories today", "calories 1233", "calories, arr", "recurring revenue", "kcal ".repeat(60)])("%s names nothing", (words) => {
+    expect(names(words)).toEqual([]);
   });
 });

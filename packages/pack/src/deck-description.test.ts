@@ -45,9 +45,10 @@ describe("a deck description", () => {
     expect(checkDeckDescription(all)).toEqual({ ok: true, value: all });
   });
 
-  it("takes the spec's example, both designs and both emphases", () => {
+  it("takes the spec's example, every design and both emphases", () => {
     const spec = slide("chart", "sl_a1", { metrics: [12], options: { periods: 12, target: true }, answers: [answer] });
     expect(problems({ ...deck(spec), design: "column", emphasis: "quiet" })).toBe("");
+    expect(problems({ ...deck(spec), design: "column-right" })).toBe("");
     expect(problems(deck())).toBe("");
   });
 

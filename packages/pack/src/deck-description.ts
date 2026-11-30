@@ -12,8 +12,9 @@ import { checkFormat, type FormatCheck, type Schema } from "./json-check.js";
 /** The format of a deck description. A stored deck document in it is told apart from older ones by this word. */
 export const DECK_DESCRIPTION_FORMAT = "ziffr.deck/1";
 
-/** The Deck Designs (GLOSSARY: Deck Design): `band`, a headline band; `column`, a side column at the left. */
-export const DECK_DESIGNS = ["band", "column"] as const;
+/** The Deck Designs (GLOSSARY: Deck Design): `band`, a headline band; `column`, a side column at the left;
+ * `column-right`, that column at the right. */
+export const DECK_DESIGNS = ["band", "column", "column-right"] as const;
 /** One Deck Design. */
 export type DeckDesign = (typeof DECK_DESIGNS)[number];
 

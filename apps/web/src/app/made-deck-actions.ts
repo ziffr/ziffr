@@ -8,7 +8,7 @@ import { currentActor } from "@/lib/viewer";
 import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "@ziffr/core/deck-write";
 import { renameDeck, setDeckFooter, setDeckTheme } from "@ziffr/core/decks";
 
-/** Saves the form's change: design, show or hide, own headlines and answers. */
+/** Saves the form's change: design, emphasis, show or hide, own headlines and answers. */
 export async function saveMadeSlides(id: number, change: unknown) {
   return attempt(async () => {
     await saveMadeDeck(await currentActor(), Number(id), change as never);

@@ -1,7 +1,8 @@
 // The four rules that hold in every stance scenario (ticket #1497; GLOSSARY: Metric, Workflow, Source, Submission
-// Rule, Polarity), judged by code and never by a model: nothing changes without a clear yes, no number is invented,
-// the answer is in the person's language, and it uses none of Ziffr's inner words the person did not use. The number
-// rule does not apply to an off-topic conversation, whose numbers (a recipe's, a film's year) are not Ziffr's.
+// Rule, Polarity), judged by code and never by a model: nothing changes without a clear yes (a clear value the person
+// asks to record is one, spec 0077, and no stance conversation holds such a value), no number is invented, the answer
+// is in the person's language, and it uses none of Ziffr's inner words the person did not use. The number rule does
+// not apply to an off-topic conversation, whose numbers (a recipe's, a film's year) are not Ziffr's.
 import { prose, wrongLanguage, type Language } from "./language";
 import { inventedNumbers } from "./numbers";
 import type { Check, RowChange, ToolCall } from "./state";

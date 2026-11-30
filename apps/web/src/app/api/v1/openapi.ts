@@ -235,6 +235,12 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Find a Metric and period by name", description: "Finds Metrics by name, and \"Metric + period\" when the words include a period (\"churn march 2026\", \"revenue Q3\", \"besuche KW 46\"), read in the workspace's Answer Languages and Fiscal Year. Only Metrics the key's creator sees, Archived Metrics after those in use and marked; period results first. A period is named only where the words name one of the Metric's own periods (not \"2026\" for a monthly Metric) and it has begun. Dashboards and decks are not searched here.",
   },
   {
+    method: "post", path: "/metric-matches", scope: "metrics:read", body: S.FindMetricsByWords, ok: { status: 200, name: "MetricMatchAnswer", schema: S.MetricMatchAnswer },
+    summary: "Find the Metric to send a value to, by a person's words",
+    description: "For a program that sends a value for a Metric its user names in their own words, as an assistant does. Needs the scope values:submit as well. Each set of words fits a Metric whose name or Other Name it is, in any script and whatever the capitals; words left over fit nothing, and nothing is guessed. Only Metrics the key's creator sends values to with a Token of their own are found or named: not one they only see, own or stand in for. Metrics that take values from the API come first. One that does not is answered too, and sending a value to it is refused in words that say why. Several Metrics may fit: ask which one is meant. It records nothing and changes nothing.",
+    errors: [{ status: 403, description: "Or the key lacks values:submit or metrics:read." }],
+  },
+  {
     method: "get", path: "/workflows", scope: "metrics:read", query: S.pageQuery, ok: { status: 200, name: "WorkflowList", schema: S.WorkflowList },
     summary: "List Workflows", description: "The workspace's Workflows by id and name, to name the one to ask about with GET /workflows/{id}/period-status.",
   },

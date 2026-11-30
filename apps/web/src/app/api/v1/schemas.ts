@@ -1,6 +1,7 @@
 // The API's shapes (spec 0002): every endpoint's input and output as zod schemas. The server validates with them,
 // and the OpenAPI document is generated from them, so the description and the server cannot drift apart.
 import { z } from "zod";
+import { METRIC_WORDS_CHARS } from "@ziffr/core/capture-reading";
 import { isPeriodWord, PERIOD_WORDS } from "@ziffr/core/period-words";
 import { USAGE_FIGURES, USAGE_SPLIT_FIGURES } from "@ziffr/core/installation-usage";
 import { WORKSPACE_EVENT_FIGURES, WORKSPACE_SOURCE_FIGURES, WORKSPACE_STATE_FIGURES } from "@ziffr/core/api-usage";
@@ -699,6 +700,27 @@ const FoundMetric = z.object({
 
 /** GET /api/v1/find answers this: Metric + period matches first, then Metrics, at most 14. */
 export const FindAnswer = z.object({ items: z.array(FoundMetric) });
+
+/** The body of POST /api/v1/metric-matches (GLOSSARY: Metric, Other Name). */
+export const FindMetricsByWords = z.object({
+  words: z.array(z.string().max(METRIC_WORDS_CHARS)).min(1).max(50).describe("1 to 50 sets of words, each what a person calls one Metric, such as \"kcal\": a name or Other Name and nothing else, so without the value, the period or words like \"my\"."),
+}).strict();
+
+/** One Metric the words of POST /api/v1/metric-matches fit. */
+const MetricChoiceShape = z.object({
+  slug: z.string().describe("The Metric's slug, to send the value to."),
+  name: z.string(),
+  unit: z.string(),
+  period: z.enum(["day", "week", "month", "quarter", "year"]).describe("How often it has a value."),
+});
+
+/** POST /api/v1/metric-matches answers this. */
+export const MetricMatchAnswer = z.object({
+  matches: z.array(z.object({
+    words: z.string().describe("The words as sent."),
+    metrics: z.array(MetricChoiceShape).describe("No Metric, one, or several: with several, ask the person which one they mean."),
+  })).describe("One per set of words, in the order sent."),
+});
 
 /** A Workflow (GLOSSARY: Workflow): id and name. */
 const ApiWorkflow = z.object({ id: z.number().int().describe("Stable id."), name: z.string() });
