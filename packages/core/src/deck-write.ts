@@ -9,6 +9,7 @@ import { changedDescription, clearedDescription, describedFrom, descriptionAfter
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { deckName, deckRole } from "./decks";
+import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
 import { visitorOptionalText } from "./demo-visitor-words";
@@ -72,6 +73,8 @@ export async function dropSlidesOfMetrics(actor: Actor, id: number, gone: Readon
  * sees every one of those Metrics, or nothing is made. Guests make nothing. Answers the deck's id. */
 export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, opts: { name?: string } = {}): Promise<number> {
   assertCan(actor, "create");
+  // Switched off, nothing reaches the database, so the demo's own sentence is said here.
+  if (!MADE_DECKS_ON) refuseInDemo(actor);
   if (!MADE_DECKS_ON || !Number.isSafeInteger(dashboardId)) throw new Forbidden();
   const dashboard = (await visibleDashboards(actor.workspaceId, actor.personId)).find((d) => d.id === dashboardId);
   if (!dashboard) throw new Forbidden();
