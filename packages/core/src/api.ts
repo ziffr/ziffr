@@ -20,6 +20,7 @@ import { recordView } from "./usage";
 import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInputs, formulaTargets } from "./workspace-data";
 import { listRows, type ListedRow } from "./breakdown-parts";
 import type { Action, BreakdownRow, Metric } from "./types";
+import { otherNamesFrom } from "./other-names";
 
 /** At most this many items in one page of a list. */
 export const MAX_PAGE = 100;
@@ -31,27 +32,33 @@ export type Page<T, C = number> = { items: T[]; next: C | null };
 export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" | "format" | "unit" | "unit_position" | "decimals" | "polarity" | "aggregation" | "target_min" | "target_max" | "attainment_method" | "sources"> & {
   /** How it is calculated (GLOSSARY: Calculation Note); empty where nothing is written. */
   calculation_note: string;
+  /** The other words it is known by (GLOSSARY: Other Name); empty where it has none. */
+  other_names: string[];
   /** **Ask for a note** (spec 0064): when it asks for a Value Note after only a number came in; null for a Derived
    * Metric or Total, which nobody sends values. */
   ask_for_note: AskNote | null;
   derived: boolean; archived: boolean; tags: string[];
 } & ApiRetention;
 
-/** A Metric in the shape programs see it. `stored` is the row's Retention columns (normalizeMetric drops them from the
- * Metric): without them it reads as none. A program sees the setting and its first day only (spec 0033). */
-export const toApi = (m: Metric, stored?: { retention?: unknown; retention_pending?: unknown } | null, tags: string[] = []): ApiMetric => ({
-  slug: m.slug, name: m.name, description: m.description, calculation_note: m.calculation_note ?? "", period: m.period, format: m.format, unit: m.unit, unit_position: m.unit_position,
+/** A Metric in the shape programs see it. `stored` is the row's Retention columns and its Other Names, opened
+ * (normalizeMetric drops them from the Metric): without them they read as none. A program sees the Retention setting and
+ * its first day only (spec 0033). */
+export const toApi = (m: Metric, stored?: StoredColumns | null, tags: string[] = []): ApiMetric => ({
+  slug: m.slug, name: m.name, description: m.description, calculation_note: m.calculation_note ?? "", other_names: otherNamesFrom(stored?.other_names), period: m.period, format: m.format, unit: m.unit, unit_position: m.unit_position,
   decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
   ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
   archived: Boolean(m.archived_at), tags, ...retentionForApi(stored?.retention, stored?.retention_pending),
 });
 
-/** The Retention columns of Metrics the caller has already checked the actor sees, by id. */
-async function storedRetentions(ws: string, ids: readonly number[]): Promise<Map<number, { retention: unknown; retention_pending: unknown }>> {
+/** The columns of a stored Metric row that the loaded Metric does not carry. */
+type StoredColumns = { retention?: unknown; retention_pending?: unknown; other_names?: unknown };
+
+/** Those columns of Metrics the caller has already checked the actor sees, by id, the sealed names opened. */
+async function storedColumns(ws: string, ids: readonly number[]): Promise<Map<number, StoredColumns>> {
   if (!ids.length) return new Map();
-  const { data } = await db().from("metrics").select("id, retention, retention_pending").eq("workspace_id", ws).in("id", [...ids]);
-  return new Map((data ?? []).map((r) => [r.id as number, r]));
+  const { data } = await db().from("metrics").select("id, retention, retention_pending, other_names").eq("workspace_id", ws).in("id", [...ids]);
+  return new Map((await openRows("metrics", ws, data)).map((r) => [r.id as number, r]));
 }
 
 /** The key's creator as a person's Actor (spec 0038): what the Tag functions take, with the role as it is now. */
@@ -76,7 +83,7 @@ export async function listMetrics(actor: Actor | KeyActor, page: { after?: numbe
   const tagged = asked.length ? new Set(await metricIdsWithTags(creatorOf(actor), asked)) : null;
   const rest = metrics.filter((m) => visible.has(m.id) && m.id > after && Boolean(m.archived_at) === archived && (!tagged || tagged.has(m.id))).sort((a, b) => a.id - b.id);
   const items = rest.slice(0, limit);
-  const [stored, names] = await Promise.all([storedRetentions(actor.workspaceId, items.map((m) => m.id)), metricTagNames(creatorOf(actor), items.map((m) => m.id))]);
+  const [stored, names] = await Promise.all([storedColumns(actor.workspaceId, items.map((m) => m.id)), metricTagNames(creatorOf(actor), items.map((m) => m.id))]);
   return { items: items.map((m) => toApi(m, stored.get(m.id), names.get(m.id))), next: rest.length > limit ? items[items.length - 1].id : null };
 }
 
@@ -155,7 +162,7 @@ async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick
 
 /** A Metric the caller has checked the actor sees, with its Workflow facts. */
 export async function describeMetric(actor: Actor | KeyActor, metric: Metric): Promise<ApiMetricDetail> {
-  const [stored, facts, names] = await Promise.all([storedRetentions(actor.workspaceId, [metric.id]), workflowFacts(actor, metric), metricTagNames(creatorOf(actor), [metric.id])]);
+  const [stored, facts, names] = await Promise.all([storedColumns(actor.workspaceId, [metric.id]), workflowFacts(actor, metric), metricTagNames(creatorOf(actor), [metric.id])]);
   return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), url: linkTo(`/metrics/${metric.slug}`), ...facts, ...(await calculated(actor, metric)) };
 }
 

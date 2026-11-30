@@ -41,7 +41,7 @@ export const SEALED_COLUMNS = {
   observations: ["submitted_by_name", "entered_by_name"],
   // Step 2 (ticket #248): a Metric's name is sealed beside its description, bound to its row; its Calculation Note too
   // (spec 0060), which is null where there is none.
-  metrics: ["description", "name", "calculation_note"],
+  metrics: ["description", "name", "calculation_note", "other_names"],
   // A Condensed Value's numbers (the sum or last value, and the Target), as JSON (spec 0033); its id (a uuid) is made first.
   condensed_values: ["payload"],
   // A period's note (Approval reasons, a send-back comment, why it was unlocked), bound to its Metric and period: the table has

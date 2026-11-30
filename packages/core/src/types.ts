@@ -45,6 +45,9 @@ export type MetricDescription = {
   /** How it is calculated (GLOSSARY: Calculation Note): what counts, where it comes from, adjustments. Null or missing
    * where nothing is written. */
   calculation_note?: string | null;
+  /** The Metric's Other Names (GLOSSARY: Other Name) as stored: a sealed JSON list. `normalizeMetric` drops it, so it
+   * never travels with a Metric to a browser, a View Link or a Snapshot; who may see them reads them through the core. */
+  other_names?: string | null;
   /** Set for a Total (GLOSSARY: Total): where its target comes from, and whether its owner opened its numbers to people
    * who do not see every part. Its `formula` then only names its parts, so that it reads as calculated from them. */
   total?: { targets: "own" | "parts"; open: boolean; /** Why it shows this reader no number, where it shows none. */ note?: string };

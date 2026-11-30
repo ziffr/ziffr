@@ -35,6 +35,7 @@ import { getMetrics, getSeriesValues } from "./workspace-data";
 import { peopleFor, visibleMetricIds } from "./access";
 import type { Metric, SourceId } from "./types";
 import { workspaceToday } from "./workspace-clock";
+import { cleanOtherNames } from "./other-names";
 
 /** Metrics one key may create in any 24 hours; the database enforces it (migration 20261116090000). */
 export const METRICS_PER_DAY = 50;
@@ -48,6 +49,8 @@ export type ApiMetricInput = {
   description?: string;
   /** How it is calculated (GLOSSARY: Calculation Note): what counts, where it comes from, adjustments. */
   calculation_note?: string;
+  /** The other words it is known by (GLOSSARY: Other Name): at most 10, each at most 60 characters. */
+  other_names?: string[];
   unit?: string;
   unit_position?: string;
   format?: string;
@@ -156,6 +159,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   const creator: Actor = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
   // Tag words are untrusted: checked before anything exists, so a bad one leaves no Metric behind.
   const tags = input.tags === undefined ? [] : tagsChecked(input.tags);
+  assertOtherNames(input.other_names, input.name);
   if (input.formula !== undefined) return createDerivedWithKey(actor, creator, input, effects, tags);
   const sources = input.sources === undefined ? SOURCE_IDS : sourcesFrom(input.sources);
   const named = input.submitters ?? [];
@@ -168,7 +172,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   const heard = new Map<string, FirstAnswer>();
   const { id } = await createMetric(creator, {
     name: String(input?.name ?? ""),
-    description: input.description, calculationNote: input.calculation_note, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
+    description: input.description, calculationNote: input.calculation_note, otherNames: input.other_names, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
     submissionRule: input.submission_rule, polarity: input.polarity, aggregation: input.aggregation,
     targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method, askNote: input.ask_for_note,
     // Left out, as in the form: every way Ziffr knows, the API among them, so the key can submit to it at once.
@@ -195,6 +199,13 @@ function tagsChecked(input: unknown): string[] {
   return cleaned.names;
 }
 
+/** Refuses the Other Names of a request in words when they are not allowed (spec 0077); none sent is allowed. */
+function assertOtherNames(input: unknown, metricName: unknown): void {
+  if (input === undefined) return;
+  const cleaned = cleanOtherNames(input, String(metricName ?? ""));
+  if ("error" in cleaned) throw new MetricChangeRefused(cleaned.error);
+}
+
 /** Puts the Tags of a request on a Metric just made. The Metric exists already, so a limit that refuses them (the
  * Workspace's 200) does not undo it: the answer names the words left out, as a Pack's Set up does. */
 async function tagNewMetric(creator: Actor, metricId: number, tags: string[]): Promise<{ tags?: string[]; tags_left_out?: string[] }> {
@@ -218,7 +229,7 @@ async function createDerivedWithKey(actor: Actor | KeyActor, creator: Actor, inp
   }
   const keyName = actor.key ? await nameOf(actor) : null;
   const made = await createDerivedMetric(creator, {
-    name: String(input?.name ?? ""), formula: input.formula as string, description: input.description, calculationNote: input.calculation_note, unit: input.unit, unitPosition: input.unit_position, format: input.format,
+    name: String(input?.name ?? ""), formula: input.formula as string, description: input.description, calculationNote: input.calculation_note, otherNames: input.other_names, unit: input.unit, unitPosition: input.unit_position, format: input.format,
     decimals: input.decimals, period: input.period, polarity: input.polarity, targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method,
   }, { ...effects, recordCreated: (metricId, by) => effects.recordCreated(metricId, by, keyName ? `Created through the API (key “${keyName}”)` : "Created through the API") }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined })
     .catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
@@ -296,6 +307,8 @@ export type ApiMetricPatch = {
   description?: string;
   /** How it is calculated (GLOSSARY: Calculation Note); "" takes it away. */
   calculation_note?: string;
+  /** All its Other Names, at most 10: the Metric has exactly these afterwards; [] takes them all away. */
+  other_names?: string[];
   unit?: string;
   format?: "number" | "currency" | "percent";
   /** Only while the Metric has no values and no targets or projections by period (the core says so otherwise). */
@@ -357,7 +370,7 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
   return { creator, metric };
 }
 
-/** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, Calculation Note, unit, format,
+/** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, Calculation Note, Other Names, unit, format,
  * Submission Rule, Polarity, Target Range, Attainment method, and the period while it has no values), its Sources and,
  * for its owner, its Workflow, as the Metric's page and the Workflow dropdown do. Everything is checked before the
  * first change. Its history names the key. Returns it as programs see it. */
@@ -372,8 +385,10 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   if (lo !== null && hi !== null && lo > hi) throw new MetricChangeRefused("The lower target is above the upper one.");
   for (const v of [p.target_min, p.target_max]) if (v !== undefined && v !== null && !inRange(v)) throw new MetricChangeRefused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
   // Only these parts, whatever else the patch holds: never the unit's side, the decimals or the Aggregation.
+  // Other Names are untrusted words: checked before the first change.
+  assertOtherNames(p.other_names, p.name ?? metric.name);
   const details = {
-    name: p.name, description: p.description, calculationNote: p.calculation_note, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
+    name: p.name, description: p.description, calculationNote: p.calculation_note, otherNames: p.other_names, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
     polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note,
   };
   const sources = p.sources === undefined ? undefined : sourcesFrom(p.sources);
@@ -389,7 +404,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     await updateMetricDetails(creator, metric.id as number, details).catch(refusedWithReason);
     // A key's change of what a Metric is called or says is read by other people and their assistants: the Audit Log names
     // the key and the fields (never the words, which are sealed).
-    const fields = (["name", "description", "calculation_note", "unit", "format", "period", "submission_rule", "ask_for_note"] as const).filter((f) => p[f] !== undefined);
+    const fields = (["name", "description", "calculation_note", "other_names", "unit", "format", "period", "submission_rule", "ask_for_note"] as const).filter((f) => p[f] !== undefined);
     if (fields.length && actor.key) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields } });
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });

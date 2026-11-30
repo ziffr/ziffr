@@ -442,6 +442,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `allSeriesFor` (access.ts): the Metrics list and a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `myHeadsUps` (heads-up-state.ts): the Heads-ups list of the Analyze page (spec 0041, ticket 14); the API for it is not built yet
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, for the page; the plain `listHeadsUps` carries the same rules
+- `otherNamesOfMetrics` (submitted-names.ts): the Metric page reads the Other Names for its form; a program reads them on the Metric (`other_names`)
 - `auditLog` (audit-log.ts): the Audit Log page and its export
 - `exportAuditLog` (audit-log.ts): the Audit Log page and its export
 - `exportWorkspace` (workspace-export.ts): the Workspace Export download, for the Owner at the screen after a fresh sign-in; a key never exports a Workspace
@@ -558,6 +559,7 @@ Ticketed. MCP follows where the ticket says so.
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
+- `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545); nothing calls it yet
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `tagSight` (tag-sight.ts): the one reading of who sees which Tag that the app and the API both use; it changes nothing itself
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update

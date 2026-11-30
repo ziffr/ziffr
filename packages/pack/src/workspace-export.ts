@@ -66,6 +66,8 @@ export const WORKSPACE_EXPORT_LIMITS = {
   /** What a Metric's name, description and Calculation Note may hold in the app: its own limits, not the Pack's. */
   metricDescription: 2000,
   metricCalculationNote: 2000,
+  otherNames: 10,
+  otherName: 60,
   metricBytes: 32_768,
   firstYear: 1900,
   lastYear: 2200,
@@ -93,8 +95,9 @@ export type GroupRecord = { kind: "group"; id: string; name: string };
 export type ThemeRecord = { kind: "theme"; id: string; theme: ThemeFile };
 /** A person, as an invitation: name, address, Workspace Role and Groups. Never an id, key or sign-in of the old Workspace. */
 export type PersonRecord = { kind: "person"; id: string; name: string; email: string; role: "admin" | "member" | "guest"; groups?: string[] };
-/** A Metric: its Description as the Metric file format, its key (how formulas name it), Tags, owner and Submitters. */
-export type MetricRecord = { kind: "metric"; id: string; key: string; metric: MetricFile; tags?: string[]; owner?: string; submitters?: string[] };
+/** A Metric: its Description as the Metric file format, its key (how formulas name it), Other Names, Tags, owner and
+ * Submitters. */
+export type MetricRecord = { kind: "metric"; id: string; key: string; metric: MetricFile; otherNames?: string[]; tags?: string[]; owner?: string; submitters?: string[] };
 /** What makes a Metric of this file a Total (GLOSSARY: Total): the Metrics of the file it adds up, each from the first
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
@@ -209,10 +212,11 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       role: { enum: ["admin", "member", "guest"], description: "The Workspace Role to invite them with. The Owner of the old Workspace is listed as an admin: the person who imports becomes the Owner." },
       groups: refs("the Groups they belong to", L.groupsOfPerson),
     }, ["id", "name", "email", "role"]),
-    record("metric", "A Metric: its Description, Tags, owner and Submitters. Its values are separate records.", {
+    record("metric", "A Metric: its Description, Other Names, Tags, owner and Submitters. Its values are separate records.", {
       id: id("this Metric"),
       key: itemKey("the Metric's key, which a Derived Metric's formula names as {key}: lower-case letters, digits and dashes, unique in the file"),
       metric: { type: "object", description: "A ziffr.metric/1 or ziffr.metric/2 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
+      otherNames: { type: "array", maxItems: L.otherNames, items: { ...appText(L.otherName), minLength: 1 }, description: "The Metric's Other Names, the other words it is known by. A file with such a record is read by a Ziffr that knows Other Names." },
       tags: { type: "array", maxItems: L.tags, items: { ...appText(L.tag), minLength: 1 }, description: "The Tags put on the Metric." },
       owner: ref("the person who owns it"),
       submitters: refs("the people who send its values", L.submitters),

@@ -160,6 +160,7 @@ The form is short: three parts, and **More options** below them for what you rar
 | **Name** | What everyone will call it, such as "Customer satisfaction". Required. |
 | **Description** | What the number is and why it matters. Would a new colleague understand it? |
 | **How it is calculated** | The **Calculation Note**: exactly what counts and what does not, where the figure comes from and which adjustments are made. For annual recurring revenue, say what happens to one-off fees, discounts and contracts that have not started. Optional, up to 2,000 characters; line breaks are kept. |
+| **Other names** | The other words people use for this Metric, such as "kcal" or "Kalorien", in any language. Choose **Add other names** to show the field, then write one per line: at most 10, each at most 60 characters. A name listed twice, or the same as the Metric's own name, is kept once or left out. Optional. They are part of the Metric Description: only people who may see the Metric can get them, each change is in the Metric's **Versions**, and they are never on a View Link, in a Snapshot or in a Pack. **Duplicate** and the Metric Catalog do not bring any. |
 | **Format** | **Number**, **Money** or **Percent**. Choosing **Money** fills in the unit of the Workspace Profile's currency: "€" after the number for euros, "$" before it for dollars, otherwise the currency's code before it, such as "CHF ". You can change it. A Percent Metric's values are numbers such as 12.5, not 0.125. |
 | **Unit** | What stands next to the number, such as "€", "$", "d", "pc" or "%". Any text up to 20 characters; leave it empty for plain numbers. |
 
@@ -442,6 +443,7 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | Field | Notes |
 | --- | --- |
 | **Name**, **Description**, **How it is calculated** | As on the new metric form. Links to the Metric keep working when its name changes. A change of how it is calculated is named in the Metric's **Versions**, so everyone can see when it changed. |
+| **Other names** | As on the new metric form. The field is open when the Metric has names; otherwise choose **Add other names**. Empty it to take them all away. |
 | **Format**, **Unit**, **Stands**, **Decimals** | As on the new metric form; decimals here go up to 6. |
 | **Period** | Fixed once the Metric has values: "duplicate the Metric for another period". |
 | **Which way is good** | The Polarity. |
@@ -463,7 +465,7 @@ To make one, choose **New metric**, then **Calculated from other Metrics**:
 
 1. Give it a **Name**, and if you like a **Description**.
 2. Build the **Formula**: click a Metric in the list to put it into the formula (it is written as its slug in curly brackets, such as `{revenue}`), and type `+ - * /`, brackets and numbers between them. The buttons **change( )**, **prev( )** and **target( )** are explained below. For example `({revenue} - {cost}) / {revenue} * 100`.
-   Below the formula, **In words (optional)** takes what the formula cannot say, such as what its inputs leave out: the Metric's **Calculation Note**.
+   Below the formula, **In words (optional)** takes what the formula cannot say, such as what its inputs leave out: the Metric's **Calculation Note**. **Add other names** takes the other words people use for it.
 3. Under **How is it shown?**, set a **Unit**, **Decimals**, **Period** or **Which way is good**, or leave them empty: Ziffr takes the period of the Metrics it is calculated from, their unit where a sum or difference keeps it, and two decimals where the formula divides. The page of the new Metric says nothing of this; the Description box shows what was chosen, and **Edit details...** changes it.
 4. **Create metric**.
 

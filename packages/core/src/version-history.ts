@@ -22,6 +22,7 @@ import { ServerFault } from "./server-fault";
 import type { Format, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowConfig } from "./types";
 import { keptUnit } from "./units";
 import { calculationNoteFrom } from "./calculation-note";
+import { otherNamesFrom, storedOtherNames } from "./other-names";
 import { saveWorkflow } from "./workflows";
 import { guestWorkflowIds } from "./period-timeline";
 import { restorableWords, sealedWords, snapshotAccess } from "./snapshots";
@@ -254,6 +255,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       const patch = Object.fromEntries(fields.filter((f) => f in kept).map((f) => [f, kept[f]]));
       // A Version without a Calculation Note had none, so a restore takes today's away (spec 0060).
       patch.calculation_note = calculationNoteFrom(kept.calculation_note);
+      // So it is with Other Names (spec 0077): the list the Version keeps, or none.
+      patch.other_names = storedOtherNames(otherNamesFrom(kept.other_names));
       // Likewise a Version without **Ask for a note** had the default (spec 0064).
       patch.ask_note = isAskNote(kept.ask_note) ? kept.ask_note : ASK_NOTE_DEFAULT;
       if (now?.total_targets) {
