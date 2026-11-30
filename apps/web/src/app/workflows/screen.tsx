@@ -194,7 +194,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                       </div>
                       <div className="text-xs text-muted-foreground">{periodLabel(period, m.period, yearStart)}, due {formatDate(dueDate(period, m.period, cfg))}</div>
                       <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                        <span className={cn("rounded-[var(--radius-input)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--color-ink)]" : st?.state === "approval" ? "border-[var(--color-accent-2)] text-[var(--color-accent-2)]" : "border-border")}>{st ? STATE_LABEL[st.state] : "Not started"}</span>
+                        <span className={cn("rounded-[var(--radius-input)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--color-ink)]" : st?.state === "approval" ? "border-[var(--color-accent-2)] text-[var(--color-accent-2)]" : "border-border")}>{st ? (st.state === "submitted" && st.so_far ? "So far, not final yet" : STATE_LABEL[st.state]) : "Not started"}</span>
                       </div>
                       {st?.note && <p className="mt-1 text-xs text-muted-foreground">{st.note}</p>}
                       {(() => { const offer = fillIns.find((f) => f.metricId === m.id && f.period === period); return offer ? <div className="mt-2"><FillIn offer={offer} metricName={m.name} periodLabel={periodLabel(period, m.period, yearStart)} placeholder={m.unit || "Value"} numberStyle={numberStyle} /></div> : null; })()}

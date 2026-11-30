@@ -16,12 +16,13 @@ const SETTLES_MS = 5 * 60_000;
 
 /**
  * The periods among these Metrics that an Undo held as not approved and that were never judged again: held without a
- * note (a value sent back has one), their latest recording undone, and what was there before not already settled.
+ * note (a value sent back has one), their latest recording undone, and what was there before not already settled. A
+ * running total is none of them: a run takes it onward after its Due Date, once.
  */
 export async function periodsToJudgeAgain(ws: string, metricIds: number[], now: Date = new Date()): Promise<{ metricId: number; period: string }[]> {
   if (!metricIds.length) return [];
   const { data: held, error } = await db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", metricIds)
-    .eq("state", "submitted").is("note", null).lt("updated_at", new Date(now.getTime() - SETTLES_MS).toISOString());
+    .eq("state", "submitted").eq("so_far", false).is("note", null).lt("updated_at", new Date(now.getTime() - SETTLES_MS).toISOString());
   if (error) throw new Error("The held periods could not be read.", { cause: error });
   const found: { metricId: number; period: string }[] = [];
   for (const row of held ?? []) {

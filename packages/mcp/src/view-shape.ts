@@ -32,11 +32,11 @@ export function shapeMetric(data: any) {
   return {
     name: m.name.slice(0, 200),
     description: typeof m.description === "string" ? m.description.slice(0, 300) : "",
-    latest: last ? { period: span(last), text: formatValue(last.value), state: last.state } : null,
+    latest: last ? { period: span(last), text: formatValue(last.value), state: last.so_far ? "so_far" : last.state } : null,
     change: change === null ? null : { text: writeNumber(change * 100, 1, style, { unit: "%", side: "after", change: true }), better: m.polarity === "lower" ? change < 0 : m.polarity === "higher" ? change > 0 : null },
     target: min === null && max === null ? null : { text: min !== null && max !== null ? formatValue(min) + " to " + formatValue(max) : min !== null ? "at least " + formatValue(min) : "at most " + formatValue(max), status },
     points: values.slice(-24).map((v: any) => v.value),
-    rows: values.slice(-6).reverse().map((v: any) => ({ period: span(v), text: formatValue(v.value), state: v.state })),
+    rows: values.slice(-6).reverse().map((v: any) => ({ period: span(v), text: formatValue(v.value), state: v.so_far ? "so_far" : v.state })),
   };
 }
 

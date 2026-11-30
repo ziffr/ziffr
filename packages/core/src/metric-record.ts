@@ -162,7 +162,7 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
     rowsFor(ws, "observations", "metric_id", [m.id]),
     rowsFor(ws, "observation_history", "metric_id", [m.id]),
     condensedFor(ws, [m.id], UNREAD),
-    allRows<{ period_start: string; state: string }>((from, to) => mustRead(db().from("period_states").select("period_start, state").eq("workspace_id", ws).eq("metric_id", m.id).order("period_start").range(from, to), UNREAD)),
+    allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", m.id).order("period_start").range(from, to), UNREAD)),
   ]);
   const valueIds = [...new Set([...observations.map((o) => o.id as number), ...history.map((h) => h.observation_id as number)])].sort((a, b) => a - b);
   const [breakdown, replacedBreakdown] = await Promise.all([rowsFor(ws, "breakdown_rows", "observation_id", valueIds), rowsFor(ws, "breakdown_history", "observation_id", valueIds)]);
@@ -170,11 +170,12 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
   // An imported value has no person, only the name it came with.
   const by = (id: unknown, kept: unknown) => (typeof id === "string" ? name(id) : typeof kept === "string" ? kept : "");
   const stateOf = new Map(states.map((p) => [p.period_start, p.state]));
+  const soFar = new Set(states.filter((p) => p.so_far).map((p) => p.period_start));
   const periodOf = new Map<unknown, string>([...history.map((h) => [h.observation_id, String(h.period_start)] as const), ...observations.map((o) => [o.id, String(o.period_start)] as const)]);
   const spans = condensed[m.id] ?? [];
   const current: Cell[][] = observations.filter((o) => !inCondensed(spans, String(o.period_start))).map((o) => [
     word(o.id), word(o.period_start), "", value(o.value), word(m.unit), value(o.original_value), word(o.source), by(o.submitter_id, o.submitted_by_name), by(o.entered_by, o.entered_by_name),
-    word(o.created_at), o.imported ? "yes" : "", valueStateWords(stateOf.get(String(o.period_start))), stateOf.get(String(o.period_start)) === "locked" ? "yes" : "", "",
+    word(o.created_at), o.imported ? "yes" : "", valueStateWords(stateOf.get(String(o.period_start)), soFar.has(String(o.period_start))), stateOf.get(String(o.period_start)) === "locked" ? "yes" : "", "",
   ]);
   for (const c of spans) {
     const v = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);

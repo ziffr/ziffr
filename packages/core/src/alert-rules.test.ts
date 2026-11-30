@@ -3,7 +3,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ALERTS_PER_METRIC, ALERTS_PER_PERSON, ALERTS_PER_WORKSPACE, ALERT_MESSAGES_PER_PERSON_PER_DAY, ALERT_MESSAGES_PER_WORKSPACE_PER_DAY } from "./alert-limits";
-import { ALERT_KINDS, alertHolds, alertStep, isPerPeriod, latestAndPrevious, targetAllowsShare, validCondition, valueCounts, type AlertCondition, type AlertInput, type AlertState } from "./alert-rules";
+import { ALERT_KINDS, alertHolds, alertStep, isPerPeriod, latestAndPrevious, targetAllowsShare, validCondition, valueCounts, waitsForFinal, type AlertCondition, type AlertInput, type AlertState } from "./alert-rules";
 import { referenceHolds } from "./test/reference/alert";
 
 const base = (over: Partial<AlertInput> = {}): AlertInput => ({ metric: { polarity: "higher", attainment_method: null }, workspaceMethod: "ratio", value: "50", previous: null, target: { min: 100, max: null }, ...over });
@@ -213,5 +213,11 @@ describe("once per crossing", () => {
 describe("the limits", () => {
   it("are the numbers of spec 0032", () => {
     expect([ALERTS_PER_PERSON, ALERTS_PER_METRIC, ALERTS_PER_WORKSPACE, ALERT_MESSAGES_PER_PERSON_PER_DAY, ALERT_MESSAGES_PER_WORKSPACE_PER_DAY]).toEqual([20, 5, 500, 20, 2000]);
+  });
+});
+
+describe("a running total", () => {
+  it("tells of a reached value at once, and of a fall or a change only when final (spec 0077)", () => {
+    expect(ALERT_KINDS.filter(waitsForFinal)).toEqual(["below", "changed_more"]);
   });
 });

@@ -168,6 +168,7 @@ const CASES: Record<string, Case> = {
   "convert-actions:makeDeck": { open: (i) => [i.dashboard] },
   // Onto a new deck, as addToDeck below.
   "convert-actions:addSnapshotToDeck": { open: (i) => [i.snapshot, null] },
+  "deck-file-actions:readDeckForFile": { reads: (i) => [i.deck, "powerpoint"] },
   "deck-actions:readDeckNumbers": { reads: (i) => [[{ snapshotId: i.snapshot, parts: [0], metricIds: [] }]] },
   "deck-actions:deckShareLeftOut": { reads: (i) => [i.deck] },
   "convert-actions:deckChoices": { reads: () => [] },

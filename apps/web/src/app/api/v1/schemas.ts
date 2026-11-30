@@ -94,6 +94,7 @@ const ApiObservation = z.object({
   source: z.string().nullable().describe("The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric."),
   entered_by: z.string().nullable().optional().describe("Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API."),
   entered_by_name: z.string().nullable().optional().describe("Their name; null with `entered_by`."),
+  so_far: z.literal(true).optional().describe("Only on a running total that is not final yet (GLOSSARY: Submission Rule): a Metric that adds up all values, before the period's Due Date. The number can still grow."),
   has_thread: z.boolean().describe("A Thread on this period that the key's creator may read exists: read it with GET /metrics/{slug}/thread. False also when the only Threads are ones they may not read."),
   breakdown: z.array(BreakdownRow).nullable().describe("The value's parts (GLOSSARY: Breakdown), or null."),
   condensed_from: z.number().int().optional().describe("Only on a Condensed Value (GLOSSARY: Condensed Value): how many of the Metric's periods it was made from. It is not one period: `period` is the span's first day and `period_end` its last."),

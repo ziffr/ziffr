@@ -52,6 +52,8 @@ type Filled = {
   headline: string;
   /** Where the numbers come from, without "Source:". */
   source: string;
+  /** Headlines it takes instead, best first, where a summary slide of the deck already says `headline`. */
+  others?: string[];
 };
 
 /** What `fill` gives: the content to draw, or, where the data cannot carry the slide, the sentence that says why. */

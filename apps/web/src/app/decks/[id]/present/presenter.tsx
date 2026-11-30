@@ -5,14 +5,15 @@
 // Link there is nowhere to leave to, and nothing to download.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { slideFontsHref } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 
-/** The presentation of one deck. `back` is where leaving goes (none on a View Link); `note` stands beside the name. */
-export function Presenter({ name, drawing, start, back, note }: { name: string; drawing: DeckDrawing; start: number; back?: string; note?: string }) {
+/** The presentation of one deck. `back` is where leaving goes (none on a View Link); `note` stands beside the name;
+ * `actions` stand next to the way out: none through a link that may only look. */
+export function Presenter({ name, drawing, start, back, note, actions }: { name: string; drawing: DeckDrawing; start: number; back?: string; note?: string; actions?: ReactNode }) {
   const last = drawing.slides.length - 1;
   const [at, setAt] = useState(Math.min(Math.max(0, Math.trunc(start)), Math.max(0, last)));
   const router = useRouter();
@@ -23,6 +24,8 @@ export function Presenter({ name, drawing, start, back, note }: { name: string; 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // An open menu keeps its keys: the arrows and Escape are its own.
+      if (e.defaultPrevented || (e.target as Element).closest?.('[role="menu"]')) return;
       // A focused button or link keeps Enter and Space for itself.
       const control = e.key === "Enter" || e.key === " " ? (e.target as Element).closest?.<HTMLElement>("button:not(:disabled), a[href]") : null;
       if (control) {
@@ -63,7 +66,12 @@ export function Presenter({ name, drawing, start, back, note }: { name: string; 
       <div className="flex min-h-14 items-center justify-between gap-2 px-3">
         <span className="min-w-0 truncate text-sm text-white/80">{name}</span>
         {note && <span className="ml-auto shrink-0 text-xs text-white/60">{note}</span>}
-        {back && <Link href={back} aria-label="Leave the presentation" className={button}><X aria-hidden className="size-5" /></Link>}
+        {(actions || back) && (
+          <div className="flex items-center gap-2">
+            {actions}
+            {back && <Link href={back} aria-label="Leave the presentation" className={button}><X aria-hidden className="size-5" /></Link>}
+          </div>
+        )}
       </div>
       <div className="grid min-h-0 flex-1 place-items-center">
         <div style={{ width: "min(100vw, calc((100dvh - 7rem) * 16 / 9))" }}>

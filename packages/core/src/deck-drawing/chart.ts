@@ -109,7 +109,10 @@ function rangeOf(spec: ChartSpec, columns: ChartSeries[]): [number, number] {
 /** A chart's title above it: a mark in the accent, what is shown and its unit, on one line. */
 export function chartTitle(pen: Pen, measure: Measure, at: { x: number; y: number; w: number }, words: string, unit: string): Obj[] {
   const setting = { size: 13, bold: true };
-  const title = measure.fit(unit ? `${words}, ${unit}` : words, at.w - 12, setting, 1);
+  // A unit the words already say is not said again ("Orders", not "Orders, orders"). The object still carries it.
+  const spaced = (text: string) => ` ${text.toLowerCase().split(/[\s,;:()]+/).filter(Boolean).join(" ")} `;
+  const said = spaced(words).includes(spaced(unit));
+  const title = measure.fit(unit && !said ? `${words}, ${unit}` : words, at.w - 12, setting, 1);
   return [
     pen.rect({ x: at.x, y: at.y + 3, w: 4, h: 14 }, "accent"),
     pen.text({ x: at.x + 12, y: at.y, w: at.w - 12, h: 20 }, [title], { ...setting, role: "chart-title", unit, wrap: false }),

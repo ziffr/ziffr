@@ -139,6 +139,9 @@ jobs:
         run: pnpm --filter @ziffr/web test:slides
         env:
           ZIFFR_SLIDE_PICTURES: ${{ runner.temp }}/slides
+      # Sample files of a deck's download, checked by Microsoft's Open XML validator (the runner brings .NET).
+      - name: The PowerPoint files are valid
+        run: bash scripts/pptx-validate.sh
       # Pictures of the slides: made-up data only.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
