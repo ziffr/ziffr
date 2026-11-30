@@ -371,6 +371,10 @@ You do not need a Starter. Some examples:
 - **Targets:** "Revenue should stay between 40,000 and 60,000 a month.", "Flag orders as unusual when they change more than 25 %.", "Our budget for signups is 500 in January, 550 in February and 600 in March.", "Our forecast says 70,000 revenue next quarter: add it as a Projection."
 - **Dashboards:** "Make a dashboard for sales from the one-metric template.", "Add a line of churn to my Customers dashboard."
 
+When you say which period a value is for ("today", "last week", "last month"), the assistant passes your words on and Ziffr works out the date, from your Workspace's own day and the start of its year. "Last week" for a Metric that takes one value a month records nothing: the assistant asks you which month you mean. If your assistant talks to an older Ziffr, it may ask you for the date instead.
+
+When you give several numbers at once ("3 coffees today, 12 signups this week, trade fair week"), the assistant can record them in one go, once you confirmed the list. What you say about a value is kept with it as a note. Each value follows its Metric's rules, as if sent alone: you hear for each whether it was recorded, waits for approval or was not recorded and why, and the others go through. Each recorded value can be taken back on its own.
+
 #### What the assistant may do, if you let it
 
 - **Submit values:** record values for the Metrics you submit to. A value follows the Metric's rules like yours: it may wait for an Approval, or be refused in a locked period. When you ask, the assistant can also take back its own latest value for 24 hours ([Undoing a value](10-metrics.md#undoing-a-value)).

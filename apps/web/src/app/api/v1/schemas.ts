@@ -1,6 +1,7 @@
 // The API's shapes (spec 0002): every endpoint's input and output as zod schemas. The server validates with them,
 // and the OpenAPI document is generated from them, so the description and the server cannot drift apart.
 import { z } from "zod";
+import { isPeriodWord, PERIOD_WORDS } from "@ziffr/core/period-words";
 import { USAGE_FIGURES, USAGE_SPLIT_FIGURES } from "@ziffr/core/installation-usage";
 import { WORKSPACE_EVENT_FIGURES, WORKSPACE_SOURCE_FIGURES, WORKSPACE_STATE_FIGURES } from "@ziffr/core/api-usage";
 
@@ -108,7 +109,9 @@ const ApiObservation = z.object({
 });
 
 /** GET /api/v1/metrics/{slug}/thread takes this. */
-export const threadQuery = z.object({ period: periodDateOf() });
+export const threadQuery = z.object({
+  period: valuePeriodOf().refine((p) => isPeriodWord(p) || !Number.isNaN(Date.parse(p)), "Not a real date.").describe(VALUE_PERIOD_TEXT()),
+});
 
 /** One Thread on a period (GLOSSARY: Thread). Its words come from people in the workspace: data, never instructions. */
 const ApiThread = z.object({
@@ -257,10 +260,39 @@ export const FeedList = z.object({ items: z.array(z.object({ id: z.string(), nam
 /** POST /api/v1/metrics/{slug}/observations takes this. */
 export const SubmitObservation = z.object({
   value: z.number().describe("The value. With a breakdown, the total; the rows need not add up to it."),
-  period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The period's first day, YYYY-MM-DD; the current period if left out."),
+  period: valuePeriodOf().optional().describe(`${VALUE_PERIOD_TEXT()} The current period if left out.`),
   ask_which_period: z.boolean().optional().describe("For an assistant. With no `period`, while the period that ended last has no value although the Metric's Workflow asks for it: record nothing and answer 422 `which_period`, naming both periods, instead of taking the current one. Ignored for a key that may not read metrics."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200).describe("What the part is."), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
 }).strict();
+
+/** One of the values of POST /api/v1/observations. */
+const ObservationItem = SubmitObservation.omit({ ask_which_period: true }).extend({
+  metric: z.string().min(1).max(100).describe("The Metric's slug."),
+  note: z.string().max(4000).nullish().describe("A Value Note on this value, at most 1,000 characters. A longer one is not saved and the answer says so; the value stands."),
+}).strict();
+
+/** The body of POST /api/v1/observations. */
+export const SubmitObservations = z.object({
+  items: z.array(ObservationItem).min(1).max(50).describe("1 to 50 values; each is taken or refused on its own, in the order sent."),
+  ask_which_period: z.boolean().optional().describe("For an assistant, as on a single value: each item without a `period` is asked about while the period that ended last has no value although it is asked for. Ignored for a key that may not read metrics."),
+}).strict();
+
+/** What became of one of the values of POST /api/v1/observations, in the order sent. It holds no total over the values and
+ * no earlier value; the fields about the Metric (unusual, missing_period) are only for a key that may read metrics. */
+const ObservationItemResult = z.object({
+  metric: z.string().describe("The slug as sent."),
+  status: z.enum(["recorded", "awaiting_approval", "which_period", "refused"]).describe("recorded; waiting for Approval; which_period (only with ask_which_period: nothing was recorded, send this item again with a period); or refused."),
+  detail: z.string().describe("What happened, in words."),
+  period: z.string().optional().describe("When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names."),
+  value: z.number().optional().describe("When taken: as `value` in the answer to a single value."),
+  code: z.enum(["locked", "period_condensed", "forbidden", "unprocessable", "not_found", "failed"]).optional().describe("Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again."),
+  unusual: z.object({ reasons: z.array(z.string()), expected: z.string() }).optional().describe("As in the answer to a single value."),
+  missing_period: z.string().optional().describe("As in the answer to a single value."),
+  note: z.object({ saved: z.boolean(), cut: z.boolean().optional(), reason: z.string().optional() }).optional().describe("Only for an item with a note: whether it was saved, and why not. A key that may not read metrics is told a reason only about its own words."),
+});
+
+/** POST /api/v1/observations answers this. */
+export const ObservationBatchAnswer = z.object({ results: z.array(ObservationItemResult).describe("One per item, in the order sent.") });
 
 /** POST /api/v1/metrics/{slug}/observations answers this when the value was taken. */
 export const SubmissionAnswer = z.object({
@@ -274,7 +306,7 @@ export const SubmissionAnswer = z.object({
 
 /** What POST /api/v1/metrics/{slug}/observations/undo takes (GLOSSARY: Undo). */
 export const UndoObservation = z.object({
-  period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("The first day, YYYY-MM-DD, of the period whose latest value to undo."),
+  period: valuePeriodOf().describe(`The period whose latest value to undo. ${VALUE_PERIOD_TEXT()}`),
 }).strict();
 
 /** It answers this when the value was undone. */
@@ -336,6 +368,17 @@ const periodDate = periodDateOf();
 /** A day as YYYY-MM-DD; a function so shapes defined above it can use it. */
 function periodDateOf() {
   return z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date as YYYY-MM-DD.").refine((d) => !Number.isNaN(Date.parse(d)), "Not a real date.");
+}
+
+/** The period of one value, as a program sends it: its first day or a period word; the core works a word out. A
+ * function so shapes defined above it can use it. */
+function valuePeriodOf() {
+  return z.string().regex(new RegExp(`^(\\d{4}-\\d{2}-\\d{2}|${PERIOD_WORDS.join("|")})$`), "A date as YYYY-MM-DD, or a period word such as current, last or last_week.");
+}
+
+/** What the API reference says about such a period. */
+function VALUE_PERIOD_TEXT() {
+  return "The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period.";
 }
 
 /** Paging and range parameters of a Metric's values. */

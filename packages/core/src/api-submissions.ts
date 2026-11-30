@@ -3,7 +3,7 @@
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
 import { createHash } from "node:crypto";
-import { assertScope, Forbidden, type Actor, type KeyActor, type FeedActor } from "./actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -11,10 +11,13 @@ import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
 import { submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
+import { cleanNote, type NoteSaved } from "./value-note-store";
 import { undoValue, type Undone } from "./undo-value";
 import type { ChangeSource } from "./webhook-events";
 import { getMetrics } from "./workspace-data";
 import { periodLabel, periodStart } from "./periods";
+import { isPeriodWord } from "./period-words";
+import { wordedPeriod } from "./worded-period";
 import { SOURCE_LABEL } from "./format";
 import { yearStartFor } from "./fiscal-year";
 import { unusualWarning } from "./workflow-engine";
@@ -37,21 +40,24 @@ export const VALUES_PER_DAY = sendingLimitDefault("valuesPerKey");
 /** How long an idempotency key's first answer is kept. */
 export const IDEMPOTENCY_HOURS = 24;
 
-/** What a program sends: a value, optionally its period (first day; default the current one) and a Breakdown. With
- * `ask_which_period`, as an assistant sends it, a value without a period is not recorded while the period that ended
+/** What a program sends: a value, optionally its period (first day, or a period word such as `last`; default the
+ * current one) and a Breakdown. With `ask_which_period`, as an assistant sends it, a value without a period is not recorded while the period that ended
  * last is still missing (spec 0077). */
-export type ApiSubmissionInput = { value: number; period?: string | null; breakdown?: { label: string; value: number; parent?: string | null }[] | null; ask_which_period?: boolean };
+export type ApiSubmissionInput = { value: number; period?: string | null; breakdown?: { label: string; value: number; parent?: string | null }[] | null; ask_which_period?: boolean;
+  /** A Value Note on the value (spec 0064): untrusted, cleaned and bounded when saved; the value stands without it. */
+  note?: string | null };
 
 /** What became of a program's value (for a key without metrics:read: the value it sent, and words that hold no
  * earlier value or Metric name): recorded (published, or awaiting Approval as an Unusual Value or under a Workflow
  * that approves every value), or refused because the period is locked (it went to the Metric's owner as a proposed
  * Correction), because the key's creator does not submit to the Metric, or by another rule (the Submission Rule, a
- * Derived Metric, a bad period), or not recorded because it must be said which period is meant. `missing_period`, for
+ * Derived Metric, a bad period), or not recorded because it must be said which period is meant, or because a period word
+ * names another unit than the Metric's Period (`wrong_unit`). `missing_period`, for
  * a value that named no period, is the period that ended last and still has no value; never for a key without
  * metrics:read. */
 export type ApiSubmissionResult =
-  | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
-  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period"; detail: string };
+  | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string; note?: NoteSaved }
+  | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "refused" | "which_period" | "wrong_unit"; detail: string; note?: NoteSaved };
 
 /** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
  * Visibility: a Metric the creator does not see is Forbidden, like one that does not exist; so is, for a key that may
@@ -79,6 +85,13 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   const value = Number(input.value);
   const breakdown = (input.breakdown ?? []).map((r) => ({ label: Array.from(String(r.label)).slice(0, 200).join(""), value: Number(r.value), ...(typeof r.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
   let period = input.period;
+  // The day the sender named: a word is worked out here, once, so that the value and the answer mean the same day.
+  let named = period || undefined;
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(actor.workspaceId, metric, period, reads);
+    if (!worded.ok) return { ok: false, reason: "wrong_unit", detail: `Nothing was recorded. ${worded.detail}` };
+    period = named = worded.period;
+  }
   let missing: string | null = null;
   if (!period) {
     const [today, yearStart] = await Promise.all([workspaceToday(actor.workspaceId), yearStartFor(actor.workspaceId, metric.period)]);
@@ -99,9 +112,15 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   }
   const result = await submitValue({
     source: "api", sender: token.code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
-    value: { value, breakdown }, period: input.period ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
+    value: { value, breakdown }, period: named, valueNote: input.note ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
   }, effects);
-  if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction." };
+  // Visibility: why a note was not kept can tell what a period holds (as many notes as it keeps), so a key that may not
+  // read metrics is told only what is wrong with the words it sent. Accepted: such a key still sees `saved: false` on a
+  // valid note when the period holds as many as it keeps, as a note that was not kept is never reported as kept; the
+  // words give no reason.
+  const kept = result.valueNote && !result.valueNote.saved && !reads ? { saved: false as const, reason: ownNoteProblem(input.note) } : result.valueNote;
+  const noted = kept ? { note: kept } : {};
+  if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction.", ...noted };
   // Before the other refusals, so a program can tell a condensed period (409) from a rule that refused its value (422).
   if (result.outcome === "rejected_period_condensed") return { ok: false, reason: "period_condensed", detail: reads ? result.detail : REFUSED.rejected_period_condensed };
   // A key that reads is told which Sources the Metric takes and how to change them, so a Metric made without the API
@@ -116,23 +135,84 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   const { data: latestRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", actor.workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [latest] = await openRows("observations", actor.workspaceId, (latestRows ?? []) as Record<string, unknown>[]);
   const status = state?.state === "approval" ? "awaiting_approval" : "recorded";
-  if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval." };
+  if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval.", ...noted };
   // A warning, never a refusal: the value is in (or waits for Approval); a key that reads learns why it looks unusual.
   const unusual = await unusualWarning(metric.id, period);
-  return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}) };
+  return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}), ...noted };
 }
 
-/** Undoes the latest value of the Metric with this slug for one period (scope values:submit; GLOSSARY: Undo), for a key
- * only one that key sent itself. The Metric is found as for submitting; what may be undone is `undoValue`'s to say, and
+/** What is wrong with a note's own words, for a sender who may be told nothing about the period. */
+function ownNoteProblem(words: unknown): string {
+  const cleaned = cleanNote(words, "refuse");
+  return "problem" in cleaned ? cleaned.problem : "The note could not be saved. The value stands.";
+}
+
+/** The most values one call may send (spec 0077, #1547). */
+export const VALUES_PER_CALL = 50;
+
+/** One of several values: the Metric's slug and what a single submission takes. */
+export type ApiValueItem = ApiSubmissionInput & { metric: string };
+
+/** What became of one of several values. `code`, for a refused one, is the single call's error code, `not_found`, or
+ * `failed` where it is not known whether the value was written. */
+export type ApiItemResult = { metric: string; detail: string; note?: NoteSaved } & (
+  | { status: "recorded" | "awaiting_approval"; period: string; value: number; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
+  | { status: "which_period" }
+  | { status: "refused"; code: "locked" | "period_condensed" | "forbidden" | "unprocessable" | "not_found" | "failed" }
+);
+
+const CODE = { locked: "locked", period_condensed: "period_condensed", not_submitter: "forbidden", refused: "unprocessable", wrong_unit: "unprocessable" } as const;
+
+/** Submits several values, each as `submitObservation` takes one and in the order sent (scope values:submit; GLOSSARY:
+ * Value Note), so every rule, limit on words and visibility check is the single value's. One that is refused does not
+ * stop the rest. `untouched`: every one only asks which period is meant, so nothing at all was written or sent.
+ * Visibility: nothing is added up or compared across the values, and a Metric the creator does not see answers as one
+ * that does not exist. */
+export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
+  assertScope(actor, "values:submit");
+  if (!Array.isArray(items) || !items.length || items.length > VALUES_PER_CALL) throw new Refused(`Send 1 to ${VALUES_PER_CALL} values in one call.`);
+  const results: ApiItemResult[] = [];
+  let untouched = true;
+  // One after the other: two values for the same period meet the Submission Rule in the order sent.
+  for (const { metric: named, ...input } of items) {
+    const metric = String(named);
+    try {
+      const r = await submitObservation(actor, metric, input, effects);
+      if (r.ok) results.push({ metric, status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}) });
+      else if (r.reason === "which_period") results.push({ metric, status: "which_period", detail: r.detail });
+      else results.push({ metric, status: "refused", code: CODE[r.reason], detail: r.detail, ...(r.note ? { note: r.note } : {}) });
+      if (r.ok || (r.reason !== "which_period" && r.reason !== "wrong_unit")) untouched = false;
+    } catch (e) {
+      // Answered in its place and never thrown: a call that failed part way would be sent again whole, and the values
+      // already written would be written twice.
+      untouched = false;
+      if (e instanceof Forbidden) results.push({ metric, status: "refused", code: "not_found", detail: "Not found." });
+      else {
+        console.error("A value of a call with several could not be handled.", e);
+        results.push({ metric, status: "refused", code: "failed", detail: "Something went wrong with this value, and it may or may not have been recorded. Look at the Metric before sending it again." });
+      }
+    }
+  }
+  return { results, untouched };
+}
+
+/** Undoes the latest value of the Metric with this slug for one period, given as its first day or a period word (scope
+ * values:submit; GLOSSARY: Undo), for a key only one that key sent itself. The Metric is found as for submitting; what may be undone is `undoValue`'s to say, and
  * it answers a key that may not read values without a word of what others did. */
 export async function undoObservation(actor: Actor | KeyActor, slug: string, input: { period: string }, source: ChangeSource): Promise<Undone> {
   assertScope(actor, "values:submit");
-  await sendingTo(actor, slug);
-  return undoValue(actor, { metric: String(slug), period: input.period }, source);
+  const { metric, reads } = await sendingTo(actor, slug);
+  let period = input.period;
+  if (isPeriodWord(period)) {
+    const worded = await wordedPeriod(actor.workspaceId, metric, period, reads);
+    if (!worded.ok) throw new Refused(`Nothing was undone. ${worded.detail}`);
+    period = worded.period;
+  }
+  return undoValue(actor, { metric: String(slug), period }, source);
 }
 
-/** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted from
- * the Access Log's submitted values of the last 24 hours. */
+/** Whether the key may submit another value now; if not, the seconds until it may (scope values:submit). Counted over
+ * the last 24 hours: the Access Log's submitted values and the claims of calls with several (`claimValues`). */
 export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: true } | { ok: false; retryAfter: number; limit: number }> {
   const perDay = await sendingLimit("valuesPerKey");
   const key = Number(actor.key.id);
@@ -146,6 +226,30 @@ export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: tru
   const { data: freeAt } = await db().rpc("key_values_free_at", { p_key: key, p_since: since, p_need: Number(total) + count - perDay });
   const at = freeAt ? new Date(String(freeAt)).getTime() : Date.now();
   return { ok: false, retryAfter: Math.max(1, Math.ceil((at + 86_400_000 - Date.now()) / 1000)), limit: perDay };
+}
+
+/** Claims `count` values of the key's day for a call with several, before it takes any, in one locked database step
+ * (claim_key_values; scope values:submit), so calls that run at the same time share one count. The claim counts whole
+ * until `settleValues` says what became of it. When the limit would be crossed nothing is claimed, and the answer is
+ * `admitValues`'. */
+export async function claimValues(actor: KeyActor, count: number): Promise<{ ok: true; claim: number } | { ok: false; retryAfter: number; limit: number }> {
+  assertScope(actor, "values:submit");
+  const perDay = await sendingLimit("valuesPerKey");
+  const { data, error } = await db().rpc("claim_key_values", { p_key: Number(actor.key.id), p_items: Math.trunc(count), p_limit: perDay });
+  // A claim that cannot be made refuses the call, never lets it through.
+  if (error) throw new Error("The day's values could not be counted. Try again in a moment.");
+  const claim = Number(data);
+  if (claim > 0) return { ok: true, claim };
+  const now = await admitValues(actor, count);
+  // Room that freed up since the claim was refused: the next try gets it.
+  return now.ok ? { ok: false, retryAfter: 1, limit: perDay } : now;
+}
+
+/** Sets this key's claim to the number of its values that count towards the day. It never throws, as the values are
+ * written by now: a claim that cannot be set stays counted whole. */
+export async function settleValues(actor: KeyActor, claim: number, counted: number): Promise<void> {
+  const { error } = await db().from("api_value_claims").update({ submitted: Math.max(0, Math.trunc(counted)) }).eq("id", claim).eq("key_id", Number(actor.key.id));
+  if (error) console.error("The claim of a call with several values could not be settled; it counts whole.", error);
 }
 
 /** A stored answer: its HTTP status and body. `keep: false` answers once without storing (a refusal for the limit,
