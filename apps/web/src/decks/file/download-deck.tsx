@@ -1,5 +1,5 @@
 "use client";
-// Download of a deck Ziffr makes (GLOSSARY: Deck; spec 0069): a menu with the two kinds of .pptx. The server sends the
+// Download of a deck Ziffr makes (GLOSSARY: Deck; spec 0069): a menu with the three kinds of .pptx. The server sends the
 // drawing of what this person may see and notes the download; the file is written here, in the browser.
 import { useState } from "react";
 import { Download } from "lucide-react";
@@ -12,9 +12,10 @@ import { deckFileName, downloadedWords } from "./file-name";
 import { rasterise } from "./rasterise";
 import type { DeckFileKind } from "./write-deck-file";
 
-const KINDS: { kind: DeckFileKind; words: string }[] = [
+const KINDS: { kind: DeckFileKind; words: string; hint?: string }[] = [
   { kind: "powerpoint", words: "PowerPoint or Keynote" },
   { kind: "google", words: "Google Slides" },
+  { kind: "plain", words: "Plain, for your own template", hint: "No logo or Theme, so you can apply your own design." },
 ];
 
 /** Hands the browser a file to save. */
@@ -50,10 +51,11 @@ export function DownloadDeck({ id, className }: { id: number; className?: string
         <Download aria-hidden className="size-5" />
         {busy ? "Preparing…" : "Download"}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-56">
-        {KINDS.map(({ kind, words }) => (
-          <DropdownMenuItem key={kind} onClick={() => download(kind)} className="min-h-11 text-base md:text-sm">
+      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+        {KINDS.map(({ kind, words, hint }) => (
+          <DropdownMenuItem key={kind} onClick={() => download(kind)} className="min-h-11 flex-col items-start justify-center gap-0 text-base md:text-sm">
             {words}
+            {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -313,10 +313,13 @@ Whoever may open the deck, Viewers included, can download and print it. The file
 |---|---|
 | **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
 | **Google Slides** | A .pptx file in the Theme's fonts, with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
+| **Plain, for your own template** | The same slides in white, Office's colours and Arial, without the Theme's logo and footer words, to apply your own theme to. |
 
 Charts are shapes, not editable chart data: change numbers in Ziffr and download again. Changes to the file do not come back to Ziffr.
 
-Sample files of the **PowerPoint or Keynote** download were checked in PowerPoint and Keynote. How Google Slides converts the other file has not been checked.
+Sample files of the **PowerPoint or Keynote** download were checked in PowerPoint and Keynote. How Google Slides converts its file has not been checked.
+
+In the **Plain** file, headlines are titles and colours come from the theme, so yours restyles them; the deck's footer, sources and page numbers stay. Text and charts do not move to your template's places. Applying a template has not been checked in any program.
 
 **Print or PDF** opens the deck's print page. Choose **Print or save as PDF**, then **Save as PDF** where your browser asks for a printer. The slides print one to a page of 13.333 by 7.5 in; if the paper is not set for you, choose landscape.
 

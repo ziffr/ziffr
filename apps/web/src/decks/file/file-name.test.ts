@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 import { deckFileName, downloadedWords } from "./file-name";
 
 describe("the name of a deck's file", () => {
-  it("is the deck's name, and says which file is the one for Google Slides", () => {
+  it("is the deck's name, and says which file is the one for Google Slides or the plain one", () => {
     expect(deckFileName("Monthly review", "powerpoint")).toBe("Monthly review.pptx");
     expect(deckFileName("Monthly review", "google")).toBe("Monthly review (Google Slides).pptx");
+    expect(deckFileName("Monthly review", "plain")).toBe("Monthly review (Plain).pptx");
   });
 
   it("holds no format character, so it reads the way it is saved", () => {
@@ -22,8 +23,9 @@ describe("the name of a deck's file", () => {
 });
 
 describe("downloadedWords", () => {
-  it("says which of the two files was saved", () => {
+  it("says which of the files was saved", () => {
     expect(downloadedWords("powerpoint")).toBe("PowerPoint file downloaded");
     expect(downloadedWords("google")).toBe("Google Slides file downloaded");
+    expect(downloadedWords("plain")).toBe("Plain file downloaded");
   });
 });

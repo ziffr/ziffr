@@ -6,6 +6,7 @@ import type { DeckDesignId } from "@ziffr/core/deck-drawing/designs";
 import type { SlideSource } from "@ziffr/core/deck-drawing/slide-type";
 import type { BreakdownRow, CanvasData, Metric } from "@ziffr/core/types";
 import { DECK, slideOf, THEMES } from "../../slides/check/samples";
+import { plainTheme } from "../plain";
 import { FONT_SET, type DeckFileKind } from "../write-deck-file";
 
 const MONTHS = ["2025-10-01", "2025-11-01", "2025-12-01", "2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01"];
@@ -104,7 +105,7 @@ export const sampleInput = (design: DeckDesignId, kind: DeckFileKind, theme = "z
   data: DATA,
   design,
   emphasis: "strong",
-  theme: THEMES[theme]!,
+  theme: kind === "plain" ? plainTheme(THEMES[theme]!) : THEMES[theme]!,
   fonts: FONT_SET[kind],
   slides: SAMPLE_SLIDES,
   ...more,
