@@ -69,6 +69,7 @@ const BUTTONS: [RegExp, string][] = [
   [/^\/invite\//, "Accept the invitation"],
   [/^\/api\/confirm-reply\//, "Check your reply"],
   [/^\/api\/confirm-telegram\//, "Check the request"],
+  [/^\/api\/confirm-teams\//, "Check the request"],
   [/^\/api\/disconnect-chat\//, "Not you? Disconnect it"],
   [/^\/api\/unsubscribe\/again\//, "Get them again"],
   [/^\/connectors/, "Open Connectors"],

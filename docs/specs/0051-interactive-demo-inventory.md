@@ -94,6 +94,7 @@ This is the survey behind [spec 0051](0051-interactive-demo.md), read from the c
 | --- | --- | --- | --- | --- |
 | Slack: connect, disconnect, link, reminders again | `connector-actions:connectSlack`, `disconnectSlack`, `slackLinkCode`, `slackRemindersAgain`, `unlinkSlack` | DB, core, skip | outbound to a real Slack, escalation (a Workspace's bot token) | **keep blocked** |
 | Telegram: on, link, form link, reminders again, unlink | `connector-actions:setTelegram`, `telegramLinkStart`, `telegramFormLinkStart`, `telegramRemindersAgain`, `telegramUnlink` | DB, core, skip | outbound to real chats | **keep blocked** |
+| Teams: link, form link, unlink | `connector-actions:teamsLinkCode`, `teamsFormLinkStart`, `unlinkTeams` | DB, core, skip | outbound to real chats; no demo row can hold a link or a code | **keep blocked** |
 | Email reminders again | `connector-actions:emailRemindersAgain` | DB | outbound | **keep blocked** |
 | A made-up person's preferred channel | `connector-actions:setPreference` | DB | none: the channels are simulated | **open**: it changes where the Outbox shows the next message |
 | Feeds and Feed Keys, a Feed's template download | `feed-actions:createFeed`, `renameFeed`, `deleteFeed`, `createFeedKey`, `revokeFeedKey`, `addFeedToMetric`, `removeFeedFromMetric`, `feed-template-actions:downloadFeedTemplate` | core | escalation: a key in an anonymous visitor's hands lets a program write the shared demo from anywhere, without any of the visit's limits; a Feed's person is a profile | **keep blocked** |
