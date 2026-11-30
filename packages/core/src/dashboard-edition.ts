@@ -7,13 +7,15 @@ import { buildEdition, editionPeriods, type Edition, type EditionMetric } from "
 import { boundedRules, FRONT_PAGE_RULES, type EditionRules } from "./edition-rules";
 import { dashboardWidgets } from "./page-data";
 import { unapprovedTotals } from "./total-parts";
-import type { CanvasData } from "./types";
+import type { CanvasData, Widget } from "./types";
 import { NOT_FINAL_STATES } from "./value-state";
 import { widgetMetricIds } from "./widget-metrics";
 import { allRows, getMetrics, mustRead, withInputs } from "./workspace-data";
 
-/** An Edition with the data it names: `data` is what the Grid of this dashboard sends the same viewer. */
-export type DashboardEdition = { edition: Edition; data: CanvasData };
+/** An Edition with what it was worked out from, for the server to cut down before a browser gets it: `data` and
+ * `widgets` are what the Grid of this dashboard sends the same viewer, and `unapproved` holds, by Metric id, the periods
+ * that were not scored because a value is not approved. */
+export type DashboardEdition = { edition: Edition; data: CanvasData; widgets: Widget[]; unapproved: Record<number, string[]> };
 
 // The periods of each Metric whose value is not approved yet, by its id. A calculated value is not approved while one of
 // the values it is worked out from is not, for the same period, as for an Alert. That is a fact about the value the
@@ -76,5 +78,5 @@ export async function dashboardEdition(actor: Actor, dashboardId: number, opts: 
   });
   // A period comes from a browser: only one the dateline offers is accepted.
   if (opts.period !== undefined && !editionPeriods(metrics).includes(opts.period)) throw new Refused("This dashboard has no value for that period.");
-  return { edition: buildEdition(metrics, boundedRules(opts.rules ?? FRONT_PAGE_RULES), opts.period), data };
+  return { edition: buildEdition(metrics, boundedRules(opts.rules ?? FRONT_PAGE_RULES), opts.period), data, widgets, unapproved: Object.fromEntries(unapproved) };
 }

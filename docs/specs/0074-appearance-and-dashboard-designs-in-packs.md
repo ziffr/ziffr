@@ -206,7 +206,7 @@ A Theme that uses none of this is still written as `/2` or `/1`, so an older Zif
 - **Note Widgets and Findings** follow the briefs, under "Also on this dashboard", as in Read. A Free Layout says "Shown in Grid" and links there. Nothing on the dashboard disappears.
 - **Every value** carries what it carries on the Grid: who sent it and through which Source, corrected, estimated, Unusual, deleted Metric.
 - **The page ends with Ziffr's line** "Every sentence on this page follows from the values by fixed rules. It states no cause and no opinion." It links to **The rules behind the page**: a side panel listing the rules in words, the scores of the Metrics this viewer may see, and each part of the headline with the value it came from.
-- **On a phone** it reads as one column in this order: lead, stories, briefs, also on this dashboard, table, awaited. Headlines are at most three lines at 320 px wide.
+- **On a phone** it reads as one column in this order: lead, stories, briefs, also on this dashboard, table, awaited. Headlines aim for three lines at 320 px wide; a long Metric name may take more. No words are cut.
 
 ### The rules, exactly
 
