@@ -73,12 +73,13 @@ export async function rememberedMetric(actor: Actor, words: string): Promise<num
   return data?.length ? Number(data[0].metric_id) : null;
 }
 
-/** Remembers which Metric the acting person's words meant, in place of any earlier choice for them. Only for the
- * capture operation, which has checked that the person submits to the Metric. */
+/** Remembers which Metric the acting person's words meant, in place of any earlier choice for them. Nothing is kept
+ * for a Metric they do not submit to, whoever calls. */
 export async function rememberChoice(actor: Actor, words: string, metricId: number): Promise<void> {
   const person = own(actor);
   const ws = actor.workspaceId;
   if (!words || words.length > REMEMBERED_WORDS_CHARS) return;
+  if (!(await namesOfSubmittedMetrics(actor)).some((m) => m.metricId === metricId)) return;
   const failed = () => new Error("The choice could not be remembered.");
   const { current, all } = await indexesOf(ws, words);
   const gone = await db().from("remembered_choices").delete().eq("workspace_id", ws).eq("person_id", person).in("words_index", all);
