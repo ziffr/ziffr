@@ -156,7 +156,7 @@ describe("a deck's PowerPoint file", () => {
         data: { ...numbers, themes: [theme] },
         leftOut: 0,
       } as unknown as ReadDeck;
-      const drawing = drawMadeDeck(read, new Date("2026-10-09T10:00:00Z"), { address: DECK.address })!;
+      const drawing = drawMadeDeck(read, "2026-10-09", new Date("2026-10-09T10:00:00Z"), { address: DECK.address })!;
       return open(await writeDeckFile(drawing, { kind: "powerpoint", title: read.deck.name, address: DECK.address, png, now: new Date("2026-10-09T10:00:00Z") }));
     };
     const SECRET = /secret|7,777|7777\.7|2031|metrics\/m99/i;

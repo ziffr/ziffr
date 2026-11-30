@@ -9,6 +9,7 @@ import { MADE_DECKS_ON } from "@ziffr/core/made-decks-on";
 import { FONT_SET, type DeckFileKind } from "@/decks/file/write-deck-file";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { attempt } from "@/lib/action-result";
+import { getToday } from "@/lib/data";
 import { SITE_URL } from "@/lib/sign-in";
 import { currentActor } from "@/lib/viewer";
 
@@ -20,7 +21,7 @@ export async function readDeckForFile(id: number, kind: DeckFileKind) {
     if (!MADE_DECKS_ON || !Number.isSafeInteger(id) || (kind !== "powerpoint" && kind !== "google")) throw new Forbidden();
     const actor = await currentActor();
     const read = await readDeck(actor, id);
-    const drawing = drawMadeDeck(read, new Date(), { fonts: FONT_SET[kind], address: SITE_URL });
+    const drawing = drawMadeDeck(read, await getToday(), new Date(), { fonts: FONT_SET[kind], address: SITE_URL });
     if (!drawing) throw new Forbidden();
     await recordDeckExport(actor, id, "pptx");
     return { name: read.deck.name, drawing, address: SITE_URL };

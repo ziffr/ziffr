@@ -22,6 +22,7 @@ import type { Metric, Period } from "./types";
 import { periodStart, type YearStart } from "./periods";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
+import { workspaceToday } from "./workspace-clock";
 
 /** Values one Feed may record in any 24 hours, across all its keys. */
 export const FEED_VALUES_PER_DAY = sendingLimitDefault("valuesPerFeed");
@@ -238,12 +239,13 @@ export async function feedOverview(feed: FeedActor, page: { after?: number | nul
   const flows = await openWorkflowRows(feed.workspaceId, sealedFlows);
   const due = new Map((flows ?? []).map((w) => [w.id as number, Number((w.config as { dueWorkingDays?: number })?.dueWorkingDays ?? NaN)]));
   const out: FeedMetric[] = [];
+  const day = await workspaceToday(feed.workspaceId);
   for (const { metric: m, workflowId } of items) {
     // Only which periods have a value: the Feed decides what to fetch from that, and learns no number.
     const { data: obs } = await db().from("observations").select("period_start").eq("workspace_id", feed.workspaceId).eq("metric_id", m.id).order("period_start", { ascending: false }).limit(FEED_FILLED_MAX * 2);
     const filled = [...new Set((obs ?? []).map((o) => o.period_start as string))].slice(0, FEED_FILLED_MAX).reverse();
     const d = workflowId !== null ? due.get(workflowId) : undefined;
-    out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, current: periodStart(new Date(), m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled });
+    out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, current: periodStart(day, m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled });
   }
   // The month the workspace's year starts in, so a Feed knows which months a quarter or year spans.
   return { name: f.name, yearStartMonth: await yearStartOf(feed.workspaceId), metrics: { items: out, next: rest.length > limit ? items[items.length - 1].metric.id : null } };
@@ -303,6 +305,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
   if (!Array.isArray(items) || items.length > FEED_BATCH_MAX) throw new Error(`A batch holds 1 to ${FEED_BATCH_MAX} items.`);
   const mine = new Map((await feedMetricRows(feed)).map((x) => [x.metric.slug, x]));
   const results: FeedItemResult[] = [];
+  const day = await workspaceToday(feed.workspaceId);
   for (const raw of items) {
     const slug = String(raw?.metric ?? "");
     const named = raw?.period ? String(raw.period) : null;
@@ -311,7 +314,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
     if (!target) { results.push({ metric: slug, period: named, status: "refused", code: "not_found", detail: "This Feed does not submit values to that Metric." }); continue; }
     const value = Number(raw.value);
     const breakdown = (Array.isArray(raw.breakdown) ? raw.breakdown : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
-    const period = named ?? periodStart(new Date(), target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
+    const period = named ?? periodStart(day, target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
     const r = await submitValue({
       source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
       text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),

@@ -12,7 +12,7 @@ import { ServerFault } from "./server-fault";
  * and its done check read this list too. A Contact's name is sealed in their person row (`profiles`), which belongs to
  * that one Workspace; members' own profiles belong to the person and stay in clear (spec 0028). */
 export const SEALED_COLUMNS = {
-  thread_messages: ["body"],
+  thread_messages: ["body", "correction_rows"],
   // A Question's text and the label of the Breakdown row it points at (sealed again for the Action's own row, so that
   // it opens with the Action, not with the Breakdown).
   actions: ["question", "breakdown_label"],

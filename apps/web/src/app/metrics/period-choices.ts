@@ -7,8 +7,8 @@ import type { Period } from "@ziffr/core/types";
 export type PeriodChoice = { value: string; label: string };
 
 /** The latest periods, newest first, with `include` among them. */
-export function periodChoices(period: Period, yearStart: YearStart, include?: string): PeriodChoice[] {
-  const current = periodStart(new Date(), period, yearStart);
+export function periodChoices(period: Period, yearStart: YearStart, today: string, include?: string): PeriodChoice[] {
+  const current = periodStart(today, period, yearStart);
   const days = Array.from({ length: 24 }, (_, i) => shiftPeriod(current, period, -i));
   if (include && !days.includes(include)) days.push(include);
   return days.sort().reverse().map((value) => ({ value, label: periodLabel(value, period, yearStart, true) }));

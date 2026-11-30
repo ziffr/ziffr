@@ -20,16 +20,16 @@ const read = (themes: Theme[], hidden = false): ReadDeck => ({
 
 describe("a deck Ziffr made, drawn for the screen", () => {
   it("draws the slides it was given and leaves hidden ones out", () => {
-    expect(drawMadeDeck(read([theme]))!.slides.map((s) => s.type)).toEqual(["cover", "about"]);
-    expect(drawMadeDeck(read([theme], true))!.slides.map((s) => s.type)).toEqual(["cover"]);
+    expect(drawMadeDeck(read([theme]), "2026-11-30")!.slides.map((s) => s.type)).toEqual(["cover", "about"]);
+    expect(drawMadeDeck(read([theme], true), "2026-11-30")!.slides.map((s) => s.type)).toEqual(["cover"]);
   });
 
   it("draws nothing when the Workspace has no Theme", () => {
-    expect(drawMadeDeck(read([]))).toBeNull();
+    expect(drawMadeDeck(read([]), "2026-11-30")).toBeNull();
   });
 
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {
-    const drawing = drawMadeDeck(read([theme]))!;
+    const drawing = drawMadeDeck(read([theme]), "2026-11-30")!;
     const html = renderToStaticMarkup(<Presenter name="Review" drawing={drawing} start={1} back="/decks" />);
     expect(html).toContain("Slide 2 of 2");
     expect(html).toContain('aria-label="Previous slide"');

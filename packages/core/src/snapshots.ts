@@ -28,7 +28,7 @@ import { dataAsOf, firstValueEnd, snapshotChoicesFor, snapshotPeriod, type Snaps
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
 import { widgetMetricIds } from "./widget-metrics";
-import { localTime } from "./workspace-clock";
+import { workspaceToday } from "./workspace-clock";
 import type { CanvasData, Widget, WidgetSettings } from "./types";
 import { yearStartOf } from "./fiscal-year";
 import { keptUnit } from "./units";
@@ -78,12 +78,6 @@ const MAX_FROZEN = 7_500_000;
 /** How many Snapshots a dashboard keeps at most, and how far back one may be taken, in years. */
 export const MAX_SNAPSHOTS = sendingLimitDefault("snapshotsPerDashboard");
 const MAX_YEARS_BACK = 10;
-
-/** Today in the workspace's own time zone, as yyyy-mm-dd. */
-async function workspaceToday(ws: string): Promise<string> {
-  const { data } = await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle();
-  return localTime(new Date(), (data?.time_zone as string | undefined) ?? "UTC").day;
-}
 
 /** A Snapshot as lists show it, without its frozen part. */
 export type SnapshotSummary = {

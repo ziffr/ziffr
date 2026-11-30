@@ -24,6 +24,7 @@ import { announceNewAction } from "./action-state";
 import { checklistAbout } from "./checklist-about";
 import { RESUME_LINK, RESUME_REF } from "./internal/delivery-send";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { workspaceToday } from "./workspace-clock";
 
 /** A path in Ziffr as a link that works outside it (in an email): ZIFFR_SITE_URL in front, when it is set. */
 export const linkTo = (path: string) => `${(process.env.ZIFFR_SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
@@ -188,7 +189,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A Derived Metric is computed and an Archived Metric asks for nothing: neither is ever prompted for.
   if (!metric || !person || !token || metric.formula || metric.archived_at) return false;
   const ys = await yearStartFor(metric.workspace_id, metric.period as Period);
-  const current = periodStart(new Date(), metric.period as Period, ys);
+  const current = periodStart(await workspaceToday(metric.workspace_id), metric.period as Period, ys);
   const period = input.period ?? current;
   const label = period !== current ? `for ${periodLabel(period, metric.period as Period, ys)}` : CURRENT_PERIOD[metric.period as Period];
   const question = `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;

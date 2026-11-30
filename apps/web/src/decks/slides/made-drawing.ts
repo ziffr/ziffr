@@ -19,8 +19,9 @@ function periodOf(read: ReadDeck): string {
 }
 
 /** The drawing of every slide of a deck as one person is sent it, or null when the Workspace has no Theme to draw in.
+ * `today` is the day it is in the Workspace (which periods run); `now` is only the date written on the slides.
  * A file asks for its own fonts and for links at the Installation's address. */
-export function drawMadeDeck(read: ReadDeck, now: Date = new Date(), file: Pick<DeckDrawingInput, "fonts" | "address"> = {}): DeckDrawing | null {
+export function drawMadeDeck(read: ReadDeck, today: string, now: Date = new Date(), file: Pick<DeckDrawingInput, "fonts" | "address"> = {}): DeckDrawing | null {
   const theme = themeFor(read.data.themes, read.deck.themeId);
   if (!theme) return null;
   const { description } = read.deck;
@@ -34,7 +35,7 @@ export function drawMadeDeck(read: ReadDeck, now: Date = new Date(), file: Pick<
     footer: read.deck.footer,
     period: periodOf(read),
     date: DAY.format(now),
-    today: now.toISOString().slice(0, 10),
+    today,
     ...file,
   });
 }

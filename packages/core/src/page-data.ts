@@ -14,6 +14,7 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { getMetrics, getObservation, getSeriesOf } from "./workspace-data";
+import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -31,7 +32,7 @@ import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
 import { isDescribed } from "./deck-form";
 import { snapshotAccess } from "./snapshots";
 import { nameHider } from "./hide-names";
-import type { Action, Metric, Period, Point, Token, Widget } from "./types";
+import type { Action, Metric, Period, Point, ThreadMessage, Token, Widget } from "./types";
 import { periodLabel, periodStart } from "./periods";
 import { askedPeriods } from "./asked-periods";
 import { standingInWords } from "./stand-in-words";
@@ -41,6 +42,7 @@ import { numberStyleOf } from "./workspace-settings";
 import { ensureWorkspaceKey } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
 import { personBlocked } from "./user-block";
+import { workspaceToday } from "./workspace-clock";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -252,7 +254,7 @@ export async function metricCatalog(actor: Pick<Actor, "workspaceId">) {
 export async function metricExtras(actor: Actor, metricId: number, period: Period) {
   await assertSeesMetrics(actor, [metricId]);
   const ws = actor.workspaceId;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await workspaceToday(ws);
   const current = workingPeriod(today, period, await yearStartFor(ws, period));
   const [{ data: tokens }, { data: workflows }, { data: row }, { data: state }, { data: waiting }] = await Promise.all([
     db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for").eq("workspace_id", ws).eq("metric_id", metricId),
@@ -369,7 +371,7 @@ export async function actionThread(actor: Actor, id: number) {
       db().from("thread_messages").select("*").eq("workspace_id", ws).eq("action_id", id).order("created_at"),
       db().from("deliveries").select("id, connector, recipient_id, kind, external_ref, created_at").eq("workspace_id", ws).eq("action_id", id).order("id"),
     ]);
-    return { action, metric: null, about, chartMetric: null, seesMetric: false, observation: null, chart: [] as Point[], messages: await openRows("thread_messages", ws, messages), deliveries: deliveries ?? [], externalLinks: [] as { system: string; url: string | null }[] };
+    return { action, metric: null, about, chartMetric: null, seesMetric: false, observation: null, late: null, chart: [] as Point[], messages: withoutKeptRows(await openRows("thread_messages", ws, messages)), deliveries: deliveries ?? [], externalLinks: [] as { system: string; url: string | null }[] };
   }
   const metric = metrics.find((m) => m.id === action.metric_id);
   if (!metric) return null;
@@ -392,7 +394,34 @@ export async function actionThread(actor: Actor, id: number) {
   // Security: someone on the Action who does not see its Metric gets only these few fields of it, never its
   // description, settings or Workflow; the whole Metric, for the chart, only goes to a viewer who sees it.
   const named: ActionMetric = { id: metric.id, name: metric.name, slug: metric.slug, period: metric.period, owner_id: metric.owner_id, decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position };
-  return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, chart, messages: await openRows("thread_messages", ws, messages), deliveries: deliveries ?? [], externalLinks };
+  const thread = withoutKeptRows(await openRows("thread_messages", ws, messages));
+  // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
+  const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
+  return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };
+}
+
+// A Thread's messages without the rows a late value keeps until it is accepted: no page shows them.
+function withoutKeptRows<T extends object>(messages: T[]): T[] {
+  return messages.map((m) => ({ ...m, correction_rows: undefined }));
+}
+
+// What the Metric Owner is shown on a Thread with a late addition: the period's value now, and for each one still open
+// what accepting it makes of that value, or why it cannot be accepted.
+async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"] }, action: Action, messages: object[]) {
+  const thread = messages as ThreadMessage[];
+  const first = thread.reduce<ThreadMessage | null>((f, m) => (f === null || m.id < f.id ? m : f), null);
+  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(metric.submission_rule, action, first) ? first : null;
+  const open = thread.filter((m) => m.correction_apply || m === earlier);
+  if (!open.length) return null;
+  const latest = await latestOfPeriod(ws, metric.id, action.period_start);
+  const accepting = Object.fromEntries(open.filter((m) => m.correction_status === "proposed").map((m) => {
+    if (m === earlier) return [m.id, { refused: LATE_BEFORE_ADDING, change: null }];
+    const apply = m.correction_apply as LateApply;
+    const refused = lateApplyOf(metric.submission_rule) === apply ? null : lateRuleChanged(apply);
+    return [m.id, { refused, change: apply === "add" ? afterAdding(latest, Number(m.correction_value), m.author_id) : null }];
+  }));
+  // Where all values are kept, a figure proposed in this Thread replaces none of them, so none is shown beside it.
+  return { current: metric.submission_rule === "keep_both" ? null : (latest?.value ?? null), accepting };
 }
 
 /** A personal form link's page, for anyone holding the code: the Metric, whose form it is, this period's value, and
@@ -419,7 +448,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   // The form shows the description; how it is calculated is for those the Metric is shared with, so it stays here (spec 0060).
   const metric = { ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null };
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
-  const period = periodStart(new Date(), metric.period, yearStart);
+  const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);
