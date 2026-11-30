@@ -7,8 +7,11 @@ import type { CanvasData, Metric } from "../../types";
 /** What a slide of these Metrics is about, the first leading. */
 export const subjectOf = (metrics: Metric[]): HeadlineSubject => (metrics.length === 1 ? { show: "metric", metric: metrics[0]! } : { show: "metrics", metrics });
 
-/** Ziffr's headline for a slide that shows this, on this day. */
-export const headlineOf = (subject: HeadlineSubject, data: CanvasData, today: string): string => deckHeadlines(subject, { ...data, today })[0]?.text ?? "";
+/** Ziffr's headlines for a slide that shows this, on this day, best first. */
+export const headlinesOf = (subject: HeadlineSubject, data: CanvasData, today: string): string[] => deckHeadlines(subject, { ...data, today }).map((h) => h.text);
+
+/** The first of them. */
+export const headlineOf = (subject: HeadlineSubject, data: CanvasData, today: string): string => headlinesOf(subject, data, today)[0] ?? "";
 
 /** A gap table's: how many of its rows are below what they are held against. */
 export function gapHeadline(name: string, against: string, gaps: readonly (number | null)[]): string {

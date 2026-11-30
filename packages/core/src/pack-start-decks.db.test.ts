@@ -23,6 +23,17 @@ import { themeFor } from "./themes";
 import { getMetrics } from "./workspace-data";
 
 vi.mock("./made-decks-on", () => ({ MADE_DECKS_ON: true }));
+const noSlides = vi.hoisted(() => ({ on: false }));
+vi.mock("./deck-template-slides", async (original) => {
+  const real = await original<typeof import("./deck-template-slides")>();
+  return {
+    ...real,
+    describeFromTemplate: (...args: Parameters<typeof real.describeFromTemplate>) => {
+      if (noSlides.on) throw new real.NoSlide();
+      return real.describeFromTemplate(...args);
+    },
+  };
+});
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const DRAWINGS = process.env.ZIFFR_DECK_DRAWINGS;
@@ -42,8 +53,8 @@ async function setUp(packId: string) {
   const choices: StartChoices = { ...defaultChoices(steps), lines, confirmed: { assistantTexts: true } };
   let step = await startPackStep(by, { included: packId }, choices);
   for (let i = 0; !step.done && i < 20; i++) step = await startPackStep(by, { included: packId }, choices, step.run);
-  expect(step.done).toBe(true);
-  return { w, by };
+  if (!step.done) throw new Error("The Pack was not set up.");
+  return { w, by, result: step.result };
 }
 
 /** Records the Sample Data of the Pack's own preview for every Metric that takes values: each takes the series of the
@@ -100,6 +111,18 @@ describe.each([
     if (DRAWINGS) {
       mkdirSync(DRAWINGS, { recursive: true });
       writeFileSync(path.join(DRAWINGS, `${packId.split("/")[1]}.json`), JSON.stringify(drawing));
+    }
+  });
+
+  it("is set up without a deck of which no slide can be made, and says so", async () => {
+    noSlides.on = true;
+    try {
+      const { w, result } = await setUp(packId);
+      expect(result.decks).toEqual([]);
+      expect(result.leftOut).toContainEqual({ name, why: "None of its slides can be made from these numbers." });
+      expect((await db().from("decks").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    } finally {
+      noSlides.on = false;
     }
   });
 

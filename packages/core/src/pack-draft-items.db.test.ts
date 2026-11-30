@@ -115,6 +115,16 @@ describe("taking real things into a Pack Draft", () => {
   });
 });
 
+describe("a deck Ziffr makes", () => {
+  it("is not offered, as taking it would be refused", async () => {
+    const { w, actor, ann } = await setUp();
+    await createDeck(actor, "Drawn deck");
+    const made = (await db().from("decks").insert({ name: "Made deck", made: true, owner_id: ann, workspace_id: w.id }).select("id").single().throwOnError()).data!.id as number;
+    expect(names((await packDraftOptions(actor)).decks)).toEqual(["Drawn deck"]);
+    await expect(createPackDraftFromWorkspace(actor, { name: "Mine", pick: { decks: [made] } })).rejects.toThrow(Refused);
+  });
+});
+
 describe("what a person cannot see", () => {
   it("is neither offered nor taken: another's dashboard, deck and Metric, and another Workspace's things", async () => {
     const { actor, ben, other, revenue, dash } = await setUp();

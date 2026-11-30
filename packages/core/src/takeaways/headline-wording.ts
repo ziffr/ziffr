@@ -30,6 +30,7 @@ export const HEADLINE_EN = {
   "hl-rose-streak": "{name} rose {n} {periodsOf|n} in a row, to {value} {when}",
   "hl-fell-streak": "{name} fell {n} {periodsOf|n} in a row, to {value} {when}",
   "hl-all-on": "All {m} targets met {when}",
+  "hl-both-on": "Both targets met {when}",
   "hl-some-off": "{n} of {m} targets met {when}; not met: {names}",
   "hl-none-on": "None of {m} targets met {when}",
   "hl-largest-part": "largest part",

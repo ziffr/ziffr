@@ -14,7 +14,7 @@ import type { Obj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
 import { cannotHeadline, headlineOf } from "./headlines";
-import { latestPoint, listedData, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn, type Listed } from "./listed";
+import { afterWord, latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn } from "./listed";
 
 /** One column of a bridge: where it starts and ends, and its figure as written. */
 export type BridgeColumn = { label: string; from: number; to: number; text: string; kind: "end" | "part" | "rest" };
@@ -158,7 +158,7 @@ export const bridge: SlideType<BridgeContent> = {
     if ("cannot" in found) return cannot(found.cannot);
     const was = valueIn(metric, listed.data, before);
     const is = valueIn(metric, listed.data, after)!;
-    if (was === null) return cannot(`${name} has no value for ${periodWords(metric, data, before)}, so there is no change to split.`);
+    if (was === null) return cannot(`${name} has no value for ${afterWord(periodWords(metric, data, before))}, so there is no change to split.`);
     const worked = workOut(found.parts, { before: was, after: is });
     if (!worked.ok) return cannot(`${name} has no parts to show for these periods.`);
     const shown = worked.parts.length > BRIDGE_STEPS ? worked.parts.slice(0, BRIDGE_STEPS - 1) : worked.parts;
@@ -185,7 +185,7 @@ export const bridge: SlideType<BridgeContent> = {
     ].filter(Boolean);
     return {
       headline: headlineOf({ show: "change", metric, period: after, parts: found.parts }, listed.data, deck.today),
-      source: sourceOf(listed.metrics, `${periodWords(metric, data, before)} to ${periodWords(metric, data, after)}`),
+      source: sourceOf(listed.metrics, `${periodWords(metric, data, before)} to ${midLine(periodWords(metric, data, after))}`),
       note: notes.join(" ") || undefined,
       content: {
         title: `${name}, change since the period before`,
