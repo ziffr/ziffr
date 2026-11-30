@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const BATCH = 4;
 
 /** One Pack to pick, with its drawing and the address of its own set-up. */
-export type OfferedPack = DashboardPackCard & { drawing: PackCardDrawing; href: string };
+type OfferedPack = DashboardPackCard & { drawing: PackCardDrawing; href: string };
 
 /** What is known of the offer: the Packs so far, whether more are on the way, and why there are none. */
 export type DashboardPacks = { packs: OfferedPack[]; looking: boolean; problem: "unreachable" | "failed" | null };
