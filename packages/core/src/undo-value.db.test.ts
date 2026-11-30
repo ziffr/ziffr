@@ -333,6 +333,26 @@ describe("Undo while a Workflow works", () => {
     expect(await getState(t.m.id, period)).toBeFalsy();
   });
 
+  it("asks nothing about a restored published value when the Undo lands before the state is written", async () => {
+    const t = await judged("someone");
+    await t.submit(10);
+    await approve(t.w.id, (await t.open())[0]!.id as number, t.ada);
+    await t.submit(20, silent());
+    // The Undo comes after the step's last look for one, while the new Approval is sent out.
+    at.delivering = () => t.undo();
+    await onValue(t.m.id, period, t.ann);
+    expect(at.delivering).toBeNull();
+    expect(await t.values()).toEqual([10]);
+    expect(await getState(t.m.id, period)).toMatchObject({ state: "published", approval_action_id: null });
+    expect(await t.open()).toEqual([]);
+    // The write itself refuses a step that began before the Undo, whatever it decided, such as a Lock.
+    const write = async (undos: number) => (await db().rpc("set_period_state_unless_undone", { p_metric: t.m.id, p_period: period, p_undos: undos, p_state: { state: "locked" } })).data;
+    expect(await write(0)).toBe(false);
+    expect((await getState(t.m.id, period))?.state).toBe("published");
+    expect(await write(1)).toBe(true);
+    expect((await getState(t.m.id, period))?.state).toBe("locked");
+  });
+
   const later = async (metricId: number) => { await db().from("period_states").update({ updated_at: new Date(Date.now() - 3600_000).toISOString() }).eq("metric_id", metricId); };
   const today = () => new Date().toISOString().slice(0, 10);
 

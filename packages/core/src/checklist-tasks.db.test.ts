@@ -390,7 +390,7 @@ describe("every reader of actions.metric_id", () => {
     "webhook-events.ts": "no Action event without a Metric",
       "webhook-inbound.ts": "no Webhook answers a Checklist Task",
       "webhook-send.ts": "a send for an Action with no Metric is dropped",
-      "workflow-engine.ts": "approval and Self-check steps read their own Action by id",
+      "workflow-engine.ts": "approval and Self-check steps read their own Action by id, and a round's earlier tasks by those two purposes",
       "workspace-data.ts": "the Actions page and its count: readableActions decides",
     };
     const dir = join(__dirname);

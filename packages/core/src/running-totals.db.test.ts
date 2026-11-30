@@ -136,9 +136,10 @@ describe("Close the period before the Due Date", () => {
 
 describe("Undo of a value added to a running total", () => {
   /** Ann adds `values` to one period's total, as values arriving on the day `asOf` (today without it). */
-  async function added({ steps, period = running(), values = [5, 2], asOf }: { steps?: (ben: string) => WorkflowStep[]; period?: string; values?: number[]; asOf?: (due: string) => string } = {}) {
+  async function added({ steps, period = running(), values = [5, 2], asOf, asked }: { steps?: (ben: string) => WorkflowStep[]; period?: string; values?: number[]; asOf?: (due: string) => string; asked?: boolean } = {}) {
     const x = await setup(steps);
     await x.w.share(x.m.id, x.ann);
+    if (asked) expect((await db().from("period_states").insert({ workspace_id: x.w.id, metric_id: x.m.id, period_start: period, state: "asked" })).error).toBeNull();
     const ann = x.w.actor(x.ann, "member");
     const afterValue: typeof submissionEffects.afterValue = (metricId, p, submitterId, opts) => onValue(metricId, p, submitterId, { ...opts, ...(asOf ? { asOf: asOf(x.due(p)) } : {}) });
     for (const value of values) expect(await submitObservation(ann, x.m.slug, { value, period }, { notifyCorrection: vi.fn(async () => {}), afterValue })).toMatchObject({ ok: true });
@@ -184,6 +185,53 @@ describe("Undo of a value added to a running total", () => {
     await runWorkflows(w.id, nextDay(due(period)), sara);
     expect(await stored(period)).toEqual({ state: "asked", so_far: false });
     expect(await tasks()).toBe(0);
+  });
+
+  it("leaves no total behind where it empties a period that was asked for", async () => {
+    const { period, stored, undo } = await added({ values: [5], asked: true });
+    expect(await stored(period)).toEqual(soFar);
+    expect(await undo()).toMatchObject({ empty: true });
+    expect(await stored(period)).toEqual({ state: "asked", so_far: false });
+  });
+
+  it("is finished by one of two runs at the same moment", async () => {
+    const x = await added();
+    const { w, sara, m, period, stored, due, tasks } = x;
+    // Ann is the only Approver, so who else may approve is looked up before anything is written. With another Approver
+    // named, nothing is looked up and the second run would never start.
+    await saveWorkflow(w.actor(sara), x.workflowId, "Close", { dueWorkingDays: 3, lockSummary: true, steps: every(x.ann) });
+    const day = nextDay(due(period));
+    const claim = async () => (await db().from("period_states").select("finishing_since").eq("metric_id", m.id).eq("period_start", period).single()).data!.finishing_since as string | null;
+    let held: string | null = null;
+    // The second run starts while the first, holding the total, looks up who may approve it.
+    const second = async () => {
+      held = await claim();
+      if (held === null) at.lookingForApprovers = second;
+      else await runWorkflows(w.id, day, sara);
+    };
+    at.lookingForApprovers = second;
+    await runWorkflows(w.id, day, sara);
+    expect(held).not.toBeNull();
+    expect(await stored(period)).toEqual(waiting);
+    // Not one Approval asked twice, of which one is closed again.
+    expect((await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval")).data).toHaveLength(1);
+    expect(await tasks()).toBe(1);
+    expect(await claim()).toBeNull();
+  });
+
+  it("leaves a claimed total alone until the claim is long over", async () => {
+    const { w, sara, m, period, stored, due, tasks } = await added({ steps: every });
+    const day = nextDay(due(period));
+    const claim = async (minutesAgo: number) => { await db().from("period_states").update({ finishing_since: new Date(Date.now() - minutesAgo * 60_000).toISOString() }).eq("metric_id", m.id).eq("period_start", period); };
+    await claim(1);
+    await runWorkflows(w.id, day, sara);
+    expect(await stored(period)).toEqual(soFar);
+    expect(await tasks()).toBe(0);
+    // As left by a run that stopped before it was done.
+    await claim(10);
+    await runWorkflows(w.id, day, sara);
+    expect(await stored(period)).toEqual(waiting);
+    expect(await tasks()).toBe(1);
   });
 
   it("writes no task for a total undone while it is being finished", async () => {
