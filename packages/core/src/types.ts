@@ -1,4 +1,6 @@
 /** The shapes of Ziffr's domain objects, shared by the core, the web app, the API and the MCP server (GLOSSARY.md). */
+import type { DescribedDeckTemplateFile } from "@ziffr/pack/described-deck-template";
+import type { AskNote } from "./ask-note";
 import type { NumberStyle } from "./number-style";
 import type { AttainmentMethod } from "./attainment-method";
 
@@ -40,6 +42,14 @@ export type MetricDescription = {
   name: string;
   aggregation: Aggregation;
   description: string;
+  /** How it is calculated (GLOSSARY: Calculation Note): what counts, where it comes from, adjustments. Null or missing
+   * where nothing is written. */
+  calculation_note?: string | null;
+  /** Set for a Total (GLOSSARY: Total): where its target comes from, and whether its owner opened its numbers to people
+   * who do not see every part. Its `formula` then only names its parts, so that it reads as calculated from them. */
+  total?: { targets: "own" | "parts"; open: boolean; /** Why it shows this reader no number, where it shows none. */ note?: string };
+  /** Set for a formula that reads a Total, so that its numbers are held as the Total's are. */
+  reads_total?: boolean;
   unit: string;
   unit_position: UnitPosition;
   format: Format;
@@ -52,6 +62,9 @@ export type MetricDescription = {
   sources: SourceId[];
   /** How its Attainment is computed (GLOSSARY: Attainment); null follows the Workspace's default. */
   attainment_method: AttainmentMethod | null;
+  /** When it asks for a Value Note after only a number came in (spec 0064); missing where a description carries none,
+   * which is the default. A Derived Metric has no such setting: nobody sends it values. */
+  ask_note?: AskNote;
 };
 
 /** A metric with its owner and, for a Derived Metric, its formula. */
@@ -184,6 +197,8 @@ export type ThreadMessage = {
   body: string;
   correction_value: number | null;
   correction_status: "proposed" | "accepted" | "declined" | null;
+  /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
+  correction_apply?: "add" | "keep_both" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;
@@ -200,7 +215,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "design";
+export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -243,6 +258,8 @@ export type Panel = {
 
 /** Everything a widget can be set to; each view uses the parts it needs. */
 export type WidgetSettings = {
+  /** What a slide's Slide Element draws (GLOSSARY: Slide Element; spec 0057): only on the view "slide". */
+  element?: import("@ziffr/pack/slide-element").SlideElement;
   /** How many periods it shows: of its Display Period when it has one. */
   window?: number;
   /** Show by (GLOSSARY: Display Period): a period longer than the Metric's own; absent means its own. */
@@ -266,7 +283,13 @@ export type WidgetSettings = {
   period?: string | null;
   /** Comparison strip (GLOSSARY: Comparison); undefined means the default. */
   compare?: import("./compare").CompareKey[];
+  /** Whether the Comparison strip shows Attainment of the target, whatever `compare` holds; undefined means it does. */
+  compareTarget?: boolean;
   fullPeriods?: boolean;
+  /** What a Note Widget says (GLOSSARY: Note Widget): plain text, drawn as text only. Its heading is the widget's title. */
+  note?: string;
+  /** Whether a Note Widget is drawn highlighted, as a callout. */
+  noteHighlight?: boolean;
   /** Free layout: a tldraw document with its artboard, and the latest period per metric when it was drawn. */
   canvas?: { document: unknown; stamp: Record<string, string> } | null;
   /** Draws only the Metric periods complete by this day (yyyy-mm-dd): a deck made from a Snapshot (spec 0013). */
@@ -322,6 +345,9 @@ export type CanvasData = {
   projections: Record<number, Point[]>;
   /** Condensed Values per metric id (GLOSSARY: Condensed Value); a missing key means none, or not sent. */
   condensed?: Record<number, import("./condensed-parts").CondensedPoint[]>;
+  /** By Total id, the Metrics it adds up that the viewer sees (GLOSSARY: Total): what a gap table of a Total draws its
+   * rows from. Left out where nothing of the kind goes out, as with a Snapshot. */
+  totalLists?: Record<number, import("./total-lists").SeenList>;
   /** Breakdowns per metric id, then per period (GLOSSARY: Breakdown). */
   breakdowns: Record<number, Record<string, BreakdownRow[]>>;
   /** The team's Widget Templates (GLOSSARY: Widget Template). */
@@ -340,6 +366,9 @@ export type CanvasData = {
   /** Periods per metric id whose value waits for Approval, and periods that are locked (GLOSSARY: Approval, Lock). */
   pending: Record<number, string[]>;
   locked: Record<number, string[]>;
+  /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: Submission Rule):
+   * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
+  soFar?: Record<number, string[]>;
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
    * is drawn or compared begins. Always the workspace's own now, also for a Snapshot taken under another. */
   yearStart: YearStart;
@@ -358,10 +387,13 @@ export type CanvasData = {
 /** exampleIds: the metrics it was made with; each viewer sees only the names of those they can see. */
 /** suggests: in a template from a Pack, the key of the Pack's Metric Catalog entry it suggests. */
 export type Slot = { label: string; multiple: boolean; exampleIds?: number[]; suggests?: string };
-type TemplateBase = { id: number; owner_id: string; name: string; description: string; slots: Slot[]; w: number; h: number; updated_at: string };
+/** pack: the name of the installed Pack a template came with, offered under that name. */
+type TemplateBase = { id: number; owner_id: string; name: string; description: string; slots: Slot[]; w: number; h: number; updated_at: string; pack?: string };
 /** A widget saved with its metrics left open: settings keep Panel.slot instead of metric ids. */
 export type WidgetTemplate = TemplateBase & { kind: "widget"; view: TemplateId; body: { metricSlots: number[]; settings: WidgetSettings; title?: string | null } };
-/** One shape on a slide, in slide coordinates. Widget shapes carry their template part instead of metrics. */
+/** One shape on a slide, in slide coordinates. In a template, widget shapes carry their template part instead of
+ * metrics, and a text box with live words the Slots it names (`textSlots`). On a deck, such a box names its Metrics
+ * in `meta.metrics` (slide-text.ts). */
 export type SlideShape = {
   type: string;
   x: number;
@@ -370,9 +402,11 @@ export type SlideShape = {
   opacity: number;
   props: Record<string, unknown>;
   widget?: { metricSlots: number[]; settings: WidgetSettings; title: string | null };
+  meta?: { metrics?: number[] };
+  textSlots?: number[];
 };
-/** The shapes a slide layout keeps. */
-export type SlideBody = { shapes: SlideShape[] };
+/** The shapes a slide layout keeps; `cover` marks a cover slide (spec 0057). */
+export type SlideBody = { shapes: SlideShape[]; cover?: boolean };
 /** A whole slide saved with its metrics left open (a slide layout). */
 export type SlideTemplate = TemplateBase & { kind: "slide"; view: "slide"; body: SlideBody };
 /** A team's Widget Template: for one widget, or a whole slide. */
@@ -380,7 +414,12 @@ export type TeamTemplate = WidgetTemplate | SlideTemplate;
 
 /** The slides a Deck Template keeps (GLOSSARY: Deck Template), all sharing the template's Slots, and the Theme a deck
  * made from it starts with, if the Workspace still has it. */
-export type DeckTemplateBody = { slides: SlideBody[]; themeId?: number | null };
+export type DeckTemplateBody = {
+  slides: SlideBody[];
+  themeId?: number | null;
+  /** The ziffr.deck-template/4 file of a template Ziffr makes a deck from (spec 0069); its `slides` are then empty. */
+  made?: DescribedDeckTemplateFile;
+};
 /** A whole deck saved with its Metrics left open (GLOSSARY: Deck Template). */
 export type DeckTemplate = TemplateBase & { kind: "deck"; view: "deck"; body: DeckTemplateBody };
 /** A step of a Workflow Template: a Workflow's step with its Approvers left open, only how many to pick. */
@@ -431,7 +470,7 @@ export type ThemeSlides = {
 export type SlideDesign = ThemeSlides & { background_color: string; text_color: string };
 
 /** GLOSSARY: Theme. Colours are hex so the PowerPoint export can use them as they are. */
-export type FontId = "general-sans" | "inter" | "ibm-plex-sans" | "libre-franklin" | "source-serif" | "playfair" | "georgia" | "arial" | "geist-mono" | "ibm-plex-mono";
+export type FontId = "general-sans" | "inter" | "ibm-plex-sans" | "libre-franklin" | "source-serif" | "playfair" | "georgia" | "arial" | "geist-mono" | "ibm-plex-mono" | "geologica" | "geologica-sharp" | "bricolage-grotesque" | "bricolage-condensed" | "newsreader";
 /** The colours, fonts and card style of a Theme. Colours are hex so the PowerPoint export can use them as they are. */
 export type ThemeTokens = {
   /** Behind the cards: the dashboard desk. */
@@ -449,6 +488,14 @@ export type ThemeTokens = {
   bad: string;
   /** The target band. */
   band: string;
+  /** A dark panel behind words (Slide Elements, spec 0057); absent, as are the three after it: worked out from the others. */
+  cover?: string;
+  /** Words on the cover colour. */
+  coverText?: string;
+  /** The accent that reads on the cover colour. */
+  coverAccent?: string;
+  /** A pale accent. */
+  soft?: string;
   fontHeading: FontId;
   fontBody: FontId;
   fontFigures: FontId;
@@ -462,8 +509,8 @@ export type ThemeTokens = {
    * designed, for brand decks and anything that must look the same for everyone. */
   appearance?: "follow" | "fixed";
 };
-/** The colours of a Theme's dark variant. */
-export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band">;
+/** The colours of a Theme's dark variant. A colour of Slide Elements left out is worked out, the cover as designed. */
+export type ThemeDarkColours = Pick<ThemeTokens, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent" | "data" | "good" | "bad" | "band" | "cover" | "coverText" | "coverAccent" | "soft">;
 /** A named look for everything that shows numbers (GLOSSARY: Theme). */
 export type Theme = { id: number; owner_id: string; name: string; tokens: ThemeTokens; slides: ThemeSlides; is_default: boolean; updated_at: string };
 
@@ -518,4 +565,4 @@ export type Workflow = { id: number; owner_id: string; name: string; config: Wor
 /** Where a metric's period is in its Workflow. */
 export type PeriodStateName = "asked" | "submitted" | "approval" | "published" | "locked";
 /** A metric's period in its Workflow, with the steps done and the current approval. */
-export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string };
+export type PeriodState = { metric_id: number; period_start: string; state: PeriodStateName; done_steps: number[]; approval_step: number | null; approval_action_id?: number | null; approval_for?: string | null; note: string | null; updated_at: string; /** With "submitted": a running total that is not final before its Due Date (spec 0077). */ so_far?: boolean };

@@ -2,13 +2,70 @@
 // Packs (spec 0030, GLOSSARY: Pack): thin calls into the core, which checks the file again on the server, and who may
 // install, update or uninstall (Owners and Admins; Owners for a Pack with Themes; never in the demo).
 import { revalidatePath } from "next/cache";
+import { notFound } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
-import { installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace } from "@ziffr/core/marketplace";
-import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest } from "@ziffr/core/pack-export";
+import { deletePackDraft } from "@ziffr/core/pack-drafts";
+import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
+import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
+import { findPacks, installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
+import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
+import { dashboardPackOffer } from "@ziffr/core/dashboard-pack-offer";
+import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
+import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
 import { readPackUpdate, readUninstall, takeNewVersion, uninstallPack, updatePackFile } from "@ziffr/core/pack-updates";
+
+/** Deletes one of the viewer's own Pack Drafts (spec 0073); the core refuses anyone else's. */
+export async function removePackDraft(id: string) {
+  return attempt(async () => {
+    await deletePackDraft(await currentActor(), String(id ?? ""));
+    revalidatePath("/settings/packs");
+  });
+}
+
+/** The file of one of the viewer's own Pack Drafts, to save: the exact stored text, for its creator only. */
+export async function downloadPackDraftFile(id: string) {
+  return attempt(async () => downloadPackDraft(await currentActor(), String(id ?? "")));
+}
+
+/** Makes a new Pack Draft of an uploaded file; the core checks the text, which comes from a browser. */
+export async function uploadPackDraftFile(text: string) {
+  return attempt(async () => {
+    const done = await uploadPackDraft(await currentActor(), text);
+    if (done.kind === "added") revalidatePath("/settings/packs");
+    return done;
+  });
+}
+
+/** What an uploaded file would do to one of the viewer's own drafts; changes nothing. */
+export async function comparePackDraftFile(id: string, text: string) {
+  return attempt(async () => comparePackDraftUpload(await currentActor(), String(id ?? ""), text));
+}
+
+/** Replaces one of the viewer's own drafts with the file they compared it with, unless the draft changed since. */
+export async function replacePackDraftFile(id: string, text: string, seen: string) {
+  return attempt(async () => {
+    const done = await replacePackDraftFromUpload(await currentActor(), String(id ?? ""), text, String(seen ?? ""));
+    if (done.kind === "replaced") revalidatePath("/settings/packs");
+    return done;
+  });
+}
+
+/** Makes a new Pack Draft of a public file on GitHub; the core judges the address, which comes from a browser. */
+export async function importDraftFromGithub(address: string) {
+  return attempt(async () => {
+    const done = await importPackDraftFromGithub(await currentActor(), String(address ?? ""));
+    if (done.kind === "added") revalidatePath("/settings/packs");
+    return done;
+  });
+}
+
+/** Reads the file on GitHub of one of the viewer's own drafts again and compares it; changes nothing. */
+export async function checkDraftOnGithub(id: string) {
+  return attempt(async () => checkPackDraftOnGithub(await currentActor(), String(id ?? "")));
+}
 
 /** Reads an uploaded Pack file for its Preview; nothing is written. The problems come back with their lines. */
 export async function readPack(text: string) {
@@ -24,9 +81,18 @@ export async function installPack(text: string, confirmed: { unsigned: boolean; 
   });
 }
 
+type Described = Pick<ExportOptionsChosen, "guide" | "comesFrom" | "setUp">;
+/** What the browser sent of "Describe your Pack"; the set-up questions only while the guided set-up is switched on. */
+const chosen = (withTags: boolean, described: Described): ExportOptionsChosen => ({ tags: withTags !== false, guide: described?.guide, comesFrom: described?.comesFrom, setUp: described?.setUp });
+
 /** A Pack of what the viewer picked in their Workspace, as its file's text, and what had to stay out. */
-export async function exportAsPack(manifest: ExportManifest, choice: ExportChoice, withTags = true) {
-  return attempt(async () => exportPack(await currentActor(), manifest, choice, { tags: withTags !== false }));
+export async function exportAsPack(manifest: ExportManifest, choice: ExportChoice, withTags = true, described: Described = {}) {
+  return attempt(async () => exportPack(await currentActor(), manifest, choice, chosen(withTags, described)));
+}
+
+/** What the guided set-up would read of that file, for "Try it"; nothing is written. */
+export async function tryAsPack(manifest: ExportManifest, choice: ExportChoice, withTags = true, described: Described = {}) {
+  return attempt(async () => tryExportedPack(await currentActor(), manifest, choice, chosen(withTags, described)));
 }
 
 /** The logo of one of the viewer's Themes, as the Export dialog previews it. */
@@ -70,9 +136,21 @@ export async function takeOffer(table: "templates" | "themes", id: number) {
   });
 }
 
-/** Free Packs on the Marketplace matching the search words; only the words are sent. */
-export async function searchPacks(query: string) {
-  return attempt(async () => searchMarketplace(await currentActor(), String(query ?? "")));
+/** Free Packs on the Marketplace for what a person searched and filtered for. Only the words, the filters and the Pack
+ * Tag are sent, of the filters only values Ziffr knows (the core checks them); nothing of the Workspace. */
+export async function searchPacks(query: string, filters?: MarketplaceFilters) {
+  return attempt(async () => findPacks(await currentActor(), String(query ?? ""), filters));
+}
+
+/** The Packs the New dashboard window offers; the core answers Owners and Admins only, with Packs' public words. */
+export async function offerDashboardPacks() {
+  return attempt(async () => dashboardPackOffer(await currentActor()));
+}
+
+/** What the cards of these Marketplace Packs are drawn from, each file's signature checked; null for a plain card. */
+export async function drawMarketplacePacks(packs: { packId: string; version: string }[]) {
+  // Untrusted as it comes: the core checks each id and version, and how many there are.
+  return attempt(async () => marketplaceDrawings(await currentActor(), packs));
 }
 
 /** A Marketplace Pack's Preview, its signature checked; nothing is written. */

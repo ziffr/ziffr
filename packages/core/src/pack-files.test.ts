@@ -12,6 +12,7 @@ import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { EXAMPLE as VIEW } from "./view-design.test";
 import { checkDeckTemplateFile, checkDeckTemplateFileValue, deckTemplateFromFile, DECK_TEMPLATE_SCHEMA, type DeckTemplateFile } from "./deck-template-file";
 import { checkWorkflowTemplateFile, checkWorkflowTemplateFileValue, workflowTemplateFromFile, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file";
+import { checkWidgetTemplateFile, checkWidgetTemplateFileValue, WIDGET_TEMPLATE_SCHEMA } from "./widget-template-file";
 import { dashboardTemplateFromFile } from "./dashboard-template-file";
 import { fromDashboardTemplate, fromDeckTemplate, fromWorkflowTemplate, toWorkflowTemplate } from "./team-templates";
 import type { FormatCheck, Schema } from "./json-check";
@@ -212,9 +213,18 @@ const WORKFLOW_HOSTILE: Case[] = [
   ["a Send Snapshot step with no Publish step", { ...WORKFLOW, steps: [{ type: "send_snapshot" }] }, "needs a “publish” step with “lock”: true"],
 ];
 
+/** A good Widget Template: one widget with a Slot. */
+const WIDGET = { format: "ziffr.widget-template/1", name: "Revenue line", slots: [{ label: "Revenue" }], widget: { view: "line", slots: [0], w: 6, h: 4 } };
+const WIDGET_HOSTILE: Case[] = [
+  ["a Slot it lacks", { ...WIDGET, widget: { ...WIDGET.widget, slots: [1] } }, "the template has Slots 0 to 0"],
+  ["a Metric id", { ...WIDGET, widget: { ...WIDGET.widget, metricIds: [1] } }, "metricIds"],
+  ["a __proto__ field", JSON.parse(`{"__proto__":{},${JSON.stringify(WIDGET).slice(1)}`), "__proto__"],
+];
+
 const formats: [string, Case[], (v: unknown) => FormatCheck<unknown>, (t: string) => FormatCheck<unknown>, unknown, Schema][] = [
   ["ziffr.metric/1", METRIC_HOSTILE, checkMetricFileValue, checkMetricFile, METRIC, METRIC_FILE_SCHEMA],
   ["ziffr.dashboard-template/1", DASHBOARD_HOSTILE, checkDashboardTemplateFileValue, checkDashboardTemplateFile, DASHBOARD, DASHBOARD_TEMPLATE_SCHEMA],
+  ["ziffr.widget-template/1", WIDGET_HOSTILE, checkWidgetTemplateFileValue, checkWidgetTemplateFile, WIDGET, WIDGET_TEMPLATE_SCHEMA],
   ["ziffr.theme/1", THEME_HOSTILE, checkThemeFileValue, checkThemeFile, THEME, THEME_FILE_SCHEMA],
   ["ziffr.deck-template/1", DECK_HOSTILE, checkDeckTemplateFileValue, checkDeckTemplateFile, DECK, DECK_TEMPLATE_SCHEMA],
   ["ziffr.workflow-template/1", WORKFLOW_HOSTILE, checkWorkflowTemplateFileValue, checkWorkflowTemplateFile, WORKFLOW, WORKFLOW_TEMPLATE_SCHEMA],
@@ -226,7 +236,7 @@ describe.each(formats)("%s", (format, hostile, _value, check, good, schema) => {
     expect(res.ok ? [] : res.problems).toEqual([]);
   });
   it("names a later version as one", () => {
-    const later = format.replace("/1", "/2");
+    const later = format.replace("/1", "/9");
     const res = check(text({ ...(good as object), format: later }));
     expect(!res.ok && res.problems[0].message).toContain(`format ${later}; this Ziffr reads ${format}`);
   });
@@ -316,10 +326,12 @@ describe("files as what a Workspace keeps", () => {
   it("makes a Deck Template's slides as the deck editor makes shapes, and fills its Slots", () => {
     const body = deckTemplateFromFile(DECK, new Map(), 12);
     expect(body.themeId).toBe(12);
-    const slides = fromDeckTemplate(body, [[7], [8]], (t) => t.replace("{metric}", "Revenue"));
+    const slides = fromDeckTemplate(body, [[7], [8]]);
     expect(slides.map((s) => s.map((sh) => sh.type))).toEqual([["text", "text"], ["text", "ziffr-widget", "geo", "ziffr-widget"]]);
     const [title, line, box] = slides[1];
-    expect(JSON.stringify(title.props.richText)).toContain("Revenue against its target");
+    // The words keep their Placeholder, and the box names the slide's Metrics it is filled from each time.
+    expect(JSON.stringify(title.props.richText)).toContain("{metric} against its target");
+    expect(title.meta).toEqual({ metrics: [7, 8] });
     expect(line.props).toMatchObject({ template: "line", metricIds: [7], w: 760, h: 500 });
     expect(JSON.parse(String(line.props.settings))).toMatchObject({ window: 8, showTarget: true });
     expect(box.props).toMatchObject({ geo: "rectangle", fill: "semi", color: "light-blue" });

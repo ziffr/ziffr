@@ -99,6 +99,22 @@ describe("naming a Personal Webhook on an Alert", () => {
 });
 
 describe.skipIf(!hasOpenssl)("alert.fired to a Personal Webhook", () => {
+  it("carries a running total the Workflow still approves only to a person who may see a waiting value", async () => {
+    for (const approves of [false, true]) {
+      if (rx) rx.seen.length = 0;
+      const x = await setup();
+      const bob = await x.w.person("member");
+      await db().from("metrics").update({ submission_rule: "add" }).eq("id", x.m.id);
+      const flow = await saveWorkflow(x.w.actor(x.sara), null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [approves ? x.ann : bob], values: "every" }, { type: "publish", lock: false }] });
+      await setMetricWorkflow(x.w.actor(x.sara), x.m.id, flow);
+      await createAlert(x.A, { metricId: x.m.id, condition: above("100"), includeUnapproved: true, webhookIds: [x.hook.id] });
+      await x.put(periodStart(new Date().toISOString().slice(0, 10), "month", JANUARY), 120);
+      expect(await x.sends()).toHaveLength(1);
+      await sendWaitingWebhooks(50, x.w.id);
+      expect(rx.seen).toHaveLength(approves ? 1 : 0);
+    }
+  });
+
   it("sends once per crossing, in full, as the person, and not again while the condition holds", async () => {
     const x = await setup();
     await createAlert(x.A, { metricId: x.m.id, condition: above("100"), webhookIds: [x.hook.id] });

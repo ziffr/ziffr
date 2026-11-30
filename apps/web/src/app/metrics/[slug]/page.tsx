@@ -4,22 +4,29 @@ import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { KeyRound, Lock, MessageSquare, Sigma } from "lucide-react";
-import { getAllSeries, getAttainmentMethod, getBreakdowns, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getYearStart } from "@/lib/data";
+import { Lock, MessageSquare, Sigma } from "lucide-react";
+import { getAllSeries, getAttainmentMethod, getBreakdowns, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { CompareTable } from "@/components/compare-table";
 import { resolverFrom } from "@ziffr/core/compare";
-import { inputsProblem } from "@ziffr/core/formula";
+import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
+import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
+import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
 import { TargetsEditor } from "./series-form";
 import { MetricTabs } from "./metric-tabs";
+import { CalculatedValues, LatestNote, NoteHead, RowWithNote, metricNotes, noteSpan } from "./metric-notes";
 import { ArchivedNote } from "./archived-note";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
+import { NoOwnTargets, NoValues, TargetsExplained, aboutKind, targetNote } from "./about-total";
+import { periodChoices } from "../period-choices";
+import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { canEditMetric } from "@ziffr/core/metrics";
 import { firstAsksFor } from "@ziffr/core/first-asks";
-import { NextPrompt } from "./next-prompt";
+import { WhoSubmits } from "./who-submits";
+import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
 import { EditDetails } from "./edit-details";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
@@ -31,10 +38,9 @@ import { EnteredBy, ValueMarks } from "./value-marks";
 import { can } from "@ziffr/core/actor";
 import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedChoices, feedNames } from "@ziffr/core/feeds";
-import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { mcpAddress } from "@/lib/remote-mcp";
-import { FeedControls, RemoveFeed } from "./feed-picker";
-import { formatNumber, formatPercent, formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL, targetText } from "@ziffr/core/format";
+import { formatNumber, formatPercent, formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
+import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
 import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
 import { SEASON_LENGTH } from "@ziffr/core/suitability";
@@ -47,9 +53,11 @@ import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
 import { MetricToolbar } from "./metric-toolbar";
 import { recordingOffer } from "@ziffr/core/record-own-value";
+import { undoOffers } from "@ziffr/core/undo-offer";
+import { UndoNotes } from "./undo-value-button";
 import { fillInOffer, guestStandIns } from "@ziffr/core/fill-in-offer";
 import { canAskNow } from "@ziffr/core/ask-now";
-import { nextPromptWays } from "@ziffr/core/prompt-preview";
+import { askingStops, nextPromptWays } from "@ziffr/core/prompt-preview";
 import { MetricWorkflow } from "@/components/metric-workflow";
 import { alertMeData } from "./alert-me";
 import { RequestAccess } from "@/components/who-can-see";
@@ -63,7 +71,7 @@ import { Change, TargetChip } from "@/components/target-chip";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { moneyUnit } from "@ziffr/core/units";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
-import { NotApprovedMark } from "@/views/approval-mark";
+import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { periodRecordUrl } from "@/lib/period-record-url";
 
@@ -94,11 +102,11 @@ function breakdownShown<R extends { value: number }>(byPeriod: Record<string, R[
 const createdNoteFor = (created: string | undefined, canEdit: boolean, actor: Parameters<typeof firstAsksFor>[0], id: number) => (created && canEdit ? firstAsksFor(actor, id) : Promise.resolve(null));
 
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
-function CreatedNote({ derived, note, demo, tagsLeftOut }: { derived: boolean; note: string | null; demo: boolean; tagsLeftOut: string[] }) {
+function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[] }) {
   return (
     <div className="mb-4 stock rounded-[var(--radius-card)] p-4 text-sm">
       <span className="font-medium">Metric created.</span>{" "}
-      {derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
+      {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
       {demo && !derived && <>{" "}<Link href="/connectors/sources" className="font-medium underline">Go to Sources</Link> to answer it.</>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </div>
@@ -123,7 +131,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
-  const [{ metrics, series }, people, viewer, demo, yearStart, numberStyle, attainmentMethod] = await Promise.all([getAllSeries(), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod()]);
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today] = await Promise.all([getAllSeries(), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday()]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChanges = demo && (await visitorsMayChangeDemo());
   const metric = metrics.find((m) => m.slug === slug);
@@ -143,13 +151,21 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Show the numbers: `?basis=values` keeps the older comparison on the values as they are (spec 0041).
   const byValue = sp.basis === "values";
   const [basisChoice, keepBasis] = basisOf(byValue);
+  // What the page works from where words come out of it: a Metric this person does not see has no name there.
+  const named = metrics.map((m) => (visible.has(m.id) ? m : { ...m, name: "a Metric not shared with you" }));
+  const seenMetrics = metrics.filter((m) => visible.has(m.id));
+  // What is handed to the parts of the page: a formula names only Metrics this person sees (rule 3).
+  const sent = new Map(withoutUnseenInputs(metrics, new Set(seenMetrics.map((m) => m.slug))).map((m) => [m.id, m]));
+  const shown = sent.get(metric.id)!;
   // Metrics of every period, each on its common period with this one (spec 0019); those kept to their own period say why.
-  const { ranked: correlations, leftOut } = rankCorrelations(metric, metrics.filter((m) => visible.has(m.id)), resolverFrom(metrics, series), { yearStart, basis: basisChoice });
+  const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
+  const { ranked, leftOut } = rankCorrelations(metric, seenMetrics, resolve, { yearStart, basis: basisChoice });
   const notCombined = [...new Set(leftOut.filter((l) => l.why === "not-combined" || l.why === "too-much").map((l) => l.reason))];
+  const correlations = ranked.map((c) => ({ ...c, metric: sent.get(c.metric.id)! }));
   const partner = correlations.find((c) => c.metric.slug === sp.vs) ?? correlations[0];
   // The analyses ready for this Metric are worked out only for its Analysis tab.
 
-  if (!visible.has(metric.id)) return <NotShared metric={metric} owner={peopleById[metric.owner_id]} />;
+  if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
   const actor = await currentActor();
   const ready = tab === "analysis" ? await readyFor(actor, metric.id) : [];
   // Only a Metric this person sees is counted (the refusal above returns first); a number, never a person.
@@ -173,12 +189,13 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     recordingOffer(actor, metric.id),
     alertMeData({ id: metric.id, name: metric.name }, demo),
   ]);
-  const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending } = extras; const [fillIn, guestStandIn] = await Promise.all([metric.formula ? null : fillInOffer(actor, metric.id, wfPeriod), guestStandIns(actor, metric.id)]);
+  const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; const [fillIn, guestStandIn, undo] = await Promise.all([metric.formula ? null : fillInOffer(actor, metric.id, wfPeriod), guestStandIns(actor, metric.id), undoOffers(actor, metric.id)]);
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
   const bdByPeriod = (await getBreakdowns([metric.id]))[metric.id] ?? {};
   const { targets, projections } = await getSeriesValues([metric.id]);
-  const tSeries = targets[metric.id] ?? [];
+  const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
+  const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
   const { bdPeriods, bdPeriod, bdRows, bdSum, bdTotal, bdAdds } = breakdownShown(bdByPeriod, sp.bp, all);
   // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026).
@@ -191,64 +208,67 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = isOwner || (await canEditMetric(actor, metric.id));
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
-  const promptWays = metric.formula ? {} : await nextPromptWays(actor, metric.id);
-  // Which target counts for the latest period: its own Target Series value if there is one, else the Target Range.
-  const periodTarget = last ? tSeries.find((t) => t.period === last.period) : undefined;
+  const [promptWays, stops] = await Promise.all([nextPromptWays(actor, metric.id), askingStops(actor, metric.id)]);
+  // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
-  const derivedProblem = inputsProblem(metric, metrics);
+  const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
   const createdNote = await createdNoteFor(sp.created, canEdit, actor, metric.id);
   const tagsLeftOff = sp.created && canEdit ? await tagsLeftOffEntry(actor, metric.id) : [];
 
+  // Value Notes as the core gives them to this person (spec 0064).
+  const notes = await metricNotes(actor, metric, { history: tab === "history", rows: obs, points: all });
+
   return (
     <>
-      {sp.created && <CreatedNote derived={Boolean(metric.formula)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
+      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
       <PageHeader
         title={
           <span className="flex items-center gap-2">
             {metric.name}
-            {metric.formula && <Badge variant="secondary"><Sigma /> Derived</Badge>}
+            {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
           </span>
         }
         sub={metric.description}
         besideTitle={!isOwner && !record}
       >
-        {/* Record a value is the one main button, for someone who submits the Metric; Share is the owner's; the rest is in the ⋯ menu. */}
+        {/* Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu. */}
         <MetricToolbar
-          id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={record} askable={askable}
-          share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members") } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
+          id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={record} askable={askable} canEdit={canEdit}
+          share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
           canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
-          archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo}
+          archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
         />
       </PageHeader>
       <ArchivedNote archivedAt={metric.archived_at ?? null} /><MetricTagChips actor={actor} metricId={metric.id} />
+      <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo} />
+      {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
+      {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-4" />}
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
         <Stat label={last ? `Latest, ${periodLabel(last.period, metric.period, yearStart)}` : "Latest"}>
-          <span className="flex flex-wrap items-center gap-2">{last ? formatValue(metric, last.value, numberStyle) : "–"}{last && pending.includes(last.period) && <NotApprovedMark />}<TargetChip numberStyle={numberStyle} metric={periodTarget && metric.polarity !== "target" ? { ...metric, target_min: metric.polarity === "lower" ? null : periodTarget.value, target_max: metric.polarity === "lower" ? periodTarget.value : null } : metric} value={last?.value} /></span>
+          <span className="flex flex-wrap items-center gap-2">{last ? formatValue(metric, last.value, numberStyle) : "–"}{last && kind.unapproved.includes(last.period) && (soFar.includes(last.period) ? <SoFarMark /> : <NotApprovedMark />)}<TargetChip numberStyle={numberStyle} metric={{ ...shown, target_min: now.min, target_max: now.max }} value={last?.value} /></span>
         </Stat>
         <Stat label="Change vs. previous period">
           <Change numberStyle={numberStyle} pct={change} size="size-5" />
         </Stat>
-        <Stat wide label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={periodTarget ? `From the target series for ${periodLabel(periodTarget.period, metric.period, yearStart)}. Other periods without one use ${targetText(metric, numberStyle).toLowerCase()}.` : tSeries.length ? "The target range; periods in the target series use their own target." : undefined}>
-          <span className="fig">{periodTarget ? formatValue(metric, periodTarget.value, numberStyle) : targetText(metric, numberStyle)}</span>
+        <Stat wide label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={targetNote(metric, now.fromSeries ? now.period : undefined, tSeries.length > 0, yearStart, numberStyle)}>
+          <span className="fig">{kind.addedUp && !now.fromSeries ? "–" : now.words}</span>
         </Stat>
       </div>
+
+      <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />
 
       <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
 
       {tab === "overview" && (
         <div className="space-y-6">
-          {/* A Derived Metric whose inputs cannot be combined says why, instead of an empty chart (spec 0022). */}
-          {derivedProblem ? (
-            <div role="status" className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">{derivedProblem}</div>
-          ) : points.length === 0 ? (
-            <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">
-              No values yet. They arrive by {metric.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}. <Link href="?tab=settings" className="underline">See who submits</Link>.
-            </div>
+          {derivedProblem || points.length === 0 ? (
+            <NoValues metric={metric} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
-            <MetricWorkspace numberStyle={numberStyle} metric={metric} points={points} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
+            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={points} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
           )}
+          {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section className="stock rounded-[var(--radius-card)] p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -258,93 +278,95 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                   <Link href={at({ full: "1" })} scroll={false} aria-current={sp.full ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-0 sm:px-2 sm:py-1", sp.full ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>Full periods</Link>
                 </nav>
               </div>
-              <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolverFrom(metrics, series)} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} />
+              {/* Worked out on the server (it takes a function), from the formula as it is. */}
+              <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolve} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} />
             </section>
 
-            <section className="stock rounded-[var(--radius-card)] p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">Breakdown</h2>
-                {bdPeriods.length > 0 && (
-                  <nav aria-label="Breakdown period" className="flex flex-wrap gap-1">
-                    {bdPeriods.slice(-6).map((p) => (
-                      <Link key={p} href={at({ bp: p })} scroll={false} aria-current={p === bdPeriod ? "true" : undefined} className={cn("rounded-[var(--radius-input)] px-2 py-1 text-xs no-underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:text-sm", p === bdPeriod ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>
-                        {periodLabel(p, metric.period, yearStart, true)}
-                      </Link>
-                    ))}
-                  </nav>
-                )}
-              </div>
-              {bdRows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
-              ) : (
-                <>
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-muted-foreground">
-                      <tr><th className="pb-2 font-normal">Row</th><th className="pb-2 text-right font-normal">Value</th>{bdAdds && <th className="pb-2 text-right font-normal">Share</th>}</tr>
-                    </thead>
-                    <tbody>
-                      {bdRows.map((r) => {
-                        const code = countryCode(r.label);
-                        return (
-                          <tr key={r.label} className="border-t border-border">
-                            <td className="py-2">
-                              <span className="flex items-center gap-2">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                {code && <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}
-                                {r.label}
-                              </span>
-                            </td>
-                            <td className="fig py-2 text-right">{formatValue(metric, r.value, numberStyle)}</td>
-                            {bdAdds && <td className="fig py-2 text-right text-muted-foreground">{formatPercent((r.value / bdSum) * 100, numberStyle)}</td>}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {bdTotal !== null && !bdAdds && (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      These rows don’t add up to the total ({formatValue(metric, bdTotal, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
-                    </p>
+            {kind.breakdown && (
+              <section className="stock rounded-[var(--radius-card)] p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-medium">Breakdown</h2>
+                  {bdPeriods.length > 0 && (
+                    <nav aria-label="Breakdown period" className="flex flex-wrap gap-1">
+                      {bdPeriods.slice(-6).map((p) => (
+                        <Link key={p} href={at({ bp: p })} scroll={false} aria-current={p === bdPeriod ? "true" : undefined} className={cn("rounded-[var(--radius-input)] px-2 py-1 text-xs no-underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:text-sm", p === bdPeriod ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>
+                          {periodLabel(p, metric.period, yearStart, true)}
+                        </Link>
+                      ))}
+                    </nav>
                   )}
-                </>
-              )}
-            </section>
+                </div>
+                {bdRows.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
+                ) : (
+                  <>
+                    <table className="w-full text-sm">
+                      <thead className="text-left text-xs text-muted-foreground">
+                        <tr><th className="pb-2 font-normal">Row</th><th className="pb-2 text-right font-normal">Value</th>{bdAdds && <th className="pb-2 text-right font-normal">Share</th>}</tr>
+                      </thead>
+                      <tbody>
+                        {bdRows.map((r) => {
+                          const code = countryCode(r.label);
+                          return (
+                            <tr key={r.label} className="border-t border-border">
+                              <td className="py-2">
+                                <span className="flex items-center gap-2">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  {code && <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}
+                                  {r.label}
+                                </span>
+                              </td>
+                              <td className="fig py-2 text-right">{formatValue(metric, r.value, numberStyle)}</td>
+                              {bdAdds && <td className="fig py-2 text-right text-muted-foreground">{formatPercent((r.value / bdSum) * 100, numberStyle)}</td>}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    {bdTotal !== null && !bdAdds && (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        These rows don’t add up to the total ({formatValue(metric, bdTotal, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
+                      </p>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
           </div>
         </div>
       )}
 
       {tab === "analysis" && (
-        <AnalysisTab metric={metric} ready={ready} points={points} forecast={fcBand} numberStyle={numberStyle} yearStart={yearStart} correlations={correlations} partner={partner} notCombined={notCombined} byValue={byValue} at={at} keepBasis={keepBasis} />
+        <AnalysisTab metric={shown} ready={ready} points={points} forecast={fcBand} numberStyle={numberStyle} yearStart={yearStart} correlations={correlations} partner={partner} notCombined={notCombined} byValue={byValue} at={at} keepBasis={keepBasis} />
       )}
 
       {tab === "targets" && (
         <section className="stock max-w-2xl rounded-[var(--radius-card)] p-5">
           <h2 className="font-medium">Targets and projections</h2>
-          <p className="mt-1 mb-4 text-sm text-muted-foreground">
-            The target range ({targetText(metric, numberStyle).toLowerCase()}, {POLARITY_LABEL[metric.polarity].toLowerCase()}) applies to every period. A period with its own target here, such as a monthly budget, uses that one instead. Projections are values expected for future periods; they never count as real values.
-          </p>
-          {metric.formula ? <p className="text-sm text-muted-foreground">A derived metric takes its targets from its formula&rsquo;s metrics.</p> : (
-            <TargetsEditor metric={metric} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} numberStyle={numberStyle} />
+          <TargetsExplained metric={shown} style={numberStyle} />
+          {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
+            <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />
           )}
-          {!canEdit && !metric.formula && <p className="mt-3 text-xs text-muted-foreground">Only {peopleById[metric.owner_id]?.name ?? "the owner"} and people it is shared with as Editor change them.</p>}
+          {!canEdit && kind.ownTargets && <p className="mt-3 text-xs text-muted-foreground">Only {peopleById[metric.owner_id]?.name ?? "the owner"} and people it is shared with as Editor change them.</p>}
         </section>
       )}
 
       {tab === "history" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <CalculatedValues notes={notes} metric={shown} numberStyle={numberStyle} yearStart={yearStart} />
           {!metric.formula && (
-            <section className="stock rounded-[var(--radius-card)] p-5">
+            <section className={cn("stock rounded-[var(--radius-card)] p-5", noteSpan(notes))}>
               {/* Paste history is offered to whoever submits for the Metric on the web form; the core checks again when they paste. */}
-              <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-medium">Latest values</h2>{mayPaste(metric, tokens, actor.personId) && <Link href={`/paste-values?metric=${encodeURIComponent(metric.slug)}`} className="text-sm">Paste history</Link>}</div>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3"><h2 className="font-medium">Latest values</h2><HistoryLinks slug={metric.slug} download={!demo} paste={mayPaste(metric, tokens, actor.personId)} /></div>
               {obs.length === 0 ? <p className="text-sm text-muted-foreground">No values yet.</p> : (
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs text-muted-foreground">
-                    <tr><th className="pb-2 font-normal">Period</th><th className="pb-2 text-right font-normal">Value</th><th className="pb-2 pl-3 font-normal">From</th><th className="pb-2 font-normal">Submitted by</th></tr>
+                    <tr><th className="pb-2 font-normal">Period</th><th className="pb-2 text-right font-normal">Value</th><th className="pb-2 pl-3 font-normal">From</th><th className="pb-2 font-normal">Submitted by</th><NoteHead notes={notes} /></tr>
                   </thead>
                   <tbody>
                     {obs.map((o) => (
-                      <tr key={o.id} className="border-t">
-                        <td className="py-2"><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{pending.includes(o.period_start) && <> <NotApprovedMark short /></>}</td>
+                      <RowWithNote key={o.id} notes={notes} row={o} metric={shown} numberStyle={numberStyle}>
+                        <td className="py-2"><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{pending.includes(o.period_start) && <> {soFar.includes(o.period_start) ? <SoFarMark /> : <NotApprovedMark short />}</>}</td>
                         <td className="py-2 text-right">
                           <span className="fig">{formatValue(metric, o.value, numberStyle)}</span>
                           {o.original_value !== null && <span className="block text-xs text-muted-foreground"><span className="line-through">{formatValue(metric, o.original_value, numberStyle)}</span> corrected</span>}
@@ -352,7 +374,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                         </td>
                         <td className="py-2 pl-3 text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}{o.access_key_id && keyNames[o.access_key_id] ? ` · ${keyNames[o.access_key_id]}` : null}</td>
                         <td className="py-2">{actor.role !== "guest" && !o.submitter_id && o.submitted_by_name ? <span>{o.submitted_by_name} <span className="text-muted-foreground">(imported)</span></span> : <Person p={o.submitter_id ? peopleById[o.submitter_id] : undefined} />}<EnteredBy by={o.entered_by && actor.role !== "guest" ? (peopleById[o.entered_by]?.name ?? "Someone") : null} importedName={o.entered_by_name} guest={actor.role === "guest"} /></td>
-                      </tr>
+                      </RowWithNote>
                     ))}
                   </tbody>
                 </table>
@@ -384,49 +406,36 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           <section className="stock rounded-[var(--radius-card)] p-5 text-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="font-medium">Description</h2>
-              {canEdit && <EditDetails metric={metric} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}
+              {canEdit && <EditDetails metric={shown} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}
             </div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
               <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
               <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
+              <div className="col-span-2">
+                <dt className="text-muted-foreground">{CALCULATION_NOTE_LABEL}</dt>
+                <dd className="mt-1">
+                  {metric.calculation_note || derived
+                    ? <CalculationWords note={metric.calculation_note} derived={derived} formula={formula} />
+                    : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
+                </dd>
+              </div>
               <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
               <Row k="Format">{metric.format}{metric.unit && metric.format === "number" ? ` (${metric.unit})` : ""}, {metric.decimals} decimals</Row>
               <Row k="Which way is good">{POLARITY_LABEL[metric.polarity]}</Row>
-              <Row k="Target">{targetText(metric, numberStyle)}</Row>
+              <Row k="Target">{now.words}{now.fromSeries ? ` for ${periodLabel(now.period, metric.period, yearStart)}` : ""}</Row>
               <Row k="Attainment">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : ", as the workspace"}</Row>
-              {metric.formula ? (
-                <Row k="Formula"><code className="rounded bg-muted px-1 py-0.5 text-xs">{metric.formula.replace(/\{([a-z-]+)\}/g, (_, s) => metrics.find((m) => m.slug === s)?.name ?? s)}</code></Row>
-              ) : (
+              {!metric.formula && (
                 <>
                   <Row k="Values arrive by">{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} /> : metric.sources.map((s) => SOURCE_LABEL[s]).join(", ") || "None"}<p className="mt-1 text-xs text-muted-foreground">The ways an answer is accepted. A request for a value goes only by a way ticked here; which of them is each person’s choice under <Link href="/connectors/who-gets-what" className="underline">Who gets what, where</Link>.</p></Row>
                   <Row k="A second value">{RULE_LABEL[metric.submission_rule]}</Row>
+                  <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </>
               )}
             </dl>
           </section>
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
-          {!metric.formula && (
-            <section className="stock rounded-[var(--radius-card)] p-5 text-sm">
-              <h2 className="mb-1 flex items-center gap-2 font-medium"><KeyRound className="size-4" /> Who submits</h2>
-              <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric. Ziffr recognises them by their Slack name or mail address, or by their personal form link.</p>
-              <ul className="space-y-2">
-                {tokens.map((t) => (
-                  <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                    <Person p={peopleById[t.submitter_id]} />
-                    {t.feed ? (
-                      <span className="flex items-center gap-2 text-xs text-muted-foreground">Feed{canEdit && <RemoveFeed metricId={metric.id} feedId={t.submitter_id} name={peopleById[t.submitter_id]?.name ?? "this Feed"} />}</span>
-                    ) : !t.code ? null : metric.sources.includes("web_form") ? (
-                      <Link href={`/submit/${t.code}`} className="text-xs underline">Open form link</Link>
-                    ) : <code className="fig text-xs text-muted-foreground">{t.code}</code>}
-                    {!t.feed && promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
-                  </li>
-                ))}
-                {!tokens.length && <li className="text-muted-foreground">Nobody yet.</li>}
-              </ul>
-              {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={choices} taken={tokens.map((t) => t.submitter_id)} role={actor.role} demo={demo} templates={feedTemplates()} />}
-            </section>
-          )}
+          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}
         </div>
       )}
     </>
@@ -458,6 +467,19 @@ function basisOf(byValue: boolean): ["values" | "auto", Record<string, string>] 
   return byValue ? ["values", { basis: "values" }] : ["auto", {}];
 }
 
+/** The links above a Metric's latest values: the download of this Metric's values (spec 0056: the file holds only what
+ * this person sees, and the demo does not offer it) and, for who may paste, "Paste history". */
+function HistoryLinks({ slug, download, paste }: { slug: string; download: boolean; paste: boolean }) {
+  const q = `?${new URLSearchParams({ metric: slug })}`;
+  const link = "inline-flex items-center max-md:min-h-11 pointer-coarse:min-h-11";
+  // A plain link without `download`: the server names the file, and a refusal is read as a sentence, not saved as one.
+  return (
+    <span className="flex flex-wrap gap-x-4 text-sm">
+      {download && <a href={`/metric-values${q}`} className={link}>Download values</a>}
+      {paste && <Link href={`/paste-values${q}`} className={link}>Paste history</Link>}
+    </span>
+  );
+}
 
 /** Whether the person may paste or upload values for the Metric: it takes the web form, is not computed, and they submit it. The core checks again when they paste. */
 function mayPaste(metric: { formula?: unknown; sources: string[] }, tokens: { submitter_id: string }[], personId: string): boolean {

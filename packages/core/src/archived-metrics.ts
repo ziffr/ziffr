@@ -3,10 +3,12 @@
 // or Escalation) and takes no values. It shows only under the Archived filter of the Metrics page, never in the Pool
 // or a picker; a widget that shows it keeps drawing its history. Bringing it back makes it an ordinary Metric again.
 import { db } from "./db";
+import { holdCombined } from "./internal/combined-delivery";
 import { openOne } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { closeActions } from "./action-state";
+import { stopWaiting } from "./lock-wait";
 import { recordVersion } from "./versions";
 import { visibleMetricIds } from "./access";
 import { allRows, getMetrics } from "./workspace-data";
@@ -41,6 +43,8 @@ export async function archiveMetric(actor: Actor, metricId: number, origin: { ac
   // In the demo a visitor archives only a Metric of their own: what the seed made is everyone's (spec 0051, ticket 11).
   await refuseSeededOne(actor, "metrics", m.id);
   if (m.archived_at) return { archived: false };
+  // Bringing it back later locks nothing that waited. Before the write, so a failure archives nothing.
+  await stopWaiting([m.id]);
   // Only a Metric that is not archived yet, so two presses at once archive (and record) it once.
   const { data, error } = await db().from("metrics").update({ archived_at: new Date().toISOString(), archived_by: actor.personId })
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id");
@@ -52,6 +56,24 @@ export async function archiveMetric(actor: Actor, metricId: number, origin: { ac
   await recordVersion("metric", m.id, actor.personId, { message: "Archived", always: true });
   await audit(actor, { kind: "metric.archived", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null });
   return { archived: true };
+}
+
+/** Archives several Metrics, each as `archiveMetric` does. One refused (gone, hidden, not the actor's to archive)
+ * refuses all, before anything changes; if one fails midway, those already archived are brought back. Returns how many
+ * were archived. */
+export async function archiveEach(actor: Actor, ids: readonly number[]): Promise<number> {
+  for (const id of ids) await archivableMetric(actor, id);
+  const done: number[] = [];
+  try {
+    for (const id of ids) if ((await archiveMetric(actor, id)).archived) done.push(id);
+  } catch (e) {
+    let stuck = 0;
+    for (const id of done) await restoreMetric(actor, id).catch(() => { stuck++; });
+    // Said plainly when a Metric could not be brought back, so nobody believes nothing changed.
+    if (stuck > 0) throw new Error(`Archiving stopped, and ${stuck} of the Metrics archived before could not be brought back: look under Archived on the Metrics page.`);
+    throw e;
+  }
+  return done.length;
 }
 
 /** Why a Prompt queued before its Metric was archived did not go out, as the Outbox shows it. */
@@ -69,6 +91,8 @@ async function holdQueuedPrompts(ws: string, metricId: number): Promise<void> {
     .eq("workspace_id", ws).eq("kind", "prompt").eq("mail_state", "queued").in(column, ids);
   for (let i = 0; i < open.length; i += 500) await hold("prompt_id", open.slice(i, i + 500).map((p) => p.id));
   for (let i = 0; i < tokens.length; i += 500) await hold("form_token_id", tokens.slice(i, i + 500).map((t) => t.id));
+  // A message with several figures names no single Prompt: it is written again without this one (spec 0064).
+  await holdCombined(ws, open.map((p) => p.id), ["queued", "outbox"], ARCHIVED_BEFORE_SENT);
 }
 
 /** Thrown when an Archived Metric cannot be brought back; its message is for people. */

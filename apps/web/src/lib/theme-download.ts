@@ -3,7 +3,7 @@
 import { themeFileText, themeToFile } from "@ziffr/core/theme-file";
 import type { ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 
-/** Downloads a Theme as a `ziffr.theme/1` file. */
+/** Downloads a Theme as a Theme file (`ziffr.theme/1` to `/3`, the oldest that holds it). */
 export function downloadTheme(name: string, tokens: ThemeTokens, slides: ThemeSlides) {
   const file = themeFileText(themeToFile(name, tokens, slides));
   const url = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));

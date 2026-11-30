@@ -10,9 +10,10 @@ import { db } from "./db";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { CONNECTORS, CONNECTOR_IDS, PREFERENCE_KIND, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
+import { appendedLink, unlinked } from "./mail-links";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
-import { planPrompt } from "./prompt-reach";
+import { planPrompt, stoppedWays } from "./prompt-reach";
 import { NOT_SENT, notSentReason, PROMPT_WAYS } from "./prompt-route";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { slackEscape } from "./connectors/slack";
@@ -21,7 +22,9 @@ import { CURRENT_PERIOD, periodLabel, periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { announceNewAction } from "./action-state";
 import { checklistAbout } from "./checklist-about";
+import { RESUME_LINK, RESUME_REF } from "./internal/delivery-send";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { workspaceToday } from "./workspace-clock";
 
 /** A path in Ziffr as a link that works outside it (in an email): ZIFFR_SITE_URL in front, when it is set. */
 export const linkTo = (path: string) => `${(process.env.ZIFFR_SITE_URL ?? "").replace(/\/+$/, "")}${path}`;
@@ -56,11 +59,31 @@ export async function waysFor(ws: string, recipientId: string, kind: DeliveryKin
   return list.length ? list : kind === "prompt" ? [...PROMPT_WAYS] : ["email"];
 }
 
+/** One figure a run is about to ask one person for, with everything its message needs, collected so that the run can put
+ * several into one (GLOSSARY: Combined Prompt). `routes` are the ways it goes by: for a reminder, the first alone. */
+export type Asking = {
+  workspaceId: string;
+  metric: { id: number; name: string; sources: SourceId[] };
+  person: Profile;
+  tokenId: number;
+  period: string;
+  periodWords: string;
+  question: string;
+  standsInFor: string | null;
+  senderId: string | null;
+  reminder: boolean;
+  queue: boolean;
+  routes: Awaited<ReturnType<typeof planPrompt>>["routes"];
+};
+
+/** Where a reply by this way records the value: the way's own Source, else only the form. */
+export const answerSourceFor = (r: Asking["routes"][number]): SourceId => (r.answerHere ? CONNECTORS[r.via].sourceId ?? "web_form" : "web_form");
+
 /** Makes one Delivery. A Prompt, reminder or Alert that will be sent while its recipient is in quiet hours (GLOSSARY:
  * Quiet Hours) is given a `not_before` at their end, so the sending queue holds it until then and never drops it; this is
  * the one place quiet hours are checked. Says whether it is held, so the caller does not send it at once. */
-async function insertDelivery(ws: string, row: { recipient_id: string; kind: string; mail_state: string } & Record<string, unknown>, holdAs: string = row.kind): Promise<{ id: number | undefined; held: boolean }> {
-  const until = row.mail_state === "queued" ? await holdFor(ws, row.recipient_id, holdAs) : null;
+export async function insertDelivery(ws: string, row: { recipient_id: string; kind: string; mail_state: string } & Record<string, unknown>, holdAs: string = row.kind, /** The state it is going to be in, where it is only filled in first. */ intended: string = row.mail_state): Promise<{ id: number | undefined; held: boolean }> {
+  const until = intended === "queued" ? await holdFor(ws, row.recipient_id, holdAs) : null;
   const [d] = await insertSealed("deliveries", ws, [until ? { ...row, not_before: until.toISOString() } : row]) as { id: number }[];
   return { id: d?.id, held: until !== null };
 }
@@ -116,12 +139,12 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
 
 /** What became of a Prompt: the Connector it went through, and whether it left Ziffr (sent), waits to (queued), or
  * stays in the Outbox because that Connector does not really send here (outbox), or failed. */
-export type PromptOutcome = { connector: ConnectorId; state: "sent" | "queued" | "outbox" | "failed"; /** Whether it went the way the person chose (else the first way the Metric allows that reaches them). */ chosen: boolean; /** Why it was not sent, when no allowed way reaches them. */ notSent?: string };
+export type PromptOutcome = { connector: ConnectorId; state: "sent" | "queued" | "outbox" | "failed"; /** Whether it went the way the person chose (else the first way the Metric allows that reaches them). */ chosen: boolean; /** Why it was not sent, when no allowed way reaches them. */ notSent?: string; /** Nothing leaves: the person stopped requests by every way this one would go. */ stopped?: true };
 
 /** Asks a submitter for a value through their reminder Connector (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
-export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean }): Promise<false | PromptOutcome> {
+export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean }): Promise<false | PromptOutcome> {
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens }] = await Promise.all([
@@ -166,7 +189,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A Derived Metric is computed and an Archived Metric asks for nothing: neither is ever prompted for.
   if (!metric || !person || !token || metric.formula || metric.archived_at) return false;
   const ys = await yearStartFor(metric.workspace_id, metric.period as Period);
-  const current = periodStart(new Date(), metric.period as Period, ys);
+  const current = periodStart(await workspaceToday(metric.workspace_id), metric.period as Period, ys);
   const period = input.period ?? current;
   const label = period !== current ? `for ${periodLabel(period, metric.period as Period, ys)}` : CURRENT_PERIOD[metric.period as Period];
   const question = `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;
@@ -176,26 +199,49 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const chosen = input.via && CONNECTOR_IDS.includes(input.via) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
   const accepts = metric.sources as SourceId[];
   const plan = await planPrompt(metric.workspace_id, person.id, accepts, chosen, true);
-  if (!plan.routes.length) return keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach) });
+  if (!plan.routes.length) return input.quietly ? false : keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach) });
   // A reminder goes only by the first way; the first Prompt, by all of them.
   const routes = input.reminder ? plan.routes.slice(0, 1) : plan.routes;
-  const answersBy = (r: (typeof routes)[number]): string => (r.answerHere ? CONNECTORS[r.via].sourceId ?? "web_form" : "web_form");
-  // One Prompt however many ways it goes by, so the first answer on any of them closes it for all (prompt-ways.ts).
-  // The question names the Metric, so it is sealed with the Workspace Key (spec 0028).
-  const [prompt] = await insertSealed("prompts", metric.workspace_id, [{ metric_id: metric.id, submitter_id: person.id, source: answersBy(routes[0]), text: question, period_start: period, stands_in_for: promptStandsInFor }]) as { id: number }[];
+  const asking: Asking = {
+    workspaceId: metric.workspace_id, metric: { id: metric.id, name: metric.name, sources: accepts }, person: person as Profile, tokenId: token.id,
+    period, periodWords: periodLabel(period, metric.period as Period, ys), question, standsInFor: promptStandsInFor,
+    senderId: input.senderId ?? null, reminder: Boolean(input.reminder), queue: Boolean(input.queue), routes,
+  };
+  // A way they stopped still gets its message, which the sender holds back with the reason; the answer here says so,
+  // so nobody is told a request is on its way.
+  const stops = (await stoppedWays(metric.workspace_id, [person.id])).get(person.id);
+  const stopped: PromptOutcome = { connector: routes[0].via, chosen: routes[0].chosen, state: "failed", stopped: true };
+  if (input.into) {
+    input.into(asking);
+    const open = routes.find((r) => !stops?.has(r.via));
+    return open ? { connector: open.via, chosen: open.chosen, state: "queued" } : stopped;
+  }
+  const promptId = await insertPromptRow(asking);
   let first: PromptOutcome | null = null;
   for (const route of routes) {
-    const via: ConnectorId = route.via;
-    const c = CONNECTORS[via];
-    const { subject, body } = c.renderPrompt!({ recipient: person as Profile, metric: metric.name, question, period: periodLabel(period, metric.period as Period, ys), answerHere: route.answerHere, formLink: route.formLink ? FORM_LINK : "" });
-    const mail_state = await initialDeliveryState(via, metric.workspace_id, person.id);
-    const d = await insertDelivery(metric.workspace_id, { connector: via, recipient_id: person.id, sender_id: input.senderId ?? null, kind: "prompt", prompt_id: prompt?.id ?? null, subject, body, mail_state, form_token_id: token.id, answer_source: answersBy(route) });
-    if (!input.queue && !d.held) await sendQueuedNow(d.id, mail_state, via);
-    // What really happened is read back: a send that failed leaves the Delivery in another state than it started in.
-    const now = d.id && mail_state === "queued" && !input.queue && !d.held ? (await db().from("deliveries").select("mail_state").eq("id", d.id).maybeSingle()).data?.mail_state : mail_state;
-    first ??= { connector: via, chosen: route.chosen, state: (now === "sending" ? "queued" : ["sent", "queued", "outbox", "failed"].includes(now) ? now : mail_state) as PromptOutcome["state"] };
+    const state = await sendSingle(asking, promptId, route);
+    if (!stops?.has(route.via)) first ??= { connector: route.via, chosen: route.chosen, state };
   }
-  return first!;
+  return first ?? stopped;
+}
+
+/** The Prompt of one figure: one however many ways it goes by, so the first answer on any of them closes it for all
+ * (prompt-ways.ts). The question names the Metric, so it is sealed with the Workspace Key (spec 0028). */
+export async function insertPromptRow(a: Asking): Promise<number | undefined> {
+  const [prompt] = await insertSealed("prompts", a.workspaceId, [{ metric_id: a.metric.id, submitter_id: a.person.id, source: answerSourceFor(a.routes[0]), text: a.question, period_start: a.period, stands_in_for: a.standsInFor }]) as { id: number }[];
+  return prompt?.id;
+}
+
+/** The message of one figure by one way, made and (unless queued or held) sent. Returns what became of it. */
+export async function sendSingle(a: Asking, promptId: number | undefined, route: Asking["routes"][number]): Promise<PromptOutcome["state"]> {
+  const via: ConnectorId = route.via;
+  const { subject, body } = CONNECTORS[via].renderPrompt!({ recipient: a.person, metric: a.metric.name, question: a.question, period: a.periodWords, answerHere: route.answerHere, formLink: route.formLink ? FORM_LINK : "" });
+  const mail_state = await initialDeliveryState(via, a.workspaceId, a.person.id);
+  const d = await insertDelivery(a.workspaceId, { connector: via, recipient_id: a.person.id, sender_id: a.senderId, kind: "prompt", prompt_id: promptId ?? null, subject, body, mail_state, form_token_id: a.tokenId, answer_source: answerSourceFor(route) });
+  if (!a.queue && !d.held) await sendQueuedNow(d.id, mail_state, via);
+  // What really happened is read back: a send that failed leaves the Delivery in another state than it started in.
+  const now = d.id && mail_state === "queued" && !a.queue && !d.held ? (await db().from("deliveries").select("mail_state").eq("id", d.id).maybeSingle()).data?.mail_state : mail_state;
+  return (now === "sending" ? "queued" : ["sent", "queued", "outbox", "failed"].includes(now) ? now : mail_state) as PromptOutcome["state"];
 }
 
 /** A Prompt no allowed way reaches the person with: one Delivery that stays in the Outbox as "Not sent: …" (the reason
@@ -213,16 +259,23 @@ async function keepNotSent(n: { metric: { id: number; name: string; slug: string
 
 /** A plain notice through someone's Connector, not about a question or task (e.g. an access request). A null sender
  * is Ziffr itself, such as when an automatic Snapshot is ready to write up. */
-export async function deliverNotice(ws: string, input: { recipientId: string; senderId: string | null; subject: string; text: string; link: string; via?: ConnectorId; /** Waits for the recipient's Quiet Hours to end, as a reminder does. */ quiet?: boolean }) {
+export async function deliverNotice(ws: string, input: { recipientId: string; senderId: string | null; subject: string; text: string; /** Null for a message with nothing to open. */ link: string | null; via?: ConnectorId; /** Waits for the recipient's Quiet Hours to end, as a reminder does. */ quiet?: boolean }) {
   if (input.senderId !== null && input.recipientId === input.senderId) return;
   await deliverPlain(ws, "notice", input);
+}
+
+/** A notice from Ziffr itself by email, whatever the person's Delivery Preference, sent at once when email goes out here
+ * (with `queue`, by the deliveries job). Returns the Delivery's id, so the caller can say what became of it. `ref` marks
+ * what kind of notice it is (the external reference). */
+export async function deliverEmailNotice(ws: string, input: { recipientId: string; subject: string; text: string; link: string | null; ref?: string; queue?: boolean }): Promise<number | null> {
+  return deliverPlain(ws, "notice", { ...input, senderId: null, via: "email" });
 }
 
 /** An Alert's message (GLOSSARY: Alert) through the person's Connector: the same path as a notice, with its own kind so
  * that nothing can answer it. It has no Action, no Prompt and no reference, and the email carries no reply address
  * (mail.ts), so a reply to it records nothing (reply-routing.ts). Returns the Delivery's id. The caller has checked, a
  * moment before, that the person may still see the Metric; `text` holds nothing of any other Metric. */
-export async function deliverAlert(ws: string, input: { recipientId: string; subject: string; text: string; link: string; via?: ConnectorId; metricId: number | null; alertId: number | null; tellWorkflowId?: number }): Promise<number | null> {
+export async function deliverAlert(ws: string, input: { recipientId: string; subject: string; text: string; link: string; via?: ConnectorId; metricId: number | null; alertId: number | null; tellWorkflowId?: number; /** What a quoted Total counted (restsOfMessage). */ totalRests?: unknown }): Promise<number | null> {
   return deliverPlain(ws, "alert", { ...input, senderId: null, alertMetricId: input.metricId, alertId: input.alertId, tellWorkflowId: input.tellWorkflowId, queue: true });
 }
 
@@ -257,14 +310,36 @@ export async function deliverTest(ws: string, input: { recipientId: string; subj
   return deliverPlain(ws, "test", { recipientId: input.recipientId, senderId: null, subject: input.subject, text: input.text, link: "/", via: input.via, keep: input.keep });
 }
 
+/** The message that asks someone who stopped requests by email whether they want them again (email-resume.ts), from the
+ * Metric's owner: a notice by email only. The link that switches them back on is put in only as it is sent, to the
+ * recipient, and is never stored with the Delivery, which its sender reads in the Outbox. */
+export async function deliverResumeAsk(ws: string, input: { recipientId: string; senderId: string; subject: string; text: string }): Promise<number | null> {
+  return deliverPlain(ws, "notice", { ...input, link: RESUME_LINK, via: "email", ref: RESUME_REF });
+}
+
 /** A Screen Link (GLOSSARY: Screen Link; spec 0055) to the person themself: a notice by email only, sent at once. The
  * recipient is the caller's own person id; `text` is fixed words and `link` a path of the fixed list (desktop-screens.ts). */
 export async function deliverScreenLink(ws: string, input: { recipientId: string; subject: string; text: string; link: string; keep?: string }): Promise<number | null> {
   return deliverPlain(ws, "notice", { ...input, senderId: null, via: "email" });
 }
 
+/** The words of a plain message and its link, which comes last: a path in Ziffr, or FORM_LINK for a Contact, whose own
+ * personal form link is put in only as it is sent and so is never stored. With no link, the words alone. */
+export function plainBody(via: ConnectorId, text: string, link: string | null): string {
+  // A message holds people's and things' names: on Slack they are escaped, so none can become a link or a mention.
+  const words = via === "slack" ? slackEscape(text) : text;
+  // An email's button is read from the last line (mail-links.ts, appendedLink): where Ziffr adds no link, words that
+  // would pass for one there are broken.
+  if (link === null) return appendedLink(words, [linkTo("")]) ? unlinked(words) : words;
+  if (link === FORM_LINK) return `${words}\nOpen your form: ${FORM_LINK}`;
+  // As the form link: put in only as it is sent (email-resume.ts), so nobody but the recipient ever reads it.
+  if (link === RESUME_LINK) return `${words}\nOpen: ${RESUME_LINK}`;
+  if (via === "slack") return `${words}\n<${linkTo(link)}|Open in Ziffr>`;
+  return `${words}\n${CONNECTORS[via].label === "Ticket system" ? "Ziffr" : "Open"}: ${linkTo(link)}`;
+}
+
 /** One plain message of a kind that is not about an Action: a notice, an Alert, a Heads-up, a Checklist Item, a Filled-in Value or a Test Message. */
-async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; snapshotDashboardId?: number; queue?: boolean; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
+async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; snapshotDashboardId?: number; totalRests?: unknown; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
   const via = input.via ?? await connectorFor(ws, input.recipientId, "reply", null);
   // A Guest does not see who else is in the Workspace: a notice's text names no one else to them.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", input.recipientId).maybeSingle();
@@ -275,11 +350,10 @@ async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | 
   // `keep`: Ziffr already knows this one cannot go out, so it stays in the Outbox with that reason (a Test Message to a way not set up).
   const mail_state = input.keep ? "outbox" : await initialDeliveryState(via, ws, input.recipientId);
   const d = await insertDelivery(ws, {
-    last_error: input.keep ?? null,
+    last_error: input.keep ?? null, external_ref: input.ref ?? null,
     connector: via, recipient_id: input.recipientId, sender_id: input.senderId, kind,
-    // A message holds people's and things' names: on Slack they are escaped, so none can become a link or a mention.
-    // A Contact's link is their own personal form link, put in only as it is sent (FORM_LINK), never stored.
-    subject: input.subject, body: input.link === FORM_LINK ? `${via === "slack" ? slackEscape(input.text) : input.text}\n${FORM_LINK}` : via === "slack" ? `${slackEscape(input.text)}\n<${linkTo(input.link)}|Open in Ziffr>` : `${input.text}\n${CONNECTORS[via].label === "Ticket system" ? "Ziffr" : "Open"}: ${linkTo(input.link)}`, mail_state, form_token_id: input.formTokenId ?? null, filled_in_observation_id: input.filledInObservationId ?? null, alert_metric_id: input.alertMetricId ?? null, alert_id: input.alertId ?? null, tell_workflow_id: input.tellWorkflowId ?? null, snapshot_dashboard_id: input.snapshotDashboardId ?? null,
+    subject: input.subject, body: plainBody(via, input.text, input.link), mail_state, form_token_id: input.formTokenId ?? null, filled_in_observation_id: input.filledInObservationId ?? null, alert_metric_id: input.alertMetricId ?? null, alert_id: input.alertId ?? null, tell_workflow_id: input.tellWorkflowId ?? null, snapshot_dashboard_id: input.snapshotDashboardId ?? null,
+    total_rests: input.totalRests ?? null,
     heads_up_metric_a: input.headsUpMetrics?.[0] ?? null, heads_up_metric_b: input.headsUpMetrics?.[1] ?? null, heads_up_key: input.headsUpKey ?? null, heads_up_told_id: input.headsUpToldId ?? null,
   }, input.quiet ? "reminder" : kind);
   // An Alert is only queued, for the deliveries job to send: the value that caused it must not wait on the mail server.

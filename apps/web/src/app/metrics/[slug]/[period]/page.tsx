@@ -8,6 +8,8 @@ import { format } from "date-fns";
 import { currentActor } from "@/lib/viewer";
 import { getNumberStyle, getYearStart } from "@/lib/data";
 import { periodRecord, type PeriodStep } from "@ziffr/core/period-record";
+import { periodValueNotes } from "@ziffr/core/value-notes";
+import { PeriodValueNotes } from "@/components/period-value-notes";
 import { formatValue } from "@ziffr/core/format";
 import { periodLabel } from "@ziffr/core/periods";
 import { StatusBadge } from "@/components/status";
@@ -21,13 +23,14 @@ const STATE: Record<PeriodStateName, string> = { asked: "Asked, waiting for the 
 function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => string }) {
   const words: Record<PeriodStep["kind"], string> = {
     submitted: "Submitted", filled_in: "Entered", replaced: "Replaced by", correction_proposed: "Correction proposed", correction_accepted: "Correction accepted", correction_declined: "Correction declined",
-    approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked",
+    approved: "Approved", sent_back: "Sent back", published: "Published", locked: "Period locked", unlocked: "Period unlocked", undone: "Undone",
   };
   return (
     <li className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 border-t border-border py-2.5 text-sm first:border-t-0">
       <span className="text-xs text-muted-foreground">{s.at ? format(new Date(s.at), "d MMM yyyy") : ""}</span>
       <span>
         <span className="font-medium">{words[s.kind]}</span>
+        {s.kind === "undone" && s.value === null && <> addition</>}
         {s.value !== null && <> <span className={s.superseded ? "fig text-muted-foreground line-through" : "fig"}>{text(s.value)}</span></>}
         <span className="text-muted-foreground">
           {/* A Filled-in Value says whose it is and who typed it (GLOSSARY: Filled-in Value): never one without the other. */}
@@ -45,19 +48,22 @@ export default async function PeriodRecordPage({ params }: { params: Promise<{ s
   const { slug, period: asked } = await params;
   // A month may be written as 2026-03: the same page as 2026-03-01.
   if (/^\d{4}-\d{2}$/.test(asked)) redirect(periodRecordUrl(slug, `${asked}-01`));
-  const [record, yearStart, numberStyle] = await Promise.all([currentActor().then((a) => periodRecord(a, slug, asked)), getYearStart(), getNumberStyle()]);
+  const actor = await currentActor();
+  const [record, yearStart, numberStyle] = await Promise.all([periodRecord(actor, slug, asked), getYearStart(), getNumberStyle()]);
   // Not shared with this person is the same as not there: nothing is said of a Metric they may not see.
   if (!record) notFound();
   const { metric: m } = record;
+  // Its Value Notes as the core gives them to this person (spec 0064): null where they are not shown the value.
+  const notes = await periodValueNotes(actor, m.id, record.period);
   const write = (v: number | null) => formatValue(m, v, numberStyle);
   return (
     <div className="mx-auto max-w-3xl">
       <Link href={`/metrics/${m.slug}?tab=history`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> {m.name}</Link>
       <section className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline">{m.name}</Link>
+          <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center">{m.name}</Link>
           <span>{periodLabel(record.period, m.period, yearStart)}</span>
-          {record.state && <span className={record.state === "locked" ? "pressed text-xs" : "rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 py-0.5 text-xs font-medium text-foreground"}>{STATE[record.state]}</span>}
+          {record.state && <span className={record.state === "locked" ? "pressed text-xs" : "rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 py-0.5 text-xs font-medium text-foreground"}>{record.soFar ? "So far, not final yet" : STATE[record.state]}</span>}
         </div>
         <h1 className="fig mt-2 text-4xl font-semibold">
           {record.value === null ? "No value yet" : write(record.value)}
@@ -71,6 +77,12 @@ export default async function PeriodRecordPage({ params }: { params: Promise<{ s
           </div>
         )}
       </section>
+
+      {notes && (
+        <div id="notes" className="scroll-mt-20">
+          <PeriodValueNotes metricId={m.id} period={record.period} notes={notes} metric={{ decimals: m.decimals, unit: m.unit, unit_position: m.unit_position }} numberStyle={numberStyle} className="mt-4 stock rounded-[var(--radius-card)] p-5" />
+        </div>
+      )}
 
       <section className="mt-4 stock rounded-[var(--radius-card)] p-5">
         <h2 className="mb-1 font-medium">History</h2>

@@ -1,10 +1,13 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
+import { restsOnTotal } from "./totals";
+import { readParts, totalParts, unapprovedTotals } from "./total-parts";
 import { db } from "./db";
 import { formulaInputs } from "./formula";
 import { metricIdsWithTags, metricTagNames, visibleTags } from "./tag-sight";
@@ -14,7 +17,7 @@ import { openRows } from "./sealed-columns";
 import { workflowFacts, type ApiMetricWorkflow, type ApiNextAsked, type ApiNextDue } from "./api-metric-workflow";
 import { linkTo } from "./deliveries";
 import { recordView } from "./usage";
-import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInputs } from "./workspace-data";
+import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, withInputs, formulaTargets } from "./workspace-data";
 import { listRows, type ListedRow } from "./breakdown-parts";
 import type { Action, BreakdownRow, Metric } from "./types";
 
@@ -25,14 +28,22 @@ export const MAX_PAGE = 100;
 export type Page<T, C = number> = { items: T[]; next: C | null };
 
 /** A Metric as a program sees it in a list or on its own. */
-export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" | "format" | "unit" | "unit_position" | "decimals" | "polarity" | "aggregation" | "target_min" | "target_max" | "attainment_method" | "sources"> & { derived: boolean; archived: boolean; tags: string[] } & ApiRetention;
+export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" | "format" | "unit" | "unit_position" | "decimals" | "polarity" | "aggregation" | "target_min" | "target_max" | "attainment_method" | "sources"> & {
+  /** How it is calculated (GLOSSARY: Calculation Note); empty where nothing is written. */
+  calculation_note: string;
+  /** **Ask for a note** (spec 0064): when it asks for a Value Note after only a number came in; null for a Derived
+   * Metric or Total, which nobody sends values. */
+  ask_for_note: AskNote | null;
+  derived: boolean; archived: boolean; tags: string[];
+} & ApiRetention;
 
 /** A Metric in the shape programs see it. `stored` is the row's Retention columns (normalizeMetric drops them from the
  * Metric): without them it reads as none. A program sees the setting and its first day only (spec 0033). */
 export const toApi = (m: Metric, stored?: { retention?: unknown; retention_pending?: unknown } | null, tags: string[] = []): ApiMetric => ({
-  slug: m.slug, name: m.name, description: m.description, period: m.period, format: m.format, unit: m.unit, unit_position: m.unit_position,
+  slug: m.slug, name: m.name, description: m.description, calculation_note: m.calculation_note ?? "", period: m.period, format: m.format, unit: m.unit, unit_position: m.unit_position,
   decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
+  ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
   archived: Boolean(m.archived_at), tags, ...retentionForApi(stored?.retention, stored?.retention_pending),
 });
 
@@ -99,25 +110,35 @@ export type ApiMetricDetail = ApiMetric & {
   /** A Derived Metric's formula, by its inputs' slugs, only when the key's creator sees every one of its inputs: else
    * null, so a formula never names a Metric they may not see (ticket #619). */
   formula: string | null;
+  /** Only for a Total (GLOSSARY: Total): where its target comes from, whether its owner opened it, and whether its
+   * values leave out periods for this key's creator. No program makes, changes, opens or closes one. */
+  total?: { targets: "own" | "parts"; open: boolean; periods_withheld: boolean };
   /** On the answer to creating a Derived Metric: what was chosen where the caller left a field out, in plain words. */
   defaults?: string[];
   /** On the answer to creating a Metric with `tags` that the Workspace's limit refused: the words left out. The Metric was made. */
   tags_left_out?: string[];
 };
 
-/** A Derived Metric's formula for someone who sees all the Metrics it is made of, else null. */
-async function formulaSeen(actor: Actor | KeyActor, metric: Metric): Promise<string | null> {
-  if (!metric.formula) return null;
+// What a Derived Metric's description adds: its formula for someone who sees all the Metrics it is made of, else null,
+// and for a Total (whose formula only names its parts for the core's own rules: none anyone wrote) what it is instead.
+async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick<ApiMetricDetail, "formula" | "total">> {
+  if (!metric.formula) return { formula: null };
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const loaded = metrics.find((m) => m.id === metric.id);
+  if (loaded?.total) {
+    const parts = (await readParts(actor.workspaceId))[metric.id] ?? [];
+    const withheld = Boolean(loaded.inputs_withheld) || (!loaded.total.open && parts.some((p) => !seen.has(p.part)));
+    return { formula: null, total: { targets: loaded.total.targets, open: loaded.total.open, periods_withheld: withheld } };
+  }
   const bySlug = new Map(metrics.map((m) => [m.slug, m.id] as const));
-  return formulaInputs(metric.formula).every((s) => seen.has(bySlug.get(s) ?? -1)) ? metric.formula : null;
+  return { formula: formulaInputs(metric.formula).every((s) => seen.has(bySlug.get(s) ?? -1)) ? metric.formula : null };
 }
 
 /** A Metric the caller has checked the actor sees, with its Workflow facts. */
 export async function describeMetric(actor: Actor | KeyActor, metric: Metric): Promise<ApiMetricDetail> {
   const [stored, facts, names] = await Promise.all([storedRetentions(actor.workspaceId, [metric.id]), workflowFacts(actor, metric), metricTagNames(creatorOf(actor), [metric.id])]);
-  return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), url: linkTo(`/metrics/${metric.slug}`), ...facts, formula: await formulaSeen(actor, metric) };
+  return { ...toApi(metric, stored.get(metric.id), names.get(metric.id)), url: linkTo(`/metrics/${metric.slug}`), ...facts, ...(await calculated(actor, metric)) };
 }
 
 /** One Metric's description with its Workflow and next Due Date (scope metrics:read). */
@@ -140,6 +161,8 @@ export type ApiObservation = {
   /** Read only (spec 0046): the id and name of the person who entered the value for its submitter (a Filled-in Value),
    * or null when the submitter entered it. Always null for a key whose creator is a Guest. */
   entered_by?: string | null; entered_by_name?: string | null;
+  /** True only on a running total that is not final yet (GLOSSARY: Submission Rule): it can still grow. Left out otherwise. */
+  so_far?: true;
   /** Only on a Condensed Value (spec 0033): how many of the Metric's periods it was made from, so a program never
    * mistakes it for one period; `period` is the span's first day and `period_end` its last. */
   condensed_from?: number; period_end?: string;
@@ -161,6 +184,9 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const lower = [range.from, range.after].filter(isDay).sort().at(-1) ?? null;
   const window = { from: lower, to: isDay(range.to) ? range.to : null };
   const observations = await getLatestObservations(ws, { metricIds: withInputs(metrics, [metric.id]), ...window });
+  // A Total, and a formula that reads one, is worked out for what the key's creator sees (spec 0058).
+  const seen = restsOnTotal(metric) ? await visibleMetricIds(ws, actor.personId, metrics) : null;
+  const totals = seen ? await totalParts(ws, metrics, { sees: (id) => seen.has(id) }) : undefined;
   const inRange = (p: { period: string }) => (!range.from || p.period >= range.from) && (!range.to || p.period <= range.to) && (!range.after || p.period > range.after);
   // The Condensed Values of a Metric the key's creator sees stand among its values as the span they were made for.
   const spans = metric.formula ? [] : ((await condensedFor(ws, [metric.id]))[metric.id] ?? []);
@@ -169,16 +195,18 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     return value === undefined ? [] : [{ period: c.period, value, condensed: c }];
   }).filter(inRange);
   // A period a Condensed Value stands for is listed once, as it, even while its originals are not deleted yet.
-  const points: { period: string; value: number; condensed?: CondensedPoint }[] = [...(buildSeries(metrics, observations)[metric.slug] ?? []).filter((p) => inRange(p) && !inCondensed(spans, p.period)), ...condensed].sort((a, b) => a.period.localeCompare(b.period));
+  const points: { period: string; value: number; condensed?: CondensedPoint }[] = [...(buildSeries(metrics, observations, await formulaTargets(ws, metrics, withInputs(metrics, [metric.id])), totals)[metric.slug] ?? []).filter((p) => inRange(p) && !inCondensed(spans, p.period)), ...condensed].sort((a, b) => a.period.localeCompare(b.period));
   const limit = clampLimit(range.limit);
   const page = points.slice(0, limit);
   if (!page.length) return { items: [], next: null };
   const own = observations.filter((o) => o.metric_id === metric.id);
   const [breakdowns, { data: states }] = await Promise.all([
     metric.formula ? Promise.resolve({} as Record<number, Record<string, BreakdownRow[]>>) : getBreakdowns(ws, [metric.id], { from: page[0].period, to: page[page.length - 1].period }),
-    db().from("period_states").select("period_start, state").eq("workspace_id", ws).eq("metric_id", metric.id).in("state", ["approval", "locked"]).in("period_start", page.map((p) => p.period)),
+    db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", metric.id).in("state", ["approval", "locked", "submitted"]).in("period_start", page.map((p) => p.period)),
   ]);
-  const stateOf = new Map((states ?? []).map((r) => [r.period_start as string, r.state === "locked" ? "locked" : "awaiting_approval"] as const));
+  const stateOf = new Map<string, ValueState>((states ?? []).flatMap((r) => (r.state === "submitted" ? [] : [[r.period_start as string, r.state === "locked" ? "locked" : "awaiting_approval"] as const])));
+  const soFar = new Set((states ?? []).filter((r) => r.state === "submitted" && r.so_far).map((r) => r.period_start as string));
+  for (const period of (await unapprovedTotals(ws, [{ metric, points: page }]))[metric.id] ?? []) stateOf.set(period, "awaiting_approval");
   const guest = actor.role === "guest"; // a Guest is told nothing of who entered a value, as of who submitted it
   // A Guest's key names the Guest on their own values (a Filled-in Value counts as theirs, and who entered it stays
   // hidden: entered_by is never read for a Guest) and no one else; everyone else's submitter is null for a Guest.
@@ -202,7 +230,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   return {
     items: page.map((p) => p.condensed
       ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null }
-      : { period: p.period, value: p.value, state: stateOf.get(p.period) ?? "recorded", submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
+      : { period: p.period, value: p.value, state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
     next: points.length > limit ? page[page.length - 1].period : null,
   };
 }

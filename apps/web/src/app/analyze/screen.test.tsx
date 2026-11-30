@@ -27,6 +27,8 @@ vi.mock("@/app/canvas-actions", () => ({
 }));
 // Server action modules the Pool and widgets import, never called here.
 vi.mock("server-only", () => ({}));
+// The picker offers Fill past periods, whose actions are the server's.
+vi.mock("@/app/paste-actions", () => ({ pasteTemplateFile: vi.fn() }));
 vi.mock("@/lib/viewer", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/analyze", useSearchParams: () => new URLSearchParams() }));
 vi.mock("sonner", () => ({ toast: { error: (t: string, o?: { description?: string }) => shownError(o?.description ?? t), info: vi.fn(), success: vi.fn() } }));
@@ -42,12 +44,15 @@ async function mount(demo: boolean, onCanvas: number[] = [], explained: number |
   await act(async () => { root.render(<SlideOverProvider><AnalyzeScreen data={data} onCanvas={onCanvas} explained={explained} demo={demo} /></SlideOverProvider>); });
 }
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const opener = (kind: "metrics" | "methods") => host.querySelector<HTMLButtonElement>(`[data-canvas] button[data-opens="${kind}"]`)!;
+const addPanel = () => act(async () => { opener("metrics").click(); });
 const onCanvas = () => [...host.querySelectorAll("button[aria-label^='Take ']")].map((b) => b.getAttribute("aria-label")!.replace(/^Take | off the canvas$/g, ""));
 afterEach(() => { act(() => root.unmount()); host.remove(); add.mockClear(); set.mockClear(); remove.mockClear(); shownError.mockClear(); });
 
 describe("adding a Metric to the Analysis Canvas", () => {
   it("in the demo, + puts it on the canvas without asking the server", async () => {
     await mount(true);
+    await addPanel();
     await act(async () => { button(`Add ${first.name}`).click(); });
     expect(onCanvas()).toEqual([first.name]);
     expect(add).not.toHaveBeenCalled();
@@ -73,6 +78,7 @@ describe("adding a Metric to the Analysis Canvas", () => {
 
   it("outside the demo, + asks the server, which keeps the canvas, and says why when it refuses", async () => {
     await mount(false);
+    await addPanel();
     await act(async () => { button(`Add ${first.name}`).click(); });
     expect(add).toHaveBeenCalledWith([first.id]);
     expect(shownError).toHaveBeenCalledWith(refused.error);
@@ -87,7 +93,7 @@ describe("the Metric to explain", () => {
   const role = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label$="${name} the one to explain"], button[aria-label="${name} is the one to explain"]`)!;
   const pressed = () => [...host.querySelectorAll("button[aria-pressed='true'][aria-label$='is the one to explain']")].map((x) => x.getAttribute("aria-label")!.replace(" is the one to explain", ""));
   // The picker is asked for the list with the Metric to explain, which starts its Slots.
-  const askedWith = async () => { await act(async () => { [...host.querySelectorAll("button")].find((x) => x.textContent?.includes("Choose a method"))!.click(); }); return listed.mock.calls.at(-1)![1]; };
+  const askedWith = async () => { await act(async () => { [...host.querySelectorAll("button")].find((x) => x.textContent?.includes("Pick a question"))!.click(); }); return listed.mock.calls.at(-1)![1]; };
 
   it("is the first Metric when none is marked, and the marked one wherever it stands, in words", async () => {
     await mount(false, [a.id, b.id, c.id]);
@@ -127,96 +133,115 @@ describe("the Metric to explain", () => {
   });
 });
 
-const choose = () => [...host.querySelectorAll("button")].find((x) => x.textContent?.includes("Choose a method"))!;
-const panel = () => host.querySelector("aside[aria-label='Choose a method']");
-const slideOver = () => document.querySelector("[data-slide-over]");
-// A wide screen shows the methods panel beside the canvas; the default test window is narrow, where it is the Slide-over.
-const wide = (matches: boolean) => { window.matchMedia = (() => ({ matches, addEventListener() {}, removeEventListener() {} })) as never; };
-afterEach(() => { listing = () => ({ canvas: [], groups: [] }); listed.mockClear(); });
+const choose = () => host.querySelector<HTMLButtonElement>('[data-canvas] button[data-opens="methods"]');
+const dialog = () => document.querySelector<HTMLElement>("[data-slide-over]");
+const beside = () => host.querySelector<HTMLElement>("#canvas-panel");
+const byText = (root: ParentNode, text: string) => [...root.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent?.trim() === text);
+// The focus goes back once the panel has gone, a moment later.
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+const wide = window.matchMedia;
+const narrow = () => { window.matchMedia = (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList; };
+afterEach(() => { listing = () => ({ canvas: [], groups: [] }); listed.mockClear(); window.matchMedia = wide; });
 const fromSample = (ids: number[]) => listFor(ids.map((id) => fact(id, data.metrics.find((m) => m.id === id)!.name)));
 
 describe("the empty canvas", () => {
-  it("says what to do in three numbered steps, and the panel stays shut", async () => {
-    wide(true);
+  it("shows the three numbered steps and one button, and no panel", async () => {
     await mount(true);
     const steps = [...host.querySelectorAll("ol[aria-label='How it works'] li")].map((li) => li.textContent);
-    expect(steps).toEqual(["1Drop Metrics here (or click + in the Pool).", "2Pick a question.", "3Read the answer."]);
-    expect(panel()).toBeNull();
-    expect(slideOver()).toBeNull();
-    expect(host.textContent).not.toMatch(/Forecast|Correlation matrix|What drives/);
+    expect(steps).toEqual(["1Add a Metric.", "2Pick a question.", "3Read the answer."]);
+    expect([...host.querySelectorAll("[data-canvas] button")].map((b) => b.textContent?.trim())).toEqual(["Add a Metric"]);
+    expect(beside()).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(host.querySelector("aside[aria-label='Pool']")).toBeNull();
   });
 
-  it("hides the example when no question fits what the Workspace has", async () => {
-    wide(true);
-    await mount(true);
-    expect(host.textContent).not.toContain("Try:");
-  });
-
-  it("offers one example, worded by the picker's own list, that puts Metrics on the canvas and opens the question in the panel", async () => {
-    wide(true);
+  it("offers an example when one fits, which puts its Metrics on the canvas and opens its question", async () => {
     listing = fromSample;
     await mount(true);
-    const example = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith("Try:"))!;
-    // The name in it is a Metric of this Workspace, put in by the list: nothing is written out in the page.
-    expect(data.metrics.some((m) => example.textContent!.includes(m.name))).toBe(true);
-    const title = example.textContent!.trim().replace(/^Try:\s*/, "");
-    await act(async () => { example.click(); });
-    expect(onCanvas().length).toBeGreaterThanOrEqual(2);
-    expect(panel()).not.toBeNull();
-    // The question of the example is the one open in the panel, with its fields.
-    const open = [...panel()!.querySelectorAll("button[aria-expanded='true']")].map((b) => b.textContent);
-    expect(open).toHaveLength(1);
-    expect(open[0]).toContain(title);
-    expect(panel()!.querySelector("form")).not.toBeNull();
-    expect(host.textContent).not.toContain("Try:");
+    await settle();
+    await act(async () => { byText(host, "See an example")!.click(); });
+    await settle();
+    expect(onCanvas().length).toBeGreaterThan(1);
+    expect(beside()!.getAttribute("aria-label")).toBe("Pick a question");
+    expect(beside()!.querySelector("[aria-expanded='true']")).not.toBeNull();
   });
 });
 
-describe("the methods panel", () => {
-  it("is shut with Metrics on the canvas until asked for, then sits beside the canvas on a wide screen, keeping the Pool usable", async () => {
-    wide(true);
-    listing = fromSample;
-    await mount(true, [first.id]);
-    expect(panel()).toBeNull();
-    await act(async () => { choose().click(); });
-    expect(panel()).not.toBeNull();
-    expect(choose().getAttribute("aria-expanded")).toBe("true");
-    expect(slideOver()).toBeNull();
-    // The Pool is still there and still adds while the panel is open (nothing is modal).
-    await act(async () => { button(`Add ${data.metrics[1].name}`).click(); });
-    expect(onCanvas()).toEqual([first.name, data.metrics[1].name]);
-    expect(panel()).not.toBeNull();
+describe("Add a Metric, beside the canvas on a wide screen", () => {
+  const [a, b] = data.metrics;
+
+  it("stays open while several are added, marks them, and covers nothing", async () => {
+    await mount(true);
+    await addPanel();
+    expect(dialog()).toBeNull();
+    expect(byText(beside()!, "Pick a question")).toBeUndefined();
+    expect(beside()!.querySelector("li[draggable='true']")).not.toBeNull();
+    await act(async () => { button(`Add ${a.name}`).click(); });
+    await act(async () => { button(`Add ${b.name}`).click(); });
+    expect(onCanvas()).toEqual([a.name, b.name]);
+    expect(button(`${a.name} is on the canvas`).textContent).toContain("Added");
+    expect(button(`Add ${a.name}`)).toBeNull();
   });
 
-  it("closes with Escape and with its close button, and focus goes back to Choose a method", async () => {
-    wide(true);
+  it("switches to the questions from its foot, and Escape gives the focus back to the button", async () => {
+    listing = fromSample;
+    await mount(true, [a.id]);
+    opener("metrics").focus();
+    await addPanel();
+    expect(document.activeElement).toBe(beside());
+    await act(async () => { byText(beside()!, "Pick a question")!.click(); });
+    expect(beside()!.getAttribute("aria-label")).toBe("Pick a question");
+    await act(async () => { beside()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await settle();
+    expect(beside()).toBeNull();
+    expect(document.activeElement).toBe(choose());
+  });
+});
+
+describe("Add a Metric on a narrow screen", () => {
+  const [a, b] = data.metrics;
+
+  it("is one Slide-over: a row is tapped, it is marked, and the foot switches to the questions", async () => {
+    narrow();
+    listing = fromSample;
+    await mount(true);
+    await addPanel();
+    expect(beside()).toBeNull();
+    expect(dialog()!.querySelector("li[draggable='true']")).toBeNull();
+    const row = (name: string) => [...dialog()!.querySelectorAll("li")].find((li) => li.textContent?.includes(name))!;
+    await act(async () => { row(a.name).click(); });
+    await act(async () => { row(b.name).click(); });
+    expect(onCanvas()).toEqual([a.name, b.name]);
+    expect(dialog()!.querySelector(`button[aria-label="${a.name} is on the canvas"]`)).not.toBeNull();
+    await act(async () => { byText(dialog()!, "Pick a question")!.click(); });
+    await settle();
+    expect(document.querySelectorAll("[data-slide-over]")).toHaveLength(1);
+    expect(dialog()!.textContent).toContain("Where is it heading?".replace("it", a.name));
+    expect([...dialog()!.querySelectorAll("button")].some((x) => x.textContent?.trim() === "Back")).toBe(false);
+    await act(async () => { dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await settle();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(choose());
+  });
+});
+
+describe("Pick a question", () => {
+  it("is on the canvas once a Metric is there, and opens the list only when asked", async () => {
     listing = fromSample;
     await mount(true, [first.id]);
-    await act(async () => { choose().click(); });
-    await act(async () => { panel()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(panel()).toBeNull();
-    expect(document.activeElement).toBe(choose());
-    await act(async () => { choose().click(); });
-    await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-label='Close the methods panel']")!.click(); });
-    expect(panel()).toBeNull();
+    expect(beside()).toBeNull();
+    await act(async () => { choose()!.click(); });
+    expect(beside()!.textContent).toContain("Pick a question");
+    expect(beside()!.textContent).toContain("Where is it heading?".replace("it", first.name));
+    expect(choose()!.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("opens from the start when the page says so (from a Metric page)", async () => {
-    wide(true);
     listing = fromSample;
     host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
     await act(async () => { root.render(<SlideOverProvider><AnalyzeScreen data={data} onCanvas={[first.id]} explained={first.id} open demo={false} /></SlideOverProvider>); });
-    expect(panel()).not.toBeNull();
+    expect(beside()).not.toBeNull();
     expect(listed.mock.calls.at(-1)![1]).toBe(first.id);
-  });
-
-  it("is the Slide-over on a narrow screen, with the answer left for the page", async () => {
-    wide(false);
-    listing = fromSample;
-    await mount(true, [first.id]);
-    await act(async () => { choose().click(); });
-    expect(panel()).toBeNull();
-    expect(slideOver()!.textContent).toContain("Choose a method");
-    expect(slideOver()!.textContent).toContain("Where is it heading?".replace("it", first.name));
   });
 });

@@ -6,21 +6,25 @@
 // - The API (/api/v1/, spec 0002): programs sign in with an Access Key in each request, never with a session or the
 //   demo cookie, so nothing here applies to it; the route handlers check the key. The same for the jobs a scheduler
 //   calls (/api/jobs/, spec 0004), which check ZIFFR_JOB_SECRET themselves, and the inbound mail webhook
-//   (/api/inbound/), which checks its signature, a Webhook's status back (/api/webhooks/{id}/in), signed with that Webhook's own secret, the Ziffr Cloud API (/api/cloud/, spec 0029), which checks its own, the one-click unsubscribe link (/api/unsubscribe/) and the link that confirms a held reply by email (/api/confirm-reply/), which are
+//   (/api/inbound/), which checks its signature, a Webhook's status back (/api/webhooks/{id}/in), signed with that Webhook's own secret, the Ziffr Cloud API (/api/cloud/, spec 0029), which checks its own, the one-click unsubscribe link (/api/unsubscribe/), the link that confirms a held reply by email (/api/confirm-reply/), the one with which a Contact confirms a Telegram connection (/api/confirm-telegram/) and the one that disconnects a chat account (/api/disconnect-chat/), which are
 //   each their own token, and the health check (/api/health), which says only "ok", and Slack's events and button
 //   presses (/api/slack/events, /api/slack/interactions), which Slack signs, and Telegram's webhook
-//   (/api/telegram/updates), which carries the secret this Ziffr registered, and Supabase Auth's Send Email Hook
+//   (/api/telegram/updates), which carries the secret this Ziffr registered, and the Microsoft Teams bot's address
+//   (/api/teams/messages), which Microsoft signs, and Supabase Auth's Send Email Hook
 //   (/api/auth/send-email), which Auth signs. The remote MCP Server (/mcp, spec 0023) takes
 //   only a bearer credential in each request, like the API; the OAuth endpoints assistants call from their servers
 //   (/oauth/register, /oauth/token, /oauth/revoke) and the metadata under /.well-known/ take no session either. The
 //   consent screen (/oauth/authorize) needs the session like any page. A Calendar Link (/cal/<secret>.ics, spec 0027) is its own
 //   secret, fetched by calendar apps without cookies; its route handler checks it on every fetch. Slack's OAuth callback (/api/slack/oauth) needs the session like any page.
+// - The Admin Address (spec 0066), where the server sets one: the Installation's pages answer only there, and it
+//   answers only signing in and those pages. Asked first, before anything lets a path pass.
 // - Everyone else: keep the sign-in session fresh and send anyone without one to sign in. The sign-in pages,
 //   View Links, the personal submission form (used by Contacts, who have no login) and the user guide stay open.
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { authSettings } from "@/lib/auth-settings";
 import { ownOrigins } from "@/lib/own-origins";
+import { adminRoute } from "@ziffr/core/admin-address";
 import { countsAsSignedIn, staleSessionCookies } from "@/lib/demo-only-session";
 import { DEMO_VISIT_COOKIE, newVisitId, visitCookieOptions, visitFromCookie, withCookie } from "@/lib/demo-visit-cookie";
 
@@ -32,7 +36,8 @@ const DEMO_COOKIE = DEMO_VISIT_COOKIE;
 const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? req.nextUrl.protocol.replace(":", "")) === "https";
 
 // The user guide holds only its own text, so it can be read before signing in.
-const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/guide(\/|$)/];
+// The slide editor's license key is read there too: the browser gets it anyway, and View Links need it.
+const OPEN = [/^\/api\/slide-license$/, /^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
 const OAUTH_OPEN = new Set(["/oauth/register", "/oauth/token", "/oauth/revoke", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"]);
@@ -51,20 +56,39 @@ function dropStaleSession<T extends NextResponse>(req: NextRequest, res: T): T {
   return res;
 }
 
+// The headers only this file sets, which the app then believes. Every one is removed first, so a browser cannot set it.
+// The matcher at the end names each too.
+const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack"];
+
+// The files the matcher's first entry leaves out. A path that ends like one can still render a page.
+const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|fonts\/|manifest\.webmanifest$|sw\.js$|offline\.html$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
+
 export async function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
-  headers.delete("x-ziffr-view-link");
-  // A HEAD request opens nothing, but a page renders for it as for a GET: mark it so no View Count is made (spec 0031).
-  // Removed from every other request, so a browser cannot set it.
-  headers.delete("x-ziffr-no-count");
-  if (req.method === "HEAD") headers.set("x-ziffr-no-count", "1");
+  for (const name of OWN_HEADERS) headers.delete(name);
   const path = req.nextUrl.pathname;
+  // Here only because it carried one of them: it goes on without it, and nothing else happens.
+  if (FILES.test(path)) return NextResponse.next({ request: { headers } });
+  // A HEAD request opens nothing, but a page renders for it as for a GET: mark it so no View Count is made (spec 0031).
+  if (req.method === "HEAD") headers.set("x-ziffr-no-count", "1");
+  // Which address serves which page (spec 0066). Server actions check again: one can be posted to any path.
+  const admin = adminRoute(path, req.headers);
+  if (admin === "not_found") return new NextResponse("Not found.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  if (admin === "panel") {
+    const to = req.nextUrl.clone();
+    to.pathname = "/installation";
+    return NextResponse.redirect(to);
+  }
+  // First Steps (spec 0067) has a frame of its own: the root layout learns it from a header only this sets.
+  if (path === "/first-steps") headers.set("x-ziffr-first-steps", "1");
+  // So has "Use this pack" (spec 0068).
+  if (path.startsWith("/use-pack/")) headers.set("x-ziffr-use-pack", "1");
   if (path.startsWith("/v/")) {
     headers.set("x-ziffr-view-link", "1");
     return NextResponse.next({ request: { headers } });
   }
   // Only the API itself: a page added elsewhere under /api would still need sign-in.
-  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
+  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
   let res = NextResponse.next({ request: { headers } });
   // Whether the demo is offered is an Installation Setting (spec 0025). The middleware reads only the environment,
   // which wins over the page: there ZIFFR_DEMO=0 closes the demo outright. Otherwise the page may decide, so the
@@ -140,5 +164,14 @@ export async function middleware(req: NextRequest) {
 
 // Everything except Next's own files and static assets. The installable app's files (#143) are the same for everyone
 // and must load signed out too: a browser fetches the manifest without cookies, and the offline page is shown when
-// nothing else can be reached.
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|flags/|manifest.webmanifest$|sw.js$|offline.html$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"] };
+// nothing else can be reached. Any request carrying one of OWN_HEADERS comes here too, to have it removed. Next reads
+// this without running the file, so each entry is written out.
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|flags/|fonts/|manifest.webmanifest$|sw.js$|offline.html$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    { source: "/:path*", has: [{ type: "header", key: "x-ziffr-view-link" }] },
+    { source: "/:path*", has: [{ type: "header", key: "x-ziffr-no-count" }] },
+    { source: "/:path*", has: [{ type: "header", key: "x-ziffr-first-steps" }] },
+    { source: "/:path*", has: [{ type: "header", key: "x-ziffr-use-pack" }] },
+  ],
+};

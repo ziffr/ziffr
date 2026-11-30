@@ -25,7 +25,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Members and Groups** | Everyone but Guests | Below |
 | **Connectors** | Everyone | Below |
 | **Workflows** | Everyone but Guests | In [Workflows](11-workflows.md) |
-| **Packs** | Everyone but Guests | In [Packs](19-packs.md) |
+| **Packs** | Members without My Packs, and the demo; for everyone else it is a row of the sidebar | In [Packs](19-packs.md) |
 | **Library** | Everyone but Guests | Below |
 | **Access Keys** | Everyone but Guests | Below |
 | **Feeds** | Owners and Admins | Below |
@@ -33,35 +33,37 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Usage** | Owners and Admins | Below |
 | **Audit log** | Owners and Admins | Below |
 
+On a phone these pages are listed under **More** in the bar at the bottom, and **Ziffr** at the top leads home.
+
 A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone", **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Version history of a Theme is not open to them. Their **Connectors** page shows their own Delivery Preferences, their **Workflows** are those of the Metrics shared with them (the page still opens from a link), and **Changes** lists changes to what they may see.
 
-General, Packs, Library, Access Keys, Feeds and Usage open inside the settings area. It has a side list in three parts: **Workspace** (**General**, **Size and Retention**, **Themes**, **Packs**, **Library**, **Tags** and, for the Owner, **Workspace Export**), **Programs** (**Access Keys**, **Feeds**, **Webhooks**) and **Records** (**Changes**, **Usage**, **Audit log**), showing only the pages your role can use. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr name. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
+General, Library, Access Keys, Feeds and Usage open inside the settings area, and so does Packs for those who have no **Packs** row in the sidebar. It has a side list in three parts: **Workspace** (**General**, **Size and Retention**, **Themes**, **Packs** (only without the sidebar row), **Library**, **Tags** and, for the Owner, **Workspace Export**), **Programs** (**Access Keys**, **Feeds**, **Webhooks**) and **Records** (**Changes**, **Usage**, **Audit log**), showing only the pages your role can use. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr name. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
 
 ### In the sidebar
 
-In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens four places: **Members and Groups**, **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Outbox** and **Who gets what**) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Size and Retention** for Owners and Admins, **Themes**, **Packs**, **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in the side panel beside the page you land on.
+In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens four places: **Members and Groups**, **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Outbox** and **Who gets what**) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Size and Retention** for Owners and Admins, **Themes**, **Packs** for those without the sidebar row (see [Packs](#packs)), **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in the side panel beside the page you land on.
 
 ## Starting a Workspace
 
 A public demo (a Ziffr that is only a demo) has no sign-in, takes no new Workspaces and has no invitations: **Start a workspace** and invitation pages are never shown there, and a leftover sign-in in your browser is ignored and removed.
 
-After you sign in for the first time and belong to no Workspace yet, Ziffr opens **Start a workspace**, in the same plain column as the sign-in page: the Ziffr mark and a card with the form. **Start your trial**, an Invitation's page and the Setup Guide share that look.
+After you sign in for the first time and belong to no Workspace yet, Ziffr opens [First Steps](07-getting-started.md#first-steps), which asks a few questions and makes your Workspace on the way.
 
-- Type the **Name of the workspace**, such as your name, your team or your company, and choose **Create workspace**. You become its Owner, and Ziffr opens it.
+- On **Set up your Workspace**, type the **Name**, such as your name, your team or your company, and choose **Create Workspace**. You become its Owner. A message says why when the Workspace could not be made.
 - If a colleague already uses Ziffr, it is better to ask them to invite you, so you join their Workspace instead of starting a second one.
-- A new Workspace opens on the **Setup Guide** (**Set up your Workspace**, `/setup`), where its steps are, starting with **About you**; see [Getting started](07-getting-started.md#the-setup-guide). A thin **Setup line** above every page keeps it one click away until you finish or **Hide** it, see [The Setup line](07-getting-started.md#the-setup-line-and-opening-by-itself). On a trial, **Start your trial** opens the same Setup Guide.
+- Then First Steps goes on to your first numbers. You can leave it with **Finish later** and come back, see [Leaving and coming back](07-getting-started.md#leaving-and-coming-back).
 
-You can start another Workspace at any time from the Workspace switcher at the top of the sidebar, with **New workspace**. Everything in one Workspace stays in it; nothing is shared between Workspaces.
+You can start another Workspace at any time from the Workspace switcher at the top of the sidebar, with **New workspace**, which opens First Steps again. Everything in one Workspace stays in it; nothing is shared between Workspaces.
 
 ### From a Workspace Export
 
 On a phone these pages say that the import is easier on a larger screen, as the file is usually on a computer; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
-On a Ziffr that you or your company run (not on hosted Ziffr, where a new Workspace is a trial), **Start a workspace** also says "Coming from another Ziffr?" with a link, **Start from a Workspace Export**. Choose the file the Owner of the other Workspace downloaded and select **Import**. The file becomes a **new** Workspace and you are its Owner; nothing is merged into a Workspace you already have.
+On a Ziffr that you or your company run (not on hosted Ziffr, where a new Workspace is a trial), **Set up your Workspace** in First Steps also has the link **Coming from another Ziffr? Start from a Workspace Export**. Choose the file the Owner of the other Workspace downloaded and select **Import**. The file becomes a **new** Workspace and you are its Owner; nothing is merged into a Workspace you already have.
 
 Ziffr first checks the whole file and writes nothing. If anything is wrong, such as a line that is not allowed, a number that is too large, a name the file never listed, a time zone this Ziffr does not know, or more Metrics than this Ziffr's Workspace Limit allows, the page says which line and why, and no Workspace is made. Only when the file is sound does it create the Workspace and fill it, with a progress bar that you can leave and come back to. If the import stops half-way, for any reason, the half-made Workspace is deleted together with its key. You can only run one import at a time.
 
-The new Workspace has its own key: everything private in it is sealed again under that key, whatever it was sealed with before. What arrives: the Workspace's name, time zone and year start, Groups, Themes, Metrics with their Tags, Target Ranges, Target Series and Projections, every value with its Breakdown and the day it was recorded, dashboards, decks, Workflows and Shares. Values come in as imports, so they count as history. Things to know:
+The new Workspace has its own key: everything private in it is sealed again under that key, whatever it was sealed with before. What arrives: the Workspace's name, time zone and year start, Groups, Themes, Metrics with their Tags, Target Ranges, Target Series and Projections, [Totals](10-metrics.md#adding-up-metrics-a-total) with what they add up (closed, also where one was open), every value with its Breakdown and the day it was recorded, dashboards, decks, Workflows and Shares. Values come in as imports, so they count as history. Things to know:
 
 - **You own every Metric.** The people who owned them get them when they join.
 - **People are not invited yet.** They are on the **Members and Groups** page as invitations that are on hold, with the name, address and role the file gave. Nothing is sent. Change a person's role with the list beside their name if the old one no longer fits, then choose **Invite everyone** when you are ready, within this Ziffr's sending limits; each person's Groups, Shares, the Metrics they owned and the Metrics they send values for are applied when they join. You are not invited yourself: if your own address is in the file, you are the person it names.
@@ -74,11 +76,27 @@ An Installation can lower or raise the size the import accepts with `ZIFFR_IMPOR
 
 ### On a Ziffr that offers trials
 
-Hosted Ziffr offers **Trial Workspaces** instead; a Ziffr that somebody else runs has none, and every Workspace made there is an ordinary one. What the page then says works in a trial, email first, follows what this Ziffr is set up with, also on its [Installation settings](18-installation-settings.md) page. The sign-in page then says, in one line under its heading, that a new address gets an account from the same link; the demo, where it is offered, is a small **Try the demo** link below the form. Where the Ziffr has set it up, a short check against bots by Cloudflare sits above **Send me a sign-in link**; the button works once it has passed. After signing in, **Start your trial** makes one Trial Workspace for you alone. It starts with one Metric, **Cups of coffee**, a Workflow that asks you for it each day and a small dashboard, **Your coffee**; nothing in it is made up, so the first value is yours. Add the Metrics you really track as in any Workspace; once you have recorded a value of your own, you can invite colleagues by email (see below), nothing is sent to a Contact for real, and the trial is deleted after the number of days the page names.
+Hosted Ziffr offers **Trial Workspaces** instead; a Ziffr that somebody else runs has none, and every Workspace made there is an ordinary one. What the page then says works in a trial, email first, follows what this Ziffr is set up with, also on its [Installation settings](18-installation-settings.md) page. The sign-in page then says, in one line under its heading, that a new address gets an account from the same link; the demo, where it is offered, is a small **Try the demo** link below the form. Where the Ziffr has set it up, a short check against bots by Cloudflare sits above **Send me a sign-in link**; the button works once it has passed. After signing in, First Steps makes one Trial Workspace for you alone. It starts empty, and First Steps leads you to your first metric (a team can start with a ready-made set instead); nothing in it is made up, so the first value is yours. Add the Metrics you really track as in any Workspace; once you have recorded a value of your own, you can invite colleagues by email (see below), nothing is sent to a Contact for real, and the trial is deleted after the number of days the page names.
 
-A new trial opens on the **Setup Guide**, the same guide every Workspace has (see [Getting started](07-getting-started.md#the-setup-guide)), and an old link to `/try/start` goes there too. What is different in a trial: **Starting point** is done by itself ("Your trial starts with Cups of coffee"), the **First Metric** is the Test Metric **Cups of coffee** (asked daily, without history), the **Team** step says that invitations open once your first value has arrived, and the line above the page, the trial's own, has **Setup Guide**, **Try it** and **Download your values**. **Ways in and out** lists email, Slack, Telegram and the web form as they are on this Ziffr, and **Ask me now** on **First Metric** sends today's request once by every way you chose and shows the value the moment you answer. Under **More ways**, **A key for n8n** opens a page that makes a Feed for Cups of coffee, named "n8n (from the Trial guide)", and a Feed Key that works until the trial ends. It shows the key once with **Copy**, the settings of n8n's HTTP Request node, the same call for a terminal and a ready n8n workflow filled in with this Ziffr's address, Cups of coffee and the key: **Download the n8n workflow** or **Copy it**, then in n8n open a new workflow, paste it (Ctrl/Cmd+V) or import the file, and press Execute workflow; a number from 1 to 5 arrives in Ziffr. The key sits in the workflow's request so it works at once; for real use it belongs in an n8n credential (Header Auth). Pressing it again makes no second Feed: it says a key already works, and **Replace the key** stops the old one and shows a new one. The address for connecting Claude is on **Connected assistants**, and Webhooks are on **Webhooks**, both within the trial's limits.
+A new trial starts with [First Steps](07-getting-started.md#first-steps), the same as every new Workspace. What is different in a trial: invitations, and choosing a colleague to send the values, stay closed until your first value has arrived, and the line above the page, the trial's own, has **Try it** and **Download your values**. **Try it**, under its **Feeds** card, offers the trial's Owner **A key for n8n** once the trial has [the example](#the-example-in-a-trial): a page that makes a Feed for Cups of coffee, named "n8n (from the Trial guide)", and a Feed Key that works until the trial ends. It shows the key once with **Copy**, the settings of n8n's HTTP Request node, the same call for a terminal and a ready n8n workflow filled in with this Ziffr's address, Cups of coffee and the key: **Download the n8n workflow** or **Copy it**, then in n8n open a new workflow, paste it (Ctrl/Cmd+V) or import the file, and press Execute workflow; a number from 1 to 5 arrives in Ziffr. The key sits in the workflow's request so it works at once; for real use it belongs in an n8n credential (Header Auth). Pressing it again makes no second Feed: it says a key already works, and **Replace the key** stops the old one and shows a new one. The address for connecting Claude is on **Connected assistants**, and Webhooks are on **Webhooks**, both within the trial's limits.
 
-**Colleagues in a trial.** The Team page invites by email as in any Workspace, with three differences. Invitations open only after you, the Owner, have recorded a value of your own (a value that came in through a Feed or an Import does not count): before that, **Invite** says "Invitations open once the Owner has recorded a first value of their own". A trial holds at most 5 people (Members, Admins and Guests, you and the invitations that are still open included; hosted Ziffr may set another number); a sixth invitation is refused, and revoking an open invitation makes room. A trial sends at most 10 invitation emails a day, resends included, and all trials together send a limited number too; an invitation the day's number could not email stays on the Team page as a link you send yourself, and says why. An address has one open invitation at a time. There are no invite links and no Domain Joining in a trial, and the invitation works for its address only. The email says it is a trial, who invited the person, the day it ends and what follows (it becomes a subscription or is closed and its data deleted), and it ends with a **Do not invite me again** link: whoever uses it gets no more invitation emails from any Workspace on this Ziffr. An invitation that could not be emailed, for this or any other reason the day's limits give, stays on the Team page as a link you can send yourself.
+#### Three Workspaces in a trial
+
+One trial may hold **three Workspaces**. As the Owner of a running trial, choose **New workspace** in the Workspace switcher to make a second or third one, for example for a Pack you want to look at on its own. All of them end on the same day as your first: a new one gives no extra time. Each has its own Trial limits and reaches only what a trial reaches. The page says so before you name it, or says why you cannot make one: your trial already holds three, you belong to a Workspace without owning a running trial (you were invited, or you are a Member of a full Workspace), your trial has ended, or this Ziffr takes no more trials just now. Deleting one frees its place, and the end day stays. What it had sent (invitation emails and messages of the last 24 hours, and that day's Webhook sends) still counts for the other Workspaces of the trial and for a new one, until that time has passed. When you own more than one, ending one deletes only that Workspace; you stay signed in, and your account goes with your last one.
+
+#### The example in a trial
+
+The example is the Test Metric **Cups of coffee** (a whole number of cups, asked of you once a day, answered by hand, without history), a Workflow named **Ask me each day** and a small dashboard, **Your coffee**. Ziffr makes it only when you, the trial's Owner, choose **Try the example** on [Where would you like to start?](07-getting-started.md#where-would-you-like-to-start). It is made once. Making it sends nothing; the first request comes when you press **Ask me now**, or from the Workflow from the next day on.
+
+The dashboard says above it that it is an example. Its owner, who also owns the Metric, can press **Remove** there, and Ziffr asks first:
+
+- **With no value recorded**, the dashboard, the Metric and its daily request go: the Workflow too, if no other Metric uses it. This cannot be undone.
+- **With a value recorded**, only the dashboard goes. The Metric and its values stay and Ziffr keeps asking for it; to delete them, open the Metric and choose **Delete** in its **⋯** menu.
+- A Metric that something else shows (another dashboard, a deck, a saved widget or a View Link) is kept, and Ziffr says why. A dashboard with Snapshots or with a View Link that still works is not removed.
+
+A key you made for n8n stays on the Feeds page after the Metric is gone, and has no Metric to send to. Trials made before this change have the example already: as long as it is untouched, Home asks where to start.
+
+**Colleagues in a trial.** The Team page invites by email as in any Workspace, with three differences. Invitations open only after you, the Owner, have recorded a value of your own (a value that came in through a Feed or an Import does not count): before that, the fields under **Invite** and under **Invite someone** in a Share panel are greyed out, and they open by themselves once your value is in (see [Invitations that are not open yet](#invitations-that-are-not-open-yet)). A trial holds at most 5 people (Members, Admins and Guests, you and the invitations that are still open included; hosted Ziffr may set another number); with every place taken the fields are greyed out and say so, and revoking an open invitation or removing a person makes room. A trial sends at most 10 invitation emails a day, resends included, and all trials together send a limited number too; an invitation the day's number could not email stays on the Team page as a link you send yourself, and says why. An address has one open invitation at a time. There are no invite links and no Domain Joining in a trial, and the invitation works for its address only. The email says it is a trial, who invited the person, the day it ends and what follows (it becomes a subscription or is closed and its data deleted), and it ends with a **Do not invite me again** link: whoever uses it gets no more invitation emails from any Workspace on this Ziffr. An invitation that could not be emailed, for this or any other reason the day's limits give, stays on the Team page as a link you can send yourself.
 
 **Who a trial reaches.** Once someone has accepted their invitation (signing in proves their address), every Connector reaches them as in any Workspace: Prompts, reminders, tasks and Alerts go by email, Slack or Telegram, whichever each person chose. Anything meant for an invitation that is still open, or for a **Contact**, stays in the Outbox with the reason, because nobody has proved those details. The trial sends at most 100 messages a day to everyone together (hosted Ziffr may set another number). **View Links** and **Webhooks** work in a trial within its limits (see the Trial limits on the Try it page): a View Link ends on the trial's last day at the latest, whatever date you pick, and gets the date you picked back if you subscribe.
 
@@ -86,9 +104,19 @@ A new trial opens on the **Setup Guide**, the same guide every Workspace has (se
 
 **Try it** stays as the reference: one card per way values and messages travel (email, replies by email, Slack, Telegram, the web form, the API, AI assistants, Feeds, WhatsApp, the ticket system). Each says whether it is **Real**, **Simulated** or **Off** on this Ziffr and why, and, for the real ones, how to try it in a sentence with a link. A card is ticked once a value really arrived that way. Below the cards, **What a trial never does** lists what to not wait for.
 
-While the trial runs, a line above the page says how many days it has left, with **Setup Guide**, **Try it** and **Download your values** (a CSV file of every Metric's values, written in the Workspace's Number Style without group marks and with a plain "-" before a negative value, so a spreadsheet reads it as a number; when the decimal mark is a comma, the fields are separated by ";" so a spreadsheet set to that style opens it right away). Ziffr reminds you three days before the end, one day before and as it ends. Each reminder names the two ways on and the day the trial is deleted: **subscribe** to a Size (choose **Change Size** in the Workspace settings), and everything stays as it is, colleagues included, or take the **Workspace Export** (the link in the reminder, and **Workspace Export** in the line above the page) and run Ziffr yourself. There is no free Size on hosted Ziffr: whoever wants Ziffr for free runs it themselves. (A trial that an older Ziffr kept as an ordinary Workspace, by its `ZIFFR_TRIAL_THEN` setting, stays as it was.) Members whose only Workspace it is get a note the day before the end with the day it is deleted, and that their account goes with it. When it ends, Ziffr shows **This trial has ended** instead of the app: nothing is sent or taken any more and its keys stop working, but you can still download your values, and its Owner the [Workspace Export](#workspace-export). A week later (the days the page names) the trial is deleted with everything in it, and your account with it. Members and Guests of the trial see **This trial has ended** with the name of its Owner, who decides whether it goes on, and nothing to download or delete. **End my trial** on the Try it page, or **Delete it now** on the ended screen, deletes it at once after you confirm.
+While the trial runs, a line above the page says how many days it has left, with **Try it** and **Download your values** (a CSV file of every Metric's values, written in the Workspace's Number Style without group marks and with a plain "-" before a negative value, so a spreadsheet reads it as a number; when the decimal mark is a comma, the fields are separated by ";" so a spreadsheet set to that style opens it right away). Ziffr reminds you three days before the end, one day before and as it ends. Each reminder names the two ways on and the day the trial is deleted: **subscribe** to a Size (choose **Change Size** in the Workspace settings), and everything stays as it is, colleagues included, or take the **Workspace Export** (the link in the reminder, and **Workspace Export** in the line above the page) and run Ziffr yourself. There is no free Size on hosted Ziffr: whoever wants Ziffr for free runs it themselves. (A trial that an older Ziffr kept as an ordinary Workspace, by its `ZIFFR_TRIAL_THEN` setting, stays as it was.) Members whose only Workspace it is get a note the day before the end with the day it is deleted, and that their account goes with it. When it ends, Ziffr shows **This trial has ended** instead of the app: nothing is sent or taken any more and its keys stop working, but you can still download your values, and its Owner the [Workspace Export](#workspace-export). A week later (the days the page names) the trial is deleted with everything in it, and your account with it. Members and Guests of the trial see **This trial has ended** with the name of its Owner, who decides whether it goes on, and nothing to download or delete. **End my trial** on the Try it page, or **Delete it now** on the ended screen, deletes it at once after you confirm.
 
 **When you cancel a Size.** Cancelling a Size, or a payment that fails for good, ends a Workspace the same way a trial ends: it closes, **This Workspace is closed** replaces the app, nothing is sent or taken, keys and links stop, and the Owner can take the Workspace Export and the values. The Owner gets an email with the day it is deleted, the same number of days later as a trial's (a week). Members whose only Workspace it is are told the day it goes, and that their account goes with it; the others hear nothing. If the Size is booked again before that day, Ziffr Cloud can open the Workspace again with all its data, and you are told. Keys and the Slack, Telegram and Calendar connections that stopped when it closed stay stopped: make the keys and connect them again. Questions and tasks that were open stay closed. Otherwise take the Workspace Export and run Ziffr yourself.
+
+#### Invitations that are not open yet
+
+A box right above the greyed-out fields, **Invitations are not open yet**, says why (an invitation is an email to an address nobody has confirmed yet, and this keeps automated sign-ups from using a trial to send mail) and what opens them:
+
+- It names one Metric you send values for, with **Ask me now** (then reply to the request) and **Record a value**. Either counts, and so does a reply by your form link; a value from a Feed or an Import does not.
+- If you send values for no Metric yet, it offers **Send your first value**, which leads back to [First Steps](07-getting-started.md#your-first-value), and **Make a Metric**. In a Workspace without First Steps it offers **Make a Metric** and **See Metrics**.
+- An Admin reads that an Owner has to send in that value.
+
+The fields open by themselves within half a minute of the value arriving, or at once when you close **Record a value** or come back to the page, and the box says **Invitations are open now**. When every place of the trial is taken, the box says how to free one. After the trial has ended, nobody can be invited.
 
 **View Links in a trial and after.** A View Link made in a trial ends on the trial's last day at the latest, whatever date you pick. If you subscribe, the Workspace goes on, and the link gets the end date you picked back. A link made before this change keeps the date the trial gave it. Revoked links stay revoked.
 
@@ -106,7 +134,7 @@ Addresses at public mail providers, such as Gmail or Outlook, never count as a c
 
 An **Invitation** reaches you as an email or as a link someone sends you. Opening it asks you to sign in first, then shows **Join** followed by the Workspace's name and the role you are invited with, such as "You are invited as Member".
 
-- Choose **Join**. You become part of the Workspace with that role, and Ziffr opens it.
+- Choose **Join**. You become part of the Workspace with that role, and Ziffr opens it. A message appears under the button only when you could not join.
 - An Invitation sent to an email address works only for that address. If you are signed in with another one, the page says so: sign out and sign in with the invited address.
 - When the Workspace is a trial, the page says so under its title: who invited you, the day the trial ends and what follows (it becomes a subscription or is closed and its data deleted). The invitation email says the same and has a **Do not invite me again** link; with it, nobody can invite your address by email from this Ziffr again. You can still join through a link someone sends you.
 - An Invitation works once. If it has ended, was used already or was revoked, the page says "This invitation does not work any more". Ask whoever invited you for a new one.
@@ -116,8 +144,6 @@ If you were a **Contact** before, accepting the Invitation keeps your history: t
 ## General
 
 **Workspace → General** holds the Workspace's name, **About your business** (its Workspace Profile) right after it, its time, its fiscal year, its Number Style, its Answer Languages and its limits. Owners and Admins change them. Everyone else sees them, with the note "Only Owners and Admins change these."
-
-Owners and Admins also see **Setup: 4 of 5 steps done** there, with **Open the Setup Guide**: the count is the Workspace's, shared by its Owners and Admins, and skipped steps count as done.
 
 ### Size and usage
 
@@ -129,7 +155,7 @@ The 14 days come at most once in 90 days. If the Workspace goes over its limit a
 
 Near the limit, from 90 % on, everyone who opens **New metric** sees how many Metrics the Workspace holds of how many, such as "48 of 50 Metrics". When new Metrics wait, the page says so before the form is filled in.
 
-**Download the values** saves the values of every Metric you see as a CSV file, written as the trial's download is (with the columns `period_end` and `condensed_from`, empty except on a Condensed Value, which is one line for its span); the warning before an unused Workspace is deleted links to it.
+**Download the values** saves the values of every Metric you see as a CSV file (UTF-8 with a byte-order mark, so Excel shows umlauts rightly), written as the trial's download is (with the columns `period_end` and `condensed_from`, empty except on a Condensed Value, which is one line for its span, and `state`, which says **final** or **not approved yet**); the warning before an unused Workspace is deleted links to it.
 On hosted Ziffr, Owners also see **Change Size** and **Billing and invoices**. Both take you to Ziffr Cloud, where you book, change or cancel the Size and see invoices; Ziffr hands you over with a token that works for five minutes and knows only the Workspace, its name and your address. Admins see the section without these buttons, and Ziffr never holds payment details.
 **Make room** opens when a smaller Size needs fewer Metrics than the Workspace holds, such as when an Owner moves to a smaller Size on hosted Ziffr. It says how many Metrics the smaller Size allows, how many the Workspace holds and how many to archive, and lists the Metrics you see with the month of their latest value. The ones whose latest value is oldest, or that have none, are ticked first, as many as needed; change the ticks as you like, and the line below says how many more are needed. **Archive** archives the ticked ones and takes you back here. Metrics not shared with you are only counted: their owners archive them. Owners and Admins only.
 
@@ -145,7 +171,7 @@ On the same page as the Workspace's time, Owners and Admins can set the default 
 
 ### Workspace time
 
-Ziffr counts days, working days and Due Dates in the Workspace's own time. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
+Ziffr counts days, working days and Due Dates in the Workspace's own time. So is the day, week, month, quarter or year a value is for: a value sent just after midnight here counts for the new day, a period that has not begun here is refused as in the future, and "yesterday" in a reply means the day before this Workspace's today. This is the same for everyone in the Workspace, wherever they are. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
 
 | Option | What it does |
 | --- | --- |
@@ -207,7 +233,7 @@ Alerts per person, Alert messages per person per day and the View Link life can 
 
 ### About your business
 
-**About your business**, which sits right after the Name, holds the **Workspace Profile**: what kind of business this is, so Ziffr can suggest the Metrics and Packs such teams use. Each part is picked from a list; **Not set** leaves it open. The same questions are asked in the Setup Guide's **About you** step ([Getting started](07-getting-started.md#the-setup-guide)); answer them in either place.
+**About your business**, which sits right after the Name, holds the **Workspace Profile**: what kind of business this is, so Ziffr can suggest the Metrics and Packs such teams use. Each part is picked from a list; **Not set** leaves it open. [First Steps](07-getting-started.md#the-questions) asks some of them when a Workspace is made; change them here at any time.
 
 What you answer here stays in this Workspace. It is not sent to Ziffr's makers or to anyone else. It is used only inside this Workspace, to suggest Metrics, Packs and settings that fit and who is asked for what. Owners and Admins of this Workspace see your function; other members do not. The section says so under its heading.
 
@@ -243,9 +269,9 @@ Owners see one line at the end of the page: **Encrypted with a key of its own. D
 
 ### Workspace Export
 
-Only the Workspace's Owner sees **Workspace Export** under **Settings**, in the Workspace group. It downloads what you may see in the Workspace as one file, to keep or for another Ziffr to read as a new Workspace. The page first says what the file will hold (how many Metrics, dashboards, decks, Workflows, Themes, Groups, Shares and people to invite) and what stays out, with the reason for each. With every Metric come its values, Target Series and Projections.
+Only the Workspace's Owner sees **Workspace Export** under **Settings**, in the Workspace group. It downloads what you may see in the Workspace as one file, to keep or for another Ziffr to read as a new Workspace. The record of [Set ups from Packs](19-packs.md#set-up-with-positions) is not in it; what a Set up made is. The page first says what the file will hold (how many Metrics, dashboards, decks, Workflows, Themes, Groups, Shares and people to invite) and what stays out, with the reason for each. With every Metric come its description, its **Calculation Note**, its values, Target Series and Projections. A Metric with a Calculation Note is written in the newer format `ziffr.metric/2`, so a Ziffr from before it cannot import that file and says which formats it reads. A [Total](10-metrics.md#adding-up-metrics-a-total) is in the file only with every Metric it adds up; a file that holds one is `ziffr.workspace-export/2`, which a Ziffr from before Totals does not import.
 
-The file holds every value in the clear, so keep it as private as the Workspace. Ziffr makes it while you download it and keeps no copy; the download is gzipped. People are in it as invitations: name, email address, Workspace Role and Groups, and nothing is sent to them when someone imports it. It holds no Access Key, Feed Key, Webhook address or secret and no Connector link: make those again where you run it. It holds what you may see, so a Metric nobody shared with you is not in it. Nothing is cut short: what the file cannot carry, such as a free layout, a Theme's logo, or a text longer than the file allows, stays out and is listed on the page. The details are in [the format](../reference/workspace-export.md).
+The file holds every value in the clear, so keep it as private as the Workspace. Ziffr makes it while you download it and keeps no copy; the download is gzipped. People are in it as invitations: name, email address, Workspace Role and Groups, and nothing is sent to them when someone imports it. It holds no Access Key, Feed Key, Webhook address or secret and no Connector link: make those again where you run it. It holds what you may see, so a Metric nobody shared with you is not in it. Nothing is cut short: what the file cannot carry, such as a free layout, a Note widget, a Theme's logo, or a text longer than the file allows, stays out and is listed on the page. The details are in [the format](../reference/workspace-export.md).
 
 A Workspace Export asks for a sign-in from the last 10 minutes. If you signed in earlier, the page shows **Sign in again to download**: it signs you out and brings you back to the page after you sign in, where **Download the Workspace Export** is ready. Starting and ending a download are in the Audit log, with the size and never what the file holds; a Workspace starts at most five an hour. Admins and Members do not see the page, and the demo cannot be exported.
 
@@ -265,7 +291,7 @@ In the demo nobody changes these settings, also where visitors may change the re
 
 ### Members and their roles
 
-The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom. The Setup Guide's **Team** step ([Getting started](07-getting-started.md#the-setup-guide)) explains the four roles in one line each, as this page does, while you invite your first people:
+The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom.
 
 | Role | What the person may do |
 | --- | --- |
@@ -350,11 +376,11 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ## Connectors
 
-**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone every tab but the **Outbox** says at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from Slack to Connected systems), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are not set up here but under **Connected assistants** in your own menu; **Channels** says so in one line.
+**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone the **Sources**, **Send values** and **Who gets what** tabs say at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from Slack to Connected systems), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are not set up here but under **Connected assistants** in your own menu; **Channels** says so in one line.
 
 ### Send values
 
-The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Settings → Feeds** or **Settings → API keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md).
+The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Settings → Feeds** or **Settings → API keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
 
 ### Slack
 
@@ -362,7 +388,7 @@ The Slack box appears when this Ziffr is set up for Slack (never in the demo).
 
 | Option | Who | What it does |
 | --- | --- | --- |
-| **Add to Slack** | Owners and Admins | Takes you to Slack to connect one Slack workspace. Back in Ziffr, a line says whether it worked. If Ziffr refuses before sending you there, the reason shows below the button. Pressed from the Setup Guide's **Ways in and out** step, Slack brings you back to that step instead. |
+| **Add to Slack** | Owners and Admins | Takes you to Slack to connect one Slack workspace. Back in Ziffr, a line says whether it worked. If Ziffr refuses before sending you there, the reason shows below the button. |
 | **Reconnect Slack** | Owners and Admins | Shown only while the connection was made without Slack's permission to send under the Workspace's own name and logo (`chat:write.customize`), and says so above the button. It takes you to Slack again; once granted, messages carry the Workspace's name and its Theme logo instead of the Ziffr app's. If Slack still does not grant it, whoever runs this Ziffr adds the scope to the Slack app first. Nothing is sent wrongly meanwhile: messages keep the app's name and icon. |
 | **Disconnect Slack** | Owners and Admins | After asking, stops all messages there. Who was found on Slack is forgotten. |
 | **Link my Slack account** | Everyone | Gives you a short code. Send the Ziffr app on Slack the message "link" and the code within ten minutes. |
@@ -372,6 +398,8 @@ The Slack box appears when this Ziffr is set up for Slack (never in the demo).
 Once Slack is connected, the box says how Slack knows you: by your email address, or because you linked your account. If your Slack address differs from the one you sign in with, link your account.
 
 A Slack workspace can be connected to one Ziffr Workspace only.
+
+When a Slack or Telegram account becomes yours, Ziffr tells you by email: see [When an account is connected to you](#when-an-account-is-connected-to-you).
 
 ### Telegram
 
@@ -385,9 +413,40 @@ The Telegram box appears when this Ziffr has a Telegram bot (never in the demo).
 | **Disconnect** | Everyone who is connected | Ziffr no longer reaches you on Telegram in this Workspace. |
 | **Get them on Telegram again** | Whoever stopped them | Shown if you pressed "Stop these on Telegram" under a Prompt or reminder there |
 
-A bot cannot find anyone by email or phone number, so everyone connects their own Telegram, once per Workspace. Contacts without a login connect it on their personal form. To stop everything from Ziffr in Telegram, send the bot `/stop`, or block it.
+A bot cannot find anyone by email or phone number, so everyone connects their own Telegram, once per Workspace. Contacts without a login connect it on their [personal form](10-metrics.md#the-personal-form-link) and confirm it from an email to the address the Workspace keeps for them, so a Contact needs an email address for this. To stop everything from Ziffr in Telegram, send the bot `/stop`, or block it.
 
 Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The box says so as well.
+
+### Microsoft Teams
+
+Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Only Owners and Admins see it (never in the demo or a Practice Workspace). Ziffr does not send anything by Teams yet beyond the answer to your code.
+
+1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
+2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
+3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+
+**Disconnect Teams** makes the Workspace forget the organisation and ends a code still waiting; the app stays in Teams until your administrator removes it.
+
+### When an account is connected to you
+
+Ziffr emails a Member when a Telegram or Slack account becomes theirs in a Workspace. The email names the service, the account, the Workspace and the time (in the Workspace's time zone), and goes to the address you sign in with.
+
+| How the account became yours | What the email offers if it was not you |
+| --- | --- |
+| By your own link (**Connect Telegram**) or code (**Link my Slack account**) | A **Not you? Disconnect it** button. It opens a page, without signing in, that asks first; **Disconnect** there ends that connection and any link or code still waiting. The button works for that one connection only. After disconnecting Slack, Ziffr may find your own Slack account again by your email address. |
+| Slack found it by your email address | How to put your own in its place: **Open Connectors**, choose **Link my Slack account** and send the code from your own Slack account. An Owner or Admin can disconnect Slack. |
+
+Either way, also tell an Owner or Admin. Where this Ziffr has no secrets key (`ZIFFR_SECRETS_KEY`), there is no **Not you? Disconnect it** button: the email points you to **Connectors** instead.
+
+If an account that is yours in a Workspace is connected to someone else there, Ziffr emails you that it is not yours any more, without saying whose it is now. A Contact gets this email too, at the address the Workspace keeps for them. Nothing is sent when you connect the account you already have.
+
+When an email goes:
+
+- About an account you have not been emailed about in the last day, it goes.
+- About one you were told about already, at most five an hour and twenty a day go in a Workspace.
+- Beyond twenty emails an hour or sixty a day, one email, **Several account connections in Ziffr**, goes in their place, at most once an hour. It asks you to check **Connectors** and to tell an Owner or Admin.
+
+An email that could not be sent does not count. Where this Ziffr sends no email, they wait in the **Outbox**.
 
 ### Claude and other AI assistants
 
@@ -405,7 +464,7 @@ One card per **Connector**, each with what it can do (receives values, sends rem
 | **WhatsApp** | Short messages from the Ziffr business number. Not live yet: Ziffr only records what it would send. |
 | **Ticket system** | Tasks become tickets; comments come back, and closing a ticket marks the task done. Not live yet: Ziffr only records what it would send. |
 
-If you stopped Prompts and reminders by email, a note at the top of **Channels** offers **Get them by email again**. On a card whose Connector is only simulated, an Installation Admin gets **Set it up on Installation settings**.
+If you stopped Prompts and reminders by email, a note at the top of **Channels** offers **Get them by email again**. On a card whose Connector is only simulated, an Installation Admin, and nobody else, gets **Set it up on Installation settings**, which also leads to an [Admin Address](18-installation-settings.md#an-address-of-its-own) where there is one.
 
 ### Who gets what, where
 
@@ -429,12 +488,22 @@ You see Deliveries about Threads you may read, and Prompts and notices you sent 
 
 **Run now** (Owners and Admins only, folded away): Ziffr does this by itself every morning. Use it when the schedule did not run, or right after adding people.
 
-- **Ask for missing values now** asks everyone whose value for the current period is missing.
+- **Ask for missing values now** asks everyone whose value for the current period is missing. Requests for people who stopped them are counted apart and named as not sent.
 - **Send due reminders now** reminds people of tasks due in the next two days.
 
 ### In the demo
 
 The two **Run now** buttons sit in a dashed **Demo controls** box; using them says "The demo can't be changed." Under each Delivery you can play the recipient: **Answer as** the person, then **Send in** the Connector, or **Close ticket as** the person for a ticket. Ziffr then says what would happen, such as that the answer would land in the thread or that the value would be recorded, and saves nothing. Where visitors may change the demo, the answer is recorded instead, as the Connector would do it ("Recorded in the demo"), the two **Run now** buttons make their requests in the Outbox (the demo takes one run of the Workflows a minute), and nothing is sent. **Try sending a value** on the Email and Slack cards leads to the **Sources** tab.
+
+### Send to yourself in a Practice Workspace
+
+In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothing reaches anyone but you or an address you enter yourself. The top of **Connectors** has **Send to yourself**, with a switch for email, Slack and Telegram. Each is off until you switch it on, and off again after Start over.
+
+- **Email** goes to the address you sign in with, the one Ziffr has verified. If you change that address, nothing is sent until you switch email off and on again. These emails have no reply address: answer through the form link.
+- **Slack** and **Telegram:** switch the way on, then connect it below and link your own account with the code or link Ziffr gives you. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
+- A message that was held while a way was off stays held.
+
+Messages to made-up people, and to anyone else, always stay in the Outbox. **Webhooks** go to the addresses you type there; none comes from the demo or survives Start over. Anyone you give a **View Link**, a **Calendar Link** or a form link can use it as in any Workspace.
 
 ## Sources
 
@@ -462,7 +531,7 @@ In the demo, a **Demo controls** box shows two pretend inboxes, one for Slack an
 
 ## Packs
 
-Packs, ready-made Metric Catalog entries, templates, designs and Themes, have a chapter of their own: [Packs](19-packs.md). Open them with **Workspace → Packs**.
+Packs, ready-made Metric Catalog entries, templates, designs and Themes, have a chapter of their own: [Packs](19-packs.md). Owners and Admins, and Members while My Packs is switched on, open them with **Packs** in the sidebar (on a phone, in **More**); other Members with **Workspace → Settings → Packs**.
 
 ## Tags
 
@@ -535,7 +604,7 @@ Owners and Admins also see, below the keys, who has a **Calendar Link**: a secre
 
 **Workspace → Feeds** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Feeds.
 
-A **Feed** brings in values from another system, such as a CRM or a data warehouse. It runs outside Ziffr, with a **Feed Key** that can only record values for the Metrics that take the Feed as a Submitter, never read them. It belongs to the Workspace and keeps working when the person who set it up leaves. See [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems) for how Feeds work.
+A **Feed** brings in values from another system, such as a CRM or a data warehouse. It runs outside Ziffr, with a **Feed Key** that can only record values for the Metrics that take the Feed as a Submitter, never read them. It belongs to the Workspace and keeps working when the person who set it up leaves. See [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems) for how Feeds work, and [Connect any system to Ziffr](../guides/connect-any-system.md) for the steps with your own system.
 
 ### Making a Feed
 
@@ -559,7 +628,7 @@ To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty
 
 Only Owners and Admins see Feed Keys and their Access Logs.
 
-To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** under a Metric's **Who submits** (see [The Metrics screens](10-metrics.md#who-submits)) or on the page after **Set up from this Pack**: it makes the Feed and its key for you and downloads the n8n workflow.
+To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** under a Metric's **Who submits** (see [The Metrics screens](10-metrics.md#who-submits)) or on the page after [Choose parts yourself](19-packs.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
 
 ## Webhooks
 
@@ -624,7 +693,7 @@ Under the Metrics not opened, **Archive these Metrics?** lists the ones that are
 
 ### Your Usage as Metrics
 
-If you want these figures as Metrics of their own, with a dashboard, Targets and Alerts, install the **Workspace usage** Pack (**Workspace → Packs → Ziffr's own Packs**, or **Choose a Pack file…** with `packs/workspace-usage.pack.json`) and use **Set up from this Pack**. A program then sends the figures: make an Access Key with **Read usage figures** and a Feed with a Feed Key, and run the Usage Feed with `--workspace` (see the [Usage guide](../guides/usage.md#your-own-workspaces-figures)). They are ordinary Metrics: the Pack has 18 of them, they count towards the Workspace Limit, and everyone who sees them sees the numbers, so while fewer than three people are in the Workspace the values, views and Submitters without values stay out. They count only what the key's creator sees (a Workspace Role grants no Metric), so a Metric that is private to someone else is not in them.
+If you want these figures as Metrics of their own, with a dashboard, Targets and Alerts, install the **Workspace usage** Pack (**Packs → Find a Pack**, or **Choose a Pack file…** with `packs/workspace-usage.pack.json`) and set it up with [Use this pack](19-packs.md#use-this-pack). A program then sends the figures: make an Access Key with **Read usage figures** and a Feed with a Feed Key, and run the Usage Feed with `--workspace` (see the [Usage guide](../guides/usage.md#your-own-workspaces-figures)). They are ordinary Metrics: the Pack has 18 of them, they count towards the Workspace Limit, and everyone who sees them sees the numbers, so while fewer than three people are in the Workspace the values, views and Submitters without values stay out. They count only what the key's creator sees (a Workspace Role grants no Metric), so a Metric that is private to someone else is not in them.
 
 ### The monthly email
 
@@ -640,9 +709,11 @@ On a phone the filter (**Person**, **What happened**, **From**, **To**, **Show**
 
 ### What is recorded
 
-Role changes and removals, Invitations, requests to join, Domain Joining, Contacts, Shares, Groups, View Links, Access Keys, Feeds and Feed Keys, Webhooks (added, changed, given a new secret, switched on or off, deleted), new dashboards, new, deleted, archived and brought back Metrics, a Metric's Workflow, a Metric's Retention (set or cancelled) and the Workspace's default Retention, Locks, Workflow runs, Approvals (and values counted without one because nobody else could approve them), Self-checks, Corrections, each Filled-in Value (who filled in a value, for whom, for which period and as whom: the Stand-in, the Metric's owner or the Workflow's owner, and who set the Away that opened it; never the value), the Workspace's name, time, fiscal year and profile, each person's Business Function (the old and the new choice), the Setup Guide's skipped steps and its finish (step names only), each Test Message a person sends themselves (the way and whether it was sent, never an address), Packs installed from Ziffr's own Packs, its Workspace Limit (old and new, and who set it), Slack, Snapshots taken, shown and deleted, exports, sign-ins, and each time an Owner or Admin reads a teammate's Schedule through the API or an assistant (whose, and for which days). When an Access Key (also an assistant's) changes a Metric's name, description, unit, format, period or Submission Rule, the event names the key and the fields, never the new words.
+Role changes and removals, Invitations, requests to join, Domain Joining, Contacts, Shares, Groups, View Links, Access Keys, Feeds and Feed Keys, Webhooks (added, changed, given a new secret, switched on or off, deleted), new dashboards, new, deleted, archived and brought back Metrics, a Metric's Workflow, each person added to or removed from a Metric's Submitters after it was made (who, and whether a first request was made for them), a Metric's Retention (set or cancelled) and the Workspace's default Retention, Locks, Workflow runs, Approvals (and values counted without one because nobody else could approve them), Self-checks, Corrections, each Filled-in Value (who filled in a value, for whom, for which period and as whom: the Stand-in, the Metric's owner or the Workflow's owner, and who set the Away that opened it; never the value), the Workspace's name, time, fiscal year and profile, each person's Business Function (the old and the new choice), the steps of the Setup Guide a Member skipped (step names only), each Test Message a person sends themselves (the way and whether it was sent, never an address), Packs installed from Ziffr's own Packs, its Workspace Limit (old and new, and who set it), Slack, each Slack or Telegram account disconnected with the button in [the email about it](#when-an-account-is-connected-to-you) (whose, and which of the two), Snapshots taken, shown and deleted, exports, sign-ins, and each time an Owner or Admin reads a teammate's Schedule through the API or an assistant (whose, and for which days). When an Access Key (also an assistant's) changes a Metric's name, description, unit, format, period or Submission Rule, the event names the key and the fields, never the new words.
 
 Each event names the person, what happened, what it was about (as it was named then), the time and a few details, such as the old and new role. It never holds a value or a message. A Metric, dashboard or deck you may not see appears without its name, as "a Metric you do not see".
+
+A [download of chosen Metrics' values](10-metrics.md#download-values) shows as **downloaded the values of chosen Metrics**, with how many Metrics and values the file held, never which Metrics or what numbers.
 
 The demo keeps no Audit Log.
 
@@ -660,6 +731,6 @@ Click a person's name in the list to see only their events. Click what an event 
 
 ### Download CSV
 
-**Download CSV** saves the events of the current filter as a spreadsheet file, at most 50,000 at a time; pick dates for more. Each download is itself recorded in the Audit Log, and a Workspace can download it at most ten times an hour.
+**Download CSV** saves the events of the current filter as a spreadsheet file (UTF-8 with a byte-order mark, so Excel shows umlauts rightly), at most 50,000 at a time; pick dates for more. Each download is itself recorded in the Audit Log, and a Workspace can download it at most ten times an hour.
 
 In the demo, where visitors may change it, the pins in the sidebar are your own, kept in your browser.

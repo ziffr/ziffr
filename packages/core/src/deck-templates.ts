@@ -9,6 +9,7 @@ import { metricChoices } from "./dashboard-templates";
 import { assertSeesMetrics } from "./sharing";
 import { fillsComplete, fromSlideLayout } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
+import { textMetricIds } from "./slide-text";
 import { assertWidgetDesigns } from "./widget-designs";
 import { getMetrics } from "./workspace-data";
 import type { DeckTemplate, SlideBody, WidgetSettings } from "./types";
@@ -22,7 +23,9 @@ async function deckTemplate(actor: Pick<Actor, "workspaceId" | "role">, id: numb
   // A Guest creates nothing, so no team template is theirs to read, not even by id (rule 3).
   if (!Number.isInteger(id) || actor.role === "guest") return null;
   const { data } = await db().from("team_templates").select("id, owner_id, kind, name, description, view, slots, body, w, h, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).eq("kind", "deck").maybeSingle();
-  return (data as DeckTemplate | null) ?? null;
+  const found = (data as DeckTemplate | null) ?? null;
+  // One that lists Slide Types has no drawn slides to start from: `makeDeckFromTemplate` (deck-write.ts) makes its deck.
+  return found?.body.made ? null : found;
 }
 
 /** The team's Deck Templates. A Slot's suggested Metrics are cut to the ones this person sees (rule 3). */
@@ -30,7 +33,7 @@ export async function listDeckTemplates(actor: Pick<Actor, "workspaceId" | "pers
   // A Guest creates nothing, so the team's templates are not theirs to read (rule 3).
   if (actor.role === "guest") return [];
   const { data } = await db().from("team_templates").select("id, owner_id, name, description, slots, body").eq("workspace_id", actor.workspaceId).eq("kind", "deck").order("name");
-  const rows = (data ?? []) as Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots" | "body">[];
+  const rows = ((data ?? []) as Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots" | "body">[]).filter((t) => !t.body.made);
   if (!rows.length) return [];
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   return rows.map((t) => ({
@@ -63,15 +66,15 @@ export function importSeedOf(document: unknown): { template: number; fills: numb
   return { template: seed.template as number, fills: seed.fills.slice(0, 50).map((f) => (Array.isArray(f) ? f.map(Number).filter(Number.isSafeInteger).slice(0, 50) : [])) };
 }
 
-/** Checks a template's Slots filled with Metrics the actor sees, and answers the Metrics each widget would draw. */
+/** Checks that every Metric a template's widgets and text boxes would draw, with these fills, is one the actor sees. */
 async function checkedFills(actor: Actor, t: DeckTemplate, fills: number[][]) {
   if (!fillsComplete(t.slots, fills)) throw new Forbidden();
-  const made = t.body.slides.flatMap((s) => fromSlideLayout(s, fills, (x) => x));
-  const ids = made.filter((sh) => sh.type === "ziffr-widget").flatMap((sh) => {
+  const made = t.body.slides.flatMap((s) => fromSlideLayout(s, fills));
+  const ids = made.flatMap(textMetricIds).concat(made.filter((sh) => sh.type === "ziffr-widget").flatMap((sh) => {
     let settings: WidgetSettings = {};
     try { settings = JSON.parse(String(sh.props.settings ?? "{}")); } catch { /* a template's own settings are written by the core */ }
     return widgetMetricIds((sh.props.metricIds as number[]) ?? [], settings);
-  });
+  }));
   await assertSeesMetrics(actor, ids);
 }
 
@@ -90,8 +93,21 @@ export async function createDeckFromTemplate(actor: Actor, input: { template: nu
   return id;
 }
 
+/** Makes a deck from a Deck Template as `createDeckFromTemplate` does, and keeps the template and its fills in it, so
+ * that it shows its filled slides however it is first opened, also presented (for the guided Pack set-up). The same
+ * checks: the actor may create, and sees every Metric. Nothing is left behind when it cannot be kept. */
+export async function createFilledDeck(actor: Actor, input: { template: number; name: string; fills: number[][] }): Promise<number> {
+  const id = await createDeckFromTemplate(actor, input);
+  const { error } = await db().from("decks").update({ document: { importSeed: { template: Number(input.template), fills: input.fills } } }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  if (error) {
+    await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
+    throw new Error("The deck could not be created.");
+  }
+  return id;
+}
+
 /** What a new deck lays out from a Deck Template: its slides and the fills, once the template exists in the actor's
- * Workspace and every Metric is one the actor sees. The editor fills the words from today's data. */
+ * Workspace and every Metric is one the actor sees. Its words are filled each time a slide is shown. */
 export async function deckTemplateSeed(actor: Actor, templateId: number, fills: number[][]): Promise<{ slides: SlideBody[]; fills: number[][] } | null> {
   const t = await deckTemplate(actor, Number(templateId));
   if (!t) return null;

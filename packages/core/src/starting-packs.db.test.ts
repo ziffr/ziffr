@@ -1,7 +1,9 @@
-// The twelve starting Packs installed (spec 0030, #279): all of them into one Workspace, by upload, as a self-hoster
+// The thirteen starting Packs installed (spec 0030, #279): all of them into one Workspace, by upload, as a self-hoster
 // without the Marketplace would. They add catalog entries, templates, designs and a Theme, and make no Metric.
+import { DECK_TEMPLATE_FORMAT_4 } from "@ziffr/pack/described-deck-template";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { MADE_DECKS_ON } from "./made-decks-on";
 import { installPackFile, listInstalledPacks } from "./packs";
 import { setUpFromPack } from "./pack-setup";
 import { metricCatalog } from "./page-data";
@@ -12,19 +14,19 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
 describe("installing the starting Packs", () => {
-  it("installs all twelve into one Workspace, shared names and all, and makes no Metric", async () => {
+  it("installs all thirteen into one Workspace, shared names and all, and makes no Metric", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const ann = await w.person("owner");
     for (const file of STARTING_PACKS) await installPackFile(w.actor(ann), startingPack(file), { unsigned: true, assistantTexts: true });
     const installed = await listInstalledPacks(w.actor(ann));
-    expect(installed.map((p) => p.packId).sort()).toEqual(STARTING_PACKS.map((f) => `ziffr/${f.replace(".pack.json", "")}`));
+    expect(installed.map((p) => p.packId).sort()).toEqual(STARTING_PACKS.map((f) => `ziffr/${f.replace(".pack.json", "")}`).sort());
     // Several describe Revenue; the catalog has each, under its Pack.
-    const parsed = STARTING_PACKS.map((f) => JSON.parse(startingPack(f)) as { contents: { metrics?: { metric: { name: string } }[]; dashboards?: unknown[]; decks?: unknown[]; workflows?: unknown[] } });
+    const parsed = STARTING_PACKS.map((f) => JSON.parse(startingPack(f)) as { contents: { metrics?: { metric: { name: string } }[]; dashboards?: unknown[]; decks?: { template: { format: string } }[]; workflows?: unknown[] } });
     const own = (await metricCatalog(w.actor(ann))).filter((c) => c.pack_install_id);
     expect(own.filter((c) => c.name === "Revenue")).toHaveLength(parsed.filter((p) => p.contents.metrics?.some((e) => e.metric.name === "Revenue")).length);
     for (const t of ["metrics", "dashboards", "decks", "workflows"]) expect((await db().from(t).select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count, t).toBe(0);
     expect((await db().from("team_templates").select("kind").eq("workspace_id", w.id)).data!.map((r) => r.kind).sort()).toEqual([
-      ...parsed.flatMap((p) => (p.contents.dashboards ?? []).map(() => "dashboard")), ...parsed.flatMap((p) => (p.contents.decks ?? []).map(() => "deck")), ...parsed.flatMap((p) => (p.contents.workflows ?? []).map(() => "workflow")),
+      ...parsed.flatMap((p) => (p.contents.dashboards ?? []).map(() => "dashboard")), ...parsed.flatMap((p) => (p.contents.decks ?? []).filter((d) => MADE_DECKS_ON || d.template.format !== DECK_TEMPLATE_FORMAT_4).map(() => "deck")), ...parsed.flatMap((p) => (p.contents.workflows ?? []).map(() => "workflow")),
     ].sort());
   });
 
@@ -41,6 +43,7 @@ describe("installing the starting Packs", () => {
     expect(made.workflowId).not.toBeNull();
   });
 
+  // Sales forecast asks who does what, so it is set up in forecast-pack.db.test.ts.
   it.each(["sales", "finance", "people", "customer-support", "fulfilment"])("sets up the %s Pack whole: every Metric, its dashboard with all its widgets and its Workflow", async (id) => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const ann = await w.person("owner");

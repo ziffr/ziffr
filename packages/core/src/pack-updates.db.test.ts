@@ -45,7 +45,49 @@ async function setUp() {
 }
 const row = async (table: string, workspaceId: string, key: string) => (await db().from(table).select("*").eq("workspace_id", workspaceId).eq("pack_key", key).maybeSingle()).data;
 
+/** A /2 version of the Pack that adds a Total over a repeated entry. */
+const WITH_TOTAL: Pack = {
+  ...NEXT,
+  format: "ziffr.pack/2",
+  repeats: [{ key: "team", name: "Team" }],
+  contents: {
+    ...NEXT.contents,
+    metrics: [
+      ...NEXT.contents.metrics!,
+      { key: "commit", per: "team", metric: { format: "ziffr.metric/1", name: "Commit", period: "week", aggregation: "last", polarity: "higher" } },
+      { key: "team-commit", total: { of: "commit", targets: "parts" }, metric: { format: "ziffr.metric/1", name: "Team commit", period: "week", aggregation: "last", polarity: "higher" } },
+    ],
+  },
+};
+
 describe("updating a Pack", () => {
+  // A Total (spec 0058) keeps what it adds up through installing and updating, and loses it when a version drops it.
+  it("keeps what a Total adds up, sees it as unchanged, and takes it away with a version that drops it", async () => {
+    const { w, actor, id } = await setUp();
+    await updatePackFile(actor, id, file(WITH_TOTAL), yes);
+    expect((await row("catalog_metrics", w.id, "team-commit"))!.total).toEqual({ of: "commit", targets: "parts" });
+    expect((await row("catalog_metrics", w.id, "commit"))!.total).toBeNull();
+    // Never offered as a Metric that takes values.
+    expect((await metricCatalog(actor)).map((e) => e.name)).not.toContain("Team commit");
+    const again = await readPackUpdate(actor, id, file({ ...WITH_TOTAL, version: "1.3.1" }));
+    expect(again.ok && again.plan.items.every((i) => i.change === "same" && !i.changedHere)).toBe(true);
+    const plain = structuredClone(WITH_TOTAL);
+    plain.version = "1.4.0";
+    const entry = plain.contents.metrics!.find((m) => m.key === "team-commit")!;
+    delete entry.total;
+    entry.metric.formula = "{commit-all}";
+    entry.metric.aggregation = "sum";
+    plain.contents.metrics!.push({ key: "commit-all", metric: { format: "ziffr.metric/1", name: "All commit", period: "week", aggregation: "sum", polarity: "higher" } });
+    await updatePackFile(actor, id, file(plain), yes);
+    expect(await row("catalog_metrics", w.id, "team-commit")).toMatchObject({ total: null, formula: "{commit-all}" });
+  });
+
+  it("installs a Pack with a Total", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    await installPackFile(w.actor(ann), file(WITH_TOTAL), yes);
+    expect((await row("catalog_metrics", w.id, "team-commit"))!.total).toEqual({ of: "commit", targets: "parts" });
+  });
+
   it("sees every copy as installed as unchanged", async () => {
     const { actor, id } = await setUp();
     const res = await readPackUpdate(actor, id, file({ ...PACK, version: "1.2.1" }));

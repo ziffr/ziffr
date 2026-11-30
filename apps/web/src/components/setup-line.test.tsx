@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The Setup line and the guide's Slide-over (spec 0052, ticket 11; GLOSSARY: Setup Guide): each state a person can be in,
-// from an Owner part-way to a Guest, with the actions mocked (the core's own rules are in setup-guide.db.test.ts).
+// from a Member part-way to a Guest, with the actions mocked (the core's own rules are in setup-guide.db.test.ts).
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,10 +14,7 @@ const reopenSetup = vi.fn(async () => undefined);
 const skipStep = vi.fn(async (step: string) => (step ? undefined : undefined));
 let steps = [
   { id: "about", ticked: true, skipped: false, next: false },
-  { id: "start", ticked: true, skipped: false, next: false },
   { id: "ways", ticked: false, skipped: false, next: true },
-  { id: "first_metric", ticked: false, skipped: false, next: false },
-  { id: "team", ticked: false, skipped: false, next: false },
 ];
 const readSetupSteps = vi.fn(async () => ({ steps, ticked: steps.filter((s) => s.ticked).length, total: steps.length }));
 vi.mock("@/app/setup/actions", () => ({ hideSetup: () => hideSetup(), reopenSetup: () => reopenSetup(), skipStep: (s: string) => skipStep(s), readSetupSteps: () => readSetupSteps() }));

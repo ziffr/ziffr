@@ -14,6 +14,11 @@ overrides:
   qs@<6.16.1: ^6.16.1
   form-data@<4.0.6: ^4.0.6
 
+patchedDependencies:
+  next@15.5.29:
+    hash: cddada5c65f7b0fdaae074066bae03de8cde0140424ef6e192db1dad0a8d641c
+    path: patches/next@15.5.29.patch
+
 importers:
 
   .:
@@ -120,6 +125,9 @@ importers:
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       flag-icons:
         specifier: 7.6.0
         version: 7.6.0
@@ -131,7 +139,7 @@ importers:
         version: 16.4.1
       next:
         specifier: 15.5.29
-        version: 15.5.29(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@20.19.43)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        version: 15.5.29(patch_hash=cddada5c65f7b0fdaae074066bae03de8cde0140424ef6e192db1dad0a8d641c)(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@20.19.43)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
@@ -5327,6 +5335,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   figures@6.1.0:
     resolution: {integrity: sha512-d+l3qxjSesT4V7v2fh+QnmFnUWv9lSpjarhShNTgBOfA0ttejbQUAlHLitbjkoRiDulW0OPoQPYIGhIC8ohejg==}
@@ -13148,6 +13159,8 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.3: {}
+
   figures@6.1.0:
     dependencies:
       is-unicode-supported: 2.1.0
@@ -14442,7 +14455,7 @@ snapshots:
       react: 19.2.9
       react-dom: 19.2.9(react@19.2.9)
 
-  next@15.5.29(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@20.19.43)(react-dom@19.2.9(react@19.2.9))(react@19.2.9):
+  next@15.5.29(patch_hash=cddada5c65f7b0fdaae074066bae03de8cde0140424ef6e192db1dad0a8d641c)(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@20.19.43)(react-dom@19.2.9(react@19.2.9))(react@19.2.9):
     dependencies:
       '@next/env': 15.5.29
       '@swc/helpers': 0.5.15

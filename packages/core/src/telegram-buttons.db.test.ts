@@ -61,8 +61,9 @@ describe("buttons on Telegram", () => {
     const { count: approvals } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).eq("kind", "approval.given");
     expect(approvals).toBe(1);
     const { data: action } = await db().from("actions").select("period_start").eq("id", task.action_id).single();
-    const { data: state } = await db().from("period_states").select("state").eq("metric_id", m.id).eq("period_start", action!.period_start).single();
-    expect(state!.state).toBe("locked");
+    const { data: state } = await db().from("period_states").select("state, lock_waits").eq("metric_id", m.id).eq("period_start", action!.period_start).single();
+    // The period is still running, so the locking Publish step locks it only after its end (spec 0077).
+    expect(state).toEqual({ state: "published", lock_waits: true });
     expect(await receiveTelegramUpdate(press(benUser, task, "a"))).toBe("refused");
     // Every press is answered, so Telegram stops showing it as pending.
     expect(tg.of("answerCallbackQuery").length).toBeGreaterThanOrEqual(4);
@@ -83,7 +84,7 @@ describe("buttons on Telegram", () => {
     expect(await receiveTelegramUpdate(press(annUser, prompt, "s"))).toBe("stopped");
     expect(await telegramOptedOut(w.actor(ann, "member"))).toBe(true);
     const notice = await opened("deliveries", w.id, (await db().from("deliveries").select("id, subject").eq("workspace_id", w.id).eq("recipient_id", sara).eq("kind", "notice")).data, { dropId: true });
-    expect(notice?.[0]?.subject).toMatch(/stopped reminders on Telegram/);
+    expect(notice?.[0]?.subject).toMatch(/is no longer asked for numbers on Telegram$/);
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "telegram" });
     expect(await latest(w.id, ann)).toMatchObject({ mail_state: "failed", last_error: "They stopped reminders on Telegram." });
 

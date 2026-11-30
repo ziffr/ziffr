@@ -1,14 +1,14 @@
 {
-  "format": "ziffr.pack/1",
+  "format": "ziffr.pack/3",
   "id": "ziffr/sports-club",
   "name": "Sports club",
-  "version": "1.1.0",
+  "version": "1.5.0",
   "summary": "Members, joiners and leavers, attendance per training, fees received and volunteer hours, with a season dashboard and a Workflow that asks each coach for attendance after training.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.11",
+  "ziffr": ">=0.21",
   "audience": {
     "segments": [
       "non_profit"
@@ -17,14 +17,56 @@
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },
+  "setUp": {
+    "line": "Members, training attendance and fees in one place.",
+    "happens": [
+      "Attendance is asked for after each week of training",
+      "Each month members, fees and volunteer hours are asked for",
+      "The season dashboard fills in"
+    ],
+    "needs": [
+      "Attendance at training",
+      "Member numbers, fees received and volunteer hours"
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "For a sports club. After each week of training the coaches are asked for attendance. Members, fees and volunteer hours come in monthly. A season dashboard shows them together."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "The coaches who report attendance.",
+          "Members, joiners, leavers, fees received and volunteer hours.",
+          "Room for 6 Metrics in your Workspace."
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Does a coach need an account?"
+      },
+      {
+        "type": "text",
+        "text": "No. A coach can be a **Contact**, who answers by a personal form link, email or chat."
+      }
+    ]
+  },
   "contents": {
     "metrics": [
       {
         "key": "members",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Members",
           "description": "Members with a paid or exempt membership at month end.",
+          "calculationNote": "People whose membership runs on the last day of the month, paying or exempt from the fee. Former members and trial participants are left out.",
           "category": "Club",
           "period": "month",
           "aggregation": "last",
@@ -45,10 +87,12 @@
       },
       {
         "key": "joiners",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Joiners",
           "description": "People whose membership began in the month.",
+          "calculationNote": "People whose membership began in the month, including former members who came back.",
           "category": "Club",
           "period": "month",
           "aggregation": "sum",
@@ -69,10 +113,12 @@
       },
       {
         "key": "leavers",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Leavers",
           "description": "People whose membership ended in the month.",
+          "calculationNote": "People whose membership ended in the month, counted on the day it ended and not on the day notice was given.",
           "category": "Club",
           "period": "month",
           "aggregation": "sum",
@@ -93,10 +139,12 @@
       },
       {
         "key": "attendance",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Attendance per training",
           "description": "Players at the week's training sessions, counted by the coach after each session.",
+          "calculationNote": "The players present, counted by the coach after each session, added up over the sessions of the week. Coaches and spectators are not counted.",
           "category": "Club",
           "period": "week",
           "aggregation": "sum",
@@ -117,10 +165,12 @@
       },
       {
         "key": "fees",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Fees received",
           "description": "Membership fees received in the month.",
+          "calculationNote": "Membership fees that arrived in the month, whatever period they are for. Donations, sponsoring and event income are left out.",
           "category": "Club",
           "period": "month",
           "aggregation": "sum",
@@ -141,10 +191,12 @@
       },
       {
         "key": "volunteer-hours",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Volunteer hours",
           "description": "Hours volunteers gave the club in the month: coaching, events, the club house and the board.",
+          "calculationNote": "Hours volunteers report for the month, for coaching, events, the club house and the board. Paid hours are left out.",
           "category": "Club",
           "period": "month",
           "aggregation": "sum",

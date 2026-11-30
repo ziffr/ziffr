@@ -11,6 +11,7 @@ import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
 import { SettingsNav } from "@/components/settings-nav";
 import { inSettings, onPage, type TreeLink } from "@/lib/settings-links";
+import { PACKS_PAGE } from "@/app/use-pack/paths";
 import { OPEN_TOUR } from "@/lib/open-tour";
 import { OPEN_SEARCH, SearchDialog } from "@/components/search-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -59,6 +60,9 @@ const DEMO_PAGES: NavItem[] = YOU.filter((l) => l.href !== "/schedule");
 /** The top rows after Actions and Schedule, in the sidebar's order. */
 const TOP_ORDER = ["/dashboards", "/metrics", "/decks", "/analyze"];
 
+/** Packs (spec 0072): the row under Analyze, for those the layout says have it. */
+const PACKS: NavItem = { href: PACKS_PAGE, label: "Packs" };
+
 /** Whether `path` is on the page `href` or below it; Home is a dashboard, so Dashboards covers it. */
 function isOn(path: string, href: string) {
   return path === href || path.startsWith(href + "/") || (href === "/dashboards" && path === "/");
@@ -67,7 +71,7 @@ function isOn(path: string, href: string) {
 const sheetRow = "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs max-[359px]:text-[11px] text-muted-foreground outline-none focus-visible:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground [&_svg]:size-5";
 
 /** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
-export function AppShell({ workspace, settings, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+export function AppShell({ workspace, settings, packs = false, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; packs?: boolean; pinned: Pinned[]; due: number; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
   const path = usePathname();
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
   const pinned: Pinned[] = useShownPins(pinnedByServer);
@@ -95,6 +99,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
                     {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
                   </Fragment>
                 ))}
+                {packs && <SidebarItem render={<Link href={PACKS.href} />} icon={ICONS[PACKS.href]} label={PACKS.label} active={isOn(path, PACKS.href)} />}
               </SidebarGroup>
               <WorkspaceGroup workspace={workspace} settings={settings} path={path} />
             </nav>
@@ -108,7 +113,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
         <SidebarInset>
           <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1 max-md:py-0.5 md:px-4">
             <SidebarTrigger className="hidden md:flex" />
-            <Link href="/" className="text-base font-semibold tracking-[-0.03em] md:hidden">Ziffr</Link>
+            <Link href="/" className="inline-flex min-h-11 min-w-11 items-center text-base font-semibold tracking-[-0.03em] md:hidden">Ziffr</Link>
             {/* The demo's controls live in the sidebar footer like the signed-in menu; phones have no sidebar, so they keep this row. */}
             {demo && <div className="ml-auto flex items-center md:hidden">{demo}</div>}
             {/* Help opens in the side panel: for this screen from here, at the list of chapters from the sidebar's Help entry. */}
@@ -125,7 +130,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <TabBar due={due} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
+        <TabBar due={due} packs={packs} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
@@ -194,7 +199,7 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
       <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-60">
         <WorkspaceChoices account={account} start={start} />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href="/welcome?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>
+          <DropdownMenuItem render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -230,7 +235,7 @@ function UserMenu({ account }: { account: Account }) {
         <DropdownMenuGroup>
           <DropdownMenuLabel>Your settings</DropdownMenuLabel>
           {yourPages(account).map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
-          {account.installationAdmin && <DropdownMenuItem render={<Link href={INSTALLATION.href} />}><ShieldCheck aria-hidden /> {INSTALLATION.label}</DropdownMenuItem>}
+          {account.installationAdmin && <DropdownMenuItem render={<Link href={account.installationHref ?? INSTALLATION.href} />}><ShieldCheck aria-hidden /> {INSTALLATION.label}</DropdownMenuItem>}
           {/* Reopens the Setup Guide (and its line) for this person, where it applies to them (spec 0052). */}
           {setup.applies && <DropdownMenuItem onClick={() => openSetup(true)}><ListChecks aria-hidden /> Setup Guide</DropdownMenuItem>}
         </DropdownMenuGroup>
@@ -282,7 +287,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function TabBar({ due, pinned, workspace, account, guide, demoPages }: { due: number; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function TabBar({ due, packs, pinned, workspace, account, guide, demoPages }: { due: number; packs: boolean; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
   // A page change closes More.
@@ -305,7 +310,7 @@ function TabBar({ due, pinned, workspace, account, guide, demoPages }: { due: nu
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="px-2 pb-3"><MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
+          <div className="px-2 pb-3"><MoreRows packs={packs} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
         </SheetContent>
       </Sheet>
     </>
@@ -313,8 +318,8 @@ function TabBar({ due, pinned, workspace, account, guide, demoPages }: { due: nu
 }
 
 /** What More lists (#529): only what the tabs do not (no Dashboards, Metrics, Schedule or Search): the pinned dashboards (#509), Decks,
- * Analyze, the Workspace as one row that opens its pages, Help, your own pages, switching, signing out. */
-function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
+ * Analyze, Packs, the Workspace as one row that opens its pages, Help, your own pages, switching, signing out. */
+function MoreRows({ packs, pinned, workspace, account, guide, demoPages, onHelp }: { packs: boolean; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
   const openHelp = useOpenHelp(guide);
   const setup = useSetupState();
@@ -324,7 +329,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
   const link = (l: NavItem, icon?: React.ReactNode, note?: React.ReactNode) => (
     <li key={l.href}><Link href={l.href} aria-current={isOn(path, l.href) ? "page" : undefined} className={cn(row, isOn(path, l.href) && "bg-muted font-medium")}>{icon}{l.label}{note}</Link></li>
   );
-  const yours = [...(account ? yourPages(account) : YOUR_PAGES), ...(account?.installationAdmin ? [INSTALLATION] : [])];
+  const yours = [...(account ? yourPages(account) : YOUR_PAGES), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])];
   return (
     <>
       {pinned.length > 0 && (
@@ -336,6 +341,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
       <ul>
         {link({ href: "/decks", label: "Decks" }, ICONS["/decks"])}
         {link({ href: "/analyze", label: "Analyze" }, ICONS["/analyze"])}
+        {packs && link(PACKS, ICONS[PACKS.href])}
         {workspace.length > 0 && (
           <li>
             <button type="button" className={cn(row, "w-full text-left")} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>

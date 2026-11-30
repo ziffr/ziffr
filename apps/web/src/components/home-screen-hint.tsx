@@ -2,8 +2,8 @@
 // GLOSSARY: Installed app. A once-only hint on a phone, after signing in, that Ziffr can be added to the home screen
 // (spec 0055). It is about this device, so this browser remembers it (localStorage), as it does the Setup Guide's phone
 // note: no server write. It never joins another nudge of a first visit: when Ziffr was opened on the Setup Guide, with
-// the Setup line, or on a screen for one quick task, the hint waits for a later opening. It names both iPhone and
-// Android, because a screen never decides by the browser's name.
+// the Setup line or the First Steps line, or on a screen for one quick task, the hint waits for a later opening. It
+// names both iPhone and Android, because a screen never decides by the browser's name.
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Smartphone } from "lucide-react";
@@ -29,7 +29,8 @@ function takeTurn(path: string): boolean {
   }
 }
 
-/** The hint above the page, until it is closed or the person goes elsewhere. `wait` while the Setup line is shown. */
+/** The hint above the page, until it is closed or the person goes elsewhere. `wait` while the Setup line or the First
+ * Steps line is shown. */
 export function HomeScreenHint({ wait }: { wait: boolean }) {
   const path = usePathname();
   // Decided once, from how Ziffr was opened: moving on, or hiding the Setup line, never brings it up.

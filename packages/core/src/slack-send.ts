@@ -4,7 +4,9 @@
 // the Delivery's workspace was found as (slack-people.ts), never in the demo, and nothing without a connection.
 import { db } from "./db";
 import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
+import { withApprovalNote } from "./internal/approval-note";
 import { openRows } from "./sealed-columns";
+import { heldBack, mayQueue, PRACTICE_HELD } from "./practice";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -13,9 +15,11 @@ import { slackBot, slackConnectionEnded, type SlackBot } from "./slack-connectio
 import { slackIdentity } from "./slack-identity";
 import { slackUserFor } from "./slack-people";
 import { tellIfAnswered } from "./prompt-ways";
+import { enterAllButton } from "./slack-buttons";
 import { workspaceLook } from "./workspace-look";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { claimTrialSend, keepInOutbox, trialHoldsBack } from "./trials";
+import { claimTrialSend, keepInOutbox } from "./trials";
+import { sendingHeldBack } from "./user-block";
 
 /** Slack messages one workspace may send in 24 hours, unless ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY says otherwise (the default); the rest wait in the queue. */
 export const SLACK_PER_WORKSPACE_PER_DAY = sendingLimitDefault("chatPerWorkspace");
@@ -37,8 +41,8 @@ export async function slackSends(workspaceId: string): Promise<boolean> {
 }
 
 /** A Prompt's or reminder's buttons, and an approval task's: what the recipient can do without opening Ziffr. */
-async function buttons(d: { id: number; workspace_id: string; kind: string; action_id: number | null }) {
-  const out: Record<string, unknown>[] = [];
+async function buttons(d: { id: number; workspace_id: string; kind: string; action_id: number | null; combined?: boolean | null }) {
+  const out: Record<string, unknown>[] = d.kind === "prompt" && d.combined ? [enterAllButton(d.id)] : [];
   if (d.action_id && d.kind === "task") {
     const { data: a } = await db().from("actions").select("purpose, status").eq("id", d.action_id).eq("workspace_id", d.workspace_id).maybeSingle();
     if (a?.purpose === "approval" && a.status === "open") out.push({ type: "button", action_id: SLACK_BUTTONS.approve, text: { type: "plain_text", text: "Approve" }, style: "primary", value: String(d.id) });
@@ -50,7 +54,7 @@ async function buttons(d: { id: number; workspace_id: string; kind: string; acti
 /** Sends one queued Slack Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendSlackDelivery(id: number): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, form_token_id, prompt_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id")
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, form_token_id, prompt_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
     .eq("id", id).eq("connector", "slack").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
   if (!found) return "skipped";
   const [d] = await openRows("deliveries", found.workspace_id, [found]);
@@ -61,8 +65,10 @@ export async function sendSlackDelivery(id: number): Promise<SendResult> {
   // Nothing goes out for an Archived Metric, also when it was archived after this was queued.
   const archived = await archivedMetricHolds(d);
   if (archived) return never(archived);
-  // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015).
-  const held = await trialHoldsBack(d.workspace_id, d.recipient_id);
+  // From a Practice Workspace (spec 0063) only to its own person; which account it goes to is compared below.
+  if (!(await mayQueue(d.workspace_id, "slack", d.recipient_id))) return keepInOutbox(id, PRACTICE_HELD);
+  // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.
+  const held = await sendingHeldBack(d.workspace_id, d.recipient_id);
   if (held) return keepInOutbox(id, held);
   if (d.workspace_id === DEMO_WORKSPACE_ID || !(await slackOn())) return never("Slack is not set up.");
   const bot = await slackBot(d.workspace_id);
@@ -80,6 +86,7 @@ export async function sendSlackDelivery(id: number): Promise<SendResult> {
   } catch (e) {
     return trouble(e, bot, id, Number(d.attempts), false);
   }
+  if (await heldBack(d.workspace_id, "slack", { recipientId: d.recipient_id, destination: `${bot.teamId}:${user}` })) return keepInOutbox(id, PRACTICE_HELD);
   // Claimed in the database within the limits, so neither parallel sends nor many Deliveries pass them.
   const trial = await claimTrialSend(id);
   if (trial === "wait") return "waiting";
@@ -91,7 +98,7 @@ export async function sendSlackDelivery(id: number): Promise<SendResult> {
   if (error) throw new Error("The Slack message could not be claimed for sending.");
   if (claim === "wait") return "waiting";
   if (claim !== "ok") return "skipped";
-  const text = await withFormLink(String(d.body), d, String(process.env.ZIFFR_SITE_URL));
+  const text = await withApprovalNote(await withFormLink(String(d.body), d, String(process.env.ZIFFR_SITE_URL)), d, "slack");
   const actions = await buttons(d);
   const blocks = [{ type: "section", text: { type: "mrkdwn", text: text.slice(0, 2900) } }, ...(actions.length ? [{ type: "actions", block_id: "ziffr", elements: actions }] : [])];
   try {

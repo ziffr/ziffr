@@ -36,7 +36,7 @@ The screenshots show the demo's made-up online shop.
 
 ## Try it
 
-**The demo.** Try it at **[demo.ziffr.net](https://demo.ziffr.net)**, nothing to install. "Try the demo" opens a made-up 15-person online shop, without an account; everyone shares it, and it starts fresh every night. "Try it for real" on the same page makes a trial Workspace of your own for 14 days, where requests for values reach you by email. Its data is generated relative to today, so last month's cost spike stays last month. Switch between its people with "View as" and reset it with ↺ in the header. The guided tour (bottom right) walks through defining a Metric, capturing a value, building a dashboard, asking a question, analysing, and making a deck.
+**The demo.** Try it at **[demo.ziffr.net](https://demo.ziffr.net)**, nothing to install. "Try the demo" opens a made-up 15-person online shop, without an account; everyone shares it, and it starts fresh every night. "Try it for real" on the same page makes a trial Workspace of your own for 30 days, where requests for values reach you by email. Its data is generated relative to today, so last month's cost spike stays last month. Switch between its people with "View as" and reset it with ↺ in the header. The guided tour (bottom right) walks through defining a Metric, capturing a value, building a dashboard, asking a question, analysing, and making a deck.
 
 **Locally.** Needs Node 22, pnpm 10 (`corepack enable` sets up the version this repository names), Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`brew install supabase/tap/supabase` on macOS; CI uses 2.116).
 
@@ -65,7 +65,7 @@ docker compose up -d                       # http://localhost; set ZIFFR_DOMAIN 
 
 - WhatsApp and ticket systems are simulated Connectors: the Connectors and Sources pages let you play the other side. Email and Slack are real.
 - Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/analyses`, `views` and `sources`.
-- The slide editor uses tldraw, which needs a license from tldraw for production use.
+- The slide editor uses tldraw, which has a license of its own: on an `https://` address decks show only with a [license key from tldraw](https://tldraw.dev/pricing), and free layouts on dashboards are offered only with a key, entered on the Installation settings page ([how](docs/guides/self-hosting.md#the-slide-editors-license)).
 
 ## Working on Ziffr
 

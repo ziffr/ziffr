@@ -7,7 +7,7 @@ import { simulateMessage, simulateReply } from "./demo-channels";
 import { approveValue, lockPeriod, saveWorkflow, setAway, setMetricWorkflow, setStandIn, closeWorkflowPeriod } from "./workflows";
 import { submitValue } from "./submissions";
 import { workspace } from "./test/db-fixtures";
-import { JANUARY, periodStart } from "./periods";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -53,7 +53,7 @@ describe("running the schedule by hand", () => {
     const w = await ws(); const sara = await w.person("owner"); const ada = await w.person("admin"); const ben = await w.person("member");
     await expect(askForMissingValues(w.actor(ben, "member"))).rejects.toEqual(forbidden);
     await expect(sendDueReminders(w.actor(ben, "member"))).rejects.toEqual(forbidden);
-    expect(await askForMissingValues(w.actor(sara))).toBe(0);
+    expect(await askForMissingValues(w.actor(sara))).toEqual({ asked: 0, stopped: 0 });
     expect(await sendDueReminders(w.actor(ada, "admin"))).toBe(0);
   });
 });
@@ -87,15 +87,16 @@ describe("Workflows", () => {
     expect(r.detail).toMatch(/approval asked/);
     const { data: task } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").single();
     await expect(approveValue(w.actor(ann, "member"), task!.id)).rejects.toThrow(/not yours/);
-    expect(await approveValue(w.actor(ben, "member"), task!.id)).toMatch(/published and locked/);
-    const { data: state } = await db().from("period_states").select("state").eq("metric_id", m.id).eq("period_start", month).single();
-    expect(state!.state).toBe("locked");
+    expect(await approveValue(w.actor(ben, "member"), task!.id)).toBe("Approved; published.");
+    const { data: state } = await db().from("period_states").select("state, lock_waits").eq("metric_id", m.id).eq("period_start", month).single();
+    // The month is still running, so the locking Publish step locks it only after its end (spec 0077).
+    expect(state).toEqual({ state: "published", lock_waits: true });
   });
   it("lock only by the Metric owner, stand-ins only from the workspace, away dates for others only by owners and admins", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
     const m = await w.metric(sara); await w.token(m.id, ben);
     await expect(lockPeriod(w.actor(ben, "member"), m.id, month, true)).rejects.toThrow(/Only the metric owner/);
-    await lockPeriod(w.actor(sara), m.id, month, true);
+    await lockPeriod(w.actor(sara), m.id, shiftPeriod(month, "month", -1), true);
     const other = await ws("Other"); const zoe = await other.person("owner");
     await expect(setStandIn(w.actor(sara), m.id, ben, zoe)).rejects.toEqual(forbidden);
     await setStandIn(w.actor(sara), m.id, ben, ann);

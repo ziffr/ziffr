@@ -1,23 +1,30 @@
 // Sending email (spec 0004, ticket #71; GLOSSARY: Delivery, Connector). The Email Connector has always worded each
-// Delivery; this sends it as plain text through SMTP (ZIFFR_SMTP_URL, from ZIFFR_MAIL_FROM, as the settings in
-// effect have them: the environment, else the Installation Settings page). Only to a member or Contact of the
+// Delivery; this sends it, as plain text and as HTML with buttons for its links (composed), through SMTP
+// (ZIFFR_SMTP_URL, from ZIFFR_MAIL_FROM, as the settings in effect have them: the environment, else the Installation
+// Settings page). Only to a member or Contact of the
 // Delivery's workspace, at the address that workspace keeps, never in the demo, and nothing at all without settings.
 // Addresses are looked up when sending and never stored with the Delivery.
 import { randomBytes } from "node:crypto";
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
-import { archivedMetricHolds, failForGood, FORM_LINK, withFormLink } from "./internal/delivery-send";
+import { archivedMetricHolds, failForGood, FORM_LINK, hashed, mayAskToResume, RESUME_NOT_SENT, RESUME_REF, withFormLink, withResumeLink } from "./internal/delivery-send";
+import { withApprovalNote } from "./internal/approval-note";
+import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
 import { effectiveLimit } from "./limits";
+import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { signDigestToken } from "./usage-digest-token";
-import { emailHtml, emailLogo, LOGO_CID } from "./branded-email";
+import { emailHtml, emailLogo, LOGO_CID, type EmailContent } from "./branded-email";
+import { appendedLink, buttonTo, plainWords, unlinked, type MailAction } from "./mail-links";
+import { themeLook } from "./theme-look";
 import { workspaceLook } from "./workspace-look";
-import { claimTrialSend, keepInOutbox, trialHoldsBack } from "./trials";
+import { claimTrialSend, keepInOutbox } from "./trials";
+import { sendingHeldBack } from "./user-block";
 
 /** How often a message is tried before it counts as failed, unless ZIFFR_LIMIT_SEND_ATTEMPTS says otherwise (the default). */
 export const MAX_ATTEMPTS = sendingLimitDefault("sendAttempts");
@@ -39,27 +46,39 @@ export { FORM_LINK };
 export const OPT_OUT_KINDS = ["prompt", "reminder"];
 
 /** An email ready to go out: always the plain text, and with the Workspace's Theme also the same words as HTML (branded-email.ts)
- * and its logo as a picture to attach (shown as cid:ziffr-logo). `replyTo` is the Delivery's own reply address, when replies come back. */
-export type OutgoingMail = { to: string; subject: string; text: string; html?: string; logo?: { content: Buffer; contentType: string }; fromName?: string; replyTo?: string; unsubscribe?: string };
+ * and its logo as a picture to attach (shown as cid:ziffr-logo). `replyTo` is the Delivery's own reply address, when replies come back.
+ * `action` is the address Ziffr itself added to the words: the HTML's button, never taken from the words (mail-links.ts). */
+export type OutgoingMail = { to: string; subject: string; text: string; html?: string; logo?: { content: Buffer; contentType: string }; fromName?: string; replyTo?: string; unsubscribe?: string; action?: MailAction };
 
 /** Who really stands behind a message that goes to someone outside the Workspace, for its footer: the person, how to
  * reach them, and what they did ("invited you to", "shared a dashboard with you from"). */
 export type SentBy = { name: string; email?: string | null; did: string };
 
 /** The line that says so, in Ziffr's own words (also added to the plain text): the Workspace's brand never replaces it. */
-export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for ${headerSafe(by.name)}${by.email ? ` (${headerSafe(by.email)})` : ""}, who ${by.did} ${headerSafe(workspace)}.`;
+export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for ${unlinked(headerSafe(by.name))}${by.email ? ` (${unlinked(headerSafe(by.email))})` : ""}, who ${by.did} ${unlinked(headerSafe(workspace))}.`;
 
 /** The HTML part, logo and sender name of an email in a Workspace's Theme (GLOSSARY: Theme), for the words in `text`. The
  * From name is always "<Workspace> via <Installation's sender name>", so the brand never passes for Ziffr itself. */
-export async function brandedParts(workspaceId: string, content: { text: string; stop?: { label: string; url: string } }, by?: SentBy): Promise<Pick<OutgoingMail, "html" | "logo" | "fromName">> {
-  // A Theme that cannot be read never holds a message back: it goes out as plain text.
+export async function brandedParts(workspaceId: string, content: Pick<EmailContent, "text" | "stop" | "action">, by?: SentBy): Promise<Pick<OutgoingMail, "html" | "logo" | "fromName">> {
+  // A Theme that cannot be read never holds a message back: it goes out in Ziffr's own look.
   try {
     const look = await workspaceLook(workspaceId);
     const logo = emailLogo(look) ?? undefined;
     return { html: emailHtml(look, { ...content, ...(by ? { sentBy: sentByLine(by, look.name) } : {}) }, { logo: Boolean(logo) }), ...(logo ? { logo } : {}), fromName: look.name };
   } catch {
-    return {};
+    return { html: inZiffrsLook(content) };
   }
+}
+
+/** The HTML of an email that carries no Workspace's brand. */
+const inZiffrsLook = (content: Pick<EmailContent, "text" | "stop" | "action">) => emailHtml(themeLook(undefined, "Ziffr"), { ...content, sentBy: "Sent by Ziffr." });
+
+/** An email as it leaves, whoever worded it: the plain text with each address Ziffr added (its action and its stop
+ * link) on a line of its own in angle brackets, and always an HTML part beside it, in Ziffr's own look when the caller
+ * brought none. Every send goes through this. */
+export function composed(mail: OutgoingMail): OutgoingMail {
+  const added = [mail.action?.url, mail.unsubscribe].filter((u): u is string => Boolean(u));
+  return { ...mail, text: plainWords(mail.text, added), html: mail.html ?? inZiffrsLook({ text: mail.text, action: mail.action }) };
 }
 
 /** Sends one email and returns the provider's Message-ID; tests pass their own. */
@@ -127,6 +146,8 @@ let transporter: { key: string; t: Transporter } | null = null;
  * and the connection goes to the address that was checked, with TLS checking the name. */
 export function smtpTransportWith(settings: Settings): MailTransport {
   return async (mail) => {
+    // A made-up person's address (spec 0063) is never handed to a mail server, whoever asks.
+    if (neverRouted(mail.to)) throw Object.assign(new Error("That address cannot be mailed."), { code: "ENOROUTE" });
     const url = settings.ZIFFR_SMTP_URL!;
     const options = smtpOptions(url);
     if (!options) throw Object.assign(new Error("The mail server address is not an smtp: or smtps: address."), { code: "EBADADDRESS" });
@@ -143,33 +164,42 @@ export function smtpTransportWith(settings: Settings): MailTransport {
       transporter?.t.close();
       transporter = { key, t: nodemailer.createTransport(connect) };
     }
-    const from = settings.ZIFFR_MAIL_FROM!;
-    const name = from.match(/^\s*([^<]+?)\s*</)?.[1];
-    const info = await transporter.t.sendMail({
-      // "<Workspace> via Ziffr": the Workspace's name is a label, Ziffr's own sender name stays in it.
-      from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address: fromAddress(settings) } : name ? { name: headerSafe(name), address: fromAddress(settings) } : fromAddress(settings),
-      to: mail.to, subject: mail.subject, text: mail.text, ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
-      ...(mail.html ? { html: mail.html } : {}),
-      ...(mail.html && mail.logo ? { attachments: [{ filename: mail.logo.contentType === "image/png" ? "logo.png" : "logo.jpg", cid: LOGO_CID, content: mail.logo.content, contentType: mail.logo.contentType, contentDisposition: "inline" as const }] } : {}),
-      // Automated mail: no out-of-office replies to it (RFC 3834). One-click unsubscribe where it applies (RFC 8058).
-      headers: {
-        "Auto-Submitted": "auto-generated",
-        ...(mail.unsubscribe ? { "List-Unsubscribe": `<${mail.unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
-      },
-    });
+    const info = await transporter.t.sendMail(smtpMessage(mail, settings));
     return { messageId: String(info.messageId ?? "") };
+  };
+}
+
+/** The message handed to the SMTP library: sender, parts and headers. */
+export function smtpMessage(mail: OutgoingMail, settings: Settings): SendMailOptions {
+  const name = String(settings.ZIFFR_MAIL_FROM).match(/^\s*([^<]+?)\s*</)?.[1];
+  return {
+    // "<Workspace> via Ziffr": the Workspace's name is a label, Ziffr's own sender name stays in it.
+    from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address: fromAddress(settings) } : name ? { name: headerSafe(name), address: fromAddress(settings) } : fromAddress(settings),
+    to: mail.to, subject: mail.subject, text: mail.text, ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
+    ...(mail.html ? { html: mail.html } : {}),
+    ...(mail.html && mail.logo ? { attachments: [{ filename: mail.logo.contentType === "image/png" ? "logo.png" : "logo.jpg", cid: LOGO_CID, content: mail.logo.content, contentType: mail.logo.contentType, contentDisposition: "inline" as const }] } : {}),
+    // Automated mail: no out-of-office replies to it (RFC 3834). One-click unsubscribe where it applies (RFC 8058).
+    headers: {
+      "Auto-Submitted": "auto-generated",
+      ...(mail.unsubscribe ? { "List-Unsubscribe": `<${mail.unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
+    },
   };
 }
 
 /** The SMTP transport of the settings in effect when it sends. */
 export const smtpTransport: MailTransport = async (mail) => smtpTransportWith(await settingsInEffect())(mail);
 
-/** Sends one email that is not a Delivery (an invitation, whose invitee is nobody's member yet). The address must
- * be one plain address and the subject is put on one line; returns the provider's Message-ID. */
-export async function sendMail(mail: OutgoingMail, transport: MailTransport = smtpTransport): Promise<string> {
-  if (!(await mailOn())) throw new Error("Email is not set up.");
+/** Sends one email that is not a Delivery (an invitation, whose invitee is nobody's member yet). Every caller says
+ * which Workspace it is sent for, null only for a sign-in email, which is nobody's: a Practice Workspace sends none. The
+ * address must be one plain address and the subject is put on one line; returns the provider's Message-ID. */
+export async function sendMail(mail: OutgoingMail, workspaceId: string | null, transport: MailTransport = smtpTransport): Promise<string> {
+  // A Practice Workspace sends none of these, whatever the address: only its Deliveries to its own person may go.
+  if (workspaceId !== null) await assertMayLeave(workspaceId, "email");
+  if (neverRouted(mail.to)) throw new Error("That address cannot be mailed.");
+  const settings = await settingsInEffect();
+  if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
-  return (await transport({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}) })).messageId;
+  return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}) }))).messageId;
 }
 
 /** Whether replies by email come back into Ziffr with these settings (spec 0004, ticket #73): sending works,
@@ -191,6 +221,9 @@ export function initialMailState(connector: string, workspaceId: string, setting
   return connector === "email" && workspaceId !== DEMO_WORKSPACE_ID && mailEnabled(settings) ? "queued" : "outbox";
 }
 
+/** The mailbox an address reaches, as it is kept with a stop: its hash, never the address. */
+export const mailboxMark = (address: string) => hashed(mailboxKey(address));
+
 /** The address a workspace keeps for a person: a Contact's stored one, or a member's own (proven at sign-in). Null
  * for anyone who is neither in that workspace, or has no usable address. */
 export async function addressIn(workspaceId: string, personId: string): Promise<string | null> {
@@ -207,7 +240,7 @@ export async function addressIn(workspaceId: string, personId: string): Promise<
 /** Sends one queued Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendDelivery(id: number, transport: MailTransport = smtpTransport): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, subject, body, attempts, reply_token, unsubscribe_token, form_token_id, prompt_id, action_id, alert_metric_id, alert_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id")
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, subject, body, attempts, reply_token, unsubscribe_token, form_token_id, prompt_id, action_id, alert_metric_id, alert_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined, external_ref")
     // Email only: a queued Slack Delivery is sent by slack-send.ts, never as an email.
     .eq("id", id).eq("connector", "email").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
   if (!found) return "skipped";
@@ -220,20 +253,26 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   const archived = await archivedMetricHolds(claimed);
   if (archived) return never(archived);
   // Settings may have gone, or the Delivery may be the demo's: nothing leaves then, and it does not try again.
-  // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015).
-  const held = await trialHoldsBack(claimed.workspace_id, claimed.recipient_id);
+  // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.
+  const held = await sendingHeldBack(claimed.workspace_id, claimed.recipient_id);
   if (held) return keepInOutbox(id, held);
   // One reading of the settings for the whole send, so it cannot change half way.
   const settings = await settingsInEffect();
   if (claimed.workspace_id === DEMO_WORKSPACE_ID || !mailEnabled(settings)) return never("Email is not set up.");
   const to = await addressIn(claimed.workspace_id, claimed.recipient_id);
-  if (!to) return never("No usable email address for this person here.");
+  if (!to || neverRouted(to)) return never("No usable email address for this person here.");
+  // From a Practice Workspace (spec 0063) only to its own person, at the very address switched on: `to` is where this
+  // message goes, and nothing below changes it.
+  if (await heldBack(claimed.workspace_id, "email", { recipientId: claimed.recipient_id, destination: to })) return keepInOutbox(id, PRACTICE_HELD);
   // Someone who stopped Prompts and reminders by email gets none, also ones queued before they stopped.
   const stoppable = OPT_OUT_KINDS.includes(claimed.kind);
   if (stoppable) {
     const { data: out } = await db().from("email_opt_outs").select("person_id").eq("workspace_id", claimed.workspace_id).eq("person_id", claimed.recipient_id).maybeSingle();
-    if (out) return never("They stopped reminders by email.");
+    if (out) return never(STOPPED_REASON.email);
   }
+  // The question whether someone wants them again goes only while they are stopped, to the mailbox they stopped from.
+  const resume = claimed.kind === "notice" && claimed.external_ref === RESUME_REF;
+  if (resume && !(await mayAskToResume(claimed.workspace_id, claimed.recipient_id, mailboxMark(to)))) return never(RESUME_NOT_SENT);
   // Claimed in the database within the limits, counted by inbox and by sender across all workspaces, so neither
   // parallel sends nor many Contacts or workspaces for one inbox pass them; over a limit it waits.
   // The usage digest (spec 0031): one switch per person for every Workspace, also for one queued before they used it.
@@ -264,16 +303,31 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   };
   let unsubscribe: string | undefined;
   let text = await withFormLink(String(claimed.body), claimed, String(settings.ZIFFR_SITE_URL));
+  if (resume) {
+    const linked = await withResumeLink(text, claimed, mailboxMark(to), String(settings.ZIFFR_SITE_URL));
+    if (linked === null) return fail(RESUME_NOT_SENT);
+    text = linked;
+  }
+  // An Approval's task quotes the note its value has now (spec 0064), in both parts of the email.
+  text = await withApprovalNote(text, claimed, "email");
   // The same words again as HTML in the Workspace's Theme; the plain text below is sent with it, always.
   const words = text;
-  let stop: { label: string; url: string } | undefined;
+  // The button is the link Ziffr put there: the Usage page for the digest, else the one appended to the words.
+  const site = String(settings.ZIFFR_SITE_URL).replace(/\/+$/, "");
+  const target = claimed.kind === "digest" ? `${site}/settings/usage` : appendedLink(words, [site]);
+  const action = target ? buttonTo(target, [site]) : undefined;
+  let stop: EmailContent["stop"];
   // An Alert email has a one-click link of its own that pauses that Alert only (email-opt-out.ts).
   // (the daily limit note names no Alert and has no link: deliveryFor would refuse it)
   if (stoppable || claimed.kind === "heads_up" || ((claimed.kind === "alert" || claimed.kind === "checklist") && (claimed.alert_id || claimed.tell_workflow_id))) {
     const token = claimed.unsubscribe_token ?? randomBytes(24).toString("base64url");
     if (!claimed.unsubscribe_token) await db().from("deliveries").update({ unsubscribe_token: token }).eq("id", id);
-    unsubscribe = `${String(settings.ZIFFR_SITE_URL).replace(/\/+$/, "")}/api/unsubscribe/${token}`;
-    stop = { label: claimed.tell_workflow_id ? "To stop being told by this Workflow" : claimed.kind === "heads_up" ? "To get no more Heads-ups by message" : claimed.kind === "alert" ? "To pause this Alert" : "To get no more of these by email", url: unsubscribe };
+    unsubscribe = `${site}/api/unsubscribe/${token}`;
+    const [label, link] = claimed.tell_workflow_id ? ["To stop being told by this Workflow", "Stop being told by this Workflow"]
+      : claimed.kind === "heads_up" ? ["To get no more Heads-ups by message", "Stop Heads-ups by message"]
+      : claimed.kind === "alert" ? ["To pause this Alert", "Pause this Alert"]
+      : ["To get no more of these by email", "Unsubscribe from these emails"];
+    stop = { label, link, url: unsubscribe };
     text += `\n\n--\n${stop.label}: ${unsubscribe}`;
   }
   if (digest) {
@@ -281,21 +335,23 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
     // sends none rather than one that cannot be stopped.
     const token = signDigestToken(claimed.recipient_id);
     if (!token) return fail("No key to sign the unsubscribe link.");
-    unsubscribe = `${String(settings.ZIFFR_SITE_URL).replace(/\/+$/, "")}/api/unsubscribe/digest/${token}`;
-    stop = { label: "To get no more of these emails", url: unsubscribe };
+    unsubscribe = `${site}/api/unsubscribe/digest/${token}`;
+    stop = { label: "To get no more of these emails", link: "Unsubscribe from this digest", url: unsubscribe };
     text += `\n\n--\n${stop.label}: ${unsubscribe}`;
   }
   // Its own reply address, made the first time it is sent while replies come back (24 random bytes, unguessable).
   let replyTo: string | undefined;
   // An Alert, a Checklist Item or the message about a Filled-in Value cannot be answered (GLOSSARY: Alert, Checklist Item, Filled-in Value): its email has no reply address of its own.
-  if (!digest && inboundEnabled(settings) && claimed.kind !== "alert" && claimed.kind !== "heads_up" && claimed.kind !== "checklist" && claimed.kind !== "filled_in" && claimed.kind !== "test") {
+  // None from a Practice Workspace either: its email carries no address but the one it goes to and Ziffr's sender.
+  // Nor the question whether they want requests again: only its link answers it.
+  if (!digest && !resume && inboundEnabled(settings) && !(await isPracticeWorkspace(claimed.workspace_id)) && claimed.kind !== "alert" && claimed.kind !== "heads_up" && claimed.kind !== "checklist" && claimed.kind !== "filled_in" && claimed.kind !== "test") {
     const token = claimed.reply_token ?? randomBytes(24).toString("base64url");
     if (!claimed.reply_token) await db().from("deliveries").update({ reply_token: token }).eq("id", id);
     replyTo = replyAddress(token, settings);
   }
   try {
-    const parts = await brandedParts(claimed.workspace_id, { text: words, stop });
-    const { messageId } = await (transport === smtpTransport ? smtpTransportWith(settings) : transport)({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe });
+    const parts = await brandedParts(claimed.workspace_id, { text: words, stop, action });
+    const { messageId } = await (transport === smtpTransport ? smtpTransportWith(settings) : transport)(composed({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe, action }));
     await db().from("deliveries").update({ mail_state: "sent", attempts, sent_at: new Date().toISOString(), provider_id: messageId.slice(0, 300) || null, last_error: null }).eq("id", id);
     return "sent";
   } catch (e) {

@@ -32,11 +32,11 @@ export function shapeMetric(data: any) {
   return {
     name: m.name.slice(0, 200),
     description: typeof m.description === "string" ? m.description.slice(0, 300) : "",
-    latest: last ? { period: span(last), text: formatValue(last.value), state: last.state } : null,
+    latest: last ? { period: span(last), text: formatValue(last.value), state: last.so_far ? "so_far" : last.state } : null,
     change: change === null ? null : { text: writeNumber(change * 100, 1, style, { unit: "%", side: "after", change: true }), better: m.polarity === "lower" ? change < 0 : m.polarity === "higher" ? change > 0 : null },
     target: min === null && max === null ? null : { text: min !== null && max !== null ? formatValue(min) + " to " + formatValue(max) : min !== null ? "at least " + formatValue(min) : "at most " + formatValue(max), status },
     points: values.slice(-24).map((v: any) => v.value),
-    rows: values.slice(-6).reverse().map((v: any) => ({ period: span(v), text: formatValue(v.value), state: v.state })),
+    rows: values.slice(-6).reverse().map((v: any) => ({ period: span(v), text: formatValue(v.value), state: v.so_far ? "so_far" : v.state })),
   };
 }
 
@@ -45,7 +45,7 @@ export function shapeDashboard(data: any) {
   const d = data && data.dashboard;
   if (!d || typeof d.name !== "string" || !Array.isArray(d.widgets)) return null;
   const tiles = d.widgets.slice(0, 24).map((w: any) => ({
-    title: String((w && (w.title || (w.words && w.words.headline) || (w.metrics && w.metrics[0]) || w.view)) || "Widget").slice(0, 120),
+    title: String((w && (w.title || (w.words && w.words.headline) || (w.note && w.note.text) || (w.metrics && w.metrics[0]) || w.view)) || "Widget").slice(0, 120),
     view: String((w && w.view) || "").slice(0, 40),
     metrics: Array.isArray(w && w.metrics) ? w.metrics.slice(0, 3).map((s: any) => String(s).slice(0, 60)) : [],
   }));

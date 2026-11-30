@@ -1,5 +1,7 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { mayReadMessage } from "./total-views";
+import { withoutUnseenInputs } from "./formula";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { withoutChecklistWords } from "./checklist";
 import { withoutSnapshotAudience } from "./send-snapshot";
@@ -12,6 +14,7 @@ import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { getMetrics, getObservation, getSeriesOf } from "./workspace-data";
+import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -26,14 +29,20 @@ import { publicLook } from "./brand-logo";
 import { createTrialWorkspace, trialSettingsInEffect } from "./trials";
 import { assertMayOwnDefault } from "./workspace-limits";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
+import { isDescribed } from "./deck-form";
 import { snapshotAccess } from "./snapshots";
 import { nameHider } from "./hide-names";
-import type { Action, Metric, Period, Point, Widget } from "./types";
-import { periodStart } from "./periods";
+import type { Action, Metric, Period, Point, ThreadMessage, Token, Widget } from "./types";
+import { periodLabel, periodStart } from "./periods";
+import { askedPeriods } from "./asked-periods";
+import { standingInWords } from "./stand-in-words";
+import { noteFieldsOn } from "./form-submit";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { ensureWorkspaceKey } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
+import { personBlocked } from "./user-block";
+import { workspaceToday } from "./workspace-clock";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -41,7 +50,7 @@ const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role ===
 /** The latest 80 Deliveries the person may be shown, taken per person first (their own, those they sent, those about a
  * thread), so other people's messages, such as Alerts, can never push theirs out of the 80; in the demo, anyone's. */
 async function recentDeliveries(actor: Actor) {
-  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, alert_metric_id, heads_up_metric_a, heads_up_metric_b, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id)";
+  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, alert_metric_id, heads_up_metric_a, heads_up_metric_b, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id)";
   const base = () => db().from("deliveries").select(columns).eq("workspace_id", actor.workspaceId).order("id", { ascending: false }).limit(80);
   if (inDemo(actor)) return base();
   const [mine, sent, threads] = await Promise.all([base().eq("recipient_id", actor.personId), base().eq("sender_id", actor.personId), base().not("action_id", "is", null)]);
@@ -76,12 +85,19 @@ export async function connectorsView(actor: Actor) {
   const opened = await openRows("deliveries", ws, deliveries);
   // An Alert message (GLOSSARY: Alert) about a Metric the person can no longer see disappears from the Outbox too:
   // its subject, its text and a "not sent" reason would each confirm the Metric (AGENTS.md rule 3).
-  const alertMetrics = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await visibleMetricIds(ws, actor.personId, await getMetrics(ws)) : new Set<number>();
+  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getMetrics(ws) : [];
+  const alertMetrics = about.length ? await visibleMetricIds(ws, actor.personId, about) : new Set<number>();
+  // A message that quotes a Total stays listed only while they may still read what it quotes (mayReadMessage).
+  const mayRead = (d: (typeof opened)[number]) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b].every((id) => {
+    const m = about.find((x) => x.id === id);
+    return !m || mayReadMessage(about, m, d.total_rests, (x) => alertMetrics.has(x));
+  });
   const visible = opened
     .filter((d) => !d.alert_metric_id || inDemo(actor) || alertMetrics.has(d.alert_metric_id as number))
     // A Heads-up message is listed only while the person sees both Metrics it is about, for the same reason.
     .filter((d) => !d.heads_up_metric_a || inDemo(actor) || [d.heads_up_metric_a, d.heads_up_metric_b].every((id) => id === null || alertMetrics.has(id as number)))
-    .map((d) => ({ ...d, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined }))
+    .filter((d) => inDemo(actor) || mayRead(d))
+    .map((d) => ({ ...d, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, total_rests: undefined }))
     .filter((d) => (d.action_id ? can.has(d.action_id) : inDemo(actor) || d.recipient_id === actor.personId || d.sender_id === actor.personId));
   // A Token code opens someone's submission form: only their own go to the browser, also in the demo (the demo refuses
   // the submission, but must teach the real rule for the person viewed as, ticket #609).
@@ -169,7 +185,8 @@ export async function activityView(actor: Actor) {
   const shown = (versions ?? []).filter(keep);
   const widgetIds = new Set(shown.filter((v) => v.object_type === "widget").map((v) => v.object_id));
   return {
-    metrics: metrics.filter((m) => visible.has(m.id)),
+    // A formula, a Total's list included, goes on only as far as the person sees what it names.
+    metrics: seenOnly(metrics, visible),
     dashboards,
     versions: shown,
     // Replaced values are sealed with the Workspace Key; one that does not open is left out, never shown as ciphertext.
@@ -178,6 +195,13 @@ export async function activityView(actor: Actor) {
     // Only the titles of widgets the person may see are opened (spec 0028).
     widgets: await openRows("widgets", ws, (widgets ?? []).filter((w) => widgetIds.has(w.id))),
   };
+}
+
+/** The Metrics a person sees, as a page may be handed them: a formula names only Metrics among them, so a Total's list
+ * never names one they do not see. */
+function seenOnly(all: Metric[], visible: ReadonlySet<number>): Metric[] {
+  const seen = all.filter((m) => visible.has(m.id));
+  return withoutUnseenInputs(seen, new Set(seen.map((m) => m.slug)));
 }
 
 /** Workflows as the actor may be shown them: Webhook ids in a Tell step only for those who manage Webhooks, and
@@ -197,10 +221,10 @@ export async function workflowsView(actor: Actor) {
   const workflows = await openWorkflowRows(ws, guestSees ? (sealedWorkflows ?? []).filter((w) => guestSees.has(w.id as number)) : sealedWorkflows);
   const ids = [...(await visibleMetricIds(ws, actor.personId, all))];
   const [{ data: states }, { data: tokens }] = await Promise.all([
-    db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids).then(async (r) => ({ data: (await openRows("period_states", ws, r.data)).map((state) => { const { row_key, ...rest } = state as Record<string, unknown> & { row_key?: unknown }; return void row_key, rest as typeof state; }) })),
+    db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids).then(async (r) => ({ data: (await openRows("period_states", ws, r.data)).map((state) => { const { row_key, lock_waits, finishing_since, ...rest } = state as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown; finishing_since?: unknown }; return void [row_key, lock_waits, finishing_since], rest as typeof state; }) })),
     db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null),
   ]);
-  const metrics = all.filter((m) => ids.includes(m.id));
+  const metrics = seenOnly(all, new Set(ids));
   // A Feed submits as a profile of its own that is no member or Contact: its name comes from the feeds table, as on
   // the Metric's page, so the page never falls back to showing its id. Only the names of these Metrics' Feeds.
   const submitterIds = [...new Set((tokens ?? []).map((t) => t.submitter_id as string))];
@@ -214,13 +238,13 @@ export async function workflowsView(actor: Actor) {
 }
 
 /** The Metric Catalog as this Workspace has it: the entries every Workspace has, and its own part, from the Packs it
- * installed (spec 0030). A Derived Metric's entry is left out: its formula names other entries of its Pack, which
- * only setting the Pack up (#277) turns into Metrics. Never another Workspace's entries. */
+ * installed (spec 0030). The entry of a Derived Metric or a Total is left out: it names other entries of its Pack,
+ * which only setting the Pack up (#277) turns into Metrics. Never another Workspace's entries. */
 export async function metricCatalog(actor: Pick<Actor, "workspaceId">) {
-  const cols = "id, category, name, description, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, tags, pack_install_id";
+  const cols = "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, tags, pack_install_id";
   const [shared, own] = await Promise.all([
-    db().from("catalog_metrics").select(cols).is("workspace_id", null).order("category").order("id"),
-    db().from("catalog_metrics").select(cols).eq("workspace_id", actor.workspaceId).is("formula", null).order("category").order("id"),
+    db().from("catalog_metrics").select(cols).is("workspace_id", null).is("formula", null).is("total", null).order("category").order("id"),
+    db().from("catalog_metrics").select(cols).eq("workspace_id", actor.workspaceId).is("formula", null).is("total", null).order("category").order("id"),
   ]);
   return [...(shared.data ?? []), ...(own.data ?? [])];
 }
@@ -230,16 +254,16 @@ export async function metricCatalog(actor: Pick<Actor, "workspaceId">) {
 export async function metricExtras(actor: Actor, metricId: number, period: Period) {
   await assertSeesMetrics(actor, [metricId]);
   const ws = actor.workspaceId;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await workspaceToday(ws);
   const current = workingPeriod(today, period, await yearStartFor(ws, period));
   const [{ data: tokens }, { data: workflows }, { data: row }, { data: state }, { data: waiting }] = await Promise.all([
     db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for").eq("workspace_id", ws).eq("metric_id", metricId),
     db().from("workflows").select("*").eq("workspace_id", ws).order("id").then(async (r) => ({ data: await openWorkflowRows(ws, r.data) })),
     db().from("metrics").select("workflow_id, owner_id").eq("id", metricId).eq("workspace_id", ws).single(),
-    db().from("period_states").select("*").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", current).maybeSingle().then(async (r) => ({ data: r.data ? (({ row_key, ...rest }) => (void row_key, rest))((await openRows("period_states", ws, [r.data]))[0] as Record<string, unknown> & { row_key?: unknown }) : null })),
+    db().from("period_states").select("*").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", current).maybeSingle().then(async (r) => ({ data: r.data ? (({ row_key, lock_waits, finishing_since, ...rest }) => (void [row_key, lock_waits, finishing_since], rest))((await openRows("period_states", ws, [r.data]))[0] as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown; finishing_since?: unknown }) : null })),
     // Every period whose value waits for Approval, not only the Workflow's: the page marks those values as not
     // approved yet, as widgets do (GLOSSARY: Approval).
-    db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("state", "approval"),
+    db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", metricId).in("state", ["approval", "submitted"]),
   ]);
   // A Token code opens someone's submission form, so a code goes to the browser only for the person's own Tokens, or
   // to the Metric's owner and admins, who hand the links out (also in the demo, for the person viewed as). Everyone else sees who submits.
@@ -248,10 +272,12 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
   const { data: feeds } = await db().from("feeds").select("person_id").eq("workspace_id", ws).in("person_id", (tokens ?? []).map((t) => t.submitter_id));
   const feedIds = new Set((feeds ?? []).map((f) => f.person_id as string));
   const shown = (tokens ?? []).map((t) => ({ ...t, feed: feedIds.has(t.submitter_id), code: !feedIds.has(t.submitter_id) && (allCodes || t.submitter_id === actor.personId) ? t.code : null }));
-  const pending = (waiting ?? []).map((p) => p.period_start as string);
+  // Not final: waiting for Approval, or a running total (`soFar`, which reads "so far").
+  const soFar = (waiting ?? []).filter((p) => p.state === "submitted" && p.so_far).map((p) => p.period_start as string);
+  const pending = [...(waiting ?? []).filter((p) => p.state === "approval").map((p) => p.period_start as string), ...soFar];
   // A Guest is shown only the Workflows of Metrics shared with them, not every Workflow's steps and people (rule 3).
   const guestSees = await guestWorkflowIds(actor);
-  return { tokens: shown, workflows: await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number))))), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending };
+  return { tokens: shown, workflows: await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number))))), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
 }
 
 /** The actor's saved widgets (their Pool). */
@@ -259,6 +285,10 @@ export async function savedWidgets(actor: Actor): Promise<Widget[]> {
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("saved", true).order("id");
   return resolveTagWidgets(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(widgetWithoutOutside), true);
 }
+
+/** A deck's slides as the slide editor and the decks list get them. A made deck's description never leaves here: it holds
+ * headlines and answers about Metrics this person may not see, and only readDeck cuts it to them (spec 0069). */
+const editorDocument = (document: unknown) => (isDescribed(document) ? null : stripOutsideContent(document));
 
 /** A deck of the workspace with the actor's role on it; for one not shared with them, only who to ask. */
 export async function deckView(actor: Actor, id: number) {
@@ -271,15 +301,15 @@ export async function deckView(actor: Actor, id: number) {
     return { role: null, ownerFirstName: (owner?.name as string | undefined)?.split(" ")[0] ?? "the owner", deck: null };
   }
   // Saved before content from other sites was refused, a deck still loads nothing from them (spec 0009).
-  return { role, ownerFirstName: null, deck: { ...deck, document: stripOutsideContent(deck.document) } };
+  return { role, ownerFirstName: null, deck: { ...deck, document: editorDocument(deck.document) } };
 }
 
-/** The documents of the decks the actor sees, for the decks list. */
+/** The documents of the decks the actor sees, for the decks list, each with whether Ziffr makes its slides. */
 export async function deckDocuments(actor: Actor) {
   const ids = (await visibleDecks(actor.workspaceId, actor.personId)).map((d) => d.id);
   if (!ids.length) return [];
-  const { data } = await db().from("decks").select("id, document").eq("workspace_id", actor.workspaceId).in("id", ids);
-  return (data ?? []).map((d) => ({ ...d, document: stripOutsideContent(d.document) }));
+  const { data } = await db().from("decks").select("id, document, made").eq("workspace_id", actor.workspaceId).in("id", ids);
+  return (data ?? []).map((d) => ({ id: d.id, made: d.made === true, document: editorDocument(d.document) }));
 }
 
 /** The widgets of a dashboard the actor sees, in reading order; Forbidden otherwise. */
@@ -343,7 +373,7 @@ export async function actionThread(actor: Actor, id: number) {
       db().from("thread_messages").select("*").eq("workspace_id", ws).eq("action_id", id).order("created_at"),
       db().from("deliveries").select("id, connector, recipient_id, kind, external_ref, created_at").eq("workspace_id", ws).eq("action_id", id).order("id"),
     ]);
-    return { action, metric: null, about, chartMetric: null, seesMetric: false, observation: null, chart: [] as Point[], messages: await openRows("thread_messages", ws, messages), deliveries: deliveries ?? [], externalLinks: [] as { system: string; url: string | null }[] };
+    return { action, metric: null, about, chartMetric: null, seesMetric: false, observation: null, late: null, chart: [] as Point[], messages: withoutKeptRows(await openRows("thread_messages", ws, messages)), deliveries: deliveries ?? [], externalLinks: [] as { system: string; url: string | null }[] };
   }
   const metric = metrics.find((m) => m.id === action.metric_id);
   if (!metric) return null;
@@ -366,11 +396,39 @@ export async function actionThread(actor: Actor, id: number) {
   // Security: someone on the Action who does not see its Metric gets only these few fields of it, never its
   // description, settings or Workflow; the whole Metric, for the chart, only goes to a viewer who sees it.
   const named: ActionMetric = { id: metric.id, name: metric.name, slug: metric.slug, period: metric.period, owner_id: metric.owner_id, decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position };
-  return { action, metric: named, about: null, chartMetric: seesMetric ? metric : null, seesMetric, observation: value, chart, messages: await openRows("thread_messages", ws, messages), deliveries: deliveries ?? [], externalLinks };
+  const thread = withoutKeptRows(await openRows("thread_messages", ws, messages));
+  // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
+  const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
+  return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };
 }
 
-/** A personal form link's page, for anyone holding the code: the Metric, whose form it is, and this period's value.
- * Null when the code is unknown or a stand-in's link no longer works. `demoVisit` says whether the request carries a demo visit's
+// A Thread's messages without the rows a late value keeps until it is accepted: no page shows them.
+function withoutKeptRows<T extends object>(messages: T[]): T[] {
+  return messages.map((m) => ({ ...m, correction_rows: undefined }));
+}
+
+// What the Metric Owner is shown on a Thread with a late addition: the period's value now, and for each one still open
+// what accepting it makes of that value, or why it cannot be accepted.
+async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"] }, action: Action, messages: object[]) {
+  const thread = messages as ThreadMessage[];
+  const first = thread.reduce<ThreadMessage | null>((f, m) => (f === null || m.id < f.id ? m : f), null);
+  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(metric.submission_rule, action, first) ? first : null;
+  const open = thread.filter((m) => m.correction_apply || m === earlier);
+  if (!open.length) return null;
+  const latest = await latestOfPeriod(ws, metric.id, action.period_start);
+  const accepting = Object.fromEntries(open.filter((m) => m.correction_status === "proposed").map((m) => {
+    if (m === earlier) return [m.id, { refused: LATE_BEFORE_ADDING, change: null }];
+    const apply = m.correction_apply as LateApply;
+    const refused = lateApplyOf(metric.submission_rule) === apply ? null : lateRuleChanged(apply);
+    return [m.id, { refused, change: apply === "add" ? afterAdding(latest, Number(m.correction_value), m.author_id) : null }];
+  }));
+  // Where all values are kept, a figure proposed in this Thread replaces none of them, so none is shown beside it.
+  return { current: metric.submission_rule === "keep_both" ? null : (latest?.value ?? null), accepting };
+}
+
+/** A personal form link's page, for anyone holding the code: the Metric, whose form it is, this period's value, and
+ * the periods asked of this Token that still wait (asked-periods.ts). Security: of those, only the periods and their
+ * names go out, never a value. Null when the code is unknown or a stand-in's link no longer works. `demoVisit` says whether the request carries a demo visit's
  * cookie: a form of the demo Workspace opens only with one (spec 0051), because a visitor's Metric name and description would
  * otherwise be shown in large type, on the demo's own domain, to anyone holding the link (a phishing page). */
 export async function submissionForm(code: string, demoVisit = false) {
@@ -383,29 +441,27 @@ export async function submissionForm(code: string, demoVisit = false) {
   if (token.workspace_id === DEMO_WORKSPACE_ID && (!demoVisit || !(await madeBySeed("metrics", Number(token.metric_id))))) return null;
   // A Feed's Token opens no form: a Feed presents its key, and its form would show the period's value (spec 0012).
   if ((await feedIdsAmong([token.submitter_id as string])).size) return null;
+  // Nor does the link of a Blocked User (spec 0066).
+  if (await personBlocked(token.submitter_id as string)) return null;
   if (token.stands_in_for) {
     const { data: theirs } = await db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("metric_id", token.metric_id);
     if (!tokenValid(token, theirs ?? [])) return null;
   }
-  const metric = normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric;
+  // The form shows the description; how it is calculated is for those the Metric is shared with, so it stays here (spec 0060).
+  const metric = { ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null };
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
-  const period = periodStart(new Date(), metric.period, yearStart);
+  const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);
-  // A Stand-in answering in someone's place is told whose value it is (spec 0046: their answer is a Filled-in Value, marked
-  // as entered by them). The name only of the person the Prompt they hold was sent for; a Guest, whose answer stays their own, is told nothing.
-  const { data: standIn } = token.stands_in_for ? await db().from("memberships").select("role").eq("workspace_id", token.workspace_id as string).eq("user_id", token.submitter_id as string).maybeSingle() : { data: null };
-  // A Contact has no membership and reads an unauthenticated page: "your colleague", never the name. A Guest is told nothing.
-  const standingInFor = !token.stands_in_for || standIn?.role === "guest" ? null
-    : !standIn ? "your colleague"
-    : ((await openNames(String(token.workspace_id), ((await db().from("profiles").select("id, name").eq("id", token.stands_in_for as string)).data ?? []) as { id: string; name: string }[]))[0]?.name ?? null);
+  const standingInFor = await standingInWords(String(token.workspace_id), token as Token);
   // A request that went by several ways and was answered on one says so on the others' form link (#613): the first answer
   // counted, and a new value follows the Metric's rule. Only the Source, never the value of someone else's answer.
   const { data: answered } = await db().from("prompts").select("answered_source").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("submitter_id", token.submitter_id as string).eq("period_start", period).not("answered_at", "is", null).not("answered_source", "is", null).neq("answered_source", "web_form").order("answered_at", { ascending: false }).limit(1);
   // The page wears the Workspace's Theme (ticket #542): only its look (name, logo, colours, fonts) goes to the browser.
   const look = publicLook(String(token.workspace_id), await workspaceLook(String(token.workspace_id)));
-  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor };
+  const asked = (await askedPeriods(String(token.workspace_id), metric, token as Token, period, yearStart)).map((start) => ({ start, label: periodLabel(start, metric.period, yearStart) }));
+  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)) };
 }
 
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
@@ -426,13 +482,14 @@ export async function createWorkspace(personId: string, name: string): Promise<s
   // Never a copy of another workspace's Theme (logo, footer).
   await db().from("themes").insert({ ...STARTER_THEME, owner_id: personId, is_default: true, workspace_id: ws.id });
   if (trials) {
-    // A trial starts with its Test Metric, a Workflow and a dashboard. Loaded here, not at the top: the seed uses
-    // the operations that themselves read this module. A seed that fails leaves an empty trial, not none.
-    const { seedTrialWorkspace } = await import("./trial-seed");
+    // A trial starts without Metrics or dashboards (#1292): only its ways of sending and the Setup Guide.
+    // Loaded here, not at the top: the seed uses the operations that themselves read this module. A step that fails
+    // leaves the trial as it is, not none.
+    const { startTrialWorkspace } = await import("./trial-seed");
     try {
-      await seedTrialWorkspace({ personId, workspaceId: ws.id, role: "owner" });
+      await startTrialWorkspace({ personId, workspaceId: ws.id, role: "owner" });
     } catch (e) {
-      console.error("The trial's Test Metric could not be made:", (e as Error).message);
+      console.error("The trial could not be prepared:", (e as Error).message);
     }
   }
   return ws.id as string;
@@ -441,7 +498,7 @@ export async function createWorkspace(personId: string, name: string): Promise<s
 /** An ordinary workspace with its Owner. */
 async function plainWorkspace(personId: string, title: string): Promise<{ id: string }> {
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
-  // by create_trial_workspace, which allows one per person anyway.
+  // by create_trial_workspace, which keeps a trial's own limit of three.
   await assertMayOwnDefault(personId);
   const { data: ws, error } = await db().from("workspaces").insert({ name: title }).select("id").single();
   if (error || !ws) throw new Error("The workspace could not be created.");

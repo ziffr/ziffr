@@ -10,18 +10,27 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_LICENSES, type Pack } from "./pack";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
+import { guideFromText, type PackGuideText } from "./pack-guide-text";
+import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
+import { setUpProblems, withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
+import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { checkSchema, type Schema } from "./json-check";
-import { PLAIN, WORDS, KEY } from "./file-text";
-import { checkMetricFileValue, type MetricFile } from "./metric-file";
+import { PLAIN, SAVED_WORDS, WORDS, KEY } from "./file-text";
+import { checkMetricFileValue, METRIC_FILE_LIMITS, type MetricFile } from "./metric-file";
 import { checkDashboardTemplateFileValue, type DashboardTemplateFile, type WidgetSettingsFile } from "./dashboard-template-file";
-import { checkDeckTemplateFileValue, type DeckTemplateFile } from "./deck-template-file";
+import { checkDeckTemplateFileValue, DECK_TEMPLATE_FORMAT, DECK_TEMPLATE_FORMAT_2, DECK_TEMPLATE_FORMAT_3, type DeckTemplateFile } from "./deck-template-file";
+import { elementSlots, mapElementWords, SLIDE_ELEMENT_LIMITS } from "./slide-element";
+import { slideWords } from "./file-text";
 import { checkWorkflowTemplateFileValue, type WorkflowTemplateFile } from "./workflow-template-file";
-import { checkThemeFileValue, themeToFile } from "./theme-file";
+import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, themeToFile } from "./theme-file";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
+import { MADE_FOR_SINCE } from "@ziffr/pack";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
 
@@ -34,25 +43,38 @@ export type ExportChoice = Partial<Record<keyof ExportOptions, number[]>>;
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
  * uploaded as a data address. Either is checked again by the server before it goes into the file. */
 export type ExportLogo = { themeId: number } | { data: string };
-/** The manifest the person writes for the Pack; the `author` is the publisher the logo is shown with. */
-export type ExportManifest = { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: ExportLogo };
+/** The manifest the person writes for the Pack; the `author` is the publisher the logo is shown with, and `tags` the
+ * Pack Tags as typed, separated by commas. */
+export type ExportManifest = { id: string; name: string; version: string; summary: string; author: string; license: string; logo?: ExportLogo; tags?: string };
 /** The Pack's file and what could not go into it, with why. */
 export type ExportResult = { text: string; fileName: string; leftOut: { name: string; why: string }[] };
 
 /** How text is fitted into a file: a Pack keeps the Pack's plain-text rules; a Workspace Export (workspace-export.ts)
  * the app's own. Both say "does not fit" by an empty answer, and the caller says what was left out. */
-export type TextFit = { plain: (s: unknown, max: number) => string | null; words: (s: unknown, max: number) => string | undefined };
+export type TextFit = { plain: (s: unknown, max: number) => string | null; words: (s: unknown, max: number) => string | undefined; /** A paragraph of a slide's text or box that names no Slots (formats /1 and /2). */ saved: (s: unknown, max: number) => string | undefined; /** A Slide Element's words, spaces kept; empty when the file may not hold them. */ slide: (s: string) => string };
 
 const plain = (s: unknown, max: number) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   return checkSchema({ type: "string", pattern: PLAIN } as Schema, t).length ? null : t;
 };
-const wordsOk = (s: unknown, max: number) => {
+/** A Calculation Note as a Pack keeps it: on one line and whole. One the format does not take (too long, or holding such
+ * a thing as a web address) is left out and said: half a definition would say something else. */
+function packNote(s: unknown, name: string, leftOut: ExportResult["leftOut"]): string | undefined {
+  const text = String(s ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return undefined;
+  const fits = [...text].length <= METRIC_FILE_LIMITS.calculationNote ? plain(text, METRIC_FILE_LIMITS.calculationNote) : null;
+  if (!fits) leftOut.push({ name, why: `Only how it is calculated was left out: a Pack keeps up to ${METRIC_FILE_LIMITS.calculationNote} characters of plain text, without markup or web addresses.` });
+  return fits ?? undefined;
+}
+const fitting = (pattern: string) => (s: unknown, max: number) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-  return t && !checkSchema({ type: "string", pattern: WORDS } as Schema, t).length ? t : undefined;
+  return t && !checkSchema({ type: "string", pattern } as Schema, t).length ? t : undefined;
 };
+const wordsOk = fitting(WORDS);
 /** A Pack's text rules. */
-const PACK_FIT: TextFit = { plain, words: wordsOk };
+// An element's spaces are part of its layout, so nothing is collapsed: a text is kept whole or not at all.
+const slideOk = (s: string) => (checkSchema(slideWords(SLIDE_ELEMENT_LIMITS.words), s).length ? "" : s);
+const PACK_FIT: TextFit = { plain, words: wordsOk, saved: fitting(SAVED_WORDS), slide: slideOk };
 const slug = (name: string) => {
   const s = name.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36);
   return /^[a-z]/.test(s) ? s : `x-${s || "item"}`.slice(0, 40);
@@ -64,7 +86,7 @@ function assertMayExport(actor: Actor) {
 }
 
 /** The Metrics this person sees, by id. */
-async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
+export async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
   const all = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, all);
   return new Map(all.filter((m) => seen.has(m.id)).map((m) => [m.id, m]));
@@ -78,14 +100,15 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   const [metrics, cat, tpl, des, thm] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
-    db().from("team_templates").select("id, kind, name").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
+    db().from("team_templates").select("id, kind, name, slideTypes:body->made->>format").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
-  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind);
+  // A Deck Template that lists Slide Types cannot be put into a Pack yet (spec 0069, second release): not offered.
+  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind && !r.slideTypes);
   return {
-    metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.formula ? "Derived Metric" : `by ${m.period}` })),
+    metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })),
     catalog: opt(cat.data, (r) => String(r.category)),
     dashboards: opt(of("dashboard")), decks: opt(of("deck")), workflows: opt(of("workflow")),
     designs: opt(des.data),
@@ -105,18 +128,74 @@ export async function themeLogoForExport(actor: Actor, themeId: number): Promise
   return cleanLogo((data?.slides as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES);
 }
 
-/** What else the person chose about the file: `tags: false` leaves the Tags of Metrics out (they go in by default). */
-export type ExportOptionsChosen = { tags?: boolean };
+/** What else the person chose about the file: `tags: false` leaves the Tags of Metrics out (they go in by default),
+ * `guide` is what they wrote under "Describe your Pack", `comesFrom` where each number comes from, by what was
+ * picked (a number it does not name is typed by a person; without it the file says nothing of numbers), and `setUp`
+ * what they wrote under "Set-up questions". */
+export type ExportOptionsChosen = { tags?: boolean; guide?: PackGuideText; comesFrom?: ComesFromChoice; setUp?: PackSetUpChoice };
+
+// A manifest that passes, so that the checks which need the whole file are reached before the person's own is complete.
+const CHECKED_AS: ExportManifest = { id: "check/set-up", name: "Check", version: "1.0.0", summary: "Check", author: "Check", license: "CC-BY-4.0" };
+
+/** What a Pack may not hold of the set-up questions written for this pick, field by field (anyone who may export);
+ * nothing is written. */
+export async function checkExportSetUp(actor: Actor, choice: ExportChoice, setUp: PackSetUpChoice): Promise<PackSetUpProblem[]> {
+  const { pack, picked } = await gatherPack(actor, CHECKED_AS, choice);
+  return setUpProblems(pack, picked, setUp);
+}
 
 /** Makes a Pack of what the person picked: each item as its format writes it, keyed by its key in the Pack it came
  * from or by its name, in the order of their keys, so exporting what a Pack installed gives the same file again.
+ * A guide the person wrote, and where each number comes from, go in with it and make the file ziffr.pack/2; set-up
+ * questions make it ziffr.pack/3; without any of them it stays ziffr.pack/1.
  * Checked as any Pack before it is given out. */
 export async function exportPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}): Promise<ExportResult> {
+  assertMayExport(actor);
+  const { guide, problems } = guideFromText(chosen?.guide);
+  if (problems.length) {
+    const [p] = problems;
+    const where = PACK_GUIDE_SECTIONS.find((s) => s.key === p.section)?.title;
+    throw new Error(`The Pack cannot be made: ${where ? `in “${where}”${p.line ? `, line ${p.line}` : ""}: ` : ""}${p.message}`);
+  }
+  const { pack: made, leftOut, picked } = await gatherPack(actor, manifest, choice, chosen);
+  const said = made.contents.metrics?.some((x) => x.comesFrom) ?? false;
+  const asked = withSetUp(made, picked, chosen?.setUp);
+  // Each format holds all the one before it holds: the newest one needed wins.
+  const pack: Pack = {
+    ...asked.pack,
+    ...(!asked.used && (guide || said) ? { format: PACK_FORMAT_2 } : {}),
+    ...(guide ? { guide } : {}),
+  };
+  const text = `${JSON.stringify(pack, null, 2)}\n`;
+  const res = checkPack(text);
+  if (!res.ok) throw new Error(`The Pack cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+  return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
+}
+
+/** A template a Pack is gathered from, as a row of `team_templates` has it. */
+export type PackTemplateRow = { id: number; kind: "dashboard" | "deck" | "workflow" | "widget"; name: string; description: string; slots: Slot[]; body: unknown; pack_key: string | null; /** For a widget, what it was taken from, as `taken_from` names it. */ source?: "widget" | "saved-widget" };
+/** The `body` of a widget's row: what its Widget Template draws, and its size. */
+export type PackWidgetBody = { view: string; metricSlots: number[]; settings: WidgetSettings; title: string | null; w: number; h: number };
+
+/** What a Pack Draft brings to a gathering that Export as Pack has not (spec 0073). Made by the core only, never from a
+ * browser: `templates` stand for the team templates picked (made in memory from the real things); `held` are the Metrics
+ * and Themes the Pack has already, by “metric:12” or “theme:3”, with their keys, so they are named and not written
+ * again; `taken` is every key in use; `designs` the Pack's View Designs, by their canonical text; `preferred` the key to
+ * give a thing, by what was picked. */
+export type PackGatherFrom = { templates?: PackTemplateRow[]; held?: ReadonlyMap<string, string>; taken?: Iterable<string>; designs?: ReadonlyMap<string, string>; preferred?: ReadonlyMap<string, string> };
+
+/** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
+ * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
+ * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
+export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}, from: PackGatherFrom = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string>; sources: Map<string, string> }> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
   const ids = (k: keyof ExportOptions) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
   const leftOut: ExportResult["leftOut"] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(from.taken);
+  const sources = new Map<string, string>();
+  /** The Pack's own things of one kind, by the Workspace id they were taken from. */
+  const held = (kind: string) => [...(from.held ?? [])].flatMap(([ref, key]) => (ref.startsWith(`${kind}:`) ? [[Number(ref.slice(kind.length + 1)), key] as const] : []));
   const keyFor = (preferred: unknown, name: string) => {
     let k = typeof preferred === "string" && new RegExp(KEY).test(preferred) ? preferred : slug(name);
     for (let n = 2; used.has(k); n++) k = `${k.slice(0, 36)}-${n}`;
@@ -144,28 +223,33 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   }
 
   // Themes and View Designs first: templates name them by key.
-  const themes = (await rows("themes", ids("themes"), "id, name, tokens, slides, pack_key")).map((r) => ({ r, key: keyFor(r.pack_key, String(r.name)) }));
-  const themeKey = new Map(themes.map((t) => [Number(t.r.id), t.key]));
+  const themes = (await rows("themes", ids("themes"), "id, name, tokens, slides, pack_key")).map((r) => ({ r, key: keyFor(from.preferred?.get(`theme:${r.id}`) ?? r.pack_key, String(r.name)) }));
+  const themeKey = new Map([...held("theme"), ...themes.map((t) => [Number(t.r.id), t.key] as const)]);
   const designs = (await rows("view_designs", ids("designs"), "id, name, body, pack_key")).map((r) => ({ r, key: keyFor(r.pack_key, String(r.name)) }));
-  const designKey = new Map(designs.map((d) => [canonical(d.r.body), d.key]));
+  const designKey = new Map([...(from.designs ?? []), ...designs.map((d) => [canonical(d.r.body), d.key] as const)]);
 
   // Metrics and catalog entries: the entries a Pack holds. A formula names others by their key in this Pack.
   const metricRows = ids("metrics").filter((id) => seen.has(id)).map((id) => seen.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
-  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, pack_key, pack_install_id");
+  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
   const entries = [
-    ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(null, m.name), slugOrKey: m.slug })),
+    ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(from.preferred?.get(`metric:${m.id}`), m.name), slugOrKey: m.slug })),
     ...catRows.map((r) => ({ src: "catalog" as const, m: r, key: keyFor(r.pack_key, String(r.name)), slugOrKey: String(r.pack_key ?? "") })),
   ];
   // The Tags a Metric carries, as this person sees them (only Metrics they see are in the file, so only Tags they see through
   // one of those): never a Tag of a Metric that was not picked, and nothing of a Tag only hidden Metrics carry.
   const seenTags = chosen?.tags === false || !metricRows.length ? new Map<number, string[]>() : (await tagSight(actor)).namesByMetric;
   const keyOfInput = new Map(entries.map((e) => [e.slugOrKey, e.key]));
+  // Metrics the Pack has already are named by their keys, as long as the person still sees them.
+  const heldMetrics = held("metric").filter(([id]) => seen.has(id));
+  for (const [id, key] of heldMetrics) keyOfInput.set(seen.get(id)!.slug, key);
   const metrics: Pack["contents"]["metrics"] = [];
+  const picked = new Map<string, string>();
   for (const e of entries) {
     const m = e.m;
     const name = plain(m.name, 120);
     if (!name) { leftOut.push({ name: String(m.name), why: "Its name holds something a Pack may not, such as a web address." }); continue; }
+    if (m.total) { leftOut.push({ name, why: "A Total is not in a Pack yet." }); continue; }
     let formula: string | undefined;
     if (m.formula) {
       const inputs = [...String(m.formula).matchAll(/\{([a-z0-9-]+)\}/g)].map((x) => x[1]);
@@ -174,12 +258,15 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
       formula = String(m.formula).replace(/\{([a-z0-9-]+)\}/g, (_x, i: string) => `{${keyOfInput.get(i)}}`);
     }
     const description = plain(m.description, 1000);
+    const note = packNote(m.calculation_note, name, leftOut);
     const unit = plain(m.unit, 20);
     const category = e.src === "catalog" && m.category !== installs.get(Number(m.pack_install_id)) ? plain(m.category, 60) : null;
     const tags = chosen?.tags === false ? [] : packTags(e.src === "metric" ? seenTags.get(Number(m.id)) : m.tags, name, leftOut);
     const file: MetricFile = {
-      format: "ziffr.metric/1", name,
+      // The newer format only for an entry that says how it is calculated, so an older Ziffr reads every other (spec 0060).
+      format: note ? "ziffr.metric/2" : "ziffr.metric/1", name,
       ...(description ? { description } : {}),
+      ...(note ? { calculationNote: note } : {}),
       ...(category ? { category } : {}),
       ...(Array.isArray(m.industries) && m.industries.length ? { industries: m.industries as string[] } : {}),
       ...(Array.isArray(m.segments) && m.segments.length ? { segments: m.segments as string[] } : {}),
@@ -192,9 +279,13 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method as MetricFile["attainmentMethod"] } : {}),
       ...(formula ? { formula } : { sources: m.sources as MetricFile["sources"] }),
     };
-    if (keep(file, checkMetricFileValue(file), name, leftOut)) metrics.push({ key: e.key, metric: file });
+    if (!keep(file, checkMetricFileValue(file), name, leftOut)) continue;
+    const ref = `${e.src}:${Number(m.id)}`;
+    picked.set(e.key, ref);
+    // A computed number's origin is its formula; every other one says where it comes from, when the file says it at all.
+    metrics.push({ key: e.key, metric: file, ...(chosen?.comesFrom !== undefined && !formula ? { comesFrom: comesFromOf(chosen.comesFrom, ref, name) } : {}) });
   }
-  const entryKeys = new Set(metrics.map((x) => x.key));
+  const entryKeys = new Set([...metrics.map((x) => x.key), ...heldMetrics.map(([, key]) => key)]);
   const suggestFor = (s: Slot) => {
     if (s.suggests && entryKeys.has(s.suggests)) return s.suggests;
     const id = (s.exampleIds ?? []).find((x) => seen.has(x));
@@ -203,10 +294,11 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   };
   const slotsOf = (slots: Slot[]) => slots.map((s, i) => { const sg = suggestFor(s); return { label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}), ...(sg ? { suggests: sg } : {}) }; });
 
-  const tpl = await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key");
+  const tpl: Row[] = from.templates ?? (await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key"));
   const dashboards: Pack["contents"]["dashboards"] = [];
   const decks: Pack["contents"]["decks"] = [];
   const workflows: Pack["contents"]["workflows"] = [];
+  const widgets: Pack["contents"]["widgets"] = [];
   for (const r of tpl) {
     const name = plain(r.name, 80);
     if (!name) { leftOut.push({ name: String(r.name), why: "Its name holds something a Pack may not, such as a web address." }); continue; }
@@ -221,16 +313,24 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
           view: w.view as DashboardTemplateFile["widgets"][number]["view"], slots: w.metricSlots, ...titleOf(w.title), x: w.x, y: w.y, w: w.w, h: w.h, ...settingsOf(w.settings, designKey),
         })),
       };
-      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) dashboards.push({ key, template: file });
+      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); }
     } else if (r.kind === "deck" && ids("decks").includes(Number(r.id))) {
       const body = r.body as DeckTemplateBody;
+      if (body.made) {
+        leftOut.push({ name, why: "A Deck Template that lists Slide Types cannot be put into a Pack yet." });
+        continue;
+      }
       const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
-      const file: DeckTemplateFile = { format: "ziffr.deck-template/1", ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}), slides: body.slides.map((s) => ({ shapes: s.shapes.flatMap((sh) => slideShapeOf(sh, designKey)) })) };
-      if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) decks.push({ key, template: file });
+      const file = deckFile({ ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}), slides: body.slides.map((s) => ({ ...(s.cover ? { cover: true } : {}), shapes: s.shapes.flatMap((sh) => slideShapeOf(sh, designKey)) })) });
+      if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); }
     } else if (r.kind === "workflow" && ids("workflows").includes(Number(r.id))) {
       const b = r.body as WorkflowTemplateBody;
       const file: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", ...head, dueWorkingDays: b.dueWorkingDays, steps: b.steps.map((s) => (s.type === "approve" ? { type: "approve", approvers: s.approvers, ...(s.values ? { values: s.values } : {}), ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) } : s)) };
-      if (keep(file, checkWorkflowTemplateFileValue(file), name, leftOut)) workflows.push({ key, template: file });
+      if (keep(file, checkWorkflowTemplateFileValue(file), name, leftOut)) { workflows.push({ key, template: file }); sources.set(key, `workflow:${r.id}`); }
+    } else if (r.kind === "widget" && from.templates) {
+      // Only rows built by the caller (a Pack Draft): Export as Pack offers no widgets, and reads none by id.
+      const file = widgetFile(head, slotsOf(r.slots as Slot[]), r.body as PackWidgetBody, designKey);
+      if (keep(file, checkWidgetTemplateFileValue(file), name, leftOut)) { widgets.push({ key, template: file }); sources.set(key, `${r.source}:${r.id}`); }
     }
   }
   const views: Pack["contents"]["views"] = [];
@@ -241,22 +341,41 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
     const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
     if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Pack's one logo." });
     const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
-    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) themeFiles.push({ key, theme: file });
+    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
   }
 
   const byKey = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => a.key.localeCompare(b.key));
-  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
+  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, widgets, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
   const [major, minor] = ZIFFR_VERSION.split(".");
+  const tags = typedPackTags(manifest?.tags);
   const pack: Pack = {
     format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
     summary: String(manifest?.summary ?? "").replace(/\s+/g, " ").trim(), author: { name: String(manifest?.author ?? "").trim() },
     license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
-    ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
+    ...(tags.length ? { tags } : {}), ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
-  const text = `${JSON.stringify(pack, null, 2)}\n`;
-  const res = checkPack(text);
-  if (!res.ok) throw new Error(`The Pack cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
-  return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
+  holdToContent(pack);
+  return { pack, leftOut, picked, sources };
+}
+
+function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
+  return {
+    format: WIDGET_TEMPLATE_FORMAT, ...head, slots,
+    widget: { view: b.view as WidgetTemplateFile["widget"]["view"], slots: b.metricSlots, ...titleOf(b.title), w: b.w, h: b.h, ...settingsOf(b.settings, designKey) },
+  };
+}
+
+/** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
+ * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
+ * Ziffr that reads that. */
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[] } }): void {
+  const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
+  if (pack.tags !== undefined) atLeast(TAGS_SINCE);
+  if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
+  if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
+  if (!pack.contents.widgets?.length) return;
+  pack.format = PACK_FORMAT_4;
+  atLeast(WIDGETS_SINCE);
 }
 
 /** Tags for an entry of a Pack: those that meet the Pack's rules (plain text, the Tag rules), at most 5; what stays out is said. */
@@ -292,7 +411,10 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
   if (s.display) out.display = s.display;
   for (const k of ["showTarget", "showForecast", "fullPeriods"] as const) if (s[k] !== undefined) out[k] = s[k];
   if (s.rows !== undefined) out.rows = s.rows;
-  if (s.compare?.length) out.compare = s.compare;
+  // An empty list is a choice of its own (no period Comparisons), so it is kept.
+  if (s.compare) out.compare = s.compare;
+  // Written only when the target is hidden: left out means shown.
+  if (s.compareTarget === false) out.compareTarget = false;
   for (const k of ["kicker", "headline", "subline", "footnote", "source"] as const) { const w = fit.words(s[k], 200); if (w) out[k] = w; }
   const callouts = (s.callouts ?? []).filter((c) => c.rule).map((c) => ({ rule: c.rule!, ...(fit.words(c.text, 200) ? { text: fit.words(c.text, 200) } : {}) }));
   if (callouts.length) out.callouts = callouts;
@@ -307,10 +429,19 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
   return Object.keys(out).length ? { settings: out } : {};
 }
 
-/** Paragraphs of a shape's words, from the rich text the deck editor keeps. */
-function paragraphsOf(rich: unknown, fit: TextFit = PACK_FIT): string[] {
+/** A Deck Template file in the oldest format that holds it: /3 when a text or box shape names Slots or a gap table
+ * reads a Total, else /2 when it has a Slide Element or a cover. */
+export function deckFile(t: Omit<DeckTemplateFile, "format">): DeckTemplateFile {
+  const live = t.slides.some((s) => s.shapes.some((sh) => ((sh.shape === "text" || sh.shape === "box") && sh.slots) || (sh.shape === "element" && sh.element.kind === "gap-table" && sh.element.total !== undefined)));
+  const designed = t.slides.some((s) => s.cover || s.shapes.some((sh) => sh.shape === "element"));
+  return { format: live ? DECK_TEMPLATE_FORMAT_3 : designed ? DECK_TEMPLATE_FORMAT_2 : DECK_TEMPLATE_FORMAT, ...t };
+}
+
+/** Paragraphs of a shape's words, from the rich text the deck editor keeps. `live`: the words of a box that names
+ * Slots, which may hold a slide's Placeholders. */
+function paragraphsOf(rich: unknown, fit: TextFit, live: boolean): string[] {
   const doc = rich as { content?: { content?: { text?: string }[] }[] } | undefined;
-  return (doc?.content ?? []).map((p) => (p.content ?? []).map((t) => t.text ?? "").join("")).slice(0, 20).map((t) => fit.words(t, 300) ?? "").filter((t, i, all) => t || i < all.length - 1);
+  return (doc?.content ?? []).map((p) => (p.content ?? []).map((t) => t.text ?? "").join("")).slice(0, 20).map((t) => (live ? fit.slide(t.slice(0, 300)) : fit.saved(t, 300) ?? "")).filter((t, i, all) => t || i < all.length - 1);
 }
 
 const COLORS = ["black", "grey", "light-violet", "violet", "blue", "light-blue", "yellow", "orange", "green", "light-green", "light-red", "red", "white"];
@@ -322,17 +453,25 @@ export function slideShapeOf(sh: SlideShape, designKey: ReadonlyMap<string, stri
   const p = sh.props as Record<string, unknown>;
   const x = clamp(sh.x, 0, 1279), y = clamp(sh.y, 0, 719);
   const color = COLORS.includes(String(p.color)) ? { color: p.color as "black" } : {};
+  const element = sh.widget?.settings.element;
+  if (sh.type === "ziffr-widget" && sh.widget && p.template === "slide") {
+    // An element with a Slot still to pick stays behind: a file that holds it would be refused when read.
+    if (!element || sh.widget.metricSlots.length < elementSlots(element).min) return [];
+    // Words a file may not hold (an address, markup) are cut to nothing rather than keeping the whole slide out.
+    return [{ shape: "element", slots: sh.widget.metricSlots, x, y, w: clamp(p.w, 4, 1280 - x), h: clamp(p.h, 4, 720 - y), element: mapElementWords(element, fit.slide) }];
+  }
   if (sh.type === "ziffr-widget" && sh.widget && (TEMPLATE_VIEWS as readonly string[]).includes(String(p.template))) {
     return [{ shape: "widget", view: p.template as "line", slots: sh.widget.metricSlots, ...titleOf(sh.widget.title, fit), x, y, w: clamp(p.w, 40, 1280 - x), h: clamp(p.h, 40, 720 - y), ...settingsOf(sh.widget.settings, designKey, fit) }];
   }
+  const slots = sh.textSlots ? { slots: sh.textSlots } : {};
   if (sh.type === "text") {
-    const text = paragraphsOf(p.richText, fit);
+    const text = paragraphsOf(p.richText, fit, Boolean(sh.textSlots));
     if (!text.length) return [];
-    return [{ shape: "text", x, y, w: clamp(p.w, 20, 1280 - x), text, ...(["s", "m", "l", "xl"].includes(String(p.size)) ? { size: p.size as "m" } : {}), ...(typeof p.scale === "number" ? { scale: Math.min(4, Math.max(0.25, p.scale)) } : {}), ...(["start", "middle", "end"].includes(String(p.textAlign)) ? { align: p.textAlign as "start" } : {}), ...color }];
+    return [{ shape: "text", x, y, w: clamp(p.w, 20, 1280 - x), ...slots, text, ...(["s", "m", "l", "xl"].includes(String(p.size)) ? { size: p.size as "m" } : {}), ...(typeof p.scale === "number" ? { scale: Math.min(4, Math.max(0.25, p.scale)) } : {}), ...(["start", "middle", "end"].includes(String(p.textAlign)) ? { align: p.textAlign as "start" } : {}), ...color }];
   }
   if (sh.type === "geo") {
-    const text = paragraphsOf(p.richText, fit);
-    return [{ shape: "box", x, y, w: clamp(p.w, 4, 1280 - x), h: clamp(p.h, 4, 720 - y), geo: (GEOS.includes(String(p.geo)) ? p.geo : "rectangle") as "rectangle", ...(["none", "semi", "solid"].includes(String(p.fill)) ? { fill: p.fill as "none" } : {}), ...color, ...(text.length ? { text } : {}) }];
+    const text = paragraphsOf(p.richText, fit, Boolean(sh.textSlots));
+    return [{ shape: "box", x, y, w: clamp(p.w, 4, 1280 - x), h: clamp(p.h, 4, 720 - y), geo: (GEOS.includes(String(p.geo)) ? p.geo : "rectangle") as "rectangle", ...(["none", "semi", "solid"].includes(String(p.fill)) ? { fill: p.fill as "none" } : {}), ...color, ...(text.length ? { text, ...slots } : {}) }];
   }
   return [];
 }

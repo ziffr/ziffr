@@ -25,6 +25,8 @@ export type DerivedMetricInput = {
   /** Like "({revenue} - {cost}) / {revenue} * 100" or "change({odometer}) / 7": the slugs of the Metrics it reads. */
   formula: string;
   description?: string;
+  /** How it is calculated, in words, beside the formula (GLOSSARY: Calculation Note). */
+  calculationNote?: string | null;
   unit?: string;
   unitPosition?: string;
   format?: string;
@@ -43,7 +45,7 @@ export type DerivedMetricMade = { id: number; slug: string; name: string; period
  * the ones they edit through a Share (directly or by Group). A Derived Metric is the actor's to share and shows its
  * inputs' values, so a Metric someone only sees (a view Share, a widget on a shared dashboard, a Stand-in's Token) is
  * not one: they could republish it wider than its owner allowed, and keep receiving it after the access ended. */
-async function shareableBy(ws: string, person: string, all: Metric[]): Promise<Set<number>> {
+export async function shareableBy(ws: string, person: string, all: Metric[]): Promise<Set<number>> {
   const edited = new Set((await getShares(ws)).filter((s) => s.object_type === "metric" && s.user_id === person && s.role === "editor").map((s) => s.object_id));
   return new Set(all.filter((m) => m.owner_id === person || edited.has(m.id)).map((m) => m.id));
 }
@@ -97,7 +99,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   // A Derived Metric takes no values: no Source, no Submitter, no Workflow. Aggregation none keeps a default Retention
   // from condensing what it does not hold; it combines into longer periods through its inputs anyway.
   const made = await createMetric(actor, {
-    name: input.name, description: input.description, format: input.format, decimals, period, polarity: input.polarity, aggregation: "none",
+    name: input.name, description: input.description, calculationNote: input.calculationNote, format: input.format, decimals, period, polarity: input.polarity, aggregation: "none",
     targetMin: input.targetMin, targetMax: input.targetMax, attainmentMethod: input.attainmentMethod, sources: [],
     ...(unit ?? {}),
   }, effects, origin);
@@ -136,6 +138,7 @@ export async function formulaChoices(actor: Actor): Promise<FormulaChoice[]> {
 export async function setMetricFormula(actor: Actor, metricId: number, formula: string, origin: { accessKeyId?: number } = {}): Promise<void> {
   assertCan(actor, "create");
   const m = await editableMetric(actor, metricId, "its formula");
+  if (m.total_targets) throw new Refused("A Total has no formula: add and end the Metrics it adds up on its page.");
   if (!m.formula) throw new Refused("Only a Derived Metric has a formula.");
   // In the demo only a calculated Metric that nothing uses changes its formula: otherwise what others see through it would change (spec 0051,
   // ticket 11). Asked first, so a refused change says the demo's own reason.

@@ -64,6 +64,7 @@ Ziffr keeps everything in Postgres. The server makes outgoing connections only t
    select prototype_seed_pins();
    select prototype_seed_close();
    select prototype_seed_fill_in();
+   select prototype_seed_calculation_notes();
    select prototype_seed_showcase();
    ```
 
@@ -101,11 +102,12 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |
 | `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` | Sending email ([email](email.md)); or set them on the [Installation settings](#installation-settings) page |
 | `ZIFFR_ALLOW_PRIVATE_MAIL_HOST` | `1` lets the Installation settings page save a mail server inside this server's network (`localhost`, `10.x`, a Docker service such as `mail`); off by default, so the page cannot reach into your network |
-| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection ([Packs](packs.md)): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also on the [Installation settings](#installation-settings) page. Without it, Packs are installed from a file |
-| `ZIFFR_MARKETPLACE_PUBLIC_KEY` | A Marketplace key Ziffr trusts besides its own (base64 of the raw 32-byte Ed25519 key), for a Marketplace you run yourself; never set on a page |
+| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection ([Packs](packs.md)): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also on the [Installation settings](#installation-settings) page. With it on, the Packs page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Packs are those that come with Ziffr or installed from a file |
+| `ZIFFR_MARKETPLACE_PUBLIC_KEY` | Marketplace Keys Ziffr trusts besides its own, for a Marketplace you run yourself ([your own key](#a-marketplace-key-of-your-own)); never set on a page |
 | `ZIFFR_ALLOW_PRIVATE_MARKETPLACE` | `1` lets the Marketplace address be inside this server's network; off by default |
 | `ZIFFR_WEBHOOK_PRIVATE_HOSTS` | Exact host names (comma-separated, no ranges or wildcards) that Ziffr may send webhooks to even though they are inside this server's network, such as a self-hosted n8n. Every other address inside your network stays refused, and only https is used. List only names your own DNS answers: a listed name may reach any address. The list never applies to a trial. Only you set it here; a Workspace Admin cannot |
 | `ZIFFR_INSTALLATION_ADMINS` | Email addresses of the people who run this Installation, separated by commas, optional: they are Installation Admins without the setup code ([Installation settings](#installation-settings)) |
+| `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional: they then answer only there ([how](#an-address-of-its-own-for-the-installation-settings)) |
 | `ZIFFR_JOB_SECRET` | The secret your scheduler sends to the jobs, at least 32 characters ([jobs](jobs.md)) |
 | `ZIFFR_INBOUND_DOMAIN`, `ZIFFR_INBOUND_SECRET`, `ZIFFR_INBOUND_AUTHSERV_ID` | Replies by email, optional ([email](email.md)). Without `ZIFFR_INBOUND_AUTHSERV_ID`, no provider vouches for senders, so each reply is held until the person confirms it with a one-time link emailed to the address on file (a forged sender never sees the link); the Installation Settings page says so while it is empty |
 | `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. A public demo that visitors may change needs it, and `ZIFFR_DEMO_ADDRESS_KEY` beside it: see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change). Also lets the Webhook inbound gate count failed requests per address and remember real senders: without it a flood of failed requests past 600 a minute locks out the real sender until it stops |
@@ -135,7 +137,7 @@ Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every
 
 Open Ziffr, sign in with an email link, and create a workspace: you are its Owner. To run the Installation from the page as well, claim it at `/installation` with the setup code from the log ([Installation settings](#installation-settings)). On the Team page, set the workspace's time zone and the hour its Workflows run, and invite the others.
 
-A new Workspace opens on the Setup Guide ([Getting started](../user-guide/07-getting-started.md#the-setup-guide)), which asks for the time zone and the hour in its first step, and needs nothing from outside your server. Ziffr's own twelve Packs come with the image (and with a build from source), so **Workspace → Packs → Ziffr's own Packs** installs them with no download and no Marketplace. A way your server lacks (a mail server, a Slack app, a Telegram bot) is said in words in the guide's **Ways in and out** step, with a link to the [Installation settings](#installation-settings) for whoever runs it; the web form and paste still let the first Metric finish.
+A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
 
 ## Installation settings
 
@@ -149,6 +151,70 @@ Some of what an Installation talks to can be set on a page instead of in the set
 - **The check against bots and the demo** are set up on the page too, as the user guide's Installation settings chapter shows. `ZIFFR_DEMO_ONLY` stays a server setting, since it also stops Supabase Auth from making accounts. With Docker, `ZIFFR_DEMO` in the settings file wins. On a domain the demo is off on the server unless the settings file sets `ZIFFR_DEMO=1`, so the page shows it as set on the server; on a laptop the page may switch it off.
 - **Replies by email** are set up on the page too: the domain for replies, a signing secret the page makes for your provider's forwarder (shown once), the provider that vouches for senders, the MX record the domain needs and what it has now, and a test that emails you and waits for your reply to come back.
 - **What is recorded.** Claiming, adding and removing Installation Admins, and every change of a setting, by name and never by value, with who did it, in a log the page shows.
+
+### An address of its own for the Installation settings
+
+The Installation settings and their Users, Workspaces and Health pages answer wherever Ziffr does, to Installation Admins only. You can give them an **Admin Address** of their own and restrict who reaches it:
+
+```sh skip="a setting for your settings file"
+ZIFFR_ADMIN_URL=https://admin.example.com
+```
+
+With it set:
+
+- the pages and their actions answer only a request whose `Host` header names that host; on `ZIFFR_SITE_URL` they are "not found";
+- unusual host spellings of either name, such as one with a closing dot, are refused;
+- the Admin Address serves signing in and those pages, and nothing else of Ziffr;
+- sign-in links asked for there lead back there. You sign in there separately, as the session belongs to the address.
+
+A value that is not an address (a path, no `https://`) or that names the same host as `ZIFFR_SITE_URL` closes the pages everywhere and leaves the rest of Ziffr as it is. Unset it to go back. It is read from the server only, never from the page.
+
+What is yours to set up, since Ziffr restricts nobody's network:
+
+1. A DNS record for the name, and a certificate. A name that only a private network reaches cannot prove itself to Let's Encrypt over HTTP: use the DNS challenge.
+2. Your proxy sends the name on to Ziffr with the `Host` header unchanged, and lets only the people you choose reach it, for example an access list for your VPN's addresses. If the proxy passes `X-Forwarded-Host`, it must name the same host as `Host`.
+3. Make sure that only this proxy reaches Ziffr's port: whoever reaches the port directly can send any `Host` header, and then only the sign-in and the check of the Installation Admin stand.
+4. With Docker's own Caddy and `ZIFFR_DOMAIN` set, Caddy answers only that domain: name both for the `proxy` service in a `compose.override.yml` (`ZIFFR_SITE_ADDRESS: "ziffr.example.com, admin.example.com"`). Behind a proxy of your own, with `ZIFFR_DOMAIN` empty, Caddy answers any name.
+5. The sign-in service must allow `<ZIFFR_ADMIN_URL>/auth/callback`. Docker adds it by itself; with your own Supabase project, add it to the redirect URLs.
+6. With the check against bots, add the name to the Turnstile widget unless its domain covers it.
+
+The restriction is on the Admin Address only. Everything else of Ziffr stays as reachable as before, and every page and operation still checks that the person is an Installation Admin.
+
+### The slide editor's license
+
+Decks and free layouts are drawn with [tldraw](https://tldraw.dev), which has a license of its own, apart from Ziffr's. On an `https://` address tldraw shows them only with a **license key**: without one they disappear a few seconds after they appear, so Ziffr shows a notice in their place that says what is missing. Everything else in Ziffr works without a key. Over `http://`, and on `https://localhost`, decks show without one. Free layouts on dashboards are different: Ziffr offers, shows and changes them only where a key is set, whatever the address, and keeps those already made until there is one. A dashboard's Note widget needs no key.
+
+1. Get a key at <https://tldraw.dev/pricing>: tldraw offers a free trial of 100 days, commercial licenses and a hobby license for non-commercial use. Their terms say which one fits you.
+2. Name every domain people reach this Ziffr at when you ask for it. A key does not work on a domain it does not list, View Links included.
+3. Enter the key on the Installation settings page under **Slide editor**, or set `ZIFFR_TLDRAW_LICENSE_KEY` on the server (with Docker: in `.env`, then `docker compose up -d`), which wins over the page. The published image takes it at run time; nothing is built again.
+4. Open a deck on your address and look for more than five seconds. Ziffr checks only the key's shape; whether it is good, tldraw decides in the browser, and a notice says so when it does not accept it.
+
+**What others see.** The key goes to the browser of everyone who sees a deck or a free layout, people with a View Link included; tldraw means it to be public. In a demo-only Ziffr nobody can use the settings page, so set it on the server.
+
+### A Marketplace key of your own
+
+Ziffr takes a Pack from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself, name its public keys in `ZIFFR_MARKETPLACE_PUBLIC_KEY`, each the base64 of the raw 32-byte Ed25519 key, separated by commas:
+
+```text
+ZIFFR_MARKETPLACE_PUBLIC_KEY=signing:<base64 of the signing key>,reserve:<base64 of the reserve key>
+```
+
+- The **signing** key signs the statements. A key with no part named is a signing key.
+- The **reserve** key is optional and stays unused until the signing key is lost or misused. Then it signs a revocation, which your Marketplace sends with its answers, and signs the statements from there on. Ziffr keeps the revocation and refuses the old key, whatever later answers say.
+- **Keep the reserve key offline**: its private key belongs on no machine the Marketplace runs on, and not beside the signing key. Whoever holds it can take your signing key out of use and sign in its place.
+- Name two different keys. A key listed as both signing and reserve cannot be taken out of use; Ziffr says so in its log at start.
+- Ziffr never needs a private key.
+
+If the signing key is lost or misused:
+
+1. Take the reserve private key from where you keep it, and sign a revocation of the signing key with it.
+2. Give the reserve key to your signer, sign every published version again and send the revocation with your answers.
+3. Make a new reserve key pair, and keep its private key offline.
+4. Change the setting: the former reserve key as `signing:`, the new one as `reserve:`, and the revoked key gone. Restart Ziffr.
+
+Until the setting is changed, no key can take the former reserve key out of use.
+
+A Marketplace that signed the file itself, as Ziffr took it up to this release, has to sign statements now.
 
 ## Seeing how your Installation is used
 
@@ -196,6 +262,12 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_SLACK_CLIENT_ID` | Client ID | `1234567890.1234567890` | On the app's Basic Information page in Slack, under App Credentials. |
 | `ZIFFR_SLACK_CLIENT_SECRET` | Client Secret | secret | Under App Credentials too: choose Show and copy it. |
 | `ZIFFR_SLACK_SIGNING_SECRET` | Signing Secret | secret | Under App Credentials too. Slack signs every request it sends Ziffr with it. |
+
+**Slide editor**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_TLDRAW_LICENSE_KEY` | tldraw license key | `tldraw-…` | The key tldraw gave you, copied whole, in one line. Ziffr cannot check it: after saving, open a deck on this address and look for more than five seconds. |
 
 **Workspace Limits**
 
@@ -258,7 +330,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_TRIAL_DAYS` | Days a trial lasts | `14` | Set, it turns trials on: whoever signs in may start a Trial Workspace, and every Workspace made here is one. Hosted Ziffr offers trials with 14 days unless set; Ziffr Cloud sets 0 (null in its API) to switch trials off, and trials that run go on until they end. Applies to trials made afterwards. 1 to 30; empty: 14. |
+| `ZIFFR_TRIAL_DAYS` | Days a trial lasts | `30` | Set, it turns trials on: whoever signs in may start a Trial Workspace, and every Workspace made here is one. Hosted Ziffr offers trials with 30 days unless set; Ziffr Cloud sets 0 (null in its API) to switch trials off, and trials that run go on until they end. Applies to trials made afterwards. 1 to 30; empty: 30. |
 | `ZIFFR_TRIAL_GRACE_DAYS` | Days a trial's data stays after it ends | `7` | After the trial ends nothing can be added, and its Owner can still download everything; then it is deleted. Applies to every trial that has ended and is waiting, too: a smaller number deletes them sooner. 1 to 60; empty: 7. |
 | `ZIFFR_TRIAL_MAX` | Trials at once | `500` | The most trials that may run at the same time. 1 to 100,000; empty: 500. |
 | `ZIFFR_TRIAL_LIMIT_PEOPLE` | People in a trial | `5` | The people one trial holds: Members, Admins and Guests, the Owner and the invitations that are still open included. 1 to 25; empty: 5. |
@@ -314,7 +386,7 @@ A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an
 
 | Setting | Trial Limit | Range | Default |
 | --- | --- | --- | --- |
-| `ZIFFR_TRIAL_DAYS` | Days a trial lasts | 1 to 30 | 14 (0 switches trials off) |
+| `ZIFFR_TRIAL_DAYS` | Days a trial lasts | 1 to 30 | 30 (0 switches trials off) |
 | `ZIFFR_TRIAL_GRACE_DAYS` | Days a trial's data stays after it ends | 1 to 60 | 7 |
 | `ZIFFR_TRIAL_MAX` | Trials at once | 1 to 100,000 | 500 |
 | `ZIFFR_TRIAL_LIMIT_PEOPLE` | People in a trial | 1 to 25 | 5 |
@@ -461,6 +533,14 @@ Releases are tagged `vX.Y.Z`, and each has its notes on the [Releases page](http
 2. Apply the new migrations: `supabase db push`. They only add, so the old app keeps working until it is replaced.
 3. Set any new settings the notes name, then build and start the new version.
 
+**Text boxes with typed numbers.** Text boxes on slides can show live values (**Insert value**). Words that were typed, or filled in when a slide was made from a template before that, stay as they are. To find the decks, Deck Templates and slide layouts whose text boxes hold numbers, so their owners can replace them, run [`scripts/find-typed-figures.sql`](../../scripts/find-typed-figures.sql) against the database. It only reads, and prints names of Workspaces, decks, templates and owners with counts, never the words:
+
+```sh skip="needs your database"
+psql "$DATABASE_URL" -f scripts/find-typed-figures.sql
+# With Docker, from the folder of compose.yml:
+docker compose exec -T db psql -U postgres -h localhost -d postgres < find-typed-figures.sql
+```
+
 ## Backups
 
 With Docker, back up the `ziffr_db` and `ziffr_keys` volumes ([docker/README.md](../../docker/README.md#backups)). With your own Supabase project:
@@ -498,6 +578,6 @@ Start with the new key alone, without the old one in `ZIFFR_SECRETS_KEY_PREVIOUS
 - [ ] The demo: filled in with `demo_reset`, or switched off with `ZIFFR_DEMO=0`; if visitors may change it, the [checklist](#before-you-open-it-a-checklist) done
 - [ ] Replies by email, if used: the inbound domain's MX records, a signed forwarder, and `ZIFFR_INBOUND_AUTHSERV_ID`
 - [ ] Slack, if used: the app made from the manifest, its event and interactivity URLs verified by Slack, `ZIFFR_SECRETS_KEY` backed up
-- [ ] Decks: the slide editor uses tldraw, which needs a license from tldraw for production use
+- [ ] Decks and free layouts: a tldraw license key for your domain entered, and a deck still shown after more than five seconds ([the slide editor's license](#the-slide-editors-license))
 - [ ] Backups on, and one restore tried (with Docker: both volumes, `ziffr_db` and `ziffr_keys`)
 - [ ] The workspace's time zone and run hour set on the Team page

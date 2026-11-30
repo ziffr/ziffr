@@ -7,13 +7,16 @@
 // One visibility system, all the way through (decided on #193): a Snapshot has no audience of its own. Whoever may
 // open the dashboard may open its Snapshots once they are shown, and sees in them only the Metrics they may see now,
 // as on the live dashboard; until then they are drafts for the dashboard's owner and Editors who see all they kept.
-// Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too.
+// Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
+// since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
+import { allowedNow, restsNow } from "./total-parts";
+import type { KeptData } from "./total-views";
 import { recordedWidgets } from "./tag-widgets";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { getCanvasData, peopleFor, visibleDashboards, visibleMetricIds } from "./access";
-import { getMetrics } from "./workspace-data";
+import { getCanvasData, peopleFor, visibleDashboards } from "./access";
+import { assertSeesKeptMetrics, DELETED_MARK, seenInSnapshots } from "./deleted-metrics";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { mapBreakdownLabels, openFrozenData, openObject, opening, sealFrozenData, sealing, sealObject, mapSettingsWords, WORD_KEYS } from "./sealed-words";
@@ -21,11 +24,11 @@ import { openRows, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { widgetWithoutOutside } from "./deck-content";
 import { assertSeesMetrics } from "./sharing";
-import { dataAsOf, snapshotPeriod, type SnapshotPeriodKind } from "./snapshot-periods";
+import { dataAsOf, firstValueEnd, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
 import { widgetMetricIds } from "./widget-metrics";
-import { localTime } from "./workspace-clock";
+import { workspaceToday } from "./workspace-clock";
 import type { CanvasData, Widget, WidgetSettings } from "./types";
 import { yearStartOf } from "./fiscal-year";
 import { keptUnit } from "./units";
@@ -39,7 +42,9 @@ import { DEMO_ROW_CAPS, DEMO_SNAPSHOT_LIMITS } from "./demo-limits";
 import { demoLimitWords } from "./demo-words";
 import { DemoSizeRefused } from "./demo-visitor-limits";
 import { demoCount, demoData } from "./demo-query";
-import { inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
+import type { DemoTextKind } from "./demo-text";
+import { demoKindOfWord, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
+import { cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
 
 /** The words of a widget a Snapshot keeps editable: its title and a Finding's kicker, headline, subline, footnote
  * and source. Everything else about it is frozen. */
@@ -74,12 +79,6 @@ const MAX_FROZEN = 7_500_000;
 export const MAX_SNAPSHOTS = sendingLimitDefault("snapshotsPerDashboard");
 const MAX_YEARS_BACK = 10;
 
-/** Today in the workspace's own time zone, as yyyy-mm-dd. */
-async function workspaceToday(ws: string): Promise<string> {
-  const { data } = await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle();
-  return localTime(new Date(), (data?.time_zone as string | undefined) ?? "UTC").day;
-}
-
 /** A Snapshot as lists show it, without its frozen part. */
 export type SnapshotSummary = {
   id: number; dashboardId: number; kind: SnapshotPeriodKind; start: string; end: string; label: string;
@@ -91,6 +90,8 @@ export type SnapshotSummary = {
 export type OpenSnapshot = SnapshotSummary & { name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; canWrite: boolean; canDelete: boolean;
   /** How many of its widgets the reader does not get, because they draw Metrics the reader may not see now. */
   hiddenParts: number;
+  /** The names of the Metrics it shows the reader that have been deleted since, without the mark. */
+  deletedMetrics: string[];
   corrections: Correction[] };
 
 /** A value the Snapshot kept that differs from the one recorded now (#177): the Snapshot keeps `was`; `now` is the
@@ -145,6 +146,32 @@ export async function mayTakeSnapshot(actor: Actor, dashboardId: number): Promis
   }
 }
 
+/** Which finished periods can be taken as a Snapshot of the dashboard, for the person about to take one. It asks
+ * what `takeSnapshot` asks (may create; the dashboard's owner or an Editor; sees every Metric on it) and reads the
+ * values the same way. What leaves the core is only which periods have values, when none does the day the first can be
+ * taken, and the id of a period's Snapshot where the person may open it (the rule of `listSnapshots`): no values and
+ * no Metrics. A dashboard without Metrics (Notes, free layouts) has no period ruled out for want of values. `today`
+ * (yyyy-mm-dd) is the workspace's own day unless given. */
+export async function snapshotChoices(actor: Actor, dashboardId: number, opts: { today?: string } = {}): Promise<SnapshotChoices> {
+  assertCan(actor, "create");
+  if (!Number.isInteger(dashboardId)) throw new Forbidden();
+  const dash = await roleOn(actor, dashboardId);
+  if (!dash || (dash.role !== "owner" && dash.role !== "editor")) throw new Forbidden();
+  const { metricIds } = await snapshotWidgets(actor, dashboardId);
+  await assertSeesMetrics(actor, metricIds);
+  const ws = actor.workspaceId;
+  let first: string | null | undefined;
+  if (metricIds.length) {
+    const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
+    first = firstValueEnd(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true));
+  }
+  // Every one the dashboard keeps (at most a few hundred), not only the newest a list shows.
+  const { data, error } = await db().from("dashboard_snapshots").select(SUMMARY).eq("workspace_id", ws).eq("dashboard_id", dashboardId).is("deleted_at", null);
+  if (error) throw error;
+  const taken = (await listable(actor, (data ?? []) as Row[])).map(summary);
+  return snapshotChoicesFor(first, opts.today ?? (await workspaceToday(ws)), await yearStartOf(ws), taken);
+}
+
 /** In a demo visit, refuses in plain words, without computing anything, a Snapshot that is certain to fail at the write: the demo
  * holds its most (visitors' Snapshots since the seed), or there is one of that dashboard and period already. Asked before the
  * demo's one turn is taken, so a script cannot keep the turn busy with Snapshots that could never be saved, and again by
@@ -191,7 +218,10 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   await assertSeesMetrics(actor, metricIds);
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
-  const data = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null), p.end);
+  // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
+  const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
+  const rests = await restsNow(ws, cut);
+  const data: KeptData = rests ? { ...cut, rests } : cut;
   // Each widget keeps what drawing needs, nothing else.
   const kept = widgets.map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
   // The words are kept apart (and sealed, spec 0028) and every reader puts them back on the widgets: the frozen part
@@ -229,20 +259,24 @@ export async function listSnapshots(actor: Actor, dashboardId: number): Promise<
   // Newest first by the period's last day; of those ending on the same day the longer first: 2026, H2 2026, Q4
   // 2026, December 2026.
   const { data } = await q.order("period_end", { ascending: false }).order("period_start").order("id", { ascending: false }).limit(200);
-  const rows = (data ?? []) as Row[];
-  // A draft is listed only to those who could open it: its label and period say what it covers, so an owner or Editor
-  // who does not see every Metric it kept gets neither (#448, the same rule as `readable`).
+  return (await listable(actor, (data ?? []) as Row[])).map(summary);
+}
+
+/** Of a dashboard's Snapshot rows, those that may be told to someone who already passed the dashboard's own check. A
+ * draft is listed only to those who could open it: its label and period say what it covers, so an owner or Editor who
+ * does not see every Metric it kept gets neither (#448, the same rule as `readable`). */
+async function listable(actor: Actor, rows: Row[]): Promise<Row[]> {
   const drafts = rows.filter((r) => !r.shown_at).map((r) => r.id);
-  if (!drafts.length) return rows.map(summary);
-  const [{ data: kept, error }, visible] = await Promise.all([
+  if (!drafts.length) return rows;
+  const [{ data: kept, error }, { visible }] = await Promise.all([
     db().from("dashboard_snapshots").select("id, ids:frozen->metricIds, legacy:frozen->data->metrics").eq("workspace_id", actor.workspaceId).in("id", drafts),
-    visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)),
+    seenInSnapshots(actor.workspaceId, actor.personId),
   ]);
   if (error) throw error;
   // Allowed ones are listed, so a draft that did not come back is left out rather than shown.
   const allowed = new Set(((kept ?? []) as unknown as { id: number; ids?: unknown; legacy?: unknown }[])
     .filter((k) => (keptIds(k) ?? [-1]).every((m) => visible.has(m))).map((k) => k.id));
-  return rows.filter((r) => r.shown_at || allowed.has(r.id)).map(summary);
+  return rows.filter((r) => r.shown_at || allowed.has(r.id));
 }
 
 /** The Snapshot with its dashboard role, if the actor may open it; Forbidden otherwise. */
@@ -285,7 +319,7 @@ async function assertSeesKept(actor: Actor, snapshotId: number) {
   const { data } = await db().from("dashboard_snapshots").select("ids:frozen->metricIds, legacy:frozen->data->metrics").eq("id", snapshotId).eq("workspace_id", actor.workspaceId).maybeSingle();
   const kept = keptIds(data as { ids?: unknown; legacy?: unknown } | null);
   if (kept === null) throw new Forbidden();
-  await assertSeesMetrics(actor, kept);
+  await assertSeesKeptMetrics(actor, kept);
 }
 
 /** A Snapshot's data, counting "to date" from the day after its period (spec 0018): a widget shown by quarter keeps
@@ -313,11 +347,11 @@ async function readWords(ws: string, row: { id: number; words?: unknown }): Prom
   return openObject(await workspaceCipher(ws), { table: "dashboard_snapshots", column: "words", row: row.id }, row.words) as SnapshotWords;
 }
 
-/** A Snapshot's widgets carrying the words written about them; `extra` settings are added to each (such as asOf). */
-function withWords(widgets: Widget[], words: SnapshotWords, extra: WidgetSettings = {}): Widget[] {
+/** A Snapshot's widgets carrying the words written about them. */
+function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
   return widgets.map((w) => {
     const own = words.widgets?.[String(w.id)] ?? {};
-    const settings: WidgetSettings = { ...(w.settings ?? {}), ...extra };
+    const settings: WidgetSettings = { ...(w.settings ?? {}) };
     for (const k of WORD_KEYS) if (k !== "title") (settings as Record<string, unknown>)[k] = own[k] || undefined;
     return { ...w, title: own.title || null, settings };
   });
@@ -329,16 +363,18 @@ export async function openSnapshot(actor: Actor, snapshotId: number): Promise<Op
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
   const seen = await forReader(actor, withWords(frozen.widgets, words), keptDay(frozen.data, row), frozen.themeId);
-  const corrections = await correctionsFor(actor, seen.data);
-  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, canWrite: writer, canDelete: role === "owner", corrections };
+  const ids = seen.data.metrics.map((m) => m.id);
+  const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
+  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
 }
 
 /** What of a Snapshot one reader gets (spec 0013, decided on #193): visibility carries all the way through, so only
  * the Metrics they may see now, as on the live dashboard. A widget that draws any other Metric stays out whole: its
  * title and settings can name it. `hidden` counts the widgets left out. A Guest is shown no one else of the people it
- * kept (the Workspace's, as its taker saw them). */
-export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[]): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number }> {
-  const [seen, yearStart, numberStyle] = await Promise.all([visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId)), yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId)]);
+ * kept (the Workspace's, as its taker saw them). A Metric deleted since is given to who saw it when it was deleted,
+ * its name marked, and named in `deleted`. */
+export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[]): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
+  const [{ visible: seen, deleted }, yearStart, numberStyle] = await Promise.all([seenInSnapshots(actor.workspaceId, actor.personId), yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId)]);
   // A View Link also keeps to the Metrics agreed when it was made.
   const visible = allowed ? new Set([...seen].filter((m) => allowed.includes(m))) : seen;
   const shown = widgets.filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((m) => visible.has(m)));
@@ -350,8 +386,12 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // were when it was taken; one taken before there was a choice keeps Ratio (#130).
   // The people frozen in it are those the person who took it saw: a Guest reads only themselves (peopleFor).
   const people = await peopleFor({ workspaceId: actor.workspaceId, personId: actor.personId, role: actor.role ?? "member" }, data.people);
-  const kept = { ...data, people, metrics: data.metrics.map((m) => normalizeMetric(keptUnit(m))), yearStart, numberStyle, attainmentMethod: keptMethod(data.attainmentMethod) };
-  return { widgets: shown, data: shownData(kept, ids, themeId), hidden: widgets.length - shown.length };
+  const metrics = data.metrics.map((m) => normalizeMetric(keptUnit(deleted.has(m.id) ? { ...m, name: `${m.name}${DELETED_MARK}` } : m)));
+  const kept = { ...data, people, metrics, yearStart, numberStyle, attainmentMethod: keptMethod(data.attainmentMethod) };
+  // A Total's period the copy kept is given only if it is open now, or the reader sees every Metric counted in it then.
+  const totals = await allowedNow(actor.workspaceId, (data as KeptData).rests, (m) => visible.has(m));
+  const gone = data.metrics.filter((m) => deleted.has(m.id) && ids.has(m.id)).map((m) => m.name);
+  return { widgets: shown, data: shownData(kept, ids, themeId, totals), hidden: widgets.length - shown.length, deleted: gone };
 }
 
 /** What a View Link to a Snapshot shows (#178), read from the Snapshot each time it is opened: what it kept and the
@@ -370,30 +410,47 @@ export async function snapshotForLink(snapshotId: number, dashboardId: number, k
   return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: keptDay(row.frozen.data, row), label: row.label, takenAt: row.taken_at, words };
 }
 
-/** What a new deck made from a Snapshot starts with (#178): the dashboard's name and the period, the Snapshot's
- * introduction, and its widgets in reading order with the words written about them, each drawing only the Metric
- * periods complete by the period's last day. Only the widgets the person may see now (decided on #193); placing the
- * slides checks again that they see every Metric. */
-export async function snapshotDeckSeed(actor: Actor, snapshotId: number): Promise<{ name: string; intro: string; widgets: Pick<Widget, "template" | "metric_ids" | "settings" | "title">[] }> {
-  const { row } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
-  const frozen = row.frozen as Frozen;
+/** A shown Snapshot as one reader gets it on a deck's slide (spec 0061): what opening it shows them. */
+export type ShownSnapshot = SnapshotSummary & {
+  name: string; intro: string;
+  /** The widgets the reader may see, with the words written about them, in reading order. */
+  widgets: Widget[];
+  /** How many widgets the Snapshot keeps, the ones this reader does not get included. */
+  kept: number;
+  data: CanvasData;
+};
+
+/** A shown Snapshot for a deck that draws it (spec 0061), by exactly the rules of opening it: whoever may open the
+ * dashboard, and of it the Metrics they may see now. "deleted" is told only to who may open the dashboard, and only
+ * of one that was shown. Null for everything else, so that a draft, a Snapshot of a dashboard that is not shared, one
+ * of another Workspace and an id nobody has answer alike. The id may come from a deck's document: untrusted. */
+export async function shownForReader(actor: Actor, snapshotId: number): Promise<ShownSnapshot | "deleted" | null> {
+  if (!Number.isSafeInteger(snapshotId) || snapshotId <= 0) return null;
+  const { data: found } = await db().from("dashboard_snapshots").select(`${SUMMARY}, frozen, words, deleted_at`).eq("id", snapshotId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const row = found as unknown as (Row & { deleted_at: string | null }) | null;
+  if (!row?.shown_at || !(await roleOn(actor, row.dashboard_id))) return null;
+  if (row.deleted_at) return "deleted";
+  const frozen = row.frozen ? await openedFrozen(actor.workspaceId, row.id, row.frozen) : null;
+  if (!frozen) return null;
   const words = await readWords(actor.workspaceId, row);
-  const ordered = [...frozen.widgets].sort((a, b) => a.y - b.y || a.x - b.x || a.id - b.id);
-  const seen = await forReader(actor, withWords(ordered, words, { asOf: row.period_end }), frozen.data, frozen.themeId);
-  return {
-    name: `${frozen.name}, ${row.label}`.slice(0, 120),
-    intro: String(words.intro ?? ""),
-    widgets: seen.widgets.map((w) => ({ template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title })),
-  };
+  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId);
+  // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
+  const data = { ...seen.data, yearStart: frozen.data.yearStart ?? seen.data.yearStart };
+  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };
 }
 
-/** The values a Snapshot kept that were corrected or removed since, of the data the reader gets from it: only
- * Metrics they see now, and checked again against what they see today. */
-async function correctionsFor(actor: Actor, kept: CanvasData): Promise<Correction[]> {
-  const ids = kept.metrics.map((m) => m.id);
-  if (!ids.length) return [];
-  // Only the series of Metrics the reader sees come back: getCanvasData leaves the others out.
-  const now = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: ids });
+/** Widgets top to bottom, then left to right: the order a Snapshot is read in. */
+const inReadingOrder = (widgets: Widget[]) => [...widgets].sort((a, b) => a.y - b.y || a.x - b.x || a.id - b.id);
+
+/** What is recorded now for some Metrics, as the reader sees it: the other side of `correctedSince`. Only the series
+ * of Metrics the reader sees come back: getCanvasData leaves the others out. */
+export async function recordedNow(actor: Actor, metricIds: number[]): Promise<CanvasData> {
+  return getCanvasData(actor.workspaceId, actor.personId, { seriesOf: metricIds });
+}
+
+/** The values a Snapshot kept that were corrected or removed since, of the data the reader gets from it, against what
+ * they see recorded today (`now`). */
+export function correctedSince(kept: CanvasData, now: CanvasData): Correction[] {
   const out: Correction[] = [];
   for (const m of kept.metrics) {
     const current = now.series[m.slug];
@@ -413,7 +470,7 @@ function cleanWords(actor: Actor, input: unknown, widgetIds: Set<string>, curren
   const out: SnapshotWords = { intro: current.intro ?? "", widgets: { ...(current.widgets ?? {}) } };
   // A visitor's words go through the demo's text rules (the cleaned text is what is kept); words left as they were are not asked
   // again, since the editor sends them all back (spec 0051, ticket 10).
-  const asked = (text: string, before: string | undefined, kind: "name" | "description") => (inDemoVisit(actor) && text !== (before ?? "") ? String(visitorOptionalText(actor, text, kind)) : text);
+  const asked = (text: string, before: string | undefined, kind: DemoTextKind) => (inDemoVisit(actor) && text !== (before ?? "") ? String(visitorOptionalText(actor, text, kind)) : text);
   if (src.intro !== undefined) out.intro = asked(String(src.intro ?? ""), current.intro, "description").slice(0, MAX_INTRO);
   if (src.widgets !== undefined) {
     if (!src.widgets || typeof src.widgets !== "object" || Array.isArray(src.widgets)) throw new Error("These words cannot be saved.");
@@ -423,7 +480,10 @@ function cleanWords(actor: Actor, input: unknown, widgetIds: Set<string>, curren
       const next: WidgetWords = {};
       for (const [k, v] of Object.entries(w as Record<string, unknown>)) {
         if (!(WORD_KEYS as readonly string[]).includes(k)) throw new Error("Only the words of a Snapshot can be changed.");
-        const text = asked(String(v ?? ""), current.widgets?.[id]?.[k as WordKey], k === "title" || k === "kicker" || k === "headline" ? "name" : "description").slice(0, MAX_WORD);
+        // A note's text is longer than a Finding's words and keeps its lines, within the note's own limits.
+        const note = k === "note" ? cleanNoteText(v ?? "") : null;
+        if (note && !note.ok) throw new Refused(note.problem);
+        const text = asked(note ? note.text : String(v ?? ""), current.widgets?.[id]?.[k as WordKey], demoKindOfWord(k)).slice(0, note ? NOTE_TEXT_MAX : MAX_WORD);
         if (text) next[k as WordKey] = text;
       }
       out.widgets![id] = next;

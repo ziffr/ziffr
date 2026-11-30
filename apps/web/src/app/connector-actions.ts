@@ -1,13 +1,13 @@
 "use server";
 // Connectors (GLOSSARY: Connector, Delivery, Delivery Preference): thin calls into the core. In the demo anyone may
 // play the recipient on Slack, email, WhatsApp or a ticket system (@ziffr/core/demo-channels); elsewhere those refuse.
-import { cookies } from "next/headers";
-import { SLACK_BACK_COOKIE } from "@/lib/slack-back";
 import * as optOut from "@ziffr/core/email-opt-out";
 import * as slackConnection from "@ziffr/core/slack-connection";
 import * as slackPeople from "@ziffr/core/slack-people";
+import * as teamsConnection from "@ziffr/core/teams-connection";
 import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
+import * as practiceWays from "@ziffr/core/practice-ways";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -22,6 +22,30 @@ import * as demo from "@ziffr/core/demo-channels";
 import type { ConnectorId, PreferenceKind } from "@ziffr/core/connectors/index";
 
 const done = () => revalidatePath("/", "layout");
+
+/** Switches a way to oneself on or off in a Practice Workspace (spec 0063; the core decides who may, and checks the way). */
+export async function setPracticeWay(way: string, on: boolean) {
+  return attempt(async () => {
+    await practiceWays.switchPracticeWay(await currentActor(), way, on === true);
+    done();
+  });
+}
+
+/** A one-time code that connects a Microsoft Teams organisation when it is sent to the bot (spec 0076; Owners and
+ * Admins, the core checks). Only the code and how long it works go back. */
+export async function teamsConnectCode() {
+  return attempt(async () => {
+    return teamsConnection.startTeamsConnect(await currentActor());
+  });
+}
+
+/** Disconnects the Workspace's Microsoft Teams organisation (spec 0076; Owners and Admins, the core checks). */
+export async function disconnectTeams() {
+  return attempt(async () => {
+    await teamsConnection.disconnectTeams(await currentActor());
+    done();
+  });
+}
 
 /** Turns Telegram on or off for the workspace (spec 0016; Owners and Admins, the core checks). */
 export async function setTelegram(on: boolean) {
@@ -66,7 +90,7 @@ export async function telegramUnlink() {
 export async function emailRemindersAgain() {
   return attempt(async () => {
     await optOut.optBackIn(await currentActor());
-    revalidatePath("/connectors", "layout");
+    done();
   });
 }
 
@@ -75,8 +99,6 @@ export async function connectSlack() {
   // The redirect passes through attempt(); a refusal comes back as words for the form to show.
   return attempt(async () => {
     const url = await slackConnection.startSlackInstall(await currentActor());
-    // An unfinished "Add to Slack" from the Setup Guide must not send this one there.
-    (await cookies()).delete(SLACK_BACK_COOKIE);
     redirect(url);
   });
 }

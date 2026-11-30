@@ -2,8 +2,8 @@
 // GLOSSARY: Setup Guide. The Setup line (spec 0052, ticket 11): one slim line above every page for someone who has steps
 // left and has not hidden the guide: how far they are and what is next, with Continue (the guide in the side panel) and Hide.
 // The layout draws it only when the core says so (not for a Guest, never in the demo, not once finished or hidden); here it
-// is also left off the full Setup page, where the steps are already the page. It is a labelled region, so it can be reached
-// and skipped by landmark, and both buttons are ordinary buttons.
+// is also left off the full Setup page, where the steps are already the page. It is a labelled region, so it can be
+// reached and skipped by landmark, and both buttons are ordinary buttons.
 import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";

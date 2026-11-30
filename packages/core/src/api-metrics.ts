@@ -6,6 +6,7 @@
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
+import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
 import { assertScope, can, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
@@ -16,7 +17,7 @@ import { setMetricTags } from "./tags";
 import { checkWorkflowChoice, type WorkflowRef } from "./api-metric-workflow";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
-import { addSubmitters, assertSubmittersIn, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
+import { addSubmitters, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
 import { addFeedToMetric, removeFeedFromMetric } from "./feeds";
 import { archiveMetric, restoreMetric } from "./archived-metrics";
 import { yearStartFor } from "./fiscal-year";
@@ -26,9 +27,11 @@ import { audit, auditedAsKey } from "./audit-log";
 import type { WorkflowConfig, WorkflowStep } from "./types";
 import { isPeriodStart, periodStart } from "./periods";
 import { normalizeMetric } from "./metric-row";
+import { CALCULATION_NOTE_MAX } from "./calculation-note";
 import { getMetrics, getSeriesValues } from "./workspace-data";
 import { peopleFor, visibleMetricIds } from "./access";
 import type { Metric, SourceId } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** Metrics one key may create in any 24 hours; the database enforces it (migration 20261116090000). */
 export const METRICS_PER_DAY = 50;
@@ -40,6 +43,8 @@ export { TooManyMetrics };
 export type ApiMetricInput = {
   name: string;
   description?: string;
+  /** How it is calculated (GLOSSARY: Calculation Note): what counts, where it comes from, adjustments. */
+  calculation_note?: string;
   unit?: string;
   unit_position?: string;
   format?: string;
@@ -51,6 +56,8 @@ export type ApiMetricInput = {
   target_min?: number | null;
   target_max?: number | null;
   attainment_method?: string | null;
+  /** **Ask for a note** (spec 0064): "always" (left out), "off_target_or_unusual" or "never". */
+  ask_for_note?: string;
   submit?: boolean;
   /** Its Sources; left out, every one, as in the form. */
   sources?: string[];
@@ -79,9 +86,8 @@ export const FIRST_PROMPTS_PER_PERSON_PER_DAY = 5;
  * step under a lock, so parallel calls cannot each pass. */
 function keyPrompts(workspaceId: string, effects: MetricEffects): MetricEffects["promptSubmitter"] {
   return async (metricId, submitterId, by) => {
-    const { data, error } = await db().rpc("claim_first_prompt", { p_workspace: workspaceId, p_submitter: submitterId, p_metric: metricId, p_limit: FIRST_PROMPTS_PER_PERSON_PER_DAY });
-    if (error) throw new Error("The first Prompt could not be checked.");
-    return data === true ? effects.promptSubmitter(metricId, submitterId, by) : false;
+    const may = await claimFirstPrompt(workspaceId, metricId, submitterId, FIRST_PROMPTS_PER_PERSON_PER_DAY);
+    return may ? effects.promptSubmitter(metricId, submitterId, by) : false;
   };
 }
 
@@ -133,9 +139,9 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   const keyName = actor.key ? await nameOf(actor) : null;
   const { id } = await createMetric(creator, {
     name: String(input?.name ?? ""),
-    description: input.description, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
+    description: input.description, calculationNote: input.calculation_note, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
     submissionRule: input.submission_rule, polarity: input.polarity, aggregation: input.aggregation,
-    targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method,
+    targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method, askNote: input.ask_for_note,
     // Left out, as in the form: every way Ziffr knows, the API among them, so the key can submit to it at once.
     sources,
     submitters: [...new Set([...(input.submit ? [actor.personId] : []), ...people])],
@@ -177,12 +183,12 @@ async function tagNewMetric(creator: Actor, metricId: number, tags: string[]): P
  * refused rather than ignored, so a program never believes it set a Submitter or a Workflow. */
 async function createDerivedWithKey(actor: Actor | KeyActor, creator: Actor, input: ApiMetricInput, effects: MetricEffects, tags: string[]): Promise<ApiMetricDetail> {
   assertScope(actor, "metrics:read");
-  if (input.submit || input.submitters?.length || input.workflow != null || input.sources !== undefined || input.aggregation !== undefined || input.submission_rule !== undefined) {
-    throw new MetricChangeRefused("A Derived Metric is computed from other Metrics: it takes no values, so no submit, submitters, sources, aggregation, submission_rule or workflow.");
+  if (input.submit || input.submitters?.length || input.workflow != null || input.sources !== undefined || input.aggregation !== undefined || input.submission_rule !== undefined || input.ask_for_note !== undefined) {
+    throw new MetricChangeRefused("A Derived Metric is computed from other Metrics: it takes no values, so no submit, submitters, sources, aggregation, submission_rule, ask_for_note or workflow.");
   }
   const keyName = actor.key ? await nameOf(actor) : null;
   const made = await createDerivedMetric(creator, {
-    name: String(input?.name ?? ""), formula: input.formula as string, description: input.description, unit: input.unit, unitPosition: input.unit_position, format: input.format,
+    name: String(input?.name ?? ""), formula: input.formula as string, description: input.description, calculationNote: input.calculation_note, unit: input.unit, unitPosition: input.unit_position, format: input.format,
     decimals: input.decimals, period: input.period, polarity: input.polarity, targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method,
   }, { ...effects, recordCreated: (metricId, by) => effects.recordCreated(metricId, by, keyName ? `Created through the API (key “${keyName}”)` : "Created through the API") }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined })
     .catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
@@ -235,6 +241,8 @@ export class MetricChangeRefused extends Error {
 export type ApiMetricPatch = {
   name?: string;
   description?: string;
+  /** How it is calculated (GLOSSARY: Calculation Note); "" takes it away. */
+  calculation_note?: string;
   unit?: string;
   format?: "number" | "currency" | "percent";
   /** Only while the Metric has no values and no targets or projections by period (the core says so otherwise). */
@@ -246,6 +254,8 @@ export type ApiMetricPatch = {
   target_min?: number | null;
   target_max?: number | null;
   attainment_method?: "ratio" | "distance" | null;
+  /** **Ask for a note** (spec 0064); not for a Derived Metric or Total. */
+  ask_for_note?: "always" | "off_target_or_unusual" | "never";
   /** One of the creator's own Workflows by id or exact name, or null for none; only the Metric's owner. */
   workflow?: WorkflowRef | null;
   /** A Derived Metric's new formula, checked as when creating one (needs metrics:read as well). */
@@ -268,6 +278,7 @@ function assertPatchWords(p: ApiMetricPatch): void {
   };
   text(p.name, 120, "The name", true);
   text(p.description, 2000, "The description");
+  text(p.calculation_note, CALCULATION_NOTE_MAX, "The calculation note");
   text(p.unit, 20, "The unit");
   const word = (v: unknown, words: string[], label: string) => {
     if (v !== undefined && !words.includes(v as string)) throw new MetricChangeRefused(`${label} must be one of ${words.join(", ")}.`);
@@ -276,6 +287,7 @@ function assertPatchWords(p: ApiMetricPatch): void {
   word(p.period, PERIOD_WORDS, "The period");
   word(p.submission_rule, RULE_WORDS, "The submission rule");
   word(p.polarity, POLARITY_WORDS, "The polarity");
+  word(p.ask_for_note, [...ASK_NOTE], "ask_for_note");
 }
 
 /** The Metric a key with metrics:edit is about to change, and its creator as a person's Actor. A Metric that is
@@ -292,7 +304,7 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
   return { creator, metric };
 }
 
-/** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, unit, format,
+/** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, Calculation Note, unit, format,
  * Submission Rule, Polarity, Target Range, Attainment method, and the period while it has no values), its Sources and,
  * for its owner, its Workflow, as the Metric's page and the Workflow dropdown do. Everything is checked before the
  * first change. Its history names the key. Returns it as programs see it. */
@@ -308,8 +320,8 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   for (const v of [p.target_min, p.target_max]) if (v !== undefined && v !== null && !inRange(v)) throw new MetricChangeRefused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
   // Only these parts, whatever else the patch holds: never the unit's side, the decimals or the Aggregation.
   const details = {
-    name: p.name, description: p.description, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
-    polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method,
+    name: p.name, description: p.description, calculationNote: p.calculation_note, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
+    polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note,
   };
   const sources = p.sources === undefined ? undefined : sourcesFrom(p.sources);
   if (sources && metric.formula) throw new MetricChangeRefused("A Derived Metric is computed; values do not arrive for it.");
@@ -324,7 +336,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     await updateMetricDetails(creator, metric.id as number, details).catch(refusedWithReason);
     // A key's change of what a Metric is called or says is read by other people and their assistants: the Audit Log names
     // the key and the fields (never the words, which are sealed).
-    const fields = (["name", "description", "unit", "format", "period", "submission_rule"] as const).filter((f) => p[f] !== undefined);
+    const fields = (["name", "description", "calculation_note", "unit", "format", "period", "submission_rule", "ask_for_note"] as const).filter((f) => p[f] !== undefined);
     if (fields.length && actor.key) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields } });
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });
@@ -391,7 +403,7 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
   if (!Array.isArray(items) || items.length < 1 || items.length > SERIES_ITEMS_MAX) throw new MetricChangeRefused(`Send 1 to ${SERIES_ITEMS_MAX} items.`);
   const span = metric.period;
   const ys = await yearStartFor(actor.workspaceId, span);
-  const now = periodStart(new Date(), span, ys);
+  const now = periodStart(await workspaceToday(actor.workspaceId), span, ys);
   const last = new Map<string, number | null>();
   for (const it of items) {
     const period = typeof it?.period === "string" ? it.period : "";
@@ -507,7 +519,7 @@ export async function listSubmittersWithKey(actor: Actor | KeyActor, slug: strin
 }
 
 /** Adds and removes Submitters of a Metric for a key with metrics:edit, as its creator: only when they own the Metric
- * or are its Editor, as on its page. People and Contacts get a Token and a first Prompt; a Feed is added as on the
+ * or are its Editor, as on its page (an Editor adds only people who see it already). People and Contacts get a Token and a first Prompt; a Feed is added as on the
  * Metric's page, turning the API Source on. At most SUBMITTERS_PER_CHANGE each way, all checked first. */
 export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string, change: { add?: string[]; remove?: string[] }, effects: MetricEffects = metricEffects): Promise<{ submitters: ApiSubmitter[]; added: number; removed: number }> {
   const { creator, metric } = await changeableByKey(actor, slug);
@@ -521,7 +533,8 @@ export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string
   const rmFeeds = new Set(rm.filter((x) => current.has(x)));
   const keyName = actor.key ? await nameOf(actor) : null;
   let added = 0; let removed = 0;
-  await withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
+  // The Audit Log names the key beside its creator.
+  await asKey(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
     const id = metric.id as number;
     // Additions first: they are what can still fail (a Feed deleted meanwhile), and then nothing was removed yet.
     if (add.people.length) added += (await addSubmitters(creator, id, add.people, { ...effects, promptSubmitter: keyPrompts(actor.workspaceId, effects) })).length;
@@ -529,7 +542,7 @@ export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string
     const rmPeople = [...new Set(rm.filter((x) => !rmFeeds.has(x)))];
     if (rmPeople.length) removed += (await removeSubmitters(creator, id, rmPeople)).length;
     for (const f of rmFeeds) { await removeFeedFromMetric(creator, id, f); removed++; }
-  });
+  }));
   return { submitters: await listSubmittersWithKey(creator, slug), added, removed };
 }
 

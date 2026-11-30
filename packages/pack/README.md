@@ -4,8 +4,12 @@ Write and check a [Ziffr](https://github.com/ziffr/ziffr) Pack: Metric Catalog e
 
 ## Check a Pack
 
-```sh skip="installs a package and needs a Pack file of your own"
-npx @ziffr/pack check saas.pack.json
+The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
+
+```sh skip="needs a copy of Ziffr's code and a Pack file of your own"
+pnpm install
+pnpm --filter @ziffr/pack build
+node packages/pack/dist/cli.js check saas.pack.json
 ```
 
 ```text
@@ -21,8 +25,17 @@ saas.pack.json:64: contents.dashboards[0].template.slots[1].suggests names “cu
 
 - `--ziffr 0.12.0` also checks that the Pack can be installed on that Ziffr (its `ziffr` field).
 - A Pack's `logo` (one PNG, JPEG or plain SVG, at most 128,000 bytes and 512 pixels a side) is checked with the same code Ziffr uses for a Theme's logo, and a problem names the line of `logo`. An SVG is parsed strictly, held to lists of elements and attributes, and written out again; that written-out form is the only one Ziffr stores or serves. `logoOk`, `logoProblem`, `cleanLogo` and `svgClean` are exported for programs.
+- A Pack may carry 1 to 5 **Pack Tags** in `tags`, words people can find it by (2 to 24 letters, digits, spaces or hyphens, each once); it states a `ziffr` minimum of 0.22 or later. See [Tags](../../docs/guides/packs.md#tags).
+- A Pack may say in `madeFor` which sizes of screen its publisher made it for and checked: `desktop`, `phone` or both. It states a `ziffr` minimum of 0.22 or later. `knownMadeFor` reads the field from a source you do not trust. See [Made for](../../docs/guides/packs.md#made-for).
 - A Pack may say whom it is for in `audience` (industries, segments, Business Functions, employee bands, revenue bands, countries, each from a fixed list that `@ziffr/pack` exports: `INDUSTRIES`, `SEGMENTS`, `BUSINESS_FUNCTIONS`, `EMPLOYEE_BANDS`, `REVENUE_BANDS`, `COUNTRIES`). Unknown keys, repeats, empty parts and an audience without a `ziffr` minimum are refused, and a problem names the part.
+- A Pack in the format `ziffr.pack/2` may name **Positions** and **Repeats** (who does what when it is set up), add a Repeat up in a **Total**, credit other Packs in `basedOn`, say where each number **comes from** (`comesFrom`; `packOverview`, `comesFromGroups` and `includedAndNeeded` work out what a page shows) and carry a **Pack Guide**: plain headings, paragraphs and lists with bold words, which `guideRuns` splits for drawing. `/1` files are read as ever, and a `/2` Workflow Template belongs in a `/2` or `/3` Pack.
+- A Pack in the format `ziffr.pack/3` holds everything `/2` holds and may declare what its set-up shows and asks: `setUp` (the words of its preview), a `question` for each Position and Repeat, a `hint` for a Position, and `ask` on a Metric Catalog entry, a number written as that Metric's target. Short plain text only, held to the limits in `PACK_SET_UP_LIMITS`; see [What the set-up asks](../../docs/guides/packs.md#what-the-set-up-asks-ziffrpack3). An older `@ziffr/pack` refuses a `/3` file, saying which formats it reads.
+- A Pack in the format `ziffr.pack/4` holds everything `/3` holds and may list single widgets in `contents.widgets`, each a Widget Template (`ziffr.widget-template/1`: Slots, words and one widget with its size). It states a `ziffr` minimum of 0.22 or later; see [Widgets](../../docs/guides/packs.md#widgets-ziffrpack4). An older `@ziffr/pack` refuses a `/4` file, saying which formats it reads.
 - Texts that read like instructions to an AI assistant are listed, without failing the check: Ziffr shows them to whoever installs the Pack.
+
+## Check a Marketplace's answers
+
+A Marketplace holds what it sends to the [Marketplace contract](../../docs/reference/marketplace.md) with the same checks Ziffr relies on, from `@ziffr/pack/marketplace` (Node only): `checkMarketplaceAnswer`, `verifyPackStatement`, `checkWithdrawal`, `checkRevocation`, `checkHandOverStatus` and the schemas. What a page needs to hand a Pack over for publishing, and a service to read it, is in `@ziffr/pack/marketplace-publish`, which also runs in a browser. On the command line, `check-answer` takes the kind (`packs`, `version`, `updates`, `updates-request`, `status`, `status-request`), the answer's file and, to verify signatures, `--key` and `--reserve-key`.
 
 ## In a program
 
@@ -33,7 +46,9 @@ const res = checkPack(text);
 if (!res.ok) for (const p of res.problems) console.log(p.line, p.path, p.message);
 ```
 
-Each format has its own check and JSON Schema as well: `checkMetricFile`, `checkDashboardTemplateFile`, `checkDeckTemplateFile`, `checkWorkflowTemplateFile`, `checkThemeFile`, `checkViewDesign`, `checkAnalysisRecipe`, and `PACK_SCHEMA`, `METRIC_FILE_SCHEMA` and the others.
+Each format has its own check and JSON Schema as well: `checkMetricFile`, `checkDashboardTemplateFile`, `checkWidgetTemplateFile`, `checkDeckTemplateFile`, `checkWorkflowTemplateFile`, `checkThemeFile`, `checkViewDesign`, `checkAnalysisRecipe`, and `PACK_SCHEMA`, `PACK_2_SCHEMA`, `PACK_3_SCHEMA`, `PACK_4_SCHEMA`, `WIDGET_TEMPLATE_SCHEMA`, `METRIC_FILE_SCHEMA` and the others.
+
+`checkDeckDescription` (with `DECK_DESCRIPTION_SCHEMA`) checks a deck description, `ziffr.deck/1`: what a deck that Ziffr makes stores of itself. It takes a value already read from JSON, not a file's text, and answers with a copy of it; use that copy.
 
 ## Writing one
 

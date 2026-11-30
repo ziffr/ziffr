@@ -5,7 +5,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
-import { archiveMetric, archivableMetric, restoreMetric } from "./archived-metrics";
+import { archiveEach } from "./archived-metrics";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { refuseInDemo } from "./demo";
 import { inUse } from "./metric-row";
@@ -13,12 +13,12 @@ import { formulaInputs } from "./formula";
 import { keptFrom, type Retention } from "./retention-rules";
 import { storedPending, storedRetention, SUGGEST_KEEP_MONTHS, SUGGEST_MIN_VALUES, suggestedRetention } from "./retention-words";
 import { effectiveLimit } from "./limits";
-import { workspaceToday } from "./retention-setting";
 import { peopleIn } from "./submissions";
 import { allRows, getMetrics, getRecentObservations } from "./workspace-data";
 import { widgetMetricIds } from "./widget-metrics";
 import { deckMetricIds } from "./visibility";
 import type { Metric, Period, WidgetSettings } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** Days without being opened, or without values, before something is listed: the default; a Workspace may set 30 to 365 (limits.ts). */
 export const UNUSED_DAYS = 90;
@@ -99,7 +99,7 @@ export async function workspaceUsage(actor: Actor, now: Date = new Date()): Prom
     allRows<{ day: string; subject_kind: string; subject_id: number; n_app: number; n_link: number; n_api: number }>((from, to) =>
       db().from("view_counts").select("day, subject_kind, subject_id, n_app, n_link, n_api").eq("workspace_id", ws).gte("day", cutoff).order("day").order("subject_id").range(from, to)),
     allRows<{ id: number; name: string; created_at: string }>((from, to) => db().from("dashboards").select("id, name, created_at").eq("workspace_id", ws).order("id").range(from, to)),
-    allRows<{ id: number; name: string; created_at: string; document: unknown }>((from, to) => db().from("decks").select("id, name, created_at, document").eq("workspace_id", ws).order("id").range(from, to)),
+    allRows<{ id: number; name: string; created_at: string; document: unknown; made: unknown }>((from, to) => db().from("decks").select("id, name, created_at, document, made").eq("workspace_id", ws).order("id").range(from, to)),
     allRows<{ dashboard_id: number; template: string; metric_ids: number[]; settings: WidgetSettings }>((from, to) =>
       db().from("widgets").select("dashboard_id, template, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to)),
     allRows<{ metric_id: number; submitter_id: string; stands_in_for: string | null; created_at: string }>((from, to) =>
@@ -130,7 +130,7 @@ export async function workspaceUsage(actor: Actor, now: Date = new Date()): Prom
       if (ANALYSING.has(w.template) || (w.settings?.compare?.length ?? 0) > 0) analysed.add(id);
     }
   }
-  for (const d of allDecks) for (const id of deckMetricIds(d.document).filter(Number.isInteger)) bump(id, lastOpen.get(`deck:${d.id}`));
+  for (const d of allDecks) for (const id of deckMetricIds(d.document, d.made).filter(Number.isInteger)) bump(id, lastOpen.get(`deck:${d.id}`));
 
   const old = (created: string) => created.slice(0, 10) <= cutoff;
   const dashById = new Map(allDash.map((d) => [d.id, d]));
@@ -289,18 +289,6 @@ export async function archiveMetrics(actor: Actor, ids: unknown): Promise<number
   refuseInDemo(actor);
   assertMay(actor);
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200 || !ids.every((x) => Number.isInteger(x))) throw new Error("Tick between 1 and 200 Metrics.");
-  const unique = [...new Set(ids as number[])];
   // One refused (gone, hidden, not yours to archive) refuses all, before anything changes.
-  for (const id of unique) await archivableMetric(actor, id);
-  const done: number[] = [];
-  try {
-    for (const id of unique) if ((await archiveMetric(actor, id)).archived) done.push(id);
-  } catch (e) {
-    let stuck = 0;
-    for (const id of done) await restoreMetric(actor, id).catch(() => { stuck++; });
-    // Said plainly when a Metric could not be brought back, so nobody believes nothing changed.
-    if (stuck > 0) throw new Error(`Archiving stopped, and ${stuck} of the Metrics archived before could not be brought back: look under Archived on the Metrics page.`);
-    throw e;
-  }
-  return done.length;
+  return archiveEach(actor, [...new Set(ids as number[])]);
 }

@@ -1,5 +1,6 @@
 // Metric rows as the database returns them (GLOSSARY: Metric, Archived Metric): numeric columns arrive as strings.
 // Pure, so browser code uses it too.
+import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { isAttainmentMethod } from "./attainment-method";
 import type { Metric } from "./types";
 
@@ -13,9 +14,12 @@ export function normalizeMetric(m: Metric): Metric {
   // The cap holds the confirmation's id and counts; it is the job's alone.
   delete (rest as Record<string, unknown>).retention_cap;
   delete rest.inputs_checked;
+  // A Total's columns, among them who opened it: what is sent on is `total` (getMetrics).
+  for (const column of ["total_targets", "total_opened_at", "total_opened_by"]) delete (rest as Record<string, unknown>)[column];
   return {
     ...rest, target_min: m.target_min === null ? null : Number(m.target_min), target_max: m.target_max === null ? null : Number(m.target_max),
     attainment_method: isAttainmentMethod(m.attainment_method) ? m.attainment_method : null,
+    ...(m.ask_note === undefined ? {} : { ask_note: isAskNote(m.ask_note) ? m.ask_note : ASK_NOTE_DEFAULT }),
   };
 }
 

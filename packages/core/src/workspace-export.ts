@@ -9,6 +9,7 @@
 // rows, so no database or sign-in id is in the file; secrets, keys, Connector links and Webhooks have no record kind, and
 // each record is held to the format's closed schema by the writer. What does not fit the format is left out and said,
 // never cut short; the Audit Log records that it started and how it ended, never what it held.
+import { readParts } from "./total-parts";
 import { can, Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { audit, auditOrRefuse } from "./audit-log";
@@ -24,11 +25,11 @@ import { knownTimeZone, workspaceClock } from "./workspace-clock";
 import { openWorkflowRows } from "./workflow-rows";
 import { mayReadItem } from "./checklist-rules";
 import { NOT_IN_DASHBOARD_TEMPLATES, toDashboardTemplate, toDeckTemplate, toWorkflowTemplate } from "./team-templates";
-import { cleanSlideShapes, storedSlides } from "./templates";
-import { settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
+import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
+import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
 import { writeWorkspaceExport } from "./workspace-export-file";
-import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LIMITS, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -82,7 +83,9 @@ function looseFit(over: (what: string) => void): TextFit {
     }
     return text;
   };
-  return { plain, words: (s, max) => plain(s, max) || undefined };
+  // A Slide Element's words were checked by the app's rules when they were saved: they travel as they are.
+  const words = (s: unknown, max: number) => plain(s, max) || undefined;
+  return { plain, words, saved: words, slide: (s) => s };
 }
 
 const fitsLabel = (s: unknown, max: number): string | null => {
@@ -130,8 +133,13 @@ type Plan = {
   workspaceName: string;
   yearStart: number;
   /** The Metrics whose numbers follow, by label in the order the file lists them (code units). */
-  metrics: { label: string; id: number; period: Metric["period"]; polarity: Metric["polarity"]; derived: boolean; name: string }[];
+  metrics: { label: string; id: number; period: Metric["period"]; polarity: Metric["polarity"]; derived: boolean; name: string; noTargets?: boolean }[];
+  /** Which row each label stands for; never part of the file. */
+  labels: ExportLabels;
 };
+
+/** The rows of a Workspace and the label each has in its records: for the one copy made inside Ziffr, never in a file. */
+export type ExportLabels = { person: Map<string, string>; group: Map<number, string>; metric: Map<number, string>; dashboard: Map<number, string>; deck: Map<number, string>; workflow: Map<number, string> };
 
 const MAX_TAGS = WORKSPACE_EXPORT_LIMITS.tags;
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
@@ -140,7 +148,7 @@ const SOURCES = new Set(["web_form", "mail", "slack", "telegram", "api"]);
 
 /** A widget's settings as the template made them, with the View Design and Comparisons of the widget it was made from. */
 function withSource(templated: WidgetSettings, source: WidgetSettings | undefined): WidgetSettings {
-  return { ...templated, ...(source?.compare?.length ? { compare: source.compare } : {}), ...(source?.design ? { design: source.design } : {}) };
+  return { ...templated, ...(source?.compare ? { compare: source.compare } : {}), ...(source?.compareTarget === false ? { compareTarget: false } : {}), ...(source?.design ? { design: source.design } : {}) };
 }
 /** The settings of a widget shape on a slide, which the editor keeps as JSON text. */
 function sourceSettings(shape: SlideShape | undefined): WidgetSettings | undefined {
@@ -173,7 +181,23 @@ type Ctx = {
   filled: (slots: Slot[]) => string[][] | null;
   slotFiles: (slots: Slot[]) => { label: string; multiple?: true }[];
   shownDashboards: number;
+  /** Whether everything is read, seen by the actor or not: only for the demo, whose people are made up. */
+  everything: boolean;
 };
+
+/** The dashboards the file is made of: those the actor sees, or every one. */
+async function dashboardsOf(c: Ctx) {
+  if (!c.everything) return visibleDashboards(c.ws, c.actor.personId);
+  const { data } = await db().from("dashboards").select("*").eq("workspace_id", c.ws).order("id");
+  return (await openRows("dashboards", c.ws, data)) as Awaited<ReturnType<typeof visibleDashboards>>;
+}
+
+/** The decks the file is made of: those the actor sees, or every one. */
+async function decksOf(c: Ctx): Promise<{ id: number }[]> {
+  if (!c.everything) return visibleDecks(c.ws, c.actor.personId);
+  const { data } = await db().from("decks").select("id").eq("workspace_id", c.ws).order("id");
+  return (data ?? []).map((d) => ({ id: d.id as number }));
+}
 
 /** The header, Groups, Themes and people. */
 async function groupsThemesPeople(c: Ctx): Promise<void> {
@@ -229,7 +253,7 @@ async function groupsThemesPeople(c: Ctx): Promise<void> {
 async function metricRecords(c: Ctx): Promise<void> {
   const { actor, ws, records, skip, fit, over, allMetrics, personLabel, metricLabel, metrics } = c;
   // Metrics: those the Owner sees. Labels follow the order of their ids.
-  const seen = await visibleMetricIds(ws, actor.personId, allMetrics);
+  const seen = c.everything ? new Set(allMetrics.map((m) => m.id)) : await visibleMetricIds(ws, actor.personId, allMetrics);
   const hidden = allMetrics.filter((m) => !seen.has(m.id)).length;
   if (hidden) skip("Metrics", `${hidden} Metric${hidden === 1 ? "" : "s"}`, `${hidden === 1 ? "It is" : "They are"} not in the file because ${hidden === 1 ? "it is" : "they are"} shared only with others: ask ${hidden === 1 ? "its owner" : "their owners"} to share ${hidden === 1 ? "it" : "them"} with you before you export. A Workspace Export holds what you may see.`);
   const tags = (await tagSight(actor)).namesByMetric;
@@ -252,20 +276,31 @@ async function metricRecords(c: Ctx): Promise<void> {
     over.length = 0;
     const name = fit.plain(m.name, 120);
     const description = fit.plain(m.description, WORKSPACE_EXPORT_LIMITS.metricDescription);
+    const note = fit.plain(m.calculation_note, WORKSPACE_EXPORT_LIMITS.metricCalculationNote);
     const unit = fit.plain(m.unit, 20);
-    if (!name || description === null || unit === null) { skip("Metric", m.name || "(unnamed)", `Left out: ${over[0] ?? "it has no name"}.`); continue; }
+    if (!name || description === null || note === null || unit === null) { skip("Metric", m.name || "(unnamed)", `Left out: ${over[0] ?? "it has no name"}.`); continue; }
     let formula: string | undefined;
-    if (m.formula) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
+    // A Total's formula only names its parts for the core's own rules: its list goes in a record of its own.
+    if (m.formula && !m.total) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
     const file: MetricFile = {
-      format: "ziffr.metric/1", name, ...(description ? { description } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
+      // The newer format only for a Metric that has a Calculation Note, so an older Ziffr reads every other (spec 0060).
+      format: note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
       ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: m.submission_rule,
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}), ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method } : {}),
-      ...(formula ? { formula } : { sources: (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),
+      ...(formula ? { formula } : m.total ? {} : { sources: (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),
     };
     const problem = exportDocumentProblem("metric", file);
     if (problem) { skip("Metric", name, `Left out: ${problem}`); continue; }
     files.set(m.id, file);
+  }
+  // A Total stays only where every Metric it adds up, past ones too, is in the file: a shorter list would add up wrong.
+  // Which is missing is not said, as the Total's page does not say it.
+  const lists = candidates.some((m) => m.total && files.has(m.id)) ? await readParts(ws) : {};
+  for (const m of candidates) {
+    if (!m.total || !files.has(m.id) || (!m.inputs_withheld && (lists[m.id] ?? []).every((p) => files.has(p.part)))) continue;
+    skip("Metric", m.name, "Left out: it adds up Metrics that are not in the file.");
+    files.delete(m.id);
   }
   // A Derived Metric stays only while the Metrics its formula names do (and its formula holds): drop until nothing changes.
   for (let again = true; again;) {
@@ -283,7 +318,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     if (!file) continue;
     const label = `m${metricLabel.size + 1}`;
     metricLabel.set(m.id, label);
-    metrics.push({ label, id: m.id, period: m.period, polarity: m.polarity, derived: m.formula !== null, name: file.name });
+    metrics.push({ label, id: m.id, period: m.period, polarity: m.polarity, derived: m.formula !== null, name: file.name, ...(m.total?.targets === "parts" ? { noTargets: true } : {}) });
     const seenTag = new Set<string>();
     const names = (tags.get(m.id) ?? []).filter((t) => {
       const key = t.toLowerCase();
@@ -300,16 +335,22 @@ async function metricRecords(c: Ctx): Promise<void> {
     const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}) };
     records.push(rec);
   }
+  // After every Metric, so a list names only Metrics already read.
+  for (const m of candidates) {
+    if (!m.total || !files.has(m.id)) continue;
+    const parts = (lists[m.id] ?? []).map((p) => ({ metric: metricLabel.get(p.part)!, first: p.first, ...(p.last ? { last: p.last } : {}) }));
+    records.push({ kind: "total", metric: metricLabel.get(m.id)!, targets: m.total.targets, open: m.total.open, parts } satisfies TotalRecord);
+  }
   if (contactSubmitters) skip("Submitters", `${contactSubmitters} Contact${contactSubmitters === 1 ? "" : "s"} or people without an email address`, "Not in the file as Submitters: a Contact's details never travel, and a person without an address cannot be invited.");
 
 }
 
 /** Dashboards, as templates whose Slots are filled with Metrics of the file. */
 async function dashboardRecords(c: Ctx): Promise<void> {
-  const { actor, ws, records, skip, fit, plainOrSkip, allMetrics, labelOf, filled, slotFiles } = c;
+  const { ws, records, skip, fit, plainOrSkip, allMetrics, labelOf, filled, slotFiles } = c;
   // Dashboards, decks and Workflows, as templates whose Slots are filled with the Metrics of the file.
 
-  const dashboards = await visibleDashboards(ws, actor.personId);
+  const dashboards = await dashboardsOf(c);
   const { data: widgetRows }: { data: Record<string, unknown>[] | null } = dashboards.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title, x, y, w, h").eq("workspace_id", ws).in("dashboard_id", dashboards.map((d) => d.id)) : { data: [] };
   const { data: kindRows } = dashboards.length ? await db().from("dashboards").select("id, kind").eq("workspace_id", ws).in("id", dashboards.map((d) => d.id)) : { data: [] };
   const kindOf = new Map((kindRows ?? []).map((r) => [r.id as number, r.kind as string]));
@@ -339,7 +380,7 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     if (why) { skip("Dashboard", name, `Left out: ${why}`); continue; }
     const carried = doc.widgets.length;
     const lost = widgets.length - carried;
-    if (lost > 0) skip("Dashboard", name, `${lost} widget${lost === 1 ? "" : "s"} stay behind: free layouts and views the file does not know.`);
+    if (lost > 0) skip("Dashboard", name, `${lost} widget${lost === 1 ? "" : "s"} stay behind: note widgets, free layouts and views the file does not know.`);
     if (t.notices.length) skip("Dashboard", name, t.notices.join(" "));
     if (d.intro && String(d.intro).trim()) skip("Dashboard", name, "Its introduction stays behind: the file holds no dashboard introductions.");
     const label = `d${labelOf.dashboard.size + 1}`;
@@ -352,34 +393,37 @@ async function dashboardRecords(c: Ctx): Promise<void> {
 
 /** Decks, as templates whose Slots are filled with Metrics of the file. */
 async function deckRecords(c: Ctx): Promise<void> {
-  const { actor, ws, records, skip, fit, plainOrSkip, allMetrics, themeLabel, labelOf, filled, slotFiles, shownDashboards } = c;
-  const decks = await visibleDecks(ws, actor.personId);
+  const { ws, records, skip, fit, plainOrSkip, allMetrics, themeLabel, labelOf, filled, slotFiles, shownDashboards } = c;
+  const decks = await decksOf(c);
   for (const [what, table, shown] of [["Dashboards", "dashboards", shownDashboards], ["Decks", "decks", decks.length]] as const) {
     const { count } = await db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", ws);
     const unseen = (count ?? 0) - shown;
     if (unseen > 0) skip(what, `${unseen} of them`, `Not in the file because ${unseen === 1 ? "it is" : "they are"} shared only with others: ask their owners to share ${unseen === 1 ? "it" : "them"} with you before you export.`);
   }
-  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name, theme_id").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
+  const { data: deckRows } = decks.length ? await db().from("decks").select("id, name, theme_id, made").eq("workspace_id", ws).in("id", decks.map((d) => d.id)) : { data: [] };
   for (const row of [...(deckRows ?? [])].sort((a, b) => (a.id as number) - (b.id as number))) {
+    const name = plainOrSkip("Deck", String(row.name), row.name, 80);
+    if (!name) continue;
+    // The file carries slides drawn in the editor. A deck Ziffr makes has none, which is the reason to give.
+    if (row.made === true) { skip("Deck", name, "Left out: Ziffr makes its slides, and a Workspace Export does not carry such a deck."); continue; }
     // One deck's document at a time: a document may be megabytes.
     const d = { ...row, document: (await db().from("decks").select("document").eq("id", row.id as number).eq("workspace_id", ws).maybeSingle()).data?.document };
-    const name = plainOrSkip("Deck", String(d.name), d.name, 80);
-    if (!name) continue;
     try {
       const raw = storedSlides(d.document);
       if (!raw.length) throw new Error("it has no slides");
       const total = raw.reduce((n, s) => n + s.length, 0);
       const cleaned = raw.map(cleanSlideShapes);
-      const t = toDeckTemplate(cleaned.map((c) => c.shapes), allMetrics, {});
-      const doc: DeckTemplateFile = {
-        format: "ziffr.deck-template/1", name, slots: slotFiles(t.slots) as DeckTemplateFile["slots"],
-        slides: t.body.slides.map((s, i) => ({ shapes: s.shapes.flatMap((sh: SlideShape, j) => slideShapeOf(sh.widget ? { ...sh, widget: { ...sh.widget, settings: withSource(sh.widget.settings, sourceSettings(cleaned[i]?.shapes[j])) } } : sh, new Map(), fit)) })),
-      };
+      // The Owner's own file carries the words as they are typed; the notices below say where they hold numbers.
+      const t = toDeckTemplate(cleaned.map((c) => c.shapes), allMetrics, {}, [], storedCovers(d.document), { keep: true });
+      const doc = deckFile({
+        name, slots: slotFiles(t.slots) as DeckTemplateFile["slots"],
+        slides: t.body.slides.map((s, i) => ({ ...(s.cover ? { cover: true } : {}), shapes: s.shapes.flatMap((sh: SlideShape, j) => slideShapeOf(sh.widget ? { ...sh, widget: { ...sh.widget, settings: withSource(sh.widget.settings, sourceSettings(cleaned[i]?.shapes[j])) } } : sh, new Map(), fit)) })),
+      });
       const kept = doc.slides.reduce((n, s) => n + s.shapes.length, 0);
       const fills = filled(t.slots);
       const why = !fills ? "it draws a Metric that is not in the file" : exportDocumentProblem("deck", doc);
       if (why) throw new Error(why);
-      if (kept < total) skip("Deck", name, `${total - kept} shape${total - kept === 1 ? "" : "s"} stay behind: images, arrows, lines, notes and drawings are not in the file.`);
+      if (kept < total) skip("Deck", name, `${total - kept} shape${total - kept === 1 ? "" : "s"} stay behind: images, arrows, lines, notes, drawings and Snapshot Parts are not in the file.`);
       if (t.notices.length) skip("Deck", name, t.notices.join(" "));
       const theme = d.theme_id ? themeLabel.get(d.theme_id as number) : undefined;
       const label = `k${labelOf.deck.size + 1}`;
@@ -441,8 +485,14 @@ async function shareRecords(c: Ctx): Promise<void> {
 
 }
 
+/** The records of Set ups from Packs stay behind, and the Owner is told: the file holds no Positions (spec 0058). */
+async function setUpRecordsStay(c: Ctx) {
+  const { count } = await db().from("pack_setups").select("id", { count: "exact", head: true }).eq("workspace_id", c.ws);
+  if (count) c.skip("Set ups from Packs", `${count} record${count === 1 ? "" : "s"}`, "Not in the file: the record of a Set up, with its lines and who fills each Position. What it made is in the file.");
+}
+
 /** Reads everything but the numbers into records, as the actor, and says what does not fit. */
-async function plan(actor: Actor): Promise<Plan> {
+async function plan(actor: Actor, everything = false): Promise<Plan> {
   const ws = actor.workspaceId;
   const leftOut: LeftOut[] = [];
   const skip = (what: string, name: string, why: string) => void leftOut.push({ what, name, why });
@@ -480,7 +530,7 @@ async function plan(actor: Actor): Promise<Plan> {
       const label = first ? fitsLabel(s.multiple && (s.exampleIds ?? []).length > 1 ? `${first} and more` : first, 60) : null;
       return { label: label ?? `Metric ${i + 1}`, ...(s.multiple ? { multiple: true as const } : {}) };
     }),
-    shownDashboards: 0,
+    shownDashboards: 0, everything,
   };
   await groupsThemesPeople(c);
   await metricRecords(c);
@@ -488,11 +538,28 @@ async function plan(actor: Actor): Promise<Plan> {
   await deckRecords(c);
   await workflowRecords(c);
   await shareRecords(c);
+  await setUpRecordsStay(c);
   // More of a kind than the format holds is refused now, before a byte goes out, not found by the writer half way.
   const kinds = new Map<string, number>();
   for (const r of records) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
   for (const [kind, max] of Object.entries(WORKSPACE_EXPORT_LIMITS.perKind)) if ((kinds.get(kind) ?? 0) > max) throw new Error(`This Workspace has more ${kind} records than a Workspace Export holds (${max.toLocaleString("en")}).`);
-  return { records, leftOut, workspaceName: headerName, yearStart, metrics };
+  // A file that holds a Total is the newer format, which an older Ziffr refuses by name (spec 0058).
+  if (records.some((r) => r.kind === "total")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_TOTALS_FORMAT;
+  const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
+  return { records, leftOut, workspaceName: headerName, yearStart, metrics, labels };
+}
+
+/**
+ * The whole demo read as the records of a Workspace Export, with which row each label stands for: what a Practice
+ * Workspace is filled from (spec 0063). SECURITY: only ever the demo, whose people and numbers are made up, so it reads
+ * everything (also what its Owner is not shared), asks for no sign-in and writes nothing (not even the Audit Log, which the demo's guard would refuse); any other
+ * Workspace is refused. Who may copy it is decided by the caller.
+ */
+export async function demoAsRecords(owner: Actor): Promise<{ records: AsyncGenerator<WorkspaceExportRecord>; labels: ExportLabels; totals: Set<string> }> {
+  if (owner.workspaceId !== DEMO_WORKSPACE_ID) throw new Forbidden();
+  const p = await plan(owner, true);
+  const totals = new Set(p.records.flatMap((r) => (r.kind === "total" ? [r.metric] : [])));
+  return { records: recordsOf(owner, p, { values: 0, leftOut: 0 }), labels: p.labels, totals };
 }
 
 /** What the file will hold, apart from the numbers, and what stays out of it: for the page before the download. Owner only. */
@@ -516,6 +583,8 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   // end of the range for a Metric where lower is better, the lower end otherwise (compare.ts, targetFor).
   const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).order("kind").order("period_start").order("id").range(from, to));
   for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
+    // A Total that takes its Metrics' targets has none of its own to carry.
+    if (m.noTargets && r.kind === "target") continue;
     if (typeof r.value !== "number") { tally.leftOut++; continue; }
     const record: TargetRecord | ProjectionRecord = r.kind === "target"
       ? { kind: "target", metric: m.label, period: r.period_start, ...(m.polarity === "lower" ? { max: r.value } : { min: r.value }) }

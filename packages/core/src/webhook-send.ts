@@ -9,6 +9,7 @@ import { openWorkflowRow } from "./workflow-rows";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { webhookRules } from "./webhook-trial";
+import { heldBack } from "./practice";
 import { deliverNotice, linkTo, refFor } from "./deliveries";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { openNames, openOne, openRows } from "./sealed-columns";
@@ -21,7 +22,7 @@ import { personalWebhookMayRun, tellPersonSwitchedOff } from "./personal-webhook
 import { mayPeekWaitingValue, personalWebhookMayHear } from "./personal-webhook-hearing";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { alertConditionOf, alertContext, viewAt } from "./alert-firing";
-import { alertHolds } from "./alert-rules";
+import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
 import type { DoneReason } from "./webhook-events";
@@ -100,7 +101,9 @@ async function alertFired(send: Send, env: Omit<MessageEnvelope, "replyText">, m
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at || m.formula) return null;
   const view = await viewAt(ctx, m, period);
-  if (!view || view.pending || view.value === null) return null;
+  // A total that is running again says nothing to a step that waits for a final one (spec 0077), nor anything at all
+  // while the Workflow still checks or approves it.
+  if (!view || view.pending || view.held || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
   // The Metric must still be on the Workflow whose step fired, and the step's condition must still be true of that value:
   // a value corrected, or a level edited, since it was queued is not announced as a crossing.
   if ((await db().from("metrics").select("workflow_id").eq("id", m.id).eq("workspace_id", ws).maybeSingle()).data?.workflow_id !== send.workflow_id) return null;
@@ -126,7 +129,8 @@ async function personalValueMessage(send: Send, env: Omit<MessageEnvelope, "repl
   const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
   const link = linkTo(`/metrics/${metric.id}`);
   if (send.type === "value.recorded") {
-    if (!view || view.pending || view.value === null) return null;
+    // Nor a running total: it is told once it is final.
+    if (!view || view.pending || view.soFar || view.value === null) return null;
     return buildValueRecordedMessage({ metric, period, value: at(view.value) ?? "", target: at(view.target.value), link }, env);
   }
   if (!view) return null;
@@ -156,11 +160,13 @@ async function personalAlertFired(send: Send, env: Omit<MessageEnvelope, "replyT
   const ctx = await alertContext(ws);
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at) return null;
-  const view = await viewAt(ctx, m, period);
-  if (!view || view.value === null) return null;
+  const view = await viewAt(ctx, m, period, personId);
+  if (!view || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
   // A Derived Metric waits when any input waits, and who may see that input is not who owns the Derived Metric: its
   // waiting value is never sent out.
   if (view.pending && (m.formula || !(alert.include_unapproved === true && (await mayPeekWaitingValue(ws, personId, m, period))))) return null;
+  // A running total the Workflow still checks or approves goes only to a person who may see a waiting value.
+  if (view.held && !(await mayPeekWaitingValue(ws, personId, m, period))) return null;
   if (!alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target })) return null;
   const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
   const level = c.kind === "at_or_above" || c.kind === "below" ? c.value : c.share;
@@ -259,8 +265,10 @@ async function sendOne(send: Send, signal?: AbortSignal): Promise<Outcome> {
   // A trial's sends stop when the operator switches trial Webhooks off or the trial ends; a trial never reaches private hosts.
   const rules = await webhookRules(ws);
   if (!rules.allowed) return { state: "dropped" };
-  const { data } = await db().from("webhooks").select("id, name, url, secret, secret_previous, secret_previous_until, events, disabled_at, owner_id, metric_ids").eq("id", send.webhook_id).eq("workspace_id", ws).maybeSingle();
+  const { data } = await db().from("webhooks").select("id, name, url, secret, secret_previous, secret_previous_until, events, disabled_at, owner_id, metric_ids, created_by").eq("id", send.webhook_id).eq("workspace_id", ws).maybeSingle();
   if (!data || data.disabled_at || (send.type !== "ping" && !((data.events as string[]) ?? []).includes(send.type))) return { state: "dropped" };
+  // From a Practice Workspace (spec 0063) only to a Webhook its person made.
+  if (await heldBack(ws, "webhook", { recipientId: String(data.created_by ?? "") })) return { state: "dropped" };
   // A Personal Webhook (spec 0037) hears as its person (buildMessage); while its Workspace does not allow them, or its
   // person is not an Owner, Admin or Member, it hears nothing at all.
   const ownerId = typeof data.owner_id === "string" ? data.owner_id : null;
@@ -338,6 +346,8 @@ export async function sendWaitingWebhooks(limit = 50, onlyWorkspaceId?: string):
   const keep = await daysStrict("ZIFFR_KEEP_WEBHOOK_LOG_DAYS").catch(() => null);
   if (keep !== null) await db().from("webhook_sends").delete().in("state", ["delivered", "failed", "dropped"]).lt("created_at", new Date(Date.now() - keep * 86_400_000).toISOString());
   await db().from("webhook_send_days").delete().lt("day", new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10));
+  // What deleted Trial Workspaces had sent counts for a day only (spec 0072).
+  await db().from("trial_spent").delete().lt("spent_at", new Date(Date.now() - 2 * 86_400_000).toISOString());
   // Personal Webhooks the database ended (a deleted account, a membership gone another way) get their Audit Log entry here.
   await recordPersonalWebhookEnds().catch(() => {});
   await db().from("webhook_person_send_days").delete().lt("day", new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10));

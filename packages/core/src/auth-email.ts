@@ -8,6 +8,7 @@ import { isAddress, mailEnabled, sendMail, type MailTransport } from "./mail";
 import { emailHtml } from "./branded-email";
 import { themeLook } from "./theme-look";
 import { settingsInEffect } from "./settings-in-effect";
+import { adminAddress } from "./admin-address";
 
 /** How far a hook call's timestamp may be from now, in seconds, either way. */
 export const AUTH_HOOK_TOLERANCE_SECONDS = 300;
@@ -64,12 +65,14 @@ export function authHookSigned(secrets: Buffer[], headers: { id: string | null; 
   });
 }
 
-/** Where a link may lead after verifying: this Ziffr's own address and below it, nowhere else, so the hook can never
- * be used to send people elsewhere with a working sign-in. */
+/** Where a link may lead after verifying: this Ziffr's own address (or its Admin Address, spec 0066) and below it,
+ * nowhere else, so the hook can never be used to send people elsewhere with a working sign-in. */
 function redirectInside(redirectTo: unknown, site: string): string | null {
   if (redirectTo === undefined || redirectTo === null || redirectTo === "") return site;
   if (typeof redirectTo !== "string" || redirectTo.length > 2000) return null;
-  return redirectTo === site || redirectTo.startsWith(`${site}/`) ? redirectTo : null;
+  const admin = adminAddress();
+  const own = admin.state === "on" ? [site, admin.origin] : [site];
+  return own.some((o) => redirectTo === o || redirectTo.startsWith(`${o}/`)) ? redirectTo : null;
 }
 
 /** The address of Supabase Auth that people's browsers reach. */
@@ -89,14 +92,15 @@ const WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subject: string; l
 
 const ENDING = "The link works once, for an hour. If you did not ask for it, ignore this email: nobody signs in without the link.";
 
-/** One email: the plain text (always sent, the link as it is) and the same words as HTML in Ziffr's own look. A sign-in
- * email goes out before the person has a Workspace, so it carries the Installation's look (Ziffr's default Theme, its
- * name as the wordmark) and never anything of a Workspace. The link is a button; the address is only a small line
- * under it. */
+/** One email: the plain text (always sent, the whole link on a line of its own) and the same words as HTML in Ziffr's
+ * own look. A sign-in email goes out before the person has a Workspace, so it carries the Installation's look (Ziffr's
+ * default Theme, its name as the wordmark) and never anything of a Workspace. In the HTML the link is a button. */
 export function authMail(to: string, subject: string, lead: string, button: string, url: string) {
   const look = themeLook(undefined, "Ziffr");
-  const html = emailHtml(look, { text: lead.replace(/:$/, "."), action: { label: button, url, fallback: "Or copy this address into your browser:" }, after: ENDING, preheader: ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
-  return { to, subject, text: `${lead}\n\n${url}\n\n${ENDING}`, html };
+  const text = `${lead}\n\n<${url}>\n\n${ENDING}`;
+  const action = { label: button, url };
+  const html = emailHtml(look, { text, action, preheader: ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
+  return { to, subject, text, html, action };
 }
 
 /** Sends the email of one hook call, already checked for its signature: the sign-in link for its kind, to the
@@ -131,7 +135,8 @@ export async function sendAuthEmail(payload: unknown, transport?: MailTransport)
   }
   for (const m of mails) {
     try {
-      await sendMail(m, transport);
+      // A sign-in email belongs to no Workspace.
+      await sendMail(m, null, transport);
     } catch {
       // The mail server's own words stay out of Auth's log and the browser alike.
       throw new AuthEmailRefused("send_failed");

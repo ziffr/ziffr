@@ -9,6 +9,9 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API.
 
 - `firstAsksFor` (first-asks.ts): the sentence under a new Metric on the Metric page in the app, read from the Outbox; the API has no such page
+- `addSubmitterWithAnswer` (who-submits.ts): adding one person under Who submits on the Metric page, with the sentence of what was sent; a program changes Submitters with set_submitters
+- `submitterChoices` (who-submits.ts): the list of people to add under Who submits on the Metric page in the app; a program names them from its list of people
+- `askingStops` (prompt-preview.ts): what the Metric page in the app says about stopped requests (who unsubscribed, to its owner, Editors and the person); a program reads Submitters through the API
 - `nextPromptWays` (prompt-preview.ts): the line under each submitter on the Metric page in the app, where their next Prompt goes and why; a program sets Sources and reads Metrics through the API
 - `metricQuickLook` (quick-look.ts): the slide-over beside a list or Widget in the app; a program reads a Metric through the API
 - `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's "N open" mark opens in the app; a program lists Actions through the API's actions endpoint
@@ -19,6 +22,18 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `sendableMetrics` (send-values-options.ts): the picker on Connectors → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
+- `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
+- `addTotalPart` (total-changes.ts): what a Total adds up is changed on its page in the app, where a person confirms what others learn (spec 0058)
+- `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
+- `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)
+- `setTotalTargets` (total-changes.ts): where a Total's target comes from, chosen on its page in the app (spec 0058)
+- `totalOpening` (total-opening.ts): the lists its owner confirms before opening a Total; no program opens or closes one (spec 0058)
+- `openTotal` (total-opening.ts): only a Total's owner opens it, in the app, never an Access Key or an assistant (spec 0058)
+- `closeTotal` (total-opening.ts): only a Total's owner closes it, in the app, never an Access Key or an assistant (spec 0058)
+- `totalChoices` (total-page.ts): the list in the "Add up Metrics" form; a program lists Metrics through the API
+- `totalPage` (total-page.ts): what a Total's page draws besides its values; a program reads those through the API
+- `totalsCounting` (total-page.ts): what the archive dialog in the app asks about a Metric that Totals add up
+- `emptyInLink` (view-links.ts): the note in the View links panel before a link is made; a program's preview of a Share Proposal carries the data itself
 - `listPicker` (analysis-picker.ts): the list of Methods on the Analysis Canvas in the app, fitted to the Metrics on the canvas; analyses are not in the API yet
 - `runPicker` (analysis-picker.ts): runs the Method picked on the Analysis Canvas in the app; analyses are not in the API yet (the core takes the Actor first, so adding them later is a small step)
 - `createDashboardFromBody` (dashboard-templates.ts): the same as making a dashboard from a template, for a template that is not stored; only a Workspace import uses it
@@ -39,27 +54,124 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `canvasExplain` (dashboards.ts): the dashboard canvas
 - `readyFor` (analysis-picker.ts): what is ready for one Metric on its page; the analyses are reached through the Takeaway reads, not as an operation of their own
 - `newDeckFor` (deck-additions.ts): Deck building
+- `newDeckFromSnapshot` (deck-snapshots.ts): Deck building
 - `createDeckFromTemplate` (deck-templates.ts): Deck Templates
+- `createFilledDeck` (deck-templates.ts): Deck Templates
 - `createDeck` (decks.ts): Deck building
 - `saveDeck` (decks.ts): Deck building
 - `renameDeck` (decks.ts): Deck building
 - `deleteDeck` (decks.ts): Deck building
 - `setDeckFooter` (decks.ts): Deck building
 - `setDeckTheme` (decks.ts): Deck building
+- `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
+- `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
+- `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
+- `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
+- `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
+- `marketplacePackToStart` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace
 - `updateFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplaceUpdates` (marketplace.ts): the Marketplace
+- `marketplaceReportLinks` (marketplace.ts): the Marketplace
+- `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
+- `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
+- `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
+- `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `comparePackDraftUpload` (pack-draft-upload.ts): shows a creator what an uploaded file would do to their draft (spec 0073); no Access Key reaches a draft
+- `uploadPackDraft` (pack-draft-upload.ts): a creator uploads a Pack file at the Packs page (spec 0073); no Access Key reaches a draft
+- `replacePackDraftFromUpload` (pack-draft-upload.ts): a creator replaces their draft at the Packs page after seeing what changes (spec 0073)
+- `importPackDraftFromGithub` (pack-draft-github.ts): a creator imports a Pack file from GitHub at the Packs page (spec 0073); no Access Key reaches a draft
+- `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
+- `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
+- `packPublishing` (pack-draft-publish.ts): whether the Packs page offers a creator to publish (spec 0073); publishing needs a person in a browser
+- `preparePackHandOver` (pack-draft-publish.ts): a creator publishes their draft in a browser, where the Marketplace asks for a code (spec 0073); no Access Key reaches a draft
+- `keepPackStatusKey` (pack-draft-publish.ts): keeps what the Marketplace's window answered in the creator's browser (spec 0073); no Access Key reaches a draft
+- `refreshPackStatus` (pack-draft-publish.ts): a creator asks at the Packs page where their draft stands (spec 0073); no Access Key reaches a draft
+- `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
+- `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
+- `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
+- `widgetAsTemplate` (templates.ts): a widget read as a Widget Template for a Pack Draft, in memory (spec 0073); no Access Key reaches a draft
+- `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft
+- `addToPackDraft` (pack-draft-items.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftItems` (pack-draft-items.ts): what is in a Pack Draft is shown to its creator in person (spec 0073), never to an Access Key
+- `previewPackDraftRetake` (pack-draft-items.ts): the changes are shown to the draft's creator before one item is taken again (spec 0073); no Access Key reaches a draft
+- `retakePackDraftItem` (pack-draft-items.ts): a person confirms taking one item of their Pack Draft again (spec 0073); no Access Key reaches a draft
+- `previewPackDraftRemoval` (pack-draft-remove.ts): the draft's creator sees what else would go before confirming a removal (spec 0073); no Access Key reaches a draft
+- `removePackDraftItem` (pack-draft-remove.ts): a person confirms removing one item from their Pack Draft (spec 0073); no Access Key reaches a draft
+- `packDraftAbout` (pack-draft-steps.ts): what "Tell people" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftAbout` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftSetUp` (pack-draft-steps.ts): what "Set-up questions" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `savePackDraftMadeFor` (pack-draft-made-for.ts): the creator's own statement and tick, given in person after looking (spec 0073); no Access Key reaches a draft
+- `madeForOf` (pack-draft-made-for.ts): what a draft says it is made for and whether the tick holds, read for its creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `readPublishing` (pack-draft-record.ts): the sealed record of a draft's publishing, read by the core for its creator (spec 0073); no Access Key reaches a draft
+- `keepPublishing` (pack-draft-record.ts): writes that record for the draft's creator (spec 0073); no Access Key reaches a draft
+- `savePackDraftSetUp` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `previewPackDraft` (pack-draft-steps.ts): a draft is previewed by its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `readIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `installIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `readIncludedUpdate` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `updateIncludedPack` (included-packs.ts): Ziffr's own Packs, installed by a person at the Packs page
 - `saveSeriesRows` (metrics.ts): editing Target Series and Projections in a table (the API has its own)
 - `removeSeriesRows` (metrics.ts): editing Target Series and Projections in a table (the API has its own)
+- `setAskNote` (metrics.ts): setting Ask for a note on the Metrics ticked in the app's list; a program changes it one Metric at a time through the API's update (ask_for_note)
 - `packSetupOptions` (pack-setup.ts): Packs
+- `planPackSetup` (pack-setup-plan.ts): Packs
+- `buildSetup` (pack-setup-build.ts): Packs
+- `startSetupRecord` (pack-setup-record.ts): Packs
+- `resumeSetupRecord` (pack-setup-record.ts): Packs
+- `recordedSetups` (pack-setup-record.ts): Packs
+- `addingTo` (pack-setup-adding.ts): Packs
+- `additionsFor` (pack-setup-adding.ts): Packs
+- `makeTotal` (pack-setup-totals.ts): Packs
+- `packLineStart` (pack-setup-adding.ts): Packs
+- `setupPeople` (pack-setup-build.ts): Packs
+- `stillMade` (pack-setup-record.ts): Packs
+- `claimGuidedRecord` (pack-setup-record.ts): Packs
+- `dropIdleGuided` (pack-setup-record.ts): Packs
+- `startOptions` (pack-start.ts): Packs
+- `startPackStep` (pack-start.ts): Packs
+- `checkStart` (pack-start.ts): Packs
+- `startDrawing` (pack-start.ts): Packs
+- `startScreen` (pack-start.ts): Packs
+- `packAfter` (pack-after.ts): Packs
+- `packCards` (pack-after-card.ts): after a guided set-up, on the Pack's own screens
+- `holderPositions` (pack-after-holder.ts): after a guided set-up, on the Pack's own screens
+- `packHolders` (pack-after-holder.ts): after a guided set-up, on the Pack's own screens
+- `packHolderPlan` (pack-after-holder.ts): after a guided set-up, on the Pack's own screens
+- `changePackHolder` (pack-after-holder.ts): after a guided set-up, on the Pack's own screens; a program saves the Workflow, shares and chooses the Stand-in one by one
+- `packInvitees` (pack-after-invite.ts): Packs
+- `packInvite` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens
+- `ownChecks` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a program reads its person's open Actions
+- `sendFirstPackNumber` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a person's first value, typed by them
+- `confirmPackNumber` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a program confirms its person's Self-check on the Action
+- `invitePackPeople` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; inviting is a person's own press
+- `packNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens
+- `setPackNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens; a program sets targets with set_target_series
+- `packProviders` (pack-after-providers.ts): after a guided set-up, on the Pack's own screens
+- `setPackProviders` (pack-after-providers.ts): after a guided set-up, on the Pack's own screens; a program uses set_submitters and set_metric_workflow
+- `recordedHolders` (pack-setup-record.ts): Packs
+- `noteHolder` (pack-setup-record.ts): Packs
+- `installedSource` (pack-start.ts): Packs
+- `roomOf` (pack-start.ts): Packs
+- `ended` (pack-start.ts): Packs
+- `contextOf` (pack-start.ts): Packs
+- `addContacts` (pack-start.ts): Packs
+- `contactRoom` (pack-start.ts): Packs
+- `joinPeriodWorkflows` (period-workflows.ts): First Steps and a Pack's guided set-up put Metrics into a Workflow for their period; a program uses set_metric_workflow
+- `setUpStep` (pack-setup.ts): Packs
+- `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
+- `roomFor` (pack-setup-install.ts): Packs
+- `roomNow` (pack-setup-install.ts): Packs
 - `setUpFromPack` (pack-setup.ts): Packs
 - `tagMetricFromEntry` (pack-tags.ts): Packs
 - `tagsLeftOffEntry` (pack-tags.ts): Packs
@@ -82,16 +194,23 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
 - `fillInValue` (fill-in.ts): the Metric's or Workflow's owner filling in for a Submitter, on the Period Record in the app; the API and the MCP Server do not fill in for anyone (spec 0046, owner's decision), and a program submits its own values with its Access Key
 - `fillInOffer` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for, to draw the button in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
+- `undoOffers` (undo-offer.ts): reads what the viewer may still undo, to draw the Undo button in the app; changes nothing, and a program learns it from the refusal of an Undo
 - `workflowFillIns` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for on the Workflows page, to draw the buttons in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `showSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
+- `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `saveSlideLayout` (templates.ts): saving and managing templates and slide layouts
 - `saveDeckTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveWorkflowTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveDashboardTemplate` (templates.ts): saving and managing templates and slide layouts
+- `knownOfPicked` (pack-export-guide.ts): what installed Packs say of things already picked, a part of Export as Pack and of a Pack Draft's steps; not a read of its own
+- `previewOfChecked` (packs.ts): the preview of a file already checked, a part of previewing a Pack and a Pack Draft; not a read of its own
+- `deckAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
+- `workflowAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
+- `dashboardAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `renameTemplate` (templates.ts): saving and managing templates and slide layouts
 - `deleteTemplate` (templates.ts): saving and managing templates and slide layouts
 - `nameVersion` (version-history.ts): a page's version history
@@ -143,6 +262,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `rejectFeedback` (feedback-review.ts): the same queue, rejecting with a reason
 - `optOutOfEmail` (email-opt-out.ts): one's own email choices
 - `optBackIn` (email-opt-out.ts): one's own email choices
+- `askToResumeEmail` (email-resume.ts): the owner's button under Who submits that has one person asked whether they want requests by email again; it sends a message to a person, so a person at the screen does it
 - `setTellStopped` (tell.ts): one's own "stop telling me" setting
 - `updateMyProfile` (profile.ts): one's own profile
 - `setMyAppearance` (profile.ts): one's own Appearance
@@ -152,7 +272,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `sendTestMessage` (test-message.ts): a Test Message to oneself, for the app's buttons; a program cannot message a person (spec 0052)
 - `setMyPromptWays` (ways-in-and-out.ts): one's own Delivery Preference for Prompts from the Setup Guide's Ways in and out step, only with ways that work here (spec 0052); a program sets its person's preference through the app
 - `waysInAndOut` (ways-in-and-out.ts): the Setup Guide's Ways in and out step for the viewer, in words; for the app's page only (spec 0052)
-- `teamSetup` (team-setup.ts): the Setup Guide's Team step for an Owner or Admin; it carries Business Functions, which no program may read, so for the app's page only (spec 0052)
+- `inviteGate` (invite-gate.ts): the words above a closed invite form in the app, with the asking Owner's own buttons; a program learns of a closed gate from the refusal of the API's invitation (spec 0040)
 - `startSetupGuide` (setup-guide.ts): the Setup Guide is for people in the app (spec 0052); programs never set up a Workspace
 - `setupGuide` (setup-guide.ts): the viewer's own guide steps, for the app
 - `skipSetupStep` (setup-guide.ts): skipping a step of the guide, for the app
@@ -160,7 +280,26 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `reopenSetupGuide` (setup-guide.ts): a person's own Setup line, for the app
 - `setupLine` (setup-guide.ts): the Setup line's counts for the app's layout, the viewer's own
 - `markSetupGuideSeen` (setup-guide.ts): that a person opened the guide, for the app
-- `chooseExploreOnMyOwn` (setup-guide.ts): the guide's starting point, for the app
+- `setGuidePerson` (setup-guide.ts): writes the person's own side of the Setup Guide or First Steps, for the core's own operations above
+- `openFirstSteps` (first-steps.ts): the Owner's next open step, for the app's line, Home and Help; a program is led nowhere
+- `leadToFirstSteps` (first-steps.ts): Home leads the Owner to First Steps once, in the app
+- `noteFirstStepsLeft` (first-steps.ts): that the Owner left First Steps on purpose, for the app
+- `hideFirstStepsLine` (first-steps.ts): a person's own line about First Steps, for the app
+- `saveFirstStepsAnswers` (first-steps.ts): the Owner answers First Steps again, in the app
+- `firstStepsSet` (first-steps-sets.ts): the Preview of one of First Steps' ready-made sets, for the app; a program installs no Pack
+- `makeFirstMetric` (first-steps-metric.ts): the Owner adds the first Metric in First Steps, with its dashboard; a program makes one with create_metric
+- `firstStepsMetric` (first-steps-metric.ts): the name of the Owner's first Metric, for First Steps' screens; a program lists Metrics with list_metrics
+- `seenFirstMetric` (setup-guide.ts): the guide's first Metric as the viewer sees it, a read inside the core for the app's guide and First Steps
+- `madeMetrics` (first-steps-value.ts): the Metrics First Steps' last screens are about, for the app; a program reads Metrics with list_metrics
+- `firstStepsValue` (first-steps-value.ts): First Steps' first value screen, for the app
+- `firstStepsProgress` (first-steps-value.ts): the Owner's own first value, polled by that screen
+- `pickFirstStepsMetric` (first-steps-value.ts): which Metric that screen is about
+- `askFirstStepsByEmail` (first-steps-value.ts): the Owner asks Ziffr to email them; a program cannot message a person
+- `allowFirstStepsEmail` (first-steps-value.ts): one's own email choices
+- `sendFirstStepsValue` (first-steps-value.ts): a value typed in First Steps; a program sends values with submit_value
+- `firstStepsSender` (first-steps-providers.ts): First Steps' question of who provides the numbers, for the app
+- `chooseProviders` (first-steps-providers.ts): First Steps' answer to it, in the app; a program changes Submitters with set_submitters
+- `firstStepsDone` (first-steps-providers.ts): First Steps' closing screen, for the app
 - `firstMetricStep` (setup-first-metric.ts): the Setup Guide's First Metric step for the viewer, in words; for the app's page only (spec 0052)
 - `setupFirstValue` (setup-first-metric.ts): the viewer's own progress of the First Metric loop, polled by the app's step; no program sets up a Workspace
 - `askForFirstMetric` (setup-first-metric.ts): Ask me now from the Setup Guide, by the viewer's own ways; a program cannot message a person (spec 0052)
@@ -168,8 +307,6 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `pickFirstMetric` (setup-first-metric.ts): the guide's choice of Metric, for the app
 - `sendFirstMetricValue` (setup-first-metric.ts): a value typed in the guide, for the app; a program sends values with submit_value
 - `setSetupFirstMetric` (setup-guide.ts): the Metric the guide tries both ways, for the app
-- `setUpGuideFromPack` (setup-from-pack.ts): the guide's first Metrics from an installed Pack, for the app (a program sets up from a Pack through the Packs page's own operation)
-- `adoptSetupFirstMetric` (setup-from-pack.ts): the Metric made from the Metric Catalog with the guide's return link becomes the guide's Metric, for the app
 - `startSlackLink` (slack-people.ts): linking oneself to Slack
 - `slackOptBackIn` (slack-people.ts): linking oneself to Slack
 - `unlinkSlack` (slack-people.ts): linking oneself to Slack
@@ -198,6 +335,13 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
 - `removeInstallationAdmin` (installation-admins.ts): Installation administration
+- `practiceWorkspaceState` (practice-workspace.ts): what the Installation Settings page shows of an Installation Admin's own Practice Workspace
+- `makePracticeWorkspace` (practice-workspace.ts): Installation administration at the screen; a key never makes a Workspace
+- `startOverPracticeWorkspace` (practice-workspace.ts): deletes a Workspace, after a confirmation at the screen; a key never does
+- `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Practice Workspace; a key never writes them
+- `practiceWays` (practice-ways.ts): what Send to yourself shows its person on the Connectors page of a Practice Workspace
+- `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does
+- `switchOffPracticeWays` (practice-ways.ts): Start over switching every way off before it deletes
 - `createInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `updateInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `setInstallationAnnouncementActive` (installation-announcements.ts): Installation administration
@@ -223,10 +367,17 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `teamsConnection` (teams-connection.ts): the Teams connection
+- `startTeamsConnect` (teams-connection.ts): the Teams connection
+- `disconnectTeams` (teams-connection.ts): the Teams connection
+- `teamsAppFile` (teams-connection.ts): the Teams connection
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n
 - `makeGuideFeedKey` (trial-feed-key.ts): a Trial's key for n8n
+- `makeTrialExample` (trial-seed.ts): a Trial's example, made when its Owner chooses it in the app; a program makes Metrics and dashboards of its own (#1292)
+- `chooseTrialExample` (trial-example.ts): "Try the example" on Home, which also sets the person's own Home (#1292)
+- `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with delete_metric (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
@@ -261,6 +412,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setWorkspaceQuietHours` (quiet-hours.ts): Workspace settings
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits
+- `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
+- `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `changeWorkspaceKey` (workspace-key-change.ts): Installation encryption (#250)
 - `renameWorkspace` (workspace-settings.ts): Workspace settings
 - `setWorkspaceProfile` (workspace-settings.ts): Workspace settings
@@ -280,6 +433,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
+- `allSeriesFor` (access.ts): the Metrics list and a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `myHeadsUps` (heads-up-state.ts): the Heads-ups list of the Analyze page (spec 0041, ticket 14); the API for it is not built yet
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, for the page; the plain `listHeadsUps` carries the same rules
 - `auditLog` (audit-log.ts): the Audit Log page and its export
@@ -288,6 +442,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
 - `metricHistory` (dashboards.ts): the history page
+- `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
+- `frontPage` (front-page.ts): what the Front page of a dashboard draws for the person at the screen (spec 0074); switched off, and the API for it is not built
 - `canvasSeries` (access.ts): the dashboard canvas fetching more series; reads sealed Breakdown labels and Condensed Values, which opening makes a read that may create a Workspace Key
 - `connectorsView` (page-data.ts): what a page reads
 - `sourcesView` (page-data.ts): what a page reads
@@ -297,6 +453,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `periodRecord` (period-record.ts): the period page
 - `observationDetails` (observation-details.ts): the popup on a chart's point in the app; a program reads the same through the API's period status and values
 - `calendarEntries` (schedule.ts): the schedule page
+- `formLinkExtras` (form-link-extras.ts): what the form link's page adds for its own signed-in person; a program reads the same through its Schedule and the Metric's values
 - `search` (search.ts): the search page
 - `listShareProposals` (share-proposals.ts): the Actions page; a key only proposes, it never reads what waits for the person (ticket #538)
 - `previewShareProposal` (share-proposals.ts): the confirm page shows what the recipient would see, to the person only (ticket #538)
@@ -317,14 +474,27 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `editableWidget` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `specFrom` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `deckAddition` (deck-additions.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `readKeptNumbers` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `snapshotSlides` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `snapshotAddition` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `deckShareGaps` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `shownForReader` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `recordedNow` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `deckTemplateChoices` (deck-templates.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `deckTemplateSeed` (deck-templates.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `switchableDashboards` (home.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `homeDashboard` (home.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `startChoices` (trial-example.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `exampleNote` (trial-example.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `makeRoomPlan` (make-room.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `metricDraftFrom` (metrics.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `exportOptions` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `exportPack` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `seenMetrics` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `gatherPack` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `draftPackGuide` (pack-export-guide.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `checkExportSetUp` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `tryExportedPack` (pack-export-try.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `activityView` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `workflowsView` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `metricExtras` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
@@ -333,12 +503,21 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `pastedValueIds` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteMetrics` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `snapshotAccess` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `snapshotDeckSeed` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `restorableWords` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listFeeds` (feeds.ts): reads Metric names, which opening needs the Workspace's key for (spec 0028); the API has its own list (`listFeedsWithKey`)
 - `listTellSubscriptions` (tell.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardTemplateDraft` (templates.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `workspaceValuesCsv` (unused-workspaces.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `exportMetricValues` (metric-values-export.ts): the CSV download of chosen Metrics for a signed-in person (spec 0056); a program reads values through the API with its scopes and its own log, and the function refuses an Access Key
+- `exportMetricRecord` (metric-record.ts): the ZIP a Metric Owner downloads before deleting Metrics in the app (spec 0065); the function refuses an Access Key
+- `deleteChosenMetrics` (metric-delete.ts): the app's deletion, behind the record download and typed words (spec 0065); a program deletes one unused Metric with `deleteMetricWithKey`
+- `archiveChosenMetrics` (metric-delete.ts): "Archive instead" in the app's deletion window; a program archives one Metric at a time
+- `archiveEach` (archived-metrics.ts): several Metrics at once, for the app's Usage page and deletion window; a program archives one at a time
+- `deletedInLink` (view-links.ts): what the app says before a View Link to a Snapshot is made (spec 0065); reads Workspace words, which opening needs the Workspace's key for (spec 0028)
+- `planMetricDelete` (metric-delete.ts): the preview of the app's deletion window; reads Workspace words, which opening needs the Workspace's key for (spec 0028)
+- `ownedForRecord` (metric-record.ts): who may have a record, asked by the app's download and its check; reads Workspace words, which opening needs the Workspace's key for (spec 0028)
+- `buildMetricRecord` (metric-record.ts): the contents of the app's record download; reads Workspace words, which opening needs the Workspace's key for (spec 0028)
+- `recordDownloaded` (metric-record.ts): the app's check that the record was downloaded, read from the Audit Log for the signed-in Metric Owner
 - `versionAccess` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listVersions` (version-history.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `trialUsage` (trial-usage.ts): the trial bar and Try it show an Owner or Admin what the trial has used; the API has no such page
@@ -360,11 +539,20 @@ Ticketed. MCP follows where the ticket says so.
 - `createWorkflowFromTemplate` (workflow-templates.ts): Workflows for programs, #433
 - `runTodayNow` (workflows.ts): running a Workflow now, with Workflows for programs, #433
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
+- `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
+- `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
+- `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
+- `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `removeValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `deleteValueNoteForGood` (value-notes.ts): Value Notes for programs, #1313
 
 ## internal: not for programs
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
+- `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `tagSight` (tag-sight.ts): the one reading of who sees which Tag that the app and the API both use; it changes nothing itself
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
 - `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
@@ -394,7 +582,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `noticeEffectsFor` (sharing.ts): what the Share functions use to tell people
 - `endTrialNow` (trial-end.ts): ends a Trial Workspace
 - `trialValuesCsv` (trial-end.ts): ends a Trial Workspace
-- `seedTrialWorkspace` (trial-seed.ts): makes a Trial Workspace
+- `startTrialWorkspace` (trial-seed.ts): prepares a new Trial Workspace
 - `runWorkflowsAsOf` (workflows.ts): what the schedule runs
 - `newMetricRefusal` (workspace-limits.ts): what the Metric functions use to refuse at a limit
 

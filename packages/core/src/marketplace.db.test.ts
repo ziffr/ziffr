@@ -1,21 +1,30 @@
-// The Marketplace connection against the real database and a stub Marketplace (spec 0030, #278): nothing leaves when it
-// is off; searches, files and the update question carry no Workspace and no person; a broken signature is refused;
+// The Marketplace connection against the real database and a stub Marketplace (specs 0030 and 0059, #278, #1193):
+// nothing leaves when it is off; searches, files and the update question carry no Workspace and no person; a file is
+// taken only with a Signed Statement about it by a trusted key that is not revoked; only the reserve key revokes;
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { checkMarketplaceVersions, installFromMarketplace, marketplaceTransport, marketplaceUpdates, readMarketplacePack, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { installIncludedPack } from "./included-packs";
+import { setWorkspaceProfile } from "./workspace-settings";
 import { listInstalledPacks } from "./packs";
 import { updatePackFile } from "./pack-updates";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { PACK } from "./pack.test";
 import { testKeys } from "./test/marketplace-keys";
 import { opened, workspace } from "./test/db-fixtures";
+import { PACK_ZIFFR_VERSION } from "./ziffr-version";
+
+/** The address of a search for these (encoded) words. */
+const search = (q: string) => `https://market.example.com/v1/packs?q=${q}&ziffr=${PACK_ZIFFR_VERSION}`;
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws(name?: string) { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
 
 const keys = testKeys();
+const reserve = testKeys();
+const TRUSTED = `signing:${keys.publicKey},reserve:${reserve.publicKey}`;
 const NO_THEMES = { ...PACK, contents: { ...PACK.contents, themes: undefined, decks: undefined } };
 const V120 = JSON.stringify(NO_THEMES);
 const V130 = JSON.stringify({ ...NO_THEMES, version: "1.3.0", summary: "Version 1.3.0." });
@@ -33,8 +42,8 @@ beforeEach(async () => {
       { id: "someone/paid", name: "Paid", summary: "Costs money.", author: "Someone", license: "Ziffr-Pack-1.0", version: "1.0.0" },
       { id: "someone/evil", name: "<script>", summary: "x", author: "x", license: "MIT", version: "1.0.0" },
     ] }) }),
-    "GET /v1/packs/ziffr/saas-metrics/versions/1.2.0": () => ({ status: 200, body: JSON.stringify({ file: V120, signature: keys.sign(V120) }) }),
-    "GET /v1/packs/ziffr/saas-metrics/versions/1.3.0": () => ({ status: 200, body: JSON.stringify({ file: V130, signature: keys.sign(V130) }) }),
+    "GET /v1/packs/ziffr/saas-metrics/versions/1.2.0": () => ({ status: 200, body: JSON.stringify(keys.version(V120)) }),
+    "GET /v1/packs/ziffr/saas-metrics/versions/1.3.0": () => ({ status: 200, body: JSON.stringify(keys.version(V130)) }),
     "POST /v1/updates": () => ({ status: 200, body: JSON.stringify({ updates: [{ id: "ziffr/saas-metrics", version: "1.3.0" }, { id: "someone/not-installed", version: "9.0.0" }] }) }),
   };
   marketplaceTransport.request = async (url, init) => {
@@ -42,10 +51,13 @@ beforeEach(async () => {
     const a = answers[`${init.method} ${url.pathname}`];
     return a ? { tooBig: false, ...a() } : { status: 404, body: "", tooBig: false };
   };
-  Object.assign(process.env, { ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://market.example.com", ZIFFR_MARKETPLACE_PUBLIC_KEY: keys.publicKey });
+  Object.assign(process.env, { ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://market.example.com", ZIFFR_MARKETPLACE_PUBLIC_KEY: TRUSTED });
   forgetStoredSettings();
   await db().from("marketplace_checks").delete().eq("only_row", true);
   await db().from("marketplace_versions").delete().neq("pack_id", "");
+  await db().from("marketplace_withdrawals").delete().neq("pack_id", "");
+  // Only this run's test keys: whatever else the database holds stays.
+  await db().from("marketplace_revoked_keys").delete().in("key_id", [keys.id, reserve.id]);
 });
 afterAll(() => {
   marketplaceTransport.request = real;
@@ -63,11 +75,168 @@ describe("the Marketplace connection", () => {
     expect(sent).toEqual([]);
   });
 
-  it("lists free Packs whose every field passes, and sends only the search words", async () => {
+  it("lists free Packs whose every field passes, and sends only the search words and Ziffr's version", async () => {
     const w = await ws("Northwind"); const ann = await w.person("owner");
     const found = await searchMarketplace(w.actor(ann), "  saas   metrics ");
     expect(found.map((p) => p.id)).toEqual(["ziffr/saas-metrics"]);
-    expect(sent).toEqual([{ method: "GET", url: "https://market.example.com/v1/packs?q=saas%20metrics", body: undefined }]);
+    expect(sent).toEqual([{ method: "GET", url: search("saas%20metrics"), body: undefined }]);
+  });
+
+  it("sends the filters and Pack Tag a person chose, only values Ziffr knows, and nothing else", async () => {
+    const w = await ws("Northwind"); const ann = await w.person("owner");
+    await searchMarketplace(w.actor(ann), "a&industry=saas", { function: "sales", industry: "saas", size: "11-50", customer: "b2b", tag: "B2B SaaS", firstSteps: true });
+    expect(sent.at(-1)!.url).toBe(`${search("a%26industry%3Dsaas")}&function=sales&industry=saas&size=11-50&customer=b2b&tag=B2B%20SaaS&firstSteps=true`);
+    await searchMarketplace(w.actor(ann), "", { function: "everything", industry: "saas&q=x", size: 12, tag: "<b>", firstSteps: "yes", workspace: w.id } as never);
+    expect(sent.at(-1)!.url).toBe(search(""));
+  });
+
+  it("keeps what it knows of a listing, drops the rest without dropping the Pack, and features three at most", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const base = { name: "N", summary: "S.", author: "A", license: "MIT", version: "1.0.0" };
+    const place = (rank: number) => ({ featured: { rank, line: "Why." } });
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [
+      { ...base, id: "a/all", description: "Moderated.", audience: { industries: ["saas", "later"], later: ["x"] }, tags: ["Sales", "<b>"], firstSteps: true, topics: ["money", "later"], ...place(2) },
+      { ...base, id: "a/odd", description: "<b>x</b>", audience: "all", tags: "Sales", firstSteps: "yes", topics: 1, featured: { rank: 1, line: "See https://evil.example" } },
+      { ...base, id: "a/4", ...place(3) }, { ...base, id: "a/1", ...place(1) }, { ...base, id: "a/2", ...place(2) },
+    ] }) });
+    expect(await searchMarketplace(w.actor(ann), "")).toEqual([
+      { ...base, id: "a/all", description: "Moderated.", audience: { industries: ["saas"] }, tags: ["Sales"], firstSteps: true, topics: ["money"], ...place(2) },
+      { ...base, id: "a/odd" }, { ...base, id: "a/4" }, { ...base, id: "a/1", ...place(1) }, { ...base, id: "a/2", ...place(2) },
+    ]);
+  });
+
+  const PACK_ID = "ziffr/saas-metrics";
+  /** One daily question, answered with this. */
+  const ask = async (answer: object) => { answers["POST /v1/updates"] = () => ({ status: 200, body: JSON.stringify({ updates: [], ...answer }) }); await checkMarketplaceVersions(true); };
+
+  it("keeps what a signed statement says was withdrawn, tells the Workspaces that installed it, and removes nothing", async () => {
+    const w = await ws(); const ann = await w.person("owner"); const mia = await w.person("member"); const gus = await w.person("guest");
+    const other = await ws(); const zoe = await other.person("owner");
+    const id = await installFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true });
+    const told = () => marketplaceWithdrawals(w.actor(ann));
+    const update = { updates: [{ id: PACK_ID, version: "1.3.0" }] };
+    await ask(update);
+    expect(await told()).toEqual([]);
+    expect(await marketplaceUpdates(w.actor(ann))).toHaveLength(1);
+    // Nothing unsigned, no stranger's or untimely key, no other Pack, no changed or malformed statement.
+    const good = keys.withdraws(PACK_ID, 10);
+    await ask({
+      withdrawn: [{ id: PACK_ID, reason: "Unsigned, as before." }],
+      withdrawals: [
+        { id: PACK_ID, reason: "Unsigned." }, testKeys().withdraws(PACK_ID, 11), reserve.withdraws(PACK_ID, 12), keys.withdraws("someone/not-asked", 13),
+        { ...good, statement: good.statement.replace("copied", "stole") }, keys.withdraws(PACK_ID, 14, { reason: "See https://evil.example now." }), keys.withdraws(PACK_ID, 15, { reason: "x".repeat(201) }), null, "no",
+      ],
+    });
+    expect(await told()).toEqual([]);
+    await ask({ ...update, withdrawals: [good] });
+    expect(await told()).toEqual([{ installId: id, reason: "It copied another Pack." }]);
+    // No update is offered for it, though the answer names one, and none can be taken.
+    expect(await marketplaceUpdates(w.actor(ann))).toEqual([]);
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Pack");
+    await expect(installFromMarketplace(other.actor(zoe), PACK_ID, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Pack");
+    expect(await marketplaceWithdrawals(w.actor(mia, "member"))).toHaveLength(1);
+    expect(await marketplaceWithdrawals(w.actor(gus, "guest"))).toEqual([]);
+    expect(await marketplaceWithdrawals(other.actor(zoe))).toEqual([]);
+    // The installed copy stays as it is.
+    expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "1.2.0", source: "marketplace" });
+    expect((await db().from("marketplace_withdrawals").select("pack_id, state, sequence")).data).toEqual([{ pack_id: PACK_ID, state: "withdrawn", sequence: 10 }]);
+    // Still said with the connection off.
+    process.env.ZIFFR_MARKETPLACE = "off";
+    expect(await told()).toHaveLength(1);
+    process.env.ZIFFR_MARKETPLACE = "on";
+    // Updated from a file, it is no longer the Marketplace's Pack.
+    await updatePackFile(w.actor(ann), id, JSON.stringify({ ...NO_THEMES, version: "1.4.0" }), { unsigned: true, assistantTexts: true });
+    expect(await told()).toEqual([]);
+  });
+
+  it("lets only a newer signed statement change a withdrawal: leaving it out or repeating an older one does nothing", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const id = await installFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true });
+    const told = async () => (await marketplaceWithdrawals(w.actor(ann))).map((x) => x.installId);
+    await ask({ withdrawals: [keys.withdraws(PACK_ID, 10)] });
+    for (const answer of [{}, { withdrawals: [] }, { withdrawn: [] }, { withdrawals: [keys.withdraws(PACK_ID, 9, { state: "restored" })] }, { withdrawals: [keys.withdraws(PACK_ID, 10, { state: "restored" })] }, { withdrawals: [{ id: PACK_ID, state: "restored", sequence: 99 }] }]) {
+      await ask(answer);
+      expect(await told(), JSON.stringify(answer)).toEqual([id]);
+    }
+    // Of several in one answer, the highest counts.
+    await ask({ updates: [{ id: PACK_ID, version: "1.3.0" }], withdrawals: [keys.withdraws(PACK_ID, 11, { state: "restored" }), keys.withdraws(PACK_ID, 10)] });
+    expect(await told()).toEqual([]);
+    expect(await marketplaceUpdates(w.actor(ann))).toHaveLength(1);
+    await ask({ withdrawals: [keys.withdraws(PACK_ID, 10)] });
+    expect(await told()).toEqual([]);
+    await ask({ withdrawals: [keys.withdraws(PACK_ID, 12)] });
+    expect(await told()).toEqual([id]);
+    await ask({ withdrawals: [keys.withdraws(PACK_ID, 13, { state: "restored" })] });
+    await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true });
+  });
+
+  it("believes no statement of a revoked key, kept or new, and takes the new key's whatever its number", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const id = await installFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true });
+    const told = async () => (await marketplaceWithdrawals(w.actor(ann))).map((x) => x.installId);
+    const update = { updates: [{ id: PACK_ID, version: "1.3.0" }] };
+    await ask({ withdrawals: [keys.withdraws(PACK_ID, 50)] });
+    expect(await told()).toEqual([id]);
+    await expect(readMarketplacePack(w.actor(ann), PACK_ID, "1.2.0")).rejects.toThrow("withdrew this Pack");
+    // Once the revocation is known, with any answer, the kept statement counts no more, in each of the three places.
+    answers["GET /v1/packs/ziffr/saas-metrics/versions/1.3.0"] = () => ({ status: 200, body: JSON.stringify({ ...reserve.version(V130), revocations: [reserve.revokes(keys.id)] }) });
+    await db().from("marketplace_revoked_keys").upsert({ key_id: keys.id, revoked_by: reserve.id, signed_at: "2026-11-26T09:00:00Z" });
+    expect(await told()).toEqual([]);
+    await expect(readMarketplacePack(w.actor(ann), PACK_ID, "1.3.0")).resolves.toMatchObject({ ok: true });
+    await ask({ ...update, revocations: [reserve.revokes(keys.id)] });
+    expect(await marketplaceUpdates(w.actor(ann))).toHaveLength(1);
+    // The revoked key says nothing new either.
+    await ask({ withdrawals: [keys.withdraws(PACK_ID, 70)] });
+    expect(await told()).toEqual([]);
+    // Signed again with the reserve key, under a lower number than the revoked key had reached, it counts.
+    await ask({ ...update, withdrawals: [reserve.withdraws(PACK_ID, 20)] });
+    expect(await told()).toEqual([id]);
+    expect(await marketplaceUpdates(w.actor(ann))).toEqual([]);
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Pack");
+    await ask({ withdrawals: [reserve.withdraws(PACK_ID, 21, { state: "restored" })] });
+    expect(await told()).toEqual([]);
+    await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true });
+  });
+
+  it("links to the report form on a Preview and for installed Marketplace Packs, only while the connection is on", async () => {
+    const w = await ws(); const ann = await w.person("owner"); const mia = await w.person("member"); const gus = await w.person("guest");
+    const form = "https://market.example.com/packs/ziffr/saas-metrics/report?version=1.2.0";
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    expect(read.ok && read.preview.report).toBe(form);
+    const id = await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+    sent = [];
+    expect(await marketplaceReportLinks(w.actor(ann))).toEqual([{ installId: id, address: form }]);
+    expect(await marketplaceReportLinks(w.actor(mia, "member"))).toHaveLength(1);
+    expect(await marketplaceReportLinks(w.actor(gus, "guest"))).toEqual([]);
+    const other = await ws(); const zoe = await other.person("owner");
+    expect(await marketplaceReportLinks(other.actor(zoe))).toEqual([]);
+    // Updated from a file, it is no longer the Marketplace's Pack.
+    await updatePackFile(w.actor(ann), id, JSON.stringify({ ...NO_THEMES, version: "1.4.0" }), { unsigned: true, assistantTexts: true });
+    expect(await marketplaceReportLinks(w.actor(ann))).toEqual([]);
+    process.env.ZIFFR_MARKETPLACE = "off";
+    expect(await marketplaceReportLinks(w.actor(ann))).toEqual([]);
+    // A link is only built: nothing goes to the Marketplace.
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps a listing's mark of a new creator, and only a true one", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const base = { name: "N", summary: "S.", author: "A", license: "MIT", version: "1.0.0" };
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [{ ...base, id: "a/new", newCreator: true, more: "ignored" }, { ...base, id: "a/old", newCreator: false }, { ...base, id: "a/odd", newCreator: "yes" }] }) });
+    expect(await searchMarketplace(w.actor(ann), "")).toEqual([{ ...base, id: "a/new", newCreator: true }, { ...base, id: "a/old" }]);
+    expect(sent.at(-1)!.url).toBe(search(""));
+  });
+
+  it("remembers whether the statement says a moderator looked, from the Preview to the installed Pack and its updates", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = () => ({ status: 200, body: JSON.stringify(keys.version(V120, { reviewed: true })) });
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    expect(read.ok && read.preview.reviewed).toBe(true);
+    const id = await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+    expect((await listInstalledPacks(w.actor(ann)))[0].reviewed).toBe(true);
+    // The next version's statement says nobody looked: the mark goes with it.
+    await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true });
+    expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "1.3.0", reviewed: false });
   });
 
   it("installs a Pack whose signature holds, as from the Marketplace, without the upload warning", async () => {
@@ -81,12 +250,19 @@ describe("the Marketplace connection", () => {
     expect(events).toEqual([{ details: { pack: "ziffr/saas-metrics", version: "1.2.0", source: "marketplace", signed: true } }]);
   });
 
-  it("refuses a file whose signature does not hold, a file of another Pack, and answers too big or malformed", async () => {
+  it("refuses a file whose statement does not hold, a file of another Pack, and answers too big or malformed", async () => {
     const w = await ws(); const ann = await w.person("owner");
     const cases: [string, () => { status: number; body: string; tooBig?: boolean }, string][] = [
-      ["a changed file", () => ({ status: 200, body: JSON.stringify({ file: V120.replace("SaaS", "Evil"), signature: keys.sign(V120) }) }), "signature does not hold"],
-      ["another key", () => ({ status: 200, body: JSON.stringify({ file: V120, signature: testKeys().sign(V120) }) }), "signature does not hold"],
-      ["another Pack", () => ({ status: 200, body: JSON.stringify({ file: V130, signature: keys.sign(V130) }) }), "another Pack"],
+      ["a changed file", () => ({ status: 200, body: JSON.stringify({ ...keys.version(V120), file: V120.replace("SaaS", "Evil") }) }), "other than the one it signed"],
+      ["another hash", () => ({ status: 200, body: JSON.stringify(keys.version(V120, { sha256: "0".repeat(64) })) }), "other than the one it signed"],
+      ["a broken signature", () => ({ status: 200, body: JSON.stringify({ ...keys.version(V120), signature: `${"A".repeat(86)}==` }) }), "signature does not hold"],
+      ["the signature alone, as before spec 0059", () => ({ status: 200, body: JSON.stringify({ file: V120, signature: keys.version(V120).signature }) }), "signature does not hold"],
+      ["another key", () => ({ status: 200, body: JSON.stringify(testKeys().version(V120)) }), "signature does not hold"],
+      ["the reserve key, with nothing revoked", () => ({ status: 200, body: JSON.stringify(reserve.version(V120)) }), "signature does not hold"],
+      ["a file with half a character", () => ({ status: 200, body: JSON.stringify(keys.version(V120, {})).replace('"file":"{', '"file":"\\ud800{') }), "does not take"],
+      ["a statement about another id", () => ({ status: 200, body: JSON.stringify(keys.version(V120, { id: "ziffr/other" })) }), "other than the one it signed"],
+      ["a statement about another version", () => ({ status: 200, body: JSON.stringify(keys.version(V120, { version: "1.3.0" })) }), "other than the one it signed"],
+      ["another version, rightly signed", () => ({ status: 200, body: JSON.stringify(keys.version(V130)) }), "another Pack"],
       ["too big", () => ({ status: 200, body: "", tooBig: true }), "more than Ziffr takes"],
       ["not JSON", () => ({ status: 200, body: "<html>" }), "cannot read"],
       ["an error", () => ({ status: 500, body: "{}" }), "cannot be reached"],
@@ -101,6 +277,45 @@ describe("the Marketplace connection", () => {
     await expect(searchMarketplace(w.actor(member, "member"), "x")).rejects.toThrow();
     await expect(searchMarketplace(w.actor(ann), "x")).resolves.toBeDefined();
     await expect(Promise.reject(new MarketplaceUnavailable())).rejects.toBeInstanceOf(MarketplaceUnavailable);
+  });
+
+  it("keeps a revocation the reserve key signed, and refuses the revoked key from then on", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const serve = (answer: object) => { answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = () => ({ status: 200, body: JSON.stringify(answer) }); };
+    const read = () => readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    // The signing key revoking the reserve key or itself, and a stranger revoking it: none counts.
+    serve({ ...keys.version(V120), revocations: [keys.revokes(reserve.id), keys.revokes(keys.id), testKeys().revokes(keys.id), "nonsense"] });
+    await expect(read()).resolves.toMatchObject({ ok: true });
+    expect((await db().from("marketplace_revoked_keys").select("key_id").in("key_id", [keys.id, reserve.id])).data).toEqual([]);
+    // The reserve key's revocation counts for the very answer it comes with.
+    serve({ ...keys.version(V120), revocations: [reserve.revokes(keys.id)] });
+    await expect(read()).rejects.toThrow("took out of use");
+    // Kept: an answer that leaves it out changes nothing, and the reserve key signs now.
+    serve(keys.version(V120));
+    await expect(read()).rejects.toThrow("took out of use");
+    serve(reserve.version(V120));
+    await expect(read()).resolves.toMatchObject({ ok: true });
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+  });
+
+  it("keeps a revocation that comes with the updates answer", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+    answers["POST /v1/updates"] = () => ({ status: 200, body: JSON.stringify({ updates: [], revocations: [reserve.revokes(keys.id)] }) });
+    await checkMarketplaceVersions(true);
+    await expect(readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.3.0")).rejects.toThrow("took out of use");
+  });
+
+  it("leaves a Practice Workspace's installs out of the daily question unless somebody there asks (spec 0063)", async () => {
+    const p = await workspace("Practice", { practice: true }); cleanups.push(p.cleanup);
+    const me = await p.person("owner", { id: p.practiceFor! });
+    await installFromMarketplace(p.actor(me), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+    const asked = () => sent.filter((s) => s.method === "POST").flatMap((s) => (JSON.parse(s.body!) as { installed: { id: string }[] }).installed.map((i) => i.id));
+    sent = [];
+    await checkMarketplaceVersions(true);
+    expect(asked()).not.toContain("ziffr/saas-metrics");
+    await checkMarketplaceVersions(true, p.id);
+    expect(asked()).toContain("ziffr/saas-metrics");
   });
 
   it("asks for updates once for the whole Installation, with no Workspace or person in it, and updates from the Marketplace", async () => {
@@ -129,5 +344,47 @@ describe("the Marketplace connection", () => {
     // Updated again from an uploaded file, it is no longer shown as from the Marketplace.
     await updatePackFile(a.actor(ann), ups[0].installId, JSON.stringify({ ...NO_THEMES, version: "1.4.0" }), { unsigned: true, assistantTexts: true });
     expect((await listInstalledPacks(a.actor(ann)))[0]).toMatchObject({ version: "1.4.0", source: "upload", signed: false });
+    // The uploaded Pack is not the Marketplace's: it cannot be read against or replaced by one of its versions.
+    sent = [];
+    await expect(readMarketplaceUpdate(a.actor(ann), ups[0].installId, "1.3.0")).rejects.toThrow("installed from a file");
+    await expect(updateFromMarketplace(a.actor(ann), ups[0].installId, "1.3.0", { assistantTexts: true })).rejects.toThrow("installed from a file");
+    expect(sent).toEqual([]);
+    expect((await listInstalledPacks(a.actor(ann)))[0]).toMatchObject({ version: "1.4.0", source: "upload" });
+  });
+
+  it("asks about a Pack that came with Ziffr while the connection is on, and records its update as from the Marketplace (spec 0072)", async () => {
+    const w = await ws("Alpha Corp"); const ann = await w.person("owner");
+    const installId = await installIncludedPack(w.actor(ann), "ziffr/saas-metrics", { assistantTexts: true });
+    const newer = JSON.stringify({ ...NO_THEMES, version: "99.0.0" });
+    answers["POST /v1/updates"] = () => ({ status: 200, body: JSON.stringify({ updates: [{ id: "ziffr/saas-metrics", version: "99.0.0" }] }) });
+    answers["GET /v1/packs/ziffr/saas-metrics/versions/99.0.0"] = () => ({ status: 200, body: JSON.stringify(keys.version(newer)) });
+    sent = [];
+    await checkMarketplaceVersions(true);
+    expect((JSON.parse(sent[0].body!) as { installed: { id: string }[] }).installed.map((i) => i.id)).toContain("ziffr/saas-metrics");
+    expect(await marketplaceUpdates(w.actor(ann))).toEqual([{ installId, version: "99.0.0" }]);
+    // Off, only the Pack that comes with this Ziffr offers it a version.
+    process.env.ZIFFR_MARKETPLACE = "off"; forgetStoredSettings();
+    expect(await marketplaceUpdates(w.actor(ann))).toEqual([]);
+    process.env.ZIFFR_MARKETPLACE = "on"; forgetStoredSettings();
+    await updateFromMarketplace(w.actor(ann), installId, "99.0.0", { assistantTexts: true });
+    expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "99.0.0", source: "marketplace", signed: true });
+  });
+
+  it("finds Packs, suggests those that fit without sending anything of the Workspace, and says when there is no answer", async () => {
+    const w = await ws("Northwind"); const ann = await w.person("owner"); const mia = await w.person("member");
+    await setWorkspaceProfile(w.actor(ann), { industry: "saas" });
+    const pack = (id: string, audience?: object) => ({ id, name: id, summary: "A Pack.", author: "Ziffr", license: "CC-BY-4.0", version: "1.0.0", ...(audience ? { audience } : {}) });
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [pack("ziffr/plain"), pack("ziffr/fits", { industries: ["saas"] })] }) });
+    expect(await findPacks(w.actor(ann), "")).toMatchObject({ reachable: true, full: false, suggested: [{ id: "ziffr/fits", because: ["industry"] }] });
+    // A search or a filter suggests nothing; the request names nothing of the Workspace.
+    expect(await findPacks(w.actor(ann), "plain")).toMatchObject({ reachable: true, suggested: [] });
+    expect(await findPacks(w.actor(ann), "", { size: "11-50" })).toMatchObject({ reachable: true, suggested: [] });
+    expect(sent.map((s) => s.url)).toEqual([search(""), search("plain"), `${search("")}&size=11-50`]);
+    // A full answer says so, even when Ziffr takes none of its listings.
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: Array.from({ length: 50 }, () => ({})) }) });
+    expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: true, packs: [], full: true, suggested: [] });
+    answers["GET /v1/packs"] = () => ({ status: 503, body: "" });
+    expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: false });
+    await expect(findPacks(w.actor(mia, "member"), "")).rejects.toThrow();
   });
 });

@@ -7,11 +7,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
-import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, MoreHorizontal, Pencil, Presentation, Users } from "lucide-react";
+import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users } from "lucide-react";
 import { NewDashboardDialog } from "@/components/new-dashboard-dialog";
 import { SaveDashboardTemplateDialog } from "@/components/save-dashboard-template-dialog";
 import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
-import { Pool } from "@/components/pool";
+import { GridStage, scaledGrid, useAddWidget } from "@/components/dashboard-add";
+import { fitGrid, FEW_WIDGETS, GRID, ONE_COLUMN_BELOW } from "@/lib/dashboard-grid";
 import { WidgetFrame } from "@/components/widget-frame";
 import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
@@ -20,7 +21,9 @@ import { widgetMetrics } from "@/views/widget-body";
 import { largeHref } from "@/lib/open-large";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
 import { placeWidget, saveDashboardText, saveLayout, type DropSource } from "@/app/canvas-actions";
-import { getDrag, setDrag } from "@/lib/drag";
+import { getDrag } from "@/lib/drag";
+import { noteRows } from "@ziffr/core/note-widget";
+import { noteTextOf } from "@/views/note-view";
 import { TEMPLATES, DEFAULT_TEMPLATE, templateOf } from "@/views/templates";
 import type { CanvasData, Share, Widget } from "@ziffr/core/types";
 import type { DashboardAccess } from "@/lib/access";
@@ -35,19 +38,28 @@ import { themeFor } from "@ziffr/core/themes";
 import { DashboardSwitcher } from "@/components/dashboard-switcher";
 import { usePin } from "@/components/pinned-dashboards";
 import { useDemoPrefs } from "@/components/demo-visit-prefs";
-import { useWidgetMenuSeen } from "@/lib/widget-menu-hint";
 import { setHome } from "@/app/home-actions";
-import { makeDeck } from "@/app/convert-actions";
+import { MakeDeckDialog } from "@/components/make-deck-dialog";
 import { DashboardReader } from "@/components/dashboard-reader";
+import { FrontPageReading } from "@/components/front-page";
+import type { FrontPage } from "@ziffr/core/front-page";
 import { SnapshotMenu } from "@/components/snapshot-menu";
 import type { SnapshotSummary } from "@ziffr/core/snapshots";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { RecordActions } from "./record-actions";
+import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { StartScreen } from "@/app/dashboards/start-screen";
+import { comparesWhileViewing } from "@/lib/compare-while-viewing";
+import { ExampleNote } from "@/app/dashboards/example-note";
+import type { ExampleNote as Example, StartChoices } from "@ziffr/core/trial-example";
 
 type Props = {
   data: CanvasData;
+  /** The day it is in the Workspace (yyyy-mm-dd). */
+  today: string;
   dashboards: DashboardAccess[];
   current: DashboardAccess | null;
   widgets: Widget[];
@@ -70,10 +82,20 @@ type Props = {
   canInvite?: boolean;
   /** Shows the Read view (spec 0013): the introduction, then the widgets top to bottom. Else the grid. */
   reading?: boolean;
+  /** The Front page of this dashboard (spec 0074), when that is the reading shown. */
+  front?: FrontPage | null;
+  /** Whether this server offers the Front page as a third reading. */
+  frontOffered?: boolean;
   /** Whether the desktop-only message of Edit mode offers "Send me the link" (not in the demo or to a Guest). */
   sendLink?: boolean;
   /** The current dashboard's Snapshots the viewer may open (spec 0013). */
   snapshots?: SnapshotSummary[];
+  /** The way to record a value, for the Metrics on this dashboard that have none yet and that the viewer submits. */
+  offers?: Record<number, RecordingOffer>;
+  /** Home's start screen, when the person has nothing but an untouched example or nothing at all (#1292). */
+  start?: StartChoices | null;
+  /** What the current dashboard's line says when it is a trial's example. */
+  example?: Example | null;
 };
 
 const sizeOf = (s: DropSource | null, saved: Widget[], templates: CanvasData["templates"]) => {
@@ -90,38 +112,55 @@ const sizeOf = (s: DropSource | null, saved: Widget[], templates: CanvasData["te
   return TEMPLATES[DEFAULT_TEMPLATE].size;
 };
 
-/** The Dashboards screen: the Pool, the viewer's dashboards and the canvas of the current one. The page sends the
- * series of the widgets on it; widgets and editors fetch any other they need (ticket #125). */
+const NO_OFFERS: Record<number, RecordingOffer> = {};
+
+/** The Dashboards screen: the viewer's dashboards, the canvas of the current one and its Add widget panel. The page sends
+ * the series of the widgets on it; widgets, editors and the panel fetch any other they need (ticket #125). */
 export function DashboardScreen(props: Props) {
   const { data, ensure } = useCanvasSeries(props.data);
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, snapshots = [], sendLink = false }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, start: startChoices = null, example = null }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
-  const act = (f: () => Promise<unknown>, ok?: string) => start(async () => {
-    try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); }
+  const act = (f: () => Promise<unknown>, ok?: string, where?: { position: "bottom-left" }) => start(async () => {
+    try { unwrap(await f()); if (ok) toast.success(ok, where); } catch (err) { toast.error("Not done", { description: shown(err) }); }
   });
   const { width, containerRef, mounted } = useContainerWidth();
   const editable = current?.role === "owner" || current?.role === "editor";
-  // A dashboard opens to look at; its owner and Editors switch into editing on purpose. An empty one they may change
-  // opens in edit mode, since there is nothing to look at yet. The core checks every change either way.
-  const [editing, setEditing] = useState(editable && widgets.length === 0);
-  useEffect(() => setEditing(editable && widgets.length === 0), [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The Read view only reads; changes are made in the grid.
-  const changing = editable && editing && !reading;
+  // A dashboard opens to look at; its owner and Editors switch into editing, or open Add widget, on purpose. The core
+  // checks every change either way.
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [current?.id]);
+  // The Read view and the Front page only read; changes are made in the grid.
+  const onlyReads = reading || !!front;
+  const mayChange = editable && !onlyReads;
+  const slotFill = useSlotFill(data);
+  // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
+  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidget(id, s, at), "Widget added", { position: "bottom-left" }) });
+  // Beside the Add widget panel widgets can be moved too, to make room for the new one.
+  const changing = mayChange && (editing || add.beside);
   const toLayout = (ws: Widget[]): Layout => ws.map((w) => ({ i: String(w.id), x: w.x, y: w.y, w: w.w, h: w.h, minW: 2, minH: 3 }));
   const [layout, setLayout] = useState<Layout>(toLayout(widgets));
   useEffect(() => setLayout(toLayout(widgets)), [widgets]);
   const targets = dashboards.filter((d) => d.role !== "viewer");
-  // Under 40rem the grid becomes one column in reading order, full width, not draggable.
-  const narrow = mounted && width < 640;
+  // Under 40rem the grid becomes one column in reading order, full width, not draggable. Beside the Add widget panel a
+  // narrow one keeps its columns and is drawn smaller.
+  const { gridWidth, scale } = fitGrid(width, add.beside);
+  const narrow = mounted && gridWidth < ONE_COLUMN_BELOW;
+  // A note is as high as its words need there, with room to write where it can be written; every other widget keeps its own.
+  const rowsOf = (it: Layout[number]) => {
+    const w = widgets.find((x) => String(x.id) === it.i);
+    if (w?.template !== "note") return Math.max(it.h, 5);
+    const text = noteTextOf(w.settings);
+    return noteRows(w.title, text, changing || (mayChange && !text));
+  };
   const stacked: Layout = [...layout]
     .sort((a, b) => a.y - b.y || a.x - b.x)
     .reduce<{ items: Layout; y: number }>((acc, it) => {
-      const h = Math.max(it.h, 5);
+      const h = rowsOf(it);
       acc.items = [...acc.items, { ...it, x: 0, y: acc.y, w: 1, h }];
       acc.y += h;
       return acc;
@@ -133,48 +172,46 @@ function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, re
     setLayout(items);
     if (current && changing) act(() => saveLayout(current.id, items));
   };
-  const slotFill = useSlotFill(data);
-  /** Templates ask for their slots first, then land like any other drop. */
-  const place = async (s: DropSource, pos?: { x: number; y: number }) => {
-    if (!current) return;
-    const c = await slotFill.complete(s);
-    if (c) act(() => placeWidget(current.id, c, pos));
-  };
-  const add = (s: DropSource) => place(s);
+  const grid = scaledGrid(scale, add.carrying === "card", () => sizeOf(getDrag(), saved, data.templates));
+  const addCard = mayChange && widgets.length < FEW_WIDGETS ? { layout: narrow ? stacked : layout, oneColumn: narrow, first: widgets.length === 0, hidden: add.carrying !== null, onOpen: add.openAdd } : null;
 
-  // The Grid and Read switch: in the toolbar row on every screen, the one button besides Share that a phone keeps there.
+  // The Grid and Read switch, with the Front page where it is offered: in the toolbar row on every screen, the one
+  // button besides Share that a phone keeps there.
+  const viewLook = (active: boolean) => cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", frontOffered && "max-[420px]:min-w-11 max-[420px]:justify-center", active && "bg-[var(--muted)] font-medium");
+  // Three names do not fit beside Share on a narrow phone, so there the symbols stand alone.
+  const viewName = frontOffered ? "max-[420px]:sr-only" : "max-[360px]:sr-only";
   const viewToggle = current && (
-    <div role="group" aria-label="View" className="flex gap-0.5 rounded-[var(--radius-input)] border border-[var(--border)] p-0.5">
-      <Link href={`/dashboards/${current.id}`} aria-current={!reading ? "page" : undefined} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", !reading && "bg-[var(--muted)] font-medium")}><LayoutGrid aria-hidden /> <span className="max-[360px]:sr-only">Grid</span></Link>
-      <Link href={`/dashboards/${current.id}?view=read`} aria-current={reading ? "page" : undefined} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", reading && "bg-[var(--muted)] font-medium")}><BookOpen aria-hidden /> <span className="max-[360px]:sr-only">Read</span></Link>
+    <div role="group" aria-label="View" className={cn("flex gap-0.5 rounded-[var(--radius-input)] border border-[var(--border)] p-0.5", frontOffered && "max-[360px]:gap-0 max-[360px]:p-0")}>
+      <Link href={`/dashboards/${current.id}`} aria-current={!onlyReads ? "page" : undefined} className={viewLook(!onlyReads)}><LayoutGrid aria-hidden /> <span className={viewName}>Grid</span></Link>
+      <Link href={`/dashboards/${current.id}?view=read`} aria-current={reading ? "page" : undefined} className={viewLook(reading)}><BookOpen aria-hidden /> <span className={viewName}>Read</span></Link>
+      {frontOffered && <Link href={`/dashboards/${current.id}?view=front`} aria-current={front ? "page" : undefined} className={viewLook(!!front)}><Newspaper aria-hidden /> <span className={viewName}>Front page</span></Link>}
     </div>
   );
   const pin = usePin({ dashboardId: current?.id ?? 0, name: current?.name ?? "", pinned, demo });
   // Where visitors may change the demo, Home is this visit's own, kept in the browser (demo-visit-prefs.tsx).
   const visit = useDemoPrefs();
   const homeShown = visit?.homeId ?? homeId;
-  const menuSeen = useWidgetMenuSeen(data.viewer);
+  const mayCompare = comparesWhileViewing(mayChange, demo, !!visit);
   const [newOpen, setNewOpen] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
+  const [makingDeck, setMakingDeck] = useState(false);
   const newDashboard = () => setNewOpen(true);
 
   return (
-    <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", changing && "lg:grid-cols-[15rem_minmax(0,1fr)]")}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", add.beside && "lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]")}>
       {slotFill.dialog}
       {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={inUse(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
+      {makingDeck && current && <MakeDeckDialog key={current.id} source={{ dashboardId: current.id, snapshots: snapshots.filter((s) => s.shownAt) }} onClose={() => setMakingDeck(false)} />}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}
-      {changing && (
-        <div className="order-2 lg:order-1">
-          <Pool data={data} saved={saved} onAdd={add} layouts hint="Drag onto the dashboard, or click +." />
-        </div>
-      )}
-      <div className="order-1 min-w-0 lg:order-2">
+      <div className="min-w-0">
 
         {closed ? (
           <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm">
             <p className="font-medium">This dashboard isn&rsquo;t shared with you</p>
             <RequestAccess type="dashboard" id={closed.id} owner={closed.owner} />
           </div>
+        ) : !current && startChoices ? (
+          <StartScreen choices={startChoices} />
         ) : !current ? (
           <div className="desk rounded-[var(--radius-card)] p-12 text-center">
             <LayoutDashboard className="mx-auto mb-3 size-8 text-muted-foreground" />
@@ -185,15 +222,14 @@ function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, re
         ) : (
           <>
             {/* Only while editing: looking at a dashboard is what a phone is good for. "Look at it" leaves Edit mode. */}
-            {changing && <LargerScreenNote key={current.id} path={`/dashboards/${current.id}`} send={sendLink} look={{ onLook: () => setEditing(false) }} />}
+            {editing && mayChange && <LargerScreenNote key={current.id} path={`/dashboards/${current.id}`} send={sendLink} look={{ onLook: () => setEditing(false) }} />}
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
                 <DashboardSwitcher current={current} dashboards={dashboards} homeId={homeShown} ownerName={(id) => people[id]?.name ?? ""} onNew={canCreate ? newDashboard : undefined} />
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1.5">{current.role === "owner" ? <><Users aria-hidden className="size-4" /> Yours</> : current.role === "editor" ? <><Pencil aria-hidden className="size-4" /> {people[current.owner_id]?.name} shared this with you as Editor</> : <><Eye aria-hidden className="size-4" /> {people[current.owner_id]?.name} shared this with you as Viewer</>}</span>
-                  {!menuSeen && widgets.length > 0 && <span className="flex items-center gap-1.5 max-md:hidden"><MoreHorizontal aria-hidden className="size-4" /> <span>A widget&rsquo;s ⋯ menu has its history, questions and tasks<span className="hidden pointer-fine:inline">, or right-click it</span></span></span>}
                 </p>
-                {changing ? <DashboardText key={current.id} id={current.id} name={current.name} intro={current.intro ?? ""} /> : !reading && current.intro && <p className="mt-3 max-w-3xl whitespace-pre-line text-muted-foreground">{current.intro}</p>}
+                {editing && mayChange ? <DashboardText key={current.id} id={current.id} name={current.name} intro={current.intro ?? ""} /> : !reading && current.intro && <p className="mt-3 max-w-3xl whitespace-pre-line text-muted-foreground">{current.intro}</p>}
               </div>
               <ObjectToolbar
                 type="dashboard"
@@ -204,74 +240,75 @@ function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, re
                 viewLinks={current.role === "owner"}
                 theme={editable ? { themes: data.themes, value: current.theme_id, onChange: (id) => setDashboardTheme(current.id, id) } : null}
                 menu={[
+                  // On a phone, where the toolbar's buttons sit in a sheet that stays open, Add widget closes it first.
+                  ...(mayChange ? [{ label: "Add widget", icon: <Plus aria-hidden />, phoneOnly: true, onSelect: () => setTimeout(add.openAdd, 0) }] : []),
                   // Home and Pin are switches: "Home dashboard ✓", "Pinned ✓". The switcher's list shows them too. In the demo
                   // Pin shows as off and says why (#764), as the Pin button on the list does.
                   { label: "Home dashboard", icon: <Home aria-hidden />, checked: current.id === homeShown, hint: current.id === homeShown ? "Ziffr opens on this dashboard" : "Open Ziffr on this dashboard", onSelect: () => { if (current.id !== homeShown && visit) { visit.setHome({ id: current.id, name: current.name }); toast.success(`${current.name} is your home`); } else if (current.id !== homeShown) act(async () => { unwrap(await setHome(current.id)); toast.success(`${current.name} is your home`); router.refresh(); }); } },
                   { label: "Pinned", icon: <Pin aria-hidden />, checked: pin.demo ? false : pin.pinned, dimmed: pin.demo, hint: pin.label, onSelect: pin.onPress },
                   ...(canCreate ? [
-                  { label: "Make a deck", icon: <Presentation aria-hidden />, onSelect: () => act(() => makeDeck(current.id)) },
+                  { label: "Make a deck…", icon: <Presentation aria-hidden />, onSelect: () => setTimeout(() => setMakingDeck(true), 0) },
                   ...(editable && widgets.length ? [{ label: "Save as template", icon: <LayoutTemplate aria-hidden />, onSelect: () => setSavingTemplate(true) }] : []),
                   ] : []),
                 ]}
               >
+                {mayChange && <Button variant="outline" className="max-md:hidden" aria-expanded={add.open} aria-controls={add.beside ? "add-widget" : undefined} onClick={add.open ? add.close : add.openAdd}><Plus aria-hidden /> Add widget</Button>}
                 <div className="max-md:hidden">{viewToggle}</div>
-                <SnapshotMenu dashboardId={current.id} yearStart={data.yearStart} snapshots={snapshots} canTake={editable && canCreate} auto={current.role === "owner" ? { every: current.snapshot_every ?? null, waitDays: current.snapshot_wait_days ?? 5 } : null} />
+                <SnapshotMenu dashboardId={current.id} yearStart={data.yearStart} today={today} snapshots={snapshots} canTake={editable && canCreate} auto={current.role === "owner" ? { every: current.snapshot_every ?? null, waitDays: current.snapshot_wait_days ?? 5 } : null} />
                 <Link href={`/dashboards/${current.id}/present`} className={buttonVariants({ variant: "outline" })}><MonitorPlay aria-hidden /> Present</Link>
-                {editable && !reading && (
-                  <Button variant={editing ? "default" : "outline"} onClick={() => setEditing(!editing)} aria-pressed={editing}>
+                {editable && !onlyReads && (
+                  <Button variant={editing ? "default" : "outline"} onClick={() => { setEditing(!editing); if (editing) add.close(); }} aria-pressed={editing}>
                     {editing ? <><Check aria-hidden /> Done</> : <><Pencil aria-hidden /> Edit</>}
                   </Button>
                 )}
               </ObjectToolbar>
             </div>
+            {example && <ExampleNote key={`example-${current.id}`} dashboardId={current.id} note={example} />}
             {/* The element whose width the grid is laid out by stays in place in both views: the width hook observes the element it
                 first finds, so one that came and went with the Read view left the grid at the width of a removed node (0), and it
                 came back as a narrow single column. It has no padding of its own, so its width is the grid's. */}
             <div ref={containerRef}>
-            {reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} widgets={widgets} data={data} header={false} /> : (
+            {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} widgets={widgets} data={data} header={false} /> : (
             <ThemeScope theme={themeFor(data.themes, current.theme_id)} className="desk relative min-h-[60vh] rounded-[var(--radius-card)]">
-              {widgets.length === 0 && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-                  {changing ? "Drag metrics or saved widgets from the Pool and drop them here." : editable ? "This dashboard is empty. Press Edit to add widgets." : "This dashboard is empty."}
-                </div>
+              {widgets.length === 0 && !mayChange && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">This dashboard is empty.</div>
               )}
               {mounted && (
                 <RecipeBudgetProvider data={data}>
+                <RecordActions offers={offers}>
+                <GridStage width={gridWidth} scale={scale} card={addCard}>
                 <ReactGridLayout
+                  key={add.gridKey}
                   layout={narrow ? stacked : layout}
-                  width={width}
-                  gridConfig={{ cols: narrow ? 1 : 12, rowHeight: 36, margin: [16, 16], containerPadding: [16, 16] }}
+                  width={gridWidth}
+                  // While it can be changed the grid fills the desk, so a card can be dropped below the last widget.
+                  className={changing ? "min-h-[60vh]" : undefined}
+                  positionStrategy={grid.positionStrategy}
+                  gridConfig={{ cols: narrow ? 1 : 12, rowHeight: GRID.rowHeight, margin: [GRID.margin, GRID.margin], containerPadding: [GRID.padding, GRID.padding] }}
                   dragConfig={{ enabled: changing && !narrow, handle: ".widget-drag" }}
                   resizeConfig={{ enabled: changing && !narrow }}
-                  dropConfig={{
-                    enabled: changing && !narrow,
-                    defaultItem: TEMPLATES[DEFAULT_TEMPLATE].size,
-                    onDragOver: () => sizeOf(getDrag(), saved, data.templates),
-                  }}
-                  onDragStop={(l) => persist(l)}
-                  onResizeStop={(l) => persist(l)}
-                  onDrop={(_l, item, e) => {
-                    let s = getDrag();
-                    try {
-                      s = JSON.parse((e as DragEvent).dataTransfer?.getData("text/plain") ?? "") as DropSource;
-                    } catch {}
-                    setDrag(null);
-                    if (s && item && current) place(s, { x: item.x, y: item.y });
-                  }}
+                  dropConfig={{ enabled: changing && !narrow, defaultItem: TEMPLATES[DEFAULT_TEMPLATE].size, onDragOver: grid.onDragOver }}
+                  onDragStart={add.moveStart}
+                  onDragStop={(l) => { add.moveEnd(); persist(l); }}
+                  onResizeStart={add.moveStart}
+                  onResizeStop={(l) => { add.moveEnd(); persist(l); }}
+                  onDrop={(_l, item, e) => { if (item) add.drop(e, { x: item.x, y: item.y }); }}
                 >
                   {widgets.map((w) => (
-                    <div key={String(w.id)}>
+                    <div key={String(w.id)} data-widget={w.id}>
                       {changing || !w.id ? (
                         <WidgetFrame widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} saved={saved} />
                       ) : (
                         // Outside Edit mode a tap on the card opens it large, as Present does one at a time (#826).
                         <OpenLarge className="h-full" title={frameTitle(w, widgetMetrics(w, data), data)} onOpen={() => router.push(largeHref(current.id, w.id!))}>
-                          <WidgetFrame widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} saved={saved} />
+                          <WidgetFrame widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} saved={saved} mayWrite={mayChange} mayCompare={mayCompare} />
                         </OpenLarge>
                       )}
                     </div>
                   ))}
                 </ReactGridLayout>
+                </GridStage>
+                </RecordActions>
                 </RecipeBudgetProvider>
               )}
             </ThemeScope>
@@ -280,6 +317,7 @@ function DashboardCanvas({ data, dashboards, current, widgets, saved, shares, re
           </>
         )}
       </div>
+      {add.panel(data, saved)}
     </div>
   );
 }

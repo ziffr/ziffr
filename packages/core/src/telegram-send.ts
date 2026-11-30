@@ -4,17 +4,20 @@
 // retried by the job. Never in the demo, never where the workspace has Telegram off, never to someone not connected.
 import { db } from "./db";
 import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
+import { withApprovalNote } from "./internal/approval-note";
 import { openRows } from "./sealed-columns";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { forgetStaleTelegramTests } from "./installation-telegram-test";
 import { callTelegram, TelegramError } from "./telegram-api";
+import { heldBack, mayQueue, PRACTICE_HELD } from "./practice";
 import { telegramOnIn } from "./telegram-connection";
 import { forgetTelegramUser, telegramChatOf } from "./telegram-people";
 import { tellIfAnswered } from "./prompt-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { claimTrialSend, keepInOutbox, trialHoldsBack } from "./trials";
+import { claimTrialSend, keepInOutbox } from "./trials";
+import { sendingHeldBack } from "./user-block";
 
 /** Telegram messages one workspace may send in 24 hours, unless ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY says otherwise (the default); the rest wait in the queue. */
 export const TELEGRAM_PER_WORKSPACE_PER_DAY = sendingLimitDefault("chatPerWorkspace");
@@ -50,7 +53,7 @@ export async function telegramSends(workspaceId: string): Promise<boolean> {
 /** Sends one queued Telegram Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendTelegramDelivery(id: number): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, form_token_id, prompt_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id")
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, form_token_id, prompt_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
     .eq("id", id).eq("connector", "telegram").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
   if (!found) return "skipped";
   const [d] = await openRows("deliveries", found.workspace_id, [found]);
@@ -61,8 +64,10 @@ export async function sendTelegramDelivery(id: number): Promise<SendResult> {
   // Nothing goes out for an Archived Metric, also when it was archived after this was queued.
   const archived = await archivedMetricHolds(d);
   if (archived) return never(archived);
-  // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015).
-  const held = await trialHoldsBack(d.workspace_id, d.recipient_id);
+  // From a Practice Workspace (spec 0063) only to its own person; which chat it goes to is compared below.
+  if (!(await mayQueue(d.workspace_id, "telegram", d.recipient_id))) return keepInOutbox(id, PRACTICE_HELD);
+  // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.
+  const held = await sendingHeldBack(d.workspace_id, d.recipient_id);
   if (held) return keepInOutbox(id, held);
   if (d.workspace_id === DEMO_WORKSPACE_ID || !(await telegramOnIn(d.workspace_id))) return never("Telegram is off in this workspace.");
   // Someone who stopped Prompts and reminders on Telegram gets none, also ones queued before they stopped.
@@ -72,6 +77,7 @@ export async function sendTelegramDelivery(id: number): Promise<SendResult> {
   }
   const chat = await telegramChatOf(d.workspace_id, d.recipient_id);
   if (!chat) return never("Not connected to Telegram.");
+  if (await heldBack(d.workspace_id, "telegram", { recipientId: d.recipient_id, destination: String(chat.chatId) })) return keepInOutbox(id, PRACTICE_HELD);
   // Claimed in the database within the limits, so neither parallel sends nor many Deliveries pass them.
   const trial = await claimTrialSend(id);
   if (trial === "wait") return "waiting";
@@ -83,7 +89,7 @@ export async function sendTelegramDelivery(id: number): Promise<SendResult> {
   if (error) throw new Error("The Telegram message could not be claimed for sending.");
   if (claim === "wait") return "waiting";
   if (claim !== "ok") return "skipped";
-  const text = await withFormLink(String(d.body), d, String(process.env.ZIFFR_SITE_URL));
+  const text = await withApprovalNote(await withFormLink(String(d.body), d, String(process.env.ZIFFR_SITE_URL)), d, "telegram");
   const markup = await buttons(d);
   try {
     const sent = await callTelegram<{ message_id?: unknown; chat?: { id?: unknown } }>("sendMessage", {

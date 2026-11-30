@@ -2,10 +2,14 @@
 // (slack-send.ts) and Telegram (telegram-send.ts). Internal to the core: these check no Actor and no claim, so only a
 // sender that has read the queued Delivery itself, and claimed it before it adds the link, calls them. The app never
 // imports from core/internal (.github/scripts/app-db-access.mjs).
+import { createHash, randomBytes } from "node:crypto";
+import { mayReadMessage } from "../total-views";
+import { restsOnTotal } from "../totals";
 import { db } from "../db";
 import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
+import { composeAtSend, withCombinedLink } from "./combined-delivery";
 
 /** Stands in a Prompt's stored text for the recipient's personal form link, which is added only when it is sent. */
 export const FORM_LINK = "[your personal form link]";
@@ -17,8 +21,10 @@ export async function failForGood(id: number, why: string) {
 }
 
 /** A Delivery's text with the recipient's personal form link put in where FORM_LINK stands, only as it is sent, so the
- * body the Outbox shows its sender never holds the link. Without the token, the link is the site's front page. */
-export async function withFormLink(body: string, d: { workspace_id: string; form_token_id: number | null }, siteUrl: string) {
+ * body the Outbox shows its sender never holds the link. Without the token, the link is the site's front page. A
+ * Combined Prompt gets the link to its combined form instead. */
+export async function withFormLink(body: string, d: { id: number; workspace_id: string; form_token_id: number | null; combined?: boolean | null }, siteUrl: string) {
+  if (d.combined) return withCombinedLink(body, d, siteUrl);
   if (!body.includes(FORM_LINK)) return body;
   const { data: token } = d.form_token_id ? await db().from("tokens").select("code").eq("id", d.form_token_id).eq("workspace_id", d.workspace_id).maybeSingle() : { data: null };
   const site = siteUrl.replace(/\/+$/, "");
@@ -26,11 +32,43 @@ export async function withFormLink(body: string, d: { workspace_id: string; form
 }
 
 
+/** Marks, as its external reference, the notice that asks whether someone wants requests by email again. */
+export const RESUME_REF = "email_resume";
+/** Stands in that notice's stored text for the link that switches them back on, which is made only as it is sent. */
+export const RESUME_LINK = "[the link only they get]";
+/** How long that link works. */
+export const RESUME_DAYS = 7;
+/** Why that notice does not go out once there is nothing to ask, or its address is not the one they stopped from. */
+export const RESUME_NOT_SENT = "Not sent: they get these emails again, or their address changed.";
+
+/** A link's secret or a mailbox as it is kept: its SHA-256, so the database never holds the thing itself. */
+export const hashed = (value: string) => createHash("sha256").update(value).digest("hex");
+
+/** Whether someone who stopped requests by email may be asked at the mailbox with this mark: they are still stopped,
+ * and it is the mailbox they stopped from. With no mark kept (a stop made before marks), only a member, whose address
+ * they proved at sign-in, never a Contact, whose address someone typed. */
+export async function mayAskToResume(ws: string, personId: string, mark: string): Promise<boolean> {
+  const { data: stop } = await db().from("email_opt_outs").select("address_hash").eq("workspace_id", ws).eq("person_id", personId).maybeSingle();
+  if (!stop) return false;
+  if (stop.address_hash) return stop.address_hash === mark;
+  const { data: contact, error } = await db().from("contacts").select("person_id").eq("workspace_id", ws).eq("person_id", personId).maybeSingle();
+  return !error && !contact;
+}
+
+/** The notice's text with a new link put where RESUME_LINK stands, only as it is sent: its hash, its end and the mailbox
+ * it goes to are kept with the stop, and a link made before stops working. Null when the stop is gone meanwhile. */
+export async function withResumeLink(body: string, d: { workspace_id: string; recipient_id: string }, mark: string, siteUrl: string): Promise<string | null> {
+  const secret = randomBytes(32).toString("base64url");
+  const { data } = await db().from("email_opt_outs").update({ resume_hash: hashed(secret), resume_until: new Date(Date.now() + RESUME_DAYS * 86_400_000).toISOString(), address_hash: mark })
+    .eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).select("person_id");
+  return data?.length ? body.split(RESUME_LINK).join(`${siteUrl.replace(/\/+$/, "")}/api/unsubscribe/again/${secret}`) : null;
+}
+
 /** Why a Delivery of an already answered Prompt is not sent. */
 export const PROMPT_ANSWERED = "Not sent: the request was answered another way first.";
 
 /** What a Delivery is about, as far as its Metric goes. */
-type AboutMetric = { id: number; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null };
+type AboutMetric = { id: number; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; subject?: unknown; body?: unknown };
 
 /** Why a message of a Workflow's (a Tell or a Checklist Item) must not go out: its recipient said "stop telling me" after it was queued. Null otherwise. */
 async function toldStop(d: AboutMetric): Promise<string | null> {
@@ -44,6 +82,8 @@ async function toldStop(d: AboutMetric): Promise<string | null> {
  * back in the queue after a stopped send, would otherwise still ask. Prompts by their Prompt or form link, task
  * reminders and Escalations by their task; other messages about a Metric (a question someone asks) still go. */
 export async function archivedMetricHolds(d: AboutMetric): Promise<string | null> {
+  // A Combined Prompt (spec 0064) says only what is still open and allowed at this moment: its words are written now.
+  if (d.combined) return composeAtSend(d);
   const ws = d.workspace_id;
   // A Checklist Item's message (spec 0045) stops when the person said "stop telling me" after it was queued; it names no Metric.
   if (d.kind === "checklist") {
@@ -82,7 +122,10 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   if (d.kind === "alert" && d.alert_metric_id) {
     const metrics = await getMetrics(ws);
     const m = metrics.find((x) => x.id === d.alert_metric_id);
-    if (!m || m.archived_at || !d.recipient_id || !(await visibleMetricIds(ws, d.recipient_id, metrics)).has(m.id)) return "Not sent.";
+    if (!m || m.archived_at || !d.recipient_id) return "Not sent.";
+    const sight = await visibleMetricIds(ws, d.recipient_id, metrics);
+    // A Total closed while the message waited tells its numbers to no one who may not see every Metric they counted.
+    if (!sight.has(m.id) || !mayReadMessage(metrics, m, d.total_rests, (id) => sight.has(id))) return "Not sent.";
     // A Tell message (GLOSSARY: Tell) also stops when the person said "stop telling me" after it was queued.
     return toldStop(d);
   }
@@ -97,7 +140,8 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
     // not sent hours later. A message that does not go gives its place back by itself (a trigger on a failed Delivery).
     const { data: told } = d.heads_up_told_id ? await db().from("heads_up_told").select("id").eq("id", d.heads_up_told_id).eq("workspace_id", ws).eq("person_id", d.recipient_id).is("ended_at", null).maybeSingle() : { data: null };
     if (!told) return "Not sent.";
-    if (!about.every((id) => seen.has(id) && metrics.some((m) => m.id === id && !m.archived_at && !m.inputs_withheld))) return "Not sent.";
+    // Nor about a Metric that rests on a Total by now: a Heads-up looks back over many periods, so none is sent.
+    if (!about.every((id) => seen.has(id) && metrics.some((m) => m.id === id && !m.archived_at && !m.inputs_withheld && !restsOnTotal(m)))) return "Not sent.";
     // The person's own choices made while it waited: switched off, a Metric muted, or this Heads-up marked Not useful.
     const [{ data: set }, { data: mutes }, { data: no }] = await Promise.all([
       db().from("heads_up_settings").select("show, by_message").eq("workspace_id", ws).eq("person_id", d.recipient_id).maybeSingle(),

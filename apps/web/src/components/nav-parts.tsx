@@ -32,7 +32,7 @@ export const YOU: NavItem[] = [
 /** The signed-in person; null in the demo, where `demo` holds its controls instead. `installationAdmin` adds the
  * Installation settings to their menu (spec 0025); the page checks again. `demo` is true where this Ziffr offers the
  * demo: it is then listed under their workspaces, set apart by a line, as one more place to switch to. */
-export type Account = { name: string; workspaces: { id: string; name: string }[]; current: string; installationAdmin?: boolean; guest?: boolean; demo?: boolean; sendFeedback?: boolean };
+export type Account = { name: string; workspaces: { id: string; name: string }[]; current: string; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean };
 
 /** The shared, read-only demo, as it is named under a person's workspaces. */
 const DEMO_ENTRY = { href: "/demo", label: "The demo", hint: "read-only, shared" };
@@ -62,7 +62,8 @@ export function PhoneAccount({ account }: { account: Account }) {
             </select>
           </label>
         )}
-        <Link href="/welcome?another=1" className="flex h-9 items-center gap-1 rounded-[var(--radius-input)] px-2 hover:bg-muted"><Plus aria-hidden className="size-4" /> New workspace</Link>
+        {/* A plain link: First Steps draws its own frame, so the page is loaded anew. */}
+        <a href="/first-steps?another=1" className="flex h-9 items-center gap-1 rounded-[var(--radius-input)] px-2 hover:bg-muted"><Plus aria-hidden className="size-4" /> New workspace</a>
         <button type="button" disabled={pending} onClick={() => start(() => signOut())} className="flex h-9 items-center gap-1 rounded-[var(--radius-input)] px-2 hover:bg-muted"><LogOut aria-hidden className="size-4" /> Sign out</button>
       </div>
   );

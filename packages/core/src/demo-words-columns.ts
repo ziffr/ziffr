@@ -33,11 +33,11 @@ export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
   dashboards: { words: ["name", "intro"], kept: ["theme_id"], other: ["owner_id", "kind", "snapshot_every"], keepRows: true },
   // A widget's settings hold a Finding's words (SETTING_WORDS) and the widget a free layout started from (`canvasSeed`).
   widgets: { words: ["title", "settings"], wordKeys: { settings: DEMO_SETTING_WORD_KEYS }, other: ["owner_id", "template", "metric_ids"] },
-  decks: { words: ["name", "footer"], other: ["owner_id", "document"], keepRows: true },
+  decks: { words: ["name", "footer"], other: ["owner_id", "document", "made"], keepRows: true },
   metrics: {
-    words: ["name", "description", "unit"],
+    words: ["name", "description", "calculation_note", "unit"],
     kept: ["slug", "archived_at", "archived_by"],
-    other: ["format", "period", "submission_rule", "polarity", "sources", "owner_id", "formula", "aggregation", "unit_position", "attainment_method", "retention", "retention_pending", "retention_cap", "target_min_sealed", "target_max_sealed", "owner_taken_by"],
+    other: ["format", "period", "submission_rule", "polarity", "sources", "owner_id", "formula", "aggregation", "unit_position", "attainment_method", "ask_note", "retention", "retention_pending", "retention_cap", "target_min_sealed", "target_max_sealed", "owner_taken_by", "total_targets", "total_opened_at", "total_opened_by"],
     keepRows: true,
   },
   // The config holds the text of Checklist Items (sealed-workflow.ts), so the whole of it is a seeded Workflow's words.
@@ -49,13 +49,13 @@ export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
   tags: { words: ["name", "name_index"], other: ["created_by"], keepRows: true },
   dashboard_snapshots: { words: ["label", "words", "frozen"], kept: ["deleted_at", "deleted_by", "shown_at", "shown_by"], other: ["period_kind", "taken_by"], keepRows: true },
   actions: { words: ["question", "breakdown_label"], other: ["kind", "status", "asker_id", "assignee_id", "purpose", "checklist_item_id", "previous_assignee_id"] },
-  thread_messages: { words: ["body"], other: ["author_id", "correction_status", "via", "correction_value_sealed"] },
+  thread_messages: { words: ["body", "correction_rows"], other: ["author_id", "correction_status", "correction_apply", "via", "correction_value_sealed"] },
   series_values: { words: ["note"], other: ["kind", "value_sealed"] },
-  period_states: { words: ["note"], other: ["state", "done_steps", "approval_for", "row_key"] },
+  period_states: { words: ["note"], other: ["state", "done_steps", "approval_for", "row_key", "so_far"] },
   prompts: { words: ["text"], other: ["submitter_id", "source", "answered_source", "stands_in_for"] },
   deliveries: {
     words: ["subject", "body"],
-    other: ["connector", "recipient_id", "sender_id", "kind", "external_ref", "status", "mail_state", "provider_id", "last_error", "reply_token", "unsubscribe_token", "slack_channel", "slack_ts", "answer_source", "heads_up_key"],
+    other: ["connector", "recipient_id", "sender_id", "kind", "external_ref", "status", "mail_state", "provider_id", "last_error", "reply_token", "unsubscribe_token", "slack_channel", "slack_ts", "answer_source", "heads_up_key", "total_rests"],
   },
   versions: { words: ["name", "message", "snapshot"], other: ["object_type", "author_id"] },
   observations: { words: [], other: ["submitter_id", "source", "value_sealed", "original_value_sealed", "submitted_by_name", "entered_by", "entered_by_name"] },

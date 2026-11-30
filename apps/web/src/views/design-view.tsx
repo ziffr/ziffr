@@ -4,6 +4,7 @@
 // Style), worked out once in `designValues`; the design only says which of them each mark shows and how it looks.
 // Security: a design is data. Its words are drawn as React text, never as markup, and it reaches no Metric outside
 // the widget's own.
+import { noValuesWords } from "@ziffr/core/total-rules";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useTakeawayHost } from "./takeaway-host";
@@ -26,6 +27,7 @@ import { useRecipeBudget } from "./recipe-budget";
 import type { RecipeResults } from "@ziffr/core/recipe-run";
 import { drawnOutputs } from "@ziffr/core/analysis-recipe";
 import { StatusChip } from "./header-status";
+import { hasNoValues, NoValuesNote } from "./no-values-note";
 import { cn } from "@/lib/utils";
 import { ApprovalMark } from "./approval-mark";
 import { DesignPlot } from "./design-plot";
@@ -45,7 +47,7 @@ import { useWidgetScale } from "./widget-scale";
 
 type Props = {
   design: ViewDesign;
-  widget: Pick<Widget, "metric_ids" | "settings">;
+  widget: Pick<Widget, "metric_ids" | "settings"> & Partial<Pick<Widget, "template">>;
   /** The widget's Metrics, in Slot order, as the person may see them. */
   metrics: Metric[];
   data: CanvasData;
@@ -71,7 +73,7 @@ export type DesignValues = ReturnType<typeof designValues> & {
 function correlationWork(design: ViewDesign, metrics: Metric[], data: CanvasData, basis: BasisChoice, page: RecipeBudget) {
   const uses = usage(design);
   const m = metrics[0];
-  const resolve = resolverFrom(data.metrics, data.series);
+  const resolve = resolverFrom(data.metrics, data.series, data);
   const opts = { yearStart: data.yearStart, basis };
   const tooMuch = (a: Metric, b: Metric): Correlation => ({ ok: false, period: commonPeriod(a.period, b.period), n: 0, why: "too-much", reason: sayIn("recipe-page-too-much", {}, { style: data.numberStyle, yearStart: data.yearStart }) });
   const one = (a: Metric, b: Metric) => onPage(page, RANK_BUDGET, () => correlate(a, b, resolve, opts)) ?? tooMuch(a, b);
@@ -148,6 +150,9 @@ function usage(d: ViewDesign) {
   };
 }
 
+/** Marks that draw words, not an empty drawing, when there is nothing: a row per Metric, or why there is no tree. */
+const SAYS_ITSELF: Part["mark"][] = ["scoreboard", "progress", "tree"];
+
 /** A widget drawn from its View Design. */
 export function DesignView({ design, widget, metrics, data, onPointContext }: Props) {
   // Show the numbers: "values" is the older comparison on the values as they are, never growth removed.
@@ -176,6 +181,8 @@ export function DesignView({ design, widget, metrics, data, onPointContext }: Pr
   // What the design needs and does not have says why, in the core's words where it has them.
   if (v.matrix && metrics.length < 2) return <Empty>{design.empty ?? "Needs at least two Metrics."}</Empty>;
   if (usage(design).pairs && !metrics[1]) return <Empty>{design.empty ?? "Needs two Metrics."}</Empty>;
+  // Nothing to draw: plain words in place of bare axes and dashes, unless the design's mark says in words why itself.
+  if (hasNoValues(metrics, data) && !design.parts.some((p) => SAYS_ITSELF.includes(p.mark))) return <NoValuesNote metrics={metrics} template={widget.template ?? ""} past={Boolean(widget.settings.asOf)} />;
   if (v.correlation && !v.correlation.ok) return <Empty>{v.correlation.reason}</Empty>;
   // Where the checks refuse (too few different values, too many gaps), the words say so and no number is shown.
   if (v.correlationTake?.kind === "refusal") return <Empty>{v.correlationTake.refusal}</Empty>;
@@ -364,7 +371,7 @@ function textValue(show: TextShow, v: DesignValues): ReactNode {
       return formatValue(m, last?.value, ns);
     case "latest.period":
       // "Q4 26, 2 of 3 months" fits a small card; the tooltip says "to date" in full.
-      if (!last) return "No values yet";
+      if (!last) return noValuesWords(m);
       return last.toDate || isPartial(last) ? <span title={v.name(last)}>{periodLabel(last.period, v.by, data.yearStart, true)}, {heldText(last, m.period)}</span> : v.name(last);
     case "latest.status":
       // The headline stays neutral; the chip says on or off target (one colour rule, see target-chip).

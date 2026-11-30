@@ -53,10 +53,10 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
   const height = useWindowHeight();
   const sparse = height !== null && (height - CHROME_PX - (rows - 1) * 16) / rows > MOST_ROW_PX;
 
-  const bar = "flex min-h-10 items-center gap-1.5 rounded-[var(--radius-input)] px-2.5 text-sm hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent-2)]";
+  const bar = "flex min-h-10 items-center gap-1.5 max-md:min-h-11 max-md:min-w-11 max-md:justify-center rounded-[var(--radius-input)] px-2.5 text-sm hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent-2)]";
   return (
     <ThemeScope theme={theme} scheme={pub ? "designed" : "follow"} className="desk fixed inset-0 z-[var(--z-modal)] flex flex-col overflow-hidden">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2 max-sm:gap-x-1 sm:px-6">
         {brand && <BrandBar look={brand} compact />}
         <h1 className="min-w-0 flex-1 truncate font-[family-name:var(--font-heading)] text-[length:clamp(1.1rem,2.2vw,1.6rem)] font-semibold tracking-[-0.02em]">{dashboard.name}</h1>
         <div role="group" aria-label="View" className="flex gap-0.5 rounded-[var(--radius-input)] border border-[var(--border)] p-0.5">
@@ -80,7 +80,7 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
               key={w.id}
               title={frameTitle(w, widgetMetrics(w, data), data)}
               onOpen={() => { step.go(n); setMode("single"); }}
-              className={cn("h-[max(16rem,calc(var(--h)*2.4rem))] min-w-0 sm:[grid-column:span_var(--sm)]", sparse ? "lg:h-[clamp(14rem,calc(var(--h)*3.5rem),26rem)] lg:[grid-column:auto]" : "lg:h-auto lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]")}
+              className={cn("h-[max(16rem,calc(var(--h)*2.4rem))] min-w-0 sm:[grid-column:span_var(--sm)]", sparse ? "lg:h-[clamp(14rem,calc(var(--h)*3.5rem),26rem)] lg:[grid-column:auto]" : "lg:h-auto lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]", /* Stacked, a note is as tall as its words. */ w.template === "note" && "max-lg:h-auto")}
               style={{ "--x": w.x + 1, "--y": w.y + 1, "--w": w.w, "--h": w.h, "--sm": w.w >= 6 ? 2 : 1 } as React.CSSProperties}
             >
               <WidgetFrame widget={w} data={data} targets={[]} readOnly={pub} />

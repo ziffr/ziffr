@@ -48,6 +48,27 @@ describe("every writer of a deck in decks.ts", () => {
   });
 });
 
+describe("every writer of a made deck in deck-write.ts", () => {
+  it("refuses the seed's decks and holds a visit's slides to their size before it writes", () => {
+    gatedBefore("deck-write.ts", "writableDeck", 'refuseSeeded(actor, "decks", id)');
+    for (const fn of ["saveMadeDeck", "clearDeckAnswers", "dropSlidesOfMetrics"]) gatedBefore("deck-write.ts", fn, "writableDeck(");
+    const store = body("deck-write.ts", "store");
+    expect(store.indexOf("chargeVisitorDeckGrowth(")).toBeGreaterThan(-1);
+    expect(store.indexOf("chargeVisitorDeckGrowth(")).toBeLessThan(store.indexOf("ensureBaseline("));
+    // Both makers write through insertMadeDeck, which charges the visit before its insert; neither writes a row first.
+    gatedBefore("deck-write.ts", "insertMadeDeck", "chargeVisitorDeckGrowth(");
+    for (const fn of ["makeDeckFromDashboard", "makeDeckFromTemplate"]) gatedBefore("deck-write.ts", fn, "insertMadeDeck(");
+    // A name typed or taken over goes through the demo's text rules.
+    for (const fn of ["makeDeckFromDashboard", "makeDeckFromTemplate"]) expect(body("deck-write.ts", fn)).toContain("deckName(actor, ");
+    expect(body("deck-write.ts", "saveMadeDeck")).toContain("visitorOptionalText(");
+  });
+
+  it("names its writers, so a new one fails here until it is gated or says why it is not", () => {
+    // store (update) and insertMadeDeck (insert).
+    expect([...src("deck-write.ts").matchAll(/from\("decks"\)\.(?:insert|update|delete)\(/g)].length).toBe(2);
+  });
+});
+
 describe("what makes a deck, or puts onto one, besides decks.ts", () => {
   it("names a deck after what exists already only through createDeck's derived name, and a typed name through the rules", () => {
     expect(body("deck-templates.ts", "createDeckFromTemplate")).toContain("{ derived: !given }");
@@ -63,7 +84,8 @@ describe("what makes a deck, or puts onto one, besides decks.ts", () => {
     expect(b).toContain("visitorSlideShapes(actor, input.shapes)");
     expect(b.indexOf("visitorSlideShapes(")).toBeLessThan(b.indexOf("store("));
     // A Deck Template is built from the deck as stored, which passed the gate when it was saved.
-    expect(body("templates.ts", "saveDeckTemplate")).toContain("storedSlides(deck.document)");
+    expect(body("templates.ts", "saveDeckTemplate")).toContain("const t = await deckAsTemplate(actor, input);");
+    expect(body("templates.ts", "deckAsTemplate")).toContain("storedSlides(deck.document)");
     expect(body("templates.ts", "store")).toContain("visitorSize(");
   });
 
@@ -110,7 +132,7 @@ describe("the web app's actions that run these writers", () => {
   it("run each opened one in attemptAsVisitor, and take a Snapshot only through the turn", () => {
     for (const [file, op] of [
       ["deck-actions.ts", "deck-actions:createDeck"], ["deck-actions.ts", "deck-actions:saveDeck"], ["deck-actions.ts", "deck-actions:renameDeck"], ["deck-actions.ts", "deck-actions:setDeckFooter"], ["deck-actions.ts", "deck-actions:deleteDeck"],
-      ["convert-actions.ts", "convert-actions:makeDeck"], ["convert-actions.ts", "convert-actions:makeDeckFromSnapshot"], ["convert-actions.ts", "convert-actions:addToDeck"],
+      ["convert-actions.ts", "convert-actions:makeDeck"], ["convert-actions.ts", "convert-actions:makeDeckFromSnapshot"], ["convert-actions.ts", "convert-actions:addToDeck"], ["convert-actions.ts", "convert-actions:addSnapshotToDeck"],
       ["deck-workflow-template-actions.ts", "deck-workflow-template-actions:createDeckFromTemplate"], ["deck-workflow-template-actions.ts", "deck-workflow-template-actions:saveAsDeckTemplate"],
       ["template-actions.ts", "template-actions:saveSlideLayout"], ["theme-actions.ts", "theme-actions:setDeckTheme"],
       ["snapshot-actions.ts", "snapshot-actions:takeSnapshot"], ["snapshot-actions.ts", "snapshot-actions:editSnapshotWords"], ["snapshot-actions.ts", "snapshot-actions:showSnapshot"], ["snapshot-actions.ts", "snapshot-actions:deleteSnapshot"],

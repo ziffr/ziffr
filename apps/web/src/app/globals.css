@@ -14,6 +14,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The width of a made deck's slide (decks/slides/slide-view.tsx), registered so it is a length before it is divided:
+   without this WebKit scales the slide wrongly, and prints empty pages. */
+@property --slide-width { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 /* shadcn's `dark:` classes follow the Appearance (appearance.css): Dark, or System on a dark device. High contrast keeps its own tokens. */
 @custom-variant dark {
   &:where([data-appearance="dark"], [data-appearance="dark"] *) { @slot; }
@@ -111,10 +115,19 @@
   color: var(--color-print);
   box-shadow: var(--edge-stock), var(--cast-stock);
 }
+/* A highlighted Note Widget: a callout, washed with the Theme's accent and edged with it. */
+.stock.note-highlight {
+  background-color: color-mix(in oklab, var(--color-accent-2) 12%, var(--color-cotton));
+  background-image: none;
+  border-inline-start: 4px solid var(--color-accent-2);
+}
+/* The canvas that dashboards and the Analysis Canvas lie on: one flat tone, a step darker than the page, with a border. A canvas
+ * that fills the whole screen (Present) has no edge to draw. */
 .desk {
   background-color: var(--color-desk);
-  background-image: radial-gradient(90% 120% at 0% 20%, var(--color-cotton), transparent 62%), var(--tex-desk);
+  border: 1px solid var(--color-rule-2);
 }
+.desk.fixed { border: 0; }
 /* Slideshow: slides only, no frame names. */
 .slideshow .tl-frame-heading { display: none; }
 .slideshow .tl-frame__body { stroke: transparent; }

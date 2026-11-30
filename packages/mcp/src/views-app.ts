@@ -32,7 +32,7 @@ const RENDER = {
     } else add(root, "p", "No values yet.", "note");
     if (s.target) add(root, "div", "Target Range: " + s.target.text + (s.target.status ? ", the latest is " + s.target.status : ""), "target " + (s.target.status === "within" ? "good" : s.target.status ? "bad" : ""));
     spark(root, s.points);
-    if (s.rows.length) { var t = add(root, "table"); s.rows.forEach(function (r) { var tr = add(t, "tr"); add(tr, "td", r.period); var c = add(tr, "td", r.text, "num"); if (r.state !== "recorded") add(c, "small", r.state === "locked" ? "locked" : "awaiting approval"); }); }
+    if (s.rows.length) { var t = add(root, "table"); s.rows.forEach(function (r) { var tr = add(t, "tr"); add(tr, "td", r.period); var c = add(tr, "td", r.text, "num"); if (r.state !== "recorded") add(c, "small", r.state === "locked" ? "locked" : r.state === "so_far" ? "so far" : "awaiting approval"); }); }
     return true;`,
   dashboard: `
     var s = shapeDashboard(data); if (!s) return false;

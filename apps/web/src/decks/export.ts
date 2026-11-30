@@ -9,9 +9,20 @@ import { formatValue } from "@ziffr/core/format";
 import { chartFormatCode, chartValue, exportedChange } from "@ziffr/core/export-values";
 import type { CanvasData, SlideDesign } from "@ziffr/core/types";
 import { masterGeometry } from "./master";
+import { elementMetrics } from "@ziffr/core/slide-figures";
+import { addElement } from "./elements/element-pptx";
+import { elementOf, slideNumber, standIns } from "./elements/slide-page";
 import { orderedSlides, SLIDE_W, SLIDE_H } from "./layouts";
 import { WIDGET_SHAPE, widgetFromShape, type WidgetShape } from "./widget-shape";
+import { SNAPSHOT_PART_SHAPE } from "@ziffr/core/snapshot-parts";
+import { textMetricIds } from "@ziffr/core/slide-text";
+import { exported } from "./text/live-text";
+import { KEPT_WORDS, keptDrawing, keptLine, liveMetricIds, onSlide, type Kept, type KeptDrawing } from "./kept/kept-drawing";
+import { keptOf } from "./kept/kept-store";
+import { slideLines } from "./kept/slide-lines";
 import { widgetMetrics } from "@/views/widget-body";
+import { noteTextOf } from "@/views/note-view";
+import { noteBlocks } from "@ziffr/core/note-widget";
 import { storyBreakdown, storyDefaults } from "@/views/story";
 import { fillSettings, fillWidgetText } from "@ziffr/core/placeholders";
 import { FONTS } from "@ziffr/core/themes";
@@ -75,7 +86,18 @@ async function shapeImage(editor: Editor, ids: TLShape["id"][]) {
   return url;
 }
 
-export async function exportPptx(editor: Editor, data: CanvasData, deckName: string, master: SlideDesign | null, theme?: Theme) {
+/** The Metrics of the deck's live Widgets and text boxes, whose series an export asks for first: slides not on screen
+ * were never drawn. What keeps a Snapshot's numbers is not among them (spec 0061). */
+export function exportSeriesIds(editor: Editor): number[] {
+  const drawing = editor.getCurrentPageShapes().map((s) => ({ id: s.id, metricIds: s.type === WIDGET_SHAPE ? (s as WidgetShape).props.metricIds : textMetricIds(s) }));
+  return liveMetricIds(drawing, keptOf(editor));
+}
+
+/** Whether a slide draws numbers it keeps from a Snapshot (spec 0061): it then carries their line and no "Data as of". */
+const keepsNumbers = (editor: Editor, slide: TLShape["id"]) => [...keptOf(editor).values()].some((s) => s.slideId === slide);
+
+/** `kept` is what the core answered for the person exporting: the file holds what they may see. */
+export async function exportPptx(editor: Editor, data: CanvasData, deckName: string, master: SlideDesign | null, theme: Theme | undefined, kept: Kept) {
   applyExportTheme(theme);
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pptx = new PptxGenJS();
@@ -84,27 +106,35 @@ export async function exportPptx(editor: Editor, data: CanvasData, deckName: str
   pptx.theme = { headFontFace: HEAD_FONT, bodyFontFace: FONT };
   const asOf = format(new Date(), "d MMMM yyyy");
   const frames = orderedSlides(editor);
-  const MASTER = "ZIFFR_MASTER";
   const hex = (c: string) => c.replace("#", "").toUpperCase();
-  if (master) {
+  // With a cover in the deck PowerPoint's own numbers, which count every slide, would differ: they are then written.
+  const covers = frames.some((f) => f.meta?.cover);
+  const masters = new Set<string>();
+  // A native PowerPoint slide master for each set of parts a slide's own elements stand in for (spec 0057), most
+  // decks having one: all of the Theme's.
+  const masterFor = (hidden: string) => {
+    const name = hidden ? `ZIFFR_MASTER_${hidden.replaceAll(" ", "_")}` : "ZIFFR_MASTER";
+    if (!master || masters.has(name)) return name;
+    masters.add(name);
     // A native PowerPoint slide master: background, logo, footer and number live on the master,
     // so editing the master in PowerPoint changes every slide there too.
     const k = IN_PER_SLIDE_W / SLIDE_W;
     const g = masterGeometry(master, SLIDE_W, SLIDE_H);
     const objects: NonNullable<Parameters<typeof pptx.defineSlideMaster>[0]["objects"]> = [];
-    if (master.logo) objects.push({ image: { x: g.logo.x * k, y: g.logo.y * k, w: g.logo.w * k, h: g.logo.h * k, data: master.logo } });
-    if (master.footer && master.logo_position !== "bottom-left")
+    if (master.logo && !hidden.includes("logo")) objects.push({ image: { x: g.logo.x * k, y: g.logo.y * k, w: g.logo.w * k, h: g.logo.h * k, data: master.logo } });
+    if (master.footer && master.logo_position !== "bottom-left" && !hidden.includes("footer"))
       objects.push({ text: { text: master.footer, options: { x: g.footer.x * k, y: g.footer.y * k, w: g.footer.w * k, h: g.footer.h * k, fontSize: Math.round(g.footer.size * k * 72), color: hex(master.text_color), transparency: 38, fontFace: FONT, margin: 0 } } });
     pptx.defineSlideMaster({
-      title: MASTER,
+      title: name,
       background: master.background_image ? { data: master.background_image } : { color: hex(master.background_color) },
       objects,
       slideNumber:
-        master.show_slide_number && master.logo_position !== "bottom-right"
+        master.show_slide_number && master.logo_position !== "bottom-right" && !covers && !hidden.includes("number")
           ? { x: g.number.x * k, y: g.number.y * k, w: g.number.w * k, h: g.number.h * k, fontSize: Math.round(g.number.size * k * 72), color: hex(master.text_color), fontFace: FONT, align: "right" }
           : undefined,
     });
-  }
+    return name;
+  };
 
   for (const [index, frame] of frames.entries()) {
     const fw = (frame.props as { w: number }).w || SLIDE_W;
@@ -114,10 +144,19 @@ export async function exportPptx(editor: Editor, data: CanvasData, deckName: str
     const k = Math.min(kx, ky);
     const pos = (b: Box) => ({ x: b.x * kx, y: b.y * ky, w: Math.max(b.w * kx, 0.05), h: Math.max(b.h * ky, 0.05) });
     const usesMaster = Boolean(master) && !(frame.meta as { hideMaster?: boolean })?.hideMaster;
-    const slide = usesMaster ? pptx.addSlide({ masterName: MASTER }) : pptx.addSlide();
+    const hidden = standIns(editor, frame.id);
+    const slide = usesMaster ? pptx.addSlide({ masterName: masterFor(hidden) }) : pptx.addSlide();
     if (!usesMaster) slide.background = { color: PAPER };
+    const page = slideNumber(editor, frame.id);
+    if (master && usesMaster && covers && master.show_slide_number && master.logo_position !== "bottom-right" && !hidden.includes("number")) {
+      const g = masterGeometry(master, SLIDE_W, SLIDE_H);
+      const k0 = IN_PER_SLIDE_W / SLIDE_W;
+      slide.addText(`${page}`, { x: g.number.x * k0, y: g.number.y * k0, w: g.number.w * k0, h: g.number.h * k0, fontSize: Math.round(g.number.size * k0 * 72), color: hex(master.text_color), fontFace: FONT, align: "right", margin: 0 });
+    }
 
-    for (const shape of descendants(editor, frame.id)) {
+    for (const stored of descendants(editor, frame.id)) {
+      // A text box goes in as the person exporting reads it now, its Placeholders filled.
+      const shape = exported(editor, stored);
       const box = frameBox(editor, frame, shape);
       const p = shape.props as Record<string, unknown>;
       try {
@@ -167,8 +206,15 @@ export async function exportPptx(editor: Editor, data: CanvasData, deckName: str
             flipV: y2 < y1,
             line: { color: TL_COLORS[p.color as string] ?? INK, width: 2, endArrowType: p.arrowheadEnd === "none" ? undefined : "triangle", beginArrowType: p.arrowheadStart && p.arrowheadStart !== "none" ? "triangle" : undefined },
           });
+        } else if (shape.type === SNAPSHOT_PART_SHAPE) {
+          const part = keptOf(editor).get(shape.id);
+          if (part) await addPart(pptx, slide, shape.id, keptDrawing(part, kept, data), pos(box), editor);
         } else if (shape.type === WIDGET_SHAPE) {
-          await addWidget(pptx, slide, shape as WidgetShape, pos(box), data, editor);
+          const widget = widgetFromShape(shape as WidgetShape);
+          const on = onSlide(keptOf(editor).get(shape.id), kept, data, widget.settings);
+          if ("words" in on) addNotice(slide, on.words ?? KEPT_WORDS.failed, pos(box));
+          else if (elementOf(shape.props)) await addSlideElement(pptx, slide, shape.id, { ...widget, settings: on.settings }, box, on.data, editor, theme, page, master);
+          else await addWidget(pptx, slide, shape.id, { ...widget, settings: on.settings }, pos(box), on.data, editor);
         } else {
           slide.addImage({ data: await shapeImage(editor, [shape.id]), ...pos(box) });
         }
@@ -179,20 +225,73 @@ export async function exportPptx(editor: Editor, data: CanvasData, deckName: str
 
     // The snapshot stamp sits centred, clear of the master's footer and number.
     const footerY = ((SLIDE_H - 36 - 21) * IN_PER_SLIDE_W) / SLIDE_W; // same line as the master footer
-    slide.addText(`Data as of ${asOf}`, { x: IN_PER_SLIDE_W / 2 - 1.5, y: footerY, w: 3, h: 0.22, fontSize: 9, color: MUTED, fontFace: FONT, align: "center", margin: 0 });
+    // A slide that keeps numbers says whose they are instead of today's date (spec 0061); a slide of live numbers up to
+    // a Snapshot's period says that beside it.
+    const lines = slideLines(editor, frame.id, kept, data);
+    const stamp = (keepsNumbers(editor, frame.id) ? lines : [`Data as of ${asOf}`, ...lines]).join(" · ");
+    const width = lines.length ? IN_PER_SLIDE_W - 4 : 3;
+    // A cover's own panel may fill the middle: its stamp stands at the right, where a cover writes no number.
+    if (stamp) slide.addText(stamp, { x: frame.meta?.cover ? IN_PER_SLIDE_W - 0.4 - width : (IN_PER_SLIDE_W - width) / 2, y: footerY, w: width, h: 0.22, fontSize: 9, color: MUTED, fontFace: FONT, align: frame.meta?.cover ? "right" : "center", margin: 0 });
     if (!usesMaster) slide.addText(`${index + 1}`, { x: IN_PER_SLIDE_W - 1, y: footerY, w: 0.6, h: 0.22, fontSize: 9, color: MUTED, align: "right", fontFace: FONT, margin: 0 });
   }
 
   await pptx.writeFile({ fileName: `${deckName.replace(/[^\w\- ]+/g, "").trim() || "Ziffr deck"}.pptx` });
 }
 
+// A Slide Element (spec 0057) as native text boxes and shapes; the cover's ornament, which reaches past its box, as a
+// picture of it. `data` is what the element is drawn from on its slide: live, or the Snapshot's (spec 0061).
+async function addSlideElement(pptx: Pptx, slide: Slide, id: TLShape["id"], widget: SlideWidget, at: Box, live: CanvasData, editor: Editor, theme: Theme | undefined, page: number, master: SlideDesign | null) {
+  const element = widget.settings.element!;
+  const inch = IN_PER_SLIDE_W / SLIDE_W;
+  if (element.kind === "art") {
+    slide.addImage({ data: await shapeImage(editor, [id]), x: at.x * inch, y: at.y * inch, w: at.w * inch, h: at.h * inch });
+    return;
+  }
+  const data = widget.settings.asOf ? dataAsOf(live, widget.settings.asOf) : live;
+  const context = { data, metrics: elementMetrics(widget.metric_ids, data), slide: page, footer: master?.footer };
+  const props = (editor.getShape(id) as WidgetShape).props;
+  await addElement(pptx, slide, { element, context, w: props.w, h: props.h, logo: master?.logo }, theme, { x: at.x, y: at.y, inch });
+}
+
 type Slide = ReturnType<InstanceType<typeof import("pptxgenjs").default>["addSlide"]>;
 type Pptx = InstanceType<typeof import("pptxgenjs").default>;
+type SlideWidget = ReturnType<typeof widgetFromShape>;
 
-async function addWidget(pptx: Pptx, slide: Slide, shape: WidgetShape, at: { x: number; y: number; w: number; h: number }, live: CanvasData, editor: Editor) {
-  const widget = widgetFromShape(shape);
-  // A widget of a deck made from a Snapshot exports the values of that period only, as it draws them (spec 0013).
+/** The words that stand where a person gets no numbers. */
+function addNotice(slide: Slide, words: string, at: Box) {
+  slide.addText(words, { ...at, fontSize: 12, color: MUTED, fontFace: FONT, align: "center", valign: "middle", margin: 0, line: { color: RULE, width: 0.75, dashType: "dash" } });
+}
+
+/** The room the line under a part takes, in inches. */
+const LINE_H = 0.28;
+
+/** A Snapshot Part (spec 0061): what the person exporting gets of it, with the line saying whose numbers these are. */
+async function addPart(pptx: Pptx, slide: Slide, id: TLShape["id"], drawing: KeptDrawing, at: Box, editor: Editor) {
+  if (drawing.state !== "shown") return addNotice(slide, drawing.state === "notice" ? drawing.words : KEPT_WORDS.failed, at);
+  const { snapshot, widget, data, corrected } = drawing;
+  const line = corrected ? `${keptLine(snapshot)} · ${KEPT_WORDS.corrected}` : keptLine(snapshot);
+  if (widget) return addWidget(pptx, slide, id, { template: widget.template, metric_ids: widget.metric_ids, settings: widget.settings, title: widget.title }, at, data, editor, line);
+  slide.addText(
+    [
+      { text: `${snapshot.name}\n`, options: { fontSize: 40, bold: true, color: INK, fontFace: HEAD_FONT } },
+      { text: `${snapshot.label}\n`, options: { fontSize: 20, color: MUTED } },
+      ...(snapshot.intro ? [{ text: snapshot.intro, options: { fontSize: 16, color: INK } }] : []),
+    ],
+    { x: at.x, y: at.y, w: at.w, h: at.h - LINE_H, fontFace: FONT, valign: "middle", margin: 0.1 },
+  );
+  addPartLine(slide, line, at);
+}
+
+function addPartLine(slide: Slide, line: string, at: Box) {
+  slide.addText(line, { x: at.x + 0.15, y: at.y + at.h - LINE_H, w: at.w - 0.3, h: LINE_H, fontSize: 9, color: MUTED, fontFace: FONT, valign: "middle", margin: 0 });
+}
+
+/** A Widget on a slide, drawn from `live`: the live data, or a Snapshot's (spec 0061), with `line` under it. */
+async function addWidget(pptx: Pptx, slide: Slide, id: TLShape["id"], widget: SlideWidget, at: { x: number; y: number; w: number; h: number }, live: CanvasData, editor: Editor, line?: string) {
+  // A widget of a deck made from a Snapshot before decks kept numbers exports the values of that period only, as it
+  // draws them (spec 0013).
   const data = widget.settings.asOf ? dataAsOf(live, widget.settings.asOf) : live;
+  if (widget.template === "note") return addNote(pptx, slide, widget, at, line);
   const ms = widgetMetrics(widget, data);
   const m = ms[0];
   if (!m) return;
@@ -208,9 +307,16 @@ async function addWidget(pptx: Pptx, slide: Slide, shape: WidgetShape, at: { x: 
   const goal = (p: DisplayPoint | undefined) => (shown.combined ? { min: shown.targets?.at[p?.period ?? ""]?.min ?? null, max: shown.targets?.at[p?.period ?? ""]?.max ?? null } : { min: m.target_min, max: m.target_max });
   const title = fillWidgetText(widget.title ?? undefined, widget, data) ?? m.name;
 
+  // Gauges, forecasts, correlations and the rest go in as the app's own drawing: a picture, which holds a part's line.
+  const native = (form === "line" && pts.length > 1) || (form === "bar" && pts.length > 0) || form === "number" || widget.template === "ranked" || form === "table";
+  if (!native) {
+    slide.addImage({ data: await shapeImage(editor, [id]), ...at });
+    return;
+  }
   // Card behind every widget, like the cotton sheet in the app.
   slide.addShape(pptx.ShapeType.roundRect, { ...at, rectRadius: 0.06, fill: { color: COTTON }, line: { color: RULE, width: 0.75 }, shadow: { type: "outer", angle: 45, blur: 6, offset: 2, color: "8A7A6C", opacity: 0.25 } });
-  const inner = { x: at.x + 0.15, y: at.y + 0.12, w: at.w - 0.3, h: at.h - 0.24 };
+  if (line) addPartLine(slide, line, at);
+  const inner = { x: at.x + 0.15, y: at.y + 0.12, w: at.w - 0.3, h: at.h - 0.24 - (line ? LINE_H : 0) };
   const head = { ...inner, h: 0.3 };
   const body = { x: inner.x, y: inner.y + 0.32, w: inner.w, h: Math.max(inner.h - 0.32, 0.3) };
 
@@ -281,7 +387,7 @@ async function addWidget(pptx: Pptx, slide: Slide, shape: WidgetShape, at: { x: 
       },
     );
     slide.addText(s.source || d.source, { x: inner.x, y: inner.y + inner.h - 0.24, w: inner.w, h: 0.24, fontSize: 8, color: MUTED, fontFace: FONT, margin: 0 });
-  } else if (form === "table") {
+  } else {
     slide.addText(title, { ...head, fontSize: 12, bold: true, color: INK, fontFace: FONT, margin: 0 });
     const rows = all.slice(-(widget.settings.rows ?? 6)).reverse();
     slide.addTable(
@@ -291,14 +397,32 @@ async function addWidget(pptx: Pptx, slide: Slide, shape: WidgetShape, at: { x: 
       ]),
       { ...body, fontSize: 10, fontFace: FONT, color: INK, border: { type: "solid", pt: 0.5, color: RULE } },
     );
-  } else {
-    // Gauges, forecasts, correlations and the rest: the app's own drawing as a picture.
-    slide.addImage({ data: await shapeImage(editor, [shape.id]), ...at });
   }
 }
 
-export async function exportPdf(editor: Editor, deckName: string) {
+/** A Note Widget as editable words on its card: the heading, then its paragraphs and lists. A highlighted one gets the
+ * accent's edge. The words are another person's text and go in as text only. */
+function addNote(pptx: Pptx, slide: Slide, widget: SlideWidget, at: { x: number; y: number; w: number; h: number }, line?: string) {
+  slide.addShape(pptx.ShapeType.roundRect, { ...at, rectRadius: 0.06, fill: { color: COTTON }, line: { color: RULE, width: 0.75 } });
+  if (widget.settings.noteHighlight === true) slide.addShape(pptx.ShapeType.rect, { x: at.x, y: at.y + 0.06, w: 0.06, h: Math.max(at.h - 0.12, 0.1), fill: { color: INK_2 } });
+  const runs: Exclude<Parameters<Slide["addText"]>[0], string> = widget.title ? [{ text: widget.title, options: { fontSize: 20, bold: true, breakLine: true } }] : [];
+  for (const b of noteBlocks(noteTextOf(widget.settings))) {
+    if (b.kind === "text") runs.push({ text: b.lines.join("\n"), options: { fontSize: 16, breakLine: true, paraSpaceAfter: 6 } });
+    else runs.push(...b.items.map((text, i) => ({ text, options: { fontSize: 16, breakLine: true, bullet: b.ordered ? { type: "number" as const, numberStartAt: b.start + i } : true } })));
+  }
+  if (runs.length) slide.addText(runs, { x: at.x + 0.18, y: at.y + 0.12, w: at.w - 0.33, h: at.h - 0.24 - (line ? LINE_H : 0), color: INK, fontFace: FONT, valign: "top", margin: 0, fit: "shrink" });
+  if (line) addPartLine(slide, line, at);
+}
+
+/** `data` lends the Themes and `kept` what the person exporting gets of Snapshots, for each page's line. */
+export async function exportPdf(editor: Editor, deckName: string, data: CanvasData, kept: Kept) {
   const frames = orderedSlides(editor);
+  // A slide of Slide Elements has its own source line at the bottom left: the stamp then stands in the middle.
+  const designed = frames.map((f) => editor.getSortedChildIdsForParent(f.id).some((id) => elementOf(editor.getShape(id)?.props)));
+  // A slide that keeps numbers gets no "Data as of" (spec 0061). The picture of a slide leaves out what its frame
+  // draws, so the slide's own lines are written under it; a part's line is in the picture already.
+  const keeping = frames.map((f) => keepsNumbers(editor, f.id));
+  const lines = frames.map((f) => slideLines(editor, f.id, kept, data));
   const images: string[] = [];
   for (const f of frames) images.push((await editor.toImageDataUrl([f.id], { format: "png", pixelRatio: 2, background: true, padding: 0 })).url);
   const asOf = format(new Date(), "d MMMM yyyy");
@@ -312,7 +436,9 @@ export async function exportPdf(editor: Editor, deckName: string) {
     html, body { margin: 0; background: #${PAPER} }
     figure { margin: 0; width: 13.333in; height: 7.5in; position: relative; break-after: page }
     img { width: 100%; height: 100%; object-fit: contain; display: block }
-    figcaption { position: absolute; left: 0.4in; bottom: 0.2in; font: 9pt system-ui, sans-serif; color: #${MUTED} }`;
+    figcaption { position: absolute; left: 0.4in; bottom: 0.2in; font: 9pt system-ui, sans-serif; color: #${MUTED} }
+    figcaption.middle { left: 0; right: 0; text-align: center }
+    figcaption.cover { left: auto; right: 0.4in }`;
   doc.head.appendChild(style);
   const loads = images.map((src, i) => {
     const fig = doc.createElement("figure");
@@ -321,7 +447,10 @@ export async function exportPdf(editor: Editor, deckName: string) {
     const loaded = new Promise((r) => (img.onload = r));
     img.src = src;
     const cap = doc.createElement("figcaption");
-    cap.textContent = `Data as of ${asOf}, slide ${i + 1}`;
+    // A slide of elements writes its own page number, which does not count covers: the stamp then names none.
+    const said = [...(keeping[i] ? [] : [`Data as of ${asOf}`]), ...lines[i]];
+    cap.textContent = [...said, ...(designed[i] ? [] : [`${said.length ? "s" : "S"}lide ${i + 1}`])].join(", ");
+    if (designed[i]) cap.className = frames[i].meta?.cover ? "cover" : "middle";
     fig.append(img, cap);
     doc.body.appendChild(fig);
     return loaded;

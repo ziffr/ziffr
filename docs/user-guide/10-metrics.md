@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/metrics/**, apps/web/src/app/paste-values/**, apps/web/src/app/submit/**, apps/web/src/components/target-chip.tsx, apps/web/src/components/metric-quick-look.tsx, apps/web/src/components/compare-strip.tsx, apps/web/src/components/compare-table.tsx, apps/web/src/components/status.tsx, apps/web/src/components/tag-chips.tsx, apps/web/src/lib/tag-filter.ts -->
+<!-- screens: apps/web/src/app/metrics/**, apps/web/src/app/paste-values/**, apps/web/src/app/metric-values/**, apps/web/src/components/metric-export-bar.tsx, apps/web/src/app/submit/**, apps/web/src/components/target-chip.tsx, apps/web/src/components/metric-quick-look.tsx, apps/web/src/components/compare-strip.tsx, apps/web/src/components/compare-table.tsx, apps/web/src/components/status.tsx, apps/web/src/components/tag-chips.tsx, apps/web/src/lib/tag-filter.ts -->
 # The Metrics screens
 
 Every number your team tracks is a **Metric**. This chapter walks through every screen about Metrics: the list, describing a new one, a Metric's own page with its tabs, and the small form a Submitter opens to send in a value. Open them with **Metrics** in the sidebar.
@@ -27,14 +27,22 @@ The list shows every Metric you may see, one row each.
 | **Latest** | The most recent value, its period and its on-target label, marked "not approved yet" while it waits for **Approval**. "No values yet" when nothing has arrived. |
 | **Change** | The change against the period before, as an arrow and a percentage. |
 | **Trend** | A small line of the last 30 periods, on wider screens. |
-| **Target** | Its **Target Range**, such as "≥ 80,000 €", "≤ 5 %", "40 – 60" or "No target". |
+| **Target** | The target that counts for the latest value's period (without a value, the current period): that period's value in the **Target Series** if it has one, such as "≤ 150 €", else the **Target Range**, such as "≥ 80,000 €", "≤ 5 %" or "40 – 60". "Set for other periods" means only other periods have a target; "No target" means there is none. The on-target label and the colour of the trend line follow the same target, here and in the quick look. |
 | **Owner** | The **Metric Owner**, on wide screens. |
 
 Under a Metric's name, its **Tags** show as small chips, at most three and then "+2". Above the list, the **Tag** row offers the Tags of the Metrics you may see, each with how many Metrics of this view carry it (Archived Metrics count under **Archived** only). Click a Tag to show only the Metrics that carry it; click a second one to narrow further, so "finance" and "monthly" show the Metrics that carry both. **Clear** shows all again. The picked Tags are in the page address, so a filtered list can be bookmarked or sent to someone, who sees only the Metrics they may see themselves. You are offered a Tag only through a Metric you may see; a Tag that only Metrics out of your sight carry is not in the row.
 
 On a phone (under 640 px wide) each Metric is a small card instead of a table row: its name with the quick-look button, how often and where its values come from, the target, then the latest value with its status and date, and the change as an arrow and a signed percentage. Nothing is cut off at the side, text is at least 14 px, and the whole card is one tap. In the **Metric Catalog** on **New metric**, the category chips are one row that scrolls sideways, so the first entries stay on screen. On **Paste values** the labels sit above their fields and the fields and buttons are 44 px tall. Click a row to open the Metric's page. **New metric** (top right) starts a new one. **Paste values** opens a page that records many values at once from a spreadsheet (see [Paste values from a spreadsheet](#paste-values-from-a-spreadsheet)). With no Metrics yet, the list says "No metrics yet" and offers **New metric**.
 
-Each row also has a **Quick look** button beside the Metric's name (it shows on hover or keyboard focus, and always on a phone). It opens a panel on the right, over the list, with the latest value and its on-target label, the change, a trend line, the **Target** and **Owner**, and the latest six values, with **Open the Metric** at the bottom. For a Metric you submit, the panel also has **Record a value**, the same form as on the Metric's page (see below). The same button sits beside a Widget's title on a dashboard. **Esc** or **Close** closes it and you are back where you were; while it is open the keys stay inside it, and on a phone it fills the screen, with a long owner name or address wrapping onto a second line. The page address ends in `?panel=metric-` and the Metric's short name, so a link to it opens the panel.
+Each row also has a **Quick look** button beside the Metric's name (it shows on hover or keyboard focus, and always on a phone). It opens a panel on the right, over the list, with the latest value and its on-target label, the change, that value's newest [Value Note](#value-notes) if it has one, a trend line, the **Target** and **Owner**, **How it is calculated** where it is written down (closed until you open it; for a Derived Metric with its formula) and the latest six values, with **Open the Metric** at the bottom. For a Metric you submit, the panel also has **Record a value**, the same form as on the Metric's page (see below). The same button sits beside a Widget's title on a dashboard. **Esc** or **Close** closes it and you are back where you were; while it is open the keys stay inside it, and on a phone it fills the screen, with a long owner name or address wrapping onto a second line. The page address ends in `?panel=metric-` and the Metric's short name, so a link to it opens the panel.
+
+### Download values
+
+Each row has a checkbox (on a phone, in the card's top right corner). Tick the Metrics you want and a bar appears at the foot of the screen with how many are selected, **Ask for a note…** (not for a Guest; see [Asking for a note](#asking-for-a-note)), **Delete…** (not for a Guest; see [Deleting a Metric](#deleting-a-metric)), **Download values** and **Clear**. **Download values** gives you one CSV file with every value of those Metrics, one row per value, oldest first for each Metric. The box at the head of the table (on a phone, **Select all** in the bar) ticks every Metric the list shows, after the Tag and Archived filters; under **Archived** you can download Archived Metrics, whose values are kept. One file holds at most 50 Metrics and 250,000 values; over that, Ziffr says so, you download them in parts, and nothing is cut short.
+
+The columns are `metric` (the Metric's slug), `name`, `period`, `period_start`, `value`, `unit`, `source`, `recorded_at`, `period_end`, `condensed_from` and `state`; `period_end` and `condensed_from` are filled only for a [Condensed Value](#retention), which is one row for its span. Numbers are written in your Workspace's **Number Style** without group marks, and where that style writes a decimal comma the columns are separated by semicolons, as a spreadsheet there expects. The file is UTF-8 and starts with a byte-order mark, as every CSV file Ziffr gives you does, so Excel shows umlauts and other letters rightly; a program of your own that reads it should skip that mark. `state` says **final** or **not approved yet**: a value that waits for **Approval**, or was sent back to its Submitter, is in the file and reads **not approved yet**, as does every other value of that period. Filter on **final** to work with final values only. A Metric without a **Workflow** has final values. Where a Metric keeps both values of a period, both are rows; of a corrected value only the corrected number is in the file. A Derived Metric has no values of its own and adds no rows, and the bar says so when one is ticked.
+
+Anyone who signs in can download the values of the Metrics they may see, a Guest those shared with them; a Metric you may not see is never in the file. The History tab of a single Metric has **Download values** beside **Paste history** for that Metric alone. Each download is written in the [Audit Log](16-workspace-settings.md) as a count of Metrics and values, never their names or numbers. The demo does not offer it, and programs read values through the API instead.
 
 ## Paste values from a spreadsheet
 
@@ -122,12 +130,11 @@ The list shows the Metrics in use. Once a Metric you may see is archived, two fi
 
 On a phone the page says at the top that it is easier on a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
-**New metric** opens a page with two ways to begin. You can change everything afterwards.
+**New metric** opens a page with these ways to begin. You can change everything afterwards.
 
 - **Start from scratch**: an empty form, for a number nobody has described before.
-- **Metric Catalog**: a library of ready-made descriptions. Picking one copies its description into a new Metric of your own. It is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, it holds those of the Packs your Workspace installed, under each entry's category or the Pack's name (see [Packs](19-packs.md)). A Pack's entry may carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
-
-When you arrive from **Explore on my own** in the [Setup Guide](07-getting-started.md#the-setup-guide), the page shows **Back to the Setup Guide** on top, and the Metric you create there becomes the guide's first Metric and takes you back to the guide.
+- **From a Pack** (Owners and Admins): opens [Packs](19-packs.md), for ready-made sets for your kind of work. An empty Metrics list offers the same as **Start from a Pack**.
+- **Metric Catalog**: a library of ready-made descriptions. Picking one copies its description into a new Metric of your own. It is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, it holds those of the Packs your Workspace installed, under each entry's category or the Pack's name (see [Packs](19-packs.md)). A Pack's entry may say how it is calculated, which fills in **How it is calculated** in the form. It may also carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
 
 Owners, Admins and Members create Metrics. Guests create nothing: they see no **New metric**, **Paste values** or Metric Catalog, and the Metrics list says "Nothing has been shared with you yet" when nothing is. When the Workspace has a **Workspace Limit** and holds as many Metrics as it allows (see [Installation settings](18-installation-settings.md)), the form says so at the top, such as "This Workspace holds 50 Metrics, as many as its Size Small allows. Archive a Metric, or ask an Owner to change the Size.", and creating waits until a Metric is archived or the limit is raised. Values keep arriving for every Metric meanwhile. From 90 % of the limit on, the page shows how many Metrics the Workspace holds of how many, such as "This Workspace holds 48 of 50 Metrics." Guests see neither.
 
@@ -135,14 +142,12 @@ Owners, Admins and Members create Metrics. Guests create nothing: they see no **
 
 | Option | What it does |
 | --- | --- |
-| **Search** | Finds catalog Metrics by words in their name, description or unit, such as "churn", "margin" or "tickets". |
+| **Search** | Finds catalog Metrics by words in their name, description, **Calculation Note** or unit, such as "churn", "margin" or "tickets". |
 | **For** your industry | Shows only the Metrics written for your kind of business. It appears once your Workspace has a **Workspace Profile** with an industry (see [Workspace settings](16-workspace-settings.md)). |
 | **All** | Shows the whole catalog. |
 | A category, such as Finance | Shows only that category. Click it again to show all. |
 
-When you open the catalog from the Setup Guide (**Explore on my own**) and your Workspace has an industry, the Metrics written for your business come first under "For" and your industry, and every other Metric follows under **All other Metrics**; nothing is hidden. A line above the list says: pick single Metrics here, while a Pack gives you a set of Metrics, a sample dashboard and a Workflow that asks for them in one go.
-
-Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click a card to open the form, already filled in. If nothing matches, try another word or start from scratch.
+Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to open the form, already filled in; **Catalog** at the top of the form brings you back. If nothing matches, try another word or start from scratch.
 
 ### The form
 
@@ -153,7 +158,8 @@ The form is short: three parts, and **More options** below them for what you rar
 | Field | What it does |
 | --- | --- |
 | **Name** | What everyone will call it, such as "Customer satisfaction". Required. |
-| **Description** | What exactly is counted, and what isn't. Would a new colleague understand it? |
+| **Description** | What the number is and why it matters. Would a new colleague understand it? |
+| **How it is calculated** | The **Calculation Note**: exactly what counts and what does not, where the figure comes from and which adjustments are made. For annual recurring revenue, say what happens to one-off fees, discounts and contracts that have not started. Optional, up to 2,000 characters; line breaks are kept. |
 | **Format** | **Number**, **Money** or **Percent**. Choosing **Money** fills in the unit of the Workspace Profile's currency: "€" after the number for euros, "$" before it for dollars, otherwise the currency's code before it, such as "CHF ". You can change it. A Percent Metric's values are numbers such as 12.5, not 0.125. |
 | **Unit** | What stands next to the number, such as "€", "$", "d", "pc" or "%". Any text up to 20 characters; leave it empty for plain numbers. |
 
@@ -184,8 +190,9 @@ A folded section below Target. Opening it shows the fields below; leave it close
 | **Aggregation** | How values combine into a longer period, for comparisons such as QoQ or YoY and for Widgets shown by quarter or year (**Show by**, see the Dashboards chapter): **Sum** (counts and amounts, such as revenue or deals), **Average** (levels, such as a score or a delivery time), **Last value** (stocks, such as a balance or headcount) or **Does not combine** (rates and ratios). |
 | **Sources** | The ways values may arrive: **Slack**, **Mail**, **Telegram**, **Web form** and **API and Feeds**. All are ticked for a new Metric, so each Submitter can use what suits them. A value that arrives another way is refused. In the demo, Slack and Mail are marked "(played in the demo)": nothing is really sent. |
 | **Attainment** | How the percentage of target is computed: **As the workspace** (the default, set on **Workspace → General**), **By ratio** or **By distance**. See [Comparisons](#comparisons). |
+| **Ask for a note** | When Ziffr asks whoever sent only a number what is behind it: **Always** (the default), **Only when off target or unusual** or **Never**. See [Asking for a note](#asking-for-a-note). |
 
-Defaults: the unit stands where its sign suggests (before a "$", after a "%" or "d"), **Decimals** 0, **A second value** overwrites, **Aggregation** is Sum, all **Sources** are ticked, and **Attainment** follows the Workspace.
+Defaults: the unit stands where its sign suggests (before a "$", after a "%" or "d"), **Decimals** 0, **A second value** overwrites, **Aggregation** is Sum, all **Sources** are ticked, **Attainment** follows the Workspace, and **Ask for a note** is **Always**.
 
 The four Submission Rules:
 
@@ -196,15 +203,38 @@ The four Submission Rules:
 | **Add up all values** | It is added to the first. Values that arrive at the same moment all count. | Counts reported in pieces: "3 deals", then "2 more". |
 | **Keep every value** | Both are kept. | Repeated measurements, such as weight twice a day. |
 
+#### When a running total counts
+
+With **Add up all values** and a [Workflow](11-workflows.md), a period's value is a running total, and it **becomes final after its Due Date**.
+
+- Until then values add up and the total is shown as **so far**: there is no check, Approval, publishing or lock yet.
+- Between the period's end and the Due Date the period still takes values that name it or answer its request. A value that names no period counts in the running one.
+- The first run of the Workflow after the Due Date takes the total onward: it is checked, approved where needed, published, and locked where the Publish step locks. This never happens before the first run after the period has ended.
+- Once the period has ended, **Close the period** [finishes it sooner](11-workflows.md#close-the-period).
+- The Submitter is not asked again once a value is in.
+- A value added after the total is final, to a period that stays open, adds to the total, which is checked again.
+
+An [Alert](#a-metrics-page) that a total **reaches** a value or a share of its target tells you at once. **Falls below** and **changes more than** wait for the final total.
+
+Where the Workflow has a **Check** or **Approve** step, a total so far is not approved yet, so fewer people hear of it early: the Metric Owner, the Workflow's Approvers, and, for a message in Ziffr, anyone who ticked **Include values not approved yet** on the Alert. A Personal Webhook hears early only for the Metric Owner and the Approvers. Everyone else is told once the total is final, if it still reaches the value.
+
+A Metric with no Workflow has no Due Date: each value counts as it arrives.
+
+What is replaced, kept and undone is on one page: [How your numbers are kept](08-how-your-numbers-are-kept.md).
+
 After **Create metric**, the Metric's page opens with the note "Metric created. It has no values yet." Under it, one sentence says what really happened: who got a form link and a first request and by which way ("Ana got a form link and a first request by email."); that nobody submits it yet, with where to add Submitters; or, when this Ziffr sends no email, that nothing was sent and the request waits in the Outbox. Only the Metric's owner, who made it, sees who was asked. In the demo, where nothing is really sent, the note ends with **Go to Sources**, which opens the **Sources** tab of **Connectors** so you can answer the request there.
 
 ## A Metric's page
 
-The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics, and its description. Below are three boxes:
+The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description. Under it, **How it is calculated** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula. Below that are three boxes:
 
 - **Latest**: the most recent value with its period and on-target label.
 - **Change vs. previous period**: an arrow and a percentage.
-- **Target**: which way is good, and the target that counts for the latest period. If that period has its own value in the **Target Series**, the box shows it and says so; other periods use the Target Range.
+- **Target**: which way is good, and the target that counts for the latest value's period (without a value, the current period). If that period has its own value in the **Target Series**, the box shows it and says so; other periods use the Target Range. "Set for other periods" means this one has no target but others do. The **Target** line on the **Description** tab says the same.
+
+A Metric with no values says so where its chart would be. If you submit it on the web form, the page says "The line appears after your first value." and offers **Record today's value** (**Record a value** for a Metric that is not daily).
+
+Under the boxes stands the newest [Value Note](#value-notes) of the latest value, if it has one, with a link to the period's page; if it has none and you may write one, the link reads **Add a note on …**.
 
 Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **Description**. On a phone the three boxes sit two to a row, and the tabs do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
@@ -212,22 +242,23 @@ Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **
 
 Next to **Owner** in a Metric's Description, the Metric's owner, Owners and Admins see **Hand over…**. Pick the Member who takes it over, then **Hand over**. The Metric's owner can pick only people who already see the Metric (share it first otherwise); Owners and Admins can hand any Metric to any Member. Guests, Contacts and Access Keys never take a Metric over or hand one over: a program cannot change who owns a Metric.
 
-The new owner is told through their way of being reached, and not during their Quiet Hours. The previous owner stays on as **Editor**, so they still see the Metric and can fill in values until the new owner takes that away. Corrections, unlocking, Retention notices and Escalations now go to the new owner, and so do the open Questions that waited on the old owner as the Metric's owner. When an Owner or Admin hands a Metric over, the previous owner is told too. If the previous owner's Share is later taken away, their Derived Metrics, Alerts and Personal Webhooks on the Metric stop. The Metric stays on its Workflow, which stays with the Workflow's owner: the new owner can choose another Workflow, or ask that owner to hand theirs over. A Member who owns Metrics can't be made a Guest, and a Guest can't be given one. The Audit Log records who handed which Metric from whom to whom.
+Handing over a [Total](#adding-up-metrics-a-total) closes it: its new owner decides anew whether to open it. The new owner is told through their way of being reached, and not during their Quiet Hours. The previous owner stays on as **Editor**, so they still see the Metric and can fill in values until the new owner takes that away. Corrections, unlocking, Retention notices and Escalations now go to the new owner, and so do the open Questions that waited on the old owner as the Metric's owner. When an Owner or Admin hands a Metric over, the previous owner is told too. If the previous owner's Share is later taken away, their Derived Metrics, Alerts and Personal Webhooks on the Metric stop. The Metric stays on its Workflow, which stays with the Workflow's owner: the new owner can choose another Workflow, or ask that owner to hand theirs over. A Member who owns Metrics can't be made a Guest, and a Guest can't be given one. The Audit Log records who handed which Metric from whom to whom.
 
 If a Metric is not shared with you, its page says "… isn't shared with you", names its owner (for a Guest who is not shown the owner: "Its owner can share it with you"), and offers **Ask … for access**. The owner sees your request under **Who can see this** and can let you in as a Viewer.
 
 ### The buttons at the top
 
-A Metric's page has one main button, and the rest sit in the **⋯** menu.
+A Metric's page has one main button, **Edit** for those who may change the Metric, **Share** for its owner, and the rest in the **⋯** menu.
 
 | Button | What it does | Who sees it |
 | --- | --- | --- |
-| **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
+| **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). While a request of yours waits, such as last week's, the form starts at the oldest such period among those, marked **asked for**; else it starts at the current one. It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. Under the answer, **Undo** takes the value back where it can be (see [Undoing a value](#undoing-a-value)). **Add a note** saves a few words with the value, saying what is behind it. The same form opens from the box above a closed invite form in a trial; closing it there reads again whether invitations are open ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)). | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
 | **Share** | Gives people or Groups access (see below). | The Metric Owner |
+| **Edit** | Opens the **Description** tab with the form of **Edit details…** open (see [Description](#description)). On a phone it is **⋯** → **Edit**. | The Metric Owner and Editors |
 | **⋯** → **Ask me now** | Sends you this period's **Prompt** for the Metric at once, by your own Connector (email, Slack or Telegram), instead of waiting for the Workflow. A message says where it went ("Sent to you on Slack", with a note when that is not your usual way because the Metric does not accept values that way), why it stayed in the Outbox, or why it could not ask now, such as when it already asked in the last ten minutes. At most once every ten minutes per Metric. | The Metric's owner, when they submit it too |
 | **⋯** → **Alert me…** | Opens a panel on the right (on a phone, from the bottom) with your Alerts on this Metric and a form to set another: Ziffr tells you once when the latest value **reaches a share of its target**, **reaches a value** (at or above), **falls below a value**, **changes more than a share** against the period before, or **has no value the day after its Due Date**. Choose a way to be told (your usual way, email, Slack or Telegram) and whether to **Include values not approved yet**; off, you hear only about published or approved values. A kind the Metric cannot give is greyed out with the reason: a share needs a target with a percentage, the Due Date needs a Workflow. The dialog says how many Alerts you hold against the limits (20 in a Workspace, 5 on one Metric) before you hit them. Each Alert can be paused, edited or deleted there. With the preview layout on, it opens as a panel on the right instead of a dialog, with the same content. Not shown in the demo, and not for an Archived Metric. | Everyone with a sign-in who sees the Metric If you have a Personal Webhook, the form also offers **Also send to** with your Webhooks, so a ticked one gets an `alert.fired` message each time the Alert fires (see [Your Alerts](17-your-settings.md#your-alerts)). |
 | **⋯** → **Fill past periods…** | Opens one list of the ways to bring a Metric's past values in, easiest first: **Paste or upload a spreadsheet** (opens Paste history for this Metric), **Fill in a template** (downloads a file that lists the periods without a value, to fill in and bring back to Paste history), **Ask my assistant** (the text described next) and **Send from another system** (opens Connectors → Send values). Paste and template are offered when the Metric takes the web form and you submit it; the assistant and the other system when you submit it at all. | Everyone who submits the Metric |
-| **Ask my assistant** (in the list above) | Opens a text to copy into your own assistant (one connected to Ziffr that can read where your numbers are) that fills in the Metric's last 12 periods once, from the place you name. It tells the assistant to look at which periods already have a value and never record over one, to show you a table of what it found before it records anything, to record each value through Ziffr's tools, and to stop and ask when a number looks off. It is not a schedule: use [Fill from n8n](#who-submits) for numbers that keep coming. Ziffr does not run the text, sends it nowhere and gives the assistant no key; what it records is recorded as you, by the Metric's own rules (an unusual value may wait for Approval). The Metric's name and description are in the text as quoted data, which the text tells the assistant never to obey. | Everyone who submits the Metric |
+| **Ask my assistant** (in the list above) | Opens a text to copy into your own assistant (one connected to Ziffr that can read where your numbers are) that fills in the Metric's last 12 periods once, from the place you name. It tells the assistant to look at which periods already have a value and never record over one, to show you a table of what it found before it records anything, to record each value through Ziffr's tools, and to stop and ask when a number looks off. It is not a schedule: use [Fill from n8n](#who-submits) for numbers that keep coming. Ziffr does not run the text, sends it nowhere and gives the assistant no key; what it records is recorded as you, by the Metric's own rules (an unusual value may wait for Approval). The Metric's name, description and **Calculation Note** are in the text as quoted data, which the text tells the assistant never to obey. | Everyone who submits the Metric |
 | **⋯** → **Analyze** | Opens the Metric on an **Analysis Canvas** (see [Analyze](13-analyze.md)). | Everyone who sees the Metric |
 | **⋯** → **Duplicate** | Starts a new Metric with the same description (see below). | Owners, Admins and Members; not for a Derived Metric |
 | **⋯** → **Add to dashboard** | Places the Metric on one of your dashboards as a widget drawn with the default **Widget Template**. Lists the dashboards you own or may edit, and, below them, **New dashboard with this Metric**: it makes a dashboard named for the Metric, puts the Metric on it and opens it (rename it there). | Everyone who may make dashboards (not Guests); a Guest sees the list only, and nothing when they have no such dashboard |
@@ -235,7 +266,9 @@ A Metric's page has one main button, and the rest sit in the **⋯** menu.
 | **⋯** → **Bring back** | On an Archived Metric: makes it a Metric in use again (see below). | Owners, Admins and the Metric Owner, outside the demo; in a demo that visitors may change, for a Metric a visitor made |
 | **⋯** → **Delete…** | Deletes the Metric (see below). | The Metric Owner, outside the demo |
 | **⋯** → **Who can see this** | Opens a panel on the right that lists everyone with access and why: owner, a Share, a Group, a shared dashboard, or sending in values. For a Guest, people outside what is shared with them show as "Someone". | Everyone who sees the Metric |
-| **⋯** → **Versions** | Shows earlier states of the description (see below). | Everyone who sees the Metric |
+| **⋯** → **Versions** | Shows earlier states of the description and of how it is calculated (see below). | Everyone who sees the Metric |
+
+On [Analyze](13-analyze.md), **Add earlier values** under a question with too little history opens the same dialog with the ways that take pasted or uploaded values; the paste page then has **Back to Analyze** at the top.
 
 On a phone, **⋯** stays beside the Metric's name when it is the only button. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.
 
@@ -265,6 +298,8 @@ At the top it shows the **Value** of the latest period, its **Target** ("(series
 - **By distance** counts the distance to the target in steps of the target's size. With a target of at least 10, a value of 5 is 50 %; with a target of at most 10, a value of 5 is 150 %; with a target of at least −10, a value of −5 is 150 %. Only a target of 0 has no percentage.
 
 For "higher is better" with a target above 0, the two give the same number.
+
+A Widget on a dashboard shows the same Attainment in the strip under its value. **Target** in the Widget's **Comparisons** menu shows or hides it there, apart from the periods (see [Dashboards](12-dashboards.md#comparisons)).
 
 Below is one row per **Comparison** that fits the Metric's period: "vs previous period", DoD, WoW, MoM, QoQ, HoH and YoY (a monthly Metric has no DoD or WoW, a quarterly one has "vs previous period", QoQ, HoH and YoY, and a yearly one only YoY, which is its previous period). Quarters and half-years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, QoQ in May compares April and May with January and February. Each row shows the two spans with their values, the change, and the change in percent; each figure stays on one line, also on a phone. When a comparison cannot be made, the row says why, such as "No values for the earlier span", or that the Metric does not combine into longer periods (its Aggregation is "Does not combine").
 
@@ -296,7 +331,7 @@ The tab is what Ziffr already knows about this one Metric, in three parts from t
 
 **What moves with the Metric** lists the five other Metrics you can see that move most like it, each with a strength word (strong, moderate, weak, or can't tell from chance) and what it was compared on, by change or by the values as they are. Choose one to see its Takeaway and a chart with one dot per period. If a few points are far from the rest and stretch the chart, a line under it says so ("Two months are far from the rest and stretch this chart."); the points stay on it. The Takeaway has a sentence first, then what it is based on, then a plain line when the data makes the reading rough, and the footer that this shows what has gone together, not what caused what. Metrics counted at another period are compared at the longer of the two where that can be done; a note names the ones that could not be.
 
-**Ask about the Metric** opens Analyze with this Metric on the canvas as the one to explain and the methods panel open, so you can ask for more: what moves it, what it would take to reach a value, what if it changed. A Metric you cannot see is ignored: Analyze then opens as it would without it.
+**Ask about the Metric** opens Analyze with this Metric on the canvas as the one to explain and the questions of **Pick a question** open, so you can ask for more: what moves it, what it would take to reach a value, what if it changed. A Metric you cannot see is ignored: Analyze then opens as it would without it.
 
 For more, use **Analyze** at the top (see [Analyze](13-analyze.md)).
 
@@ -304,7 +339,7 @@ For more, use **Analyze** at the top (see [Analyze](13-analyze.md)).
 
 The Target Range applies to every period. On this tab you give single periods a target of their own, such as a monthly budget: the Metric's **Target Series**. You also enter **Projections**, values expected for future periods. Projections are always shown as projections and never count as real values.
 
-The Metric Owner and the Metric's **Editors** change this tab. Everyone else sees a plain table of periods, targets and projections. A Derived Metric has no Target Series of its own: it takes its targets from the Metrics in its formula.
+The Metric Owner and the Metric's **Editors** change this tab. Everyone else sees a plain table of periods, targets and projections. A Derived Metric has no Target Series of its own. A formula can read the targets set here: see [Reading a target](#reading-a-target).
 
 | Option | What it does |
 | --- | --- |
@@ -326,20 +361,67 @@ The Metric Owner and the Metric's **Editors** change this tab. Everyone else see
 | **From** | The Source it arrived through, such as Web form or Slack. For a value from a program, also the name of the **Access Key** or **Feed Key** it used. |
 | **Submitted by** | The person, Contact or Feed who sent it. A value that someone else entered for them (see [Filling in a value for someone](#filling-in-a-value-for-someone)) says "entered by" and the name of who typed it; a Guest is not told that someone entered it. A value that came in with a [Workspace Export](16-workspace-settings.md#from-a-workspace-export) shows the name the file gave, with "(imported)" after it, and the name of who entered it, if the file had one; Guests do not see these names. |
 
-A Derived Metric has no values of its own, so it has no such list. If you submit values for the Metric on the web form, **Paste history** beside the heading opens [Paste values](#paste-values-from-a-spreadsheet) for this Metric.
+Where one of these periods has a [Value Note](#value-notes), the table has a **Note** column (on a narrower screen the note stands under its value) with the newest note cut to a few lines; **Read in full**, or **2 more**, leads to the period's page.
+
+A Derived Metric and a [Total](#adding-up-metrics-a-total) have no values sent to them, so they have no such table. Where a period of theirs has a note, or you may write one, **Latest values** lists the last 12 periods with their value and note instead. If you submit values for the Metric on the web form, **Paste history** beside the heading opens [Paste values](#paste-values-from-a-spreadsheet) for this Metric.
 
 **Questions and tasks** lists every **Action** on this Metric that you may read, with its status (**Open**, **Answered**, **Done** for a finished task, or **Closed**), its period and its **Assignee**. Click one to open its Thread. With none yet, the tab reminds you to click a point on the chart.
 
 ### A period's page
 
-Click a period on the History tab, or **Open this period** after clicking a point on the chart, to open one Metric's page for one period, such as `/metrics/churn-rate/2026-03-01` (a month may also be written `2026-03`). It shows:
+Click a period on the History tab, or **Open this period** after clicking a point on the chart, to open one Metric's page for one period, such as `/metrics/churn-rate/2026-03-01` (a month may also be written `2026-03`). The Metric's name on it leads to the Metric, and on a phone it is large enough to tap with a thumb. The page shows:
 
 - the Metric, the period and its state (for example **Locked** or **Waiting for Approval**), with the value in large figures; after a Correction, the value it was submitted as is struck through;
-- **History**: every step of that period's value in order, with the person, the channel and the date: submitted, entered by someone for the person ("Entered 42 by Ben for Sara"), replaced by a newer value, a Correction proposed, accepted or declined, approved, sent back, published, locked, and unlocked with its reason. A replaced value is struck through, and a value entered for someone that they replaced stays in the list with who entered it;
+- **History**: every step of that period's value in order, with the person, the channel and the date: submitted, entered by someone for the person ("Entered 42 by Ben for Sara"), replaced by a newer value, a Correction proposed, accepted or declined, approved, sent back, published, locked, unlocked with its reason, and [undone](#undoing-a-value), with who undid it and when. A replaced value is struck through, and a value entered for someone that they replaced stays in the list with who entered it;
 - **Fill in for …** under the value, for those who may (see [Filling in a value for someone](#filling-in-a-value-for-someone));
+- **Notes**: the period's [Value Notes](#value-notes), where they are written and changed;
 - **Threads**: the Questions and tasks about the period that you may read, each with its first message and how many replies follow. Click one to open and answer it.
 
 You see the page only for a Metric you see. A Thread you may not read, and the Corrections proposed in it, are left out, as if there were none.
+
+### Value Notes
+
+A **Value Note** says what is behind one period's value, such as "Two trade fairs fell into October." It never changes the number. Everyone who sees the value can read it, and nobody else; a Guest reads no names in it, neither of whoever wrote it nor inside the words. It is not the Calculation Note (how a Metric is calculated) and not a Thread (a Question or Task and its replies).
+
+On the period's page, under **Notes**:
+
+| Control | Who has it | What it does |
+| --- | --- | --- |
+| **Add a note** | Who sent or entered a value of the period; the Metric Owner and Editors on any period | Opens a field of at most 1,000 characters, then **Save note** |
+| **Correct** | Its author, the Metric Owner and Editors | Replaces the words; the earlier ones stay in the history |
+| **Remove** | Its author, the Metric Owner and Editors | Hides the words; the history says who removed the note |
+| **Delete the words for good** | The Metric Owner | For something that should never have been written: every version is emptied. Messages and files already sent keep the words |
+
+- Each line says who wrote the note and when, "corrected by …" after a correction, and "added later" for one written after the value was approved or its period locked. A note added later starts no new Approval.
+- When the value is replaced, its notes leave the current view and stay under **History of the notes**, with the number they were said of. Where the values of several people are added up or all kept, each one's note stays.
+- A Derived Metric and a Total have only the notes written on them by their owner and Editors, never those of the Metrics they are calculated from. Once the number differs, a note says "written when it showed" and the number then; for a Total, and a Metric calculated from one, only its owner is told that earlier number, because it may have counted a Metric you never saw. Where a Total shows you no number, it shows you no note.
+- Where the values of several people are added up, the one shared value belongs to whoever sent first: someone who adds to it later cannot write a note here afterwards, unless they are the Metric's owner or an Editor.
+- Nobody writes a note on an Archived Metric or on a value that was condensed by Retention, and the demo takes no notes.
+
+### Asking for a note
+
+When only a number comes in, Ziffr can ask once whether anything is behind it: "Anything behind it? Reply with a few words, or leave it. Everyone who sees this Metric can read them." The question is part of the confirmation you get anyway, so it never costs a further message, it is never repeated as a reminder, and leaving it is fine.
+
+**Ask for a note** is set for each Metric, by its owner and Editors: under **More options** on **New metric**, with **Edit details…** on the Description tab, or for several at once: tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](#versions).
+
+| Choice | When Ziffr asks |
+| --- | --- |
+| **Always** (the default) | Whenever only a number came in |
+| **Only when off target or unusual** | When the value is off its target for that period (its own target first, else the Target Range) or unusual (the Workflow's check, or without one a change of more than 100 % on the period before). Someone who may not see the Metric, such as a Contact, and anyone typing into a form without signing in, is asked every time, so that being asked tells them nothing |
+| **Never** | Never. A note can still be sent, and forms still offer the field |
+
+The question never says why it is asked.
+
+| Where the number came from | Where the question stands | How you answer |
+| --- | --- | --- |
+| A reply by email | At the end of the "Recorded" email | Reply with a few words. Ziffr sends nothing back unless it has something to tell you. Where Ziffr cannot receive replies, it does not ask |
+| A reply that has to be confirmed first | On the confirmation page, with a field above **Confirm** | Type into the field, then **Confirm** |
+| Slack | At the end of the answer in the thread, with **Add a note** and **No note** | Reply in the thread, or use the window **Add a note** opens |
+| Telegram | At the end of the confirmation, which opens your reply box | Reply to it, or to the request |
+| A personal form link, the one page for several numbers | Under the result, as a note field | Type, then **Save note** |
+| **Record a value**, **Fill in for …** | Under the result, in the panel | Type, then **Save note** |
+
+A message with several numbers asks one question for all of them: reply "1: your words" with the number of the one you mean. "no", "thanks" or "-" alone saves nothing and closes the question. The field under a form's result takes one note, for a day, on the value just sent; if that value has been replaced meanwhile, your words are filed in the history under it. For a locked period your words travel with the proposed Correction and become the note only if it is accepted. Programs, Feeds and pasted values are never asked.
 
 ## The Description tab
 
@@ -347,19 +429,19 @@ The Description tab has four boxes: the Metric Description, the Retention, the W
 
 ### Description
 
-The box lists the **Metric Description**: owner, period, format and decimals, which way is good, target and, for a Derived Metric, its **Formula**, written with the names of the Metrics it uses. For other Metrics it also shows how values arrive and what happens to a second value.
+The box lists the **Metric Description**: owner, Tags, **How it is calculated** (the formula of a Derived Metric, written with the names of the Metrics it uses, and the **Calculation Note**; if the formula reads a Metric that is not shared with you, a line says so instead of naming it; "Not written down yet." when there is neither), period, format and decimals, which way is good and target. For other than Derived Metrics it also shows how values arrive and what happens to a second value.
 
 **Values arrive by** can be changed right here by the owner and Editors: tick or untick **Web form**, **Mail**, **Slack**, **Telegram** and **API and Feeds**, then **Save**. At least one must stay ticked. From then on, values arriving another way are refused. The note under it says it is about the ways an answer is accepted: a request for a value goes only by one of them, and which of them a person gets is their own choice under **Who gets what, where**.
 
 **Tags** are free words such as `finance` or `weekly review` that group Metrics. The Metric Owner and Editors add them in the **Tags** row of this box: type a word and press **Enter** or **Add** (several words may be separated by commas); the Tags of the Workspace that you can see are offered as you type, and a new word is accepted as it is. Click the **×** on a chip to take a Tag off. A Metric has at most 10 Tags and a Workspace at most 200, and the page says what to do when a limit is reached. A Guest who is an Editor uses only Tags they can already see. People who may not change the Metric see its Tags as chips. A Tag is shown to you only through a Metric you may see and never shares anything or changes who sees a Metric. Adding or removing a Tag is a change in the Metric's **Versions**. Owners and Admins rename, merge and delete Tags under **Workspace → Tags** (see [Workspace settings](16-workspace-settings.md#tags)).
 
-**Edit details…** opens the description as a form, for the Metric Owner and Editors:
+**Edit details…** opens the description as a form, for the Metric Owner and Editors. **Edit** at the top of the Metric's page (on a phone, **⋯** → **Edit**) opens the same form from any tab, on the Description tab:
 
 When you name a new Metric, or rename one, and a Metric you can see already has that name, a note appears once you leave the field: "There is already a Metric called … owned by …: open it, or use another name." It is a warning only: you can keep the name.
 
 | Field | Notes |
 | --- | --- |
-| **Name**, **Description** | As on the new metric form. Links to the Metric keep working when its name changes. |
+| **Name**, **Description**, **How it is calculated** | As on the new metric form. Links to the Metric keep working when its name changes. A change of how it is calculated is named in the Metric's **Versions**, so everyone can see when it changed. |
 | **Format**, **Unit**, **Stands**, **Decimals** | As on the new metric form; decimals here go up to 6. |
 | **Period** | Fixed once the Metric has values: "duplicate the Metric for another period". |
 | **Which way is good** | The Polarity. |
@@ -367,6 +449,7 @@ When you name a new Metric, or rename one, and a Metric you can see already has 
 | **Target from**, **Target up to** | The Target Range, for every period without its own target. The lower end may not be above the upper one. A value Ziffr cannot read as a number is not saved, and Ziffr says so. |
 | **Attainment** | **As the workspace**, **By ratio** or **By distance**. Snapshots taken earlier keep the method they were taken with. |
 | **A second value for a period** | The Submission Rule. Not shown for a Derived Metric. |
+| **Ask for a note** | When it [asks for a note](#asking-for-a-note). Changed with **Edit details…** by the owner and Editors. Not shown for a Derived Metric or a Total. |
 
 **Save** keeps the change as a new **Version**.
 
@@ -379,7 +462,8 @@ A **Derived Metric** is a number worked out from other Metrics, such as a margin
 To make one, choose **New metric**, then **Calculated from other Metrics**:
 
 1. Give it a **Name**, and if you like a **Description**.
-2. Build the **Formula**: click a Metric in the list to put it into the formula (it is written as its slug in curly brackets, such as `{revenue}`), and type `+ - * /`, brackets and numbers between them. For example `({revenue} - {cost}) / {revenue} * 100`.
+2. Build the **Formula**: click a Metric in the list to put it into the formula (it is written as its slug in curly brackets, such as `{revenue}`), and type `+ - * /`, brackets and numbers between them. The buttons **change( )**, **prev( )** and **target( )** are explained below. For example `({revenue} - {cost}) / {revenue} * 100`.
+   Below the formula, **In words (optional)** takes what the formula cannot say, such as what its inputs leave out: the Metric's **Calculation Note**.
 3. Under **How is it shown?**, set a **Unit**, **Decimals**, **Period** or **Which way is good**, or leave them empty: Ziffr takes the period of the Metrics it is calculated from, their unit where a sum or difference keeps it, and two decimals where the formula divides. The page of the new Metric says nothing of this; the Description box shows what was chosen, and **Edit details...** changes it.
 4. **Create metric**.
 
@@ -394,7 +478,72 @@ You can only pick Metrics you own or edit. Someone who is only shown a Metric ca
 
 Press **change( )** or **prev( )** in the form, then pick the Metric to put it inside. The previous period is the one right before, counted by the Metric's own period. If the previous period has no value, there is no value for this one either: Ziffr never works out a change across a gap. The first period has no change yet. A Derived Metric that uses `change` or `prev` is shown by its own period only: by month, quarter or year it says "Shown by its own period" and why, because "the previous quarter" of a monthly Metric would be a different number than the one you asked for. It also has no Comparison to date (MoM, QoQ) but the previous period and the year before work.
 
-A formula is read whole or not at all. It may hold `+ - * /`, brackets, numbers such as `12` or `0.5`, other Metrics, and `change( )` and `prev( )` of one Metric. Ziffr refuses a formula with anything else, such as `^`, `%`, `1e3`, `.5` or two values without a sign between them, rather than compute a number from the part it could read. It also refuses inputs counted by different periods, or by another period than the Derived Metric, and inputs set to Aggregation none. If a Derived Metric's inputs are changed later so that they no longer fit, its page and its Widgets say why ("Its inputs are counted by different periods") instead of showing an empty chart.
+#### Reading a target
+
+`target({commit})` is the target of another Metric for the period, so a number you have set once need not be sent in again. For example `target({commit}) - {commit}` is what is still missing, and `{commit} / target({commit}) * 100` the share reached. Press **target( )** in the form, then pick the Metric.
+
+| The Metric has, for the period | `target( )` gives |
+|---|---|
+| a value in its **Target Series** | that value |
+| no value there, and a Target Range with one bound ("at least 500" or "at most 40") | that number |
+| no value there, and a range whose two ends are the same number | that number |
+| no value there, and a range with two different ends | nothing: Ziffr picks neither end and no middle |
+| neither | nothing |
+
+Where `target( )` gives nothing, the period stays empty, never 0. A Metric page and its Widgets say so when no period at all can be worked out. The Metric needs a **value** in the period too, as every Metric in a formula does: a week without a Commit has no gap, even though its target is known.
+
+**Keep a target that changes in the Target Series.** A Derived Metric is worked out afresh each time it is shown, so changing a Target Range changes the results of **past** periods as well: a new quarter's quota typed into the range rewrites last quarter's gap. Give each period its own value on [the Targets tab](#the-targets-tab) (paste a column for the whole quarter), and every period keeps the target that was true for it. A Lock holds values, not targets. A Snapshot keeps what it showed.
+
+**By month, quarter or year** the target is the one the chart shows for that span: the Target Series combined by the Metric's Aggregation when every period counted has a value. If only some of them have one, there is nothing for that span. If none has, the Target Range's number counts for an average or a last value, and not for a sum, since "at least 100 a month" is not a number for a quarter. A span that holds [values condensed](#retention) by a Retention has none.
+
+The same rights apply as for values: you can read only the target of a Metric you own or edit, and a Derived Metric shows what it works out to whoever it is shared with. The Metric you read a target of cannot be deleted while the formula names it. **What if** does not follow a formula that reads a target.
+
+A formula is read whole or not at all. It may hold `+ - * /`, brackets, numbers such as `12` or `0.5`, other Metrics, and `change( )`, `prev( )` and `target( )` of one Metric. Ziffr refuses a formula with anything else, such as `^`, `%`, `1e3`, `.5` or two values without a sign between them, rather than compute a number from the part it could read. It also refuses inputs counted by different periods, or by another period than the Derived Metric, and inputs set to Aggregation none. If a Derived Metric's inputs are changed later so that they no longer fit, its page and its Widgets say why ("Its inputs are counted by different periods") instead of showing an empty chart.
+
+### Adding up Metrics (a Total)
+
+A **Total** is a sum over a list of Metrics it keeps, such as the Commit of every salesperson. Unlike a formula it does not name its Metrics in writing: you add and end them on its page, and past totals stay as they were.
+
+To make one, choose **New metric**, then **Calculated from other Metrics**, then **Add up Metrics**:
+
+1. Give it a **Name**.
+2. Tick the Metrics under **Which Metrics does it add up?** You can add up 1 to 50 Metrics that you own or edit, that take values and that share a period, unit, number format and **Aggregation**. A Metric with Aggregation **Does not combine** (a rate) cannot be added up. Once you tick one, those that do not go with it are greyed out. The Total takes all four from them.
+3. **Count them from**: the first period they count in. Left at **First period with a value**, they count from the first period one of them has a value, also a value that comes later: history you paste or that a Feed sends after you made the Total is counted. A period still has a sum only when every Metric counted in it has a value. The Total's page then reads **Counted from its first value**.
+4. **Target**: either **Its own target**, such as the team's quota, or **The targets of its Metrics, added up**. Added up, a period has a target only when every Metric counted in it has one target number for it (see [Reading a target](#reading-a-target)).
+5. **Create metric**.
+
+A period has a sum only when **every Metric counted in it has a value**. Ziffr never shows a smaller sum in its place and never counts a missing value as 0: someone with nothing sends 0. A sum in which a value still waits for Approval, or was sent back, is marked **Not approved** until each is final. A formula may read a Total, `target( )` of it included. Over a month, quarter or year a Total combines its own periods by its Aggregation, like any Metric.
+
+#### Who sees its numbers
+
+A part of a total is often one person's number, so a Total's numbers are held more tightly than a calculated Metric's:
+
+- A period is shown only to a person who may see **every Metric counted in it**. Anyone else you share the Total with sees its name, description and own target, and for the period "Not shown: you do not see every Metric it adds up." A formula that reads it shows them nothing for that period either.
+- Its owner must own or edit every Metric it adds up. If they no longer do, it shows no values to anyone.
+- Which Metrics it adds up is listed to each person only as far as they may see them.
+
+Its owner can open it: **Also show this total to people who do not see every Metric…** on its page first lists what it adds up, who will newly see its numbers, whether one of them can then work out a single Metric's numbers, and the View Links, Snapshots and formulas that show it. After **Show it to them**, everyone who sees the Total sees its sums, past periods included, and reads the [Value Notes](#value-notes) written on the Total, though never a name or value of a Metric they do not see. Where the Total takes its target from its Metrics (**Its Metrics’ targets added up**), they also learn the sum of those targets, future periods included, and whoever can work out a single Metric's numbers can work out its target too. For a Metric counted **from its first value**, as those of a Total set up from a Pack are, that includes history pasted or sent later for earlier periods, also periods before the Total was made. If one of those lists changed in the meantime, Ziffr shows them again. **Stop showing it to them** closes it at once; files already made cannot be taken back. Only the owner opens a Total, in the app: not an Editor, not an Admin, no program or assistant, and not in the demo. Handing it over closes it. The Audit Log records both.
+
+The same rule holds everywhere, judged at the time of reading:
+
+- A **Snapshot** keeps with each period which Metrics it counted. Whoever opens it gets a period if they may see every one of those now, or the Total is open now. So closing a Total also hides it in older Snapshots.
+- A **View Link** shows a Total's numbers only while it is open, or where the link itself shows every Metric counted. Frozen links too. Before you make a link, the panel says which numbers would stay empty.
+- An **Alert** about a Total works with the numbers you may see, and waits until every value counted is approved, also if it asks for values not approved yet. A **Heads-up** about one Metric does the same, in the app only: none is sent to you as a message. Heads-ups that compare two Metrics leave Totals out. A message already waiting to be sent, such as during your Quiet Hours, is not sent if a Total it quotes has been closed to you meanwhile.
+- The **API** and the **MCP Server** give a program the periods its key's creator may see, and say that a Total is open and whether periods are left out. No program makes, changes, opens or closes one.
+
+#### Changing what it adds up
+
+Under **What it adds up** on the Total's page, its owner and Editors:
+
+- see how the latest periods stand: the sum, or how many of its values are in ("4 of 5 in", for someone who sees every one counted). Where it counts from the first value, periods before the values you see are not listed, apart from the one before the running period;
+- **add** a Metric, counted from a period they pick (they need to own or edit it, and so must the Total's owner). Totals of earlier periods stay as they were, also when they only come in later, unless you pick an earlier period;
+- **end** one with **Up to …**: it counts up to that period and no longer after; **Counts from now on** takes the end away;
+- **remove** one altogether, which changes past totals too;
+- choose its **Target**.
+
+While a Total is open, only its owner changes the list, and confirms that those who see it learn the change, and through it a single Metric's numbers.
+
+A Metric that a Total adds up cannot be deleted, and its period, unit, number format and Aggregation stay until it is removed from the Total. A Total takes no values and has no Breakdown, Sources, Workflow or Retention of its own. A [Workspace Export](16-workspace-settings.md) carries a Total where it holds every Metric the Total adds up; imported, it is closed. A Pack can bring a Total, which [Set up](19-packs.md#set-up-with-positions) makes over every line; **Export as Pack** leaves Totals out, and **Download values** leaves them out as it leaves out calculated numbers.
 
 ### Retention
 
@@ -442,13 +591,57 @@ The **Submitters** of this Metric: who may send values for it. Ziffr recognises 
 
 Under each person a line says where their next **Prompt** will go and why, for example "Next request: by Slack", or "Can't reach: link Slack" when none of the ways this Metric accepts reaches them. The owner and Editors see it for everyone; anyone else who submits sees their own line. On your own line the fix is a link: **Link Slack** or **Connect Telegram** on **Connectors**, or **Add an email address** in your profile. A request goes only by a way the Metric accepts values by (see **Values arrive by**) and that reaches the person: if your usual way is not one, the line names the way it goes instead and why. When nothing reaches the person the request waits in the **Outbox** as "Not sent: …", is never sent by email or anywhere else instead, and the owner gets one message about it.
 
-A Feed is listed with the word "Feed". The owner and Editors see **Remove** next to it, which stops that Feed sending values. The values it already sent stay.
+A Feed is listed with the word "Feed". The owner and Editors see **Remove** next to it; after you confirm, that Feed can no longer send values for the Metric. The values it already sent stay.
 
-**Fill from n8n** is under the Feeds, for Owners and Admins who may change this Metric's Submitters (not in the demo, and not for a Derived Metric). Choose which template to read from (**Google Sheets**, **Microsoft Excel**, **Stripe**, **HubSpot**, **BigQuery** or **Snowflake**), which Feed sends the values (one you have, or **A new Feed…** with a name), and whether to **Make a Feed Key for it and show it once**, then **Download the workflow**. You get an n8n workflow with your Ziffr's address already in it, and the Feed becomes a Submitter of the Metric. The Stripe and HubSpot templates send a few fixed figures once a month, for the month that has ended, so you type the slug of the Metric each figure is for into the workflow's Settings node (the page lists the slugs of the Metrics you picked). The BigQuery and Snowflake templates run a query once a month for the month that has ended; you write that query in the workflow's **Your query** node, returning a row with the columns `metric` (a slug from that list), `value` and `period` for each figure. For a template that reads rows from a sheet or an Excel table, the page also offers a **starter sheet**: a `metric,value,period` header with this Metric's slug, to paste into your sheet. The key is shown once, beside the download, and is never written into the file: n8n keeps it in a credential named Ziffr Feed Key, as the template's guide says ([Google Sheets](../automations/google-sheets-feed.md), [Microsoft Excel](../automations/excel-feed.md), [Stripe](../automations/stripe-feed.md), [HubSpot](../automations/hubspot-feed.md), [BigQuery](../automations/bigquery-feed.md), [Snowflake](../automations/snowflake-feed.md)). You add the other system's login in n8n; Ziffr never sees it and never runs the workflow. The Audit log records that the template was downloaded, never the file.
+**Fill from n8n** is under the Feeds, for Owners and Admins who may change this Metric's Submitters (not in the demo, and not for a Derived Metric). Choose which template to read from (**Google Sheets**, **Microsoft Excel**, **Stripe**, **HubSpot**, **BigQuery**, **Snowflake**, or for a weekly sales forecast **HubSpot forecast**, **Salesforce forecast** or **Pipedrive forecast**), which Feed sends the values (one you have, or **A new Feed…** with a name), and whether to **Make a Feed Key for it and show it once**, then **Download the workflow**. You get an n8n workflow with your Ziffr's address already in it, and the Feed becomes a Submitter of the Metric. The Stripe and HubSpot templates send a few fixed figures once a month, for the month that has ended, so you type the slug of the Metric each figure is for into the workflow's Settings node (the page lists the slugs of the Metrics you picked). The three forecast templates add up your CRM's deals every Monday into **Closed this quarter** and **Pipeline value** (HubSpot and Salesforce also **Commit** and **Best case**, if you like), for the team and for each salesperson who has Metrics of their own; their Metrics are weekly ([what they send and when](../automations/crm-forecast-feeds.md)). The BigQuery and Snowflake templates run a query once a month for the month that has ended; you write that query in the workflow's **Your query** node, returning a row with the columns `metric` (a slug from that list), `value` and `period` for each figure. For a template that reads rows from a sheet or an Excel table, the page also offers a **starter sheet**: a `metric,value,period` header with this Metric's slug, to paste into your sheet. The key is shown once, beside the download, and is never written into the file: n8n keeps it in a credential named Ziffr Feed Key, as the template's guide says ([Google Sheets](../automations/google-sheets-feed.md), [Microsoft Excel](../automations/excel-feed.md), [Stripe](../automations/stripe-feed.md), [HubSpot](../automations/hubspot-feed.md), [BigQuery](../automations/bigquery-feed.md), [Snowflake](../automations/snowflake-feed.md), [HubSpot forecast](../automations/hubspot-forecast-feed.md), [Salesforce forecast](../automations/salesforce-forecast-feed.md), [Pipedrive forecast](../automations/pipedrive-forecast-feed.md)). You add the other system's login in n8n; Ziffr never sees it and never runs the workflow. The Audit log records that the template was downloaded, never the file.
 
 **Values from a Feed** (for the owner and Editors) adds one of the Workspace's Feeds as a Submitter: pick it and choose **Add**. Its values arrive through the API, so the **API and Feeds** Source is turned on by itself. Owners and Admins create Feeds (see [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems)); a Feed is never sent Prompts. The choice only appears when there is a Feed not yet on the list.
 
-People are chosen as Submitters when the Metric is created or duplicated. This box has no way yet to add or remove a person later.
+#### When someone unsubscribes
+
+A Submitter who unsubscribes from requests by email (or stops them on Slack or Telegram) is no longer asked that way. The owner of each Metric concerned gets one message, such as **Sara is no longer asked for numbers by email**. It lists only the Metrics that owner owns, says who is still asked and whether Ziffr still asks the person another way, and names the numbers nobody else is asked for, which will stay empty. Its button, **Choose someone else**, opens **Who submits**. Ziffr sends such a message at most once a day for one person.
+
+The Metric shows it too, to its owner, its Editors and the person themselves, and to nobody else:
+
+- Under the person in **Who submits**: **Not asked by email (unsubscribed)** in place of the next request, or beside it when another way still reaches them.
+- Above the numbers, for the owner and Editors, when nobody is left to ask: **Nobody is asked for this number, so it will stay empty**, with **Choose someone else**.
+- Above the numbers, for the person: **You are not asked for this number by email**, with **Get them by email again**.
+
+Under the person, **Copy a link to send …** copies their personal form link, for those who may open it (the owner, Owners and Admins), when the Metric takes values by **Web form**: send it to them and they can still enter the number. The owner also has **Ask whether they want the emails again**: Ziffr sends the person one email, and nothing changes unless they confirm. It can be sent once in 30 days, only to the address they unsubscribed from, and the owner never sees its link. If a Contact's address was changed since, it is not sent.
+
+Where Ziffr offers to ask by email now (**Ask me now**, adding a Submitter, **Ask for missing values now**, setting up from a Pack), it says that the person unsubscribed instead of reporting a request as sent.
+
+#### Adding and removing a person
+
+People are chosen as Submitters when the Metric is created or duplicated, and the Metric's owner and its Editors can change them here at any time. Neither is offered in the demo, and a Derived Metric or a Total takes no Submitters.
+
+Who you can add depends on who you are, because a Submitter sees the Metric:
+
+| You are | You can add |
+| --- | --- |
+| The **Metric Owner** | Any member, Guest or Contact of the Workspace |
+| An **Editor** | Only people who see the Metric already, for instance through a **Share** or a dashboard shared with them. For anyone else, ask the owner to add them: "Only the owner can add someone who does not see this Metric yet." |
+
+The same holds through the API and assistants. An Editor who removes someone who then no longer sees the Metric cannot add them again; the box says so before you confirm.
+
+**Add a person** lists the people you can add who do not submit this Metric yet. Pick one and choose **Add…**. A box says what will happen before anything does:
+
+- A member or Guest will see the Metric, with its values and history, and can send in its values. You do not have to share it with them as well. A Contact does not sign in: their personal form link shows the Metric's name and description and the current value, and takes theirs.
+- Ziffr makes them a personal form link for this Metric (usable when it takes values by **Web form**).
+- **Ask them for the current value now** is ticked: a **Prompt** goes out at once, by a way that reaches them. Ziffr makes at most one such first request a day for a person and a Metric: someone asked for it in the last day, for instance removed and added again, is added without a new one, and the message says so. Untick it to send nothing now. They are then asked when the Metric's Workflow next asks or reminds; a Metric without a Workflow asks nobody by itself. A Contact receives their form link only with a request. An archived Metric asks nobody.
+
+Choose **Add as Submitter**. The message that follows says what was sent, or that the request waits in the **Outbox** and why.
+
+**Remove** is next to each person. After you confirm:
+
+- Their own form link for this Metric stops working. Requests to it that wait to go out or are kept in the **Outbox** are not sent. The values they sent stay.
+- Their **Stand-in** for this Metric ends, and the Stand-in's form link for them stops working too. If the person removed stands in for someone else here, they stay that person's Stand-in until the Metric's owner chooses another.
+- Unless they own the Metric, it is shared with them, or it reaches them another way (such as a dashboard shared with them, or as a Stand-in), they no longer see it.
+- If nobody else submits it, nobody is asked for its values any more.
+
+Questions and Tasks already open stay as they are: a removed person goes on reading the Threads they are on, and Tasks and the **Approver** steps of a Workflow that name them stay until somebody changes them.
+
+Each person added or removed later, here or through the API, is written in the [Audit Log](16-workspace-settings.md#audit-log), with whether a first request was made for them.
 
 #### Fill from a data warehouse
 
@@ -529,13 +722,13 @@ The Feed's [README](../../packages/feed-sql/README.md) has every setting of the 
 | Role | What they can do |
 | --- | --- |
 | **Viewer** | See the Metric, its history and comparisons, use it on their own dashboards and analyses, and assign questions and tasks about it. |
-| **Editor** | Everything a Viewer can, and change its description, its Sources, its Target Series and Projections, and which Feeds submit to it. A Guest is never an Editor of a Metric. |
+| **Editor** | Everything a Viewer can, and change its description, its Sources, its Target Series and Projections, and [who submits it](#who-submits): which Feeds, and people who see the Metric already. A Guest is never an Editor of a Metric. |
 
 Deleting the Metric, sharing it, choosing its Workflow and Stand-ins, locking periods, accepting **Corrections** and restoring Versions stay with the Metric Owner. Sharing a dashboard also lets everyone on that Share see the Metrics on it (see [The Dashboard screens](12-dashboards.md)).
 
 ## Versions
 
-**⋯** → **Versions** opens a panel on the right that lists the Metric's description as it was after each change, newest first: who changed it, when, and what changed, such as "Changed its description" or "Takes values from the Feed …". Changes by one person within ten minutes form one Version.
+**⋯** → **Versions** opens a panel on the right that lists the Metric's description as it was after each change, newest first: who changed it, when, and what changed, such as "Changed its description", "Changed how it is calculated" or "Takes values from the Feed …". A change of how the Metric is calculated is always a Version of its own, so you can see when the number began to mean something else and what it said before. Changes by one person within ten minutes form one Version.
 
 The Metric Owner can:
 
@@ -552,7 +745,7 @@ Duplicating is also the way to count a number in a different period, since a Met
 
 ## Archiving a Metric
 
-**Archive…** puts aside a Metric you no longer track, without deleting anything. Confirm with **Archive the Metric**. An **Archived Metric**:
+**Archive…** puts aside a Metric you no longer track, without deleting anything. Confirm with **Archive the Metric**. If a [Total](#adding-up-metrics-a-total) you may change adds it up, the same dialog asks up to which period it counts there (proposed: the last one it has a value for). An **Archived Metric**:
 
 - keeps its description, values, history and Versions, and its page stays readable, marked **Archived** with the day it was archived;
 - asks for nothing: its Workflow skips it, so no Prompt, reminder or Escalation goes out for it, and **Ask me now** is gone;
@@ -565,15 +758,56 @@ Duplicating is also the way to count a number in a different period, since a Met
 
 ## Deleting a Metric
 
-**Delete…** is for the Metric Owner. To confirm, type the Metric's name and choose **Delete the Metric**. Its values, targets, questions, tasks and form links go with it, and this cannot be undone. The **Audit Log** keeps that you deleted it.
+Only the **Metric Owner** deletes a Metric. Deleting is for good: its values and their history, Breakdowns, targets, Projections, questions, tasks and form links go with it. If you only want the requests to stop, [archive it](#archiving-a-metric) instead; **Archive instead** is in the same window.
 
-Ziffr refuses to delete a Metric while something still uses it, and says what:
+Open the Metric and choose **⋯** → **Delete…**. To delete several at once, tick them in the Metrics list and choose **Delete…** in the bar beside **Download values** (at most 50 at once).
 
-- another Metric is calculated from it (change that formula first),
-- it is shown in a widget or a deck (take it out first),
-- a **View Link** that still works shows it (revoke the link first).
+**1. Look at what can be deleted.** The window lists the Metrics that can go and those that stay, each with the reason:
+
+- you are not its Metric Owner;
+- another Metric is calculated from it, or a [Total](#adding-up-metrics-a-total) adds it up. Tick that Metric too, and Ziffr deletes them in the right order. Otherwise change the formula, or remove it from the Total, first;
+- it is on a dashboard or in a deck you cannot change, or in someone else's saved widgets;
+- a **View Link** that still works shows it and only someone else can revoke it.
+
+Dashboards, decks and Metrics you may not see are counted, never named.
+
+**2. Tick the changes Ziffr may make for you.** Nothing is ticked at first, and each tick lists what it changes:
+
+- **Take them off dashboards**: a widget that shows one list of Metrics keeps the others; any other widget that shows a picked Metric is removed, with everything in it. Your saved widgets are changed the same way.
+- **Take them out of decks**: the same for widgets on slides, also on slides that keep a Snapshot's numbers. A text box keeps its words, and the [live values](14-decks-and-themes.md#live-values-in-text-boxes) of a deleted Metric are left empty. Snapshot Parts stay.
+- **Revoke these View Links**: each listed link stops working as a whole, not only for these Metrics.
+
+Dashboards and decks keep their Versions, but a Version that showed a deleted Metric cannot bring its numbers back.
+
+**3. Download the record.** **Download the record** saves a ZIP file with one folder per Metric: `definition.csv` (what it is, how it is calculated, its owner and settings), `values.csv`, `value-history.csv`, `breakdowns.csv`, `breakdown-history.csv`, `targets.csv`, `projections.csv`, `questions-and-tasks.csv` and, for a calculated Metric or a Total, `calculated-values.csv` with its numbers as you see them. The files are written like [Download values](#download-values): numbers in the Workspace's Number Style, semicolons where it writes a decimal comma, UTF-8 with a byte-order mark, and a text that starts like a formula gets an apostrophe. Ziffr cannot read the file back in. One record holds at most 500,000 values, earlier values included; over that, delete in parts. The download is written in the **Audit Log**.
+
+**4. Confirm.** Delete unlocks once you have downloaded the record of exactly the Metrics that can be deleted. Type the Metric's name, or for several the words shown, such as `delete 3 Metrics`, and choose **Delete … for good**. If something changed in between, such as a new value or reply, Ziffr deletes nothing and asks you to download the record again. The download unlocks deleting for 24 hours. The **Audit Log** keeps that you deleted each Metric.
+
+**Past Snapshots keep their numbers.** A [Snapshot](12-dashboards.md#snapshots) that showed a deleted Metric still shows it, marked **(deleted)**, to the people who could see the Metric when it was deleted and may still open the Snapshot; also on slides that show its Snapshot Parts. Nobody else gets it, and someone who leaves the Workspace loses it. A View Link that shows a Metric has to be revoked before the Metric goes, and a View Link to a Snapshot made afterwards shows nothing of it: every widget that draws it is left out, and Ziffr says so before you make the link. Metrics deleted before this version of Ziffr are not shown in Snapshots.
+
+Programs and AI assistants that delete a Metric (the API and the MCP Server) are not asked for the record, and are refused while anything uses the Metric.
 
 The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors may change the demo, they can define Metrics of their own, change their details, Sources, targets and projections, tag, archive and bring them back, but not delete or hand them over, and not change the names and descriptions of the Metrics the demo started with (see [Trying Metrics, questions and sharing in a demo that can be changed](07-getting-started.md#trying-metrics-questions-and-sharing-in-a-demo-that-can-be-changed)).
+
+## Undoing a value
+
+You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything.
+
+- What was there before comes back. If there was nothing, the period is empty again and still to be sent. On a Metric that adds up values, only your latest addition is taken off.
+- A question to approve or check that value is closed. Where the earlier value comes back, it is checked again as the Metric's **Workflow** says.
+- A [running total](#when-a-running-total-counts) that is not final yet stays **so far** after an Undo, also when its Due Date is over: the next run of the Workflow, or **Close the period**, takes it onward.
+- The value stays in the **History** of the [period's page](#a-periods-page), struck through and marked **Undone**.
+
+**Undo** is shown only where it works. It is not offered when:
+
+- someone else's value, or a newer one of yours, has arrived for that period;
+- the period is locked, someone else has approved the value, or a **Correction** was made for the period;
+- the value has a **Breakdown**, was imported, or was entered for someone else;
+- you no longer submit values for the Metric, or the Metric is archived.
+
+In those cases propose a Correction instead (see [Locks and corrections](#locks-and-corrections-on-a-metric)).
+
+A program or an assistant with **Submit values** can undo what it sent itself in the same way: its own latest value for a period, for 24 hours. It does not reach a value you sent here or through another key.
 
 ## Filling in a value for someone
 
@@ -581,7 +815,7 @@ When a Submitter has not sent a value, the **Metric Owner** or the owner of the 
 
 **Fill in for …** appears under the value on the [period's page](#a-periods-page) and in the Workflow box of the Metric's page, for the period the box shows, and on the Workflows page, under each Metric in **Metrics on it**, for the period the Workflow is working on. It is there only for someone who may fill in, and only for a Submitter who holds a Token for the Metric. Before the **Due Date** it is greyed out, with the reason beside it; it opens after the Due Date has passed, or at any time while the Submitter is **Away**. A Metric without a Workflow has no Due Date, so it can be filled in only while the Submitter is Away. It is not offered for a Guest, a Feed, a period that already has a value, a locked or condensed period, a Derived or archived Metric, or a Metric whose Submission Rule adds up or keeps both values.
 
-**Fill in for …** opens a form with the person (when there are several), the value and an optional **Breakdown**, as on **Record a value**. The Metric's checks and Workflow apply as to any value: an Unusual Value is flagged, and nobody approves a value they entered or one entered for them. The Submitter is told by their Delivery Preference and can replace the value with their own until the period is locked: they send a value as usual (their form link, **Record a value**, a reply), and the value entered for them stays in the history, struck through, with who entered it. In a locked period their value becomes a proposed Correction.
+**Fill in for …** opens a form with the person (when there are several), the value, an optional **Breakdown** and note (the note is yours, as who entered the value), as on **Record a value**. When a note cannot be saved, the form stays open and says so. The Metric's checks and Workflow apply as to any value: an Unusual Value is flagged, and nobody approves a value they entered or one entered for them. The Submitter is told by their Delivery Preference and can replace the value with their own until the period is locked: they send a value as usual (their form link, **Record a value**, a reply), and the value entered for them stays in the history, struck through, with who entered it. In a locked period their value becomes a proposed Correction.
 
 A **Stand-in** who is asked for a value in someone's place does not use **Fill in for …**: they answer the request, and the answer is the Submitter's value entered by the Stand-in. Their form link says so ("You answer in place of Sara"), and works only for the periods they were asked about.
 
@@ -589,9 +823,50 @@ Guests never fill in for anyone, and are not told that a value was entered for s
 
 ## Locks and corrections on a Metric
 
+For a worked example, see [How your numbers are kept](08-how-your-numbers-are-kept.md#one-week-step-by-step).
+
 A **Lock**ed period takes no more values. When someone sends a value for it anyway, it is not recorded. Instead the Metric Owner gets a question, "… is locked. … sent … late: accept it as a correction?", with **Accept** and **Decline**. The sender sees that their value went to the Metric Owner as a proposed Correction.
 
-Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again, so a locked period is checked and approved anew. See [Workflows and approvals](11-workflows.md#locks).
+What **Accept** does with a late value follows the Metric's **Submission Rule**:
+
+| Submission Rule | Accepting the late value |
+|---|---|
+| **Add up all values** | Adds it to the total as it is at that moment, so two late values accepted one after the other both count. Breakdown rows sent with it are added per label, as for a value sent in time. The question reads "… sent … late: add it to the value?", and the Metric Owner reads under it what accepting does, such as "Accepting adds it: 1,233 becomes 1,633." |
+| **Keep all values** | Keeps it beside the other values: "… sent … late: keep it beside the other values?" |
+| Any other | Replaces the value. |
+
+The total is shown to the Metric Owner only. It is not written into the Thread or into any message, because the sender may not be allowed to see it. For the same reason the sender is not asked to approve or check the new total themselves: where they are the only Approver of the Metric's Workflow, the Metric Owner is asked to approve it. If the Submission Rule has changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
+
+Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it, and replaces the value, also on a Metric that adds up or keeps all values. The earlier value is then kept and shown struck through, and the corrected value goes through the Metric's Workflow again. A locked period is then no longer locked, unless the Workflow's Publish step locks it again. See [Workflows and approvals](11-workflows.md#locks).
+
+There are two exceptions. On a Metric that keeps all values, a figure proposed in the Thread of a late value is kept as one more value, beside the others. On a Metric that adds up all values, a late value sent before Ziffr added such values to the total cannot be accepted, because it would replace the total: **Decline** it and propose a new figure in the Thread.
+
+## Several numbers in one request
+
+When Ziffr asks you for more than one number at the same time, by the same way, it sends **one message** that lists them, numbered, with each period and Due Date. This is a **Combined Prompt**. It comes from a day's Workflow run, **Run workflows**, **Ask for missing values now** or a set-up from a Pack. **Ask me now**, a new Metric and a newly added Submitter still ask for one number in a message of its own. A reminder lists everything that is still missing; when new numbers are due at the same time, one message holds both, as **New** and **Still missing**. Numbers you answer for someone as their **Stand-in** are marked "for Sara". A message holds at most 50 numbers; on Slack and Telegram it lists the first 20 and says how many more are on the form. A number answered another way is marked in your Slack or Telegram message ("Answered on email"); an email cannot be changed.
+
+You can answer by replying (see [Answering by reply](#answering-by-reply)) or on **one page for all of them**, the link in the message. That page opens without signing in, for 30 days: anyone who has the link can enter these numbers, so keep it to yourself. It shows for each number what its own form link shows (name, description, period, the value already there and the Submission Rule), a field for the number, **Add a note** and a **Breakdown** behind a button, and one **Submit**. Rows you leave empty are skipped, each row says what became of it, and you can open the page again for the rest. Once everything you sent was recorded, a **Thank you** screen takes the list's place, with what was recorded and **You can close this tab.**; **Change it** brings the list back. If something was refused, the list stays with what you typed. On Slack the message also has **Enter all**: a window with a number and a note for each (up to 40; the rest are on the page), whose results Ziffr posts in the message's thread. Each value goes its own Metric's way: Submission Rule, Lock, Workflow and Approval.
+
+## Answering by reply
+
+Reply to the email, in the thread of the Slack message, or to the Telegram message.
+
+**One number.** Send the number, such as "45". Lines under it are its **Value Note**: words saying what is behind the number, which everyone who sees the Metric can read. In an email, the note ends at the first empty line, at a closing such as "Best regards", or at your signature; quoted text is left out. A note has at most 1,000 characters; a longer one is cut, and Ziffr says so. Words with no number record nothing.
+
+**Several numbers.** Send one line for each, with its number from the message or the Metric's full name: "1: 45". Words under a line are that number's note. Numbers without "1:" are taken in order only when there is exactly one for every number the message listed, also those answered meanwhile or no longer asked: their lines are skipped, and Ziffr says so. With any other count, also a single number while one is still open, nothing is recorded and Ziffr asks which number is which. Ziffr answers with what it recorded and what is still open. Where only a number came, the answer may end with [a question for a note](#asking-for-a-note).
+
+**Replying again,** once your value for that period is in, by whichever way you sent it:
+
+| Your reply | What Ziffr does |
+| --- | --- |
+| A number alone ("47", "47 €", "October: 47", "1: 47", "Correction: 47"), or a Breakdown | Records it as a new value, by the Metric's **Submission Rule**. Lines under it are its note |
+| "thanks", "no" or "-" alone | Saves nothing |
+| Anything else, also words with numbers in them ("actually 47") | Saves it as your note; your value stays. A second note takes the place of the first. By email, Ziffr answers only when it has something to tell you |
+| Words that could mean several of the numbers | Saves nothing and asks which: put its number in front, such as "2: late order" |
+
+**The offer.** When such a note holds exactly one other number, Ziffr cannot know whether it corrects the value or explains it, so it asks: "Saved as your note. Your value is still 45. To change it to 47, reply yes." Reply **yes** (or "ja", and the like in your Workspace's Answer Languages) in the same place as your next reply, and 47 is recorded with your words as its note. Where the Metric adds values up or keeps both, the words say "to add 47" or "to record 47 as well"; in a locked period, "to propose 47 as a correction". Where a second value is refused there is no offer, and with several numbers Ziffr says "To change the value, send the number alone." The offer ends with any other reply, when the value is changed some other way, or when the note is removed. "ok" and "thanks" are not a yes, and a yes never approves anything.
+
+Replies are taken for 30 days, only from the person the message went to, and only while they are still asked. Ziffr takes up to 20 replies to one message (2 more for each number of a combined one, at most 60). Automatic replies such as out-of-office notes are never read. A reply by email that nobody vouched for is [held until you confirm it](15-actions.md#replying-from-outside-ziffr): the page lists what it would record and the note it would save, and an offered change is a second button.
 
 ## The personal form link
 
@@ -601,17 +876,52 @@ The page is drawn in the look of the Workspace's team default Theme: a header ro
 
 The form shows:
 
-- "Hi …, please report", then the Metric's name and description.
-- **For** the period the value will be recorded for: the period running today. If that period already has a value, the form says so and names the Submission Rule, such as "already has 84,000 € (overwrite with the newer value)".
-- When the request went by several ways and was already answered on Slack, Telegram or email, a note says **Already answered on** that way. A new value here still follows the Submission Rule.
+- "Hi …, please report", then the Metric's name and description. **How it is calculated** is not on the form link: it is for the people the Metric is shared with.
+- **For** the period the value will be recorded for. With no request waiting, it is the period running today in the Workspace's time zone. While Ziffr's request for an earlier period is unanswered, **For** is a list that starts at that period, marked **asked for** (see [While a request waits](#while-a-request-waits)). If the period shown already has a value, the form says so and names the Submission Rule, such as "already has 84,000 € (overwrite with the newer value)".
+- When the request for the running period went by several ways and was already answered on Slack, Telegram or email, a note says **Already answered on** that way while the running period is picked. A new value here still follows the Submission Rule.
 - The value, labelled with the Metric's name. Type it as you would write it.
-- **Breakdown (optional)**: paste two columns from a spreadsheet, one row per line, such as country and revenue, or choose **Load a CSV file**. Add a third column headed **Parent** (or **Eltern**) with the name of another row, and the row is a part of it (leave the cell empty for a row at the top; without that heading a third cell is read as it always was); a CSV file may use commas for the three columns. Ziffr says how many rows it read, reading each number the way your Workspace writes them. If you leave the value empty, it becomes the sum of the rows. If you fill in both and they differ, the value you typed counts.
-- **Submit**: sends the value. The form then says what happened, for example that the value was recorded, added up, replaced, refused because the period already has one, or sent to the Metric Owner because the period is locked. If the Metric has a Workflow, it also says what the Workflow does next, such as asking for Approval. The form shows only what Ziffr answered to your own submission: reloading the page or opening a link with extra words in its address shows the empty form again.
+- **Add a breakdown (optional)**: opens the **Breakdown** field, which then stays open. Paste two columns from a spreadsheet, one row per line, such as country and revenue, or choose **Load a CSV file**. Add a third column headed **Parent** (or **Eltern**) with the name of another row, and the row is a part of it (leave the cell empty for a row at the top; without that heading a third cell is read as it always was); a CSV file may use commas for the three columns. Ziffr says how many rows it read, reading each number the way your Workspace writes them. If you leave the value empty, it becomes the sum of the rows. If you fill in both and they differ, the value you typed counts.
+- **Add a note**: a few words saying what is behind the number (a **Value Note**), saved with the value. A note that cannot be saved never undoes the value; the form says so and keeps your words.
+- **Submit**: sends the value. Once something was recorded, a **Thank you** screen takes the form's place and says what happened, for example that the value was recorded, added up, replaced, refused because the period already has one, or sent to the Metric Owner because the period is locked. If the Metric has a Workflow, it also says what the Workflow does next, such as asking for Approval, without giving a reason or saying who is asked. It also shows the note, if one was saved, and **You can close this tab.** **Change it** brings the form back; what you send then follows the Submission Rule. After a value for an earlier period that the form no longer offers, the button reads **Send another value**. The form shows only what Ziffr answered to your own submission: reloading the page or opening a link with extra words in its address shows the empty form again.
 
-When Ziffr cannot read the value, the reason appears under the field, such as "Type a number, such as 88 or 1,250." (the example follows your Workspace's number style). What you typed stays in the field and the cursor returns to it, so you can correct it and submit again. The field is emptied only after a value was recorded.
+When Ziffr cannot read the value, the reason appears under the field, such as "Type a number, such as 88 or 1,250." (the example follows your Workspace's number style). What you typed stays in the field and the cursor returns to it, so you can correct it and submit again. The field is emptied only after a value was recorded. A refusal never leads to the **Thank you** screen.
 
 At the bottom, **Open metric** leads to the Metric's page, for those who may sign in and see it.
 
-Where the Workspace has Telegram on, the form also offers **Connect Telegram**: it gives a link that opens Ziffr's Telegram bot, valid for ten minutes. Tap **Start** there, and requests for numbers then reach you in Telegram as well. Once connected, the form says so. To stop, send `/stop` to the bot in Telegram; only then can the form connect another Telegram account. A form cannot disconnect, so a forwarded form link never moves your messages to someone else's Telegram. Only a Contact sees this on the form: members connect Telegram signed in, on the Connectors page.
+### While a request waits
+
+A form link records the current period or one you were asked for. A Workflow usually asks for the period that has just ended. As long as you have not answered, your form link records that period, as a reply to the request does.
+
+- **For** lists every period you were asked for that still waits, newest first, and the running period, marked such as **this week**. It starts at the newest period asked for. Pick another one before you press **Submit**. If only the running period was asked for, there is no list, and **For** says "(asked for)".
+- A period waits while Ziffr asked you (this link) for it, you have not answered, and its value is still due: no value is in for it, from you or anyone else who submits the Metric (a value sent back at **Approval** counts as in), and it is not too old. Too old means a Due Date more than 90 days ago or, for a Metric without a Workflow, a period before the one that ended last.
+- A waiting period is never shown with a value. A **Locked** one is listed too, and what you send for it goes to the Metric Owner as a proposed Correction.
+- After you record a value for a waiting period and bring the form back, **For** moves to the next one that waits, or back to the running period. Check it before you send another value.
+- The form records the period shown under **For** only. If what you type names another period, such as "September 5", nothing is recorded and the form says so. With no list, no earlier period waits, so a value that names one is not recorded either.
+- If a period stopped waiting while the form was open, for example because you answered on Slack in the meantime, nothing is recorded and the form asks you to check **For**.
+- A Stand-in's form link lists the periods the Stand-in was asked for in that person's place.
+- For any other period, sign in and use **Record a value** on the Metric's page.
+
+### On a phone
+
+On a phone (under 640 px wide) the same link opens a shorter screen: the Metric's name, the period, one large number field and **Submit**.
+
+If you are also signed in, and the link is your own, the screen adds what the link alone does not show:
+
+- **Last value**, with its period: the newest value before the period picked under **For**, if one of the periods Record a value lists has one.
+- On the **Thank you** screen, **Next: …** with the Metric and the period of your next value that is due (the most overdue first, from your **Schedule**), or "No other value of yours is due now." It opens that value's screen for that period, and **For** names it, or starts at it when it is a list; a period named this way that no request waits for, such as one that already has a value, is added to your list. A value saved for a period named this way is recorded as with **Record a value** on the Metric's page. The address of that screen keeps the period, so it shows the same period on a larger screen.
+
+Someone who has the link but is not signed in as you sees and can do only what the form above offers. This needs the Workspace you have open to be the one the link belongs to.
+
+Where the Workspace has Telegram on, the form also offers **Connect Telegram** to a Contact. Members do not see it: they connect Telegram signed in, on the Connectors page. Connecting takes three steps:
+
+1. Choose **Connect Telegram**, then **Open Telegram**: the link opens Ziffr's Telegram bot and is valid for ten minutes. Tap **Start** there.
+2. The bot answers with a four-digit number. Ziffr sends an email, **Confirm Telegram for Ziffr**, to the address the Workspace keeps for you, with the name of the Telegram account. The number is not in the email.
+3. If you started this yourself, open the link in the email, type the number your own Telegram chat shows and choose **Confirm** within 30 minutes. Never type a number someone else gave you. If you did not start it, ignore the email: nothing is connected.
+
+Until you confirm, Ziffr sends that Telegram account nothing and takes no answer from it. Once you have, requests for numbers reach you in Telegram as well, the form says that you are connected, and Ziffr emails you that it is done. The link works once. After three wrong numbers it stops working. Starting again ends the link before, and Ziffr sends at most three of these emails in an hour and five in a day. You get this email also if you have stopped requests for numbers by email, because you ask for it. When Ziffr cannot send it, the bot says so, with who can help.
+
+The form cannot connect Telegram, and says so with who can help, when the Workspace has no email address for you, when this Ziffr sends no email, or in a trial, which sends nothing to Contacts.
+
+To stop, send `/stop` to the bot in Telegram; only then can the form connect another Telegram account. A form cannot disconnect.
 
 A Stand-in's form link works only while they stand in, and for the periods they were asked about; its page says whom they answer for. A Feed has no form link; it sends values with its Feed Key. The form only works when the Web form is one of the Metric's Sources.

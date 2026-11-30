@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/page.tsx, apps/web/src/app/dashboards/**, apps/web/src/app/gallery/**, apps/web/src/app/stories/**, apps/web/src/app/v/**, apps/web/src/views/**, apps/web/src/components/dashboard-*.tsx, apps/web/src/components/pool.tsx, apps/web/src/components/preview.tsx, apps/web/src/components/widget-frame.tsx, apps/web/src/components/panel-editor.tsx, apps/web/src/components/story-editor.tsx, apps/web/src/components/template-*.tsx, apps/web/src/components/slot-dialog.tsx, apps/web/src/components/save-*.tsx, apps/web/src/components/new-dashboard-dialog.tsx, apps/web/src/components/snapshot-menu.tsx, apps/web/src/components/present-dashboard.tsx, apps/web/src/components/read-only-frame.tsx, apps/web/src/components/share-sheet.tsx, apps/web/src/components/view-links.tsx, apps/web/src/components/who-can-see.tsx, apps/web/src/components/versions-*.tsx, apps/web/src/components/object-toolbar.tsx, apps/web/src/canvas/layout-editor.tsx -->
+<!-- screens: apps/web/src/app/page.tsx, apps/web/src/app/dashboards/**, apps/web/src/app/gallery/**, apps/web/src/app/stories/**, apps/web/src/app/v/**, apps/web/src/views/**, apps/web/src/components/dashboard-*.tsx, apps/web/src/components/pool.tsx, apps/web/src/components/note-editor.tsx, apps/web/src/components/add-widget.tsx, apps/web/src/components/dashboard-add.tsx, apps/web/src/components/view-cards.tsx, apps/web/src/components/preview.tsx, apps/web/src/components/widget-frame.tsx, apps/web/src/components/panel-editor.tsx, apps/web/src/components/story-editor.tsx, apps/web/src/components/template-*.tsx, apps/web/src/components/slot-dialog.tsx, apps/web/src/components/save-*.tsx, apps/web/src/components/new-dashboard-dialog.tsx, apps/web/src/components/snapshot-menu.tsx, apps/web/src/components/present-dashboard.tsx, apps/web/src/components/read-only-frame.tsx, apps/web/src/components/share-sheet.tsx, apps/web/src/components/view-links.tsx, apps/web/src/components/who-can-see.tsx, apps/web/src/components/versions-*.tsx, apps/web/src/components/object-toolbar.tsx, apps/web/src/canvas/layout-editor.tsx -->
 # Dashboards and Findings
 
 A **Dashboard** is where you watch your Metrics as their values come in. This chapter goes through every screen and option that belongs to dashboards: the list of dashboards, building one, the menus of each Widget, Findings, presenting, sharing, View Links, Snapshots and Versions.
@@ -20,17 +20,21 @@ At the top, if you may create dashboards:
 | Option | What it does |
 | --- | --- |
 | **Dashboard name** and **New dashboard** | Makes an empty dashboard with that name and opens it, ready to fill. If Ziffr refuses, for example because your role may no longer create, the reason shows below the field. |
-| **From a template…** | Opens the **New dashboard** window, where you can start from a Dashboard Template (see [Creating a dashboard](#creating-a-dashboard)). |
+| **From a template…** | Opens the **New dashboard** window with **A template** chosen (see [Creating a dashboard](#creating-a-dashboard)). |
 
-If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you."
+If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Owners and Admins also see **Start from a Pack** on an empty list, which opens [Packs](19-packs.md).
 
 ### Your Home dashboard
 
-Ziffr opens on your Home dashboard. You choose it yourself: open the dashboard, open its **⋯** menu and choose **Home dashboard**. The entry then shows a tick until you choose another. If you never chose one, Ziffr opens on the first dashboard you made, or else the first one shared with you. If your Home is no longer shared with you, the same rule picks another. A new Workspace, a trial included, opens on the Setup Guide first.
+Ziffr opens on your Home dashboard. You choose it yourself: open the dashboard, open its **⋯** menu and choose **Home dashboard**. The entry then shows a tick until you choose another. If you never chose one, Ziffr opens on the first dashboard you made, or else the first one shared with you. If your Home is no longer shared with you, the same rule picks another. Whoever makes a new Workspace, a trial included, goes through [First Steps](07-getting-started.md#first-steps) first.
+
+While you have no dashboard (or only a trial's untouched example that you did not choose as Home) and see no other Metric, Home asks [Where would you like to start?](07-getting-started.md#where-would-you-like-to-start) instead.
+
+A trial's example dashboard, **Your coffee**, has a line above it that says what it is. Its owner can **Remove** it there; see [The example in a trial](16-workspace-settings.md#the-example-in-a-trial).
 
 ### A new Workspace
 
-A new Workspace opens on the Setup Guide, not on an empty dashboard list; see [Getting started](07-getting-started.md#the-setup-line-and-opening-by-itself). Until you make or are shown a dashboard, the list says "No dashboards yet".
+A new Workspace starts with First Steps, not with an empty dashboard list; see [Getting started](07-getting-started.md#first-steps). Until you make or are shown a dashboard, the list says "No dashboards yet", and Home offers [where to start](07-getting-started.md#where-would-you-like-to-start).
 
 ## Opening a dashboard
 
@@ -67,6 +71,7 @@ The buttons to the right of the name are:
 
 | Button | Who sees it | What it does |
 | --- | --- | --- |
+| **Add widget** | The owner and Editors, in Grid | Opens the panel with everything you can put on the dashboard (see [Adding a widget](#adding-a-widget)). |
 | **Grid** / **Read** | Everyone | Switches between the two ways a dashboard reads (see [Grid and Read](#grid-and-read)). |
 | **Snapshots** | Everyone, once there is a Snapshot; the owner and Editors always | The dashboard as it stood for a past period (see [Snapshots](#snapshots)). |
 | **Present** | Everyone | Shows the dashboard on the whole screen (see [Presenting](#presenting)). |
@@ -81,7 +86,7 @@ The **⋯** menu holds:
 
 | Option | Who sees it | What it does |
 | --- | --- | --- |
-| **Make a deck** | Everyone who may create | Starts a Deck named after this dashboard and opens it. See [Decks and Themes](14-decks-and-themes.md). |
+| **Make a deck…** | Everyone who may create | Asks whether the new Deck shows **live numbers** (the default) or the numbers of one of the dashboard's shown Snapshots, then starts it and opens it. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots). |
 | **Save as template** | The owner and Editors, once there are Widgets | Saves the dashboard as a team Dashboard Template (see [Saving as a template](#saving-a-dashboard-as-a-dashboard-template)). |
 | **Who can see this** | Everyone | Lists everyone with access and why (see [Sharing](#sharing)). |
 | **View links…** | The owner | Links for people outside the team (see [View Links](#view-links)). |
@@ -96,66 +101,80 @@ A deck's **⋯** menu has the same **Who can see this** and **View links…** en
 
 **Gallery** (the button beside **New dashboard** on the Dashboards page) shows the ways to draw a Metric, so you can see what is possible before you build anything. It lists every built-in view in groups (**Views**, **Analyses**, **Findings**), each drawn with one of your own Metrics: pick it under **Show them with**, or choose **Sample data** to see made-up numbers. Views that compare Metrics (a correlation, a matrix, Drivers, a Scoreboard) use your other Metrics that share the most months with the one you picked. A view your Metric cannot fill, such as a Finding that needs a breakdown it does not have, is drawn with sample data and says so under the card. On a phone each view is drawn as wide as the screen, as a dashboard there draws it, so its labels can be read (a Scoreboard is made a little smaller so every column shows), and **Use this…** sits under the description.
 
-Two ways in lead to the same cards. Start from a Metric: pick it at the top and see every view drawn with it. Start from a view: press **Use this…** on a card, choose the Metric (or Metrics) in the dialog, then choose where it goes: one of the dashboards you may change, or **A new dashboard with it**. The widget lands as an independent copy, like one placed from the Pool. Only Metrics you can see are offered. In the demo adding works only where visitors may change it (see Trying dashboards in the demo); otherwise it is refused ("The demo can't be changed").
+Two ways in lead to the same cards. Start from a Metric: pick it at the top and see every view drawn with it. Start from a view: press **Use this…** on a card, choose the Metric (or Metrics) in the dialog, then choose where it goes: one of the dashboards you may change, or **A new dashboard with it**. The widget lands as an independent copy, like one added with [Add widget](#adding-a-widget), which draws the same cards. Only Metrics you can see are offered. In the demo adding works only where visitors may change it (see Trying dashboards in the demo); otherwise it is refused ("The demo can't be changed").
 
 ## Creating a dashboard
 
 **New dashboard** in the switcher, **From a template…** on the list, and **Create dashboard** on an empty start screen all open the **New dashboard** window.
 
-1. **Name**: required, up to 120 characters.
-2. **Start from**: pick one choice. **Empty dashboard** means you add Widgets from the Pool yourself. Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its description and how many Widgets it has; "from Ziffr" marks the built-in ones. Ziffr ships eight (Overview, One metric in depth, Two metrics side by side, Scorecard, Trends board, Target tracker, Weekly check-in and Board pack), described in [Templates](05-templates.md#dashboard-templates). Charts inside a small Preview, such as a Finding's period bars, are drawn like the rest.
-3. When you pick a template, it asks for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
-4. Press **Create dashboard**. Ziffr makes the dashboard and opens it.
+The window offers three ways to **Start with**, side by side (one below the other on a phone). **Empty** is chosen when it opens, with the cursor in the **Name** field; opened with **From a template…**, it has **A template** chosen instead. Only the chosen way's content is shown. The buttons stay at the bottom while the content scrolls; for a template and an empty dashboard the **Name** field stays there with them.
 
-The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
+| Start with | What you do |
+| --- | --- |
+| **Empty** (add widgets yourself) | Give the dashboard a **Name** and press **Create dashboard**, then add Widgets with [Add widget](#adding-a-widget). |
+| **A template** (our layouts with your numbers) | Pick a Dashboard Template, fill its Slots, give the dashboard a **Name** and press **Create dashboard**. |
+| **A Pack** (ready-made, with its numbers) | Pick one of up to six [Packs](19-packs.md) that make a dashboard, each with a picture drawn with **Sample Data**, and press **Set it up**. That opens the Pack's own set-up, which names what it makes; nothing is written before you finish there. A Pack your Workspace has already is marked **Installed** and listed last. **All Packs** opens the Packs page. Only Owners and Admins have this way, and the demo does not offer it. A Pack that holds a Theme is offered to Owners only, until your Workspace has it. |
+
+The Packs come from where the Packs page gets them: from the [Marketplace](19-packs.md) while the connection is on, otherwise from Ziffr's own Packs. If the Marketplace cannot be reached, the window says so; **Empty** and **A template** still work.
+
+A **Name** is required and holds up to 120 characters.
+
+Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its description and how many Widgets it has; "from Ziffr" marks the built-in ones. (A [Pack's Preview](19-packs.md#ziffrs-own-packs), before you install it, draws the Pack's Dashboard Templates under the Pack's own Metric names. On a phone the first of them shows its first three Widgets, one below the other.) Ziffr ships eight (Overview, One metric in depth, Two metrics side by side, Scorecard, Trends board, Target tracker, Weekly check-in and Board pack), described in [Templates](05-templates.md#dashboard-templates). Charts inside a small Preview, such as a Finding's period bars, are drawn like the rest.
+
+When you pick a template, it asks below the templates for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
+
+The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so, and to Owners and Admins also that they can choose **A Pack** instead. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
 
 ## Viewing and editing
 
-A dashboard opens for looking. Its owner and Editors switch into editing on purpose with **Edit**; the button then reads **Done**. An empty dashboard that you may change opens in edit mode right away, since there is nothing to look at yet.
+A dashboard opens for looking. Its owner and Editors add to it with [**Add widget**](#adding-a-widget), and switch into editing on purpose with **Edit**; the button then reads **Done**.
 
-If you may only look, an empty dashboard says "This dashboard is empty." If you may change it, it says "Press Edit to add widgets."
+While a dashboard has fewer than four Widgets, someone who may change it also sees an empty card with a dashed edge, **+ Add widget**, in the next free place of the grid ("Show your first number" on an empty one, then "Show another number"). It opens the same panel as the button. People who may only look never see it, nor does anyone in **Read**, when presenting, in a Snapshot or on a View Link; an empty dashboard says "This dashboard is empty." to someone who may only look.
 
-A value that waits for **Approval** shows, marked "not approved yet" next to it, or "unapproved" in a table row; a locked period shows a lock. The Metric's own page marks such a value the same way.
+A value that waits for **Approval** shows, marked "not approved yet" next to it, or "unapproved" in a table row; a locked period shows a lock. The Metric's own page marks such a value the same way. A [running total](10-metrics.md#when-a-running-total-counts) that is not final yet is marked "so far" instead.
+
+A Widget with no values to draw says so in words in place of an empty chart. If you submit its Metric on the web form, it says what will appear, such as "The line appears after your first value.", with **Record today's value** under it (**Record a value** for a Metric that is not daily), which opens the same form as on the [Metric's page](10-metrics.md#the-buttons-at-the-top). Otherwise it says "No values to show yet." The button is in the grid only: the **Read** view, a Widget opened large, presenting, [View Links](#view-links), [Snapshots](#snapshots) and decks show the words alone. The words are the same whether there are no values or none that you may see. A [Total](10-metrics.md#adding-up-metrics-a-total) with no number still says why, and a View that explains itself (a row per Metric, or "has no breakdown yet.") keeps its own words. A Widget you have just added offers the button after the page is next loaded.
 
 ### What edit mode adds
 
-- **The Pool** appears on the left side (below the dashboard on a narrow screen).
 - **Name** and **Introduction** fields appear under the heading. The introduction says what the dashboard tells, in a sentence or two, up to 4,000 characters. It is shown above the dashboard and first in its Read view. Once you change either field, a **Save name and introduction** button appears.
-- **Widgets can be moved and resized.** Drag a Widget by its title bar (a grip appears when you point at it). Drag its lower right corner to resize it. A Widget is at least 2 columns wide and 3 rows high, out of 12 columns. The new layout is saved as soon as you let go.
+- **Widgets can be moved and resized.** Drag a Widget by its title bar (a grip appears when you point at it). Drag its lower right corner to resize it. A Widget is at least 2 columns wide and 3 rows high, out of 12 columns. The new layout is saved as soon as you let go. On a wide screen you can move and resize Widgets while **Add widget** is open too.
 
 Changes are saved for everyone who opens the dashboard. Each one is recorded as a Version.
 
-On a narrow screen, such as a phone, the dashboard becomes one column in reading order, top to bottom and left to right. Widgets cannot be moved there. The toolbar is one row there, also on the smallest phones, where **Grid** and **Read** show only their icons: **Grid** and **Read**, **Share** and **⋯**; **⋯** opens a sheet from the bottom with the rest (**Home dashboard**, **Pinned**, **Snapshots**, **Present**, **Edit**, and the entries of the ⋯ menu), and the hint about a widget's ⋯ menu is left out. A widget's title may take two lines; its status (such as **Too low**), the quick look and the comments button sit under it, and every button is at least 44 pixels to tap.
+On a narrow screen, such as a phone, the dashboard becomes one column in reading order, top to bottom and left to right. Widgets cannot be moved there. The toolbar is one row there, also on the smallest phones, where **Grid** and **Read** show only their icons: **Grid** and **Read**, **Share** and **⋯**; **⋯** opens a sheet from the bottom with the rest (**Snapshots**, **Present**, **Edit**, **Add widget**, **Home dashboard**, **Pinned** and the entries of the ⋯ menu). A widget's title may take two lines; its status (such as **Too low**), the quick look and the comments button sit under it, and every button is at least 44 pixels to tap.
 
-On a phone, edit mode shows a note at the top that this is easier on a larger screen, with **Send me the link** and **Look at it**, which leaves editing; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
+On a phone, edit mode shows a note at the top that this is easier on a larger screen, with **Send me the link** and **Look at it**, which leaves editing; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen). Adding a Widget shows no such note.
 
-### The Pool
+### Adding a widget
 
-Metrics that share a name show their owner (or, for one owner, the period and unit) next to the name in the Pool, so you can tell them apart.
+**Add widget** (in the toolbar, or the empty card on the grid) opens a panel with everything you can put on the dashboard, drawn as cards like those in the [Gallery](#gallery). On a wide screen (1024 pixels and more) the panel stands on the right and the dashboard stays in view and usable beside it; where that leaves little room, the dashboard keeps its arrangement and is drawn smaller while the panel is open. On a narrower screen the panel opens over the page (it covers a phone). Close it with **×** or Escape. [Analyze](13-analyze.md#putting-metrics-on-the-canvas) adds Metrics to its canvas the same way.
 
-A widget that shows an **Archived Metric** keeps drawing its history and is marked **Archived** next to its title; the Pool, a template's Slots and a panel's list of Metrics no longer offer it (a panel keeps one it already shows, so you can take it out).
+- **Show:** picks the Metric the cards are drawn with. It starts with the first Metric by name that the dashboard does not show yet. Metrics that share a name show their owner (or, for one owner, the period and unit) next to the name.
+- **Search** narrows everything in the panel by name.
+- **Your words**: the [Note widget](#note-widget), for your own words beside the numbers.
+- **Views**, **Analyses** and **Findings** are the built-in **Widget Templates**, each drawn with the picked Metric. A card that your Metric cannot fill is drawn with **Sample Data**; on a phone the reason is written under it, on a wider screen it shows when you point at the card.
+- **Metrics**: every Metric you can see, except **Archived Metrics**, to add on its own. A derived Metric has a Σ mark. **ⓘ** shows what a Metric is before you add it: how often it is counted and in which unit, its description, its latest value with the period, and a small line of its recent values. If you see no Metric yet, the panel links to **Describe your first one**.
+- **My Widgets**: the Widgets you saved (see [Saving a widget](#saving-a-widget)), drawn with your own values. The bin on a card deletes it from your saved Widgets, without asking; Widgets already placed from it stay.
+- **The team's templates**: Widget Templates colleagues saved, drawn with Sample Data. Each has its own **⋯** menu. Everyone sees **Versions…**, which opens the versions in a panel beside the page. Only the person who saved it sees **Rename…** (its name and "What it is for") and **Delete**. Deleting asks first; Widgets made from it stay as they are.
+- **From the Pack “…”**: the Widget Templates an installed [Pack](19-packs.md) brought, in a group of their own for each Pack, under the Pack's name. They work like the team's templates. One that stays when the Pack is [uninstalled](19-packs.md#uninstalling-a-pack) moves to the team's templates.
+- **The Workspace's View Designs**, when Owners or Admins added some (see [View Designs](13-analyze.md#view-designs)).
+- **Layout**: the [Free layout](#free-layout), only where this Ziffr has a license key for the slide editor.
 
-The **Pool** holds everything you can put on the dashboard. **Filter** at the top narrows all of it by name. It has three parts:
+The full list of built-in templates is in [Templates](05-templates.md#widget-templates). An Analysis on a dashboard reads as it does in [Analyze](13-analyze.md#reading-the-results): Metrics counted at different periods are compared on the longer one, and the result says so.
 
-- **Metrics**: every Metric you can see, except **Archived Metrics**. A derived Metric has a Σ mark. Metrics owned by someone else show that person's first name. If you see none yet, the Pool links to **Describe your first one**.
-- **My Widgets**: the Widgets you saved (see [Saving a widget](#saving-a-widget)). Each shows its name and its Widget Template. The **×** next to one deletes it from your Pool, without asking; Widgets already placed from it stay.
-- **Templates**: the built-in **Widget Templates** in four groups, **Views**, **Analyses**, **Findings** and **Layout**; **The Workspace's View Designs**, when Owners or Admins added some (see [View Designs](13-analyze.md#view-designs)); and then **The team's**: Widget Templates colleagues saved, each with its number of Slots and who made it. The full list of built-in templates is in [Templates](05-templates.md#widget-templates). An Analysis on a dashboard reads as it does in [Analyze](13-analyze.md#reading-the-results): Metrics counted at different periods are compared on the longer one, and the result says so.
+To add something, **drag** its card onto the place on the dashboard where you want it, or press **+** on it: it then lands in the next free place, and the page scrolls to it. Where the panel covers the page, as on a phone, tap the card; the panel closes and the dashboard shows the new Widget. With a keyboard, move to a card's **+** and press Enter. [Slide Elements](14-decks-and-themes.md#slide-elements), such as a figure or a gap table, are for slides only; a dashboard holds Widgets.
 
-To place something, drag it onto the dashboard where you want it, or point at it and press **+** to add it.
-
-- **A Metric** lands as **Number + sparkline**. The sparkline keeps a small, fixed height, also in a tall card on a phone, so small dips do not look dramatic. You can change that afterwards with **Change view**.
+- **A style for one Metric** (such as **Line chart** or **Gauge**) asks nothing: it lands with the picked Metric.
+- **A style that needs more** (such as **Correlation** or **Scoreboard**), a team template and a View Design ask for their Slots first (see below), starting from the picked Metric.
+- **A Metric** on its own lands as **Number + sparkline**. The sparkline keeps a small, fixed height, also in a tall card on a phone, so small dips do not look dramatic. You can change that afterwards with **Change view**.
 - **A saved Widget** lands as a copy. Changing the copy does not change your saved Widget, nor the other way round.
-- **A Widget Template** first asks for its Slots (see below), then lands with the chosen Metrics.
 
-Pointing at a template or saved Widget for a moment shows its Preview beside the Pool. The **ⓘ** button on a row opens the Preview and keeps it open until you press **ⓘ** again, press Escape or tap elsewhere; on a touch screen or a narrow window it opens over the page just below the row, and the list never moves. A template's Preview always uses Sample Data. A saved Widget's Preview draws your own values. A Metric's Preview is a small card: its name, how often it is counted and in which unit, its description, its latest value with the period, and a small line of its recent values.
-
-**Browse…** next to **Templates** opens **Browse templates** in a panel beside the dashboard: every template as a larger Preview, one under the other, grouped as in the Pool, with **Filter** and a **Use** button on each. **Use** closes the panel and goes on as the Pool's **+** does; Escape or **Close** leaves without adding anything.
-
-A team Widget Template in the Pool has its own **⋯** menu. Everyone sees **Versions…**, which opens the versions in a panel beside the page. Only the person who saved it sees **Rename…** (its name and "What it is for") and **Delete**. Deleting asks first; Widgets made from it stay as they are.
+A widget that shows an **Archived Metric** keeps drawing its history and is marked **Archived** next to its title; the panel, a deck's Pool, a template's Slots and a panel's list of Metrics no longer offer it (a panel keeps one it already shows, so you can take it out).
 
 ### Filling a Widget Template's Slots
 
-When a template lands, a panel beside the page, named after the template, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
+When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
 
 ### Words in a widget's title
 
@@ -173,11 +192,12 @@ If a Widget's Metric has open questions or tasks, its title bar shows a speech b
 | **Ask a question…** | Everyone | Ask someone about a value, right here. |
 | **Assign a task…** | Everyone | Give someone a task about a value. |
 | **Change view** | The owner and Editors, in edit mode | Draws the Widget another way (see below). Not offered for Analyses. |
-| **Comparisons** | The owner and Editors, in edit mode, for Views | Which Comparisons the Widget shows (see below). |
+| **Comparisons** | The owner and Editors, in Grid (also outside edit mode), for Views | Which Comparisons the Widget shows (see below). |
 | **Show by** | The owner and Editors, in edit mode, for Number + sparkline, Line chart, Bars per period, History table and Forecast | Shows the Metric by a longer period, such as quarters or years (see below). |
-| **Title…** | The owner and Editors, in edit mode | Opens the Widget's title in a panel beside it: the field shows the default title greyed, and under it the title as it will read, with the Placeholders filled in. Leave it empty to get the default back. **Save title** keeps it. Not for a Free layout. |
+| **Edit words…** | The owner and Editors, in edit mode, for a Note widget | Turns the Widget into the form for its heading and words (see [Note widget](#note-widget)). |
+| **Title…** | The owner and Editors, in edit mode | Opens the Widget's title in a panel beside it: the field shows the default title greyed, and under it the title as it will read, with the Placeholders filled in. Leave it empty to get the default back. **Save title** keeps it. Not for a Free layout or a Note widget. |
 | **Edit Finding…** | The owner and Editors, in edit mode, for Findings | Opens the Finding editor (see [Findings](#findings)). |
-| **Edit layout…** | The owner and Editors, in edit mode, for a Free layout | Opens the layout editor (see [Free layout](#free-layout)). |
+| **Edit layout…** | The owner and Editors, in edit mode, for a Free layout, where this Ziffr has a license key for the slide editor | Opens the layout editor (see [Free layout](#free-layout)). |
 | **Versions…** | Everyone | The Widget's own history of changes. |
 | **Takeaway…** | Everyone, for a Widget that says something about its numbers (a forecast, drivers, a link between two Metrics) | Opens the Takeaway in a panel: the sentence first, then how it was worked out, any plain line of caution about the data, how it did on the past, the line that it is not a promise or not a cause, and **Show the numbers**. The Widget itself shows only the chart and its footer line; View Links, Present, Previews and a Snapshot's dashboard show no Takeaway. A Metric's page and a deck's slides keep the words under the chart. |
 | **Add to…** | Everyone | Opens a submenu of the places a copy of the Widget can go: **Dashboard** and **Deck…**, below. |
@@ -197,21 +217,21 @@ Under **Save as…**:
 | Option | Who sees it | What it does |
 | --- | --- | --- |
 | **Widget** | Everyone except Guests | Saves a copy to your Pool. |
-| **Template…** | The owner and Editors | Saves the Widget as a team Widget Template, in a panel beside the page. Not offered for a Free layout. |
-| **View Design** | For a Widget drawn with a View Design (not Findings and Free layouts) | Downloads a View Design file and a Sample Data file to try it with, with this Widget's settings (how many periods, target band, forecast) as the design's defaults, named after the Widget. |
+| **Template…** | The owner and Editors | Saves the Widget as a team Widget Template, in a panel beside the page. Not offered for a Free layout or a Note widget. |
+| **View Design** | For a Widget drawn with a View Design (not Findings, Note widgets and Free layouts) | Downloads a View Design file and a Sample Data file to try it with, with this Widget's settings (how many periods, target band, forecast) as the design's defaults, named after the Widget. |
 | **Download View Design file** | The same | Downloads the View Design the Widget is drawn with, as it is, and a Sample Data file to try it with. |
 
 | Option | Who sees it | What it does |
 | --- | --- | --- |
 | **Open metric** | Everyone | Opens the Metric's page. With several Metrics, there is one **Open** entry per Metric, with its name. |
-| **Quick look** | Everyone | Opens the Widget's Metric in a panel on the right: its latest value, target, trend and owner, with **Open the Metric** at the bottom. A Widget with one Metric also shows a small button for it beside its title. |
+| **Quick look** | Everyone | Opens the Widget's Metric in a panel on the right: its latest value with its newest [Value Note](10-metrics.md#value-notes), target, trend and owner, with **Open the Metric** at the bottom. A Widget with one Metric also shows a small button for it beside its title. |
 | **Remove from dashboard** | The owner and Editors, in edit mode | Takes the Widget off the dashboard, at once. **Versions** of the dashboard keep it. |
 
 If a Widget draws a Metric you may not see, it shows "No access to this metric. Ask its owner to share it." instead.
 
 ### History
 
-**History** opens beside the Widget: the Metric's name and how many periods are on record, a small chart of its values (with marks where questions were asked), a table of its Comparisons, its **Questions and tasks** (an Approval reads as a plain question, without the chat words "Reply approve"), any **Superseded values** (with when they were replaced or removed), and every value with its period, how it came in and who sent it. A value that someone entered for the person who should have sent it says "entered by" and that name beneath theirs; a Guest is not told that.
+**History** opens beside the Widget: the Metric's name and how many periods are on record, a small chart of its values (with marks where questions were asked), under **Notes** the newest [Value Note](10-metrics.md#value-notes) of up to four recent periods that have one (each leads to the period's page), a table of its Comparisons, its **Questions and tasks** (an Approval reads as a plain question, without the chat words "Reply approve"), any **Superseded values** (with when they were replaced or removed), and every value with its period, how it came in and who sent it. A value that someone entered for the person who should have sent it says "entered by" and that name beneath theirs; a Guest is not told that.
 
 ### Asking a question or assigning a task
 
@@ -234,7 +254,7 @@ Press **Send question** or **Assign task**. A note says "Question put to …" or
 
 - The **Views** (Number + sparkline, Line chart, Bars per period, Gauge vs. target, History table).
 - The **Findings**. Ranked bars, Part of the whole and 7 in 10 are offered only when the Metric has a **Breakdown**.
-- **Free layout**.
+- **Free layout**, where this Ziffr has a license key for the slide editor.
 - The team's Widget Templates, each with "…". Choosing one asks for its Slots, starting with this Widget's Metrics, and then turns the Widget into that template. Its Preview uses Sample Data.
 - For **Line chart** and **Bars per period**: **Show target band**, on by default, draws the Metric's **Target Range** behind the values. For **Line chart** only: **Show forecast** adds Ziffr's projection of the next few periods, with a band of how far it may be off. It is the same forecast the Metric page shows.
 
@@ -244,24 +264,26 @@ Each of these Views, and the Analyses (Forecast, Correlation, Correlation matrix
 
 ### A value's details
 
-Point at a point or bar of a line, bars or forecast chart (tap it on a touch screen), or at the trend line under a number once its Widget has room, to see that value's details beside it: the period, the value, whether it is on target ("On target", "Too high"), whether it waits for Approval or is locked, its Source, who submitted it and how many open Threads there are about it. With the keyboard, move to the chart with Tab, step between points with the arrow keys, and close the details with Escape. You see a submitter's name only where you may see that person (a Guest sees only their own), and only the Threads you may read. View Links and Snapshots show the period, value, target and Approval only.
+Point at a point or bar of a line, bars or forecast chart (tap it on a touch screen), or at the trend line under a number once its Widget has room, to see that value's details beside it: the period, the value, whether it is on target ("On target", "Too high"), whether it waits for Approval, is a total "so far" or is locked, its Source, who submitted it and how many open Threads there are about it. With the keyboard, move to the chart with Tab, step between points with the arrow keys, and close the details with Escape. You see a submitter's name only where you may see that person (a Guest sees only their own), and only the Threads you may read. View Links and Snapshots show the period, value, target and Approval only.
 
 When a Widget has room and shows a number alone (no trend line yet), the number sits in the middle of the Widget.
 
 ### Comparisons
 
-Views show a strip of **Comparisons** under the value. **Comparisons** lets you choose which:
+Views show a strip of **Comparisons** under the value. **Comparisons** in the Widget's menu lets you choose which. The owner and Editors find it in the Grid, while looking at the dashboard as well as in edit mode; it is not in the **Read** view or on a Widget opened large. What you choose is saved at once for everyone who opens the dashboard and recorded as a Version. In a demo that visitors may not change, it is offered only in edit mode, where the change is refused. You can choose:
 
+- **Target**, listed first where the Metric has a target: the **Attainment** at the start of the strip (see below). It is ticked unless you untick it, and it does not depend on the other ticks: with every period unticked, the strip shows the target alone. With nothing ticked, the Widget has no strip.
 - **vs previous period**, and **DoD**, **WoW**, **MoM**, **QoQ**, **HoH** and **YoY**, as far as they make sense for the Metric's period (a monthly Metric has no DoD or WoW). Quarters and half-years start from the Workspace's fiscal year. A tick marks each one shown. By default a Widget shows **vs previous period** and **YoY**.
 - **Full periods instead of to date**: for spans longer than the Metric's period, Ziffr normally compares the span so far with the same stretch before (month to date against the same days last month). Tick this to compare whole periods instead.
 
-When the Metric has a target, the strip starts with its **Attainment**, such as "92 % of target". Where there is no percentage, or it would be below 0 % (a margin of −6.5 % against a target of 13 %, by distance), the strip shows the gap instead, such as "6.5 pts below target" or "8,000 € below target". Point at it to see the target and the method it is computed with, by ratio or by distance (see [Metrics](10-metrics.md#comparisons)). The table in **History** shows the same number. A Snapshot keeps the method it was taken with.
+When the Metric has a target and **Target** is ticked, the strip starts with its **Attainment**, such as "92 % of target". Where there is no percentage, or it would be below 0 % (a margin of −6.5 % against a target of 13 %, by distance), the strip shows the gap instead, such as "6.5 pts below target" or "8,000 € below target". Point at it to see the target and the method it is computed with, by ratio or by distance (see [Metrics](10-metrics.md#comparisons)). The table in **History** shows the same number. A Snapshot keeps the method it was taken with.
 
 ### Show by
 
 A Widget shows a Metric in its own period: a monthly Metric as months. **Show by** shows it by a longer **Display Period** instead: week, month, quarter, half-year or year, as far as it is longer than the Metric's own. A monthly Metric can be shown by quarter, half-year or year; a daily one also by week or month. A tick marks the current choice; **(its own)** goes back to the Metric's period.
 
 - **How values combine.** Each quarter's (or year's) value is the Metric's values in it, combined by its **Aggregation**: added up, averaged or the last one. A Derived Metric is computed from its inputs' quarters: revenue minus cost per quarter, not the sum of its monthly results. If one of its inputs is set to Aggregation none, it has no quarters either: the Widget shows it by its own period and says why. The Comparisons strip combines the same way, so a quarter has the same value in the chart, the table and the strip.
+- **Formulas that read a target.** A Derived Metric with `target( )` takes each period's, quarter's or year's target by [the rules for reading a target](10-metrics.md#reading-a-target), so a span may stay empty where its Metric's target is not one number. A Widget of such a Metric with no value at all says which Metric needs a target. A View Link or a Snapshot that does not carry the Metric whose target is read shows the Derived Metric by its own period only.
 - **Gaps.** A quarter is shown once at least half of its months have values. A past quarter that lacks some of them is marked with how many it holds ("Q2 2026, only 2 of 3 months"). It is hatched in bars, an open dashed point in a line, and the History table gives the count. Its sum would otherwise read as a drop. A week belongs to the month it starts in.
 - **To date.** The quarter you are in is not over yet. It is marked **to date**, with how many of its periods it holds ("Q4 26, 2 of 3 months"): hatched in bars, dotted in a line, "to date" in the History table. Its value counts only the months so far.
 - **Condensed.** Once a Retention has condensed old periods, a chart or table shows each condensed span as one point, named for what it was made from ("October 2023, condensed from 31 days", or "condensed from 20 of 31 days" when some had no value), with the note under the widget: "Before November 2023 shown by month, condensed from daily values." Shown by that period or a longer one, the numbers are the same as before; shown by a shorter one, the condensed points stay as they are and no days are invented.
@@ -284,7 +306,7 @@ A Widget that takes a list of Metrics, such as the Correlation matrix, can show 
 
 ### Saving a widget
 
-**Save as…** → **Widget** asks for a name ("Save to your widgets as:") and keeps a copy in **My Widgets** in your Pool. From there you can drag it onto any dashboard or slide. Each placement is an independent copy.
+**Save as…** → **Widget** asks for a name ("Save to your widgets as:") and keeps a copy in **My Widgets**. From there you can add it to any dashboard with [Add widget](#adding-a-widget), or drag it onto a slide from a deck's Pool. Each placement is an independent copy.
 
 **Save as…** → **Template…** saves the Widget as a team Widget Template that everyone in the Workspace can use with their own Metrics. Only you can change it later. The panel asks:
 
@@ -296,11 +318,13 @@ A Widget that takes a list of Metrics, such as the Correlation matrix, can show 
 | **Slots** | Each Metric becomes a Slot, filled in when the template is used. Give each a name; the line says whether it takes one Metric or one or more, and which Metric it holds now. The Metric's name in the text becomes the Placeholder {metric}. |
 | **Notes tied to one period or row** | A callout or Annotation fixed to "March" or "France" would not fit another Metric. For each, choose a rule it follows instead (**Latest period**, **Highest value**, **Lowest value**, **Biggest change**, **First period shown**; for rows **Largest row**, **Smallest row**), or **Leave out**. |
 
-Press **Save template**. You find it under **Templates** in the Pool, and in **Change view**.
+Press **Save template**. You find it under **The team's templates** in **Add widget**, under **Templates** in a deck's Pool, and in **Change view**. Widget Templates from a Pack are listed beside them, under the Pack's name.
+
+The same panel saves a slide as a layout and a deck as a Deck Template. There it also leaves out numbers typed into text boxes, unless you tick to keep them (see [Saving a slide as a layout](14-decks-and-themes.md#saving-a-slide-as-a-layout)).
 
 ## Findings
 
-A **Finding** is a Widget set as an editorial graphic: a headline that states what happened, a short line under it, the chart, and a source line. Findings read like the sections of an article in a dashboard's Read view, and work well on slides. You place one from the **Findings** group in the Pool:
+A **Finding** is a Widget set as an editorial graphic: a headline that states what happened, a short line under it, the chart, and a source line. Findings read like the sections of an article in a dashboard's Read view, and work well on slides. You add one from the **Findings** group in [Add widget](#adding-a-widget):
 
 | Finding | What it draws |
 | --- | --- |
@@ -344,6 +368,7 @@ What each Finding needs:
 | {change prev} | The change on the period before, in % |
 | {top row} | The largest row of the latest Breakdown |
 | {target} | The target for the latest period |
+| {calculation note} | How the Metric is calculated, its **Calculation Note**. It is filled each time the words are drawn, in a widget's or Finding's words, in a Slide Element and in a slide's text box with [live values](14-decks-and-themes.md#live-values-in-text-boxes), and never written into the deck. Where none is written a widget keeps the braces and a slide shows "–"; a View Link or a Snapshot shows nothing in its place |
 
 Add a number for another Metric of the Finding, such as {metric 2}. A headline such as "{metric} rose {change yoy} on last year" stays right when the values move on, and when someone uses the Finding as a template with another Metric.
 
@@ -379,11 +404,27 @@ Period bars, Bridges, ranked bars and annotated lines can carry **Annotations**.
 
 An Annotation stays with what it is about, not with a place in the chart. "The highest" moves when a new record comes in, and an Annotation on a row disappears when that row is gone.
 
+## Note widget
+
+A **Note widget** holds your own words, to say what is behind the numbers beside it: why a month dipped, what changes next, what to look at first. It draws no Metric and takes no number by itself. It is not the note on a value of a Metric: its words belong to the dashboard.
+
+1. Open [**Add widget**](#adding-a-widget) and add **Note widget** under **Your words**: drag it to its place, press **+**, or tap it on a phone.
+2. Press **Write something** on the new Widget. To change the words later, switch to **Edit** and press the pencil on the Widget, or choose **Edit words…** in its menu.
+3. Write a **Heading** if you want one (up to 120 characters) and **Your words** (up to 2,000 characters and 100 lines). A line that starts with `-` is a point of a list, one that starts with `1.` of a numbered list; a blank line starts a new paragraph.
+4. Tick **Highlight** to draw it as a callout, washed with the Theme's accent colour.
+5. Press **Save**, or **Cancel**. On a keyboard, Ctrl or ⌘ with Enter saves and Escape cancels.
+
+Only the dashboard's owner and its Editors write it; everyone who sees the dashboard reads it, in Grid and Read, when presenting, in a Snapshot, on a View Link and on a deck's slide you add it to. The words are shown exactly as written, as plain text: nothing in them becomes a link or formatting, and Placeholders such as {latest} are not filled in. Where the words are longer than the Widget, it scrolls; in the Read view and in a phone's one column it is as tall as its words need.
+
+A Snapshot keeps the note as it was; its owner and Editors can correct the words under **Write**, like any words of a Snapshot. A Note widget is moved, resized, copied (**Add to…**), saved to **My Widgets** and restored from **Versions** like any other. Templates keep no notes: saving a dashboard as a Dashboard Template, or a slide with a note as a layout, leaves the note out and says so, so no Pack carries one either. The Workspace Export does not carry Note widgets and lists the dashboards that lose them. A program or assistant reads a note with the dashboard and neither adds nor changes one.
+
 ## Free layout
 
-A **Free layout** is a Widget you arrange freely, like a slide: other Widgets, text, arrows and shapes on one artboard the size of the Widget. Place it from the **Layout** group in the Pool, then choose **Edit layout…** in its menu (in edit mode).
+A **Free layout** is a Widget you arrange freely, like a slide: other Widgets, text, arrows and shapes on one artboard the size of the Widget. It is drawn by the slide editor, which needs a license key (see [Slide editor](18-installation-settings.md#slide-editor)), so it is offered only where this Ziffr has one. Add it from the **Layout** group in [Add widget](#adding-a-widget), then choose **Edit layout…** in its menu (in edit mode). For words beside your numbers, a [Note widget](#note-widget) works everywhere.
 
 The layout editor fills the screen. On the left is a Pool ("Drag widgets onto the artboard; use the toolbar for text, arrows and shapes."). Drag Metrics, saved Widgets and Widget Templates onto the artboard, and use the drawing toolbar for text, arrows and shapes. Links and pages from other sites cannot be placed on it; paste or drop an image file itself instead. Press **Save layout** to keep it, or **Cancel**.
+
+Where this Ziffr has no key, nothing offers a Free layout, and nobody can add, copy or change one. The ones already made are kept as they are: in their place stands **This free layout cannot be shown here**, they can still be moved and removed, and they show again once the person who runs this Ziffr [adds a key](18-installation-settings.md#slide-editor). If the notice **Slides and free layouts cannot be shown here** stands there instead, the slide editor did not accept the key.
 
 A Free layout cannot be saved as a Widget Template, and is left out when a dashboard is saved as a Dashboard Template.
 
@@ -396,7 +437,7 @@ A dashboard reads two ways. Switch with **Grid** and **Read** in the toolbar.
 
 ## Presenting
 
-**Present** shows the dashboard in its Theme on the whole screen, without the Pool or menus.
+**Present** shows the dashboard in its Theme on the whole screen, without panels or menus.
 
 | Option | What it does |
 | --- | --- |
@@ -404,6 +445,8 @@ A dashboard reads two ways. Switch with **Grid** and **Read** in the toolbar.
 | **One at a time** | One Widget at a time, as large as the screen allows, with **Previous**, **Next** and a count such as "3 / 8". |
 | **Full screen** / **Leave full screen** | Uses the whole screen, without the browser around it. |
 | **Close** | Goes back to the dashboard. |
+
+On a phone, **Overview**, **One at a time**, **Full screen** and **Close** show as icons, each large enough to tap with a thumb.
 
 A Widget grows with the space it has: when it is large on a dashboard, and when presenting, its value, the gauge, the table rows, the chart axes and the line under it get larger, so a Widget shown on a big screen reads from across the room. Its parts share the room: the small trend line under a number grows into the free height and, from about Overview size on, names its first and last period, marks the latest value with a dot, labels its highest and lowest value and shows the target as a faint band or dashed line (a target far from the values is named at the edge instead), a table spreads its rows, and what does not grow sits in the middle rather than in a corner. Widgets of the usual size and phones show it at its normal size.
 
@@ -421,13 +464,13 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **Start from** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 
 Only a dashboard's owner shares it. **Share** opens a panel on the right, over the page, listing the people in the Workspace (not Contacts, who have no login) and, under **Groups, including whoever joins later**, every **Group** with its members. For each, choose:
 
-**Invite someone…** at the bottom of the Share panel is for someone who is not in the Workspace yet, such as when you are the only one in it. Owners and Admins enter an email address and choose **Member** or **Guest** (a Guest sees only what is shared with them), and Ziffr invites them the same way as the **Members and Groups** page: it emails the link when mail is set up and shows it to send yourself. A person is shared with once they have joined and appear in the list. Everyone else sees "Ask an Owner or Admin to invite them" (for a dashboard or deck).
+**Invite someone…** at the bottom of the Share panel is for someone who is not in the Workspace yet, such as when you are the only one in it. Owners and Admins enter an email address and choose **Member** or **Guest** (a Guest sees only what is shared with them), and Ziffr invites them the same way as the **Members and Groups** page: it emails the link when mail is set up and shows it to send yourself. A person is shared with once they have joined and appear in the list. Everyone else sees "Ask an Owner or Admin to invite them" (for a dashboard or deck). In a trial that cannot invite yet, or has no free place, the fields are greyed out and a box above them says why and what opens them ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)).
 
 - **No access**.
 - **Viewer**: can look, inspect history and ask questions, but not change the dashboard.
@@ -435,7 +478,7 @@ Only a dashboard's owner shares it. **Share** opens a panel on the right, over t
 
 The choice takes effect at once. A Group share also reaches whoever joins the Group later.
 
-**Sharing a dashboard also lets people see every Metric on it.** When that would show someone a Metric they could not see before, the line under their name says so in colour: "Also shows Cost, Margin and 2 more". Check this before you share.
+**Sharing a dashboard also lets people see every Metric on it.** When that would show someone a Metric they could not see before, the line under their name says so in colour: "Also shows Cost, Margin and 2 more". Check this before you share. A [Total](10-metrics.md#adding-up-metrics-a-total) is held more tightly: sharing it, also through a dashboard, shows its sums only to people who may see every Metric it adds up, unless its owner opened it. For anyone else its widget says "Not shown: you do not see every Metric it adds up." While a period waits for a value, a widget draws the latest period that is complete, and says "Not all in yet." where none is.
 
 At the bottom of the panel, **Who can see this** and, for the owner, **View links for outsiders** open those panels on top of it; **Back** returns to Share.
 
@@ -449,7 +492,9 @@ When someone asked for access, the owner sees them first, under **Asking for acc
 
 A **View Link** shows one dashboard to someone outside the team, such as a board member or an investor, without a login. They see this dashboard and nothing else, and cannot change or ask anything. Only the dashboard's owner makes View Links, Guests make none, and the demo makes none.
 
-**View links…** in the **⋯** menu opens a panel on the right, over the page, so the dashboard stays in view. Revoking a link or hiding its names takes effect at once. The panel has:
+Opening a View Link changes the address in the browser's address bar to one that stands for this link in this browser only. Reloading works for 12 hours; after that, or in another browser, open the link that was sent. To pass a View Link on, pass on that link, not the address bar's. The browser needs to allow cookies.
+
+**View links…** in the **⋯** menu opens a panel on the right, over the page, so the dashboard stays in view. It says at the top that anyone with a link can read it, without signing in, until it ends. Revoking a link or hiding its names takes effect at once. The panel has:
 
 | Field | What it does |
 | --- | --- |
@@ -458,13 +503,15 @@ A **View Link** shows one dashboard to someone outside the team, such as a board
 | **Freeze today's numbers** | The link keeps the values of today. Otherwise it shows live values until it ends. |
 | **Show names** | Off by default. Without it the link shows no one's name: owners, submitters, authors and the people of a Snapshot are left out, and a name written in a title or an introduction reads "Someone". Tick it for an internal link. |
 
-The page a View Link opens is drawn in the dashboard's Theme and says whose numbers they are: a strip with the Theme's logo (or the Workspace's name) under a bar in its accent colour, and the Theme's footer line. A deck shows its logo and footer on every slide, as in the app. Only the Workspace's name goes along with what the link already showed. A logo larger than 256 KB or 512 pixels on a side is not drawn; the Workspace's name stands in its place.
+The page a View Link opens is drawn in the dashboard's Theme and says whose numbers they are: a strip with the Theme's logo (or the Workspace's name) under a bar in its accent colour, and the Theme's footer line. A deck shows its logo and footer on every slide, as in the app. A deck that Ziffr makes itself, which you cannot choose yet, opens as its presented slides, with nothing to download and no link into Ziffr (see [Decks](14-decks-and-themes.md#pdf)). Only the Workspace's name goes along with what the link already showed. A logo larger than 256 KB or 512 pixels on a side is not drawn; the Workspace's name stands in its place.
 
 **Make link and copy it** makes the link and puts it on your clipboard. Below, every link of this dashboard is listed with its name, "Live numbers" or "Frozen numbers", and until when it works. **Copy** copies it again; **Revoke** ends it at once. Ended and revoked links are crossed out. **Show names** and **Hide names** switch the names of a link that is already made, which takes effect the next time it is opened; a link made before this option existed has names off.
 
 A dashboard with a Widget of all Metrics tagged X needs its list fixed first: the window says so and offers **Fix the list**, which turns each such Widget into a fixed list of the Metrics you see now, which then no longer follows the Tag. A link shows a list its maker chose, never what a Tag collects for each viewer. A link to a shown Snapshot needs no fixing.
 
 A live link shows only what the dashboard held when the link was made: Widgets added later, and Metrics added later, stay out. A Widget that draws a Metric the owner can no longer see is left out whole.
+
+A [Total](10-metrics.md#adding-up-metrics-a-total) goes out with its numbers only while it is open, or where the link also shows every Metric it adds up, frozen links included: closing a Total empties it in links already made. Where a link would show one with no number, the panel names it before you make the link ("Shown with no number: …"). The same holds for a formula that reads a Total.
 
 ### What an outside visitor sees
 
@@ -478,6 +525,8 @@ A live link shows only what the dashboard held when the link was made: Widgets a
 Search engines are asked not to list these pages.
 
 ## Snapshots
+
+How Snapshots, Locks and corrections fit together: [How your numbers are kept](08-how-your-numbers-are-kept.md).
 
 A **Snapshot** keeps what the dashboard showed for one week, month, quarter, half-year or year (quarters, half-years and years of the Workspace's fiscal year, such as "Q1 FY 2026/27" when the year starts in April, or "H2 2026" and "2026" when it starts in January): its layout and the values of every Metric period complete by the period's last day. Its values never change, even when someone corrects one later. Its words (the introduction and each Finding's headline and lines) you write afterwards, such as "What happened in October".
 
@@ -495,32 +544,44 @@ The owner and Editors also see:
 **Take a Snapshot…** asks:
 
 - **Period**: **Month**, **Quarter**, **Half-year**, **Year** or **Week**.
-- **Which**: one of the last complete periods, the most recent first. Only a period that is over can be taken.
+- **Which**: one of the last complete periods, the most recent first. Only a period that is over can be taken; whether it is over follows today in the Workspace's time zone, not your device's. A period with no value for any Metric on the dashboard is marked **(no values)**, and one that has a Snapshot already is marked **(taken)**; neither can be chosen. The most recent period that is free and has values is chosen for you. A period has values when a value of it, or of any time before it, is recorded: the Snapshot keeps those earlier values.
 
-Press **Take Snapshot**. Ziffr keeps the dashboard as it is now, with the values up to the end of that period, and opens the Snapshot so you can write it up. To take one, you must see every Metric on the dashboard. A dashboard has at most one Snapshot per period, at most 500 in all, going back at most ten years.
+A period holds only one Snapshot, and nothing is overwritten: the dialog says "One Snapshot per period. To take it again, delete the old one first." **Open the Snapshot of …** opens the most recent one of the kind you chose.
+
+When no finished period of the kind you chose can be taken, **Take Snapshot** cannot be pressed. If none has values yet, the dialog says from which day the first one can be taken, for example "Your first weekly Snapshot can be taken from Monday 30 November"; if all with values are taken, it says so. It also names another **Period** that has one you can take, if there is one. On a dashboard without Metrics, such as one of Notes only, no period is ruled out for want of values.
+
+Press **Take Snapshot**. Ziffr keeps the dashboard as it is now, with the values up to the end of that period, and opens the Snapshot so you can write it up. To take one, you must see every Metric on the dashboard. A dashboard has at most one Snapshot per period, at most 500 in all unless your Installation sets another limit, going back at most ten years.
 
 ### Reading and writing a Snapshot
 
-A band at the top of a Snapshot says which period it is, when and by whom it was taken ("by Ziffr for" the owner when it was taken automatically), and **Draft: only the dashboard's owner and Editors see it** while it is a draft. **See it live** goes to the dashboard as it is today. Below, the dashboard reads top to bottom, drawn from the values it kept.
+A band at the top of a Snapshot says which period it is, when and by whom it was taken ("by Ziffr for" the owner when it was taken automatically), and **Draft: only the dashboard's owner and Editors see it** while it is a draft. **See it live** goes to the dashboard as it is today (on a phone it is large enough to tap with a thumb). Below, the dashboard reads top to bottom, drawn from the values it kept.
 
 - If you may not see some of its Metrics, the band says how many parts are not shown.
 - If a value was corrected or removed since, the band lists it under "Corrected since this Snapshot was taken; it keeps the values it had", with the value then and what it is now.
+- If a Metric it shows was [deleted](10-metrics.md#deleting-a-metric) since, the band names it. The Snapshot keeps its numbers, marked **(deleted)**, for the people who could see the Metric when it was deleted; for others its parts are not shown. A View Link to the Snapshot shows nothing of it: the **View links** panel says what is **Left out of the link** before you make one.
 - Once its words were changed after it was shown, the band says when.
 
 The owner and Editors have these buttons:
 
 | Button | What it does |
 | --- | --- |
-| **Write** / **Done** | Opens the words to write: the **Introduction** ("What happened in this period, in a sentence or two"), then each part: a **Title** (which may use Placeholders), or for a Finding its **Kicker**, **Headline**, **Subline**, **Footnote** and **Source**. Empty fields fall back to what the data says. **Save words** keeps them. Only the words change; the values, charts and layout stay as they were. |
+| **Write** / **Done** | Opens the words to write: the **Introduction** ("What happened in this period, in a sentence or two"), then each part: a **Title** (which may use Placeholders), or for a Finding its **Kicker**, **Headline**, **Subline**, **Footnote** and **Source**, or for a Note widget its **Heading** and words. Empty fields fall back to what the data says. **Save words** keeps them. Only the words change; the values, charts and layout stay as they were. |
 | **Show to everyone with access** | Ends the draft. From then on, whoever may open the dashboard may open the Snapshot, and sees in it only the Metrics they may see now. |
 | **Versions** | Every change to its words (see [Versions](#versions)). Everyone who can open it sees this. |
 | **Delete** | The owner only. Asks first; the Snapshot's values and words go for good, the dashboard and its values stay. |
 
-Everyone who may create also has **Make a deck**: it starts a Deck named after the dashboard and the period, with the Snapshot's introduction on the title slide and one slide for each part, drawn from the values the Snapshot kept.
+Everyone who may create also has:
+
+| Button | What it does |
+| --- | --- |
+| **Make a deck…** | Asks which numbers the new Deck shows: **the numbers of this Snapshot**, which never change (the default once it is shown), or **live numbers** from the dashboard as it is now. A Snapshot still in draft offers only live numbers. |
+| **Add to a deck…** | On a shown Snapshot: puts its slides, with its numbers, at the end of a deck you may edit, or of a new one. |
+
+Whoever looks at such a deck sees the Snapshot's numbers only if they may open this Snapshot; sharing the deck does not show them. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots).
 
 ### Example: the annual review
 
-A dashboard "Annual review" shows Revenue by month. In January 2027 its owner opens **Snapshots ▸ Take a Snapshot…**, chooses **Year** and **2026**, and presses **Take Snapshot**. The Snapshot "2026" keeps Revenue's twelve months of 2026 and those before, not January 2027. The owner writes the introduction ("Revenue grew by a quarter; the second half carried it") and shows it. In the Snapshots menu it comes first, above "H2 2026", "Q4 2026" and "December 2026". **Make a deck** on it starts the deck "Annual review, 2026" for the board.
+A dashboard "Annual review" shows Revenue by month. In January 2027 its owner opens **Snapshots ▸ Take a Snapshot…**, chooses **Year** and **2026**, and presses **Take Snapshot**. The Snapshot "2026" keeps Revenue's twelve months of 2026 and those before, not January 2027. The owner writes the introduction ("Revenue grew by a quarter; the second half carried it") and shows it. In the Snapshots menu it comes first, above "H2 2026", "Q4 2026" and "December 2026". **Make a deck…** on it, with the numbers of 2026, starts the deck "Annual review, 2026" for the board.
 
 To have it taken by itself next year, choose **Take one by itself…** ▸ **Every year**. The Snapshot "2027" is then taken as soon as every Metric on the dashboard is Locked for all twelve months of 2027, or the set number of days after 31 December.
 
@@ -547,7 +608,7 @@ If you may change the thing (its owner and Editors), you also see:
 
 - **Name this state** and **Save**: names the current state, such as "Board pack Q3, final", so you can find it again.
 - **Name** / **Rename** on each Version.
-- **Restore** on each earlier Version. Restoring writes the old state back as a new Version, so nothing is lost.
+- **Restore** on each earlier Version. Restoring writes the old state back as a new Version, so nothing is lost. If a restore cannot be saved, the dashboard stays as it was and keeps its widgets.
 
 Viewers see the list but cannot restore or name.
 
@@ -565,6 +626,6 @@ In the demo, where visitors may change it, a dashboard that the demo started fre
 
 ## Trying dashboards in the demo
 
-Where the demo lets visitors change it (a Ziffr that is a demo and nothing else, with the setting **Visitors may change the demo** on), you can make dashboards of your own, also from a template, rename them and write their introduction, place, move and remove widgets, save widgets to your Pool, give a dashboard a Theme, name and restore its Versions, and save a widget or a dashboard as a template. They belong to the made-up person you are looking as, so every visitor who looks as that person sees them, and they are gone when the demo starts fresh, which the line at the top of the page says. Write plain words only: the demo refuses web addresses, email addresses, markup and long texts, and a free layout cannot be saved. The dashboards, words and Themes the demo came with keep their names and, for the ones the landing page points at, their widgets ("Everyone sees this one as it is. Make your own to change it."); you may still move and resize the widgets of the others. The demo holds a limited number of dashboards, widgets and the like at once; past the limit it says so and when it starts fresh. Sharing, View Links, invitations and uploads stay off: "The demo can't be changed." Where the setting is off the demo saves nothing, as before.
+Where the demo lets visitors change it (a Ziffr that is a demo and nothing else, with the setting **Visitors may change the demo** on), you can make dashboards of your own, also from a template, rename them and write their introduction, place, move and remove widgets, save widgets to your Pool, give a dashboard a Theme, name and restore its Versions, and save a widget or a dashboard as a template. They belong to the made-up person you are looking as, so every visitor who looks as that person sees them, and they are gone when the demo starts fresh, which the line at the top of the page says. Write plain words only: the demo refuses web addresses, email addresses, markup and long texts, and the drawing of a free layout cannot be saved. The dashboards, words and Themes the demo came with keep their names and, for the ones the landing page points at, their widgets ("Everyone sees this one as it is. Make your own to change it."); you may still move and resize the widgets of the others. The demo holds a limited number of dashboards, widgets and the like at once; past the limit it says so and when it starts fresh. Sharing, View Links, invitations and uploads stay off: "The demo can't be changed." Where the setting is off the demo saves nothing, as before.
 
 In the same demo you may take a **Snapshot** of a dashboard of your own, write its introduction and words, show it and delete it. Taking one freezes a whole dashboard, so only one is taken at a time in the whole demo: if another visitor is taking one, the demo says "Another visitor is taking a Snapshot. Try again in a moment.", and a visit may take three in a while. A Snapshot of a dashboard the demo came with, and the Snapshots it came with, are kept as they are, and a Snapshot is not taken automatically in the demo.

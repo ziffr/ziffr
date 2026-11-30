@@ -10,16 +10,21 @@ import { explainedFirst } from "./canvas-roles";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
 import { entryOf, textsOf, type EntryId, type PickerEntry, type SettingDef, type SlotDef } from "./method-picker";
-import { groupsFor, metricsNeeded, type CanvasFact, type EntryFit } from "./method-picker-fit";
+import { fitList, groupsFor, metricsNeeded, periodsShort, type CanvasFact, type EntryFit } from "./method-picker-fit";
+import { exampleRun, type Example } from "./method-picker-example";
+import { shortWords, type History } from "./method-picker-short";
 import { readSettings, readSlotIds, recipeFileOf, runEntry, type PickWorld } from "./method-picker-run";
+import { pasteMetrics } from "./paste-values";
 import { endsOf } from "./takeaways/forecast";
 import type { AnalysisRecipe2 } from "./analysis-recipe";
 import { seriesBy, type Resolver } from "./display-periods";
-import type { Span } from "./periods";
+import { JANUARY, type Span, type YearStart } from "./periods";
+import type { NumberStyle } from "./number-style";
 import type { Takeaway } from "./takeaways/takeaway";
-import type { Metric } from "./types";
+import type { Metric, Period } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
+import { workspaceToday } from "./workspace-clock";
 
 /** The most Metrics one request may name; a canvas is a handful. */
 export const MOST_PICKED = 50;
@@ -47,6 +52,8 @@ export type EntryView = {
   /** How many Metrics it needs on the canvas, in words. */
   needs: string;
   fit: EntryFit;
+  /** Where too little history stops it: how close it is, said in place of the reason. */
+  short?: ShortView;
   /** The Metrics each Slot is filled with from the canvas where the entry fits (ids, in canvas order); a Slot the person may change. */
   defaults: Record<string, number[]>;
   /** Whether the result can be had as an Analysis Recipe file. */
@@ -54,6 +61,9 @@ export type EntryView = {
   /** The widget that shows the same Takeaway, so that the result can be saved as one the existing way. */
   widget: PickerEntry["widget"];
 };
+
+/** How close an entry is: the line to show, and the Metric (one the person sees) whose history is short, with its period. */
+export type ShortView = { words: string; metric: { id: number; name: string; slug: string }; span: Span; /** Whether this person may paste earlier values for that Metric, by the paste page's own rule. */ mayAddEarlier: boolean };
 
 /** The list: the canvas Metrics the person sees, and the groups of entries. */
 export type PickerList = { canvas: CanvasMetric[]; /** Why there is no list, in words, where there is a reason. */ notice?: string; groups: { want: string; question: string; entries: EntryView[] }[] };
@@ -78,21 +88,35 @@ async function load(actor: Actor, ids: number[]): Promise<Loaded> {
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const visible = new Map(metrics.filter((m) => seen.has(m.id) && !m.archived_at).map((m) => [m.id, m]));
   const wanted = ids.filter((i) => visible.has(i));
-  const [data, style, yearStart] = await Promise.all([seriesFor(ws, metrics, seen, wanted), numberStyleOf(ws), yearStartOf(ws)]);
+  const [data, style, yearStart, today] = await Promise.all([seriesFor(ws, metrics, seen, wanted), numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
   // Only the Metrics asked for and the visible inputs of their formulas are in `series`; the world holds the visible Metrics only, so a lookup never finds another.
   // At most the latest MOST_POINTS values of each Metric are read: a Method looks at the latest 120 periods, and a very long daily history would only cost work.
   const series = Object.fromEntries(Object.entries(data.series).map(([k, v]) => [k, v.length > MOST_POINTS ? v.slice(-MOST_POINTS) : v]));
-  const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: data.breakdowns, ctx: { style }, yearStart };
+  const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: data.breakdowns, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed, today };
   return { world, visible };
 }
 
-function factOf(w: PickWorld, m: Metric, canvas: Metric[]): CanvasFact {
+// A Metric's whole periods with a value, by its own period.
+function wholePoints(w: PickWorld, m: Metric) {
   const resolve: Resolver = (slug) => {
     const metric = w.metrics.find((x) => x.slug === slug);
     return metric && { metric, points: w.series[slug] ?? [] };
   };
-  const own = seriesBy(m, resolve, m.period as Span, { yearStart: w.yearStart });
-  const points = own.ok ? own.points.filter((p) => !p.toDate) : [];
+  const own = seriesBy(m, resolve, m.period as Span, { yearStart: w.yearStart, today: w.today });
+  return own.ok ? own.points.filter((p) => !p.toDate) : [];
+}
+
+// How close an entry is, where history is what stops it. Every Metric in `facts` is one the actor sees.
+function shortView(w: PickWorld, entry: PickerEntry, facts: CanvasFact[], visible: Map<number, Metric>, today: string): Omit<ShortView, "mayAddEarlier"> | undefined {
+  const short = periodsShort(entry, facts);
+  if (!short) return undefined;
+  const m = visible.get(short.metric)!;
+  const history: History = { starts: wholePoints(w, m).map((p) => p.period), derived: Boolean(m.formula) };
+  return { words: shortWords(entry, short, facts, history, w.yearStart, today), metric: { id: m.id, name: m.name, slug: m.slug }, span: short.span };
+}
+
+function factOf(w: PickWorld, m: Metric, canvas: Metric[]): CanvasFact {
+  const points = wholePoints(w, m);
   const [before, latest] = [points.at(-2)?.period, points.at(-1)?.period];
   const ends = endsOf(m);
   const has = (period: string | undefined) => period !== undefined && (w.breakdowns[m.id]?.[period]?.length ?? 0) > 0;
@@ -149,6 +173,13 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const facts = canvas.map((m) => factOf(world, m, canvas));
   const on = canvas.map((m) => m.id);
   const names = new Map(canvas.map((m) => [m.id, m.name]));
+  const today = world.today!;
+  const shorts = new Map(fitList(facts).flatMap((f) => {
+    const short = f.ok ? undefined : shortView(world, entryOf(f.entry)!, facts, visible, today);
+    return short ? [[f.entry, short] as const] : [];
+  }));
+  // Asked only where something is short: the same rule as the paste page, so the button is shown to nobody it would turn away.
+  const pasteable = new Set(shorts.size && actor.personId && !actor.key ? (await pasteMetrics(actor)).map((m) => m.id) : []);
   return {
     canvas: canvas.map((m) => ({ id: m.id, name: m.name, period: m.period as Span })),
     groups: ranked(groupsFor(facts)).map((g) => ({
@@ -157,9 +188,10 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
       entries: g.entries.map((e): EntryView => {
         const defaults = defaultsOf(e, on, e.fit);
         const picked = pickedOf(defaults, names);
+        const short = shorts.get(e.id);
         return {
         id: e.id, name: questionFor(e.id, picked, e.name), generic: e.name, sentence: sentenceFor(e.id, e.sentence, picked), technical: e.technical, ...textsOf(e), slots: e.slots, settings: e.settings,
-        needs: needsText(e), fit: e.fit, defaults, recipeFile: recipeFileOf(e) !== null, widget: e.widget,
+        needs: needsText(e), fit: e.fit, defaults, recipeFile: recipeFileOf(e) !== null, widget: e.widget, ...(short ? { short: { ...short, mayAddEarlier: pasteable.has(short.metric.id) } } : {}),
         };
       }),
     })),
@@ -191,6 +223,23 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
     widget: entry.widget && settings.settings.ahead === undefined ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
   };
+}
+
+/** An example of one question, or why there is none. */
+export type PickerExample = ({ ok: true; style: NumberStyle; yearStart: YearStart } & Example) | { ok: false; message: string };
+
+const PERIODS: readonly Period[] = ["day", "week", "month", "quarter", "year"];
+
+/**
+ * The question run on Sample Data (method-picker-example.ts), counted at `span`. It takes no Metric id: no Metric or value of the
+ * Workspace is read, only how the Workspace writes numbers, and nothing is saved.
+ */
+export async function exampleFor(actor: Actor, entryId: unknown, span: unknown): Promise<PickerExample> {
+  const entry = entryOf(entryId);
+  const at = PERIODS.find((p) => p === span);
+  if (!entry || !at) return { ok: false, message: "Ziffr has no such example." };
+  const style = await numberStyleOf(actor.workspaceId);
+  return { ok: true, style, yearStart: JANUARY, ...exampleRun(entry.id, at, style) };
 }
 
 // A Metric set beside another must be counted at the same period: both are cut at the same date, period by period.

@@ -14,13 +14,15 @@ import { keepTrial, trialEndsAt, trialThen } from "./trials";
 import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { daysSetting } from "./installation-days";
-import { csvNumber } from "./export-values";
+import { spreadsheetCells } from "./spreadsheet-cells";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
+import { NOT_FINAL_STATES, valueStateWords } from "./value-state";
+import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
-import { NUMBER_STYLE_MARKS } from "./number-style";
 import { numberStyleOf } from "./workspace-settings";
 import { destroyWorkspaceKeys } from "./workspace-keys";
+import { endTeamsConnection } from "./teams-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
 /** Days between a trial's end and its deletion unless the Installation sets otherwise (ZIFFR_TRIAL_GRACE_DAYS): time to
@@ -145,6 +147,8 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
     await db().from("telegram_links").delete().eq("workspace_id", w.id);
+    // Logged, not thrown: the Workspaces are already marked closed, so the rest of this batch is never looked at again.
+    await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
   }
@@ -274,7 +278,7 @@ export async function closeCancelledWorkspace(workspaceId: string): Promise<"clo
 }
 
 /** Undoes a cancellation during the grace days (Ziffr Cloud: the Size was booked again): the Workspace is ordinary
- * again. What closing revoked (keys, Slack, Telegram, Calendar Links) stays revoked, and closed Actions stay closed;
+ * again. What closing revoked (keys, Slack, Telegram, Teams, Calendar Links) stays revoked, and closed Actions stay closed;
  * its Owner is told so. False when it was not closed by a cancellation or is deleted already. */
 export async function reopenCancelledWorkspace(workspaceId: string): Promise<boolean> {
   const { data, error } = await db().rpc("reopen_cancelled_workspace", { p_workspace: workspaceId });
@@ -303,56 +307,66 @@ export async function trialCleanup(now = new Date()): Promise<{ reminded: number
   return { reminded: await remindEndingTrials(now), closed: await closeEndedTrials(now), deleted: await deleteExpiredTrials(now) };
 }
 
-/** The Owner ends their trial now: it is deleted at once with everything in it, and they with it. */
-export async function endTrialNow(actor: Actor): Promise<void> {
+/** The Owner ends this Trial Workspace now: it is deleted at once with everything in it, and they with it unless they
+ * belong to another Workspace, such as another of the same trial. `accountKept` says which. */
+export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean }> {
   if (actor.role !== "owner" || !(await trialEndsAt(actor.workspaceId))) throw new Forbidden("Only a trial's Owner can end it.");
   // Fail closed like the cleanup: with the setting unreadable, an ended trial might be one to keep.
   if (trialThen(await settingsInEffectStrict()) === "keep") throw new Forbidden("Trials are kept here, not deleted.");
   await deleteTrial(actor.workspaceId);
+  const { count, error } = await db().from("memberships").select("workspace_id", { count: "exact", head: true }).eq("user_id", actor.personId);
+  if (error) throw new Error("The Workspace is deleted. Sign in again to go on.");
+  return { accountKept: (count ?? 0) > 0 };
 }
 
 /** A trial's Metrics and values as CSV, for its Owner to keep: one row per value, oldest first per Metric. Every
  * field is quoted, and one that starts like a formula gets a leading apostrophe, so a spreadsheet never runs it.
  * Values are written in the workspace's Number Style, without group marks and as precise as stored, and the fields
- * are separated by ";" when the decimal mark is a comma, as spreadsheets set to that style expect (spec 0022). */
+ * are separated by ";" when the decimal mark is a comma, as spreadsheets set to that style expect (spec 0022). The
+ * last column says whether the value is final or not approved yet (GLOSSARY: Approval). */
 export async function trialValuesCsv(actor: Actor): Promise<string> {
   if (actor.role !== "owner" || !(await trialEndsAt(actor.workspaceId))) throw new Forbidden("Only a trial's Owner can download it this way.");
   return valuesCsv(actor.workspaceId, null);
 }
 
+/** What a person is told when the values file cannot be read whole. */
+const UNREAD = "The values could not be read. Try again in a moment.";
+
 /** A Workspace's values as CSV (see trialValuesCsv), of every Metric or only of the ones given. For callers that
  * checked who may read them. */
 export async function valuesCsv(workspaceId: string, only: ReadonlySet<number> | null): Promise<string> {
-  const [{ data: sealedRows }, style] = await Promise.all([
+  return `${(await valueLines(workspaceId, only)).join("\r\n")}\r\n`;
+}
+
+/** The lines of valuesCsv, the header first and then one per value, for a caller that also counts them. A read that
+ * fails throws: a file is never handed out with values missing. For callers that checked who may read them. */
+export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null): Promise<string[]> {
+  const [{ data: sealedRows, error: unread }, style] = await Promise.all([
     db().from("metrics").select("id, slug, name, period, unit, aggregation").eq("workspace_id", workspaceId),
     numberStyleOf(workspaceId),
   ]);
+  if (unread) throw new Error(UNREAD);
   // Names are sealed, so the order by name is made here, on the opened rows.
   const all = (await openRows("metrics", workspaceId, sealedRows)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const metrics = all.filter((m) => !only || only.has(m.id as number));
-  const sep = NUMBER_STYLE_MARKS[style].decimal === "," ? ";" : ",";
-  const cell = (v: unknown) => {
-    const s = String(v ?? "");
-    return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-  };
-  // A value is ours, never text someone typed: a minus is a negative number, not a formula.
-  const number = (v: unknown) => `"${csvNumber(Number(v), style)}"`;
+  const { sep, text: cell, number } = spreadsheetCells(style);
   // A Condensed Value (spec 0033) is one line for its span: `period` is the span's kind, `period_start` its first day,
   // `period_end` its last, `condensed_from` how many of the Metric's periods it was made from; both are empty on a value.
-  const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from"].map(cell).join(sep)];
-  const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number));
+  const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state"].map(cell).join(sep)];
+  const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), UNREAD);
   for (const m of metrics) {
-    for (let from = 0; ; from += 1000) {
-      const { data: rows } = await db().from("observations").select("id, period_start, value, value_sealed, source, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id)
-        .order("period_start").order("id").range(from, from + 999);
-      // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
-      for (const r of (await openRows("observations", workspaceId, (rows ?? []) as Record<string, unknown>[])).filter((x) => typeof x.value === "number" && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.source), cell(r.created_at), cell(""), cell("")].join(sep));
-      if (!rows || rows.length < 1000) break;
-    }
+    const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
+    // Read after the values, so a value that arrived while they were read is not written as final.
+    const states = await allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
+    const stateOf = new Map(states.map((s) => [s.period_start, s.state]));
+    const soFar = new Set(states.filter((s) => s.so_far).map((s) => s.period_start));
+    // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
+    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
     for (const c of condensed[m.id as number] ?? []) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
-      if (value !== undefined) lines.push([cell(m.slug), cell(m.name), cell(c.into), cell(c.period), number(value), cell(m.unit), cell("condensed"), cell(c.condensedOn), cell(c.periodEnd), cell(c.held)].join(sep));
+      // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.
+      if (value !== undefined) lines.push([cell(m.slug), cell(m.name), cell(c.into), cell(c.period), number(value), cell(m.unit), cell("condensed"), cell(c.condensedOn), cell(c.periodEnd), cell(c.held), cell(valueStateWords(null))].join(sep));
     }
   }
-  return `${lines.join("\r\n")}\r\n`;
+  return lines;
 }

@@ -1,20 +1,27 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
+import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
 import { db } from "./db";
 import { can, Forbidden, Refused, type Actor } from "./actor";
 import { checkedFormula } from "./derived-metrics";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
-import { deckMetricIds } from "./visibility";
+import { deckMetricIds, deckMetricIdsAdded } from "./visibility";
+import { snapshotPartProblem } from "./snapshot-parts";
+import { isDescribed, madeRestoreProblem } from "./deck-form";
 import { widgetMetricIds } from "./widget-metrics";
-import { TEMPLATES } from "./widget-templates";
+import { withoutUnaskedMetrics } from "./slide-text";
+import { isDashboardView, isView } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
 import { diffSummary, openVersionSnapshot, recordVersion, VERSION_TYPES, type VersionType } from "./versions";
-import { insertSealed, sealedPatch } from "./sealed-columns";
+import { sealedPatch } from "./sealed-columns";
+import { replaceDashboard } from "./dashboard-restore";
+import { ServerFault } from "./server-fault";
 import type { Format, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowConfig } from "./types";
 import { keptUnit } from "./units";
+import { calculationNoteFrom } from "./calculation-note";
 import { saveWorkflow } from "./workflows";
 import { guestWorkflowIds } from "./period-timeline";
 import { restorableWords, sealedWords, snapshotAccess } from "./snapshots";
@@ -139,6 +146,11 @@ export async function saveNamedVersion(actor: Actor, type: VersionType, id: numb
   await recordVersion(type, id, actor.personId, { name: String(visitorOptionalText(actor, String(name ?? ""), "name")).trim().slice(0, 80) || "Named version" });
 }
 
+/** A restore the database did not take is a failure, never recorded as a restored version. */
+function mustRestore({ error }: { error: unknown }) {
+  if (error) throw new ServerFault("The version could not be restored.");
+}
+
 const HIDDEN = "This version shows metrics that are not shared with you, so it cannot be restored by you. Ask the owner.";
 
 /** Writes an old state back and records it as a new version: history only ever grows. A restore places widgets
@@ -153,17 +165,26 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
   const visible = async () => visibleMetricIds(ws, actor.personId, await getMetrics(ws));
   if (v.object_type === "widget" || v.object_type === "dashboard") {
     const widgets = (v.object_type === "widget" ? [s] : ((s.widgets as Record<string, unknown>[]) ?? [])) as { template?: string; metric_ids?: number[]; settings?: WidgetSettings }[];
-    if (widgets.some((w) => !w.template || !(w.template in TEMPLATES))) throw new Forbidden();
+    if (widgets.some((w) => !w.template || !isDashboardView(w.template))) throw new Forbidden();
     const seen = await visible();
     if (widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)).some((m) => !seen.has(m))) throw new Error(HIDDEN);
   }
-  if (v.object_type === "template" && !((s.view as string) in TEMPLATES || s.view === "slide")) throw new Forbidden();
+  if (v.object_type === "template" && !(isView(String(s.view)) || s.view === "slide")) throw new Forbidden();
+  // Whether Ziffr made the deck, from its row as it is now: a restore never writes that mark, whatever a Version holds.
+  let deckMade: unknown = false;
   // A deck restore may only bring back Metrics the restorer sees, as saving a deck does.
   if (v.object_type === "deck") {
-    const { data: cur } = await db().from("decks").select("document").eq("id", id).eq("workspace_id", ws).single();
-    const had = new Set(deckMetricIds(cur?.document).filter(Number.isFinite));
+    const { data: cur } = await db().from("decks").select("document, made").eq("id", id).eq("workspace_id", ws).single();
+    deckMade = cur?.made;
+    // Its Snapshot Parts are checked as a save's are (spec 0061): a Version keeps what was stored.
+    const problem = snapshotPartProblem(s.document);
+    if (problem) throw new Refused(problem);
     const seen = await visible();
-    if (deckMetricIds(s.document).some((m) => !had.has(m) && !seen.has(m))) throw new Error(HIDDEN);
+    if (deckMetricIdsAdded(cur?.document, s.document, deckMade).some((m) => !seen.has(m))) throw new Error(HIDDEN);
+    // A made deck, or a form no reader knows, is held to more (spec 0069).
+    const refused = isDescribed(cur?.document) || isDescribed(s.document) ? madeRestoreProblem(cur?.document, s.document, deckMade, seen) : null;
+    if (refused === "hidden") throw new Error(HIDDEN);
+    if (refused) throw new Refused("Ziffr cannot read the slides of this Version, so it is not restored.");
   }
   // A Theme picked back then may be gone since; the dashboard or deck then follows the default.
   if ((v.object_type === "dashboard" || v.object_type === "deck") && s.theme_id) {
@@ -178,49 +199,48 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     case "theme": {
       const tokens = cleanTokens(s.tokens as ThemeTokens);
       if (!tokens) throw new Forbidden();
-      await db().from("themes").update({ name: String(s.name ?? "").slice(0, 60), tokens, ...(s.slides ? { slides: cleanSlides(s.slides as ThemeSlides) } : {}), updated_at: at }).eq("id", id).eq("workspace_id", ws);
+      mustRestore(await db().from("themes").update({ name: String(s.name ?? "").slice(0, 60), tokens, ...(s.slides ? { slides: cleanSlides(s.slides as ThemeSlides) } : {}), updated_at: at }).eq("id", id).eq("workspace_id", ws));
       break;
     }
     case "template":
       // A template's widget, and a slide layout's widgets, keep their View Designs: checked again before they are stored.
       assertSettingsDesigns((s.body as { settings?: unknown } | undefined)?.settings);
       assertWidgetDesigns(s.body);
-      await db().from("team_templates").update({ kind: s.kind, name: s.name, description: s.description, view: s.view, slots: s.slots, body: s.body, w: s.w, h: s.h, updated_at: at }).eq("id", id).eq("workspace_id", ws);
+      mustRestore(await db().from("team_templates").update({ kind: s.kind, name: s.name, description: s.description, view: s.view, slots: s.slots, body: s.body, w: s.w, h: s.h, updated_at: at }).eq("id", id).eq("workspace_id", ws));
       break;
     case "widget":
       // A Version keeps what was stored; its View Designs are checked again before they are stored once more.
       assertSettingsDesigns(s.settings);
       // A widget of a shared dashboard comes back showing only Metrics the dashboard's recipients see (spec 0051, ticket 11).
       await visitorSharedStaysSeen(actor, "dashboard", demoData(await db().from("widgets").select("dashboard_id").eq("id", id).eq("workspace_id", ws).maybeSingle())?.dashboard_id as number | null | undefined, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]));
-      await db().from("widgets").update(await sealedPatch("widgets", ws, id, { template: s.template, metric_ids: s.metric_ids, settings: s.settings, title: s.title })).eq("id", id).eq("workspace_id", ws);
+      mustRestore(await db().from("widgets").update(await sealedPatch("widgets", ws, id, { template: s.template, metric_ids: s.metric_ids, settings: s.settings, title: s.title })).eq("id", id).eq("workspace_id", ws));
       break;
     case "dashboard": {
       const { data: d } = await db().from("dashboards").select("owner_id").eq("id", id).eq("workspace_id", ws).single();
       await visitorSharedStaysSeen(actor, "dashboard", id, ((s.widgets as Record<string, unknown>[]) ?? []).flatMap((w) => widgetMetricIds((w.metric_ids as number[] | undefined) ?? [], w.settings as Parameters<typeof widgetMetricIds>[1])));
-      // Versions from before introductions were kept have none: the introduction then stays as it is.
-      await db().from("dashboards").update(await sealedPatch("dashboards", ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), ...(typeof s.intro === "string" ? { intro: s.intro } : {}) })).eq("id", id).eq("workspace_id", ws);
-      await db().from("widgets").delete().eq("dashboard_id", id).eq("workspace_id", ws);
       const widgets = (s.widgets as Record<string, unknown>[]) ?? [];
+      // Everything that can refuse is asked before anything is written.
       for (const w of widgets) assertSettingsDesigns(w.settings);
-      if (widgets.length) {
-        await insertSealed("widgets", ws, widgets.map((w) => ({
-          template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
-          owner_id: d?.owner_id ?? actor.personId, dashboard_id: id, saved: false,
-        })));
-      }
+      // Versions from before introductions were kept have none: the introduction then stays as it is.
+      await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({
+        template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
+        owner_id: d?.owner_id ?? actor.personId, dashboard_id: id, saved: false,
+      })));
       break;
     }
     case "deck":
       assertWidgetDesigns(s.document);
-      await visitorSharedStaysSeen(actor, "deck", id, deckMetricIds(s.document));
-      await db().from("decks").update({ name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), ...(s.footer !== undefined ? { footer: s.footer } : {}), document: s.document, updated_at: at }).eq("id", id).eq("workspace_id", ws);
+      // As a save stores it: a text box lists only the Metrics its words ask for, which were checked above.
+      s.document = withoutUnaskedMetrics(s.document);
+      await visitorSharedStaysSeen(actor, "deck", id, deckMetricIds(s.document, deckMade));
+      mustRestore(await db().from("decks").update({ name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), ...(s.footer !== undefined ? { footer: s.footer } : {}), document: s.document, updated_at: at }).eq("id", id).eq("workspace_id", ws));
       break;
     case "snapshot": {
       // Only the words come back; the numbers never changed. Once shown, it says its words changed since.
       const { data: cur } = await db().from("dashboard_snapshots").select("shown_at").eq("id", id).eq("workspace_id", ws).is("deleted_at", null).single();
       // A widget drawing a Metric the restorer does not see keeps its words as they are now (#193).
       const words = await restorableWords(actor, id, s.words);
-      await db().from("dashboard_snapshots").update({ words: await sealedWords(ws, id, words), ...(cur?.shown_at ? { words_changed_at: at } : {}) }).eq("id", id).eq("workspace_id", ws).is("deleted_at", null);
+      mustRestore(await db().from("dashboard_snapshots").update({ words: await sealedWords(ws, id, words), ...(cur?.shown_at ? { words_changed_at: at } : {}) }).eq("id", id).eq("workspace_id", ws).is("deleted_at", null));
       break;
     }
     case "metric": {
@@ -230,9 +250,16 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A restore never turns a Derived Metric into a plain one or back: the kind stays what it is now, with its Sources.
       // A formula it brings back goes through the checks of changing one, so an old formula cannot reach what a change
       // would be refused (an input the Editor or the owner may not share, a Metric that is Derived since, itself).
-      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula").eq("id", id).eq("workspace_id", ws).single();
+      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, total_targets").eq("id", id).eq("workspace_id", ws).single();
       const patch = Object.fromEntries(fields.filter((f) => f in kept).map((f) => [f, kept[f]]));
-      if (now?.formula) {
+      // A Version without a Calculation Note had none, so a restore takes today's away (spec 0060).
+      patch.calculation_note = calculationNoteFrom(kept.calculation_note);
+      // Likewise a Version without **Ask for a note** had the default (spec 0064).
+      patch.ask_note = isAskNote(kept.ask_note) ? kept.ask_note : ASK_NOTE_DEFAULT;
+      if (now?.total_targets) {
+        // A Total keeps what its parts share, has no formula to bring back, and takes no range where its target is theirs.
+        for (const k of ["formula", "sources", "period", "aggregation", "unit", "format", ...(now.total_targets === "parts" ? ["target_min", "target_max"] : [])]) delete patch[k];
+      } else if (now?.formula) {
         // Its period follows its inputs', and it has no Sources: those stay.
         delete patch.sources;
         delete patch.period;
@@ -242,7 +269,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
         delete patch.formula;
         if (s.formula) { delete patch.sources; delete patch.period; delete patch.aggregation; }
       }
-      await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws);
+      mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.
       if (Array.isArray(s.tags)) await restoreMetricTags(actor, id, s.tags);
       break;

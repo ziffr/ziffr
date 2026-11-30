@@ -5,11 +5,13 @@ import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
+import { unlinked } from "./mail-links";
 import { openNames } from "./sealed-columns";
 import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
 import { brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
+import { assertMayLeave } from "./practice";
 import { audit, recordAudit } from "./audit-log";
 import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
 import { trialInvitedWords } from "./trial-words";
@@ -93,7 +95,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   if (claim !== "ok") return false;
   // Names people chose go in the body, quoted, never in the subject, so the subject cannot pass for another sender's.
   // Each on one line, at most 80 characters, without quote marks of its own, and always inside quotes after fixed text.
-  const named = (s: string) => headerSafe(s).replace(/[“”"«»„]/g, "'").slice(0, 80);
+  const named = (s: string) => unlinked(headerSafe(s)).replace(/[“”"«»„]/g, "'").slice(0, 80);
   const workspace = named((inv.workspaces as unknown as { name: string } | null)?.name ?? "a workspace");
   const inviterRow = inv.profiles as unknown as { id?: string; name: string; email: string | null } | null;
   // Read through openNames, as the accept page does, so a sealed name is never mailed as its sealed form.
@@ -102,20 +104,22 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   const by = { name: inviter, email: inviterRow?.email, did: "invited you to" };
   const until = new Date(inv.expires_at).toISOString().slice(0, 10);
   const stopUrl = stopToken ? linkTo(`/api/unsubscribe/invitations/${stopToken}`) : undefined;
-  const stop = stopUrl ? { label: "Do not invite me again (from any workspace on this Ziffr)", url: stopUrl } : undefined;
+  const join = linkTo(`/invite/${inv.token}`);
+  const stop = stopUrl ? { label: "Do not invite me again (from any workspace on this Ziffr)", link: "Do not invite me again from any workspace on this Ziffr", url: stopUrl } : undefined;
   try {
     const words = [
         "Hi,", "",
         trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString())} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
           : `You are invited to join the workspace “${workspace}” on Ziffr as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}, by “${inviter}”.`, "",
-        `Join here: ${linkTo(`/invite/${inv.token}`)}`, "",
+        `Join here: ${join}`, "",
         `The invitation works until ${until}, and only for this address (${inv.email}).`,
         "The names above were chosen by the people in that workspace. If you did not expect this, you can ignore it.",
       "", sentByLine(by, workspace),
       ].join("\n");
-    // The HTML shows the stop link as its own line (brandedParts), so the words it is made from do not hold it twice.
+    // The HTML shows the stop link in its footer (brandedParts), so the words it is made from do not hold it twice.
+    const action = { label: "Accept the invitation", url: join };
     const text = stop ? `${words}\n\n${stop.label}: ${stop.url}` : words;
-    await sendMail({ to: inv.email, subject: trialEnds ? "You are invited to a trial of Ziffr" : "You are invited to a workspace on Ziffr", text, ...(stopUrl ? { unsubscribe: stopUrl } : {}), ...(await brandedParts(inv.workspace_id, { text: words, ...(stop ? { stop } : {}) }, by)) }, transport);
+    await sendMail({ to: inv.email, subject: trialEnds ? "You are invited to a trial of Ziffr" : "You are invited to a workspace on Ziffr", text, ...(stopUrl ? { unsubscribe: stopUrl } : {}), action, ...(await brandedParts(inv.workspace_id, { text: words, action, ...(stop ? { stop } : {}) }, by)) }, inv.workspace_id, transport);
     return true;
   } catch (e) {
     // Only the kind of failure: the server's own words may hold addresses or settings.
@@ -125,9 +129,11 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
 }
 
 /** Invites someone by email with a role, for 14 days, and emails them the link once mail is set up. Inviting a
- * Contact makes them a member who keeps their history. Returns the token for the link the invitee follows, and whether the email really went out (false when mail is not set up, the daily limit held it back, or the mail server refused it). */
-export async function inviteByEmail(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }, transport?: MailTransport): Promise<{ token: string; emailed: boolean }> {
+ * Contact makes them a member who keeps their history. Returns the token for the link the invitee follows, and whether the email really went out (false when mail is not set up, the daily limit held it back, or the mail server refused it).
+ * `send` false makes the invitation and emails nothing, for a caller that hands over the link; no browser sets it. */
+export async function inviteByEmail(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }, transport?: MailTransport, send = true): Promise<{ token: string; emailed: boolean }> {
   notDemo(actor);
+  await assertMayLeave(actor.workspaceId, "invitation");
   // A trial may invite (ADR 0015) while it runs, within the Trial Limits the database keeps.
   if (await trialEnded(actor.workspaceId)) throw new Forbidden("This trial has ended: nobody can be invited.");
   assertMayGrant(actor, input.role);
@@ -150,7 +156,7 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   // A Contact is named, not addressed: their address is a contact detail and stays out of the record.
   const name = input.contactPersonId ? await personName(input.contactPersonId, actor.workspaceId) : email;
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made.id, name }, details: { role: input.role, by: "email", contact: Boolean(input.contactPersonId) } });
-  const emailed = (await mailOn()) ? await emailInvitation(made.id, actor.personId, transport) : false;
+  const emailed = send && (await mailOn()) ? await emailInvitation(made.id, actor.personId, transport) : false;
   return { token: t, emailed };
 }
 
@@ -204,6 +210,7 @@ export async function inviteEveryone(actor: Actor, transport?: MailTransport): P
 export async function createInviteLink(actor: Actor, role: "member" | "guest"): Promise<string> {
   notDemo(actor);
   await assertNotTrial(actor.workspaceId, "An invite link");
+  await assertMayLeave(actor.workspaceId, "invitation");
   if (role !== "member" && role !== "guest") throw new Forbidden("Links invite Members or Guests.");
   assertMayGrant(actor, role);
   const t = token();
@@ -326,6 +333,7 @@ export async function setJoinDomain(actor: Actor, ownerEmail: string | null, on:
   notDemo(actor);
   await assertNotTrial(actor.workspaceId, "Domain joining");
   if (actor.role !== "owner") throw new Forbidden("Only Owners switch domain joining.");
+  if (on) await assertMayLeave(actor.workspaceId, "invitation");
   let domain: string | null = null;
   if (on) {
     domain = ownerEmail ? domainOf(ownerEmail) : "";

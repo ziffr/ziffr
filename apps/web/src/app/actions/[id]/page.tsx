@@ -22,15 +22,29 @@ import { ApprovalBar } from "@/components/approval-bar";
 import { SelfCheckBar } from "@/components/self-check-bar";
 import { periodLabel } from "@ziffr/core/periods";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
+import { periodValueNotes } from "@ziffr/core/value-notes";
+import { PeriodValueNotes } from "@/components/period-value-notes";
+import { periodRecordUrl } from "@/lib/period-record-url";
+
+// What accepting a late value does, for the Metric Owner (#1524).
+function whatAccepting(does: { refused: string | null; change: { before: number | null; after: number } | null } | undefined, fv: (v: number) => string) {
+  if (!does) return null;
+  if (does.refused) return does.refused;
+  const c = does.change;
+  if (!c) return "Accepting keeps this value beside the others; nothing is replaced.";
+  if (c.before === null) return `Nothing is recorded yet: accepting records ${fv(c.after)}.`;
+  return <>Accepting adds it: <span className="fig">{fv(c.before)}</span> becomes <span className="fig font-semibold">{fv(c.after)}</span>.</>;
+}
 
 export default async function ActionPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   // Only an Action the viewer may read, with its Thread (GLOSSARY: Thread), decided in the core: the value it is
   // about, and the periods around it only for a viewer who sees the Metric (ticket 323).
   // "View as" exists only in the demo: elsewhere nobody can answer as someone else, so the hint is left out.
-  const [thread0, people, viewer, yearStart, numberStyle, demo] = await Promise.all([actionThread(await currentActor(), id), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), isDemo()]);
+  const actor = await currentActor();
+  const [thread0, people, viewer, yearStart, numberStyle, demo] = await Promise.all([actionThread(actor, id), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), isDemo()]);
   if (!thread0) notFound();
-  const { action: a, metric: m, about, chartMetric, observation: obs, chart: window, seesMetric, messages: msgs, deliveries: sent, externalLinks } = thread0;
+  const { action: a, metric: m, about, chartMetric, observation: obs, late, chart: window, seesMetric, messages: msgs, deliveries: sent, externalLinks } = thread0;
   const isAsker = viewer === a.asker_id;
   // A Self-check is decided only by Confirm or Correct: closed or reopened by hand, it would decide nothing and leave
   // the value waiting (the core refuses it too).
@@ -38,10 +52,24 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
   const isAssignee = viewer === a.assignee_id;
   const isOwner = m !== null && viewer === m.owner_id;
   const thread = msgs as ThreadMessage[];
+  // A late addition's Action names no value; the Metric Owner alone is given the one there now (#1524).
+  const was = obs?.original_value ?? obs?.value ?? late?.current ?? null;
+  const addition = thread.some((t) => t.correction_apply);
   // What changed against the period before: only from the periods around, which a viewer who does not see the Metric never gets.
   const at = window.findIndex((p) => p.period === a.period_start);
   const before = at > 0 ? window[at - 1] : null;
   const change = before && obs && before.value !== 0 ? (obs.value - before.value) / Math.abs(before.value) : null;
+  // The period's Value Notes (spec 0064), always as they are now: beside the value an Approval or Self-check is about,
+  // and for the owner who has accepted a Correction here, to say what is behind the new number. The core gives them only
+  // to someone who is shown the value, whatever they may read of this Thread.
+  const aboutValue = a.purpose === "approval" || a.purpose === "self_check" || (isOwner && thread.some((t) => t.correction_value !== null && t.correction_status === "accepted"));
+  // The current ones alone: this page shows no history, so none goes to the browser.
+  const notes = m && aboutValue ? await periodValueNotes(actor, m.id, a.period_start, { currentOnly: true }) : null;
+  const deciding = a.purpose === "approval" && m !== null && isAssignee && a.status === "open";
+  const noteBlock = m && notes ? (
+    <PeriodValueNotes metricId={m.id} period={a.period_start} notes={notes} metric={{ decimals: m.decimals, unit: m.unit, unit_position: m.unit_position }} numberStyle={numberStyle}
+      task={a.purpose === "approval" ? { changeAt: `${periodRecordUrl(m.slug, a.period_start)}#notes` } : "add"} className={deciding ? undefined : "mt-4"} />
+  ) : null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -69,7 +97,8 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
             Also in {externalLinks.map((l, i) => <span key={`${l.system}-${i}`}>{i > 0 && ", "}{l.url ? <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{l.system}</a> : l.system}</span>)}
           </p>
         )}
-        {a.purpose === "approval" && m && isAssignee && a.status === "open" && (
+        {!deciding && noteBlock}
+        {deciding && m && (
           <ApprovalBar actionId={a.id} current={obs?.value ?? null}>
             {obs ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
@@ -79,6 +108,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
                 <dt className="text-muted-foreground">Submitted by</dt><dd>{obs.submitter_id ? people[obs.submitter_id]?.name ?? "Someone who left" : "A program"}</dd>
               </dl>
             ) : null}
+            {noteBlock}
           </ApprovalBar>
         )}
         {a.purpose === "self_check" && isAssignee && a.status === "open" && <SelfCheckBar actionId={a.id} value={obs?.value ?? null} />}
@@ -105,11 +135,16 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
               {t.correction_value !== null && m && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-sm">
                   <PencilLine className="size-4 text-primary" />
-                  Correction: <span className="line-through text-muted-foreground">{formatValue(m, obs?.original_value ?? obs?.value, numberStyle)}</span> → <span className="font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span>
-                  {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">Corrected</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
+                  {t.correction_apply ? (
+                    <span>Late value: <span className="fig font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span> {t.correction_apply === "add" ? "to add" : "to keep beside the others"}</span>
+                  ) : (
+                    <>Correction: {was !== null && <><span className="line-through text-muted-foreground">{formatValue(m, was, numberStyle)}</span> → </>}<span className="font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span></>
+                  )}
+                  {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">{t.correction_apply === "add" ? "Added" : t.correction_apply ? "Kept" : "Corrected"}</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
+                  {t.correction_status === "proposed" && isOwner && (t.correction_apply || late?.accepting[t.id]) && <span className="w-full">{whatAccepting(late?.accepting[t.id], (v) => formatValue(m, v, numberStyle))}</span>}
                   {t.correction_status === "proposed" && isOwner && (
                     <span className="flex gap-1.5">
-                      <form action={decideCorrection.bind(null, t.id, true)}><Button type="submit" size="sm"><Check /> Accept</Button></form>
+                      {!late?.accepting[t.id]?.refused && <form action={decideCorrection.bind(null, t.id, true)}><Button type="submit" size="sm"><Check /> Accept</Button></form>}
                       <form action={decideCorrection.bind(null, t.id, false)}><Button type="submit" size="sm" variant="outline"><X /> Decline</Button></form>
                     </span>
                   )}
@@ -130,10 +165,10 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
           )}
           <Textarea name="body" rows={3} placeholder={a.purpose === "checklist" && isAssignee ? "A note for the person who asked (optional)…" : isAssignee ? "Explain what happened…" : "Reply…"} />
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            {obs && (
+            {(obs || addition) && (
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <PencilLine className="size-4" /> Propose a correction
-                <Input name="correction" type="number" step="any" inputMode="decimal" placeholder={String(obs.value)} className="h-8 w-32" />
+                <Input name="correction" type="number" step="any" inputMode="decimal" placeholder={was === null ? "New figure" : String(obs?.value ?? was)} className="h-8 w-32" />
               </label>
             )}
             <div className="ml-auto flex gap-2">

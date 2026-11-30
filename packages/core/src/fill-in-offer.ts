@@ -9,16 +9,18 @@ import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { feedIdsAmong } from "./feed-people";
 import { fillInVerdict } from "./fill-in-check";
+import { noteFieldsOn } from "./form-submit";
 import { getMetrics } from "./workspace-data";
 import { yearStartFor } from "./fiscal-year";
 import { workingPeriod } from "./workflow-rules";
 import type { Period } from "./types";
+import { workspaceToday } from "./workspace-clock";
 
 /** One person the viewer may fill in for. `wait` is why filling in is not open yet, in words; null when it is open now. */
 type FillInPerson = { id: string; name: string; wait: string | null };
 
 /** The people the viewer may fill in for (now or from the Due Date on) for one Metric's period. */
-export type FillInOffer = { metricId: number; period: string; people: FillInPerson[] };
+export type FillInOffer = { metricId: number; period: string; people: FillInPerson[]; /** Whether the form offers a note field (GLOSSARY: Value Note). */ notes?: boolean };
 
 /** The refusals of mayFillIn that only mean "not yet": the offer is then shown disabled with the reason. Every other
  * refusal (a value is there, the period is locked, the viewer is not the one who may) shows no button. A test keeps these
@@ -50,7 +52,7 @@ export async function fillInOffer(actor: Actor, metricId: number, period: string
     if (v.ok) people.push({ id, name, wait: null });
     else if (NOT_YET.test(v.refusal)) people.push({ id, name, wait: v.refusal });
   }
-  return people.length ? { metricId: metric.id, period, people } : null;
+  return people.length ? { metricId: metric.id, period, people, ...(noteFieldsOn(ws) ? { notes: true } : {}) } : null;
 }
 
 /** The Guests already chosen as Stand-ins for this Metric, by the Submitter they stand in for (spec 0046: a Guest cannot fill
@@ -79,7 +81,7 @@ export async function workflowFillIns(actor: Actor, workflowId: number): Promise
   const metrics = (await getMetrics(ws)).filter((m) => !m.formula && (m as typeof m & { workflow_id?: number | null }).workflow_id === workflowId);
   if (!metrics.length) return [];
   // The day the Metric page uses for "the period it is working on", so both pages offer the same period.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await workspaceToday(ws);
   // One offer per Metric, asked side by side (each asks the same rule as the Metric's page).
   const offers = await Promise.all(metrics.map(async (m) => fillInOffer(actor, m.id, workingPeriod(today, m.period as Period, await yearStartFor(ws, m.period as Period)))));
   return offers.filter((o): o is FillInOffer => o !== null);

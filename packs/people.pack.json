@@ -1,14 +1,14 @@
 {
-  "format": "ziffr.pack/1",
+  "format": "ziffr.pack/3",
   "id": "ziffr/people",
   "name": "People and HR",
-  "version": "1.1.0",
+  "version": "1.5.0",
   "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard and a Workflow that asks HR for the month's figures.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.11",
+  "ziffr": ">=0.21",
   "audience": {
     "functions": [
       "people"
@@ -17,14 +17,56 @@
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },
+  "setUp": {
+    "line": "Your team in numbers: who joined, who left and how people are.",
+    "happens": [
+      "The month's people figures are asked for",
+      "Engagement is asked for once a quarter",
+      "The dashboard fills in and works out attrition"
+    ],
+    "needs": [
+      "Headcount, hires, leavers and open roles",
+      "Time to hire, absence rate and engagement score"
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "For whoever looks after people and HR. The team's figures come in monthly, engagement once a quarter. A dashboard shows who joined and left, attrition, open roles, time to hire, absence and engagement."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "Monthly: headcount, hires, leavers, open roles, time to hire and absence rate.",
+          "Quarterly: the engagement score.",
+          "Room for 8 Metrics in your Workspace."
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Who sees the figures?"
+      },
+      {
+        "type": "text",
+        "text": "A Metric's owner, whoever sends its values and those it is shared with, also through a dashboard. Figures about people are sensitive, so share them with care."
+      }
+    ]
+  },
   "contents": {
     "metrics": [
       {
         "key": "headcount",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Headcount",
           "description": "People employed at month end, counted as people, not full-time equivalents.",
+          "calculationNote": "Employees with a contract on the last day of the month, each counted as one whatever their hours. Freelancers and agency staff are not counted.",
           "category": "People",
           "period": "month",
           "aggregation": "last",
@@ -48,10 +90,12 @@
       },
       {
         "key": "hires",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Hires",
           "description": "People who started in the month.",
+          "calculationNote": "Employees whose first working day lies in the month. A signed contract that starts later is counted when it starts.",
           "category": "People",
           "period": "month",
           "aggregation": "sum",
@@ -73,10 +117,12 @@
       },
       {
         "key": "leavers",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Leavers",
           "description": "People who left in the month, whatever the reason.",
+          "calculationNote": "Employees whose last day of employment lies in the month, whether they resigned, were let go, retired or reached the end of a contract.",
           "category": "People",
           "period": "month",
           "aggregation": "sum",
@@ -99,10 +145,12 @@
       },
       {
         "key": "open-roles",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Open roles",
           "description": "Positions being recruited for at month end.",
+          "calculationNote": "Approved positions without an accepted offer on the last day of the month. Two people sought for the same job count as two.",
           "category": "People",
           "period": "month",
           "aggregation": "last",
@@ -124,10 +172,12 @@
       },
       {
         "key": "time-to-hire",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Time to hire",
           "description": "The average days from opening a role to the accepted offer, for the roles filled in the month.",
+          "calculationNote": "Calendar days from the day a role was opened to the day its offer was accepted, averaged over the roles filled in the month.",
           "category": "People",
           "period": "month",
           "aggregation": "average",
@@ -151,10 +201,12 @@
       },
       {
         "key": "absence-rate",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Absence rate",
           "description": "Days of sickness absence as a share of the working days in the month.",
+          "calculationNote": "Working days lost to sickness divided by the working days employees were due to work in the month, in percent. Holidays and parental leave are not sickness.",
           "category": "People",
           "period": "month",
           "aggregation": "average",
@@ -180,10 +232,12 @@
       },
       {
         "key": "engagement",
+        "comesFrom": { "by": "person" },
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Engagement score",
           "description": "The average answer to the engagement question in the latest survey, 0 to 100.",
+          "calculationNote": "The average of all answers to the engagement question in the latest survey of the quarter, on a scale of 0 to 100. People who did not answer are left out.",
           "category": "People",
           "period": "quarter",
           "aggregation": "last",
@@ -207,9 +261,10 @@
       {
         "key": "attrition-rate",
         "metric": {
-          "format": "ziffr.metric/1",
+          "format": "ziffr.metric/2",
           "name": "Attrition rate",
           "description": "People who left in the month as a share of the headcount at month end.",
+          "calculationNote": "Leavers of the month divided by the headcount at its end, in percent. It is a monthly rate, not scaled to a year.",
           "category": "People",
           "period": "month",
           "aggregation": "none",

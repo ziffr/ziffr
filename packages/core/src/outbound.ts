@@ -6,13 +6,19 @@ import { initialMailState, sendDelivery, sendWaiting } from "./mail";
 import { sendSlackDelivery, sendWaitingSlack, slackSends } from "./slack-send";
 import { sendTelegramDelivery, sendWaitingTelegram, telegramSends } from "./telegram-send";
 import { settingsInEffect } from "./settings-in-effect";
-import { trialHoldsBack } from "./trials";
+import { mayQueue } from "./practice";
+import { sendingHeldBack } from "./user-block";
 import { sendWaitingWebhooks } from "./webhook-send";
+import { pruneTeamsActivities } from "./teams-inbound";
+import { pruneTeamsInstalls } from "./teams-installs";
 
 /** The state a new Delivery starts in: queued when it will really be sent, else it stays in the Outbox. In a Trial
- * Workspace only a Delivery to a person who accepted is ever sent, never one to a Contact (ADR 0015). */
+ * Workspace only a Delivery to a person who accepted is ever sent, never one to a Contact (ADR 0015); none to a
+ * Blocked User (spec 0066). */
 export async function initialDeliveryState(connector: string, workspaceId: string, recipientId: string): Promise<"queued" | "outbox"> {
-  if (await trialHoldsBack(workspaceId, recipientId)) return "outbox";
+  // From a Practice Workspace (spec 0063) only to its own person, by a way they switched on.
+  if (!(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
+  if (await sendingHeldBack(workspaceId, recipientId)) return "outbox";
   if (connector === "slack") return (await slackSends(workspaceId)) ? "queued" : "outbox";
   if (connector === "telegram") return (await telegramSends(workspaceId)) ? "queued" : "outbox";
   return initialMailState(connector, workspaceId, await settingsInEffect());
@@ -33,6 +39,10 @@ export async function sendQueuedNow(id: number | null | undefined, state: string
 
 /** Sends what waits in every Connector's queue, and the messages waiting for Webhooks (a send is not a Delivery), for the job; answers only counts. */
 export async function sendAllWaiting(limit = 50): Promise<{ sent: number; failed: number }> {
+  // The job's chance to forget the ids of Teams activities received long ago, and installs of organisations nobody
+  // connected (spec 0076).
+  await pruneTeamsActivities();
+  await pruneTeamsInstalls();
   const [mail, slack, telegram, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTelegram(limit), await sendWaitingWebhooks(limit)];
   return { sent: mail.sent + slack.sent + telegram.sent + webhooks.sent, failed: mail.failed + slack.failed + telegram.failed + webhooks.failed };
 }

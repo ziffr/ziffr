@@ -65,12 +65,58 @@ export const PREFERENCE_KIND: Record<DeliveryKind, PreferenceKind> = {
   reply: "update", correction: "update", decision: "update", closed: "update", done: "update", prompt: "reminder",
 };
 
-/** "Correction: 1,234" on a line of its own proposes a new value, whatever the system. */
+/** "Correction: 1,234" on a line of its own proposes a new value, whatever the system. The number stands after the colon
+ * or alone on the next line that has anything on it. Without one the whole reply is its words, so that no value changes. */
 export function parseReply(text: string): { body: string; correction: number | null } {
-  const m = text.match(/^\s*correction\s*:\s*([-+]?[\d.,\s]+)\s*$/im);
-  const correction = m ? Number(m[1].replace(/[\s,]/g, "")) : null;
-  const body = text.replace(/^\s*correction\s*:.*$/im, "").trim();
-  return { body, correction: Number.isFinite(correction) ? correction : null };
+  for (const line of correctionLines(text)) {
+    const number = correctionNumber(text, line.after);
+    if (number === null) continue;
+    const correction = Number(number.replace(/[\s,]/g, ""));
+    if (!Number.isFinite(correction)) break;
+    // Only the line that proposes the value is not part of the words.
+    return { body: (text.slice(0, line.from) + text.slice(runEnd(text, line.after, /.*/y))).trim(), correction };
+  }
+  return { body: text.trim(), correction: null };
+}
+
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+
+/** Where the run that this sticky pattern matches ends, from a position. */
+function runEnd(text: string, from: number, run: RegExp): number {
+  run.lastIndex = from;
+  run.exec(text);
+  return run.lastIndex;
+}
+
+/** Every "Correction:" that opens a line, white space aside: where its match starts (the first line start in the white
+ * space before the word) and the position after its colon. */
+function correctionLines(text: string): { from: number; after: number }[] {
+  const lines: { from: number; after: number }[] = [];
+  for (const word of text.matchAll(/correction/gi)) {
+    let from = word.index;
+    while (from > 0 && /\s/.test(text[from - 1])) from--;
+    if (from > 0) {
+      while (from < word.index && !LINE_BREAK.test(text[from])) from++;
+      if (from === word.index) continue;
+      from++;
+    }
+    const colon = runEnd(text, word.index + word[0].length, /\s*/y);
+    if (text[colon] === ":") lines.push({ from, after: colon + 1 });
+  }
+  return lines;
+}
+
+/** What stands for the number after a Correction's colon, white space and empty lines aside: a sign, then digits,
+ * points, commas and spaces up to that line's end, with at least one digit. A number never runs into a further line, and
+ * nothing without a digit is one (it would read as 0). Null when nothing there reads so. */
+function correctionNumber(text: string, colon: number): string | null {
+  const at = runEnd(text, colon, /\s*/y);
+  const digits = /[-+]/.test(text.charAt(at)) ? at + 1 : at;
+  // The class is digits, points, commas and every white space but a line break.
+  const end = runEnd(text, digits, /[\d.,\t\v\f\ufeff\p{Zs}]*/uy);
+  if (end < text.length && !LINE_BREAK.test(text[end])) return null;
+  const number = text.slice(at, end);
+  return /\d/.test(number) ? number : null;
 }
 
 /** The headline of an event, in plain words, shared by every connector. */

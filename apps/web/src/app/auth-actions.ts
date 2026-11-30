@@ -3,13 +3,15 @@
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { claimSignInLink, networkAddress } from "@ziffr/core/sign-in-limits";
+import { neverRouted } from "@ziffr/core/practice";
 import { forBrowser } from "@/lib/auth-settings";
 import { authClient, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
 import { acceptInvitation, requestToJoin } from "@ziffr/core/invitations";
-import { createWorkspace as coreCreateWorkspace, isMemberOf } from "@ziffr/core/page-data";
+import { isMemberOf } from "@ziffr/core/page-data";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { endTrialNow as coreEndTrialNow } from "@ziffr/core/trial-end";
-import { safeNext, SITE_URL, enabledProviders, type Provider } from "@/lib/sign-in";
+import { safeNext, enabledProviders, type Provider } from "@/lib/sign-in";
+import { signInBase } from "@/lib/sign-in-base";
 import { turnstilePassed } from "@/lib/turnstile";
 import { attempt, forPeople } from "@/lib/action-result";
 import { UNEXPECTED } from "@/lib/action-error";
@@ -27,7 +29,8 @@ export async function sendSignInLink(email: string, next?: string, check?: strin
   // accounts there too (GOTRUE_DISABLE_SIGNUP, docker/init.mjs).
   if (demoOnly()) return { error: DEMO_ONLY };
   const address = String(email ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return { error: "Enter a valid email address." };
+  // An address that can never be routed (a made-up person's, spec 0063) is refused before the auth service is asked.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || neverRouted(address)) return { error: "Enter a valid email address." };
   // The check against bots, where it is set up (spec 0021): verified with Cloudflare before anything is counted or sent.
   const place = networkAddress(await headers());
   if (!(await turnstilePassed(check, place))) return { error: BOT_CHECK };
@@ -36,7 +39,7 @@ export async function sendSignInLink(email: string, next?: string, check?: strin
   if (!(await claimSignInLink(address, place))) return { error: TOO_MANY };
   const { error } = await (await authClient()).auth.signInWithOtp({
     email: address,
-    options: { emailRedirectTo: `${SITE_URL}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
+    options: { emailRedirectTo: `${signInBase(await headers())}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
   });
   if (error) return { error: error.status === 429 ? TOO_MANY : "The link could not be sent. Try again." };
 }
@@ -49,7 +52,7 @@ export async function signInWith(provider: Provider, next?: string, check?: stri
   if (!enabledProviders().includes(provider)) return { error: "This way of signing in is not set up." };
   const { data, error } = await (await authClient()).auth.signInWithOAuth({
     provider,
-    options: { redirectTo: `${SITE_URL}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
+    options: { redirectTo: `${signInBase(await headers())}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
   });
   if (error || !data.url) return { error: "Could not start signing in. Try again." };
   redirect(forBrowser(data.url));
@@ -66,28 +69,6 @@ export async function signOut() {
 export async function signInAgainForExport() {
   await (await authClient()).auth.signOut();
   redirect(`/login?next=${encodeURIComponent("/settings/export")}`);
-}
-
-/** A signed-in person without a workspace creates one and becomes its Owner (GLOSSARY: Workspace, Workspace Role).
- * Why a trial could not be made comes back as words, not as a thrown error, whose message production builds hide. */
-export async function createWorkspace(name: string): Promise<{ error: string } | void> {
-  const user = await sessionUser();
-  if (!user) redirect("/login");
-  const person = await personFor(user);
-  let ws: { id: string };
-  try {
-    ws = { id: await coreCreateWorkspace(person, String(name ?? "")) };
-  } catch (e) {
-    // A trial that may not be made, or a name the core refuses, says why; anything else is logged and stays here.
-    const words = forPeople(e);
-    if (words !== null) return { error: words };
-    throw e;
-  }
-  const jar = await cookies();
-  jar.set(WORKSPACE_COOKIE, ws.id, { httpOnly: true, sameSite: "lax", path: "/" });
-  jar.delete(DEMO_COOKIE); // working in one's own workspace ends a demo visit
-  // Every new Workspace, a trial included, opens on the Setup Guide (spec 0052): a fixed path.
-  redirect("/setup");
 }
 
 /** Switches to another of the person's workspaces. */
@@ -126,17 +107,19 @@ export async function askToJoin(workspaceId: string) {
   });
 }
 
-/** The Owner ends their trial now (spec 0021): it is deleted with everything in it, and they are signed out. */
+/** The Owner ends this Trial Workspace now (spec 0021): it is deleted with everything in it. They are signed out when
+ * their account went with it, and go Home when they belong to another Workspace (spec 0072). */
 export async function endMyTrial(): Promise<{ error: string } | void> {
+  let accountKept = false;
   try {
-    await coreEndTrialNow(await currentActor());
+    ({ accountKept } = await coreEndTrialNow(await currentActor()));
   } catch (e) {
     // Only the core's refusals say why; a database or programming error is logged and answered with one line.
     const words = forPeople(e);
     if (words === null) console.error("Ending a trial failed:", e);
     return { error: words ?? UNEXPECTED };
   }
-  await (await authClient()).auth.signOut();
+  if (!accountKept) await (await authClient()).auth.signOut();
   (await cookies()).delete(WORKSPACE_COOKIE);
-  redirect("/login");
+  redirect(accountKept ? "/" : "/login");
 }

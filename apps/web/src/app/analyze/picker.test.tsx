@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Choose a method on the Analysis Canvas (spec 0041, ticket 16; ticket #1068): the panel lists the questions grouped by what a person
+// Pick a question on the Analysis Canvas (spec 0041, ticket 16; ticket #1068): the panel lists the questions grouped by what a person
 // wants to know, as titles only; a Method that does not fit is greyed with its reason (never missing); choosing a title opens it in place
 // with what it is, when to use it and its fields; the answer goes under the canvas (not in the panel) with the Takeaway and what can be
 // done with it; and what is sent to the server is only ids and typed settings.
@@ -17,6 +17,8 @@ let answer: PickerRun;
 let canvas: CanvasFact[] = [];
 const saved = vi.fn(async (source: unknown, name: string) => { void source; void name; return {}; });
 vi.mock("server-only", () => ({}));
+// The picker offers Fill past periods, whose actions are the server's.
+vi.mock("@/app/paste-actions", () => ({ pasteTemplateFile: vi.fn() }));
 vi.mock("@/app/picker-actions", () => ({
   pickerList: async (ids: number[]) => { asked.push(ids); return listFor(canvas); },
   pickerRun: async (request: unknown) => { ran.push(request); return answer; },
@@ -49,7 +51,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); asked.length = 0; ra
 const cards = () => [...host.querySelectorAll("aside section > ul > li")];
 const card = (name: string) => cards().find((li) => li.querySelector("button")?.textContent?.startsWith(name))!;
 
-describe("Choose a method", () => {
+describe("Pick a question", () => {
   it("lists every Method grouped by what a person wants, greyed with a reason when it does not fit, asking only for the canvas's ids", async () => {
     await mount([fact(1, "Revenue")]);
     expect(asked).toEqual([[1]]);

@@ -8,11 +8,12 @@
 import { isSealed, type SealedAt, type WorkspaceCipher } from "./workspace-keys";
 import { mapConfigNumbers } from "./sealed-workflow";
 
-/** The words a widget keeps in its settings: a Finding's kicker, headline, subline, footnote and source. A widget's
- * title is a column of its own (`widgets.title`). Callouts and annotations are not in this list yet. */
-export const SETTING_WORDS = ["kicker", "headline", "subline", "footnote", "source"] as const;
+/** The words a widget keeps in its settings: a Finding's kicker, headline, subline, footnote and source, and a Note
+ * Widget's text. A widget's title is a column of its own (`widgets.title`). Callouts and annotations are not in this
+ * list yet. */
+export const SETTING_WORDS = ["kicker", "headline", "subline", "footnote", "source", "note"] as const;
 
-/** The words a Snapshot keeps editable: a widget's title and a Finding's words. */
+/** The words a Snapshot keeps editable: a widget's title, a Finding's words and a Note Widget's text. */
 export const WORD_KEYS = ["title", ...SETTING_WORDS] as const;
 
 type Obj = Record<string, unknown>;
@@ -134,7 +135,7 @@ export function mapViewWords<T extends { intro?: unknown; widgets?: unknown }>(v
   return out as T;
 }
 
-/** A Metric Version's name, description and Targets passed through a change, by their place in the Version. A Target is a
+/** A Metric Version's name, description, Calculation Note and Targets passed through a change, by their place in the Version. A Target is a
  * number: it goes through as text and comes back a number, or stays a number where the change leaves it plain; one that
  * does not open is left out, and so is a name that does not open, so a restore never writes a placeholder back. */
 function mapMetricVersion(snapshot: Obj, change: Change): Obj {
@@ -143,7 +144,10 @@ function mapMetricVersion(snapshot: Obj, change: Change): Obj {
     const name = change("snapshot.name", out.name);
     if (name === undefined) delete out.name; else out.name = name;
   }
-  if (typeof out.description === "string") out.description = change("snapshot.description", out.description) ?? "";
+  for (const column of ["description", "calculation_note"]) {
+    const text = out[column];
+    if (typeof text === "string") out[column] = change(`snapshot.${column}`, text) ?? "";
+  }
   for (const column of ["target_min", "target_max"]) {
     const v = out[column];
     if (typeof v !== "number" && typeof v !== "string") continue;

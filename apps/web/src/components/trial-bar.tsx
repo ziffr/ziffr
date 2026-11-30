@@ -1,5 +1,4 @@
-// The bar of a Trial Workspace (spec 0021, ticket 9): on every page, how long the trial has left, with the Setup Guide
-// (ticket 193), Try it and the download of its values; and the screen that replaces the app once it has ended.
+// The bar of a Trial Workspace (spec 0021, ticket 9): on every page, how long the trial has left, with Try it and the download of its values; and the screen that replaces the app once it has ended.
 import Link from "next/link";
 import { trialEndedMemberWords, trialMemberWords } from "@ziffr/core/trial-words";
 import { EndTrialButton } from "./end-trial-button";
@@ -18,7 +17,6 @@ export function TrialBar({ daysLeft, endsAt, isOwner, keeps, usage }: { daysLeft
       <span>Your trial ends {daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}, on {endsAt.slice(0, 10)}. {keeps ? "Your Workspace then stays." : <>Subscribe to keep it{isOwner ? <>, or take the <Link href="/settings/export" className="underline underline-offset-2 hover:text-foreground">Workspace Export</Link> and run Ziffr yourself</> : ""}.</>}</span>
       {/* Owners and Admins only (the core decides): what the trial has used of its limits, and any that is reached. */}
       {usage && <span>{usage.line}.{usage.reached.length > 0 && <> {usage.reached.join(" ")}</>}</span>}
-      <Link href="/setup" className="underline underline-offset-2 hover:text-foreground">Setup Guide</Link>
       <Link href="/try" className="underline underline-offset-2 hover:text-foreground">Try it</Link>
       <a href="/try/download" className="underline underline-offset-2 hover:text-foreground">Download your values</a>
     </p>
@@ -36,12 +34,12 @@ export function TrialEndedForMembers({ owner, cancelled }: { owner: string | nul
 }
 
 /** What an Owner or Admin sees instead of the app once their trial has ended. */
-export function TrialEnded({ deletedAt, cancelled, isOwner, workspaceExport }: { deletedAt: string; cancelled?: boolean; isOwner?: boolean; workspaceExport?: { signedInRecently: boolean } | null }) {
+export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExport }: { deletedAt: string; cancelled?: boolean; isOwner?: boolean; only: boolean; workspaceExport?: { signedInRecently: boolean } | null }) {
   return (
     <div className="mx-auto mt-16 max-w-md text-sm">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">{cancelled ? "This Workspace is closed" : "This trial has ended"}</h1>
       <p className="mt-2 text-muted-foreground">
-        {cancelled ? "Its Size was cancelled. " : ""}Nothing is sent or taken any more, and its keys have stopped. On {deletedAt.slice(0, 10)} it is deleted with everything in it{isOwner ? ", and your account with it" : ""}.
+        {cancelled ? "Its Size was cancelled. " : ""}Nothing is sent or taken any more, and its keys have stopped. On {deletedAt.slice(0, 10)} it is deleted with everything in it{isOwner && only ? ", and your account with it" : ""}.{isOwner && !only ? " Your account stays as long as you belong to another Workspace." : ""}
       </p>
       <p className="mt-4">{isOwner ? "To keep your numbers, download them now. " : "The Owner can download the numbers. "}To use Ziffr for real, run it yourself: <a href="https://github.com/ziffr/ziffr" className="underline">github.com/ziffr/ziffr</a>.</p>
       {/* The Owner's whole Workspace as one file a Ziffr you run can import (spec 0040): the file holds every value in the clear. */}
@@ -53,7 +51,7 @@ export function TrialEnded({ deletedAt, cancelled, isOwner, workspaceExport }: {
       )}
       <div className="mt-6 flex flex-wrap gap-3">
         {isOwner && <a href="/try/download" className="inline-flex h-9 items-center rounded-[var(--radius-input)] border border-input px-3 font-medium hover:bg-muted">Download your values</a>}
-        {isOwner && <EndTrialButton label="Delete it now" />}
+        {isOwner && <EndTrialButton only={only} label="Delete it now" />}
       </div>
     </div>
   );

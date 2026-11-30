@@ -32,7 +32,7 @@ export const WALK: Record<string, Walk> = {
     sees: "Weekly numbers",
   },
   // A View Link is made by a person, so the demo's seed has none: the page a dead link shows is walked.
-  "/v/[token]": { open: "/v/no-such-link", sees: "This link does not work", signedOut: true },
+  "/v/open/[key]": { open: "/v/open/gone", sees: "This link does not work", signedOut: true },
   "/gallery": { open: "/gallery", sees: "Gallery" },
   "/stories": { skip: REDIRECT },
   "/stories/[id]": { skip: REDIRECT },
@@ -40,6 +40,8 @@ export const WALK: Record<string, Walk> = {
   "/metrics/[slug]": { open: "/metrics/gross-margin", sees: /gross margin/i },
   "/metrics/[slug]/[period]": { open: "/metrics/gross-margin?tab=history", follow: /^\/metrics\/gross-margin\/\d{4}-\d{2}-\d{2}$/, sees: /gross margin/i },
   "/submit/[code]": { open: "/submit/tk-mia-gross-margin", sees: "please report" },
+  // A link is made only when a message goes, and the demo sends none: the page a dead link shows is walked.
+  "/submit/all/[code]": { open: "/submit/all/gone", sees: "This link does not work", signedOut: true },
   "/schedule/submit/[slug]": { skip: REDIRECT },
   "/paste-values": { open: "/paste-values", sees: /paste/i },
   "/schedule": { open: "/schedule", sees: "Schedule" },
@@ -50,9 +52,12 @@ export const WALK: Record<string, Walk> = {
   // Any other token shows the same page; a real Invitation is only made by a signed-in person.
   "/invite/[token]": { open: "/invite/no-such-invitation", sees: "This invitation does not work" },
   "/welcome": { skip: SIGNED_IN },
+  "/first-steps": { skip: "switched off until every screen is built (spec 0067)" },
   "/setup": { skip: SIGNED_IN },
   "/try": { skip: SIGNED_IN },
   "/try/start": { skip: SIGNED_IN },
+  "/use-pack/[ref]": { skip: "switched off until every entry point switches over (spec 0068)" },
+  "/use-pack/[ref]/[task]": { skip: "switched off until every entry point switches over (spec 0068)" },
   "/demo/confirm": { open: "/demo/confirm", sees: "Open the demo?" },
   "/oauth/authorize": { skip: "Needs an assistant's own request and a signed-in account." },
 };

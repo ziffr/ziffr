@@ -9,6 +9,7 @@ import { insertSealed } from "./sealed-columns";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { assertMembersIn, assertSeesMetrics } from "./sharing";
 import { deliver, deliverPrompt } from "./deliveries";
+import { startAsking, stepOf } from "./asking-run";
 import { finishTask, postReply } from "./threads";
 import { changeActionState } from "./action-state";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
@@ -20,6 +21,7 @@ import { yearStartFor } from "./fiscal-year";
 import { DemoTextRefused, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
 import { visitorDue, visitorNumber } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
+import { workspaceToday } from "./workspace-clock";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: PreferenceKind[] = ["question", "task", "reminder", "update"];
@@ -129,12 +131,13 @@ function assertRunsNow(actor: Actor): void {
  * Returns how many. */
 export async function sendDueReminders(actor: Actor): Promise<number> {
   assertRunsNow(actor);
-  return remindDueTasks(actor.workspaceId, format(new Date(), "yyyy-MM-dd"));
+  return remindDueTasks(actor.workspaceId, await workspaceToday(actor.workspaceId));
 }
 
 /** What a scheduler would do each period: ask every submitter whose value for the current period is missing.
- * Their emails are queued for the deliveries job. Returns how many were asked. */
-export async function askForMissingValues(actor: Actor): Promise<number> {
+ * Their emails are queued for the deliveries job. Returns how many were asked, and how many requests go nowhere because
+ * the person stopped them (counts only, no names). */
+export async function askForMissingValues(actor: Actor): Promise<{ asked: number; stopped: number }> {
   assertRunsNow(actor);
   const ws = actor.workspaceId;
   const [{ data: tokens }, { data: metrics }] = await Promise.all([
@@ -148,18 +151,25 @@ export async function askForMissingValues(actor: Actor): Promise<number> {
     if (!has.has(id)) has.set(id, Promise.resolve(db().from("observations").select("id", { count: "exact", head: true }).eq("metric_id", id).eq("period_start", period)).then((r) => Boolean(r.count)));
     return has.get(id)!;
   };
-  let n = 0;
+  // One run: the several numbers one person owes can go in one message (GLOSSARY: Combined Prompt).
+  const today = await workspaceToday(ws);
+  const run = startAsking(ws, today);
+  const step = stepOf(run);
+  const count = { asked: 0, stopped: 0 };
   for (const t of tokens ?? []) {
     const m = byId.get(t.metric_id);
     if (!m || m.formula || m.archived_at) continue; // computed, or archived: never asked for
-    const period = periodStart(new Date(), m.period as Period, await yearStartFor(actor.workspaceId, m.period as Period));
+    const period = periodStart(today, m.period as Period, await yearStartFor(actor.workspaceId, m.period as Period));
+    // `sent_at` is an instant, not a day of a period: "asked today" stays counted from the server's midnight.
     const [have, { count: asked }] = await Promise.all([
       hasValue(m.id, period),
       db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).gte("sent_at", format(new Date(), "yyyy-MM-dd")),
     ]);
     if (have || asked) continue; // already there, or already asked today
     // Queued: the deliveries job sends them, so asking many people never waits on the mail server.
-    if (await deliverPrompt({ metricId: m.id, submitterId: t.submitter_id, senderId: actor.personId, queue: true })) n++;
+    const sent = await deliverPrompt({ into: step.into, metricId: m.id, submitterId: t.submitter_id, senderId: actor.personId, queue: true });
+    if (sent) count[sent.stopped ? "stopped" : "asked"]++;
   }
-  return n;
+  await run?.flush();
+  return count;
 }

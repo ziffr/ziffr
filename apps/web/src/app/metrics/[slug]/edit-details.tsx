@@ -1,11 +1,12 @@
 "use client";
 // Changing a Metric's description (GLOSSARY: Metric, Target Range, Polarity, Submission Rule, Aggregation): for its
-// owner, in a dialog on the Settings tab. The core checks the owner and every field, refuses a new period once the
+// owner, in a dialog on the Description tab, opened there or by Edit in the page header (`?panel=edit`). The core checks the owner and every field, refuses a new period once the
 // Metric has values, and keeps each change as a Version. The target range is read in the Workspace's Number Style by
 // the core's one reader, and a number it cannot read is refused rather than dropped.
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { usePanel } from "@/lib/panel-param";
 import { toast } from "sonner";
 import { PencilLine } from "lucide-react";
 import { updateMetricDetails } from "@/app/series-actions";
@@ -18,19 +19,23 @@ import { POLARITY_LABEL, RULE_LABEL } from "@ziffr/core/format";
 import type { Metric, Period, Polarity, SubmissionRule, UnitPosition } from "@ziffr/core/types";
 import { NameField } from "../name-field";
 import { UnitFields } from "../unit-fields";
+import { CalculationNoteField } from "../calculation-note-field";
+import { AskNoteField } from "../ask-note-field";
 import { AttainmentMethodField } from "../attainment-method-field";
 import type { AttainmentMethod } from "@ziffr/core/attainment-method";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "@ziffr/core/number-style";
 import { readNumber } from "@ziffr/core/numbers";
+import { EDIT_PANEL } from "./edit-panel";
 
 const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
-type M = Pick<Metric, "id" | "name" | "description" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "attainment_method">;
+type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note">;
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
 export function EditDetails({ metric, fixed, money, numberStyle, attainmentMethod }: { metric: M; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
-  const [open, setOpen] = useState(false);
+  // In the address, so Edit in the page header opens the form on this tab; the dialog then takes the focus.
+  const [open, setOpen] = usePanel(EDIT_PANEL);
   const [pending, start] = useTransition();
   const router = useRouter();
   // Empty is no target; anything else must read as a number, or nothing is saved.
@@ -56,11 +61,12 @@ export function EditDetails({ metric, fixed, money, numberStyle, attainmentMetho
             start(async () => {
               try {
                 const r = await updateMetricDetails(metric.id, {
-                  name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), unit: String(f.get("unit") ?? ""), unitPosition: String(f.get("unit_position") ?? "after"),
+                  name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), calculationNote: String(f.get("calculation_note") ?? ""), unit: String(f.get("unit") ?? ""), unitPosition: String(f.get("unit_position") ?? "after"),
                   format: String(f.get("format")), decimals: Number(f.get("decimals")), period: String(f.get("period") ?? metric.period),
                   submissionRule: metric.formula ? undefined : String(f.get("submission_rule")), polarity: String(f.get("polarity")),
                   aggregation: String(f.get("aggregation")), targetMin: num(f.get("target_min")), targetMax: num(f.get("target_max")),
                   attainmentMethod: String(f.get("attainment_method") ?? ""),
+                  askNote: metric.formula || metric.total ? undefined : String(f.get("ask_note")),
                 });
                 if (isActionError(r)) { toast.error("Not saved", { description: r.error }); return; }
                 toast.success("Saved");
@@ -73,7 +79,8 @@ export function EditDetails({ metric, fixed, money, numberStyle, attainmentMetho
           }}
         >
           <div className="sm:col-span-2"><Label htmlFor="ed-name">Name</Label><NameField id="ed-name" defaultValue={metric.name} exceptMetricId={metric.id} /></div>
-          <div className="sm:col-span-2"><Label htmlFor="ed-desc">Description</Label><Textarea id="ed-desc" name="description" defaultValue={metric.description ?? ""} maxLength={2000} rows={3} /></div>
+          <div className="sm:col-span-2"><Label htmlFor="ed-desc">Description</Label><Textarea id="ed-desc" name="description" defaultValue={metric.description ?? ""} maxLength={2000} rows={3} placeholder="What is it, and why does it matter?" /></div>
+          <CalculationNoteField id="ed-calc" defaultValue={metric.calculation_note} className="sm:col-span-2" />
           <UnitFields format={metric.format} unit={metric.unit ?? ""} unitPosition={metric.unit_position} decimals={metric.decimals} money={money} numberStyle={numberStyle} idPrefix="ed" />
           <div>
             <Label htmlFor="ed-period">Period</Label>
@@ -106,6 +113,7 @@ export function EditDetails({ metric, fixed, money, numberStyle, attainmentMetho
               </select>
             </div>
           )}
+          {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}
           <div className="flex justify-end gap-2 sm:col-span-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={pending}>Save</Button>

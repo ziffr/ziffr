@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { FromAPackCard } from "@/components/from-a-pack";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, PenLine, Sigma } from "lucide-react";
 import { metricCatalog } from "@ziffr/core/page-data";
 import { metricDraftFrom, type MetricDraft } from "@ziffr/core/metrics";
 import { can, Forbidden } from "@ziffr/core/actor";
-import { getNumberStyle, getProfiles, getAttainmentMethod } from "@/lib/data";
+import { getNumberStyle, getProfiles, getAttainmentMethod, getYearStart, getToday } from "@/lib/data";
 import { moneyUnit } from "@ziffr/core/units";
 import { AttainmentMethodField } from "../attainment-method-field";
 import { UnitDecimals, UnitExample, UnitFormat, UnitInput, UnitProvider, UnitSide } from "../unit-fields";
@@ -24,9 +25,14 @@ import type { CatalogMetric, MetricDescription, Period, Polarity, SourceId, Subm
 import { SOURCES } from "@/sources";
 import { isDemo } from "@/lib/auth";
 import { NameField } from "../name-field";
+import { CalculationNoteField } from "../calculation-note-field";
+import { AskNoteField } from "../ask-note-field";
+import { ASK_NOTE_DEFAULT } from "@ziffr/core/ask-note";
 import { CatalogBrowser } from "./catalog-browser";
 import { DesktopOnly } from "@/components/desktop-only";
 import { DerivedForm } from "./derived-form";
+import { TotalForm } from "./total-form";
+import { totalChoices } from "@ziffr/core/total-page";
 import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
@@ -58,11 +64,8 @@ const BLANK: MetricDescription = {
 
 const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
 
-export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; setup?: string }> }) {
+export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string }> }) {
   const sp = await searchParams;
-  // Opened from the Setup Guide's Starting point: a way back, and the new Metric becomes the guide's (spec 0052).
-  const guide = sp.setup === "1";
-  const qs = guide ? "&setup=1" : "";
   // The Metric Catalog and the form are for people who may create; the core refuses a Guest too.
   if (!can(await currentActor(), "create")) notFound();
   const items = (await metricCatalog(await currentActor())) as unknown as CatalogMetric[];
@@ -73,6 +76,20 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
 
   // Near the Workspace Limit, everyone sees how many it holds of how many (spec 0029), on the Catalog and the form.
   const note = nearLimitNote(await metricsOfLimit(await currentActor()));
+  // "Add up Metrics", within "Calculated from other Metrics": a Total, which keeps a list instead of a formula.
+  if (sp.derived && sp.add && !picked && !copy) {
+    const [choices, refusal, yearStart, today] = await Promise.all([totalChoices(await currentActor()), newMetricRefusal(await currentActor()), getYearStart(), getToday()]);
+    return (
+      <>
+        <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>
+        <PageHeader title="New total" sub="A sum over a list of Metrics, such as the commit of every salesperson. The list can change; past totals stay." />
+        <CalculatedAs total />
+        <DesktopOnly path="/metrics/new" />
+        <LimitNotes refusal={refusal} note={note} />
+        <TotalForm choices={choices} yearStart={yearStart} today={today} />
+      </>
+    );
+  }
   // "Calculated from other Metrics": a Derived Metric, which takes a formula instead of values and Sources.
   if (sp.derived && !picked && !copy) {
     const [choices, refusal] = await Promise.all([formulaChoices(await currentActor()), newMetricRefusal(await currentActor())]);
@@ -80,6 +97,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       <>
         <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>
         <PageHeader title="New calculated metric" sub="A number worked out from other Metrics, such as a margin or the change since last week. Nobody is asked for its values." />
+        <CalculatedAs />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
         <DerivedForm choices={choices} />
@@ -92,26 +110,26 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
     const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
     return (
       <>
-        {guide && <Link href="/setup?step=start" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Back to the Setup Guide</Link>}
         <PageHeader title="New metric" sub="Start from the Metric Catalog, or describe one from scratch. You can change everything afterwards." />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
-        <Link href={`/metrics/new?scratch=1${qs}`} className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
+        <Link href="/metrics/new?scratch=1" className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
           <PenLine className="size-5 text-muted-foreground" />
           <div>
             <div className="font-medium">Start from scratch</div>
             <div className="text-xs text-muted-foreground">Describe every dimension yourself.</div>
           </div>
         </Link>
+        <FromAPackCard />
         <Link href="/metrics/new?derived=1" className="mb-8 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
           <Sigma className="size-5 text-muted-foreground" />
           <div>
             <div className="font-medium">Calculated from other Metrics</div>
-            <div className="text-xs text-muted-foreground">A formula over Metrics you already have, such as a margin or the change since last week.</div>
+            <div className="text-xs text-muted-foreground">A formula over Metrics you already have, such as a margin, or a total that adds a list of them up.</div>
           </div>
         </Link>
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><BookOpen className="size-4" /> Metric Catalog</h2>
-        <CatalogBrowser items={items} fit={fit} money={moneyUnit(profile.currency)} numberStyle={numberStyle} fromGuide={guide} />
+        <CatalogBrowser items={items} fit={fit} money={moneyUnit(profile.currency)} numberStyle={numberStyle} />
       </>
     );
   }
@@ -126,7 +144,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
     <>
       {copy
         ? <Link href={`/metrics`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Metrics</Link>
-        : <Link href={guide ? "/metrics/new?setup=1" : "/metrics/new"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>}
+        : <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>}
       <PageHeader
         title={copy ? `Duplicate “${copy.original}”` : picked ? `New metric from “${picked.name}”` : "New metric"}
         sub={copy
@@ -138,13 +156,13 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       <form action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <input type="hidden" name="from_catalog_id" value={copy ? "" : picked?.id ?? ""} />
         <input type="hidden" name="duplicate_of" value={copy?.duplicateOf ?? ""} />
-        {guide && !copy && <input type="hidden" name="setup" value="1" />}
         <UnitProvider format={d.format} unit={d.unit} unitPosition={d.unit_position} decimals={d.decimals} money={money} numberStyle={numberStyle} maxDecimals={4} idPrefix="new">
         <div className="space-y-6">
           <Section title="What is it?">
             <div className="grid gap-4 sm:grid-cols-2">
               <F label="Name" className="sm:col-span-2"><NameField defaultValue={d.name} placeholder="e.g. Customer satisfaction" /></F>
-              <F label="Description" className="sm:col-span-2"><Textarea name="description" defaultValue={d.description} rows={2} placeholder="What exactly is counted, and what isn’t?" /></F>
+              <F label="Description" className="sm:col-span-2"><Textarea name="description" defaultValue={d.description} rows={2} placeholder="What is it, and why does it matter?" /></F>
+              <CalculationNoteField id="new-calc" defaultValue={d.calculation_note} className="sm:col-span-2" />
               <UnitFormat />
               <UnitInput />
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />
@@ -193,7 +211,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           </Section>
 
           <MoreOptions
-            initial={{ unit: d.unit, unit_position: d.unit_position, decimals: d.decimals, submission_rule: d.submission_rule, aggregation: d.aggregation, sources: d.sources as string[], attainment_method: d.attainment_method ?? "" }}
+            initial={{ unit: d.unit, unit_position: d.unit_position, decimals: d.decimals, submission_rule: d.submission_rule, aggregation: d.aggregation, sources: d.sources as string[], attainment_method: d.attainment_method ?? "", ask_note: d.ask_note ?? ASK_NOTE_DEFAULT }}
             sourceLabels={Object.fromEntries(SOURCES.map((s) => [s.id, s.label]))}
             attainmentLabels={ATTAINMENT_METHOD_LABEL}
           >
@@ -224,6 +242,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
                 </div>
               </F>
               <AttainmentMethodField id="new-attainment" value={d.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
+              <AskNoteField id="new-ask-note" value={d.ask_note} className="sm:col-span-2" />
             </div>
           </MoreOptions>
         </div>
@@ -238,6 +257,17 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
         </aside>
       </form>
     </>
+  );
+}
+
+/** The two ways a Metric is calculated from others: a formula, or a list it adds up. */
+function CalculatedAs({ total = false }: { total?: boolean }) {
+  const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-9 ${on ? "stock font-medium" : "text-muted-foreground hover:bg-muted"}`;
+  return (
+    <nav aria-label="How it is calculated" className="mb-4 flex flex-wrap gap-1 text-sm">
+      <Link href="/metrics/new?derived=1" aria-current={!total ? "true" : undefined} className={tab(!total)}>A formula</Link>
+      <Link href="/metrics/new?derived=1&add=1" aria-current={total ? "true" : undefined} className={tab(total)}>Add up Metrics</Link>
+    </nav>
   );
 }
 

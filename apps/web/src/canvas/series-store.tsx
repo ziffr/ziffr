@@ -24,6 +24,7 @@ export function useCanvasSeries(data: CanvasData): { data: CanvasData; ensure: E
     targets: { ...extra.targets, ...data.targets },
     projections: { ...extra.projections, ...data.projections },
     condensed: { ...extra.condensed, ...data.condensed },
+    totalLists: { ...extra.totalLists, ...data.totalLists },
   }), [data, extra]);
   const latest = useRef(merged);
   latest.current = merged;
@@ -47,6 +48,7 @@ export function useCanvasSeries(data: CanvasData): { data: CanvasData; ensure: E
           targets: { ...e.targets, ...got.targets },
           projections: { ...e.projections, ...got.projections },
           condensed: { ...e.condensed, ...got.condensed },
+          totalLists: { ...e.totalLists, ...got.totalLists },
         }));
       }
     } catch {
@@ -78,8 +80,9 @@ export function useCanvasSeries(data: CanvasData): { data: CanvasData; ensure: E
   return { data: merged, ensure };
 }
 
-/** Lets the widgets and editors below fetch the series they need. */
-export function SeriesProvider({ ensure, children }: { ensure: Ensure; children: ReactNode }) {
+/** Lets the widgets and editors below fetch the series they need; null where what they draw is all there is, as on a
+ * slide that keeps a Snapshot's numbers, which must never be filled with live ones. */
+export function SeriesProvider({ ensure, children }: { ensure: Ensure | null; children: ReactNode }) {
   return <EnsureContext.Provider value={ensure}>{children}</EnsureContext.Provider>;
 }
 

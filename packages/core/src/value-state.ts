@@ -9,3 +9,7 @@ export const NOT_FINAL_STATES = ["approval", "submitted"] as const;
 export function isFinalState(state: string | null | undefined): boolean {
   return !(NOT_FINAL_STATES as readonly string[]).includes(state ?? "");
 }
+
+/** What the values file writes about a value, in the words the History tab uses for one that is not final. `soFar`
+ * says the period is a running total (period_states.so_far), which reads "so far". */
+export const valueStateWords = (state: string | null | undefined, soFar?: boolean): "final" | "so far" | "not approved yet" => (isFinalState(state) ? "final" : soFar && state === "submitted" ? "so far" : "not approved yet");

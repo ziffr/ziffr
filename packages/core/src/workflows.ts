@@ -21,13 +21,14 @@ import { localTime, workspaceClock } from "./workspace-clock";
 import { ensureBaseline, recordVersion } from "./versions";
 import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
+import { releaseRunningTotals, stopWaiting } from "./lock-wait";
 import { getGroups } from "./access";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition } from "./alert-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "./alert-limits";
 import { mayManageWebhooks } from "./webhooks";
 import { mayTakeSnapshot } from "./snapshots";
-import { PLAIN } from "./file-text";
+import { PLAIN, textPasses } from "./file-text";
 import { randomUUID } from "node:crypto";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,8 +96,8 @@ function cleanItem(s: ChecklistItem, idOk: (id: unknown) => id is string, known:
   const text = (typeof s.text === "string" ? s.text : "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").trim();
   if (!text) throw new Error("A checklist item needs its words.");
   // The words must be what a Pack and a Workspace Export carry (one rule for plain text, file-text.ts), so no Workflow is ever left out of an export for them.
-  if (!new RegExp(PLAIN, "u").test(text)) throw new Error("A checklist item holds plain words only: no line breaks, web addresses, markup or brackets. Letters, digits and everyday punctuation are fine.");
   if ([...text].length > CHECKLIST_TEXT_MAX) throw new Error(`A checklist item holds at most ${CHECKLIST_TEXT_MAX} characters.`);
+  if (!textPasses(PLAIN, text)) throw new Error("A checklist item holds plain words only: no line breaks, web addresses, markup or brackets. Letters, digits and everyday punctuation are fine.");
   const id = idOk(s.id) ? s.id : randomUUID();
   // The Workspace's day it was first saved: kept from the stored item, never taken from what was sent.
   const addedOn = (known.stored?.steps ?? []).find((x): x is ChecklistItem => x.type === "checklist" && x.id === id)?.addedOn ?? known.today;
@@ -246,6 +247,15 @@ export async function setWorkflowCheck(actor: Actor, id: number, check: { change
   return true;
 }
 
+/** Gives the Send Snapshot step of a Workflow the actor owns its dashboard and who gets the Snapshot, the rest as
+ * stored: for a Set up from a Pack, whose dashboard is made after the Workflow. Checked as any save of the Workflow. */
+export async function setSendSnapshot(actor: Actor, id: number, dashboardId: number, people: string[]): Promise<void> {
+  const stored = await ownWorkflow(actor, id);
+  const { data } = await db().from("workflows").select("name").eq("id", id).eq("workspace_id", actor.workspaceId).single();
+  if (!stored || !data) throw new Forbidden();
+  await saveWorkflow(actor, id, data.name as string, { ...stored, steps: stored.steps.map((s) => (s.type === "send_snapshot" ? { ...s, dashboardId, people } : s)) }, { message: "Chose the dashboard it sends" });
+}
+
 /** Deletes a Workflow the actor owns. With `keepPeople` (an Access Key without "workflows:people") a Workflow that has an
  * Approve or Tell step is refused: deleting it would drop its Approvals. */
 export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeople?: boolean } = {}) {
@@ -256,11 +266,18 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
     if ((((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | undefined)?.steps ?? []).some((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot")) throw new WorkflowRefused("This key cannot delete a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who approves and who is told.");
     seen = data!.updated_at as string;
   }
+  // Read first: deleting the Workflow takes it off its Metrics.
+  const { data: used, error } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", id);
+  if (error) throw new Error("The Workflow could not be deleted.", { cause: error });
   let q = db().from("workflows").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
   // For a key: not if the Workflow gained an Approve step since it was read.
   if (seen) q = q.eq("updated_at", seen);
   const { data: gone } = await q.select("id");
   if (seen && !gone?.length) throw new WorkflowRefused("The Workflow changed meanwhile. Read it again and retry.");
+  if (!gone?.length) return;
+  const ids = (used ?? []).map((m) => Number(m.id));
+  await stopWaiting(ids);
+  await releaseRunningTotals(ids);
 }
 
 /** A Metric's owner decides which Workflow its values take (none for Derived Metrics). */
@@ -269,11 +286,16 @@ export async function setMetricWorkflow(actor: Actor, metricId: number, workflow
   if (!m || m.owner_id !== actor.personId || m.formula) throw new Forbidden();
   const wf = workflowId === null ? null : (await db().from("workflows").select("id, name").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
+  const had = (m.workflow_id as number | null) ?? null;
+  // A period that waits for its Lock never passes to another Workflow. Before the write, so a failure locks nothing.
+  if (had !== workflowId && (opts.from === undefined || opts.from === had)) await stopWaiting([metricId]);
   // `from`: a key checked who approves for the Workflow the Metric had then, so it is written only if it still has it.
   let write = db().from("metrics").update({ workflow_id: workflowId }).eq("id", metricId).eq("workspace_id", actor.workspaceId);
   if (opts.from !== undefined) write = opts.from === null ? write.is("workflow_id", null) : write.eq("workflow_id", opts.from);
   const { data: changed } = await write.select("id");
   if (opts.from !== undefined && !changed?.length) throw new WorkflowRefused("The Metric's Workflow changed meanwhile. Read it again and retry.");
+  // With no Workflow nothing takes a running total onward: it counts as it is, like every value of such a Metric.
+  if (workflowId === null) await releaseRunningTotals([metricId]);
   if ((m.workflow_id ?? null) !== workflowId) {
     await audit(actor, { kind: "metric.workflow_set", object: { type: "metric", id: metricId, name: m.name }, details: { workflow_id: workflowId, workflow_name: (wf?.name as string | undefined) ?? null, from_workflow_id: m.workflow_id ?? null } });
   }

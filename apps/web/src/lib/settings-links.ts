@@ -50,14 +50,21 @@ export function workspaceTree(role: WorkspaceRoleName): TreeLink[] {
   ];
 }
 
+/** Whether Packs has a place of its own in the sidebar and under More, not a row of the Settings list (spec 0072): for an
+ * Owner or Admin, and for a Member where My Packs is switched on (`packDrafts`). Never in the demo; never for Guests.
+ * It only moves the link: who may open the page and what it shows is decided by the page and the core. */
+export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { demo: boolean; packDrafts: boolean }): boolean {
+  return !demo && (role === "owner" || role === "admin" || (role === "member" && packDrafts));
+}
+
 /** The one Settings page's grouped list (#529): what Owners and Admins set up, in three groups. Rows only for roles that
  * can use them: Feeds, Webhooks, Size and Retention, Usage and the Audit log are for Owners and Admins (specs 0012,
- * 0029, 0031, 0033, 0034); Guests have none of it. */
-export function settingsGroups(role: WorkspaceRoleName): { label: string; links: TreeLink[] }[] {
+ * 0029, 0031, 0033, 0034); Guests have none of it. Packs is left out for whoever has it in the sidebar. */
+export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false): { label: string; links: TreeLink[] }[] {
   if (role === "guest") return [];
   const admin = role === "owner" || role === "admin";
   return [
-    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin ? [{ href: "/settings/workspace#size", label: "Size and Retention" }] : []), { href: "/themes", label: "Themes" }, { href: "/settings/packs", label: "Packs" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
+    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin ? [{ href: "/settings/workspace#size", label: "Size and Retention" }] : []), { href: "/themes", label: "Themes" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }]), { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
     { label: "Programs", links: [{ href: "/settings/keys", label: "Access Keys" }, ...(admin ? [{ href: "/settings/feeds", label: "Feeds" }, { href: "/settings/webhooks", label: "Webhooks" }] : [])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];

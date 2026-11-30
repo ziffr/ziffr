@@ -16,10 +16,12 @@ import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { publicAnnouncements } from "@ziffr/core/installation-announcements";
 import { AnnouncementLine } from "@/components/announcement-line";
 import { signInAnnouncements } from "@/lib/announcements";
+import { atAdminAddress } from "@/lib/installation";
+import { ForgetSetUpAnswers } from "@/app/use-pack/forget";
 
 /** The way into the shared demo. A plain link, so a full page load: /demo sets the cookie in the middleware, and the
  * root layout's header must be drawn again for it (#14). */
-const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">Try the demo</a>;
+const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underline underline-offset-4 hover:no-underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center">Try the demo</a>;
 
 /** The public Announcements that are on now (spec 0054). The one read for someone not signed in: text, link and level only,
  * nothing about people, Workspaces or settings. There is no visit to dismiss in, so they are simply shown. */
@@ -59,7 +61,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <>
     {announcements}
-    <AuthShell below={offers.demo ? DEMO_LINK : undefined}>
+    {/* Whoever signed out leaves no answers of a Pack set-up behind (spec 0068). */}
+    <ForgetSetUpAnswers />
+    {/* The Admin Address (spec 0066) serves no demo, so it offers none. */}
+    <AuthShell below={offers.demo && !(await atAdminAddress()) ? DEMO_LINK : undefined}>
       <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
       {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
       {full && <p role="status" className="mb-6 rounded-[var(--radius-input)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}

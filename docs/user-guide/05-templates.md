@@ -29,7 +29,7 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | Correlation matrix | Every pair of several Metrics at once |
 | | Drivers | Which Metrics move most with this one |
 | | Progress against target | Each Metric's latest value against its target, one compact bar each |
-| | Scoreboard | Several Metrics in one table: latest value, change, status and a small trend |
+| | Scoreboard | Several Metrics in one table: latest value, change, status against the target for that value’s period (the **Target Series**, else the **Target Range**) and a small trend |
 | | Slope chart | Two moments side by side: who rose and who fell between them |
 | | Running total against target | The year so far, added up, against the target and last year |
 | Findings | Ranked bars | A Breakdown, largest first, one row highlighted |
@@ -37,7 +37,9 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | 7 in 10 | The largest share as ten figures |
 | | Annotated line | The trend with callouts at moments that matter |
 | | Composed | A frame around one or more panels: period bars, bridges, small multiples |
-| Layout | Free layout | Widgets, text, arrows and shapes placed freely, like on a slide |
+| Layout | Free layout | Widgets, text, arrows and shapes placed freely, like on a slide. Only where Ziffr has a license key for the slide editor |
+
+A dashboard also offers the [Note widget](12-dashboards.md#note-widget), your own words beside the numbers. It is no template: templates keep no notes.
 
 Anyone can save a Widget they made, with its words and annotations, as a team Widget Template. Only the person who saved it can change it; everyone else can use it.
 

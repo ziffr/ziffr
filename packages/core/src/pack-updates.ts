@@ -9,7 +9,7 @@ import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
-import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, manifestOf, PACK_CAPS, storedItems, type PackOrigin } from "./packs";
+import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin } from "./packs";
 import { packLogoAddress } from "./brand-logo";
 import { ensureBaseline, recordVersion } from "./versions";
 import type { ThemeSlides } from "./types";
@@ -20,7 +20,7 @@ const TABLE: Record<Table, string> = { catalog: "catalog_metrics", templates: "t
 const CATALOG_FIELDS = ["category", "name", "description", "unit", "unit_position", "format", "decimals", "period", "submission_rule", "polarity", "target_min", "target_max", "sources", "aggregation", "industries", "segments", "formula"] as const;
 
 /** What a Pack item is, in the words the pages use. */
-export type ItemKind = "metric" | "dashboard" | "deck" | "workflow" | "view" | "theme";
+export type ItemKind = "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme";
 
 /** One copy of an installed item in the Workspace: where it is, the hash it was installed with, and its hash now. */
 type Copy = { table: Table; id: number; key: string; kind: ItemKind; name: string; installedHash: string; currentHash: string; offer: unknown; updatedAt: string | null; /** A Theme whose logo is exactly the Pack's. */ holdsPackLogo: boolean };
@@ -30,15 +30,17 @@ function stored(table: Table, r: Record<string, unknown>, ownThemes: ReadonlySet
   if (table === "catalog") {
     const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
     const row = Object.fromEntries(CATALOG_FIELDS.map((f) => [f, f === "target_min" || f === "target_max" ? n(r[f]) : f === "decimals" ? Number(r[f]) : r[f] ?? null]));
-    // As installing hashed it: the field is there only for an entry that brings Tags (packs.ts storedItems).
-    return Array.isArray(r.tags) && r.tags.length ? { ...row, tags: r.tags } : row;
+    // As installing hashed it: these fields are there only for an entry that brings Tags or a Calculation Note, or is
+    // a Total (packs.ts storedItems).
+    return { ...row, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}) };
   }
   if (table === "templates") {
     // A Deck Template's Theme is the installed Theme's id, which the hash leaves out: it was not known when hashed. Any
     // other Theme is a change the Workspace made.
     const theme = (r.body as { themeId?: unknown } | null)?.themeId;
     const body = r.kind === "deck" && (theme === null || theme === undefined || ownThemes.has(Number(theme))) ? { ...(r.body as object), themeId: null } : r.body;
-    return { kind: r.kind, name: r.name, description: r.description, slots: r.slots, body };
+    // A Widget Template's view and size are hashed too; the other kinds leave those columns empty.
+    return { kind: r.kind, name: r.name, description: r.description, slots: r.slots, body, ...(r.kind === "widget" ? { view: r.view, w: Number(r.w), h: Number(r.h) } : {}) };
   }
   if (table === "designs") return { name: r.name, body: r.body };
   return themeHashInput(r.name, r.tokens, r.slides as Record<string, unknown> | null, packLogo);
@@ -57,8 +59,8 @@ async function installOf(actor: Actor, installId: number) {
 /** Every copy still marked as from this install, with its hash as installed and now. */
 async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
   const cols: Record<Table, string> = {
-    catalog: `id, pack_key, pack_hash, pack_offer, tags, ${CATALOG_FIELDS.join(", ")}`,
-    templates: "id, pack_key, pack_hash, pack_offer, updated_at, kind, name, description, slots, body",
+    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, ${CATALOG_FIELDS.join(", ")}`,
+    templates: "id, pack_key, pack_hash, pack_offer, updated_at, kind, name, description, view, slots, body, w, h",
     designs: "id, pack_key, pack_hash, pack_offer, name, body",
     themes: "id, pack_key, pack_hash, pack_offer, updated_at, name, tokens, slides",
   };
@@ -193,9 +195,9 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   }
   for (const c of copies) if (!nextKeys.has(c.key)) leave(c, "removed");
   const blocked = pack.id !== install.pack_id ? `This file is the Pack “${pack.id}”, not “${install.pack_id}”.`
-    : !versionBelow(install.version, pack.version) ? `This file is version ${pack.version}; ${install.version} is installed. An update needs a higher version.`
+    : (!versionBelow(install.version, pack.version) ? `This file is version ${pack.version}; ${install.version} is installed. An update needs a higher version.`
       : (copies.some((c) => c.table === "themes") || next.themes.length) && actor.role !== "owner" ? "This Pack holds Themes, and only Owners change Themes: an Owner updates it."
-        : await overCaps(actor, ops);
+        : await overCaps(actor, ops));
   const was = oldLogo;
   const now = safeLogo(pack);
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
@@ -229,7 +231,7 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   const logoChange = was === now ? "same" : !was ? "added" : !now ? "removed" : "changed";
   const { error } = await db().rpc("update_pack", {
     p_workspace: actor.workspaceId, p_install: Number(installId), p_by: actor.personId,
-    p_install_row: { version: res.pack.version, license: res.pack.license, manifest: { ...manifestOf(res.pack), ...(res.pack.logo === undefined ? {} : { logo: packLogoOf(res.pack) }) }, item_keys: itemKeys(res.stored), source: origin.source, signed: origin.signed },
+    p_install_row: { version: res.pack.version, license: res.pack.license, manifest: keptManifest(res.pack, origin, res.stored), item_keys: itemKeys(res.stored), source: origin.source, signed: origin.signed },
     p_ops: res.ops,
   });
   if (error?.code === "40001") throw new Error("Something of this Pack changed meanwhile; choose the file again to see what an update does now.");
@@ -352,7 +354,7 @@ export async function takeNewVersion(actor: Actor, table: "templates" | "themes"
       const { data: theme } = await db().from("themes").select("id").eq("workspace_id", actor.workspaceId).eq("pack_install_id", row.pack_install_id).eq("pack_key", o.theme_key).maybeSingle();
       body = { ...body, themeId: theme ? Number(theme.id) : null };
     }
-    update = { name: o.name, description: o.description, slots: o.slots, body };
+    update = { name: o.name, description: o.description, slots: o.slots, body, ...(o.kind === "widget" ? { view: o.view, w: o.w, h: o.h } : {}) };
   }
   let q = db().from(TABLE[table]).update({ ...update, pack_hash: o.hash, pack_offer: null, updated_at: new Date().toISOString() }).eq("id", Number(id)).eq("workspace_id", actor.workspaceId).eq("pack_install_id", row.pack_install_id).not("pack_offer", "is", null);
   // A Theme saved since it was read (its logo included) is not overwritten.
