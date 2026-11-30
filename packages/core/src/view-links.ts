@@ -67,6 +67,10 @@ export type ViewPayload = {
   workspaceId?: string;
 };
 
+/** The data a frozen link keeps: with what its Totals rested on and, for a made deck, the deck's description. Neither
+ * goes out as part of the data. */
+type LinkData = KeptData & { document?: unknown };
+
 const pick = <T extends Record<string, unknown>>(o: T, keep: Set<number>) => Object.fromEntries(Object.entries(o).filter(([k]) => keep.has(Number(k)))) as T;
 const table = (type: "dashboard" | "deck") => (type === "deck" ? "decks" : "dashboards");
 
@@ -329,13 +333,15 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // A frozen link keeps its values; its quarters follow the workspace's year start as everywhere else (spec 0017).
     const cipher = await workspaceCipher(String(link.workspace_id));
     // The data is opened first (it is sealed as a whole), then the words in it; data that does not open ends the link.
-    // A made deck's frozen copy is read like the deck itself: not while made decks are switched off, and not in a form
-    // this Ziffr does not know (spec 0069).
-    const stored = (link.frozen as ViewPayload).document;
-    if (link.object_type === "deck" && isDescribed(stored) && !describedDeck(stored, true)) return null;
     const sealedData = openFrozenData(cipher, "view_links", link.id, link.frozen as ViewPayload);
     if (!sealedData) return null;
     const frozen = mapViewWords(sealedData, opening(cipher, "view_links", link.id));
+    // A made deck's description is kept inside the data (sealed with it); a slide editor deck's document beside it. It is
+    // checked once opened, as the deck itself is read: not while made decks are switched off, and not in a form this
+    // Ziffr does not know (spec 0069).
+    const { rests, document: made, ...copy } = frozen.data as LinkData;
+    const document = made ?? frozen.document;
+    if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
     // Its numbers are written in the workspace's Number Style now, and a Metric kept before units had a side shows
     // the unit its format used to add (spec 0022). Its Attainment keeps the methods it was made with (#130).
@@ -344,10 +350,9 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // A link made before descriptions were left out of what goes out still holds them: they are not sent (rule 3).
     const metrics = frozen.data.metrics.map((m) => insideOnly(normalizeMetric(keptUnit(m))));
     // What rests on a Total is judged again by how the Totals stand now, and what it rested on never goes out.
-    const { rests, ...copy } = frozen.data as KeptData;
     const shown = new Set(metrics.map((m) => m.id));
     const gated = gateTotals({ metrics, series: copy.series, targets: copy.targets, pending: copy.pending }, await allowedNow(ws, rests, (m) => shown.has(m)));
-    return { ...frozen, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
+    return { ...frozen, document, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
   }
   // A link to a Snapshot reads it each time, so a deleted Snapshot ends the link; its words are those kept with it.
   if (link.snapshot_id) {
@@ -436,6 +441,15 @@ export async function listViewLinks(actor: Actor, type: "dashboard" | "deck", id
 const partsOf = (document: unknown): string[] =>
   isDescribed(document) ? (document as DeckDescription).slides.map((s) => s.id) : Object.keys((document as { store?: object } | null)?.store ?? {});
 
+/** What a frozen View Link keeps of a view, before sealing. A made deck's description holds headlines, questions and
+ * answers (names and typed numbers), so it goes inside the data, which is sealed as one text (spec 0028): none of it is
+ * stored readable beside the row, and the re-encryption job moves it with the data. */
+function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
+  const data: LinkData = { ...view.data, rests };
+  if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
+  return { ...view, document: undefined, data: { ...data, document: view.document } };
+}
+
 /** Makes a View Link to the actor's dashboard or deck, live or frozen, ending on a day within MAX_DAYS; for a
  * dashboard, `snapshotId` makes it show one of its shown Snapshots (spec 0013). A View Link is sharing, so Guests
  * make none. `opts.view` makes a live or frozen link from that very payload (for a dashboard or deck, not a Snapshot). Returns the token. */
@@ -465,7 +479,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const [linkId] = await reserveIds("view_links", 1);
   const cipher = await workspaceCipher(actor.workspaceId);
   // A frozen copy keeps what its Totals rested on, so closing one takes effect on it too.
-  const kept = input?.frozen ? { ...view, data: { ...view.data, rests: await restsNow(actor.workspaceId, view.data) } } : view;
+  const kept = input?.frozen ? frozenCopy(view, await restsNow(actor.workspaceId, view.data)) : view;
   const frozen = input?.frozen ? sealFrozenData(cipher, "view_links", linkId, mapViewWords(kept, sealing(cipher, "view_links", linkId))) : null;
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token, object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, metric_ids: view.data.metrics.map((m) => m.id), widget_ids: view.widgets?.map((w) => w.id) ?? null,
     // Every record the deck has now, not only shapes, or the slides of a made deck: anything added later stays out of

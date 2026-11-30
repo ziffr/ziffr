@@ -143,13 +143,16 @@ describe("a live View Link of a made deck", () => {
 });
 
 describe("a frozen View Link of a made deck", () => {
-  it("keeps what it showed, with its data sealed", async () => {
+  it("keeps what it showed, with its data and the deck's description sealed", async () => {
     // Sealing needs the Installation's key (spec 0028); set before the Workspace first uses it.
     vi.stubEnv("ZIFFR_SECRETS_KEY", Buffer.alloc(32, 71).toString("base64"));
     const t = await setup();
     const token = await t.link(true);
     const kept = await t.row(token);
-    expect(JSON.stringify(kept.frozen.data)).not.toMatch(/Lent churn|Open visits/);
+    // The whole stored copy: no Metric name, nothing somebody typed, nobody's name.
+    expect(Object.keys(kept.frozen.data)).toEqual(["sealed"]);
+    expect(kept.frozen).not.toHaveProperty("document");
+    expect(JSON.stringify(kept.frozen)).not.toMatch(/Lent churn|Open visits|Visits held|Lent headline|Lent question|Lent answer|Why\?|kept the team|Quentin|Zephyr|Inside/i);
     await t.w.unshare(t.lent.id, t.sara);
     await saveMadeDeck(t.w.actor(t.sara), t.deck, { slides: [{ id: t.ownSlide, headline: "Changed since" }] });
     await t.w.value(t.own.id, "2026-02-01", 12345);
@@ -157,7 +160,22 @@ describe("a frozen View Link of a made deck", () => {
     expect(idsOf(view)).toEqual(t.slides.map((s) => s.id));
     expect(view.data.series[t.own.slug]).toHaveLength(1);
     expect(JSON.stringify(view)).toContain("Lent answer");
+    // The description goes out once, as the deck's document, never as part of the data.
+    expect(view.data).not.toHaveProperty("document");
     expect(JSON.stringify(view)).not.toMatch(/Changed since|12345/);
+  });
+
+  it("opens nothing once its kept description is in a form no reader knows", async () => {
+    // No key here, so the copy is kept readable and can be changed.
+    vi.stubEnv("ZIFFR_SECRETS_KEY", "");
+    const t = await setup();
+    const token = await t.link(true);
+    const { frozen } = await t.row(token);
+    expect(await openViewLink(token)).not.toBeNull();
+    const document = { ...frozen.data.document, format: "ziffr.deck/9" };
+    const { error } = await db().from("view_links").update({ frozen: { ...frozen, data: { ...frozen.data, document } } }).eq("token", token);
+    expect(error).toBeNull();
+    expect(await openViewLink(token)).toBeNull();
   });
 
   it("holds nothing of a hidden slide", async () => {
