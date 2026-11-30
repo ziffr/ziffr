@@ -4,10 +4,12 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { setDashboardFontSet, createDashboard } from "./dashboards";
 import { createDeck, setDeckFontSet } from "./decks";
 import { db } from "./db";
+import { getCanvasData } from "./access";
 import { withFontSet } from "./font-sets";
 import { share } from "./sharing";
 import { STARTER_THEME } from "./themes";
 import { workspace } from "./test/db-fixtures";
+import { listVersions, restoreVersion, saveNamedVersion } from "./version-history";
 import { setDefaultFontSet } from "./workspace-themes";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -79,5 +81,32 @@ describe("the team default Font Set", () => {
     expect(await heading()).toBe("playfair");
     await db().from("dashboards").update({ font_set: "retired" }).eq("id", id);
     expect(await heading()).toBe("georgia");
+  });
+
+  it("is part of what a dashboard is drawn from only while it is set and known", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const sent = async () => (await getCanvasData(w.id, sara)).teamFontSet;
+    expect("teamFontSet" in (await getCanvasData(w.id, sara))).toBe(false);
+    await setDefaultFontSet(w.actor(sara), "classic");
+    expect(await sent()).toBe("classic");
+    await db().from("workspaces").update({ font_set: "retired" }).eq("id", w.id);
+    expect(await sent()).toBeUndefined();
+  });
+});
+
+describe("the Versions of a dashboard", () => {
+  it("keep its Font Set, and restoring one from before the pick clears it", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const actor = w.actor(sara);
+    const id = await createDashboard(actor, "Board");
+    await saveNamedVersion(actor, "dashboard", id, "No pick");
+    await setDashboardFontSet(actor, id, "editorial");
+    await saveNamedVersion(actor, "dashboard", id, "Picked");
+    const version = async (name: string) => (await listVersions(actor, "dashboard", id)).versions.find((v) => v.name === name)!;
+    expect((await version("Picked")).changes).toContain("fonts");
+    await restoreVersion(actor, (await version("No pick")).id);
+    expect(await stored("dashboards", id)).toBeNull();
+    await restoreVersion(actor, (await version("Picked")).id);
+    expect(await stored("dashboards", id)).toBe("editorial");
   });
 });

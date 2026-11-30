@@ -211,6 +211,8 @@ export type ThreadMessage = {
 /** A dashboard, or a story kept as one (kind "story", spec 0010): its widgets are then its Findings, read in order. */
 export type Dashboard = {
   id: number; name: string; owner_id: string; theme_id: number | null; intro: string;
+  /** The key of the dashboard's own Font Set; empty means none is picked (GLOSSARY: Font Set). */
+  font_set?: string | null;
   /** Takes a Snapshot of every week, month, quarter, half-year or year by itself (specs 0013, 0020); null for only by hand. */
   snapshot_every?: "week" | "month" | "quarter" | "half" | "year" | null;
   /** Days after a period ends that an automatic Snapshot waits for its Locks at most. */
@@ -362,6 +364,9 @@ export type CanvasData = {
   designs?: { id: number; name: string; body: import("./view-design").ViewDesign }[];
   /** The team's Themes; one is the default (GLOSSARY: Theme). */
   themes: Theme[];
+  /** The key of the team default Font Set, only where one is set. Like `soFar`, it leaves the core for a View Link or a
+   * Snapshot only if named there. */
+  teamFontSet?: string;
   /** May change themes (the workspace owner). */
   canEditThemes: boolean;
   /** GLOSSARY: Group. */

@@ -431,6 +431,7 @@ const CASES: Record<string, Case> = {
   "theme-actions:themeLogoSource": { reads: (i) => [i.theme] },
   "theme-actions:deleteTheme": { open: (i) => [i.otherTheme] },
   "theme-actions:setDefaultTheme": { blocked: (i) => [i.theme] },
+  "theme-actions:setDashboardFontSet": { open: (i) => [i.dashboard, "editorial"] },
   "theme-actions:setDashboardTheme": { open: (i) => [i.dashboard, i.theme] },
   "theme-actions:setDeckTheme": { open: (i) => [i.deck, i.theme] },
   "setup/actions:saveAboutYou": { blocked: () => [{ profile: { industry: "retail" }, clock: { timeZone: "Europe/Berlin", runHour: 7, weekStart: 0 }, yearStart: 4 }] },
@@ -609,6 +610,7 @@ describe("with the setting in effect, a visit", () => {
     const theme = await demoLatestId("themes", {});
     await ok("theme-actions:saveTheme", theme, "My look", ids.otherThemeTokens, ids.otherThemeSlides);
     await ok("theme-actions:setDashboardTheme", dash, theme);
+    await ok("theme-actions:setDashboardFontSet", dash, "editorial");
     await ok("theme-actions:addStandardTheme", "tokyo");
     await ok("theme-actions:deleteTheme", theme);
     await ok("canvas-actions:removeWidget", await demoLatestId("widgets", { dashboard_id: dash }));
