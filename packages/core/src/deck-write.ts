@@ -5,6 +5,7 @@ import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-descrip
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
+import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
 import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
@@ -124,7 +125,7 @@ export async function makeDeckFromTemplate(actor: Actor, input: { template: numb
   // Checked again as it is read: what is stored came from a file.
   const file = checkDescribedDeckTemplateFileValue(body.made);
   if (!file.ok) throw new Refused("This Deck Template does not list slides Ziffr can make.");
-  const { slots } = file.value;
+  const slots = templateSlots(file.value.slots);
   const fills = Array.isArray(input.fills) ? input.fills.slice(0, slots.length).map((f) => (Array.isArray(f) ? [...new Set(f.map(Number).filter(Number.isSafeInteger))].slice(0, 50) : [])) : [];
   if (fills.length !== slots.length || !fillsComplete(slots, fills)) throw new Forbidden();
   const metrics = await getMetrics(actor.workspaceId);

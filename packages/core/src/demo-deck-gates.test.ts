@@ -55,12 +55,16 @@ describe("every writer of a made deck in deck-write.ts", () => {
     const store = body("deck-write.ts", "store");
     expect(store.indexOf("chargeVisitorDeckGrowth(")).toBeGreaterThan(-1);
     expect(store.indexOf("chargeVisitorDeckGrowth(")).toBeLessThan(store.indexOf("ensureBaseline("));
-    gatedBefore("deck-write.ts", "makeDeckFromDashboard", "chargeVisitorDeckGrowth(");
+    // Both makers write through insertMadeDeck, which charges the visit before its insert; neither writes a row first.
+    gatedBefore("deck-write.ts", "insertMadeDeck", "chargeVisitorDeckGrowth(");
+    for (const fn of ["makeDeckFromDashboard", "makeDeckFromTemplate"]) gatedBefore("deck-write.ts", fn, "insertMadeDeck(");
+    // A name typed or taken over goes through the demo's text rules.
+    for (const fn of ["makeDeckFromDashboard", "makeDeckFromTemplate"]) expect(body("deck-write.ts", fn)).toContain("deckName(actor, ");
     expect(body("deck-write.ts", "saveMadeDeck")).toContain("visitorOptionalText(");
   });
 
   it("names its writers, so a new one fails here until it is gated or says why it is not", () => {
-    // store (update) and makeDeckFromDashboard (insert).
+    // store (update) and insertMadeDeck (insert).
     expect([...src("deck-write.ts").matchAll(/from\("decks"\)\.(?:insert|update|delete)\(/g)].length).toBe(2);
   });
 });

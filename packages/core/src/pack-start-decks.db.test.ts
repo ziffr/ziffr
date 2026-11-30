@@ -6,16 +6,16 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Forbidden } from "./actor";
+import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { drawDeck } from "./deck-drawing/draw-deck";
 import { SLIDE_TYPES } from "./deck-drawing/slides/index";
 import { readDeck } from "./deck-read";
 import { listDeckTemplates } from "./deck-templates";
 import { makeDeckFromTemplate } from "./deck-write";
-import { bundledPacks } from "./included-packs";
-import { packSample, type PackSampleEntry } from "./pack-sample";
-import { startOptions, startPackStep } from "./pack-start";
+import { packSample } from "./pack-sample";
+import { saveSeriesRows } from "./metrics";
+import { startDrawing, startOptions, startPackStep } from "./pack-start";
 import { defaultChoices, startSteps, type StartChoices } from "./pack-start-steps";
 import { periodLabel } from "./periods";
 import { workspace } from "./test/db-fixtures";
@@ -46,28 +46,24 @@ async function setUp(packId: string) {
   return { w, by };
 }
 
-/** Records Sample Data for every Metric that takes values: each takes the series of the Sample Metric whose name it
- * starts with, and a line of a Repeat its own share of it. */
-async function fillWithSamples(w: Awaited<ReturnType<typeof workspace>>, packId: string) {
-  const pack = bundledPacks().get(packId)!;
-  const entries = (pack.contents.metrics ?? []).map((m) => ({ key: m.key, ...m.metric }) as unknown as PackSampleEntry);
-  const sample = packSample(packId, entries).data;
+/** Records the Sample Data of the Pack's own preview for every Metric that takes values: each takes the series of the
+ * entry its name holds, and the lines of a Repeat the Sample lines A, B and C in turn. */
+async function fillWithSamples(w: Awaited<ReturnType<typeof workspace>>, by: Actor, packId: string) {
+  const { pack, metrics: entries } = (await startDrawing(by, { included: packId })).sample;
+  const sample = packSample(pack, entries).data;
   const metrics = await getMetrics(w.id);
   const lines = new Map<string, number>();
   for (const m of metrics) {
     if (m.formula) continue;
-    const from = sample.metrics.filter((s) => m.name.toLowerCase().includes(s.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
-    if (!from) continue;
-    const line = lines.get(from.name) ?? 0;
-    lines.set(from.name, line + 1);
-    const parts = metrics.filter((x) => !x.formula && x.name.toLowerCase().includes(from.name.toLowerCase())).length;
-    const points = (sample.series[from.slug] ?? []).slice(-14);
-    for (const [i, p] of points.entries()) {
-      const share = parts > 1 ? (1 / parts) * (1 + (line - 1) * 0.18 + ((i + line) % 3) * 0.04) : 1;
-      await w.value(m.id, p.period, Math.round(p.value * share));
-    }
+    const entry = entries.filter((e) => m.name.toLowerCase().includes(e.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
+    if (!entry) continue;
+    const line = lines.get(entry.key) ?? 0;
+    lines.set(entry.key, line + 1);
+    const name = entry.repeat === null ? entry.name : `${entry.name}, ${entry.repeat} ${"ABC"[line % 3]}`;
+    const from = sample.metrics.find((s) => s.name === name)!;
+    for (const p of (sample.series[from.slug] ?? []).slice(-14)) await w.value(m.id, p.period, p.value);
     const targets = (sample.targets[from.id] ?? []).slice(-14);
-    if (targets.length) expect((await db().from("targets").insert(targets.map((t) => ({ metric_id: m.id, period_start: t.period, value: t.value, workspace_id: w.id })))).error).toBeNull();
+    if (targets.length) await saveSeriesRows(by, m.id, "target", targets.map((t) => ({ period: t.period, value: t.value })), "Sample targets");
   }
 }
 
@@ -81,7 +77,7 @@ describe.each([
     expect(decks.map((d) => [d.name, d.made])).toEqual([[name, true]]);
     // The template that lists Slide Types is not offered among those with drawn slides.
     expect((await listDeckTemplates(by)).map((t) => t.name)).toEqual([name]);
-    await fillWithSamples(w, packId);
+    await fillWithSamples(w, by, packId);
     const read = await readDeck(by, decks[0]!.id as number);
     const { description } = read.deck;
     expect(read.leftOut).toBe(0);
