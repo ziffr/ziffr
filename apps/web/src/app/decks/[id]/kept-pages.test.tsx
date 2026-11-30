@@ -28,6 +28,7 @@ vi.mock("@ziffr/core/page-data", () => ({ deckView: async () => ({ role: "owner"
 vi.mock("@ziffr/core/deck-templates", () => ({ listDeckTemplates: async () => [], deckTemplateSeed: async () => null, importSeedOf: () => null, readFills: () => [] }));
 vi.mock("@ziffr/core/conversions", () => ({ deckSeed: async () => null }));
 vi.mock("@ziffr/core/deck-additions", () => ({ deckAddition: async () => null }));
+vi.mock("@ziffr/core/deck-read", () => ({ deckMetricsToShare: async () => [] }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/count-view", () => ({ countView: async () => {} }));
 vi.mock("@/lib/demo-follow", () => ({ followDemoSuccessor: async () => {} }));
