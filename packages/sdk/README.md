@@ -50,6 +50,7 @@ A key sees exactly what the person who made it sees, no more. A Metric it may no
 | `projections.list(slug)`, `projections.set(slug, [{ period, value }])` | `GET`, `POST /api/v1/metrics/{slug}/projections` (the current period or later) |
 | `observations.list(slug, { from, to, limit, cursor })`, `observations.all(slug, { from, to })` | `GET /api/v1/metrics/{slug}/observations` |
 | `observations.submit(slug, { value, period, breakdown }, { idempotencyKey })` | `POST /api/v1/metrics/{slug}/observations` (with no period the current one; `missing_period` names an earlier one still missing; `ask_which_period: true` throws `which_period` instead) |
+| `observations.undo(slug, period, { idempotencyKey })` | `POST /api/v1/metrics/{slug}/observations/undo` (takes back the latest value this key sent for the period, within 24 hours; scope `values:submit`) |
 | `workspace()` | `GET /api/v1/workspace`: the month the fiscal year starts in, where quarters and years begin, the Number Style, the time zone, the hour Workflows ask at, the week start and how the key's creator can be reached |
 | `schedule({ from, to, person_id })` | `GET /api/v1/schedule`: what the key's creator has to do, overdue first, then by day; an Owner or Admin may name a teammate |
 | `people.list(options)`, `people.all()` | `GET /api/v1/people` |

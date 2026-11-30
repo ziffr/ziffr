@@ -6,7 +6,7 @@
 // state of its own. get_starter calls nothing: it answers this file's own text.
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
-import { SERIES_ITEMS_MAX, Ziffr, ZiffrError, type MetricDetail, type PeriodStatus, type Schedule, type ScheduleEntry } from "@ziffr/sdk";
+import { SERIES_ITEMS_MAX, Ziffr, ZiffrError, type MetricDetail, type PeriodStatus, type Schedule, type ScheduleEntry, type Undone } from "@ziffr/sdk";
 import { z } from "zod";
 import { MCP_APP_MIME, SHARE_PROPOSAL_APP_HTML, SHARE_PROPOSAL_APP_META, SHARE_PROPOSAL_APP_URI } from "./share-proposal-app.js";
 import { VIEW_APP_META, VIEW_APPS, viewAppHtml, viewMeta } from "./views-app.js";
@@ -52,6 +52,14 @@ async function submitAsAssistant(ziffr: Ziffr, slug: string, input: Parameters<Z
     if (e instanceof ZiffrError && e.code === "invalid_request" && e.message.includes("ask_which_period")) return ziffr.observations.submit(slug, input, opts);
     throw e;
   }
+}
+
+// What an Undo did, in words to pass on. A connection that may not read values is told nothing about what is left.
+function undoneWords({ period, empty, value }: Undone): string {
+  const done = `Done: the latest value sent for the period starting ${period} is taken back.`;
+  if (empty === undefined) return done;
+  if (empty) return `${done} That period has no value now.`;
+  return typeof value === "number" ? `${done} The period's value is ${value} again.` : `${done} What was there before is restored.`;
 }
 
 /** An error the assistant can read and act on, instead of a failed call. */
@@ -760,6 +768,56 @@ function registerActionTools(server: McpServer, ziffr: Ziffr): void {
   }));
 }
 
+// Sending a value, and taking back one the connection sent itself (GLOSSARY: Undo), which is destructive: each only when
+// the person asks.
+function registerSending(server: McpServer, ziffr: Ziffr): void {
+  server.registerTool("submit_value", {
+    title: "Submit a value",
+    description: "Records a value for a Metric as the key's creator, for the period named (its first day). Name a period only when the user said which (\"today\", \"November\"); otherwise leave it out and do not choose one for them. Left out, the current period takes it, unless the period that ended last still has no value although it is asked for: then nothing is recorded, the answer names both periods, and you ask the user which one they mean before sending it again with that period. The Metric's rules apply: it may wait for Approval, or be refused when the period is locked, or because the Metric does not take values from the API (the refusal then names the Sources it accepts: update_metric can turn the API Source on, once the user agreed). A value that looks absurd (\"13,573 km in a day?\") is worth one question before you record it; one that is only unusual is recorded and the answer says so (`unusual`: why, and what was expected, with a note): pass that on plainly, never as a refusal. A refusal that names a way out (a Source, being a Submitter) is yours to fix with the user's agreement. A value recorded here by mistake, without a breakdown, can be taken back with undo_value within 24 hours, when the user asks. Only when the user asks to record a value. The answer carries the Metric's url and when it is asked next.",
+    inputSchema: {
+      slug,
+      value: z.number().describe("The value."),
+      period: period.optional().describe("The period's first day, YYYY-MM-DD, as the user meant it. Leave it out when they named none."),
+      breakdown: z.array(z.object({ label: z.string().min(1).max(200), value: z.number(), parent: z.string().max(200).nullish().describe("The label of the row this one is a part of (same list, at most 4 levels, 200 rows); left out at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
+      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again to retry without recording twice."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ slug, value, period, breakdown, idempotency_key }) => guarded(async () => {
+    let result;
+    try {
+      result = await submitAsAssistant(ziffr, slug, { value, period, breakdown }, { idempotencyKey: idempotency_key });
+    } catch (e) {
+      // The one refusal a person can fix on the spot: they are not among the people asked for this Metric.
+      if (e instanceof ZiffrError && e.status === 403 && /^You do not submit values for /.test(e.message)) {
+        return { isError: true, content: [{ type: "text", text: `${e.message} Offer to add them as someone who sends values: set_submitters with add: [their own id from list_people] (the Metric's owner or an Editor may), then record the value again.` }] };
+      }
+      throw e;
+    }
+    // The link and the next ask go with it (a key that may not read Metrics goes without).
+    const metric = await ziffr.metrics.get(slug).catch(() => null);
+    const note = result.status === "awaiting_approval" ? "Recorded, but not final until it is approved in Ziffr: an assistant cannot approve it. Tell the user in those words." : undefined;
+    // An unusual value is a warning the person can overrule, never a refusal (#614, principle 7): say what was expected.
+    const warning = result.unusual ? `This value looks unusual (${result.unusual.reasons.join("; ")}; expected: ${result.unusual.expected}). Tell the user plainly, ask whether it is right, and if it is not, point them to the url to correct it in Ziffr.` : undefined;
+    return answer({ ...result, ...(metric ? whereAndWhen(metric) : {}), ...(note || warning ? { note: [note, warning].filter(Boolean).join(" ") } : {}) });
+  }));
+
+  server.registerTool("undo_value", {
+    title: "Undo a value",
+    description: "Takes back the latest value this connection sent for a Metric's period, within 24 hours: what was there before is restored, and the undone value stays in the Metric's history. Only when the user asks to undo or take back that value, never to tidy up or retry on your own. Not a value the user or anyone else entered another way, not one with a breakdown, and not once someone else has approved it, the period is locked or it was corrected: the refusal says what Ziffr will tell, and the user changes it in Ziffr. Afterwards tell the user in plain words what happened.",
+    inputSchema: {
+      slug,
+      period: period.describe("The first day, YYYY-MM-DD, of the period, as submit_value answered it."),
+      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again to retry the same undo."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  }, ({ slug, period, idempotency_key }) => guarded(async () => {
+    const result = await ziffr.observations.undo(slug, period, { idempotencyKey: idempotency_key });
+    // The link and the next ask go with it (a key that may not read Metrics goes without).
+    const metric = await ziffr.metrics.get(slug).catch(() => null);
+    return answer({ ...result, ...(metric ? whereAndWhen(metric) : {}), note: undoneWords(result) });
+  }));
+}
+
 /** The MCP server for one Ziffr client (one Ziffr and one Access Key). */
 export function createServer(ziffr: Ziffr): McpServer {
   const server = new McpServer(SERVER_INFO, {
@@ -830,35 +888,7 @@ export function createServer(ziffr: Ziffr): McpServer {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ slug, period }) => guarded(async () => answer({ ...(await ziffr.thread(slug, period)) })));
 
-  server.registerTool("submit_value", {
-    title: "Submit a value",
-    description: "Records a value for a Metric as the key's creator, for the period named (its first day). Name a period only when the user said which (\"today\", \"November\"); otherwise leave it out and do not choose one for them. Left out, the current period takes it, unless the period that ended last still has no value although it is asked for: then nothing is recorded, the answer names both periods, and you ask the user which one they mean before sending it again with that period. The Metric's rules apply: it may wait for Approval, or be refused when the period is locked, or because the Metric does not take values from the API (the refusal then names the Sources it accepts: update_metric can turn the API Source on, once the user agreed). A value that looks absurd (\"13,573 km in a day?\") is worth one question before you record it; one that is only unusual is recorded and the answer says so (`unusual`: why, and what was expected, with a note): pass that on plainly, never as a refusal. A refusal that names a way out (a Source, being a Submitter) is yours to fix with the user's agreement. Only when the user asks to record a value. The answer carries the Metric's url and when it is asked next.",
-    inputSchema: {
-      slug,
-      value: z.number().describe("The value."),
-      period: period.optional().describe("The period's first day, YYYY-MM-DD, as the user meant it. Leave it out when they named none."),
-      breakdown: z.array(z.object({ label: z.string().min(1).max(200), value: z.number(), parent: z.string().max(200).nullish().describe("The label of the row this one is a part of (same list, at most 4 levels, 200 rows); left out at the top.") })).max(500).optional().describe("The value's parts, such as per shop."),
-      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again to retry without recording twice."),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ slug, value, period, breakdown, idempotency_key }) => guarded(async () => {
-    let result;
-    try {
-      result = await submitAsAssistant(ziffr, slug, { value, period, breakdown }, { idempotencyKey: idempotency_key });
-    } catch (e) {
-      // The one refusal a person can fix on the spot: they are not among the people asked for this Metric.
-      if (e instanceof ZiffrError && e.status === 403 && /^You do not submit values for /.test(e.message)) {
-        return { isError: true, content: [{ type: "text", text: `${e.message} Offer to add them as someone who sends values: set_submitters with add: [their own id from list_people] (the Metric's owner or an Editor may), then record the value again.` }] };
-      }
-      throw e;
-    }
-    // The link and the next ask go with it (a key that may not read Metrics goes without).
-    const metric = await ziffr.metrics.get(slug).catch(() => null);
-    const note = result.status === "awaiting_approval" ? "Recorded, but not final until it is approved in Ziffr: an assistant cannot approve it. Tell the user in those words." : undefined;
-    // An unusual value is a warning the person can overrule, never a refusal (#614, principle 7): say what was expected.
-    const warning = result.unusual ? `This value looks unusual (${result.unusual.reasons.join("; ")}; expected: ${result.unusual.expected}). Tell the user plainly, ask whether it is right, and if it is not, point them to the url to correct it in Ziffr.` : undefined;
-    return answer({ ...result, ...(metric ? whereAndWhen(metric) : {}), ...(note || warning ? { note: [note, warning].filter(Boolean).join(" ") } : {}) });
-  }));
+  registerSending(server, ziffr);
   registerMetricCreation(server, ziffr);
 
   server.registerTool("delete_metric", {

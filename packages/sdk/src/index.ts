@@ -224,6 +224,10 @@ export type Submission = { status: "recorded" | "awaiting_approval"; period: str
   /** When no period was named: the period that ended last and still has no value although it is asked for. */
   missing_period?: string };
 
+/** What an Undo answers. `empty` (the period has no value left) and `value` (its value now) are left out for a key that
+ * may not read metrics. */
+export type Undone = { metric: string; period: string; empty?: boolean; value?: number | null; replayed: boolean };
+
 /** A Metric as its Feed sees it (spec 0012): what to fetch and which periods already have a value, never a value. */
 export type FeedMetric = {
   slug: string; name: string; period: Period; unit: string; format: "number" | "currency" | "percent"; decimals: number;
@@ -631,6 +635,13 @@ export class Ziffr {
      * runs of your program safe too. A locked period, or one a rule refuses, throws a ZiffrError (422). */
     submit: async (slug: string, value: SubmitValue, options: { idempotencyKey?: string } = {}): Promise<Submission> => {
       const { body, headers } = await this.request<Omit<Submission, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations`, undefined, value, options.idempotencyKey ?? newIdempotencyKey());
+      return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
+    },
+    /** Undoes the latest value this key sent for a period (its first day, YYYY-MM-DD), within 24 hours: what was there
+     * before is restored. A value that cannot be undone throws a ZiffrError (422) with the reason. Idempotency keys as
+     * for `submit`. */
+    undo: async (slug: string, period: string, options: { idempotencyKey?: string } = {}): Promise<Undone> => {
+      const { body, headers } = await this.request<Omit<Undone, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations/undo`, undefined, { period }, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
     },
   };

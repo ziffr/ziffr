@@ -534,7 +534,6 @@ To come through the API only, behind a scope of their own, never ticked by defau
 
 Ticketed. MCP follows where the ticket says so.
 
-- `undoValue` (undo-value.ts): Undo of one's own latest value; the route and the MCP tool `undo_value` are the rest of ticket #1521
 - `ask` (questions.ts): Questions and Tasks for programs, #427
 - `createWorkflowFromTemplate` (workflow-templates.ts): Workflows for programs, #433
 - `runTodayNow` (workflows.ts): running a Workflow now, with Workflows for programs, #433

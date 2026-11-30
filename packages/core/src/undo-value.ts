@@ -36,13 +36,14 @@ export const UNDO_REFUSALS = {
 /** A code of {@link UNDO_REFUSALS}. */
 export type UndoRefusal = keyof typeof UNDO_REFUSALS;
 
-/** What an Undo answers. `value` is left out for an Access Key that may not read values. */
-export type Undone = { metric: string; period: string; empty: boolean; value?: number | null };
+/** What an Undo answers. `empty` (no value is left) and `value` are left out for an Access Key that may not read values:
+ * both can tell what others sent. */
+export type Undone = { metric: string; period: string; empty?: boolean; value?: number | null };
 
 type Answer = { refused?: UndoRefusal; empty?: boolean; rejudge?: boolean; closed?: { id: number; from: "open" | "answered" }[] };
 
 /** Refusals that tell what others did with the period. A key that may not read values gets one answer for all of them. */
-const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved"]);
+const SAYS_OF_OTHERS: ReadonlySet<UndoRefusal> = new Set(["not_found", "not_latest", "changed", "approved", "locked", "being_decided", "corrected", "filled_in", "breakdown", "unchanged"]);
 
 /** Keeps the database's words in the log; the person is told in Ziffr's own. */
 function broke(words: string, cause: unknown): never {
@@ -110,7 +111,6 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     // The value is undone whatever happens here. The period stays held as not approved and a Workflow run looks again.
     await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" }).catch((e) => console.error("Undo: the restored value could not be checked yet:", e));
   }
-  const done: Undone = { metric: slug, period, empty: Boolean(answer.empty) };
-  if (reads) done.value = typeof restored?.value === "number" ? restored.value : null;
-  return done;
+  if (!reads) return { metric: slug, period };
+  return { metric: slug, period, empty: Boolean(answer.empty), value: typeof restored?.value === "number" ? restored.value : null };
 }

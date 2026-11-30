@@ -27,6 +27,7 @@ import * as metrics from "@/app/api/v1/metrics/route";
 import * as metric from "@/app/api/v1/metrics/[slug]/route";
 import * as archive from "@/app/api/v1/metrics/[slug]/archive/route";
 import * as observations from "@/app/api/v1/metrics/[slug]/observations/route";
+import * as undo from "@/app/api/v1/metrics/[slug]/observations/undo/route";
 import * as projections from "@/app/api/v1/metrics/[slug]/projections/route";
 import * as restore from "@/app/api/v1/metrics/[slug]/restore/route";
 import * as submitters from "@/app/api/v1/metrics/[slug]/submitters/route";
@@ -72,6 +73,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["metrics/[slug]", metric],
   ["metrics/[slug]/archive", archive],
   ["metrics/[slug]/observations", observations],
+  ["metrics/[slug]/observations/undo", undo],
   ["metrics/[slug]/projections", projections],
   ["metrics/[slug]/restore", restore],
   ["metrics/[slug]/submitters", submitters],

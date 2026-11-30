@@ -571,6 +571,45 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Undo a value
+
+`POST /metrics/{slug}/observations/undo` · scope `values:submit`
+
+Takes back the latest value this key sent for one period, within 24 hours: what was there before is restored, the undone value stays in the Metric's history, and an Approval or Self-check still open for it is closed. Only that one: not a value a person or another key sent, not one with a Breakdown, not once someone else has approved it, the period is locked or it was corrected. The key's creator still submits the Metric.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+| `Idempotency-Key` | header | string | no | A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `period` | string | yes | The first day, YYYY-MM-DD, of the period whose latest value to undo. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metric` | string | yes | The Metric's slug. |
+| `period` | string | yes | The period, YYYY-MM-DD. |
+| `empty` | boolean | no | Only for a key that may read metrics: whether the period has no value left. |
+| `value` | number or null | no | Only for a key that may read metrics: the period's value now, as restored; null when the period is empty. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 422: `unprocessable`: it cannot be undone, and nothing was changed; the message says why. A key that may not read metrics gets one general message where the reason would tell what others did with the period.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List a Metric's Target Series
 
 `GET /metrics/{slug}/target-series` · scope `metrics:read`

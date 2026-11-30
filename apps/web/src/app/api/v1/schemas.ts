@@ -264,6 +264,19 @@ export const SubmissionAnswer = z.object({
   missing_period: z.string().optional().describe("Only for a key that may read metrics, when no period was named: the first day, YYYY-MM-DD, of the period that ended last and still has no value although the Metric's Workflow asks for it. The value was taken for the current period."),
 });
 
+/** What POST /api/v1/metrics/{slug}/observations/undo takes (GLOSSARY: Undo). */
+export const UndoObservation = z.object({
+  period: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("The first day, YYYY-MM-DD, of the period whose latest value to undo."),
+}).strict();
+
+/** It answers this when the value was undone. */
+export const UndoAnswer = z.object({
+  metric: z.string().describe("The Metric's slug."),
+  period: z.string().describe("The period, YYYY-MM-DD."),
+  empty: z.boolean().optional().describe("Only for a key that may read metrics: whether the period has no value left."),
+  value: z.number().nullable().optional().describe("Only for a key that may read metrics: the period's value now, as restored; null when the period is empty."),
+});
+
 /** A person or Contact (GLOSSARY: Contact): id and name only, never contact details. */
 const ApiPerson = z.object({ id: z.string().describe("Stable id, as in an observation's submitter."), name: z.string(), contact: z.boolean().describe("A Contact: known to the workspace, no sign-in, only submits values.") });
 
