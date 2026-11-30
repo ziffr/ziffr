@@ -23,7 +23,7 @@ The list shows every Metric you may see, one row each.
 
 | Column | What it shows |
 | --- | --- |
-| **Metric** | Its name, how often it is counted (Daily, Weekly, Monthly, Quarterly or Yearly) and how its values arrive, such as "via Web form or Mail". A **Derived Metric** says "derived from other metrics" instead. |
+| **Metric** | Its name, how often it is counted (Daily, Weekly, Monthly, Quarterly or Yearly) and how its values arrive, such as "via Web form or Mail". A **Derived Metric** has a sum sign beside its name and says "calculated" instead. A Metric made from a Pack also names it, such as "From People and HR". |
 | **Latest** | The most recent value, its period and its on-target label, marked "not approved yet" while it waits for **Approval**. "No values yet" when nothing has arrived. |
 | **Change** | The change against the period before, as an arrow and a percentage. |
 | **Trend** | A small line of the last 30 periods, on wider screens. |
@@ -31,6 +31,8 @@ The list shows every Metric you may see, one row each.
 | **Owner** | The **Metric Owner**, on wide screens. |
 
 Under a Metric's name, its **Tags** show as small chips, at most three and then "+2". Above the list, the **Tag** row offers the Tags of the Metrics you may see, each with how many Metrics of this view carry it (Archived Metrics count under **Archived** only). Click a Tag to show only the Metrics that carry it; click a second one to narrow further, so "finance" and "monthly" show the Metrics that carry both. **Clear** shows all again. The picked Tags are in the page address, so a filtered list can be bookmarked or sent to someone, who sees only the Metrics they may see themselves. You are offered a Tag only through a Metric you may see; a Tag that only Metrics out of your sight carry is not in the row.
+
+In the same row, **Origin** (**Made here**, or a Pack) and **Kind** (**Takes values** or **Calculated**) narrow the list further, together with the Tags. Each shows only when there is more than one choice; click a picked one again to drop it. A Guest is shown no Pack and no **Origin**.
 
 On a phone (under 640 px wide) each Metric is a small card instead of a table row: its name with the quick-look button, how often and where its values come from, the target, then the latest value with its status and date, and the change as an arrow and a signed percentage. Nothing is cut off at the side, text is at least 14 px, and the whole card is one tap. In the **Metric Catalog** on **New metric**, the category chips are one row that scrolls sideways, so the first entries stay on screen. On **Paste values** the labels sit above their fields and the fields and buttons are 44 px tall. Click a row to open the Metric's page. **New metric** (top right) starts a new one. **Paste values** opens a page that records many values at once from a spreadsheet (see [Paste values from a spreadsheet](#paste-values-from-a-spreadsheet)). With no Metrics yet, the list says "No metrics yet" and offers **New metric**.
 

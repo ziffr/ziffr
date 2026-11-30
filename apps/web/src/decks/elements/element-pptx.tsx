@@ -32,8 +32,7 @@ function paintOf(css: string, opacity = 1): Paint {
 /** The font PowerPoint knows for a CSS font list. */
 function officeFont(family: string): string {
   const first = family.split(",")[0].replace(/["']/g, "").trim();
-  // With no Theme the words are in Ziffr's interface font, which a computer that opens the file may not have.
-  return Object.values(FONTS).find((f) => f.stack.replace(/["']/g, "").startsWith(first))?.office ?? (first === "General Sans" ? "Arial" : first);
+  return Object.values(FONTS).find((f) => f.stack.replace(/["']/g, "").startsWith(first))?.office ?? first;
 }
 
 type Out = { pptx: Pptx; slide: Slide; at: Placed; origin: DOMRect };
@@ -154,6 +153,12 @@ export async function addElement(pptx: Pptx, slide: Slide, props: ElementProps, 
   Object.assign(host.style, { position: "fixed", left: "-20000px", top: "0", width: `${props.w}px`, height: `${props.h}px`, lineHeight: "normal" });
   // The designed colours, whatever the person's Appearance: a file looks the same whoever made it.
   for (const [k, v] of Object.entries(theme ? themeVars(theme.tokens) : {})) if (k.startsWith("--") && v !== undefined) host.style.setProperty(k, String(v));
+  // With no Theme the words would be in Ziffr's interface font, which a computer that opens the file may not have:
+  // they are drawn, and so named in the file, in Arial.
+  if (!theme) {
+    host.style.fontFamily = FONTS.arial.stack;
+    for (const k of ["--font-display", "--font-body"]) host.style.setProperty(k, FONTS.arial.stack);
+  }
   document.body.appendChild(host);
   const root = createRoot(host);
   try {

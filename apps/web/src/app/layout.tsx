@@ -64,6 +64,7 @@ import { installationHref } from "@ziffr/core/admin-address";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
+import { FONTS } from "@ziffr/core/themes";
 
 export const metadata: Metadata = {
   title: "Ziffr",
@@ -83,9 +84,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <html lang="en">
         <head>
           <ThemeColour appearance="light" />
-          <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet" />
-          {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-          <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet" />
+          <InterfaceFonts />
         </head>
         <body className="min-h-screen bg-background font-sans antialiased">{children}<LegalFooter /></body>
       </html>
@@ -207,11 +206,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en" data-appearance={appearance}>
       <head>
         <ThemeColour appearance={appearance} />
-        <link rel="preconnect" href="https://api.fontshare.com" />
-        {/* App Router root layout: these load on every route. */}
-        <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet" />
+        <InterfaceFonts />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <PrefsScope visit={visitPrefs}>
@@ -233,6 +228,20 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   );
 }
 
+/** The stylesheets of the interface fonts, for the `head` of every shell: the App Router's root layout, so they load on
+ * every route. Each is the Theme font's own address and carries ThemeScope's mark, so a Theme that uses the same font
+ * does not ask for it again. */
+function InterfaceFonts() {
+  return (
+    <>
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      {[FONTS.inter.href, FONTS["geist-mono"].href].map((href) => (
+        <link key={href} href={href} rel="stylesheet" data-theme-font={href} />
+      ))}
+    </>
+  );
+}
+
 /** A link or button in the header of the plain shell. */
 const PLAIN_LINK = "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
@@ -243,9 +252,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
     <html lang="en" data-appearance={appearance}>
       <head>
         <ThemeColour appearance={appearance} />
-        <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet" />
+        <InterfaceFonts />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {!bare && (

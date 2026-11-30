@@ -38,6 +38,7 @@ const INDEXES: Partial<Record<OpenedTable, readonly (readonly [string, string])[
   breakdown_rows: [["label", "label_index"]],
   webhook_external_ids: [["external_id", "external_hash"]],
   tags: [["name", "name_index"]],
+  remembered_choices: [["words", "words_index"]],
 };
 
 /** The blind index of a value for its row (the purposes and inputs the core's own writers use). */
