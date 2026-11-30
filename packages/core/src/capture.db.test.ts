@@ -32,7 +32,21 @@ async function setup() {
   const today = await workspaceToday(w.id);
   const yesterday = format(addDays(parseISO(today), -1), "yyyy-MM-dd");
   const values = async (metricId: number) => (await db().from("observations").select("id").eq("workspace_id", w.id).eq("metric_id", metricId)).data?.length ?? 0;
-  return { w, owner, sender, other, calories, hidden, say, today, yesterday, values };
+  const sayAs = (person: string, message: string, over: Partial<CaptureInput> = {}) => captureValue(w.actor(person, "member"), { message, source: "slack", sender: "U2", ...over }, quiet);
+  /** A Prompt for "Calories" that nobody answered yet. */
+  const ask = async (person: string, period: string, over: Record<string, unknown> = {}) => {
+    const { error } = await db().from("prompts").insert({ workspace_id: w.id, metric_id: calories.id, submitter_id: person, source: "slack", text: "Calories?", period_start: period, ...over });
+    expect(error).toBeNull();
+  };
+  return { w, owner, sender, other, calories, hidden, say, sayAs, ask, today, yesterday, values };
+}
+
+/** Someone, a member unless `role` says otherwise, who stands in for the sender of "Calories". */
+async function standInFor(s: Awaited<ReturnType<typeof setup>>, role: "member" | "guest" = "member") {
+  const standIn = await s.w.person(role);
+  await db().from("tokens").update({ stand_in_id: standIn }).eq("metric_id", s.calories.id).eq("submitter_id", s.sender);
+  await s.w.token(s.calories.id, standIn, { stands_in_for: s.sender });
+  return standIn;
 }
 
 describe("captureValue", () => {
@@ -104,14 +118,46 @@ describe("captureValue", () => {
   it("tells a sender who only stands in no total and no replaced value", async () => {
     const s = await setup();
     await s.say("Calories 777 yesterday");
-    const standIn = await s.w.person("member");
-    await db().from("tokens").update({ stand_in_id: standIn }).eq("metric_id", s.calories.id).eq("submitter_id", s.sender);
-    await s.w.token(s.calories.id, standIn, { stands_in_for: s.sender });
-    const answer = await captureValue(s.w.actor(standIn, "member"), { message: "Calories 5 yesterday", source: "slack" }, quiet);
-    // Nobody asked them, so the intake refuses or, where a Stand-in may fill in, records; either way without the value held.
-    expect(["recorded", "refused"]).toContain(answer.kind);
-    if (answer.kind === "recorded") expect(answer).toMatchObject({ total: null, undo: null, detail: "Recorded." });
+    const standIn = await standInFor(s);
+    const answer = await s.sayAs(standIn, "Calories 5 yesterday");
+    // Nobody asked them, so they may not fill in: refused, in words that hold nothing of the period.
+    expect(answer).toMatchObject({ kind: "refused", reason: "rejected_fill_in" });
     expect(JSON.stringify(answer)).not.toContain("777");
+    expect(await s.values(s.calories.id)).toBe(1);
+  });
+
+  it("asks a Stand-in which period by their own Prompts only, whatever others filled in", async () => {
+    const s = await setup();
+    const standIn = await standInFor(s);
+    await s.ask(standIn, s.yesterday, { stands_in_for: s.sender });
+    const question = { kind: "which_period", why: "last_missing", choices: [{ period: s.yesterday }, { period: s.today }] };
+    const before = await s.sayAs(standIn, "Calories 5");
+    expect(before).toMatchObject(question);
+    expect(await s.values(s.calories.id)).toBe(0);
+    await s.say("Calories 777 yesterday");
+    expect(await s.sayAs(standIn, "Calories 5")).toEqual(before);
+  });
+
+  it("does not ask a Stand-in about a period only the submitter was asked for", async () => {
+    const s = await setup();
+    const standIn = await standInFor(s);
+    await s.ask(s.sender, s.yesterday);
+    // Straight to the running period, which nobody asked them about, so they may not fill it in.
+    expect(await s.sayAs(standIn, "Calories 5")).toMatchObject({ kind: "refused", reason: "rejected_fill_in" });
+    expect(await s.values(s.calories.id)).toBe(0);
+  });
+
+  it("answers a sender who may not read with plain recorded, whatever became of an earlier value", async () => {
+    const s = await setup();
+    await s.say("Calories 777");
+    // A Guest who stands in records their own value, so the Submission Rule meets the value already there.
+    const guest = await standInFor(s, "guest");
+    const answer = await s.sayAs(guest, "Calories 5");
+    expect(answer).toMatchObject({ kind: "recorded", status: "recorded", period: { period: s.today }, total: null, undo: null, detail: "Recorded." });
+    expect(JSON.stringify(answer)).not.toContain("777");
+    await s.ask(guest, s.yesterday, { stands_in_for: s.sender });
+    expect(await s.sayAs(guest, "Calories 6")).toMatchObject({ kind: "which_period", choices: [{ period: s.yesterday }, { period: s.today }] });
+    expect(await s.sayAs(guest, "Calories 6", { pick: { period: s.yesterday } })).toMatchObject({ kind: "recorded", status: "recorded", period: { period: s.yesterday } });
   });
 
   it("says nothing to someone without a Token, and refuses an Access Key", async () => {

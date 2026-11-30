@@ -38,8 +38,10 @@ export async function askedPeriods(ws: string, metric: Metric, token: Pick<Token
 export type Recordable = { metric: Metric; token: Pick<Token, "stands_in_for">; starts: readonly string[]; has: { has(period: string): boolean } };
 
 /** For each of these Metrics, by its id, the first day of the oldest period among those offered that the person was asked
- * for and still owes: where Record a value starts. One read of the requests for all. A request counts only for the Token
- * it was sent for, as above. Internal to the core: it checks no Actor, and `person` must be the one asking. */
+ * for and still owes: where Record a value starts, and what the capture operation asks a sender who may not read the
+ * Metric about (with nothing in `has`, so that no value is looked at). One read of the requests for all. A request
+ * counts only for the Token it was sent for, as above. Internal to the core: it checks no Actor, and `person` must be
+ * the one asking. */
 export async function oldestAsked(ws: string, person: string, wanted: readonly Recordable[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!wanted.length) return out;

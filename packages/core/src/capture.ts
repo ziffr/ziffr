@@ -5,20 +5,21 @@
 // the intake (submissions.ts), so that every rule of any other value applies, and answers with a typed outcome. Where
 // it is unsure it asks and records nothing; the sender's choice comes back as a second call with a pick, which is
 // checked from the start like the first.
-// Visibility: an outcome names only Metrics the sender submits to. A replaced value, a total and the intake's own words
-// go only to a sender who holds a Token of their own and sees the Metric.
+// Visibility: an outcome names only Metrics the sender submits to. A replaced value, a total, what became of an earlier
+// value and the intake's own words go only to a sender who holds a Token of their own and sees the Metric. Anyone else
+// is asked which period only about one they were asked for themselves.
 // Security: the message and the pick are untrusted. The message's length is bounded before anything reads it, and
 // neither is ever part of a query.
 import { parseISO } from "date-fns";
 import { visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { REFUSED } from "./api-submissions";
-import { missingAskedPeriod } from "./asked-periods";
+import { missingAskedPeriod, oldestAsked } from "./asked-periods";
 import { CAPTURE_CHARS, readCapture, type CaptureContext, type CaptureFit, type CapturePeriodProblem, type CaptureReading, type CaptureValueProblem } from "./capture-reading";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
-import { periodLabel, periodStart, JANUARY, type YearStart } from "./periods";
-import { recordingToken } from "./record-own-value";
+import { periodLabel, periodStart, shiftPeriod, JANUARY, type YearStart } from "./periods";
+import { recordingToken, RECORDABLE_PERIODS } from "./record-own-value";
 import { submitCaptured, peopleIn, submissionEffects, type SubmissionEffects } from "./submissions";
 import { namesOfSubmittedMetrics } from "./submitted-names";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -55,13 +56,16 @@ export type CapturePeriod = { period: string; label: string };
 /** What came of a message. Only `recorded` and `proposed` changed anything. */
 export type CaptureOutcome =
   /** The value is in, under the Metric's Submission Rule. `total` (what the period held before and holds now), `undo`
-   * and the intake's words in `detail` are there only for a sender who may read the Metric. */
+   * and the intake's words in `detail` are there only for a sender who may read the Metric; for anyone else `status`
+   * is always `recorded`, which says nothing about an earlier value. */
   | { kind: "recorded"; metric: CaptureMetric; period: CapturePeriod; value: number; status: "recorded" | "added" | "overwritten" | "kept_both"; total: { before: number | null; after: number } | null; undo: UndoOffer | null; detail: string }
   /** The period is locked: the value went to the Metric Owner as a proposed Correction. */
   | { kind: "proposed"; metric: CaptureMetric; period: CapturePeriod; value: number; detail: string }
   /** Several Metrics fit, or none is named: pick one. */
   | { kind: "which_metric"; choices: (CaptureMetric & { value: number; period: CapturePeriod | null })[] }
-  /** The period is not settled. With `choices`, pick one; without, the sender writes the message again. */
+  /** The period is not settled. With `choices`, pick one; without, the sender writes the message again. `last_missing`:
+   * an ended period still waits. For a sender who may not read the Metric it is one they were asked for, whatever it
+   * holds, so words for it must not say that it has no value. */
   | { kind: "which_period"; metrics: CaptureMetric[]; why: CapturePeriodProblem | "last_missing"; choices: CapturePeriod[] }
   /** The words beside the name give no single value: the sender writes the message again. */
   | { kind: "which_value"; metrics: CaptureMetric[]; why: CaptureValueProblem }
@@ -78,6 +82,13 @@ export type CaptureOutcome =
 type Candidate = { metric: Metric; otherNames: string[] };
 
 const named = ({ slug, name }: Metric): CaptureMetric => ({ slug, name });
+
+/** The oldest ended period the sender was asked for by their own open Prompts, under this Token, and that the Schedule
+ * still reaches. Visibility: no value is looked at, so it tells them nothing a Prompt of theirs did not. */
+async function askedEnded(ws: string, person: string, metric: Metric, token: TokenRow, current: string): Promise<string | null> {
+  const starts = Array.from({ length: RECORDABLE_PERIODS }, (_, i) => shiftPeriod(current, metric.period, -(i + 1)));
+  return (await oldestAsked(ws, person, [{ metric, token, starts, has: new Set<string>() }])).get(metric.id) ?? null;
+}
 
 /** Records one value a person sent without being asked, or says what must be settled first. `actor` is the proven
  * sender; their Workspace Role is not looked at, since only their own Tokens give a right to record. */
@@ -156,11 +167,11 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
     if (chosen > current) return ask("future_period", fit.period ? [fit.period] : []);
     // The message's own period stands: a pick that differs is two periods.
     if (fit.period && fit.period !== chosen) return ask("several_periods", [fit.period]);
-  } else if (!fit.period && reads) {
+  } else if (!fit.period) {
     // Which period (ticket #1519). Visibility: that a period has no value says something about the Metric's values,
-    // so a sender who may not read them is not asked: their value goes to the running period.
-    const missing = await missingAskedPeriod(ws, metric, today, yearStart, source);
-    if (missing) return ask("last_missing", [missing, current]);
+    // so a sender who may not read them is asked only about a period they were asked for themselves.
+    const waiting = reads ? await missingAskedPeriod(ws, metric, today, yearStart, source) : await askedEnded(ws, actor.personId, metric, token, current);
+    if (waiting) return ask("last_missing", [waiting, current]);
   }
   const period = fit.period ?? chosen ?? current;
 
@@ -183,7 +194,8 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
   const undo = mayRead ? (await undoOffers(actor, metric.id, period).catch(() => []))[0] ?? null : null;
   return {
     kind: "recorded", ...about,
-    status: result.outcome as "recorded" | "added" | "overwritten" | "kept_both",
+    // "added", "overwritten" and "kept_both" each say that the period held a value.
+    status: mayRead ? (result.outcome as "recorded" | "added" | "overwritten" | "kept_both") : "recorded",
     total: mayRead ? { before: recorded.before === null ? null : Number(recorded.before), after: Number(recorded.after) } : null,
     undo,
     detail: mayRead ? result.detail : "Recorded.",
