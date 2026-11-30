@@ -528,7 +528,7 @@
         "themes": {
           "type": "array",
           "maxItems": 50,
-          "description": "Themes, each a ziffr.theme/1 or ziffr.theme/2 document under “theme”.",
+          "description": "Themes, each a ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3 document under “theme”.",
           "items": {
             "type": "object",
             "properties": {
@@ -545,7 +545,7 @@
               },
               "theme": {
                 "type": "object",
-                "description": "A ziffr.theme/1 or ziffr.theme/2 document, checked by its own schema."
+                "description": "A ziffr.theme/1, ziffr.theme/2 or ziffr.theme/3 document, checked by its own schema."
               }
             },
             "required": [

@@ -5,7 +5,9 @@ import { STANDARD_THEMES } from "./standard-themes";
 import { cleanTokens } from "./theme-tokens";
 import { DEFAULT_DARK, cleanDark, darkOf, darkProblems, followsAppearance, tokensForViewer } from "./theme-dark";
 import { contrastRatio } from "./theme-look";
+import { themeFromFile, themeToFile, checkThemeFileValue, type ThemeFile } from "./theme-file";
 import { themeVars } from "./themes";
+import { holdToContent } from "./pack-export";
 import type { ThemeTokens } from "./types";
 
 const base = STANDARD_THEMES[0].tokens;
@@ -19,14 +21,14 @@ describe.each(STANDARD_THEMES.map((t) => [t.name, t] as const))("%s in both vari
   });
   it("keeps text and values readable in the dark variant (WCAG AA 4.5:1; data colours 3:1)", () => {
     const c = dark?.colours ?? t.tokens;
-    expect(darkProblems(c)).toEqual([]);
+    expect(darkProblems(c, dark ? t.tokens : undefined)).toEqual([]);
   });
   it("is a valid Theme as stored, dark variant included", () => {
     expect(cleanTokens(t.tokens)).toEqual(t.tokens);
   });
   it("derives a variant of its own colours that passes too, or falls back to the default", () => {
     const derived = darkOf(without(t.tokens));
-    if (derived) expect(darkProblems(derived.colours)).toEqual([]);
+    if (derived) expect(darkProblems(derived.colours, t.tokens)).toEqual([]);
   });
 });
 
@@ -52,6 +54,11 @@ describe("the dark variant", () => {
     const bad = { ...base, dark: { ...DEFAULT_DARK, ink: "#222833" } };
     expect(darkOf(bad)!.source).not.toBe("designed");
     expect(darkOf({ ...base, dark: { nope: 1 } as never })!.source).toBe("derived");
+  });
+  it("falls back for a stored variant whose cover or pale accent does not read", () => {
+    for (const panel of [{ cover: "#FFFFFF" }, { coverText: base.ink }, { soft: "#FFFFFF" }]) {
+      expect(darkOf({ ...base, dark: { ...base.dark!, ...panel } })!.source, JSON.stringify(panel)).toBe("derived");
+    }
   });
   it("has none for a Theme that is dark already", () => {
     expect(darkOf(STANDARD_THEMES[1].tokens)).toBeNull();
@@ -96,5 +103,45 @@ describe("the Appearance setting", () => {
   it("copes with a dark variant that has fewer data colours than the Theme", () => {
     const v = themeVars(base, { ...base.dark!, data: ["#FFFFFF"] });
     expect(v["--color-data-4"]).toContain("#FFFFFF");
+  });
+});
+
+describe("a Theme file's dark colours (ziffr.theme/3, spec 0074)", () => {
+  const plain = themeToFile("A", without(base), null);
+  const file = (dark: ThemeFile["dark"]): ThemeFile => ({ ...plain, format: "ziffr.theme/3", dark });
+
+  it("are drawn as the file names them, those left out worked out", () => {
+    const f = file({ accent: "#9db2ff", cover: "#000000", coverText: "#eeeeee", soft: "#222833" });
+    expect(checkThemeFileValue(f).ok).toBe(true);
+    const t = themeFromFile(f).tokens;
+    const derived = darkOf(without(base))!.colours;
+    expect(darkOf(t)).toEqual({ source: "designed", colours: { ...derived, accent: "#9DB2FF", cover: "#000000", coverText: "#EEEEEE", soft: "#222833" } });
+    expect(cleanTokens(t)).toEqual(t);
+    expect(tokensForViewer(t, true).cover).toBe("#000000");
+    const v = themeVars(t, darkOf(t)!.colours);
+    expect(v["--tone-cover"]).toContain(", #000000)");
+    expect(v["--tone-cover-text"]).toContain(", #EEEEEE)");
+    expect(v["--tone-soft"]).toContain(", #222833)");
+  });
+  it("make a Pack that holds them ask for the Ziffr that reads them", () => {
+    const held = (theme: ThemeFile) => { const pack = { format: "ziffr.pack/1", ziffr: ">=0.12", contents: { themes: [{ theme }] } }; holdToContent(pack); return pack.ziffr; };
+    expect(held(file({ accent: "#9DB2FF" }))).toBe(">=0.23");
+    expect(held(plain)).toBe(">=0.12");
+  });
+  it("round-trip: the file of the Theme is /3 and reads back to the same Theme", () => {
+    const t = themeFromFile(file({ accent: "#9DB2FF" })).tokens;
+    const again = themeToFile("A", t, null);
+    expect(again.format).toBe("ziffr.theme/3");
+    expect(again.dark).toEqual(t.dark);
+    expect(checkThemeFileValue(again).ok).toBe(true);
+    expect(themeFromFile(again).tokens).toEqual(t);
+  });
+  it("are absent from a Theme of a /1 file, an empty block and a Theme that went dark", () => {
+    expect(themeFromFile(plain).tokens).not.toHaveProperty("dark");
+    expect(themeFromFile(file({})).tokens).not.toHaveProperty("dark");
+    expect(themeToFile("A", without(base), null).format).toBe("ziffr.theme/1");
+    const turned = themeToFile("A", { ...base, surface: "#101010" }, null);
+    expect(turned.format).toBe("ziffr.theme/1");
+    expect(turned).not.toHaveProperty("dark");
   });
 });

@@ -3,11 +3,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
+import { THEME_3_SINCE } from "@ziffr/pack/theme-file";
 import { checkPack } from "./pack";
 import { holdToContent } from "./pack-export";
 import type { Doc } from "./pack-draft-items";
 import { nextPackVersion, preparedPackFile } from "./pack-draft-publish";
+import { STANDARD_THEMES } from "./standard-themes";
 import { repoFile } from "./test/repo-file";
+import { themeToFile } from "./theme-file";
 
 const doc = (name: string) => JSON.parse(readFileSync(repoFile(`packs/${name}.pack.json`), "utf8")) as Doc;
 
@@ -45,6 +48,14 @@ describe("the prepared file", () => {
     const metrics = doc("finance").contents.metrics!.slice(0, 1).map((m) => ({ key: m.key, metric: (m as unknown as { metric: unknown }).metric }));
     const { file } = preparedPackFile({ ...bare, contents: { metrics } } as unknown as Doc);
     expect(JSON.parse(file)).toMatchObject({ format: "ziffr.pack/1", ziffr: ">=0.12" });
+  });
+  it("asks for the first Ziffr that reads a ziffr.theme/3 Theme when it holds one", () => {
+    const { tokens, slides } = STANDARD_THEMES[0];
+    const theme = themeToFile("Light", tokens, slides);
+    const { file } = preparedPackFile({ ...doc("finance"), ziffr: ">=0.12", contents: { ...doc("finance").contents, themes: [{ key: "light", theme }] } } as Doc);
+    expect(theme.format).toBe("ziffr.theme/3");
+    expect(JSON.parse(file).ziffr).toBe(`>=${THEME_3_SINCE}`);
+    expect(checkPack(file).ok).toBe(true);
   });
   it("asks for the first Ziffr that reads Pack Tags when it has some", () => {
     const { file } = preparedPackFile({ ...doc("finance"), ziffr: ">=0.12", tags: ["Finance"] });
