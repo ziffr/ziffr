@@ -430,6 +430,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
 - `metricHistory` (dashboards.ts): the history page
+- `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the page for it comes later and the API for it is not built
 - `canvasSeries` (access.ts): the dashboard canvas fetching more series; reads sealed Breakdown labels and Condensed Values, which opening makes a read that may create a Workspace Key
 - `connectorsView` (page-data.ts): what a page reads
 - `sourcesView` (page-data.ts): what a page reads

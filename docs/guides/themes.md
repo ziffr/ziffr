@@ -49,16 +49,16 @@ A Theme file is JSON, at most 8 KiB, in the format `ziffr.theme/1`. The exact fo
 |---|---|
 | `name` | At most 60 characters of plain text. |
 | `colors` | Nine colours as `#` and six hex digits: `canvas` (behind the cards), `surface` (cards and slides), `ink` (text and values), `muted` (labels and axes), `rule` (lines and grid), `accent`, `good`, `bad` and `band` (the target band). `data` holds one to six data colours; the first is used for a single series. |
-| `fonts` | `heading`, `body` and `figures`, each one of `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial`, `geist-mono`, `ibm-plex-mono`. |
+| `fonts` | `heading`, `body` and `figures`, each one of `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial`, `geist-mono`, `ibm-plex-mono`. `ziffr.theme/3` (below) may also name the newer ones: `geologica`, `geologica-sharp`, `bricolage-grotesque`, `bricolage-condensed` and `newsreader`. |
 | `radius` | How round cards are, 0 to 24 pixels. |
 | `cards` | `paper` (textured, soft shadow), `flat` (a hairline edge) or `plain` (no edge). |
 | `slides` | Optional. Logo position and width, a footer of at most 120 characters, whether slides show their number, and the sizes of titles and text. |
 
 A Theme may also name the colours that [Slide Elements](packs.md#slides-that-look-designed) use, in the format `ziffr.theme/2` ([`theme-2.schema.json`](../reference/theme-2.schema.json)): `cover` (a dark panel), `coverText` and `coverAccent` (words and accent on it) and `soft` (a pale accent). Each is optional; Ziffr works out the missing ones from the others. Ziffr writes `ziffr.theme/1` for a Theme that names none of them, so older Ziffr reads it.
 
-### Your own dark colours
+### Your own dark colours and the newer fonts
 
-A Theme may carry the colours it wears when the viewer's Appearance is dark, in the format `ziffr.theme/3` ([`theme-3.schema.json`](../reference/theme-3.schema.json)). It is `ziffr.theme/2` with a `dark` block that uses the same names as `colors`:
+A Theme may carry the colours it wears when the viewer's Appearance is dark, in the format `ziffr.theme/3` ([`theme-3.schema.json`](../reference/theme-3.schema.json)). It is `ziffr.theme/2` with the five newer fonts and a `dark` block that uses the same names as `colors`:
 
 ```json
 "dark": {
@@ -73,7 +73,7 @@ A Theme may carry the colours it wears when the viewer's Appearance is dark, in 
 - With the colours you left out filled in, `ink`, `muted`, `accent`, `good` and `bad` must reach 4.5 to 1 on `surface`, `ink` and `muted` also on `canvas`, `ink` on `band`, and each data colour 3 to 1 on `surface`. A file that does not is refused, with the pair that fails.
 - A Theme whose `colors` are dark already may not have a `dark` block.
 
-Ziffr writes `ziffr.theme/3` only for a Theme with designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file, so a Pack that holds one states `"ziffr": ">=0.23"` or later (Ziffr sets it when it writes the Pack).
+Ziffr writes `ziffr.theme/3` only for a Theme that names a newer font or has designed dark colours, which includes a copy of a light standard Theme. An older Ziffr does not read such a file, so a Pack that holds one states `"ziffr": ">=0.23"` or later (Ziffr sets it when it writes the Pack).
 
 A Theme file holds **no image of its own, no font file and no web address**; the one thing it may say about its logo is `"logo": "pack"` inside a Pack that has a logo, to use the Pack's. Fonts are the ones Ziffr ships, so a file can never load anything from anywhere. Set the logo and background image in Ziffr after importing a file on its own. A name or footer with a web address or markup is refused.
 

@@ -20,7 +20,7 @@ import { checkThemeFileValue, THEME_FILE_LIMITS, THEME_FILE_2_SCHEMA, THEME_FILE
 import { VIEW_DESIGN_SCHEMA } from "./view-design.js";
 import { checkPackFormula, type FormulaEntry } from "./formula-check.js";
 import { slideElementSchema } from "./slide-element.js";
-import type { Period, SourceId } from "./kinds.js";
+import { type Period, type SourceId } from "./kinds.js";
 import { readParents } from "./breakdown-parents.js";
 
 /** The format this Ziffr writes; it reads every version in `WORKSPACE_EXPORT_FORMATS`. */

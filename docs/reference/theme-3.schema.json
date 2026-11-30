@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ziffr.net/schemas/ziffr.theme-3.json",
   "title": "Ziffr Theme (ziffr.theme/3)",
-  "description": "A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance. A Pack that holds one must state a `ziffr` minimum of at least \">=0.23\", since an older Ziffr refuses the format.",
+  "description": "A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance and name the newer fonts. A Pack that holds one must state a `ziffr` minimum of at least \">=0.23\", since an older Ziffr refuses the format.",
   "type": "object",
   "properties": {
     "format": {
@@ -125,7 +125,12 @@
             "georgia",
             "arial",
             "geist-mono",
-            "ibm-plex-mono"
+            "ibm-plex-mono",
+            "geologica",
+            "geologica-sharp",
+            "bricolage-grotesque",
+            "bricolage-condensed",
+            "newsreader"
           ],
           "description": "One of the fonts Ziffr ships."
         },
@@ -140,7 +145,12 @@
             "georgia",
             "arial",
             "geist-mono",
-            "ibm-plex-mono"
+            "ibm-plex-mono",
+            "geologica",
+            "geologica-sharp",
+            "bricolage-grotesque",
+            "bricolage-condensed",
+            "newsreader"
           ],
           "description": "One of the fonts Ziffr ships."
         },
@@ -155,7 +165,12 @@
             "georgia",
             "arial",
             "geist-mono",
-            "ibm-plex-mono"
+            "ibm-plex-mono",
+            "geologica",
+            "geologica-sharp",
+            "bricolage-grotesque",
+            "bricolage-condensed",
+            "newsreader"
           ],
           "description": "One of the fonts Ziffr ships."
         }

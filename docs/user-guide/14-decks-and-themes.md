@@ -334,7 +334,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono and IBM Plex Mono.
+The fonts to choose from are General Sans, Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads.
 
 ### Slides
 

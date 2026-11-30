@@ -5,14 +5,14 @@
 // Theme file on its own holds no image at all.
 import { checkFormat, parseJson, type FormatCheck, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
-import { FONT_IDS, type FontId, type LogoPosition } from "./kinds.js";
+import { FONT_IDS, THEME_FILE_FONT_IDS, type FontId, type LogoPosition } from "./kinds.js";
 import { darkAlready, darkProblems, workedOutDark } from "./theme-dark.js";
 
 /** The first format, which Ziffr writes for a Theme that names no colour of format /2, so an older Ziffr reads it. */
 export const THEME_FILE_FORMAT = "ziffr.theme/1";
 /** The format with the colours of Slide Elements (spec 0057). */
 export const THEME_FILE_FORMAT_2 = "ziffr.theme/2";
-/** The format with a designed dark variant (spec 0074). */
+/** The format with a designed dark variant and the newer fonts (spec 0074). */
 export const THEME_FILE_FORMAT_3 = "ziffr.theme/3";
 /** The oldest Ziffr that reads ziffr.theme/3: an older one refuses the format, so a Pack that holds such a Theme states at
  * least this `ziffr` minimum. */
@@ -45,7 +45,7 @@ export type ThemeFile = {
 };
 
 const HEX_COLOR: Schema = { type: "string", pattern: "^#[0-9a-fA-F]{6}$", description: "a colour as # and six hex digits, such as “#1A2B3C”" };
-const FONT: Schema = { enum: [...FONT_IDS], description: "One of the fonts Ziffr ships." };
+const FONT: Schema = { enum: [...THEME_FILE_FONT_IDS], description: "One of the fonts Ziffr ships." };
 const int = (minimum: number, maximum: number, description: string): Schema => ({ type: "integer", minimum, maximum, description });
 
 /** The JSON Schema of ziffr.theme/1: the one definition the checks run and docs/reference is generated from. */
@@ -103,17 +103,20 @@ export const THEME_FILE_2_SCHEMA: Schema = (() => {
   };
 })();
 
-/** The JSON Schema of ziffr.theme/3: schema /2 with the colours for a dark Appearance. */
+/** The JSON Schema of ziffr.theme/3: schema /2 with the colours for a dark Appearance and every font Ziffr ships. */
 export const THEME_FILE_3_SCHEMA: Schema = (() => {
   const { type, properties } = THEME_FILE_2_SCHEMA.properties!.colors;
+  const fonts = THEME_FILE_2_SCHEMA.properties!.fonts;
+  const font: Schema = { ...FONT, enum: [...FONT_IDS] };
   return {
     ...THEME_FILE_2_SCHEMA,
     $id: "https://ziffr.net/schemas/ziffr.theme-3.json",
     title: "Ziffr Theme (ziffr.theme/3)",
-    description: `A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance. A Pack that holds one must state a \`ziffr\` minimum of at least ">=${THEME_3_SINCE}", since an older Ziffr refuses the format.`,
+    description: `A ziffr.theme/2 Theme that may also carry its own colours for a dark Appearance and name the newer fonts. A Pack that holds one must state a \`ziffr\` minimum of at least ">=${THEME_3_SINCE}", since an older Ziffr refuses the format.`,
     properties: {
       ...THEME_FILE_2_SCHEMA.properties,
       format: { const: THEME_FILE_FORMAT_3, description: "The format and its version." },
+      fonts: { ...fonts, properties: { heading: font, body: font, figures: font } },
       dark: {
         type,
         description: "The colours for a dark Appearance, each optional: one left out is worked out from “colors”. Text and values (also coverText and coverAccent on cover, and ink on soft) must read at 4.5 : 1 and data colours at 3 : 1 (WCAG AA). Not for a Theme whose “colors” are dark already.",

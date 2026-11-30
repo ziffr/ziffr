@@ -2,6 +2,7 @@
 // this module adds how a checked file becomes what a Theme stores.
 import { COLOR_NAMES, SLIDE_COLOR_NAMES, type ThemeFile } from "@ziffr/pack/theme-file";
 import { logoRatio } from "@ziffr/pack/logo";
+import { THEME_FILE_FONT_IDS } from "@ziffr/pack/kinds";
 import { workedOutDark } from "@ziffr/pack/theme-dark";
 import { checkSchema, type Schema } from "./json-check";
 import { cleanDark, darkOf } from "./theme-dark";
@@ -52,9 +53,11 @@ export function themeToFile(name: unknown, tokens: ThemeTokens, slides: Partial<
   // Only a designed dark variant that Ziffr draws goes into the file; a worked-out one is worked out again.
   const variant = cleanDark(tokens.dark) ? darkOf(tokens) : null;
   const dark = variant?.source === "designed" ? variant.colours : null;
+  // Formats /1 and /2 were published with a shorter list of fonts.
+  const newer = [tokens.fontHeading, tokens.fontBody, tokens.fontFigures].some((f) => !(THEME_FILE_FONT_IDS as readonly string[]).includes(f));
   return {
     // The oldest format that holds what the Theme names, so an older Ziffr reads every file it can.
-    format: dark ? "ziffr.theme/3" : slideColors.length ? "ziffr.theme/2" : "ziffr.theme/1", name: fit(name, 60) || "Theme",
+    format: dark || newer ? "ziffr.theme/3" : slideColors.length ? "ziffr.theme/2" : "ziffr.theme/1", name: fit(name, 60) || "Theme",
     colors: { ...Object.fromEntries(COLOR_NAMES.map((c) => [c, tokens[c]])), ...Object.fromEntries(slideColors), data: tokens.data } as ThemeFile["colors"],
     fonts: { heading: tokens.fontHeading, body: tokens.fontBody, figures: tokens.fontFigures }, radius: tokens.radius, cards: tokens.cards,
     ...(dark ? { dark } : {}),
