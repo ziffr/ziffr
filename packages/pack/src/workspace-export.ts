@@ -16,11 +16,11 @@ import { checkMetricFileValue, METRIC_FILE_SCHEMA, metricFileSchema2, type Metri
 import { checkDashboardTemplateFileValue, DASHBOARD_TEMPLATE_LIMITS, DASHBOARD_TEMPLATE_SCHEMA, dashboardTemplateReferences, refusedOutsidePack, type DashboardTemplateFile } from "./dashboard-template-file.js";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_LIMITS, DECK_TEMPLATE_SCHEMA, deckTemplateReferences, deckTemplateSchema2, deckTemplateSchema3, type DeckTemplateFile } from "./deck-template-file.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_LIMITS, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file.js";
-import { checkThemeFileValue, THEME_FILE_LIMITS, THEME_FILE_2_SCHEMA, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file.js";
+import { checkThemeFileValue, THEME_FILE_LIMITS, THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file.js";
 import { VIEW_DESIGN_SCHEMA } from "./view-design.js";
 import { checkPackFormula, type FormulaEntry } from "./formula-check.js";
 import { slideElementSchema } from "./slide-element.js";
-import { FONT_IDS, type Period, type SourceId } from "./kinds.js";
+import { type Period, type SourceId } from "./kinds.js";
 import { readParents } from "./breakdown-parents.js";
 
 /** The format this Ziffr writes; it reads every version in `WORKSPACE_EXPORT_FORMATS`. */
@@ -156,13 +156,7 @@ const EXPORT_DECK_SCHEMAS = {
   v3: deckTemplateSchema3(slideElementSchema(appText, { totals: true }), EXPORT_DECK_SCHEMA, appText(DECK_TEMPLATE_LIMITS.words)),
 };
 const EXPORT_WORKFLOW_SCHEMA = loosened(WORKFLOW_TEMPLATE_SCHEMA);
-/** A Theme inside a Workspace Export may name any font Ziffr ships, those a Theme file cannot name yet included:
- * nothing the app stores may stop an export. Still a closed list of ids. */
-function anyShippedFont(schema: Schema): Schema {
-  const fonts = schema.properties!.fonts;
-  return { ...schema, properties: { ...schema.properties, fonts: { ...fonts, properties: Object.fromEntries(Object.entries(fonts.properties!).map(([k, v]) => [k, { ...v, enum: [...FONT_IDS] }])) } } };
-}
-const EXPORT_THEME_SCHEMAS = { v1: anyShippedFont(loosened(THEME_FILE_SCHEMA)), v2: anyShippedFont(loosened(THEME_FILE_2_SCHEMA)) };
+const EXPORT_THEME_SCHEMAS = { v1: loosened(THEME_FILE_SCHEMA), v2: loosened(THEME_FILE_2_SCHEMA), v3: loosened(THEME_FILE_3_SCHEMA) };
 /** A View Design inside a widget, with the app's text rules too: nothing the app stores may stop an export. */
 const EXPORT_VIEW_SCHEMA = loosened(VIEW_DESIGN_SCHEMA);
 
@@ -207,7 +201,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       }, ["name"], "The settings of the Workspace an Owner chose."),
     }, ["format", "ziffr", "exportedAt", "workspace"]),
     record("group", "A Group of people.", { id: id("this Group"), name: { ...appText(80), minLength: 1 } }, ["id", "name"]),
-    record("theme", "A Theme of the Workspace, as a ziffr.theme/1 document.", { id: id("this Theme"), theme: { type: "object", description: "A ziffr.theme/1 document, checked by its own schema." } }, ["id", "theme"]),
+    record("theme", "A Theme of the Workspace, as a Theme file (ziffr.theme/1 to /3).", { id: id("this Theme"), theme: { type: "object", description: "A ziffr.theme/1, /2 or /3 document, checked by its own schema." } }, ["id", "theme"]),
     record("person", "A person, as an invitation the new Owner chooses to send. Nothing of their account travels.", {
       id: id("this person"),
       name: { ...appText(L.name), minLength: 1 },
