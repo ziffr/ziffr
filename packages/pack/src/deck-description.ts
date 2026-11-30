@@ -13,8 +13,9 @@ import { checkFormat, type FormatCheck, type Schema } from "./json-check.js";
 export const DECK_DESCRIPTION_FORMAT = "ziffr.deck/1";
 
 /** The Deck Designs (GLOSSARY: Deck Design): `band`, a headline band; `column`, a side column at the left;
- * `column-right`, that column at the right. */
-export const DECK_DESIGNS = ["band", "column", "column-right"] as const;
+ * `column-right`, that column at the right; `takeaway-bar`, a strip naming the sections at the top and a bar at the
+ * bottom for the so-what. */
+export const DECK_DESIGNS = ["band", "column", "column-right", "takeaway-bar"] as const;
 /** One Deck Design. */
 export type DeckDesign = (typeof DECK_DESIGNS)[number];
 

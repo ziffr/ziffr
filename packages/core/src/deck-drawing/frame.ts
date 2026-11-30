@@ -3,7 +3,7 @@
 // the same on every slide of one form is its layout (a PowerPoint slide layout); the rest is the slide's own. Pure.
 import type { Design, Form } from "./designs";
 import type { Measure } from "./measure";
-import { para, SLIDE, textBody, type Box, type Obj, type Para, type Pen, type ShapeObj } from "./objects";
+import { createPen, para, SLIDE, textBody, type Box, type Obj, type Para, type Pen, type ShapeObj } from "./objects";
 import type { Aside } from "./slide-type";
 import type { Emphasis, Role } from "./theme";
 
@@ -21,6 +21,7 @@ const HEADLINE_SIZES = [26, 22, 18, 16, 14] as const;
 const FOOTER_Y = 668;
 const PAGE_W = 44;
 const SMALL = 11;
+const ARROW_W = 196;
 
 /** The logo in the box a design gives it, as large as its shape allows. On a strong panel it stands on a plate of the
  * slide's own surface, so a logo made for the slides is read there too. */
@@ -39,11 +40,20 @@ export function logoObjects(logo: Logo, place: Box & { onPanel?: boolean }, alig
 /** The panel of a design, behind everything. */
 export const panelObject = (box: Box): ShapeObj => ({ type: "shape", shape: "rect", id: "Design panel", role: "panel", ...box, fill: "panel" });
 
-/** The layout of the content slides of one form: panel, footer rule and logo. */
+/** The arrow at the left end of a bar, which the heading of what the bar says stands on. */
+export const barArrow = (pen: Pen, box: Box): ShapeObj => pen.shape("homePlate", box, { fill: "panelmark", role: "bleed" });
+
+/** A so-what that says something; an empty one is none. */
+export const soWhat = (aside: Aside | undefined): Aside | undefined => (aside?.points?.length || aside?.figure ? aside : undefined);
+
+/** The layout of the content slides of one form: panel, footer rule and logo. A design with a bar has no rule, and an
+ * arrow in its tall bar. */
 export function contentLayout(design: Design, form: "full" | "wide", logo: Logo, emphasis: Emphasis): SlideLayout {
   const g = design[form];
   const rule: Obj = { type: "line", id: "Footer rule", x1: g.footer.x, y1: 660, x2: g.footer.x + g.footer.w, y2: 660, color: "rule", width: 1 };
-  return { name: `${design.id}, ${form}`, objects: [panelObject(g.panel), rule, ...logoObjects(logo, g.logo, g.logo.onPanel ? "left" : "right", emphasis)] };
+  const bar = g.aside === "bar";
+  const under: Obj[] = bar ? (form === "full" ? [barArrow(createPen(), { ...g.panel, w: ARROW_W })] : []) : [rule];
+  return { name: `${design.id}, ${form}`, objects: [panelObject(g.panel), ...under, ...logoObjects(logo, g.logo, g.logo.onPanel && !bar ? "left" : "right", emphasis)] };
 }
 
 /** A numbered badge: a square with its number inside. */
@@ -100,47 +110,83 @@ function asideColumn(pen: Pen, measure: Measure, box: Box, aside: Aside, tone: T
   return out;
 }
 
-/** The so-what as columns under the content of a wide form: the figure first, then the points. */
-function asideRow(pen: Pen, measure: Measure, box: Box, aside: Aside): Obj[] {
-  const { x, y, w } = box;
+/** The figure first, then the points, side by side in a box. */
+function asideColumns(pen: Pen, measure: Measure, box: Box, aside: Aside, tone: Tone): Obj[] {
+  const { x, y, w, h } = box;
   const columns: ({ figure: NonNullable<Aside["figure"]> } | { point: NonNullable<Aside["points"]>[number] })[] = [
     ...(aside.figure ? [{ figure: aside.figure }] : []),
     ...(aside.points ?? []).slice(0, 3).map((point) => ({ point })),
   ];
-  if (!columns.length) return [];
   const cw = (w - 24 * (columns.length - 1)) / columns.length;
-  const out: Obj[] = [pen.text({ x, y, w, h: 18 }, [measure.fit(aside.heading ?? "So what", w, { size: SMALL, bold: true, caps: true, track: 0.1 }, 1)], { size: SMALL, color: "accent", bold: true, caps: true, track: 0.1 })];
+  const out: Obj[] = [];
   columns.forEach((c, i) => {
     const cx = x + i * (cw + 24);
     const inner = cw - 12;
-    out.push(pen.rect({ x: cx, y: y + 24, w: 3, h: box.h - 24 }, "accent"));
+    out.push(pen.rect({ x: cx, y, w: 3, h }, tone.mark));
     if ("figure" in c) {
-      out.push(pen.text({ x: cx + 12, y: y + 21, w: inner, h: 32 }, [measure.fit(c.figure.value, inner, { size: 22, bold: true }, 1)], { size: 22, color: "accent", bold: true, wrap: false }));
-      out.push(pen.text({ x: cx + 12, y: y + 54, w: inner, h: box.h - 54 }, [measure.fit(c.figure.words, inner, { size: 12 }, Math.floor((box.h - 54) / (12 * 1.3)))], { size: 12, line: 1.3 }));
+      out.push(pen.text({ x: cx + 12, y: y - 3, w: inner, h: 32 }, [measure.fit(c.figure.value, inner, { size: 22, bold: true }, 1)], { size: 22, color: tone.mark, bold: true, wrap: false }));
+      out.push(pen.text({ x: cx + 12, y: y + 30, w: inner, h: h - 30 }, [measure.fit(c.figure.words, inner, { size: 12 }, Math.floor((h - 30) / (12 * 1.3)))], { size: 12, color: tone.words, line: 1.3 }));
     } else {
       const lead = measure.fit(c.point.lead, inner, { size: 12, bold: true }, 2);
-      const lines = Math.floor((box.h - 24) / (12 * 1.36)) - measure.wrap(lead, inner, { size: 12, bold: true }).length;
-      out.push(pen.text({ x: cx + 12, y: y + 24, w: inner, h: box.h - 24 }, [para(lead, { bold: true }), para(measure.fit(c.point.words, inner, { size: 12 }, Math.max(1, lines)))], { size: 12, line: 1.36 }));
+      const lines = Math.floor(h / (12 * 1.36)) - measure.wrap(lead, inner, { size: 12, bold: true }).length;
+      out.push(pen.text({ x: cx + 12, y, w: inner, h }, [para(lead, { bold: true }), para(measure.fit(c.point.words, inner, { size: 12 }, Math.max(1, lines)))], { size: 12, color: tone.words, line: 1.36 }));
     }
   });
   return out;
+}
+
+/** The so-what under the content of a wide form: its heading, then the columns. */
+function asideRow(pen: Pen, measure: Measure, box: Box, aside: Aside): Obj[] {
+  const { x, y, w } = box;
+  const heading = pen.text({ x, y, w, h: 18 }, [measure.fit(aside.heading ?? "So what", w, { size: SMALL, bold: true, caps: true, track: 0.1 }, 1)], { size: SMALL, color: "accent", bold: true, caps: true, track: 0.1 });
+  return [heading, ...asideColumns(pen, measure, { x, y: y + 24, w, h: box.h - 24 }, aside, { words: "ink", mark: "accent" })];
+}
+
+/** The so-what in a bar: its heading on the arrow, the columns beside it, short of the logo and page number. */
+function asideBar(pen: Pen, measure: Measure, bar: Box, aside: Aside): Obj[] {
+  const room = ARROW_W - 60;
+  const heading = measure.fit(aside.heading ?? "So what", room, { size: 22, bold: true }, 3);
+  return [
+    pen.text({ x: bar.x + 24, y: bar.y, w: room, h: bar.h }, [heading], { size: 22, color: "panel", bold: true, line: 1.2, valign: "middle" }),
+    ...asideColumns(pen, measure, { x: bar.x + 228, y: bar.y + 12, w: 860, h: bar.h - 24 }, aside, { words: "paneltext", mark: "panelmark" }),
+  ];
+}
+
+/** The section line as a progress strip: a bar and a name for each section, the current one marked. */
+function progress(pen: Pen, measure: Measure, at: Form["tracker"], sections: string[], section: string): Obj[] {
+  const gap = 8;
+  const w = Math.floor((at.w - gap * (sections.length - 1)) / sections.length);
+  return sections.flatMap((name, i) => {
+    const x = at.x + i * (w + gap);
+    const current = name === section;
+    const setting = { size: SMALL, bold: current, caps: true, track: 0.08 };
+    return [
+      pen.rect({ x, y: at.y - 9, w, h: 4 }, current ? "accent" : "neutral2", { role: "bleed" }),
+      pen.text({ x, y: at.y, w, h: 18 }, [measure.fit(name, w, setting, 1)], { ...setting, color: current ? "ink" : "muted", role: "tracker", wrap: false }),
+    ];
+  });
 }
 
 /** The footer: the source line (after a note), the footer words and the page number. */
 function footerObjects(pen: Pen, measure: Measure, g: Form, o: { source: string; note?: string; footer: string; page: number | null; logo: Logo }): Obj[] {
   const right = g.footer.x + g.footer.w;
   const logoInFooter = Boolean(o.logo) && !g.logo.onPanel;
-  const end = logoInFooter ? g.logo.x - 16 : right - (o.page === null ? 0 : PAGE_W + 16);
+  const end = logoInFooter ? g.logo.x - 16 : right - (o.page === null || g.page ? 0 : PAGE_W + 16);
+  const y = g.footer.y ?? FOOTER_Y;
   const wordsW = o.footer ? Math.min(360, Math.round(g.footer.w * 0.32)) : 0;
   const sourceW = end - (wordsW ? wordsW + 16 : 0) - g.footer.x;
   const out: Obj[] = [];
   const line = (words: string, most: number) => measure.fit(words, sourceW, { size: SMALL }, most);
   const lines: Para[] = [...(o.note ? [para(line(o.note, 1))] : []), ...(o.source ? [para(line(`Source: ${o.source}`, o.note ? 1 : 2))] : [])];
-  if (lines.length) out.push(pen.text({ x: g.footer.x, y: FOOTER_Y, w: sourceW, h: 34 }, lines, { size: SMALL, color: "muted", line: 1.4, placeholder: "source", role: "source" }));
+  if (lines.length) out.push(pen.text({ x: g.footer.x, y, w: sourceW, h: 34 }, lines, { size: SMALL, color: "muted", line: 1.4, placeholder: "source", role: "source" }));
   if (o.footer) {
-    out.push(pen.text({ x: end - wordsW, y: FOOTER_Y, w: wordsW, h: 34 }, [measure.fit(o.footer, wordsW, { size: SMALL }, 2)], { size: SMALL, color: "muted", line: 1.4, align: "right", role: "footer" }));
+    out.push(pen.text({ x: end - wordsW, y, w: wordsW, h: 34 }, [measure.fit(o.footer, wordsW, { size: SMALL }, 2)], { size: SMALL, color: "muted", line: 1.4, align: "right", role: "footer" }));
   }
-  if (o.page !== null) out.push(pen.text({ x: right - PAGE_W, y: 676, w: PAGE_W, h: 18 }, [String(o.page)], { size: SMALL, color: "muted", align: "right", wrap: false, placeholder: "number", role: "page" }));
+  if (o.page !== null) {
+    const at = g.page ?? { x: right - PAGE_W, y: 676, w: PAGE_W, h: 18 };
+    const look = g.page ? { size: 16, color: "paneltext" as Role, bold: true } : { size: SMALL, color: "muted" as Role };
+    out.push(pen.text(at, [String(o.page)], { ...look, align: "right", wrap: false, placeholder: "number", role: "page" }));
+  }
   return out;
 }
 
@@ -168,17 +214,28 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
   const g = design[o.form];
   const onBand = design.id === "band";
   const number = String(o.sections.indexOf(o.section) + 1).padStart(2, "0");
+  const onBar = g.aside === "bar";
   const objects: Obj[] = [];
-  const tracker: Para = {
-    runs: o.sections.flatMap((s, i) => [...(i ? [{ t: "    " }] : []), s === o.section ? { t: s, bold: true, color: (onBand ? "panelmark" : "accent") as Role } : { t: s }]),
-  };
-  objects.push(pen.text({ x: g.tracker.x, y: g.tracker.y, w: g.tracker.w, h: 18 }, [tracker], { size: SMALL, color: onBand ? "paneltext" : "muted", caps: true, track: 0.08, role: "tracker", wrap: false }));
+  if (onBar) {
+    objects.push(...progress(pen, measure, g.tracker, o.sections, o.section));
+  } else {
+    const tracker: Para = {
+      runs: o.sections.flatMap((s, i) => [...(i ? [{ t: "    " }] : []), s === o.section ? { t: s, bold: true, color: (onBand ? "panelmark" : "accent") as Role } : { t: s }]),
+    };
+    objects.push(pen.text({ x: g.tracker.x, y: g.tracker.y, w: g.tracker.w, h: 18 }, [tracker], { size: SMALL, color: onBand ? "paneltext" : "muted", caps: true, track: 0.08, role: "tracker", wrap: false }));
+  }
   objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : "ink"));
 
   const body = { ...g.body };
   const regions: Box[] = [];
-  const aside = o.aside && (o.aside.points?.length || o.aside.figure) ? o.aside : undefined;
-  if (g.aside === "panel") {
+  const aside = soWhat(o.aside);
+  if (g.aside === "bar") {
+    // The progress strip says which section this is; the bar holds the so-what.
+    if (aside) {
+      objects.push(...asideBar(pen, measure, g.panel, aside));
+      regions.push(g.panel);
+    }
+  } else if (g.aside === "panel") {
     // The side column: which section this is, and the so-what below.
     const ix = g.panel.x + 48;
     objects.push(badge(pen, ix + 16, 44, number, 16, "panelmark", "panel"));
