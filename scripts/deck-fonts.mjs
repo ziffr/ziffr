@@ -13,7 +13,7 @@ const HOST = "https://fonts.gstatic.com/s";
  * One entry per font a Theme can name whose openly licensed file Google serves. All are SIL Open Font License 1.1 (each family's
  * OFL.txt in github.com/google/fonts). `arial` and `georgia` are measured from Arimo and Gelasio, which were made with
  * the same widths. General Sans has no entry: its licence is not an open one, so a slide draws it in Arial. The fonts
- * Ziffr serves itself (spec 0074: Geologica, Bricolage Grotesque, Newsreader) have no entry yet and are drawn in Arial.
+ * Ziffr serves itself (spec 0074: Geologica, Bricolage Grotesque, Newsreader) have no entry yet: Geologica is drawn in Inter, the others in Arial.
  */
 export const DECK_FONTS = [
   { id: "arial", family: "Arimo", copyright: "Copyright 2020 The Arimo Project Authors", files: {

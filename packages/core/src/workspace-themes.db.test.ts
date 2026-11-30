@@ -34,6 +34,19 @@ describe("standard Themes and Theme files", () => {
     expect(events.filter((e) => e.kind.startsWith("theme.")).map((e) => [e.kind, e.objectName])).toEqual([["theme.imported", "Our look"], ["theme.added", "Paris"]]);
   });
 
+  it("with reuse, answers the Theme the Workspace has already instead of adding it twice, and checks the permission first", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const other = await ws(); const omar = await other.person("owner");
+    const theirs = await addStandardTheme(other.actor(omar), "survey", { reuse: true });
+    const id = await addStandardTheme(w.actor(sara), "survey", { reuse: true });
+    expect(id).not.toBe(theirs);
+    expect(await addStandardTheme(w.actor(sara), "survey", { reuse: true })).toBe(id);
+    await expect(addStandardTheme(w.actor(ben, "member"), "survey", { reuse: true })).rejects.toThrow(Forbidden);
+    expect((await themesOf(w.id)).filter((t) => t.name === "Survey")).toHaveLength(1);
+    // Found again by its tokens after a rename.
+    await db().from("themes").update({ name: "Board" }).eq("id", id);
+    expect(await addStandardTheme(w.actor(sara), "survey", { reuse: true })).toBe(id);
+  });
+
   it("imports a file exactly as it describes the Theme: no image, the slide settings kept", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const res = await importTheme(w.actor(sara), file);

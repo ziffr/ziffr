@@ -12,6 +12,11 @@ describe("the fonts a deck is drawn in", () => {
     expect(deckFonts({ fontHeading: "general-sans", fontBody: "general-sans" })).toEqual({ head: "arial", body: "arial" });
   });
 
+  it("are Inter for Geologica, which has no width table yet", () => {
+    expect(deckFonts({ fontHeading: "geologica-sharp", fontBody: "geologica" })).toEqual({ head: "inter", body: "inter" });
+    expect(deckFonts({ fontHeading: "newsreader", fontBody: "bricolage-grotesque" })).toEqual({ head: "arial", body: "arial" });
+  });
+
   it("are Georgia for serifs and Arial for the rest in the set any computer has", () => {
     expect(deckFonts({ fontHeading: "source-serif", fontBody: "geist-mono" }, "office")).toEqual({ head: "georgia", body: "arial" });
     expect(deckFonts({ fontHeading: "newsreader", fontBody: "geologica" }, "office")).toEqual({ head: "georgia", body: "arial" });

@@ -4,7 +4,7 @@ A **Theme** is the look of everything that shows numbers: colours for text, surf
 
 ## Start from something that works
 
-- **A standard Theme.** On **Themes**, the list under **Standard Themes** holds the six Ziffr delivers: Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo and Print. Look at one on real Widgets, add it to the Workspace, and change it.
+- **A standard Theme.** On **Themes**, the list under **Standard Themes** holds the seven Ziffr delivers: Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo, Print and Survey. Look at one on real Widgets, add it to the Workspace, and change it. Owners and Admins can also add one straight from the Theme picker of a dashboard or deck.
 - **Duplicate** one of your Themes and change the copy.
 - **Export as file** on any Theme, standard ones too, gives you a file to edit by hand.
 

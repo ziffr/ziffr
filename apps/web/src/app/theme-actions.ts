@@ -30,10 +30,11 @@ export async function duplicateTheme(fromId: number) {
   });
 }
 
-/** Adds one of Ziffr's standard Themes to the Workspace as a Theme of its own. */
-export async function addStandardTheme(key: string) {
+/** Adds one of Ziffr's standard Themes to the Workspace as a Theme of its own; with `reuse` (the Theme picker), one
+ * the Workspace has already is answered instead of a second copy. */
+export async function addStandardTheme(key: string, reuse?: boolean) {
   return attemptAsVisitor("theme-actions:addStandardTheme", async () => {
-    const id = await themes.addStandardTheme(await currentActor(), String(key ?? ""));
+    const id = await themes.addStandardTheme(await currentActor(), String(key ?? ""), { reuse: reuse === true });
     done();
     return id;
   });

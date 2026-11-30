@@ -238,7 +238,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 phone={<div className="md:hidden">{viewToggle}</div>}
                 share={current.role === "owner" ? { name: current.name, ownerId: current.owner_id, shares, groups: data.groups, reveals, canInvite } : null}
                 viewLinks={current.role === "owner"}
-                theme={editable ? { themes: data.themes, value: current.theme_id, onChange: (id) => setDashboardTheme(current.id, id) } : null}
+                theme={editable ? { themes: data.themes, value: current.theme_id, onChange: (id) => setDashboardTheme(current.id, id), canAdd: data.canEditThemes } : null}
                 menu={[
                   // On a phone, where the toolbar's buttons sit in a sheet that stays open, Add widget closes it first.
                   ...(mayChange ? [{ label: "Add widget", icon: <Plus aria-hidden />, phoneOnly: true, onSelect: () => setTimeout(add.openAdd, 0) }] : []),

@@ -439,6 +439,8 @@ A dashboard reads two ways. Switch with **Grid** and **Read** in the toolbar.
 
 **Present** shows the dashboard in its Theme on the whole screen, without panels or menus.
 
+Printing a dashboard's page from the browser offers the PDF under the dashboard's name.
+
 | Option | What it does |
 | --- | --- |
 | **Overview** | The whole dashboard as arranged, fitted to the screen. When it has so few rows that its Widgets would be stretched far taller than wide on a big screen, the Widgets keep a sensible shape instead and more of them sit in each row. On a narrow screen it stacks in reading order. Click or tap a Widget to show it alone. |
