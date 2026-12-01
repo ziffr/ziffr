@@ -12,6 +12,7 @@ import { ShareSheet } from "./share-sheet";
 import { useShowWhoCanSee } from "./who-can-see";
 import { useShowViewLinks } from "./view-links";
 import { useOpenVersions, VersionsSheetOpen } from "./versions-sheet";
+import { FontsPicker } from "./fonts-picker";
 import { ThemePicker } from "./theme-picker";
 import type { Group, Profile, Share, Theme } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,8 @@ export type ObjectToolbarProps = {
   share?: { name: string; ownerId: string; shares: Share[]; groups?: Group[]; reveals?: Record<string, string[]>; canInvite?: boolean; warning?: string } | null;
   viewLinks?: boolean;
   theme?: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; canAdd: boolean } | null;
+  /** The Fonts field under the Theme picker, for whoever may change the Theme; only shown where `theme` is. */
+  fonts?: React.ComponentProps<typeof FontsPicker> | null;
   /** This page's own entries at the top of the ⋯ menu, such as Make a deck. An entry with `sub` opens a submenu of
    * choices instead (a dashboard to add to); `danger` marks one that cannot be undone; `separated` puts a rule above it;
    * `checked` makes it a switch that shows whether it is on ("Home dashboard"), and `dimmed` draws it as off while it still answers. */
@@ -45,7 +48,7 @@ type SheetRow = { label: string; icon: React.ReactNode; checked?: boolean; go: (
 export type MenuEntry = { label: string; icon: React.ReactNode; onSelect?: () => void; sub?: { key: string | number; label: string; onSelect: () => void; separated?: boolean }[]; danger?: boolean; separated?: boolean; checked?: boolean; dimmed?: boolean; hint?: string; /** Only in the phone's sheet: a bigger screen has a button of its own for it. */ phoneOnly?: boolean };
 
 /** Share as the main button, the page's own buttons, and a ⋯ menu with Who can see this, View links, Theme and Versions. */
-export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, theme, menu, lead }: ObjectToolbarProps) {
+export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, theme, fonts, menu, lead }: ObjectToolbarProps) {
   const [open, setOpen] = useState<Open>(null);
   const [sheet, setSheet] = useState(false);
   const openVersions = useOpenVersions();
@@ -115,6 +118,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
             <DialogTitle>Theme</DialogTitle>
             <DialogDescription>The colours and fonts this {type} is drawn in. Ziffr&rsquo;s own screens keep their look.</DialogDescription>
             <ThemePicker {...theme} />
+            {fonts && <FontsPicker {...fonts} />}
           </DialogContent>
         </Dialog>
       )}
