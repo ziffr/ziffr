@@ -82,6 +82,19 @@ describe("replies by email", () => {
     expect(log![0].detail).toContain("“2” and “1”");
     expect(log![1].detail).toMatch(/^This Prompt asks for \w+ \d{4}, but “last month” is \w+ \d{4}\./);
   });
+  it("holds a reply that names more than one sender, for the person to confirm", async () => {
+    const { m, d, annMail } = await promptFor();
+    const other = address("other");
+    const send = async (change: (raw: string) => string) =>
+      receiveEmail(await parseInbound(change(reply({ from: annMail, token: d.reply_token!, text: "42" }))), { submission: quiet() });
+    expect(await send((raw) => raw.replace("Subject:", `From: ${other}\r\nSubject:`))).toBe("held");
+    expect(await send((raw) => raw.replace("Subject:", `From : ${other}\r\nSubject:`))).toBe("held");
+    expect(await send((raw) => raw.replace(`<${annMail}>`, `<${annMail}>, ${other}`))).toBe("held");
+    expect(await valuesOf(m.id)).toEqual([]);
+    // One sender whose quoted name holds a comma and an "@" is vouched for as before.
+    expect(await send((raw) => raw.replace("From: Someone", `From: "Lee, Ann @ work"`))).toBe("recorded");
+    expect(await valuesOf(m.id)).toMatchObject([{ value: 42, source: "mail" }]);
+  });
   it("puts a reply about a question into its Thread, and a Correction line as a proposed Correction", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
     const m = await w.metric(sara, { name: "Revenue" });
@@ -182,6 +195,10 @@ describe("replies by email", () => {
     } finally {
       process.env.ZIFFR_INBOUND_AUTHSERV_ID = "mx.provider.test";
     }
+    // Nor from a message that names more than one sender, though the provider's results pass.
+    for (const second of ["From: other@example.test", "From : other@example.test"])
+      expect(await receiveEmail(await approve({ headers: second })), second).toBe("unverified");
+    expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
     // Vouched for, it reaches the Approval itself (which finds no value waiting here, so says so).
     await expect(receiveEmail(await approve())).rejects.toThrow(/not waiting for this approval/);
   });
