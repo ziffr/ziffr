@@ -15,6 +15,7 @@ import { yearStartOf } from "./fiscal-year";
 import { submitFormLink } from "./form-submit";
 import { formatValue } from "./format";
 import { actionThread } from "./page-data";
+import { latestOfPeriod } from "./late-values";
 import { approvalQuestionForWeb } from "./approval-question";
 import { periodLabel } from "./periods";
 import { ownFormCode, schedule } from "./schedule";
@@ -109,14 +110,17 @@ export async function approvalToConfirm(actor: Actor, actionId: unknown): Promis
   if (!Number.isSafeInteger(id) || id < 1) throw refused;
   const t = await actionThread(actor, id);
   const a = t?.action;
-  if (!t || !a || a.purpose !== "approval" || a.assignee_id !== actor.personId || a.status !== "open" || !t.metric || !t.observation) throw refused;
+  if (!t || !a || a.purpose !== "approval" || a.assignee_id !== actor.personId || a.status !== "open" || !t.metric) throw refused;
+  // An Approval waiting is not tied to a value row by the engine (a Self-check is): what waits is the latest value of its period.
+  const held = t.observation ? { value: t.observation.value, submitter_id: t.observation.submitter_id } : await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start);
+  if (!held || held.value === null) throw refused;
   const [yearStart, style, people] = await Promise.all([yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId), peopleIn(actor.workspaceId)]);
-  const value = formatValue(t.metric, t.observation.value, style);
+  const value = formatValue(t.metric, held.value, style);
   const label = periodLabel(a.period_start, t.metric.period, yearStart);
-  const submitter = t.observation.submitter_id ? people.find((p) => p.id === t.observation!.submitter_id)?.name ?? "Someone who left" : "A program";
+  const submitter = held.submitter_id ? people.find((p) => p.id === held.submitter_id)?.name ?? "Someone who left" : "A program";
   // The question reads "Approve <Metric> for <period>: <value>, <reasons>. Reply ..."; the reasons are what follows the value.
   const words = approvalQuestionForWeb(a.question);
   const head = `Approve ${t.metric.name} for ${label}: ${value}`;
   const rest = words.startsWith(head) ? words.slice(head.length).replace(/^,\s*/, "").replace(/\.\s*$/, "").trim() : "";
-  return { metric: t.metric.name, period: label, value, submittedBy: submitter, reason: rest ? rest.slice(0, 300) : null };
+  return { metric: t.metric.name, period: label, value, submittedBy: submitter, reason: rest ? rest.slice(0, 300) : "Its Workflow asks for an Approval." };
 }
