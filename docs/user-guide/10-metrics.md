@@ -872,7 +872,7 @@ Reply to the email, in the thread of the Slack message, or to the Telegram messa
 
 Replies are taken for 30 days, only from the person the message went to, and only while they are still asked. Ziffr takes up to 20 replies to one message (2 more for each number of a combined one, at most 60). Automatic replies such as out-of-office notes are never read. A reply by email that nobody vouched for is [held until you confirm it](15-actions.md#replying-from-outside-ziffr): the page lists what it would record and the note it would save, and an offered change is a second button.
 
-**Kept Messages.** Slack, Telegram, email and the home page do not yet take values you send unasked (**Quick add**). Once they do, a message that records nothing, because none of your Metrics fits it or a choice is missing, is kept for you alone for 7 days, at most 50. Nobody else sees it in Ziffr. You finish or discard it; finishing follows the usual rules.
+**Without being asked (Quick add).** In your private chat with the Telegram bot, send a Metric's name or Other Name and the value, such as "Calories 900". If you submit to that Metric and it takes Telegram, Ziffr records it, answers with the total where you may see it, and offers **Undo**. When unsure, it asks with buttons. It also answers your own open request for that period. It takes up to 10 a minute and 200 a day, and none from a group, a forwarded message or a command, or where your account is connected in two Workspaces that could take it. A message that records nothing is kept for you alone for 7 days, at most 50. Slack, email and the home page take no such values yet.
 
 ## The personal form link
 
