@@ -19,9 +19,9 @@ import { sendingLimitDefault } from "./sending-limits";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { signDigestToken } from "./usage-digest-token";
-import { emailHtml, emailLogo, LOGO_CID, type EmailContent } from "./branded-email";
+import { emailHtml, emailLogo, LOGO_CID, WORDMARK_CID, ziffrEmailHtml, type EmailContent } from "./branded-email";
+import { EMAIL_WORDMARK_PNG } from "./email-wordmark.generated";
 import { appendedLink, buttonTo, plainWords, unlinked, type MailAction } from "./mail-links";
-import { themeLook } from "./theme-look";
 import { workspaceLook } from "./workspace-look";
 import { claimTrialSend, keepInOutbox } from "./trials";
 import { sendingHeldBack } from "./user-block";
@@ -71,7 +71,7 @@ export async function brandedParts(workspaceId: string, content: Pick<EmailConte
 }
 
 /** The HTML of an email that carries no Workspace's brand. */
-const inZiffrsLook = (content: Pick<EmailContent, "text" | "stop" | "action">) => emailHtml(themeLook(undefined, "Ziffr"), { ...content, sentBy: "Sent by Ziffr." });
+const inZiffrsLook = (content: Pick<EmailContent, "text" | "stop" | "action">) => ziffrEmailHtml({ ...content, sentBy: "Sent by Ziffr." });
 
 /** An email as it leaves, whoever worded it: the plain text with each address Ziffr added (its action and its stop
  * link) on a line of its own in angle brackets, and always an HTML part beside it, in Ziffr's own look when the caller
@@ -172,18 +172,32 @@ export function smtpTransportWith(settings: Settings): MailTransport {
 /** The message handed to the SMTP library: sender, parts and headers. */
 export function smtpMessage(mail: OutgoingMail, settings: Settings): SendMailOptions {
   const name = String(settings.ZIFFR_MAIL_FROM).match(/^\s*([^<]+?)\s*</)?.[1];
+  const attachments = pictures(mail);
   return {
     // "<Workspace> via Ziffr": the Workspace's name is a label, Ziffr's own sender name stays in it.
     from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address: fromAddress(settings) } : name ? { name: headerSafe(name), address: fromAddress(settings) } : fromAddress(settings),
     to: mail.to, subject: mail.subject, text: mail.text, ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     ...(mail.html ? { html: mail.html } : {}),
-    ...(mail.html && mail.logo ? { attachments: [{ filename: mail.logo.contentType === "image/png" ? "logo.png" : "logo.jpg", cid: LOGO_CID, content: mail.logo.content, contentType: mail.logo.contentType, contentDisposition: "inline" as const }] } : {}),
+    ...(attachments.length ? { attachments } : {}),
     // Automated mail: no out-of-office replies to it (RFC 3834). One-click unsubscribe where it applies (RFC 8058).
     headers: {
       "Auto-Submitted": "auto-generated",
       ...(mail.unsubscribe ? { "List-Unsubscribe": `<${mail.unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
     },
   };
+}
+
+// The pictures the HTML shows, attached inline: the Workspace's logo, and Ziffr's wordmark where the layout names it.
+// Words people wrote cannot name one: their quotes are escaped in the HTML.
+function pictures(mail: OutgoingMail) {
+  const { html, logo } = mail;
+  if (!html) return [];
+  const inline = (filename: string, cid: string, content: Buffer, contentType: string) => ({ filename, cid, content, contentType, contentDisposition: "inline" as const });
+  return [
+    ...(logo ? [inline(logo.contentType === "image/png" ? "logo.png" : "logo.jpg", LOGO_CID, logo.content, logo.contentType)] : []),
+    ...(["light", "dark"] as const).filter((ground) => html.includes(`src="cid:${WORDMARK_CID[ground]}"`))
+      .map((ground) => inline(`${WORDMARK_CID[ground]}.png`, WORDMARK_CID[ground], Buffer.from(EMAIL_WORDMARK_PNG[ground], "base64"), "image/png")),
+  ];
 }
 
 /** The SMTP transport of the settings in effect when it sends. */
