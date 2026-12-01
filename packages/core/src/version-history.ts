@@ -236,7 +236,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // As a save stores it: a text box lists only the Metrics its words ask for, which were checked above.
       s.document = withoutUnaskedMetrics(s.document);
       await visitorSharedStaysSeen(actor, "deck", id, deckMetricIds(s.document, deckMade));
-      mustRestore(await db().from("decks").update({ name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), ...(s.footer !== undefined ? { footer: s.footer } : {}), document: s.document, updated_at: at }).eq("id", id).eq("workspace_id", ws));
+      // As a dashboard: a Version without a Font Set clears the pick, and only a key Ziffr knows is written back.
+      mustRestore(await db().from("decks").update({ name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), font_set: fontSet(s.font_set)?.key ?? null, ...(s.footer !== undefined ? { footer: s.footer } : {}), document: s.document, updated_at: at }).eq("id", id).eq("workspace_id", ws));
       break;
     case "snapshot": {
       // Only the words come back; the numbers never changed. Once shown, it says its words changed since.

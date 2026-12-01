@@ -63,7 +63,13 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
     // A Font Set is kept only where one is picked, so a Version without it means none (spec 0078).
     return { snapshot: { name: dash.name, theme_id: dash.theme_id, ...(dash.font_set ? { font_set: dash.font_set } : {}), intro: dash.intro ?? "", widgets }, ws };
   }
-  if (type === "deck") return loaded((await db().from("decks").select("workspace_id, name, theme_id, footer, document").eq("id", id).single()).data);
+  if (type === "deck") {
+    const { data } = await db().from("decks").select("workspace_id, name, theme_id, font_set, footer, document").eq("id", id).single();
+    if (!data) return null;
+    // A Font Set is kept only where one is picked, as for a dashboard.
+    const { font_set, ...deck } = data;
+    return loaded({ ...deck, ...(font_set ? { font_set } : {}) });
+  }
   if (type === "workflow") {
     // The config is opened here (its numbers are sealed in the row) and sealed again for the Version when stored.
     const { data } = await db().from("workflows").select("id, workspace_id, name, config").eq("id", id).single();

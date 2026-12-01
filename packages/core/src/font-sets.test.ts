@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { FONT_IDS } from "@ziffr/pack/kinds";
 import { FONT_WIDTHS } from "./deck-drawing/font-widths.generated";
-import { FONT_SETS, fontSet, inFontSet, themeDrawn, themeFontNames, withFontSet } from "./font-sets";
+import { FONT_SETS, fontSet, inFontSet, inFontSetAlone, themeDrawn, themeFontNames, withFontSet } from "./font-sets";
 import { themeLook } from "./theme-look";
 import { fontHrefs, FONTS } from "./themes";
 import type { Theme, ThemeTokens } from "./types";
@@ -65,6 +65,14 @@ describe("the fonts drawn", () => {
     expect(themeLook(drawn.themes[0], "Acme")).toMatchObject({ fontHeading: "arial", fontBody: "arial" });
     expect(inFontSet(data, "classic", "office").themes[0].tokens).toMatchObject({ fontHeading: "georgia", accent: "#112233" });
     expect(data.themes[0].tokens).toBe(theme);
+  });
+
+  it("name no pick to someone who only reads a deck, whether or not a set applies", () => {
+    const data = { themes: [{ id: 1, tokens: theme } as Theme], teamFontSet: "editorial", other: 1 };
+    expect(inFontSetAlone(data, "classic").themes.map((t) => fonts(t.tokens))).toEqual([["georgia", "arial", "arial"]]);
+    expect(inFontSetAlone(data, null).themes.map((t) => fonts(t.tokens))).toEqual([["playfair", "source-serif", "source-serif"]]);
+    for (const sent of [inFontSetAlone(data, null), inFontSetAlone({ ...data, teamFontSet: "retired" }, null)]) expect(sent).not.toHaveProperty("teamFontSet");
+    expect(inFontSetAlone(data, null).other).toBe(1);
   });
 
   it("are named for the picker's first entry, each font once", () => {

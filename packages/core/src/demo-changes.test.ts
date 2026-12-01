@@ -27,7 +27,7 @@ const OPENED_9 = [
   "convert-actions:addSnapshotToDeck", "convert-actions:addToDeck", "convert-actions:makeDeck", "convert-actions:makeDeckFromSnapshot", "deck-actions:createDeck", "deck-actions:deleteDeck", "deck-actions:renameDeck",
   "deck-actions:saveDeck", "deck-actions:setDeckFooter", "deck-workflow-template-actions:createDeckFromTemplate", "deck-workflow-template-actions:saveAsDeckTemplate",
   "snapshot-actions:deleteSnapshot", "snapshot-actions:editSnapshotWords", "snapshot-actions:showSnapshot", "snapshot-actions:takeSnapshot",
-  "template-actions:saveSlideLayout", "theme-actions:setDeckTheme",
+  "template-actions:saveSlideLayout", "theme-actions:setDeckFontSet", "theme-actions:setDeckTheme",
 ];
 /** What ticket 11 opened: Metrics, Targets and Projections, Tags, Questions and Tasks, Shares and Groups among the made-up people, the preferred channel. */
 const OPENED_11 = [

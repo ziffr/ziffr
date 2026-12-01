@@ -13,6 +13,9 @@ vi.mock("@/app/made-deck-actions", () => ({ clearMadeAnswers: calls.clear, saveM
 vi.mock("@/app/deck-file-actions", () => ({ readDeckForFile: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, onClick, ...rest }: { href: string; children: React.ReactNode; onClick?: (e: React.MouseEvent) => void }) => <a href={href} {...rest} onClick={(e) => { onClick?.(e); if (!e.defaultPrevented) calls.push(href); e.preventDefault(); }}>{children}</a> }));
 vi.mock("@/components/theme-picker", () => ({ ThemePicker: () => null }));
+// The Fonts field has tests of its own (components); its action runs on the server.
+vi.mock("@/components/fonts-picker", () => ({ FontsPicker: () => null }));
+vi.mock("@/app/theme-actions", () => ({ setDeckFontSet: vi.fn() }));
 // Sharing, View Links and deleting have tests of their own: here only who gets the way to them.
 vi.mock("@/components/share-sheet", () => ({ ShareSheet: () => <button type="button">Share</button> }));
 vi.mock("@/components/view-links", () => ({ useShowViewLinks: () => calls.links }));

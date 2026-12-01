@@ -425,6 +425,7 @@ const OPEN: readonly string[] = [
   "theme-actions:saveTheme",
   "theme-actions:setDashboardFontSet",
   "theme-actions:setDashboardTheme",
+  "theme-actions:setDeckFontSet",
   "theme-actions:setDeckTheme",
   "version-actions:nameVersion",
   // Ticket 11: Metrics (archive and restore of a visitor's own, their details and Sources), Targets and Projections removed, Tags,

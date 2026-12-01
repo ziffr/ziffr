@@ -184,13 +184,14 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // Read from the deck this link shows, so a widget added since cannot make a Metric go out whole again.
   const cut = shownData(full, ids, obj.theme_id ?? null, totals);
   // A deck's gap table of a Total draws rows only of the Metrics the link shows anyway.
-  // A dashboard goes out in the fonts picked now; a frozen link keeps them with its colours. Decks take no Font Set yet.
-  const data = type === "deck" ? dataAsOfEach(withLists(cut, full.totalLists, ids), deckAsOf(document)) : inFontSet(cut, obj.font_set, full.teamFontSet);
+  const shownNow = type === "deck" ? dataAsOfEach(withLists(cut, full.totalLists, ids), deckAsOf(document)) : cut;
+  // It goes out in the fonts picked now, and no pick is named; a frozen link keeps them with its colours.
+  const data = inFontSet(shownNow, obj.font_set, full.teamFontSet);
   return { type, id, name: obj.name, themeId: obj.theme_id ?? null, data, widgets, document, footer: type === "deck" ? obj.footer : undefined, intro: type === "dashboard" ? String(obj.intro ?? "") : undefined, asOf: new Date().toISOString() };
 }
 
 /** What a made deck's link reads of the deck's row. */
-type DeckRow = { id: number; workspace_id: string; owner_id: string; name: string; theme_id: number | null; footer: string | null; document: unknown; made: unknown };
+type DeckRow = { id: number; workspace_id: string; owner_id: string; name: string; theme_id: number | null; font_set: string | null; footer: string | null; document: unknown; made: unknown };
 
 /** A deck Ziffr makes, as a View Link shows it (spec 0069; GLOSSARY: Slide, View Link). A slide goes out whole or not
  * at all: not hidden, there when the link was made, and every Metric it lists seen by the deck's owner now and agreed
@@ -209,7 +210,7 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // Only the Metrics of the slides that go out, not every one the link was made with.
   const ids = new Set(slides.flatMap((s) => s.metrics));
   const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));
-  const data = withLists(shownData(full, ids, obj.theme_id ?? null, totals), full.totalLists, ids);
+  const data = inFontSet(withLists(shownData(full, ids, obj.theme_id ?? null, totals), full.totalLists, ids), obj.font_set, full.teamFontSet);
   return { type: "deck", id: obj.id, name: obj.name, themeId: obj.theme_id ?? null, data, document: { ...description, slides }, footer: obj.footer, asOf: new Date().toISOString() };
 }
 

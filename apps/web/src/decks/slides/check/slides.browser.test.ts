@@ -1,5 +1,5 @@
 // The browser check of the deck slides (spec 0069; GLOSSARY: Slide, Slide Type, Deck Design, Theme): every slide type in
-// every design, both emphases, every check Theme and both font sets, drawn by the screen renderer in a headless
+// every design, both emphases, every check Theme, every Font Set and both drawings of fonts, drawn by the screen renderer in a headless
 // Chromium and measured there (quality-check.ts). ZIFFR_SLIDE_PICTURES=<folder> also saves pictures of the slides.
 import { readdirSync, readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -17,6 +17,7 @@ import { DECK_FONT_FAMILIES, type DeckFont } from "@ziffr/core/deck-drawing/font
 import { createMeasure } from "@ziffr/core/deck-drawing/measure";
 import { createPen, TYPE_SCALE } from "@ziffr/core/deck-drawing/objects";
 import { SLIDE_TYPES } from "@ziffr/core/deck-drawing/slides/index";
+import { FONT_SETS, withFontSet } from "@ziffr/core/font-sets";
 
 import { deckFontFaces } from "../../../../../../scripts/deck-fonts.mjs";
 import { slideFontStack } from "../fonts";
@@ -159,6 +160,25 @@ describe("the deck slides in a browser", () => {
     }
     // A name made to be hard may break a line badly; nothing may be clipped, overlap or leave its place.
     expect(found.filter((f) => !f.includes("headline balance")).slice(0, 60)).toEqual([]);
+  });
+
+  // A deck in each Font Set (spec 0078), on the colours of one Theme with its logo and footer: the deck and the
+  // samples, then the hard deck. A file's Arial and Georgia are checked with the Themes.
+  it.each(DESIGNS)("pass the check in every Font Set, %s design", async (design) => {
+    const light = THEMES["ziffr-light"]!;
+    const hard = hardDeck(packNames());
+    const found: string[] = [];
+    for (const set of FONT_SETS) {
+      const theme = { ...light, tokens: withFontSet(light.tokens, set.key, null) };
+      for (const emphasis of ["strong", "quiet"] as const) {
+        for (const [i, deck] of [{}, ...sampleDecks()].entries()) {
+          found.push(...(await deckFaults(`${design}/${set.key}/${emphasis}/${i}`, realistic(design, "ziffr-light", { theme, emphasis, ...deck }))));
+        }
+      }
+      const input = realistic(design, "ziffr-light", { ...hard, theme: { ...theme, slides: { ...theme.slides, footer: hard.footer } } });
+      found.push(...(await deckFaults(`${design}/${set.key}/hard`, input)).filter((f) => !f.includes("headline balance")));
+    }
+    expect(found.slice(0, 60)).toEqual([]);
   });
 
   it("catches planted faults", async () => {

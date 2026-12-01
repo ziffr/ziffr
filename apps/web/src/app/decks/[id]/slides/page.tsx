@@ -29,5 +29,5 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   const sharing = read.deck.role === "owner"
     ? { ownerId: viewer, people: data.people, shares: await getRawShares(), groups: await getGroups(), canInvite: can(actor, "manage-members"), reveals: await revealedBy(await deckMetricsToShare(actor, id), viewer) }
     : null;
-  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} sharing={sharing} />;
+  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} sharing={sharing} />;
 }
