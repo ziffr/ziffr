@@ -64,6 +64,8 @@ Each email gets a reply address of its own, `reply+<token>@<your inbound domain>
   - a message it has already taken;
   - replies after 30 days.
 
+**Values sent without being asked.** A Member can make an address of their own, `add+<secret>@<your inbound domain>`, under Your Deliveries ([spec 0077](../specs/0077-quick-add.md)). It needs nothing more than the setup above: route every address of the inbound domain to the same endpoint. A message counts only from the address the Workspace keeps for that person. With `ZIFFR_INBOUND_AUTHSERV_ID` set and the sender vouched for, it is taken at once; unvouched, it is held until the person confirms it. Ziffr keeps only a hash of the secret; your mail provider sees the full address, so treat its logs as private.
+
 ### A forwarder on Cloudflare Email Routing
 
 Cloudflare Email Routing can send incoming mail to an Email Worker, which forwards it signed. Add `ZIFFR_URL` and `ZIFFR_INBOUND_SECRET` as the Worker's variables, and route `*@in.ziffr.example.com` to it:
