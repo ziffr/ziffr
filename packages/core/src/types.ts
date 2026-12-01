@@ -19,7 +19,7 @@ export type Format = "number" | "currency" | "percent";
 export type UnitPosition = "before" | "after";
 /** Where values can arrive from (GLOSSARY: Source). "api" is a program with an Access Key; a Metric takes it where it
  * takes its personal form link, since both use the Submitter's own Token. */
-export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram";
+export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams";
 
 /** A person in the workspace, with where Connectors reach them. */
 export type Profile = {
@@ -343,6 +343,8 @@ export type CanvasData = {
   series: Record<string, Point[]>;
   people: Profile[];
   openActions: Record<number, number>;
+  /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
+  teamsOffered?: boolean;
   /** Submitters per metric id (from Tokens). */
   submitters: Record<number, string[]>;
   /** Target Series and Projections per metric id (GLOSSARY). */

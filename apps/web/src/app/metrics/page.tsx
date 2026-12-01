@@ -24,6 +24,7 @@ import { TagChips } from "@/components/tag-chips";
 import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
 import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
+import { offeredWays } from "@ziffr/core/teams-api";
 
 // A filter chip of the row above the list: 44 px tall to tap on a phone, small beside a pointer.
 const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--color-ink-2)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
@@ -174,7 +175,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       )}
                       <QuickLookButton slug={m.slug} name={m.name} />
                       <div className="mt-0.5 text-xs text-muted-foreground max-sm:text-sm">
-                        {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${m.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}`}
+                        {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${offeredWays(m.sources).map((s) => SOURCE_LABEL[s]).join(" or ")}`}
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>

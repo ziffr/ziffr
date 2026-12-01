@@ -575,7 +575,8 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         Send via
         <select value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="h-8 min-w-0 flex-1 rounded-[var(--radius-input)] border border-input bg-card px-2">
           <option value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</option>
-          {CONNECTOR_IDS.map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
+          {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
+          {CONNECTOR_IDS.filter((c) => c !== "teams").map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
         </select>
       </label>
       <Button type="submit" className="w-full" disabled={pending || !text.trim()}>{kind === "task" ? "Assign task" : "Send question"}</Button>

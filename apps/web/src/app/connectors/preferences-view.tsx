@@ -19,7 +19,7 @@ const KINDS: { id: PreferenceKind; label: string }[] = [
 ];
 
 /** The table of who gets what, where. */
-export function Preferences({ viewer, isOwner, people, prefs }: { viewer: string; isOwner: boolean; people: Profile[]; prefs: PrefRow[] }) {
+export function Preferences({ viewer, isOwner, people, prefs, offerTeams }: { offerTeams: boolean; viewer: string; isOwner: boolean; people: Profile[]; prefs: PrefRow[] }) {
   const [pending, start] = useTransition();
   const pref = (user: string | null, kind: PreferenceKind) => prefs.find((p) => p.user_id === user && p.kind === kind)?.connector ?? null;
   // Prompts go by every way in a person's list, in order (prefs arrive in their order).
@@ -46,7 +46,7 @@ export function Preferences({ viewer, isOwner, people, prefs }: { viewer: string
                 <td key={k.id} className="py-2 pr-3 max-sm:block max-sm:pr-0 max-sm:pb-0">
                   <span aria-hidden className="mb-1 block text-xs text-muted-foreground sm:hidden">{k.label}</span>
                   {k.id === "reminder" ? (
-                    <PromptWays list={list(row.id, k.id)} teamDefault={list(null, k.id)} team={row.id === null} disabled={!row.can || pending} label={`${k.label} for ${row.label}`} onChange={(next) => save(row.id, k.id, next)} />
+                    <PromptWays offerTeams={offerTeams} list={list(row.id, k.id)} teamDefault={list(null, k.id)} team={row.id === null} disabled={!row.can || pending} label={`${k.label} for ${row.label}`} onChange={(next) => save(row.id, k.id, next)} />
                   ) : (
                   <select
                     aria-label={`${k.label} for ${row.label}`}
@@ -56,7 +56,7 @@ export function Preferences({ viewer, isOwner, people, prefs }: { viewer: string
                     className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 disabled:opacity-70"
                   >
                     {row.id !== null && <option value="">Team default ({CONNECTORS[pref(null, k.id) ?? "email"].label})</option>}
-                    {CONNECTOR_IDS.map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
+                    {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || pref(row.id, k.id) === c).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
                   </select>
                   )}
                 </td>

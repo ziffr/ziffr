@@ -1,14 +1,17 @@
 // What works here (spec 0021; GLOSSARY: Connector, Source, Trial Workspace, Demo Mode): for each way in and out of
 // Ziffr, whether it is real, simulated or off where the person is, why, and the limit that applies. Built from the
-// settings in effect and the checks the delivery queue and the API use (mailEnabled, slackSends, telegramOnIn, the
+// settings in effect and the checks the delivery queue and the API use (mailEnabled, slackSends, teamsSends, telegramOnIn, the
 // demo and trial rules), so the explanation can never say "real" while the queue keeps a message back. Every page that sets
-// expectations reads this; none writes its own list. It holds no workspace data beyond whether Slack or Telegram is on.
+// expectations reads this; none writes its own list. It holds no workspace data beyond whether Slack, Teams or Telegram is on.
+// Teams is listed only while the server offers it (spec 0076, ZIFFR_TEAMS_PREVIEW).
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { inboundEnabled, mailEnabled } from "./mail";
 import { settingsInEffect, settingsInEffectStrict, type Settings } from "./settings-in-effect";
 import { slackEnabled } from "./slack-api";
 import { slackSends } from "./slack-send";
+import { teamsApp, teamsPreview } from "./teams-api";
+import { teamsSends } from "./teams-send";
 import { telegramEnabled } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -16,7 +19,7 @@ import { trialEndsAt, trialSettings } from "./trials";
 import { trialLimitsFrom } from "./trial-limits";
 
 /** The ways values and messages travel, in the order pages list them. */
-export const WAYS = ["email", "email-replies", "slack", "telegram", "web-form", "api", "mcp", "feeds", "whatsapp", "tickets"] as const;
+export const WAYS = ["email", "email-replies", "slack", "teams", "telegram", "web-form", "api", "mcp", "feeds", "whatsapp", "tickets"] as const;
 /** One of those ways. */
 export type Way = (typeof WAYS)[number];
 
@@ -24,7 +27,7 @@ export type Way = (typeof WAYS)[number];
 export type WayState = { way: Way; label: string; state: "real" | "simulated" | "off"; reason: string; limit: string | null };
 
 const LABEL: Record<Way, string> = {
-  email: "Email", "email-replies": "Replies by email", slack: "Slack", telegram: "Telegram", "web-form": "Web form",
+  email: "Email", "email-replies": "Replies by email", slack: "Slack", teams: "Teams", telegram: "Telegram", "web-form": "Web form",
   api: "API", mcp: "AI assistants (MCP)", feeds: "Feeds", whatsapp: "WhatsApp", tickets: "Ticket system",
 };
 
@@ -34,14 +37,16 @@ const way = (w: Way, state: WayState["state"], reason: string, limit: string | n
  * unless others are given. */
 export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: Settings): Promise<WayState[]> {
   const env = given ?? (await settingsInEffect());
+  // While Teams is being built, a server without the preview switch does not mention it.
+  const listed = (all: WayState[]) => all.filter((w) => w.way !== "teams" || teamsPreview(env));
   if (actor.workspaceId === DEMO_WORKSPACE_ID) {
     const sim = "The demo sends nothing: messages appear in the Outbox, and you answer them in the simulator.";
-    return [
-      way("email", "simulated", sim), way("email-replies", "simulated", sim), way("slack", "simulated", sim), way("telegram", "simulated", sim),
+    return listed([
+      way("email", "simulated", sim), way("email-replies", "simulated", sim), way("slack", "simulated", sim), way("teams", "simulated", sim), way("telegram", "simulated", sim),
       way("web-form", "simulated", "Form links open, for the demo's made-up people, but nothing sent there is saved."),
       way("api", "off", "The demo has no Access Keys, so programs cannot reach it."), way("mcp", "off", "The demo has no Access Keys, so assistants cannot reach it."),
       way("feeds", "off", "The demo has no Feeds."), way("whatsapp", "simulated", sim), way("tickets", "simulated", sim),
-    ];
+    ]);
   }
   const ends = await trialEndsAt(actor.workspaceId);
   const trial = ends !== null;
@@ -49,11 +54,11 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
   const ended = trial && ends!.getTime() <= Date.now();
   if (ended) {
     const gone = "This trial has ended: nothing is sent or taken any more.";
-    return WAYS.map((w) => way(w, "off", gone));
+    return listed(WAYS.map((w) => way(w, "off", gone)));
   }
-  const toTeam = trial ? `To you and the colleagues who accepted their invitation, never to Contacts: at most ${limits.messagesPerDay} messages a day over email, Slack and Telegram together.` : null;
-  const [slackOn, telegramOn] = await Promise.all([slackSends(actor.workspaceId), telegramOnIn(actor.workspaceId)]);
-  return [
+  const toTeam = trial ? `To you and the colleagues who accepted their invitation, never to Contacts: at most ${limits.messagesPerDay} messages a day over ${teamsPreview(env) ? "email, Slack, Teams and Telegram" : "email, Slack and Telegram"} together.` : null;
+  const [slackOn, teamsConnected, telegramOn] = await Promise.all([slackSends(actor.workspaceId), teamsSends(actor.workspaceId), telegramOnIn(actor.workspaceId)]);
+  return listed([
     mailEnabled(env) ? way("email", "real", trial ? "Sent to the address each person signed in with." : "Sent to each person's own address.", toTeam)
       : way("email", "simulated", "This Ziffr has no mail server, so emails stay in the Outbox. Whoever runs it can set one up on its Installation settings page."),
     inboundEnabled(env) ? way("email-replies", "real", "Replying to an email with a number records it.")
@@ -61,6 +66,9 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     !slackEnabled(env) ? way("slack", "simulated", "This Ziffr has no Slack app, so Slack messages stay in the Outbox. Whoever runs it can set one up on its Installation settings page.")
       : slackOn ? way("slack", "real", trial ? "Direct messages to you and your colleagues in your Slack workspace." : "Direct messages in your Slack workspace.", toTeam)
         : way("slack", "off", "Not connected yet: an Owner or Admin connects a Slack workspace on the Connectors page."),
+    !teamsApp(env) ? way("teams", "simulated", "This Ziffr has no Teams bot, so Teams messages stay in the Outbox. Whoever runs it can set one up on its Installation settings page.")
+      : teamsConnected ? way("teams", "real", "Private messages from Ziffr's bot to people of your organisation who have its app.", toTeam)
+        : way("teams", "off", "Not connected yet: an Owner or Admin connects Teams on the Connectors page."),
     !telegramEnabled(env) ? way("telegram", "simulated", "This Ziffr has no Telegram bot, so Telegram messages stay in the Outbox. Whoever runs it can add one on its Installation settings page.")
       : telegramOn ? way("telegram", "real", "Messages from the bot once each person connects their Telegram on the Connectors page.", toTeam)
         : way("telegram", "off", "Turned off: an Owner or Admin turns Telegram on on the Connectors page."),
@@ -70,7 +78,7 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     way("feeds", "real", "Programs such as an n8n automation send values with a Feed Key.", trial ? `At most ${limits.feeds} Feeds with ${limits.feeds} keys each.` : null),
     way("whatsapp", "simulated", "Not available yet: WhatsApp messages stay in the Outbox."),
     way("tickets", "simulated", "Not available yet: tickets stay in the Outbox."),
-  ];
+  ]);
 }
 
 /** What this Ziffr offers someone who has not signed in (the demo, and whether trials are offered and what works in
@@ -106,12 +114,12 @@ export async function waysTried(actor: Pick<Actor, "workspaceId" | "role">): Pro
   const by = (source: string) => count(db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("source", source));
   const { data: feeds } = await db().from("feeds").select("person_id").eq("workspace_id", ws);
   const feedIds = (feeds ?? []).map((f) => f.person_id as string);
-  const [email, slack, telegram, form, keyed, fed, replied] = await Promise.all([
-    by("mail"), by("slack"), by("telegram"), by("web_form"),
+  const [email, slack, teams, telegram, form, keyed, fed, replied] = await Promise.all([
+    by("mail"), by("slack"), by("teams"), by("telegram"), by("web_form"),
     // A value sent with a person's Access Key: by a program or an assistant, which look the same to Ziffr.
     count(db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).not("access_key_id", "is", null)),
     feedIds.length ? count(db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("submitter_id", feedIds)) : Promise.resolve(false),
     count(db().from("inbound_emails").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("outcome", ["recorded", "replied", "corrected"])),
   ]);
-  return { ...none, email, "email-replies": replied && email, slack, telegram, "web-form": form, api: keyed, mcp: keyed, feeds: fed };
+  return { ...none, email, "email-replies": replied && email, slack, teams, telegram, "web-form": form, api: keyed, mcp: keyed, feeds: fed };
 }

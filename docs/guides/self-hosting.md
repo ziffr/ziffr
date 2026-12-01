@@ -285,9 +285,9 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
 | `ZIFFR_LIMIT_EMAILS_PER_WORKSPACE_PER_DAY` | Emails per Workspace per day | `500` | The emails one Workspace may send in 24 hours; the rest wait in the queue. A small mail provider may allow a few hundred in all. 50 to 100,000; empty: 500. |
-| `ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY` | Telegram and Slack messages per Workspace per day | `500` | The same cap for each of the two: a Workspace may send this many Telegram messages and this many Slack messages in 24 hours. The providers' own limits stay below it. 50 to 50,000; empty: 500. |
+| `ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY` | Telegram, Slack and Teams messages per Workspace per day | `500` | A Workspace may send this many messages by each of the three in 24 hours. The providers' own limits stay below it. 50 to 50,000; empty: 500. |
 | `ZIFFR_LIMIT_EMAILS_PER_PERSON_PER_DAY` | Emails per person per day | `300` | The emails one person may cause in 24 hours as the sender of requests, questions and notices, over all their Workspaces. 20 to 5,000; empty: 300. |
-| `ZIFFR_LIMIT_SEND_ATTEMPTS` | Tries per message | `5` | How often a queued email, Telegram or Slack message is tried before it counts as failed. A flaky mail server may need more. 1 to 10; empty: 5. |
+| `ZIFFR_LIMIT_SEND_ATTEMPTS` | Tries per message | `5` | How often a queued email or chat message is tried before it counts as failed. A flaky mail server may need more. 1 to 10; empty: 5. |
 | `ZIFFR_LIMIT_ALERTS_PER_WORKSPACE` | Alerts per Workspace | `500` | The most Alerts one Workspace may hold in all. Those it holds above a lowered number stay. 50 to 10,000; empty: 500. |
 | `ZIFFR_LIMIT_ALERT_MESSAGES_PER_WORKSPACE_PER_DAY` | Alert messages per Workspace per day | `2000` | The messages Alerts may send for one Workspace in a day, over all channels. After it Alerts still fire into the list; only the messages wait for tomorrow. 100 to 100,000; empty: 2,000. |
 | `ZIFFR_LIMIT_INVITATION_EMAILS_PER_WORKSPACE_PER_DAY` | Invitation emails per Workspace per day | `50` | The invitation emails one Workspace may send in 24 hours. Each person may still send at most 50 a day. 10 to 2,000; empty: 50. |
