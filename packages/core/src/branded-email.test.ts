@@ -1,6 +1,9 @@
-// The email layout (ticket #542): escaping, links, dark-mode colours, the logo and the plain-text rule.
+// The email layout (tickets #542, #1649): escaping, links, dark-mode colours, the logo, Ziffr's own look and its wordmark.
 import { describe, expect, it } from "vitest";
-import { emailHtml, emailLogo, emailLogoType, LOGO_CID } from "./branded-email";
+import { EMAIL_COLOURS, EMAIL_FONT_STACK, EMAIL_RADIUS } from "@ziffr/design-tokens/email";
+import { emailHtml, emailLogo, emailLogoType, LOGO_CID, WORDMARK_CID, WORDMARK_SIZE, ziffrEmailHtml } from "./branded-email";
+import { EMAIL_WORDMARK_PNG } from "./email-wordmark.generated";
+import { smtpMessage } from "./mail";
 import { themeLook } from "./theme-look";
 import { STANDARD_THEMES } from "./standard-themes";
 import { STARTER_THEME } from "./themes";
@@ -30,7 +33,7 @@ describe("emailHtml", () => {
     expect(emailHtml(night, { text: "Hi" })).not.toContain("prefers-color-scheme");
     const forced = emailHtml(look, { text: "Hi" }, { scheme: "dark" });
     expect(forced).not.toContain("prefers-color-scheme");
-    expect(forced).toContain("#101216");
+    expect(forced).toContain(EMAIL_COLOURS.dark.background);
   });
   it("shows the preheader and the footer lines", () => {
     const html = emailHtml({ ...look, footer: "Line one" }, { text: "Hi", preheader: "Short" });
@@ -50,5 +53,56 @@ describe("emailLogo", () => {
     expect(emailLogoType({ logo: "data:image/webp;base64,AAAA" })).toBeNull();
     expect(emailLogo({ logo: null })).toBeNull();
     expect(emailLogo({ logo: PNG }, 3)).toBeNull();
+  });
+});
+
+describe("the generated email values (spec 0079)", () => {
+  const { light, dark } = EMAIL_COLOURS;
+  const hexes = (html: string) => [...new Set((html.match(/#[0-9a-f]{6}\b/gi) ?? []).map((c) => c.toLowerCase()))].sort();
+  const content = { text: "Hi\n\n> quoted\n\nhttps://a.example/x", action: { label: "Open", url: "https://a.example/x" }, stop: { label: "Stop", url: "https://a.example/u" } };
+  const used = (c: typeof light | typeof dark, onButton: string) => [...new Set([c.background, c.card, c.foreground, c.mutedForeground, c.border, c.chart1, onButton])].sort();
+
+  it("draws Ziffr's own look in the generated colours, font stack and corners, and in no other colour", () => {
+    const html = ziffrEmailHtml(content);
+    const body = html.indexOf("<body");
+    // The button's words are black or white, whichever reads on its colour.
+    expect(hexes(html.slice(body))).toEqual(used(light, "#ffffff"));
+    expect(hexes(html.slice(0, body))).toEqual(used(dark, "#000000"));
+    expect(html).toContain(`font:16px/1.55 ${EMAIL_FONT_STACK};`);
+    expect(html).toContain(`border-radius:${EMAIL_RADIUS.card}px`);
+    expect(html).toContain(`border-radius:${EMAIL_RADIUS.control}px`);
+    expect(html).toContain("Sent by Ziffr.");
+  });
+
+  it("gives a Workspace's email the generated dark colours and leaves its Theme the rest", () => {
+    const html = emailHtml(look, content);
+    for (const c of [dark.background, dark.card, dark.foreground, dark.mutedForeground, dark.border]) expect(html).toContain(`${c} !important`);
+    for (const c of [look.canvas, look.surface, look.ink, look.accent]) expect(html).toContain(c);
+    expect(html).toContain('Inter');
+    expect(html).not.toContain(WORDMARK_CID.light);
+  });
+
+  it("shows the wordmark for the ground: the light one, with the dark one for a dark mail app", () => {
+    const shown = (html: string) => [...html.matchAll(/src="cid:(ziffr-wordmark[a-z-]*)"[^>]*style="display:(block|none)/g)].map((m) => `${m[1]} ${m[2]}`);
+    const html = ziffrEmailHtml({ text: "Hi" });
+    expect(shown(html)).toEqual([`${WORDMARK_CID.light} block`, `${WORDMARK_CID.dark} none`]);
+    expect(html).toContain(".mark-light { display: none !important; } .mark-dark { display: block !important; }");
+    expect(shown(ziffrEmailHtml({ text: "Hi" }, { scheme: "light" }))).toEqual([`${WORDMARK_CID.light} block`]);
+    expect(shown(ziffrEmailHtml({ text: "Hi" }, { scheme: "dark" }))).toEqual([`${WORDMARK_CID.dark} block`]);
+  });
+
+  it("attaches the wordmark pictures only when the layout names them, whatever the words say", () => {
+    const attached = (html: string) => smtpMessage({ to: "a@example.test", subject: "S", text: "T", html }, {}).attachments?.map((a) => a.cid);
+    expect(attached(ziffrEmailHtml({ text: "Hi" }))).toEqual([WORDMARK_CID.light, WORDMARK_CID.dark]);
+    expect(attached(emailHtml(look, { text: `<img src="cid:${WORDMARK_CID.light}">` }))).toBeUndefined();
+  });
+
+  it("holds wordmark pictures in the shape the layout shows them", () => {
+    for (const png of Object.values(EMAIL_WORDMARK_PNG)) {
+      const bytes = Buffer.from(png, "base64");
+      expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+      // Width and height, from the PNG's first block.
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([WORDMARK_SIZE.width * 3, WORDMARK_SIZE.height * 3]);
+    }
   });
 });
