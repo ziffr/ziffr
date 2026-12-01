@@ -306,7 +306,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink });
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
-  if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
+  if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
   if (result.ok && !preview && filled) result.detail = await settleFilled(workspaceId, { metric, period, value: fv(value), when, forId: filled.forId, by: filled.by, as: filled.as, awayBy: filled.awayBy, observationId: Number(data.observation_id), source: input.source, forName: profiles.find((p) => p.id === filled!.forId)?.name, detail: result.detail });
