@@ -6,11 +6,11 @@ import { useState, useTransition } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 import { pasteTemplateFile } from "@/app/paste-actions";
 import type { PasteChoice } from "./paste-screen";
-import { PHONE_BUTTON_SM, PHONE_FIELD } from "@/app/setup/phone";
-import { cn } from "@/lib/utils";
+import { PHONE_BUTTON_SM } from "@/app/setup/phone";
 
 type Kind = "rows" | "matrix" | "history";
 
@@ -38,22 +38,22 @@ export function TemplateDownload({ metrics, metricId }: { metrics: PasteChoice[]
     <div className="flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:items-center">
       <label className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
         <span>Template</span>
-        <select className={cn(PHONE_FIELD, "min-w-0 sm:max-w-xs")} value={kind} onChange={(e) => setKind(e.target.value as Kind)} aria-label="Template layout">
+        <NativeSelect className="min-w-0 w-full sm:w-auto sm:max-w-xs" value={kind} onChange={(e) => setKind(e.target.value as Kind)} aria-label="Template layout">
           <option value="rows">One value per row (your Metrics, this period)</option>
           <option value="matrix">Metrics down, periods across (the last 12)</option>
           <option value="history">One Metric&rsquo;s periods without a value</option>
-        </select>
+        </NativeSelect>
       </label>
       {kind === "matrix" && (
-        <select className={cn(PHONE_FIELD, "min-w-0 sm:max-w-xs")} value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period of the Metrics in the template">
+        <NativeSelect className="min-w-0 w-full sm:w-auto sm:max-w-xs" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period of the Metrics in the template">
           <option value="">Metrics with the most common period</option>
           {["day", "week", "month", "quarter", "half", "year"].map((p) => <option key={p} value={p}>{`${p[0].toUpperCase()}${p.slice(1)}ly Metrics`.replace("Dayly", "Daily").replace("Halfly", "Half-yearly").replace("Yearly Metrics", "Yearly Metrics")}</option>)}
-        </select>
+        </NativeSelect>
       )}
       {history && (
-        <select className={cn(PHONE_FIELD, "min-w-0 sm:max-w-xs")} value={chosen ?? ""} onChange={(e) => setChosen(Number(e.target.value))} aria-label="Metric for the template">
+        <NativeSelect className="min-w-0 w-full sm:w-auto sm:max-w-xs" value={chosen ?? ""} onChange={(e) => setChosen(Number(e.target.value))} aria-label="Metric for the template">
           {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
+        </NativeSelect>
       )}
       <Button variant="outline" size="sm" className={PHONE_BUTTON_SM} disabled={pending || (history && !chosen)} onClick={make}><Download aria-hidden /> Download a template</Button>
       <span className="text-muted-foreground">A CSV to fill in your spreadsheet and bring back here. Nothing is recorded by downloading it.</span>

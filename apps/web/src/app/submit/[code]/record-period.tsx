@@ -3,6 +3,7 @@
 // recorded for, a list of them when an earlier one was asked for and still waits, and what the picked one already holds.
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { PeriodChoice } from "./period-choices";
 
 type Props = {
@@ -31,9 +32,9 @@ export function RecordPeriod({ choice, choices, selectable, rule, form, onPick, 
           {/* On a phone the list takes the whole width, so the period's name is not cut off. */}
           <label className="flex gap-2 max-sm:flex-col max-sm:gap-1 sm:items-center">
             <span>For</span>
-            <select ref={select} name="period" form={form} value={choice.start} onChange={(e) => onPick(e.target.value)} className="h-9 min-w-0 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-medium sm:flex-1">
+            <NativeSelect ref={select} name="period" form={form} value={choice.start} onChange={(e) => onPick(e.target.value)} className="w-full min-w-0 font-medium sm:flex-1">
               {choices.map((c) => <option key={c.start} value={c.start}>{[c.label, ...c.notes].join(" · ")}</option>)}
-            </select>
+            </NativeSelect>
           </label>
           {/* The narrowest phones cut the end of the closed list, where the mark stands: it is said again below. */}
           {choice.notes.includes("asked for") && <p className="mt-1 min-[380px]:hidden">Asked for</p>}

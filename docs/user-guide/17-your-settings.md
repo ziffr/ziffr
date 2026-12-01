@@ -130,7 +130,7 @@ On a phone the demo's note is one line, the bar at the top keeps the **?** butto
 Installed on a phone, Ziffr opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 ## The Schedule and your calendar
 
-Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on its **Asked by me** view. The Schedule has three views, switched at the top: **To do** (the default, described here), **Asked by me** and **Timeline** (see [Actions and Changes](15-actions.md#the-schedule-views)). To do lists only what you have to do in the current Workspace. **All**, **Values**, **Approvals**, **Tasks** and **Questions** above it narrow the list to one kind; **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
+Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on its **Asked by me** view. The Schedule has three views, switched at the top: **Days** (the default, described here), **Asked by me** and **Timeline** (see [Actions and Changes](15-actions.md#the-schedule-views)). Days lists only what you have to do in the current Workspace, by day, as a List, a Week or a Month. **All**, **Values**, **Approvals**, **Tasks** and **Questions** above it narrow the list to one kind; **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
 
 | Part | What it lists |
 | --- | --- |
@@ -153,7 +153,7 @@ From a line here your form opens for the newest period you were asked for that s
 
 ### List, Week and Month
 
-Above the schedule a switch chooses how it is shown: **List** (the lines above), **Week** or **Month**. Ziffr remembers your choice in this browser. The week and the month show the same duties on their days, nothing more; use the arrows to move to other weeks and months, up to about three months ahead, and **Today** to come back.
+Above the day lists a switch chooses how it is shown: **List** (the lines above), **Week** or **Month**. Ziffr remembers your choice in this browser. The week and the month show the same duties on their days, nothing more; use the arrows to move to other weeks and months, up to about three months ahead, and **Today** to come back.
 
 - **Week** has a column for each day, from the Workspace's first day of the week (Monday, unless an Owner or Admin chose Sunday in **Workspace → General**), with today marked. Each duty is a small card in its kind's colour, with its words as in the list; click it to open what the list line opens. On a phone the week becomes an agenda, one day under the other.
 - **Month** shows up to three cards per day, and **+ 2 more** opens that day's whole list below the grid. On a phone each day shows dots for its duties instead; touch a day to read its duties below the grid.
@@ -167,7 +167,7 @@ Owners and Admins can read a teammate's Schedule through the API or an assistant
 
 ### In your calendar
 
-A **Calendar Link** puts your schedule in your calendar app, next to your meetings: each date as an all-day entry, such as "Revenue for October 2026 due" or "Approve: Cost for October 2026", from 30 days back to 90 days ahead. Something late stays on its own date, with "(overdue)" in its title. Entries without a date are left out. Each entry links to where you do it in Ziffr, and the link asks you to sign in. Nothing you do in the calendar changes anything in Ziffr.
+At the bottom of Days, the folded **Add to your calendar** holds your **Calendar Link**. A **Calendar Link** puts your schedule in your calendar app, next to your meetings: each date as an all-day entry, such as "Revenue for October 2026 due" or "Approve: Cost for October 2026", from 30 days back to 90 days ahead. Something late stays on its own date, with "(overdue)" in its title. Entries without a date are left out. Each entry links to where you do it in Ziffr, and the link asks you to sign in. Nothing you do in the calendar changes anything in Ziffr.
 
 | Option | What it does |
 | --- | --- |

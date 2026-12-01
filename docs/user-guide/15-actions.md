@@ -10,20 +10,20 @@ Everyone in the Workspace works with Actions, Guests included. This chapter also
 
 A Workflow can have **checklist items to tick off** (see [Workflows](11-workflows.md)). Each period such an item gives its Assignee a **Checklist Task**: a Task about the Workflow and its period, such as "Reconcile the bank account", with a Due Date counted in working days after the period ends. It has no Metric, so it shows the Workflow's name and the period (such as "Month-end close, March 2026") where a Metric's name would be, and there is no chart or value on its page.
 
-- It is in the Assignee's **To do** view and calendar like any Task. While the Assignee is **Away**, it goes to the item's Stand-in instead; the Thread says it was given to them as the stand-in, without naming anyone.
+- It is on the Assignee's Home and in their Schedule and calendar like any Task. While the Assignee is **Away**, it goes to the item's Stand-in instead; the Thread says it was given to them as the stand-in, without naming anyone.
 - The Workflow's **Remind** steps remind the Assignee that many days before its Due Date, and its **Escalate** steps hand it to the Stand-in (who then reads and answers it, and the first Assignee keeps reading it) or tell the Workflow's owner, as for a missing value. Each happens once for a Task. Ziffr's general reminder of Tasks that are about to fall due leaves Checklist Tasks to these steps, so nobody is reminded twice.
 - The Assignee ticks it off with **Mark done**, with a note if they like (what is in the reply box becomes the note), or by replying "done" from Slack, email or Telegram (the words after "done" are the note). Ticking off **closes** the Task at once: the person who asked is told, nobody has to close it, and the Workflow's period counts it as in ("5 of 6 in" counts the values and these Tasks together). A reply that does not start with "done" is only a note. The person who asked, or the Assignee, can reopen it.
 - Webhooks hear nothing of Checklist Tasks.
 
 ## The Actions row
 
-**Schedule** in the sidebar holds your Actions. Its **To do** view lists the Questions and Tasks given to you among the other things waiting for you; **Asked by me** lists the ones you asked. The number next to Schedule counts the values due and the Actions waiting for you to close. The old address of the Actions page, `/actions`, opens **Asked by me**.
+**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day in its **Days** view; **Asked by me** lists the ones you asked. The old address of the Actions page, `/actions`, opens **Asked by me**.
 
 ## Share Proposals: sharing an assistant prepared
 
 When you ask an assistant connected to Ziffr to share numbers ("share the coffee results for the last 4 weeks with jenny@example.com"), it can only prepare the sharing. Nothing is shared and nothing is sent until you confirm it yourself in Ziffr.
 
-A **Share Proposal** appears at the top of the Schedule's **To do** view under **Waiting for your confirmation**, and in the assistant's answer as a link. It says which of your dashboards, to whom and how: a View Link to an email address (with the day it ends, and the message, exactly as it would go out) or a Share to a person or Group in your Workspace. Open it with **See what they will see, and confirm**. The page shows the address and the message as plain text, who prepared it, and below that the dashboard as the recipient would read it. For a link to a Snapshot that shows a [Metric deleted](10-metrics.md#deleting-a-metric) since, the page says above it which are **Left out of the link**: a View Link shows nothing of a deleted Metric.
+A **Share Proposal** appears at the top of the Schedule's **Days** view under **Waiting for your confirmation**, and in the assistant's answer as a link. It says which of your dashboards, to whom and how: a View Link to an email address (with the day it ends, and the message, exactly as it would go out) or a Share to a person or Group in your Workspace. Open it with **See what they will see, and confirm**. The page shows the address and the message as plain text, who prepared it, and below that the dashboard as the recipient would read it. For a link to a Snapshot that shows a [Metric deleted](10-metrics.md#deleting-a-metric) since, the page says above it which are **Left out of the link**: a View Link shows nothing of a deleted Metric.
 
 - **Confirm** makes the View Link or gives the Share, and emails the link and your message to the address. If the email cannot be sent, the page shows the link so you can send it yourself.
 - **Decline** shares and sends nothing.
@@ -71,23 +71,24 @@ A Checklist Task has no Metric to see, so a different rule decides who reads it:
 
 ## The Schedule views
 
-The Schedule has three views, switched at the top. They show only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
+The Schedule has three views, switched at the top: **Days**, **Asked by me** and **Timeline**. They show only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
 
 On a phone the choices at the top (view, kind, filters) are larger so a thumb can tap them, and the fields are big enough that the page does not zoom in.
 
-### To do
+### Days
 
-The default. It lists what you have to do, overdue first and then by Due Date: values to submit, Approvals waiting for you, and the Tasks and Questions given to you. See [My schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar). **Values**, **Approvals**, **Tasks** and **Questions** above the list narrow it to one kind. Above the list, **To close** shows the Actions you asked that were answered or done, so you can close them; they count in the number next to Schedule.
+The view the Schedule opens on. It shows what falls on each day, as a **List** (the default), a **Week** or a **Month**; the choice is remembered in your browser. Above it, one row of choices narrows it to **All**, **Values**, **Approvals**, **Tasks** or **Questions**; on a phone the row scrolls sideways. The List shows overdue items first, then each of the next 14 days by Due Date, and today's heading says "on Home". With nothing coming, it says "Nothing in the next 14 days." and offers **Show the next 3 months**. Items without a date stay under **No date**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
+
+What is yours to do now, including Questions you asked that were answered and wait for you to close, is on **Home**, under **Waiting for you**; they are also in **Asked by me**. Days adds what Home does not hold. At its top, **Waiting for your confirmation** lists the Share Proposals prepared for you. At its bottom, the folded **Add to your calendar** holds your Calendar Link.
 
 ### Asked by me
 
-The Questions and Tasks you asked, in three groups, each with its count:
+The Questions and Tasks you asked, in two parts:
 
-| Group | What it holds |
+| Part | What it holds |
 |---|---|
-| **Answered, waiting for you to close** | Actions that were answered or done: close them. |
-| **Open, waiting for a reply** | Actions with no reply yet. |
-| **Done** | Closed Actions. It is folded; open it with its heading. Its rows are grey and carry a plain tick, never red: finished is not an error. |
+| **Open** | Actions that were answered or done come first: close them. Then the ones with no reply yet. |
+| **Done, asked in the last 30 days** | Closed Actions. Its rows are grey and carry a plain tick, never red: finished is not an error. Older ones are one fold away under **Older done**. |
 
 Each row shows:
 
@@ -97,7 +98,7 @@ Each row shows:
 - the value of the period and how it changed against the period before ("150, up 50 %"), only for a Metric you see,
 - who asked whom, and how long ago.
 
-Choose a row to open the Action. The newest Action comes first.
+Choose a row to open the Action; it has a link back to **Home**. The newest Action comes first.
 
 ### Timeline
 
