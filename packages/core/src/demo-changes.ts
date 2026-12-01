@@ -346,6 +346,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "heads-up-actions:muteHeadsUpMetric",
     "heads-up-actions:setHeadsUpChoices",
     "heads-up-actions:unmuteHeadsUpMetric",
+    "worth-a-look-actions:dismissWorthALook",
     "snapshot-actions:setAutoSnapshots",
     "tell-actions:setTellStopped",
     "workflow-actions:runTodayNow",

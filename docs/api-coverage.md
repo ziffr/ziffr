@@ -495,6 +495,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `actionsAskedByMe` (actions-overview.ts): the Schedule's Asked by me view; the API lists a key's Actions through its own endpoint (ticket #784)
 - `waitingForYou` (waiting-for-you.ts): Home's "Waiting for you", the Schedule's open items counted as items; the API and MCP offer the Schedule itself (spec 0080)
 - `keyNumbers` (home-key-numbers.ts): Home's "Key numbers", a few Metrics of the person with value, target and change; the API and MCP list Metrics and read their values (spec 0080)
+- `worthALook` (home-worth-a-look.ts): Home's "Worth a look", the person's missed targets, fired Alerts and Heads-ups; the API and MCP list Alerts and Metrics (spec 0080)
+- `dismissWorth` (home-worth-a-look.ts): takes one of those off the person's own Home list; a screen's own view setting, with no API or MCP counterpart (spec 0080)
 - `giveAllFields` (home-waiting.ts): the fields of a Home row's combined form; the API and MCP already submit values one by one or in a batch (spec 0080)
 - `giveAll` (home-waiting.ts): sends a Home row's numbers through the person's own form links; the API and MCP offer `submit_values` (spec 0080)
 - `approvalToConfirm` (home-waiting.ts): what Home says before an Approval is approved in place; the API and MCP read the same Approval as a Thread (spec 0080)

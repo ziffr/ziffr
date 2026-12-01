@@ -12,6 +12,7 @@ import { leadToFirstSteps, openFirstSteps } from "@ziffr/core/first-steps";
 import { setupGuidePending } from "@ziffr/core/setup-guide";
 import { waitingForYou } from "@ziffr/core/waiting-for-you";
 import { keyNumbers } from "@ziffr/core/home-key-numbers";
+import { worthALook } from "@ziffr/core/home-worth-a-look";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { isDemo } from "@/lib/auth";
@@ -25,6 +26,7 @@ import { DemoTourCard } from "./home-parts/demo-tour-card";
 import { KeyNumbersSection } from "./home-parts/key-numbers";
 import { NextStepCard } from "./home-parts/next-step-card";
 import { WaitingSection } from "./home-parts/waiting-for-you";
+import { WorthALookSection } from "./home-parts/worth-a-look";
 
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps or the Setup Guide when one is waiting. */
 export default async function Home() {
@@ -34,7 +36,7 @@ export default async function Home() {
   const to = homeRedirect({ firstSteps: loaded && (await leadToFirstSteps(actor).catch(() => false)), setupGuide: await setupGuidePending(actor) });
   if (to) redirect(to);
   const demo = await isDemo();
-  const [waiting, numbers, first] = await Promise.all([waitingForYou(actor), keyNumbers(actor).catch(() => null), demo ? null : openFirstSteps(actor).catch(() => null)]);
+  const [waiting, numbers, worth, first] = await Promise.all([waitingForYou(actor), keyNumbers(actor).catch(() => null), worthALook(actor).catch(() => null), demo ? null : openFirstSteps(actor).catch(() => null)]);
   const changes = demo && Boolean(demoChangesInEffect(await settingsInEffect()));
   const nothing = !waiting.rows.length;
   return (
@@ -45,6 +47,7 @@ export default async function Home() {
         {first && !first.hidden && <NextStepCard next={first.next} invitesClosed={first.invitesClosed} />}
         <WaitingSection waiting={waiting} />
         {numbers && <KeyNumbersSection numbers={numbers} />}
+        {worth && <WorthALookSection items={worth.items} readOnly={demo} />}
         {nothing && (
           <Card className="items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p>Nothing needs you now.</p>

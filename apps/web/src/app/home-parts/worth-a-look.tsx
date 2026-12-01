@@ -1,0 +1,69 @@
+"use client";
+// Home's "Worth a look" (GLOSSARY: Home, Alert, Heads-up, Target Range): an icon, a sentence, Look, and Dismiss ("Not
+// useful" for a Heads-up). It is not counted. It draws only what the core's `worthALook` returned; Dismiss and Not useful
+// call the core through server actions that check everything again, and are left out for a visitor of the read-only demo.
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Bell, Lightbulb, Target } from "lucide-react";
+import { toast } from "sonner";
+import type { WorthItem } from "@ziffr/core/home-worth-a-look";
+import { shown, unwrap } from "@/lib/action-error";
+import { dismissWorthALook } from "@/app/worth-a-look-actions";
+import { markHeadsUpNotUseful } from "@/app/heads-up-actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+
+const ICON = { target: Target, alert: Bell, "heads-up": Lightbulb } as const;
+
+function Row({ item, readOnly }: { item: WorthItem; readOnly: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  // The list keeps what it was given when it loaded, so a row that was said not wanted leaves at once.
+  const [gone, setGone] = useState(false);
+  const Icon = ICON[item.kind];
+  const headsUp = item.kind === "heads-up";
+  const dismiss = () => start(async () => {
+    try {
+      unwrap(await (headsUp ? markHeadsUpNotUseful(item.key) : dismissWorthALook(item.key)));
+      setGone(true);
+      router.refresh();
+    } catch (e) { toast.error("Not saved", { description: shown(e) }); }
+  });
+  if (gone) return null;
+  return (
+    <li className="flex flex-col gap-3 border-b px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 gap-3">
+        <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 space-y-0.5">
+          {item.title && <p className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{item.title}</p>}
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{item.words}</p>
+        </div>
+      </div>
+      <div className="flex gap-2 max-sm:[&>*]:flex-1">
+        <Link href={item.look} className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11")}>
+          Look<span className="sr-only">: {item.title || "this Heads-up"}</span>
+        </Link>
+        {!readOnly && (
+          <Button type="button" variant="ghost" className="max-sm:h-11" disabled={pending} onClick={dismiss}>
+            {headsUp ? "Not useful" : "Dismiss"}<span className="sr-only">: {item.title || "this Heads-up"}</span>
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The section: nothing is drawn when there is nothing worth a look. */
+export function WorthALookSection({ items, readOnly }: { items: WorthItem[]; readOnly: boolean }) {
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="worth-a-look-heading" className="space-y-2">
+      <h2 id="worth-a-look-heading" className="text-base font-semibold">Worth a look</h2>
+      <Card className="gap-0 py-0">
+        <ul>{items.map((i) => <Row key={i.key} item={i} readOnly={readOnly} />)}</ul>
+      </Card>
+    </section>
+  );
+}
