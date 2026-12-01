@@ -93,7 +93,7 @@ export function PageCard({ title, action, children, className, cardClassName, ..
 export function Figures({ children, label }: { children: React.ReactNode; /** Names the group for screen readers. */ label: string }) {
   return (
     <Card role="group" aria-label={label} className="py-0">
-      <dl className="grid grid-cols-2 sm:grid-cols-3 sm:divide-x sm:divide-border max-sm:[&>:first-child]:col-span-2 max-sm:[&>:first-child]:border-b max-sm:[&>:first-child_[data-figure]]:text-5xl max-sm:[&>:nth-child(3)]:border-l">{children}</dl>
+      <dl className="grid grid-cols-2 sm:grid-cols-3 sm:divide-x sm:divide-border max-sm:[&>:first-child]:col-span-2 max-sm:[&>:first-child]:border-b max-sm:[&>:first-child_[data-figure]]:text-5xl max-sm:[&>:not(:first-child)_[data-figure]]:text-xl max-sm:[&>:nth-child(3)]:border-l">{children}</dl>
     </Card>
   );
 }

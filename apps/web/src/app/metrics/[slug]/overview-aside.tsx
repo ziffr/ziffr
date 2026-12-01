@@ -77,8 +77,8 @@ export function OverviewAside({ metric, open, people, breakdown, latest, yearSta
           <ul className="flex flex-col divide-y divide-border text-sm">
             {latest.values.slice(-5).map((p) => (
               <li key={p.period} className="flex items-center justify-between gap-3 py-1.5 max-md:py-0">
-                <span className="flex flex-wrap items-center gap-2"><Link href={periodRecordUrl(metric.slug, p.period)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(p.period, metric.period, yearStart)}</Link>{latest.pending.includes(p.period) && latest.mark(p.period)}</span>
-                <span className="fig">{formatValue(metric, p.value, numberStyle)}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2"><Link href={periodRecordUrl(metric.slug, p.period)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(p.period, metric.period, yearStart)}</Link>{latest.pending.includes(p.period) && latest.mark(p.period)}</span>
+                <span className="fig shrink-0 whitespace-nowrap">{formatValue(metric, p.value, numberStyle)}</span>
               </li>
             ))}
           </ul>

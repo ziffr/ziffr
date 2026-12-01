@@ -124,8 +124,8 @@ In all of them: what the reader came for stands first, what belongs to it stands
 
 - The title is the switcher between dashboards. Its actions share one row with it; on a phone only the view switch and **Share** stay, and the rest is in ⋯.
 - The view switch is `SegmentLinks`, each view an icon and its name. On a narrow phone the names are for screen readers only.
-- Widgets are cards on the page's own ground, their outer edges in line with the header. No frame goes around them.
-- A Theme brings its ground: only then is it drawn as a canvas with an edge (`desk`). While Widgets are arranged without one, a dashed outline marks the canvas.
+- Where a Theme applies (the dashboard's own or the Workspace's default), the Widgets lie on its ground, drawn as a canvas with an edge (`desk`).
+- Where none applies, Widgets are cards on the page's own ground with no frame, their outer edges in line with the header. While they are arranged, a dashed outline marks the canvas.
 - Nothing to show: `Empty` in a `Card`, with the one next action.
 
 ### A settings form
