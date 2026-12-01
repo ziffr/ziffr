@@ -1,0 +1,206 @@
+// Values sent to the Slack app without being asked (spec 0077, ticket #1552), against the database and a fake Slack Web
+// API: who may send one, the answer with Undo and with buttons, that a choice records once, what is never taken, the
+// limit, and the open request the value answers.
+import { randomBytes } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Actor } from "./actor";
+import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
+import { db } from "./db";
+import { claimKeptMessage, listKeptMessages } from "./kept-messages";
+import { finishSlackInstall, slackBot, startSlackInstall, type SlackBot } from "./slack-connection";
+import { receiveSlackEvent, receiveSlackInteraction } from "./slack-inbound";
+import { slackUserFor } from "./slack-people";
+import { setQuickAdd } from "./workspace-settings";
+import { workspaceToday } from "./workspace-clock";
+import { fakeSlack } from "./test/fake-slack";
+import { valuesOf, workspace } from "./test/db-fixtures";
+
+let slack: Awaited<ReturnType<typeof fakeSlack>>;
+beforeAll(async () => { slack = await fakeSlack(); });
+afterAll(async () => { await slack.stop(); });
+const cleanups: (() => Promise<unknown>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+
+const effects = { submission: { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) } };
+const mail = (who: string) => `${who}-${randomBytes(5).toString("hex")}@example.test`;
+const eventId = () => `Ev${randomBytes(6).toString("hex").toUpperCase()}`;
+
+async function connect(actor: Actor) {
+  slack.newTeam();
+  const state = new URL(await startSlackInstall(actor)).searchParams.get("state")!;
+  expect(await finishSlackInstall(actor, { code: "code-1234567890", state })).toBe("connected");
+  return (await slackBot(actor.workspaceId))!;
+}
+
+/** A workspace with Slack connected, Ann matched to a Slack user, submitting to a daily "Calories". */
+async function setup() {
+  const w = await workspace(); cleanups.push(w.cleanup);
+  const sara = await w.person("owner", { email: mail("sara") });
+  const bot = await connect(w.actor(sara));
+  /** A member matched to a Slack user of their own, by address. */
+  const member = async (who: string) => {
+    const email = mail(who);
+    const person = await w.person("member", { email });
+    const user = slack.user(email);
+    expect(await slackUserFor(bot, person)).toMatchObject({ userId: user });
+    return { person, user, channel: `D${user.slice(1)}` };
+  };
+  const ann = await member("ann");
+  const m = await w.metric(sara, { name: "Calories", period: "day", sources: ["web_form", "slack"], submission_rule: "overwrite" });
+  await w.token(m.id, ann.person);
+  return { w, sara, bot, ann, member, m, actor: w.actor(ann.person, "member") };
+}
+type Who = { user: string; channel: string };
+
+/** A message event in a direct message, outside a thread; `over` changes the message. */
+const message = (bot: SlackBot, who: Who, text: string, over: Record<string, unknown> = {}) => ({
+  type: "event_callback", team_id: bot.teamId, api_app_id: bot.appId, event_id: eventId(), event_time: Math.floor(Date.now() / 1000),
+  event: { type: "message", channel_type: "im", channel: who.channel, user: who.user, text, ts: `${Math.floor(Date.now() / 1000)}.000200`, ...over },
+});
+const send = async (bot: SlackBot, who: Who, text: string, over: Record<string, unknown> = {}) => (await receiveSlackEvent(message(bot, who, text, over), effects)).outcome;
+
+type Button = { action_id: string; value: string; text: { text: string } };
+type Block = { type: string; text?: { type: string; text: string }; elements?: Button[] };
+/** What the app said in a direct message, oldest first. */
+const said = (channel: string) => slack.of("chat.postMessage").filter((c) => c.params.channel === channel).map((c) => {
+  const blocks = (c.params.blocks ? JSON.parse(c.params.blocks) : []) as Block[];
+  return { text: String(c.params.text), thread: c.params.thread_ts, ts: String(c.answer!.ts), blocks, buttons: blocks.flatMap((b) => b.elements ?? []) };
+});
+const last = (channel: string) => said(channel).at(-1)!;
+/** A press of a button under one of the app's messages, by `who`, as Slack sends it. */
+const press = (bot: SlackBot, who: Who, on: ReturnType<typeof last>, button: Button, over: { channel?: string; value?: string } = {}) => ({
+  type: "block_actions", team: { id: bot.teamId }, api_app_id: bot.appId, user: { id: who.user }, trigger_id: `${Date.now()}.${randomBytes(6).toString("hex")}`,
+  container: { type: "message", channel_id: over.channel ?? who.channel, message_ts: on.ts }, message: { blocks: on.blocks },
+  actions: [{ action_id: button.action_id, value: over.value ?? button.value }],
+});
+const count = async (metricId: number) => (await valuesOf(metricId)).length;
+
+describe("a value sent to the Slack app without being asked", () => {
+  it("is recorded once per event, answered with the total and Undo, and taken back by its sender once", async () => {
+    const s = await setup();
+    const event = message(s.bot, s.ann, "Calories 900");
+    expect(await receiveSlackEvent(event, effects)).toEqual({ outcome: "captured" });
+    expect(await receiveSlackEvent(event, effects)).toEqual({ outcome: "duplicate" });
+    expect((await valuesOf(s.m.id)).map((o) => [o.value, o.source, o.submitter_id])).toEqual([[900, "slack", s.ann.person]]);
+    const answer = last(s.ann.channel);
+    expect(answer.text).toContain("Total now: ");
+    expect(answer.thread).toBeUndefined();
+    expect(answer.buttons.map((b) => b.text.text)).toEqual(["Undo"]);
+    const [undo] = answer.buttons;
+    // The press proves its presser again: nobody else takes it back, and nothing is done outside a direct message.
+    const ben = await s.member("ben");
+    const stranger = { user: slack.user(mail("stranger")), channel: s.ann.channel };
+    expect(await receiveSlackInteraction(press(s.bot, stranger, answer, undo), effects)).toBe("wrong_user");
+    expect(await receiveSlackInteraction(press(s.bot, ben, answer, undo), effects)).toBe("refused");
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, answer, undo, { channel: "C0123456789" }), effects)).toBe("ignored");
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, answer, undo, { value: "u:1:nonsense" }), effects)).toBe("ignored");
+    expect(await count(s.m.id)).toBe(1);
+    const pressed = press(s.bot, s.ann, answer, undo);
+    expect(await receiveSlackInteraction(pressed, effects)).toBe("undone");
+    expect(await receiveSlackInteraction(pressed, effects)).toBe("duplicate");
+    expect(last(s.ann.channel).text).toMatch(/^Undone: Calories, .+ has no value again\.$/);
+    // The button is gone, and the answer's own words stay.
+    const updated = slack.of("chat.update").at(-1)!.params;
+    expect(updated).toMatchObject({ channel: s.ann.channel, ts: answer.ts });
+    expect(updated.blocks).not.toContain("button");
+    expect(updated.text).toContain("Total now: ");
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, answer, undo), effects)).toBe("refused");
+  });
+
+  it("asks with buttons when unsure, and records the choice once however often it is pressed", async () => {
+    const s = await setup();
+    expect(await send(s.bot, s.ann, "900")).toBe("asked");
+    expect(await count(s.m.id)).toBe(0);
+    const asked = last(s.ann.channel);
+    expect(asked.text).toContain("Which Metric is");
+    expect(asked.buttons.map((b) => b.text.text)).toEqual(["Calories"]);
+    const [choice] = asked.buttons;
+    // Another person finds no such message of theirs.
+    const ben = await s.member("ben");
+    expect(await receiveSlackInteraction(press(s.bot, ben, asked, choice, { channel: ben.channel }), effects)).toBe("refused");
+    expect(last(ben.channel).text).toBe("That message is no longer kept.");
+    // A check of the words that does not fit is refused.
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, asked, choice, { value: choice.value.replace(/[0-9a-f]{8}$/, "00000000") }), effects)).toBe("refused");
+    const both = await Promise.all([1, 2].map(() => receiveSlackInteraction(press(s.bot, s.ann, asked, choice), effects)));
+    expect(both.sort()).toEqual(["captured", "refused"]);
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, asked, choice), effects)).toBe("refused");
+    expect((await valuesOf(s.m.id)).map((o) => [o.value, o.source])).toEqual([[900, "slack"]]);
+    expect(await listKeptMessages(s.actor)).toEqual([]);
+  });
+
+  it("takes no pick while the kept message is being sent", async () => {
+    const s = await setup();
+    await send(s.bot, s.ann, "900");
+    const asked = last(s.ann.channel);
+    const [kept] = await listKeptMessages(s.actor);
+    expect(await claimKeptMessage(s.actor, kept.id)).toMatchObject({ id: kept.id });
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, asked, asked.buttons[0]), effects)).toBe("refused");
+    expect(last(s.ann.channel).text).toContain("being sent");
+    expect(await count(s.m.id)).toBe(0);
+  });
+
+  it("answers the sender's own open request for that period, and nobody else's", async () => {
+    const s = await setup();
+    const ben = await s.member("ben");
+    await s.w.token(s.m.id, ben.person);
+    const today = await workspaceToday(s.w.id);
+    for (const person of [s.ann.person, ben.person]) {
+      const { error } = await db().from("prompts").insert({ workspace_id: s.w.id, metric_id: s.m.id, submitter_id: person, source: "web_form", text: "Calories?", period_start: today });
+      expect(error).toBeNull();
+    }
+    expect(await send(s.bot, s.ann, "Calories 900")).toBe("captured");
+    const { data } = await db().from("prompts").select("submitter_id, answered_at").eq("metric_id", s.m.id);
+    expect(data!.filter((p) => p.answered_at !== null).map((p) => p.submitter_id)).toEqual([s.ann.person]);
+  });
+
+  it("is never taken from a channel, a group, an app, an edit, a thread or anything forwarded, shared or attached", async () => {
+    const s = await setup();
+    for (const over of [
+      { channel_type: "channel" }, { channel_type: "group" }, { channel_type: "mpim" }, { bot_id: "B0123456789" }, { subtype: "message_changed" }, { subtype: "file_share" }, { user: s.bot.botUserId },
+    ]) expect(await send(s.bot, s.ann, "Calories 900", over)).toBe("ignored");
+    for (const over of [
+      { attachments: [{ is_share: true, text: "Calories 900" }] }, { files: [{ id: "F1" }] }, { edited: { user: s.ann.user, ts: "1.1" } }, { app_id: "A0123456789" }, { bot_profile: {} },
+    ]) expect(await send(s.bot, s.ann, "Calories 900", over)).toBe("hint");
+    expect(await send(s.bot, s.ann, "/calories 900")).toBe("hint");
+    expect(await send(s.bot, s.ann, "Calories 900", { thread_ts: "1700000000.000001" })).toBe("unknown_thread");
+    expect(await count(s.m.id)).toBe(0);
+  });
+
+  it("is taken only from a Slack user whose match to a person still holds", async () => {
+    const s = await setup();
+    expect(await send(s.bot, { user: slack.user(mail("stranger")), channel: "D0STRANGER" }, "Calories 900")).toBe("hint");
+    // The address the match was made by is no longer theirs here.
+    await db().from("slack_links").update({ email: mail("old") }).eq("workspace_id", s.w.id).eq("person_id", s.ann.person);
+    expect(await send(s.bot, s.ann, "Calories 900")).toBe("hint");
+    // A link they made with a code holds while they are a member, and no longer.
+    await db().from("slack_links").update({ matched_by: "code", email: null }).eq("workspace_id", s.w.id).eq("person_id", s.ann.person);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.ann.person);
+    expect(await send(s.bot, s.ann, "Calories 900")).toBe("hint");
+    expect(last(s.ann.channel).text).toMatch(/^To answer, reply in the thread/);
+    expect(await count(s.m.id)).toBe(0);
+  });
+
+  it("is answered with the hint where Quick add is off, and a button then records nothing", async () => {
+    const s = await setup();
+    await send(s.bot, s.ann, "900");
+    const asked = last(s.ann.channel);
+    await setQuickAdd(s.w.actor(s.sara), false);
+    expect(await send(s.bot, s.ann, "Calories 900")).toBe("hint");
+    await receiveSlackInteraction(press(s.bot, s.ann, asked, asked.buttons[0]), effects);
+    expect(await count(s.m.id)).toBe(0);
+  });
+
+  it("stops at the limit for the person and way", async () => {
+    const s = await setup();
+    await send(s.bot, s.ann, "900");
+    const asked = last(s.ann.channel);
+    const rows = Array.from({ length: CAPTURE_TURNS_PER_MINUTE }, () => ({ workspace_id: s.w.id, person_id: s.ann.person, way: "slack" }));
+    expect((await db().from("capture_turns").insert(rows)).error).toBeNull();
+    expect(await send(s.bot, s.ann, "Calories 900")).toBe("limited");
+    expect(last(s.ann.channel).text).toContain("a lot at once");
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, asked, asked.buttons[0]), effects)).toBe("limited");
+    expect(await count(s.m.id)).toBe(0);
+    // Each way is counted by itself.
+    expect(await takeCaptureTurn(s.actor, "telegram")).toBe(true);
+  });
+});
