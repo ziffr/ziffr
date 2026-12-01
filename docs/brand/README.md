@@ -29,6 +29,10 @@ A running Ziffr serves all four at `/brand/<file>`.
 - **Grounds:** the light file on light grounds, with no edge; the dark file on dark grounds, with its edge.
 - Do not recolour, redraw, stretch or re-space it, and do not set the name in a font beside the mark instead.
 
+## In the npm package
+
+`@ziffr/design-tokens` carries copies of the mark and the wordmark in [`packages/design-tokens/brand/`](../../packages/design-tokens/brand/TRADEMARK.md); its MIT license does not cover them. After changing a source, run `node scripts/app-icons.mjs`, then `pnpm --filter @ziffr/design-tokens generate`.
+
 ## Colours
 
 The colours are Ziffr's own (the Coral design tokens: board `#1f1917`, paper `#f8f4f1`, accent `#ef8b7b`). Messages to a Workspace's Slack carry that Workspace's own name and logo instead (see the [Slack guide](../guides/slack.md)); Telegram has one bot and one picture for every Workspace.

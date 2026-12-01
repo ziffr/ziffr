@@ -1,14 +1,22 @@
 # @ziffr/design-tokens
 
-Ziffr's Design Tokens: colours, type, spacing, radius, shadow and motion in one file, [`tokens.json`](tokens.json), in the shape of the W3C Design Tokens format (spec 0079). MIT. Not published to npm yet.
+Ziffr's Design Tokens: colours, type, spacing, radius, shadow and motion in one file, [`tokens.json`](tokens.json), in the shape of the W3C Design Tokens format (spec 0079). The tokens are MIT. The [brand files](#brand-files) are not.
 
-Change `tokens.json`, never a file under `generated/`, then run:
+Published to npm as `@ziffr/design-tokens` with Ziffr's releases, at Ziffr's version, from the first release after the package was set up for publishing.
+
+```bash
+npm install @ziffr/design-tokens
+```
+
+## Changing it
+
+In the repository, change `tokens.json`, never a file under `generated/`, then run:
 
 ```bash
 pnpm --filter @ziffr/design-tokens generate
 ```
 
-`pnpm precheck` and CI fail when a generated file is stale, edited by hand or left over.
+`pnpm precheck` and CI fail when a generated file or a brand copy is stale, edited by hand or left over.
 
 ## What you can import
 
@@ -19,8 +27,15 @@ pnpm --filter @ziffr/design-tokens generate
 | `@ziffr/design-tokens/themes/ziffr-light.json` | the Standard Theme Ziffr Light as a Theme file, with its dark variant |
 | `@ziffr/design-tokens/themes/ziffr-dark.json` | the Standard Theme Ziffr Dark as a Theme file |
 | `@ziffr/design-tokens/tokens.json` | the source |
+| `@ziffr/design-tokens/brand/<file>` | the Ziffr mark and wordmark, not under the MIT license |
 
 [`generated/brand/swatches.md`](generated/brand/swatches.md) and [`swatches.svg`](generated/brand/swatches.svg) are the colours for the brand guide.
+
+## Brand files
+
+[`brand/`](brand/) holds the Ziffr mark (`ziffr-logo.svg` and `.png`) and the wordmark for light and dark grounds (`ziffr-wordmark` and `ziffr-wordmark-dark`, each as `.svg` and `.png`). **The MIT license of this package does not cover them, nor the name "Ziffr"**: read [`brand/TRADEMARK.md`](brand/TRADEMARK.md).
+
+The command above copies them from where the repository keeps them ([`scripts/brand.mjs`](scripts/brand.mjs) names each source). After changing the mark or the wordmark, run `node scripts/app-icons.mjs` and then `generate`.
 
 ## Three layers
 
