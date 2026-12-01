@@ -2,11 +2,12 @@
 // and no font. `band` has a headline band across the top; `column` a side column at the left, and `column-right` is its
 // mirror; `takeaway-bar` has a progress strip at the top and a bar at the bottom that carries the so-what; `editorial`
 // has a large headline over thin rules and the so-what in a narrow column at the left, with no filled area; `open` has
-// no panel at all: the so-what stands in columns under the content, badges are round and one rule is above the foot. Pure.
+// no panel at all: the so-what stands in columns under the content, badges are round and one rule is above the foot;
+// `big-number` writes one figure large in a left third, under a thick rule, with the content on the right. Pure.
 import type { Box } from "./objects";
 
 /** The id of a Deck Design. */
-export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial" | "open";
+export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial" | "open" | "big-number";
 
 /** The places of one form of a content slide. */
 export type Form = {
@@ -18,8 +19,9 @@ export type Form = {
   /** Where a slide's content stands. */
   body: Box;
   /** Where the so-what stands: a column left of the content, the side panel, columns under the content, or the panel
-   * as a bar at the bottom, which also makes the section line a progress strip. */
-  aside: "lead" | "panel" | "row" | "bar";
+   * as a bar at the bottom, which also makes the section line a progress strip. `figure` is a left column that
+   * carries the slide's one large figure, and the so-what under it. */
+  aside: "lead" | "panel" | "row" | "bar" | "figure";
   /** The lead column's place, where the form has one. */
   lead?: Box;
   /** The footer: its left edge and width, from the rule above it, and its top where it is not the usual one. */
@@ -84,6 +86,15 @@ const openForm: Form = {
   title: { x: 64, y: 44, w: 1152, h: 74 },
   body: { x: 64, y: 140, w: 1152, h: 510 },
   aside: "row",
+  footer: { x: 64, w: 1152 },
+  logo: { x: 1048, y: 673, w: 112, h: 22 },
+};
+
+/** What both forms of a big number slide share. */
+const bigNumberCommon = {
+  tracker: { x: 64, y: 22, w: 1152 },
+  title: { x: 64, y: 44, w: 1152, h: 74 },
+  aside: "figure" as const,
   footer: { x: 64, w: 1152 },
   logo: { x: 1048, y: 673, w: 112, h: 22 },
 };
@@ -159,5 +170,12 @@ export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
     cover: { panel: openRule, logo: { x: 64, y: 48, w: 140, h: 30 }, x: 64 },
     full: openForm,
     wide: openForm,
+  },
+  "big-number": {
+    id: "big-number",
+    cover: { panel: { x: 64, y: 144, w: 384, h: 8 }, logo: { x: 64, y: 48, w: 140, h: 30 }, x: 496 },
+    // The thick rule stands over the figure; on a slide without one it is at the top edge and the content takes the width.
+    full: { ...bigNumberCommon, panel: { x: 64, y: 140, w: 384, h: 8 }, body: { x: 496, y: 140, w: 720, h: 510 }, lead: { x: 64, y: 160, w: 384, h: 490 } },
+    wide: { ...bigNumberCommon, panel: { x: 64, y: 0, w: 384, h: 8 }, body: { x: 64, y: 140, w: 1152, h: 510 } },
   },
 };

@@ -3,7 +3,7 @@
 // another slide. Visibility: only the slide's listed Metrics are read. Pure.
 import type { Obj, Row } from "../objects";
 import type { Region, SlideType } from "../slide-type";
-import { figureOf, historyOf, onTargetWords, periodCount, type Figure } from "./figures";
+import { bigNewest, figureOf, historyOf, onTargetWords, periodCount, type Figure, onTargetCount } from "./figures";
 import { headlinesOf, subjectOf } from "./headlines";
 import { listedData, midLine, NOT_THERE, sourceOf } from "./listed";
 import { FOOT, figureColumn, rowsShown, tableCell } from "./rows";
@@ -80,7 +80,8 @@ export const table: SlideType<TableContent> = {
     // A summary of the same Metrics says the same first: the table then takes the next, or this where there is none.
     const others = [...next, "The figures, Metric by Metric"];
     if (rows.every((r) => !r.period)) return { headline, others, source, cannot: "No value to show yet." };
-    return { headline, others, source, content: { rows, from: 1, of: rows.length } };
+    const big = rows.length === 1 ? bigNewest(metrics[0]!, listed.data) : onTargetCount(rows);
+    return { headline, others, source, big, content: { rows, from: 1, of: rows.length } };
   },
   /** As many rows to a slide as the region holds. */
   pages(content, region) {

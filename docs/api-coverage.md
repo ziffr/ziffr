@@ -197,6 +197,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
 - `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
 - `rememberChoice` (remembered-choices.ts): the capture operation keeps which Metric a person's words meant (spec 0077); a program names the Metric itself
+- `createCaptureAddress` (capture-address.ts): a person makes their own Quick add address, signed in, and sees it once; a program submits its own values with its Access Key
+- `removeCaptureAddress` (capture-address.ts): a person removes their own Quick add address, signed in
+- `takeCapture` (mail-capture-take.ts): the inbound email path hands a vouched or confirmed message of a person to the capture operation; nothing a program asks for
 - `removeRememberedChoice` (remembered-choices.ts): a person forgets one of their own remembered choices; a program has none, and an Access Key is refused
 - `discardKeptMessage` (kept-messages.ts): a person removes one of their own Kept Messages (spec 0077); a program has none, and an Access Key is refused
 - `finishKeptMessage` (kept-message-finish.ts): a person sends one of their own Kept Messages again, through the capture operation; a program submits its own values
@@ -579,6 +582,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
+- `captureAddressState` (capture-address.ts): whether the signed-in person has a Quick add address, for Your Deliveries
 - `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused
 - `rememberedMetric` (remembered-choices.ts): the capture operation looks up the Metric a person chose before for their words; nothing a program asks for
 - `listKeptMessages` (kept-messages.ts): a person's own Kept Messages (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused

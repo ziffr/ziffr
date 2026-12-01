@@ -14,6 +14,7 @@ import type { CanvasData, Metric } from "../../types";
 import { chartTitle } from "../chart";
 import { para, textBody, type Obj, type ShapeObj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
+import { bigValue } from "./figures";
 import { cannotHeadline, headlineOf } from "./headlines";
 import { latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, valueIn } from "./listed";
 
@@ -139,7 +140,10 @@ export const driverTree: SlideType<TreeContent> = {
     const root = grow(metric, listed, period, slide.options.levels === 2 ? 2 : DRIVER_TREE.levels);
     if ("cannot" in root) return cannot(root.cannot);
     const words = periodWords(metric, data, period);
+    const value = valueIn(metric, listed.data, period);
     return {
+      // A third level needs the whole width: beside a large figure its boxes would cut their words.
+      big: value === null || root.inputs.some((n) => n.inputs.length) ? undefined : bigValue(metric, listed.data, value, words),
       headline: headlineOf({ show: "metric", metric }, listed.data, deck.today),
       source: sourceOf(listed.metrics, words),
       content: { title: `${name} and what it is calculated from, ${midLine(words)}`, root },

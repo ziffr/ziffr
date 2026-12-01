@@ -215,6 +215,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "team-actions:removeContact",
     "share-proposal-actions:declineProposal",
     "theme-actions:importTheme",
+    "settings-actions:createQuickAddAddress",
+    "settings-actions:removeQuickAddAddress",
     "view-link-actions:createViewLink",
     "view-link-actions:fixListsForLink",
     "view-link-actions:revokeViewLink",
