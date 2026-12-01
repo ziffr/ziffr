@@ -4,6 +4,7 @@
 // that scrolls sideways and hides the current page.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 
 /** One link of the settings nav. */
@@ -21,14 +22,14 @@ export function SettingsNav({ groups }: { groups: { label: string; links: Settin
       <label className="block md:hidden">
         <span className="mb-1 block text-xs font-medium text-muted-foreground">Section</span>
         {/* Uncontrolled, so the choice shows at once while the page loads; a new page makes a new menu. */}
-        <select key={path} defaultValue={current?.href ?? ""} onChange={(e) => router.push(e.target.value)} className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base">
-          {!current && <option value="" disabled>Choose a section</option>}
+        <NativeSelect key={path} defaultValue={current?.href ?? ""} onChange={(e) => router.push(e.target.value)} className="w-full [&_select]:h-11 [&_select]:text-base">
+          {!current && <NativeSelectOption value="" disabled>Choose a section</NativeSelectOption>}
           {groups.map((g) => (
-            <optgroup key={g.label} label={g.label}>
-              {g.links.map((l) => <option key={l.href} value={l.href}>{l.label}</option>)}
-            </optgroup>
+            <NativeSelectOptGroup key={g.label} label={g.label}>
+              {g.links.map((l) => <NativeSelectOption key={l.href} value={l.href}>{l.label}</NativeSelectOption>)}
+            </NativeSelectOptGroup>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <nav aria-label="Settings" className="hidden md:block">
         <div className="flex gap-6 md:flex-col">

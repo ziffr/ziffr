@@ -29,7 +29,8 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 | On or off, in effect at once | `ui/switch` `Switch` | |
 | A field with a unit, icon or button inside | `ui/input-group` `InputGroup` | |
 | Label, help and error around a control | `ui/field` `Field`, in `FieldGroup`; `FieldSet` for a group | Replaces hand-spaced `div`s. `FieldError` sits under its field |
-| The title of a page and its actions | `page-header` `PageHeader` | |
+| A whole page: list, detail, form or settings | [`page-templates`](#page-templates) | Start here for a new or reworked page |
+| The title of a page and its actions | `page-header` `PageHeader` | A page that uses a template gets it from there |
 | Where a detail page sits | `ui/breadcrumb` `Breadcrumb` | Only two levels or more |
 | Parts of one page | `ui/tabs` `Tabs` | `variant="line"` for a page's main parts. A strip too long for a phone wraps or [scrolls](phone-screens.md#tabs) |
 | A block on a page | `ui/card` `Card` | Settings: one card per matter, its Save button in `CardFooter`. No card inside a card |
@@ -60,6 +61,39 @@ Something missing? Add it to `components/ui` from the shadcn registry (`pnpm exe
 - a popup uses `useThemedPortal()` and `z-[var(--z-popup)]`;
 - what is pressed is 44 px on a phone;
 - give it a header comment and doc comments, and a row in the table.
+
+## Page templates
+
+Most screens have one of four shapes. `page-templates` lays each out, so a page says what it shows and not where it goes. The app shell around it (sidebar, header, tab bar, page width and padding) is already there: a page adds none of that.
+
+| Template | For | Beside `title`, `sub`, `actions`, `trail` and `children` |
+| --- | --- | --- |
+| `ListPage` | Many things of one kind: Metrics, Decks | `filters`: search, filters or tabs above the list |
+| `DetailPage` | One thing: a Metric | `aside` with `asideLabel`: facts beside the main column, below it where there is no room |
+| `FormPage` | One form: a new Metric | None. The column is narrow and fields stack on a phone |
+| `SettingsSection` | One matter on a Settings page | `title`, `description`, `footer` (the Save button) and `children` (the fields) |
+
+- `actions` holds the page's buttons and links, at most one of them a `default` button. They wrap under the title on a phone.
+- `trail` is a `Breadcrumb`, only two levels or more down.
+- The blocks in `children` are spaced by the template. Give them no margins of their own.
+- A `SettingsSection` is a card, so put no card inside it. A section that saves puts its `<form>` around the whole section.
+- A Settings page is a `PageHeader` followed by its sections, one under the other.
+- A template never decides who sees something. The page asks the core first and passes only what may be shown.
+
+```tsx
+<DetailPage title={metric.name} sub={metric.description} actions={<RecordValue />} aside={<AboutMetric />} asideLabel="About this metric">
+  <ValueChart />
+  <History />
+</DetailPage>
+```
+
+```tsx
+<form action={save}>
+  <SettingsSection title="Quiet hours" description="No message is sent in this time." footer={<Button type="submit">Save</Button>}>
+    <Field>…</Field>
+  </SettingsSection>
+</form>
+```
 
 ## When not to use one
 

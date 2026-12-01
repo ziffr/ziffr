@@ -8,6 +8,7 @@ import { PanelLeft } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { SIDEBAR_COOKIE } from "@/lib/layout-cookie"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 type SidebarState = { collapsed: boolean; toggle: () => void }
 const SidebarContext = React.createContext<SidebarState | null>(null)
@@ -46,7 +47,7 @@ export function SidebarProvider({ defaultCollapsed = false, className, children 
 export function Sidebar({ className, children, ...props }: React.ComponentProps<"aside">) {
   const { collapsed } = useSidebar()
   return (
-    <aside data-slot="sidebar" data-state={collapsed ? "collapsed" : "expanded"} className={cn("sticky top-0 hidden h-svh shrink-0 flex-col text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex", collapsed ? "w-12" : "w-56", className)} {...props}>
+    <aside data-slot="sidebar" data-state={collapsed ? "collapsed" : "expanded"} className={cn("group/sidebar sticky top-0 hidden h-svh shrink-0 flex-col text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex", collapsed ? "w-12" : "w-56", className)} {...props}>
       {children}
     </aside>
   )
@@ -54,17 +55,17 @@ export function Sidebar({ className, children, ...props }: React.ComponentProps<
 
 /** The top part (Workspace switcher, search). */
 export function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="sidebar-header" className={cn("flex flex-col gap-1.5 p-2", className)} {...props} />
+  return <div data-slot="sidebar-header" className={cn("flex flex-col gap-1.5 px-3 pt-3 pb-1 group-data-[state=collapsed]/sidebar:px-2", className)} {...props} />
 }
 
 /** The scrolling middle. */
 export function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="sidebar-content" className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-2", className)} {...props} />
+  return <div data-slot="sidebar-content" className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-2 group-data-[state=collapsed]/sidebar:px-2", className)} {...props} />
 }
 
 /** The bottom part (user menu). */
 export function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="sidebar-footer" className={cn("flex flex-col gap-1 p-2", className)} {...props} />
+  return <div data-slot="sidebar-footer" className={cn("flex flex-col gap-1 px-3 pt-1 pb-3 group-data-[state=collapsed]/sidebar:px-2", className)} {...props} />
 }
 
 /** A labelled group of items; the label is replaced by a thin line when collapsed. */
@@ -78,7 +79,7 @@ export function SidebarGroup({ label, className, children, ...props }: { label?:
   )
 }
 
-const itemClass = "group/item flex h-7 w-full items-center gap-2 overflow-hidden rounded-md px-2 text-left text-[13px] whitespace-nowrap text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground data-[active=true]:[&_svg]:text-sidebar-foreground"
+const itemClass = "group/item flex h-8 w-full shrink-0 items-center gap-2 overflow-hidden rounded-[var(--radius-control)] px-2 text-left text-sm whitespace-nowrap text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:shadow-[inset_3px_0_0_var(--sidebar-primary)] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground data-[active=true]:[&_svg]:text-sidebar-foreground"
 
 /** One row: an icon and a label. Collapsed, only the icon shows and a tooltip names it. `render` makes it a link. */
 export const SidebarItem = React.forwardRef<HTMLElement, { icon: React.ReactNode; label: string; active?: boolean; badge?: React.ReactNode; hintOnly?: boolean; render?: React.ReactElement<Record<string, unknown>>; tooltip?: string } & Omit<React.ComponentProps<"button">, "ref">>(
@@ -106,13 +107,13 @@ export const SidebarItem = React.forwardRef<HTMLElement, { icon: React.ReactNode
   }
 )
 
-/** The button that collapses and expands the sidebar. */
+/** The button that collapses and expands the sidebar. It stands in the page's header, so it takes the page's colours. */
 export function SidebarTrigger({ className }: { className?: string }) {
   const { collapsed, toggle } = useSidebar()
   return (
-    <button type="button" onClick={toggle} aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-keyshortcuts="Control+B Meta+B" title="Toggle sidebar (Ctrl+B)" className={cn("flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring", className)}>
-      <PanelLeft aria-hidden className="size-4" />
-    </button>
+    <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-keyshortcuts="Control+B Meta+B" title="Toggle sidebar (Ctrl+B)" className={cn("text-muted-foreground", className)}>
+      <PanelLeft aria-hidden />
+    </Button>
   )
 }
 
@@ -120,7 +121,7 @@ export function SidebarTrigger({ className }: { className?: string }) {
 export function SidebarInset({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div data-slot="sidebar-inset" className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-      <div className={cn("flex min-w-0 flex-1 flex-col bg-background text-foreground md:rounded-xl md:border md:border-border md:shadow-[var(--shadow-card)]", className)} {...props} />
+      <div className={cn("flex min-w-0 flex-1 flex-col bg-background text-foreground md:rounded-[var(--radius-card)] md:border md:border-border md:shadow-[var(--shadow-card)]", className)} {...props} />
     </div>
   )
 }

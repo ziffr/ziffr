@@ -28,6 +28,7 @@ import { signOut } from "@/app/auth-actions";
 import { setViewer } from "@/app/actions";
 import type { Profile } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
+import { MenuRow, TabBar, TabBarItem } from "@/components/ui/tab-bar";
 
 /** An icon for each page; anything not listed gets the settings icon. */
 const ICONS: Record<string, React.ReactNode> = {
@@ -69,7 +70,6 @@ function isOn(path: string, href: string) {
   return path === href || path.startsWith(href + "/") || (href === "/dashboards" && path === "/");
 }
 
-const sheetRow = "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs max-[359px]:text-[11px] text-muted-foreground outline-none focus-visible:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground [&_svg]:size-5";
 
 /** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
 export function AppShell({ workspace, settings, packs = false, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; packs?: boolean; pinned: Pinned[]; due: number; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
@@ -113,7 +113,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
           </SidebarFooter>
         </Sidebar>
         <SidebarInset>
-          <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1 max-md:py-0.5 md:px-4">
+          <header className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 px-4 max-md:border-b max-md:border-border md:min-h-12 md:px-3">
             <SidebarTrigger className="hidden md:flex" />
             <Link href="/" className="inline-flex min-h-11 min-w-11 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"><Wordmark /></Link>
             {/* The demo's controls live in the sidebar footer like the signed-in menu; phones have no sidebar, so they keep this row. */}
@@ -122,7 +122,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
             <HelpButton guide={guide} className={demo ? "md:ml-auto" : "ml-auto"} />
           </header>
           {banners}
-          <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 md:pb-10">
+          <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 md:pt-2 md:pb-10">
             {/* The Settings page's own grouped list; the pages of the Workspace group carry no second list. */}
             {inSettings(path, settings) ? (
               <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
@@ -132,7 +132,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <TabBar due={due} packs={packs} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
+        <PhoneTabs due={due} packs={packs} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
@@ -299,26 +299,20 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function TabBar({ due, packs, pinned, workspace, account, guide, demoPages }: { due: number; packs: boolean; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, packs, pinned, workspace, account, guide, demoPages }: { due: number; packs: boolean; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
   // A page change closes More.
   useEffect(() => setMore(false), [path]);
-  const link = (href: string, label: string, icon: React.ReactNode, active: boolean, badge?: number) => (
-    <Link href={href} data-active={active} aria-current={active ? "page" : undefined} aria-label={badge ? `${label}, ${badge} waiting for you` : label} className={cn(sheetRow, "relative")}>
-      {icon}<span>{label}</span>
-      {badge ? <span className="fig absolute top-1 left-1/2 ml-1.5 min-w-4 rounded-full bg-foreground px-1 text-center text-xs leading-4 text-background">{badge}</span> : null}
-    </Link>
-  );
   return (
     <>
-      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
-        {link("/dashboards", "Dashboards", <LayoutDashboard aria-hidden />, isOn(path, "/dashboards"))}
-        {link("/metrics", "Metrics", <Hash aria-hidden />, isOn(path, "/metrics"))}
-        {link("/schedule", "Schedule", ICONS["/schedule"], isOn(path, "/schedule") || path.startsWith("/actions"), due)}
-        <button type="button" className={sheetRow} aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Search aria-hidden /><span>Search</span></button>
-        <button type="button" className={sheetRow} aria-haspopup="dialog" data-active={more} onClick={() => setMore(true)}><MoreHorizontal aria-hidden /><span>More</span></button>
-      </nav>
+      <TabBar aria-label="Tabs">
+        <TabBarItem render={<Link href="/dashboards" />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={isOn(path, "/dashboards")} />
+        <TabBarItem render={<Link href="/metrics" />} icon={<Hash aria-hidden />} label="Metrics" active={isOn(path, "/metrics")} />
+        <TabBarItem render={<Link href="/schedule" />} icon={ICONS["/schedule"]} label="Schedule" active={isOn(path, "/schedule") || path.startsWith("/actions")} badge={due > 0 ? due : undefined} aria-label={due ? `Schedule, ${due} waiting for you` : undefined} />
+        <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />
+        <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
+      </TabBar>
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
@@ -337,9 +331,8 @@ function MoreRows({ packs, pinned, workspace, account, guide, demoPages, onHelp 
   const setup = useSetupState();
   const openSetup = useOpenSetup();
   const [pages, setPages] = useState(false);
-  const row = "flex h-11 items-center gap-3 rounded-md px-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:text-muted-foreground";
-  const link = (l: NavItem, icon?: React.ReactNode, note?: React.ReactNode) => (
-    <li key={l.href}><Link href={l.href} aria-current={isOn(path, l.href) ? "page" : undefined} className={cn(row, isOn(path, l.href) && "bg-muted font-medium")}>{icon}{l.label}{note}</Link></li>
+  const link = (l: NavItem, icon?: React.ReactNode) => (
+    <li key={l.href}><MenuRow render={<Link href={l.href} />} icon={icon} active={isOn(path, l.href)}>{l.label}</MenuRow></li>
   );
   const yours = [...(account ? yourPages(account) : YOUR_PAGES), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])];
   return (
@@ -356,15 +349,15 @@ function MoreRows({ packs, pinned, workspace, account, guide, demoPages, onHelp 
         {packs && link(PACKS, ICONS[PACKS.href])}
         {workspace.length > 0 && (
           <li>
-            <button type="button" className={cn(row, "w-full text-left")} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>
-              <Building2 aria-hidden />Workspace<ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", pages && "rotate-90")} />
-            </button>
+            <MenuRow icon={<Building2 aria-hidden />} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>
+              Workspace<ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", pages && "rotate-90")} />
+            </MenuRow>
             {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{workspace.map((l) => link(l))}</ul>}
           </li>
         )}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
-        <li><button type="button" className={cn(row, "w-full text-left")} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}><CircleHelp aria-hidden />Help</button></li>
-        {setup.applies && <li><button type="button" className={cn(row, "w-full text-left")} aria-haspopup="dialog" onClick={() => { onHelp(); openSetup(true); }}><ListChecks aria-hidden />Setup Guide</button></li>}
+        <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
+        {setup.applies && <li><MenuRow icon={<ListChecks aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openSetup(true); }}>Setup Guide</MenuRow></li>}
       </ul>
       {demoPages && (
         <>
@@ -372,9 +365,9 @@ function MoreRows({ packs, pinned, workspace, account, guide, demoPages, onHelp 
           <ul>
             {DEMO_PAGES.map((l) => link(l))}
             {/* The phone's demo bar is one row (Viewing as and Help); these two live here so nothing floats over the page. */}
-            <li><button type="button" className={cn(row, "w-full text-left")} aria-haspopup="dialog" onClick={() => { onHelp(); window.dispatchEvent(new Event(OPEN_TOUR)); }}><Compass aria-hidden />Guided tour</button></li>
+            <li><MenuRow icon={<Compass aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); window.dispatchEvent(new Event(OPEN_TOUR)); }}>Guided tour</MenuRow></li>
             {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
-            <li><a href="/demo/leave" className={row}><LogOut aria-hidden />Leave the demo</a></li>
+            <li><MenuRow render={<a href="/demo/leave" />} icon={<LogOut aria-hidden />}>Leave the demo</MenuRow></li>
           </ul>
         </>
       )}

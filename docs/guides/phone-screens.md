@@ -56,6 +56,8 @@ A screen gets its phone form from one of these, not from media queries of its ow
 
 `components/app-shell.tsx`. Below 768 px the sidebar gives way to a tab bar: Dashboards, Metrics, Schedule, Search and More. More lists the rest in a bottom sheet. It is the one way around on a phone.
 
+The bar and the rows of More come from `components/ui/tab-bar.tsx`. The bar is 52 px high, plus the device's safe area. Something that sticks to the bottom of a page stands above it (`bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]` or more).
+
 ### Slide-over and bottom sheet
 
 Anything a person looks at or edits while the page stays in view is a **Slide-over**; [the side panel guide](side-panel.md) says how to build one. Below 640 px it takes one of two shapes:

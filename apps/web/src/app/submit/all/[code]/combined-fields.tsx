@@ -112,7 +112,7 @@ export function CombinedFields({ code, rows, numberStyle, notes, intro }: Props)
         ))}
       </ol>
       {/* On a phone Submit stays in reach however long the list is, above the tab bar of a signed-in person. */}
-      <div className={cn("mt-4", open && "max-sm:sticky max-sm:bottom-0 max-sm:z-30 max-sm:border-t max-sm:bg-background max-sm:py-3 max-sm:[body:has(nav[aria-label=Tabs])_&]:bottom-[calc(3rem+1px+env(safe-area-inset-bottom))]")}>
+      <div className={cn("mt-4", open && "max-sm:sticky max-sm:bottom-0 max-sm:z-30 max-sm:border-t max-sm:bg-background max-sm:py-3 max-sm:[body:has(nav[aria-label=Tabs])_&]:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]")}>
         {result && !again && <Summary result={result} />}
         {open ? (
           <Button type="submit" size="lg" className="w-full max-sm:h-12 max-sm:text-base" disabled={pending}>{pending ? "Sending…" : "Submit"}</Button>
