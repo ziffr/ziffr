@@ -28,6 +28,11 @@ import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
 import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays } from "@ziffr/core/teams-api";
+import { metricListMarks } from "@ziffr/core/metric-list-marks";
+import { format, parseISO } from "date-fns";
+
+// What the chip says: "Late" for a value past its Due Date, "Due today", else "Due 4 Dec".
+const dueWords = (d: { date: string; late: boolean }, today: string) => (d.late ? "Late" : d.date === today ? "Due today" : `Due ${format(parseISO(d.date), "d MMM")}`);
 
 // A filter chip of the row above the list: 44 px tall to tap on a phone, small beside a pointer.
 const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--foreground)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
@@ -63,7 +68,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
   // Metrics this person may see, so a word never shows what is out of their sight. A word that is none of them matches nothing.
   const picked = tagsFromParam(sp.tag);
-  const [sight, origins] = await Promise.all([tagSight(actor), metricOrigins(actor)]);
+  // One read for the Due or Late chip and the open actions of every row (core: metricListMarks); only what the person may see.
+  const [sight, origins, marks] = await Promise.all([tagSight(actor), metricOrigins(actor), metricListMarks(actor)]);
   const tagged = picked.length ? new Set(await metricIdsWithTags(actor, picked)) : null;
   // The Origin and Kind filters (GLOSSARY: Origin, Derived Metric) narrow what the Tag filter shows. Someone who is told
   // no Origin (a Guest) gets no Origin choice, and an Origin in their address matches nothing.
@@ -86,6 +92,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const packs = [...new Map([...(origins?.values() ?? [])].map((o) => [o.packId, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
   const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin) : [];
   const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind);
+  const markOf = (id: number) => marks.get(id);
   const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind);
   // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
   const listed = metrics.map((m) => m.slug).join(" ");
@@ -187,6 +194,14 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>
+                      {(markOf(m.id)?.due || markOf(m.id)?.openActions) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm">
+                          {markOf(m.id)?.due && (
+                            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", markOf(m.id)!.due!.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(markOf(m.id)!.due!, today)}</span>
+                          )}
+                          {markOf(m.id)?.openActions ? <span className="text-muted-foreground">{markOf(m.id)!.openActions} open {markOf(m.id)!.openActions === 1 ? "action" : "actions"}</span> : null}
+                        </div>
+                      )}
                       <div className="fig mt-0.5 text-sm text-[var(--foreground)] sm:hidden">Target {target.words}</div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1" />
                     </TableCell>

@@ -1,0 +1,44 @@
+// The marks on a row of the Metrics list (spec 0080, ticket #1675; GLOSSARY: Metric, Schedule, Due Date, Action, Question,
+// Task): "Due {date}" or "Late" when the person is asked for a value of the Metric, and how many Questions and Tasks are
+// open on it. One read for the whole list, not one per row.
+// Security (AGENTS.md rules 2 and 3): the Actor comes first and a key or a Feed gets nothing. The chip is read from the
+// person's OWN Schedule (`schedule`, which has already dropped Metrics they may not see), so it says nothing of anybody
+// else's duty. The count holds only Actions this person may read (`readableActions`) about a Metric they see now; an
+// Action they may not read is in no count, and a Metric they do not see has no entry. Only a day, a flag and a number per
+// Metric leave here: no words of an Action, no names, no ids of people or Actions.
+import { addDays, format, parseISO } from "date-fns";
+import { type Actor } from "./actor";
+import { readableActions, visibleMetricIds } from "./access";
+import { schedule } from "./schedule";
+import { calendarSpan } from "./schedule-calendar";
+import { getMetrics } from "./workspace-data";
+import { localTime, workspaceClock } from "./workspace-clock";
+
+/** How many days ahead a value due still shows "Due {date}"; the same reach as Home's list. */
+const DAYS_AHEAD = 14;
+
+/** What one row shows: the day its value is due and whether that has passed; and the Questions and Tasks still open. */
+export type MetricListMark = { due: { date: string; late: boolean } | null; openActions: number };
+
+/** The marks of the Metrics this person sees, by Metric id; a Metric with neither mark has no entry. */
+/** `now` is the instant taken as now, for tests. */
+export async function metricListMarks(actor: Actor, now = new Date()): Promise<Map<number, MetricListMark>> {
+  const marks = new Map<number, MetricListMark>();
+  if ((actor as { feed?: boolean }).feed || actor.key || typeof actor.personId !== "string") return marks;
+  const ws = actor.workspaceId;
+  const { timeZone, weekStart } = await workspaceClock(actor);
+  const today = localTime(now, timeZone).day;
+  const last = format(addDays(parseISO(today), DAYS_AHEAD - 1), "yyyy-MM-dd");
+  const all = await getMetrics(ws);
+  const [s, seen, readable] = await Promise.all([schedule(actor, calendarSpan(today, weekStart), now), visibleMetricIds(ws, actor.personId, all), readableActions(ws, actor.personId)]);
+  const mark = (id: number) => marks.get(id) ?? marks.set(id, { due: null, openActions: 0 }).get(id)!;
+  // The earliest value due of a Metric is the one shown; a late one comes before any that is still ahead.
+  const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries)];
+  for (const e of entries) {
+    if (e.kind !== "value_due" || !e.metric || e.date === null || !seen.has(e.metric.id)) continue;
+    const m = mark(e.metric.id);
+    if (!m.due || e.date < m.due.date) m.due = { date: e.date, late: e.overdue };
+  }
+  for (const a of readable) if (a.status !== "closed" && a.metric_id !== null && seen.has(a.metric_id)) mark(a.metric_id).openActions += 1;
+  return marks;
+}
