@@ -107,6 +107,7 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     series: numbers.series,
     people: peopleShown(full.people, metrics),
     openActions: {},
+    ...(full.teamsOffered ? { teamsOffered: true } : {}),
     submitters: {},
     targets: numbers.targets,
     projections: pick(full.projections, ids),

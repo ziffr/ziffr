@@ -40,6 +40,10 @@ export const teamsId = (text: string): boolean => GUID.test(text);
 /** Whether the server offers Teams at all while it is being built (spec 0076): ZIFFR_TEAMS_PREVIEW=1. */
 export const teamsPreview = (env: Settings = process.env): boolean => env.ZIFFR_TEAMS_PREVIEW === "1";
 
+/** Sources or ways as people may be shown them and as defaults are built: without Teams while the server does not offer
+ * it (spec 0076). What is stored is not changed. */
+export const offeredWays = <T extends string>(ways: readonly T[], env: Settings = process.env): T[] => ways.filter((w) => w !== "teams" || teamsPreview(env));
+
 /** The local test server that stands in for Microsoft (ZIFFR_TEAMS_API_URL), or null. Only an address on this machine
  * is taken, and never in production, where anything else listening there would be handed the bot's secret. */
 export function teamsApiOverride(env: Settings = process.env): string | null {

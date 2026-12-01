@@ -215,7 +215,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
 
           <MoreOptions
             initial={{ unit: d.unit, unit_position: d.unit_position, decimals: d.decimals, submission_rule: d.submission_rule, aggregation: d.aggregation, sources: d.sources as string[], attainment_method: d.attainment_method ?? "", ask_note: d.ask_note ?? ASK_NOTE_DEFAULT }}
-            sourceLabels={Object.fromEntries(SOURCES.map((s) => [s.id, s.label]))}
+            sourceLabels={Object.fromEntries(SOURCES.filter((s) => s.id !== "teams" || teamsPreview()).map((s) => [s.id, s.label]))}
             attainmentLabels={ATTAINMENT_METHOD_LABEL}
           >
             <div className="grid gap-4 sm:grid-cols-2">

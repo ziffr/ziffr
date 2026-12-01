@@ -22,6 +22,11 @@ describe("More options defaults", () => {
       "Stands before the number", "2 decimals", "Second value: Add up all values", "Aggregation: Average", "Sources: API, Slack", "Attainment: Ratio", "Ask for a note: Never",
     ]);
   });
+  it("names Teams only where the page offers it", () => {
+    const v: MoreOptionValues = { ...blank, sources: ["api", "teams"] };
+    expect(nonDefaultOptions(v, { api: "API" })).toContain("Sources: API");
+    expect(nonDefaultOptions(v, { api: "API", teams: "Teams" })).toContain("Sources: API, Teams");
+  });
   it("ignores the order of Sources", () => {
     expect(nonDefaultOptions({ ...blank, sources: [...MORE_DEFAULTS.sources].reverse() })).toEqual([]);
   });

@@ -44,7 +44,9 @@ export function nonDefaultOptions(v: MoreOptionValues, sourceLabels: Record<stri
   if (v.submission_rule !== MORE_DEFAULTS.submission_rule) out.push(`Second value: ${RULE_LABEL[v.submission_rule as SubmissionRule] ?? v.submission_rule}`);
   if (v.aggregation !== MORE_DEFAULTS.aggregation) out.push(`Aggregation: ${AGGREGATION_LABEL[v.aggregation] ?? v.aggregation}`);
   const same = v.sources.length === MORE_DEFAULTS.sources.length && MORE_DEFAULTS.sources.every((s) => v.sources.includes(s));
-  if (!same) out.push(`Sources: ${v.sources.length ? v.sources.map((s) => sourceLabels[s] ?? s).join(", ") : "none"}`);
+  // Teams is named only where the page offers it (spec 0076); the form keeps it, unseen.
+  const named = v.sources.filter((s) => s !== "teams" || s in sourceLabels);
+  if (!same) out.push(`Sources: ${named.length ? named.map((s) => sourceLabels[s] ?? s).join(", ") : "none"}`);
   if (v.attainment_method !== MORE_DEFAULTS.attainment_method) out.push(`Attainment: ${attainmentLabel || v.attainment_method}`);
   if (v.ask_note !== MORE_DEFAULTS.ask_note) out.push(`${ASK_NOTE_SETTING}: ${isAskNote(v.ask_note) ? ASK_NOTE_LABEL[v.ask_note] : v.ask_note}`);
   return out;

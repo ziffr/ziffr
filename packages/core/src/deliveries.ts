@@ -15,6 +15,7 @@ import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
 import { planPrompt, stoppedWays } from "./prompt-reach";
 import { NOT_SENT, notSentReason, PROMPT_WAYS } from "./prompt-route";
+import { offeredWays } from "./teams-api";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { slackEscape } from "./connectors/slack";
 import type { Period, Profile, SourceId } from "./types";
@@ -56,7 +57,7 @@ export async function waysFor(ws: string, recipientId: string, kind: DeliveryKin
   const list = (mine?.length ? mine : teams ?? []).map((r) => r.connector as ConnectorId);
   // Nobody has chosen, and the team has not either: a Prompt goes by every way that reaches the person (prompt-route.ts
   // leaves out what the Metric refuses or what does not reach them), so connecting Slack or Telegram adds it by itself.
-  return list.length ? list : kind === "prompt" ? [...PROMPT_WAYS] : ["email"];
+  return list.length ? list : kind === "prompt" ? offeredWays(PROMPT_WAYS) : ["email"];
 }
 
 /** One figure a run is about to ask one person for, with everything its message needs, collected so that the run can put
@@ -197,7 +198,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // them (prompt-route.ts). With none, the Prompt waits in the Outbox and the owner is told, never sent elsewhere.
   // An explicit way (ask me now) is one way; the person's list is every way they chose, at once.
   const chosen = input.via && CONNECTOR_IDS.includes(input.via) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
-  const accepts = metric.sources as SourceId[];
+  const accepts = offeredWays(metric.sources as SourceId[]);
   const plan = await planPrompt(metric.workspace_id, person.id, accepts, chosen, true);
   if (!plan.routes.length) return input.quietly ? false : keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach) });
   // A reminder goes only by the first way; the first Prompt, by all of them.

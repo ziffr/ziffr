@@ -20,6 +20,7 @@ import { getMetrics } from "./workspace-data";
 import { checkAlerts } from "./alert-firing";
 import { listOwnPersonalWebhooks } from "./personal-webhooks";
 import type { Metric } from "./types";
+import { teamsPreview } from "./teams-api";
 
 /** How long an Alert without sight of its Metric is kept before it is removed (owner decision, spec 0032). */
 export const ALERT_NO_ACCESS_DAYS = 180;
@@ -222,6 +223,8 @@ export type AlertChoices = {
   unavailable: Partial<Record<AlertKind, string>>;
   held: { person: number; metric: number; perPerson: number; perMetric: number };
   archived: boolean;
+  /** Whether the server offers Teams as a way to be told (spec 0076). */
+  offerTeams?: boolean;
 };
 
 /** The kinds an Alert on this Metric can use and the limits, so the editor says so instead of offering what would be
@@ -235,7 +238,7 @@ export async function alertChoices(actor: Actor, metricId: number): Promise<Aler
   // Counted as the database counts them, Alerts on Metrics the person can no longer see included.
   const mine = await db().from("alerts").select("metric_id").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
   const rows = mine.data ?? [];
-  return { unavailable, held: { person: rows.length, metric: rows.filter((r) => Number(r.metric_id) === metric.id).length, perPerson: await effectiveLimit("alertsPerPerson", actor.workspaceId), perMetric: ALERTS_PER_METRIC }, archived: Boolean(metric.archived_at) };
+  return { unavailable, offerTeams: teamsPreview(), held: { person: rows.length, metric: rows.filter((r) => Number(r.metric_id) === metric.id).length, perPerson: await effectiveLimit("alertsPerPerson", actor.workspaceId), perMetric: ALERTS_PER_METRIC }, archived: Boolean(metric.archived_at) };
 }
 
 /** What may be changed on an Alert: its condition, way of delivery, option, and whether it is paused. */
