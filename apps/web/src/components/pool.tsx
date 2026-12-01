@@ -23,6 +23,8 @@ import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { Sparkline } from "@/views/sparkline";
 import { cn } from "@/lib/utils";
 import { Preview, TemplatePreview } from "./preview";
+import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { BROWSE_TEMPLATES, TemplateBrowser } from "./template-browser";
 import { useSlideOver } from "./slide-over-host";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
@@ -175,10 +177,10 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
       <div className={inPanel ? "pb-3" : "border-b p-3"}>
         {!inPanel && <h2 className="text-sm font-semibold tracking-normal">Pool</h2>}
         {!inPanel && <p className="mb-3 text-xs text-muted-foreground">{hint}</p>}
-        <label className="flex items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
-          <Search aria-hidden className="size-4 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter the pool" className={cn("h-9 w-full bg-transparent text-sm outline-none", inPanel && "max-lg:h-11 max-sm:text-base")} />
-        </label>
+        <InputGroup>
+          <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
+          <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter the pool" className={cn(inPanel && "max-lg:h-11")} />
+        </InputGroup>
       </div>
       <div className={inPanel ? undefined : "flex-1 overflow-y-auto p-2"} onScroll={close}>
         <Section title="Metrics">
@@ -210,7 +212,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
                     <span className="block truncate">{w.title}</span>
                     <span className="block text-xs text-muted-foreground">{templateOf(w).label}</span>
                   </span>
-                  <button title="Delete saved widget" aria-label={`Delete ${w.title}`} onClick={() => start(async () => { told(await deleteSavedWidget(w.id)); })} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-0 group-hover/item:opacity-100 hover:bg-muted focus-visible:opacity-100"><X className="size-3.5" /></button>
+                  <Button type="button" variant="ghost" size="icon-sm" title="Delete saved widget" aria-label={`Delete ${w.title}`} onClick={() => start(async () => { told(await deleteSavedWidget(w.id)); })} className="text-muted-foreground opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100"><X aria-hidden /></Button>
                 </Item>
               );
             })}
@@ -220,7 +222,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
         {!metricsOnly && (
           <Section
             title="Templates"
-            action={onAdd && <button onClick={() => { hide(); panel.open({ ...BROWSE_TEMPLATES, content: <TemplateBrowser data={data} onUse={(s) => { panel.close(); onAdd(s); }} /> }); }} className="rounded-[var(--radius-control)] px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:bg-muted hover:text-foreground hover:underline">Browse…</button>}
+            action={onAdd && <Button type="button" variant="ghost" size="xs" onClick={() => { hide(); panel.open({ ...BROWSE_TEMPLATES, content: <TemplateBrowser data={data} onUse={(s) => { panel.close(); onAdd(s); }} /> }); }} className="text-muted-foreground">Browse…</Button>}
           >
             {TEMPLATE_GROUPS.map((g) => {
               const list = builtins.filter((t) => t.kind === g.kind);
@@ -287,7 +289,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
           aria-label={opened ? `About ${opened.name}` : undefined}
           aria-live={opened ? "polite" : undefined}
           aria-hidden={opened ? undefined : true}
-          className="pointer-events-none fixed z-50 w-[18rem] max-w-[calc(100vw-2rem)] space-y-2 rounded-[var(--radius-card)] bg-popover p-3 shadow-md ring-1 ring-foreground/10"
+          className="popup-edge pointer-events-none fixed z-[var(--z-popup)] w-[18rem] max-w-[calc(100vw-2rem)] space-y-2 rounded-[var(--radius-card)] bg-popover p-3 text-popover-foreground"
           style={{ top: (opened ?? flyout)!.top, left: (opened ?? flyout)!.left }}
         >
           <ShownBody s={current.get((opened ?? flyout)!.key) ?? (opened ?? flyout)!} />
@@ -333,24 +335,26 @@ function Item({ children, onAdd, info, panel, ...rest }: ItemProps) {
       {(!panel || rest.draggable) && <GripVertical aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
       {children}
       {info && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           data-pool-info
           title="Preview"
           aria-label={`Preview of ${info.shown.name}`}
           aria-expanded={info.open}
           aria-controls={info.open && !panel ? "pool-preview" : undefined}
           onClick={(e) => { e.stopPropagation(); info.onToggle(e.currentTarget); }}
-          className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground", panel ? "max-lg:size-11" : "lg:hidden lg:group-hover/item:flex lg:group-focus-within/item:flex", info.open && "text-foreground lg:flex")}
+          className={cn("text-muted-foreground", panel ? "max-lg:size-11" : "lg:hidden lg:group-hover/item:flex lg:group-focus-within/item:flex", info.open && "text-foreground lg:flex")}
         >
-          <Info className="size-3.5" />
-        </button>
+          <Info aria-hidden />
+        </Button>
       )}
       {/* Once added it stays the same button, so the keyboard keeps its place; it only says so. */}
       {onAdd && (panel?.added ? (
-        <button key="add" type="button" aria-disabled="true" aria-label={`${info?.shown.name} is on the canvas`} onClick={(e) => e.stopPropagation()} className="flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground max-lg:h-11"><Check aria-hidden className="size-3.5" /> Added</button>
+        <Button key="add" type="button" variant="ghost" size="sm" aria-disabled="true" aria-label={`${info?.shown.name} is on the canvas`} onClick={(e) => e.stopPropagation()} className="cursor-default text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-muted-foreground max-lg:h-11"><Check aria-hidden data-icon="inline-start" /> Added</Button>
       ) : (
-        <button key="add" type="button" title="Add" aria-label={info ? `Add ${info.shown.name}` : "Add"} onClick={(e) => { e.stopPropagation(); onAdd(); }} className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground", panel ? "border border-input max-lg:size-11" : "opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100")}><Plus className="size-4" /></button>
+        <Button key="add" type="button" variant={panel ? "outline" : "ghost"} size="icon-sm" title="Add" aria-label={info ? `Add ${info.shown.name}` : "Add"} onClick={(e) => { e.stopPropagation(); onAdd(); }} className={cn("text-muted-foreground", panel ? "max-lg:size-11" : "opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100")}><Plus aria-hidden /></Button>
       ))}
     </>
   );

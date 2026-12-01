@@ -1,10 +1,6 @@
 {
   "ticket": 1638,
   "files": {
-    "apps/web/src/components/panel-editor.tsx": { "<button>": 4, "<input>": 4, "<select>": 9 },
-    "apps/web/src/components/pinned-dashboards.tsx": { "<button>": 1 },
-    "apps/web/src/components/pool.tsx": { "<button>": 5, "<input>": 1 },
-    "apps/web/src/components/present-dashboard.tsx": { "<button>": 5 },
     "apps/web/src/components/recent-calls.tsx": { "<table>": 1 },
     "apps/web/src/components/retention-form.tsx": { "<input>": 3, "<select>": 3 },
     "apps/web/src/components/save-template-dialog.tsx": { "<input>": 1, "<select>": 2 },
