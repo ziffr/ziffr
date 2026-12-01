@@ -9,10 +9,18 @@
 // a vouched-for one always went (reply-routing.ts). A reply to a request for one figure or several is read first without
 // writing anything (prompt-reply.ts): the page lists what confirming would record and which notes it would save, and an
 // offer a note makes is a second button instead of a "yes" by email (spec 0064).
+// A value sent unasked to a person's Quick add address (spec 0077, mail-capture.ts) waits here the same way, hanging on
+// the address instead of a Delivery: replacing or removing the address ends it.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { parseReply } from "./connectors/index";
 import { deliverNotice, refFor } from "./deliveries";
+import type { Actor, WorkspaceRoleName } from "./actor";
+import { takeCaptureTurn } from "./capture-limit";
+import { takeCapture } from "./mail-capture-take";
+import { isPracticeWorkspace } from "./practice";
+import { personBlocked } from "./user-block";
+import { quickAddOf } from "./workspace-settings";
 import { addressIn } from "./mail";
 import { recordAudit } from "./audit-log";
 import { asksForValues, REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
@@ -33,23 +41,27 @@ const HELD_CHARS = 5000;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
-/** Seals a reply's text so it opens only with the token: AES-256-GCM, bound to its Delivery, as base64 of iv, tag and text. */
-function seal(token: string, deliveryId: number, text: string): string {
+/** What a sealed text is bound to: the Delivery replied to, or the Quick add address a value was sent to. */
+const ofDelivery = (id: number) => `held-reply:${id}`;
+const ofAddress = (id: number) => `held-capture:${id}`;
+
+/** Seals words so they open only with the token: AES-256-GCM, bound to where they came to, as base64 of iv, tag and text. */
+function seal(token: string, bound: string, text: string): string {
   const key = Buffer.from(hkdfSync("sha256", token, "", "ziffr held reply", 32));
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key, iv);
-  c.setAAD(Buffer.from(`held-reply:${deliveryId}`));
+  c.setAAD(Buffer.from(bound));
   const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64");
 }
 
-/** The text sealed by seal(), or null when the token or the Delivery is not the one it was sealed for. */
-function open(token: string, deliveryId: number, sealed: string): string | null {
+/** The text sealed by seal(), or null when the token or the binding is not the one it was sealed for. */
+function open(token: string, bound: string, sealed: string): string | null {
   try {
     const raw = Buffer.from(sealed, "base64");
     const key = Buffer.from(hkdfSync("sha256", token, "", "ziffr held reply", 32));
     const d = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
-    d.setAAD(Buffer.from(`held-reply:${deliveryId}`));
+    d.setAAD(Buffer.from(bound));
     d.setAuthTag(raw.subarray(12, 28));
     return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString("utf8");
   } catch {
@@ -121,7 +133,7 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
   const token = randomBytes(32).toString("base64url");
   const { data: row, error } = await db().from("held_replies").insert({
     workspace_id: d.workspace_id, delivery_id: d.id, token_hash: sha(token), address_hash: sha(address.toLowerCase()), kind,
-    sealed_text: seal(token, d.id, text), expires_at: new Date(now.getTime() + HELD_REPLY_HOURS * 3_600_000).toISOString(),
+    sealed_text: seal(token, ofDelivery(d.id), text), expires_at: new Date(now.getTime() + HELD_REPLY_HOURS * 3_600_000).toISOString(),
   }).select("id").single();
   if (error || !row) throw new Error("The reply could not be held.");
   try {
@@ -140,10 +152,40 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
   return "held";
 }
 
+/** Holds the words of an unvouched email to a Quick add address, from the person's own address, until they confirm:
+ * nothing is recorded, and they are emailed the link at the address on file. The caller has checked the address, the
+ * sender and the limits. */
+export async function holdCapture(to: { id: number; workspaceId: string; personId: string }, words: string, address: string): Promise<"held" | "limited" | "refused"> {
+  const now = new Date();
+  await purgeExpiredHeldReplies();
+  const { count } = await db().from("held_replies").select("id", { count: "exact", head: true }).eq("capture_address_id", to.id).gt("expires_at", now.toISOString());
+  if ((count ?? 0) >= HELD_PER_DELIVERY) return "limited";
+  const token = randomBytes(32).toString("base64url");
+  const { data: row, error } = await db().from("held_replies").insert({
+    workspace_id: to.workspaceId, capture_address_id: to.id, token_hash: sha(token), address_hash: sha(address.toLowerCase()), kind: "capture",
+    sealed_text: seal(token, ofAddress(to.id), words.slice(0, HELD_CHARS)), expires_at: new Date(now.getTime() + HELD_REPLY_HOURS * 3_600_000).toISOString(),
+  }).select("id").single();
+  if (error || !row) throw new Error("The email could not be held.");
+  try {
+    await deliverNotice(to.workspaceId, {
+      recipientId: to.personId, senderId: null, via: "email", subject: "Confirm the value you sent to Ziffr",
+      text: `Ziffr received an email from your address at your own Ziffr address, but your email provider did not vouch for the sender, so nothing has been recorded yet.\n\nIf you sent it, open the link and press Confirm. If you did not, ignore this email and replace your Ziffr address in your settings: nothing is recorded, and the link stops working after ${HELD_REPLY_HOURS} hours.`,
+      link: `/api/confirm-reply/${token}`,
+    });
+  } catch {
+    await db().from("held_replies").delete().eq("id", row.id);
+    return "refused";
+  }
+  await recordAudit(to.workspaceId, null, { kind: "email_reply.held", object: { type: "person", id: to.personId }, details: { kind: "capture" } });
+  return "held";
+}
+
 /** What a reply to a request would do, reading it as it will be read, writing nothing. */
 const lookAt = (d: RepliedDelivery, text: string, address: string) => takePromptReply(d, text, { source: "mail", sender: address }, { dry: true });
 
-type Found = { id: number; d: RepliedDelivery; address: string; text: string; kind: "value" | "reply" };
+type FoundReply = { id: number; d: RepliedDelivery; address: string; text: string; kind: "value" | "reply" };
+type FoundCapture = { id: number; actor: Actor; address: string; text: string; kind: "capture" };
+type Found = FoundReply | FoundCapture;
 
 /** The held reply a token names, when it still may be confirmed: known, unexpired, unused, for a Workspace that is not
  * the demo and has not ended its trial, still going to the same address on file. Null in every other case, so the
@@ -151,8 +193,9 @@ type Found = { id: number; d: RepliedDelivery; address: string; text: string; ki
 async function find(token: string): Promise<Found | null> {
   if (!TOKEN.test(String(token))) return null;
   const hash = sha(token);
-  const { data: row } = await db().from("held_replies").select("id, delivery_id, token_hash, address_hash, sealed_text, kind").eq("token_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle();
+  const { data: row } = await db().from("held_replies").select("id, delivery_id, capture_address_id, token_hash, address_hash, sealed_text, kind").eq("token_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!row || !equal(String(row.token_hash), hash)) return null;
+  if (row.kind === "capture") return findCapture(token, row);
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, connector, created_at").eq("id", row.delivery_id).maybeSingle();
   if (!d || d.connector !== "email" || d.workspace_id === DEMO_WORKSPACE_ID || (await trialEnded(d.workspace_id))) return null;
   // Held for the same reasons a reply is taken at all: within the days a reply address works, and never for an Approval or
@@ -164,9 +207,26 @@ async function find(token: string): Promise<Found | null> {
   }
   const address = await addressIn(d.workspace_id, d.recipient_id);
   if (!address || !equal(sha(address.toLowerCase()), String(row.address_hash))) return null;
-  const text = open(token, d.id, String(row.sealed_text));
+  const text = open(token, ofDelivery(d.id), String(row.sealed_text));
   if (text === null) return null;
   return { id: row.id as number, d, address, text, kind: row.kind as "value" | "reply" };
+}
+
+/** A held value sent unasked, when it still may be confirmed: the address it came to is still the person's, they are
+ * still a member and not blocked, the Workspace still takes values this way, and the link still goes to the same
+ * address on file. */
+async function findCapture(token: string, row: { id: unknown; capture_address_id: unknown; address_hash: unknown; sealed_text: unknown }): Promise<FoundCapture | null> {
+  const { data: to } = await db().from("capture_addresses").select("id, workspace_id, person_id").eq("id", row.capture_address_id as number).maybeSingle();
+  if (!to) return null;
+  const workspaceId = to.workspace_id as string, personId = to.person_id as string;
+  if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(workspaceId)) || (await trialEnded(workspaceId)) || !(await quickAddOf(workspaceId))) return null;
+  const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
+  if (!member || (await personBlocked(personId))) return null;
+  const address = await addressIn(workspaceId, personId);
+  if (!address || !equal(sha(address.toLowerCase()), String(row.address_hash))) return null;
+  const text = open(token, ofAddress(to.id as number), String(row.sealed_text));
+  if (text === null) return null;
+  return { id: row.id as number, actor: { personId, workspaceId, role: member.role as WorkspaceRoleName }, address, text, kind: "capture" };
 }
 
 /** Constant-time comparison of two hex digests. */
@@ -178,13 +238,14 @@ function equal(a: string, b: string): boolean {
 /** What the confirm page shows: the kind of reply, its words, what confirming would do (one line for each figure of a
  * reply to a request, with its note), the change a note offers, as a second button, and a note field for each value
  * that carries none, with the question where a Metric asks (whatever the value: this page is no sign-in). */
-export type HeldReplyView = { kind: "value" | "reply"; text: string; effect: string; offer?: { take: string; label: string }; notes?: NoteField[]; question?: string };
+export type HeldReplyView = { kind: "value" | "reply" | "capture"; text: string; effect: string; offer?: { take: string; label: string }; notes?: NoteField[]; question?: string };
 
 /** What a token's held reply says and would do, for the page that asks first. Changes nothing. Null when the link
  * does not work, whatever the reason. Carries only what the person who holds the link needs. */
 export async function heldReplyView(token: string): Promise<HeldReplyView | null> {
   const f = await find(token);
   if (!f) return null;
+  if (f.kind === "capture") return { kind: "capture", text: f.text, effect: "Ziffr reads these words as a value you send. It records one only where you may submit it and where the Metric and the period are clear, and tells you here what it did." };
   const { body, correction } = parseReply(f.text);
   if (f.kind === "value") {
     if (!asksForValues(f.d)) return null;
@@ -205,8 +266,11 @@ export async function heldReplyView(token: string): Promise<HeldReplyView | null
 export async function confirmHeldReply(token: string, take?: string, notes?: Record<number, string>): Promise<{ ok: boolean; detail: string } | null> {
   const f = await find(token);
   if (!f) return null;
+  // Out of turns, the held value stays, to be confirmed later.
+  if (f.kind === "capture" && !(await takeCaptureTurn(f.actor, "mail"))) return { ok: false, detail: "Nothing was recorded: that was a lot at once. Open the link again later." };
   const { data: claimed } = await db().from("held_replies").delete().eq("id", f.id).select("id");
   if (!claimed?.length) return null;
+  if (f.kind === "capture") return confirmCapture(f);
   let said = "";
   // No offer is left open: there is no message the person could say "yes" to.
   const offers: OfferChoice = take ? { take: String(take).slice(0, 80) } : "none";
@@ -214,4 +278,19 @@ export async function confirmHeldReply(token: string, take?: string, notes?: Rec
   const ok = outcome === "recorded" || outcome === "noted" || outcome === "replied" || outcome === "corrected";
   await recordAudit(f.d.workspace_id, f.d.recipient_id, { kind: "email_reply.confirmed", details: { kind: f.kind, outcome } });
   return { ok, detail: said || (ok ? "Your reply was added." : "Nothing was recorded.") };
+}
+
+/** Takes a claimed held value as its person's. */
+async function confirmCapture(f: FoundCapture): Promise<{ ok: boolean; detail: string }> {
+  const done = async (outcome: string, ok: boolean, detail: string) => {
+    await recordAudit(f.actor.workspaceId, f.actor.personId, { kind: "email_reply.confirmed", details: { kind: f.kind, outcome } });
+    return { ok, detail };
+  };
+  try {
+    const taken = await takeCapture(f.actor, f.text, f.address);
+    return done(taken.went ? "recorded" : "refused", taken.went, taken.text);
+  } catch (error) {
+    console.error("Email capture:", error instanceof Error ? error.message : error);
+    return done("failed", false, "Something went wrong. Check in Ziffr whether the value is in before you send it again.");
+  }
 }

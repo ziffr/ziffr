@@ -440,7 +440,7 @@ What a slide of a deck Ziffr makes shows, such as the cover, a chart, a gap tabl
 _Avoid_: Slide Layout, slide template, slide kind
 
 **Deck Design**:
-Where things stand on every slide of a deck Ziffr makes: **band** (a headline band), **column** (a side column at the left), **column-right** (that column at the right), **takeaway-bar** (a progress strip of the sections at the top, and a bar at the bottom for the so-what), **editorial** (a large headline between rules, with the slide's section named at the top right) or **open** (no panel, the so-what in columns under the content, round badges). It names no colour and no font; the Theme says those, with the logo and the footer's words, and a Font Set may say other fonts. A deck's **emphasis** says how loud the design's coloured area is (in editorial the rule across the top, in open the rule above the foot): **strong** (the Theme's cover colour) or **quiet** (a pale ground).
+Where things stand on every slide of a deck Ziffr makes: **band** (a headline band), **column** (a side column at the left), **column-right** (that column at the right), **takeaway-bar** (a progress strip of the sections at the top, and a bar at the bottom for the so-what), **editorial** (a large headline between rules, with the slide's section named at the top right), **open** (no panel, the so-what in columns under the content, round badges) or **big-number** (one figure large in the left third: the slide's main figure, or how many of the Metrics it shows are on target; a slide with neither and no so-what uses the width, and the cover writes the period large). It names no colour and no font; the Theme says those, with the logo and the footer's words, and a Font Set may say other fonts. A deck's **emphasis** says how loud the design's coloured area is (in editorial the rule across the top, in open the rule above the foot, in big-number the rule above the figure): **strong** (the Theme's cover colour) or **quiet** (a pale ground).
 _Avoid_: Layout, master, slide template, deck theme
 
 **Slide Element**:
@@ -816,6 +816,10 @@ _Avoid_: Retract, revoke, delete a value
 Sending a value without being asked: a person writes the Metric's name or one of its other names with the value, and Ziffr records it, or asks where it is unsure; it never guesses. Only Metrics they submit to are considered, it gives no new right, and the value follows the Metric's rules like any other; it answers the sender's own open **Prompt** for its period. A person has a limit on how many one way takes from them. One switch of the Workspace, on by default and set by an Owner or Admin, turns it off for chat, email and the home page; what programs and assistants send by the API does not change with it. Not a reply to a Prompt or to another Delivery, which works whether it is on or off.
 _Avoid_: Capture (the name of the operation in code only), spontaneous value, ad hoc value
 
+**Quick add address**:
+A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your Deliveries**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
+_Avoid_: inbox address, personal alias, magic address
+
 **Remembered Choice**:
 Which Metric a person meant by some words of a Quick add that fitted several of their Metrics, such as "run" for the one that counts kilometres; screens call them **Remembered choices**. The next time they write those words it goes there without asking. It is that person's alone, in one Workspace: only they see it and remove it, whatever anyone's Workspace Role. It counts only while they submit to that Metric, and gives no right of its own. The words are the Metric's name or Other Name as they wrote it, or the unit, of at most 100 characters, sealed with the Workspace Key; a bare number is not remembered. A person has at most 100, the oldest going first. They are deleted with the Metric, when the person leaves the Workspace or is erased, and are in no Workspace Export.
 _Avoid_: alias, shortcut, preference, rule, learned word
@@ -825,7 +829,7 @@ A Quick add that recorded nothing, because no **Metric** its sender submits to f
 _Avoid_: draft, inbox, queue, pending value, unmatched message
 
 **Held Reply**:
-A reply by email that no provider vouched for, which changes nothing until the person it went to confirms it with a one-time link Ziffr emails to the address the Workspace keeps for them (never the address it came from). The link works once, for 48 hours, and shows the reply and what it would do before its Confirm button takes it, with a field for a note on each value that came without one. Replies a provider vouched for are taken at once. Not an Approval, which is never taken by email unvouched.
+A reply by email, or a value emailed to a **Quick add address**, that no provider vouched for, which changes nothing until the person it belongs to confirms it with a one-time link Ziffr emails to the address the Workspace keeps for them (never the address it came from). The link works once, for 48 hours, and shows the reply and what it would do before its Confirm button takes it, with a field for a note on each value that came without one. Replies a provider vouched for are taken at once. Not an Approval, which is never taken by email unvouched.
 _Avoid_: Quarantined reply, pending reply
 
 **Delivery**:

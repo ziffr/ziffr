@@ -4,7 +4,7 @@
 import { targetText } from "../../format";
 import type { Obj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
-import { drawTrend, figureOf, onTargetWords, periodCount, trendOf, type Figure, type Trend } from "./figures";
+import { bigNewest, drawTrend, figureOf, onTargetCount, onTargetWords, periodCount, trendOf, type Figure, type Trend } from "./figures";
 import { headlineOf, subjectOf } from "./headlines";
 import { listedData, NOT_THERE, sourceOf } from "./listed";
 
@@ -57,7 +57,8 @@ export const summary: SlideType<SummaryContent> = {
     for (const [i, m] of metrics.entries()) if (listed.data.targets[m.id]?.length) figures[i]!.target = "as set for the period";
     const chart = trendOf(first, listed.data, { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target === true });
     const note = listed.metrics.length > FIGURES ? `A summary shows ${FIGURES} figures; the other Metrics listed are not shown.` : undefined;
-    return { headline, source, note, content: { figures, chart } };
+    const big = figures.length === 1 ? bigNewest(first, listed.data) : onTargetCount(figures);
+    return { headline, source, note, big, content: { figures, chart } };
   },
   /** The figures in a row and the chart under them. */
   draw(content, region) {

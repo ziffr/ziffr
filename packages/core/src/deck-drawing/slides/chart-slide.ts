@@ -3,7 +3,7 @@
 // Metric's line is read against. Visibility: only the slide's listed Metrics are read. Pure.
 import type { Metric } from "../../types";
 import type { SlideSource, SlideType } from "../slide-type";
-import { drawTrend, periodCount, trendOf, type Trend } from "./figures";
+import { bigNewest, drawTrend, periodCount, trendOf, type Trend } from "./figures";
 import { cannotHeadline, headlineOf, subjectOf } from "./headlines";
 import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 
@@ -57,7 +57,9 @@ export const chartSlide: SlideType<ChartContent> = {
     const options = { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target === true, part, reference };
     const charts = charted.map((m) => trendOf(m, listed.data, options));
     if (charts.every((c) => !c.spec)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
-    return { headline, source, content: { charts } };
+    // Two charts have no one main figure.
+    const big = charted.length === 1 ? bigNewest(charted[0]!, listed.data) : undefined;
+    return { headline, source, big, content: { charts } };
   },
   /** The charts side by side. */
   draw({ charts }, region) {
