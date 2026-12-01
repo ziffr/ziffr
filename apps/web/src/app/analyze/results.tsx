@@ -16,6 +16,7 @@ import { saveToPool } from "@/app/canvas-actions";
 import { told } from "@/lib/action-toast";
 import { TEMPLATES } from "@/views/templates";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 /** A result the core gave. */
 export type Done = Extract<PickerRun, { ok: true }>;
@@ -45,9 +46,9 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
   return (
     <div className="space-y-1.5 text-xs text-muted-foreground">
       <div className="flex flex-wrap gap-2">
-        {done.widget && <button type="button" disabled={pending} onClick={save} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground disabled:opacity-50"><BookmarkPlus className="size-3.5" /> Save as widget</button>}
+        {done.widget && <Button type="button" variant="outline" disabled={pending} onClick={save}><BookmarkPlus aria-hidden /> Save as widget</Button>}
         {done.recipe && (
-          <button type="button" onClick={() => download(`${entry.id}.analysis.json`, `${JSON.stringify(done.recipe, null, 2)}\n`)} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground"><FileDown className="size-3.5" /> Download as Analysis Recipe</button>
+          <Button type="button" variant="outline" onClick={() => download(`${entry.id}.analysis.json`, `${JSON.stringify(done.recipe, null, 2)}\n`)}><FileDown aria-hidden /> Download as Analysis Recipe</Button>
         )}
       </div>
       {!done.widget && <p>You can&rsquo;t save this one as a widget yet.</p>}
@@ -85,13 +86,13 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   return (
     <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card" aria-label={`Result: ${item.title}`}>
       <h3 ref={head} tabIndex={-1} className="m-0 text-sm font-medium outline-none">
-        <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="flex w-full min-w-0 items-start gap-2 p-3 text-left">
+        <Button type="button" variant="ghost" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="h-auto w-full min-w-0 items-start justify-start gap-2 whitespace-normal p-3 text-left font-medium">
           <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
           <span className="min-w-0 flex-1">
             <span dir="auto" className="block break-words">{item.title}</span>
             {item.about.length > 0 && <span dir="auto" className="block break-words text-xs font-normal text-muted-foreground">About {item.about.join(", ")}</span>}
           </span>
-        </button>
+        </Button>
       </h3>
       <div id={body} hidden={!open} className="space-y-3 px-3 pb-3">
         {/* The chart of this result, above its Takeaway: empty, and taking no room, where the Method has no picture. */}

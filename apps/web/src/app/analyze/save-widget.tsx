@@ -7,6 +7,7 @@ import { BookmarkPlus } from "lucide-react";
 import { saveToPool } from "@/app/canvas-actions";
 import { told } from "@/lib/action-toast";
 import { TEMPLATES } from "@/views/templates";
+import { Button } from "@/components/ui/button";
 
 /** A button that saves the widget for these Metrics under a name the person confirms. */
 export function SaveWidget({ template, metricIds, showTarget, name }: { template: "forecast" | "correlation"; metricIds: number[]; showTarget: boolean; name: string }) {
@@ -19,5 +20,5 @@ export function SaveWidget({ template, metricIds, showTarget, name }: { template
       if (!told(await saveToPool({ type: "spec", template, metricIds, settings }, chosen), "Not saved")) toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." });
     });
   };
-  return <button type="button" disabled={pending} onClick={save} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm disabled:opacity-50"><BookmarkPlus className="size-3.5" /> Save as widget</button>;
+  return <Button type="button" variant="outline" disabled={pending} onClick={save}><BookmarkPlus aria-hidden /> Save as widget</Button>;
 }

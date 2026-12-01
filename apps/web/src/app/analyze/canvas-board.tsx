@@ -10,6 +10,7 @@ import { getDrag, setDrag } from "@/lib/drag";
 import type { DropSource } from "@/app/canvas-actions";
 import { cn } from "@/lib/utils";
 import { CanvasChips } from "./canvas-chips";
+import { Button } from "@/components/ui/button";
 
 /** Which list the panel at the side of the canvas shows. */
 export type CanvasPanel = "metrics" | "methods";
@@ -17,9 +18,6 @@ export type CanvasPanel = "metrics" | "methods";
 /** The three steps of an empty canvas, in words. */
 const STEPS = ["Add a Metric.", "Pick a question.", "Read the answer."] as const;
 
-const BUTTON = "flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] px-4 text-sm font-medium sm:min-h-10";
-const PRIMARY = cn(BUTTON, "bg-primary text-primary-foreground hover:opacity-90");
-const SECONDARY = cn(BUTTON, "border border-[var(--border)] bg-card hover:bg-muted");
 
 /** What a button that opens a panel says about it. `data-opens` is how the focus finds its way back to it. */
 type Opens = (kind: CanvasPanel) => { type: "button"; "data-opens": CanvasPanel; "aria-expanded": boolean; "aria-haspopup": "dialog" | undefined; onClick: () => void };
@@ -35,8 +33,8 @@ function EmptyCanvas({ opens, onExample }: { opens: Opens; onExample?: () => voi
           </li>
         ))}
       </ol>
-      <button {...opens("metrics")} className={cn(PRIMARY, "mt-6")}><Plus aria-hidden className="size-4" /> Add a Metric</button>
-      {onExample && <button type="button" onClick={onExample} className="mt-2 min-h-11 px-3 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground sm:min-h-10">See an example</button>}
+      <Button {...opens("metrics")} size="lg" className="mt-6"><Plus aria-hidden /> Add a Metric</Button>
+      {onExample && <Button type="button" variant="ghost" size="sm" onClick={onExample} className="mt-2 text-muted-foreground">See an example</Button>}
     </div>
   );
 }
@@ -66,9 +64,9 @@ export function CanvasBoard({ ms, explainedId, pending, panel, docked, onPanel, 
         <span className="fig font-normal text-muted-foreground">{n}</span><span className="font-normal text-muted-foreground">metric{n === 1 ? "" : "s"}</span>
         {n > 0 && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onClear} className="flex min-h-11 items-center gap-1 rounded-[var(--radius-control)] px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-10"><Trash2 aria-hidden className="size-3.5" /> Clear</button>
-            <button {...opens("metrics")} className={SECONDARY}><Plus aria-hidden className="size-4" /> Add a Metric</button>
-            <button {...opens("methods")} className={PRIMARY}><Wand2 aria-hidden className="size-4" /> Pick a question</button>
+            <Button type="button" variant="ghost" size="lg" onClick={onClear} className="text-muted-foreground"><Trash2 aria-hidden /> Clear</Button>
+            <Button {...opens("metrics")} variant="outline" size="lg"><Plus aria-hidden /> Add a Metric</Button>
+            <Button {...opens("methods")} size="lg"><Wand2 aria-hidden /> Pick a question</Button>
           </div>
         )}
       </div>

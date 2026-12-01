@@ -9,6 +9,7 @@ import type { Span } from "@ziffr/core/periods";
 import { TakeawayView } from "@/components/takeaway-view";
 import { ResultCharts } from "@/views/result";
 import { pickerExample } from "@/app/picker-actions";
+import { Button } from "@/components/ui/button";
 
 type Shown = Extract<PickerExample, { ok: true }>;
 
@@ -33,9 +34,9 @@ export function ShortExample({ entry, span }: { entry: EntryId; span: Span }) {
   };
   return (
     <>
-      <button type="button" onClick={toggle} disabled={pending} aria-expanded={shown !== null} aria-controls={shown ? body : undefined} className="stock flex min-h-11 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground">
-        <Eye aria-hidden className="size-3.5" /> {shown ? "Hide the example" : pending ? "Working it out…" : "See an example"}
-      </button>
+      <Button type="button" variant="outline" onClick={toggle} disabled={pending} aria-expanded={shown !== null} aria-controls={shown ? body : undefined}>
+        <Eye aria-hidden /> {shown ? "Hide the example" : pending ? "Working it out…" : "See an example"}
+      </Button>
       {failed && <p role="alert" className="basis-full text-xs text-foreground">{failed}</p>}
       {shown && (
         <section id={body} aria-label="Example on Sample Data" className="min-w-0 basis-full space-y-2 rounded-[var(--radius-control)] border border-dashed p-2.5">

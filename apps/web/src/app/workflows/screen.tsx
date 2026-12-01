@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, CircleUserRound, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { closeWorkflowPeriod, deleteWorkflow, runTodayNow, runWorkflowsNow, saveWorkflow, setMetricWorkflow } from "@/app/workflow-actions";
 import type { RunInfo } from "@ziffr/core/workflows";
@@ -30,6 +31,8 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { FillInOffer } from "@ziffr/core/fill-in-offer";
 import { PeriodTimelines } from "./period-timeline";
 import { AskingFields, AskingSentence, type AskingClock } from "./asking-fields";
+import { NativeSelect } from "@/components/ui/native-select";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
 const ICON: Record<WorkflowStep["type"], typeof BellRing> = { remind: BellRing, escalate: TriangleAlert, check: ScanSearch, approve: CheckCheck, tell: Megaphone, publish: Lock, checklist: ListChecks, send_snapshot: Camera };
 /** A new Tell step; its id names it for its memory and is kept by the server. */
@@ -129,7 +132,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
             </div>
 
             <label className="mt-3 flex items-center gap-2 text-xs max-sm:min-h-11">
-              <input type="checkbox" checked={cfg.lockSummary === true} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, lockSummary: e.target.checked })} className="size-4 accent-[var(--foreground)]" />
+              <NativeCheckbox checked={cfg.lockSummary === true} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, lockSummary: e.target.checked })} className="size-4 accent-[var(--foreground)]" />
               Tell the owner when a period locks
             </label>
 
@@ -252,51 +255,50 @@ function Node({ icon: Icon, title, text, controls, children }: { icon: typeof Se
 }
 
 function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground">{children}</button>;
+  return <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick} className="text-muted-foreground">{children}</Button>;
 }
 
 function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, onChange }: { s: WorkflowStep; people: Profile[]; submitters: Set<string>; tellFacts: TellEditorFacts; dashboards: { id: number; name: string; pick: boolean }[]; lockHeld: boolean; onChange: (s: WorkflowStep) => void }) {
-  const field = "h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-xs";
-  const num = (v: number, set: (n: number) => void, max = 30) => <input type="number" min={0} max={max} value={v} onChange={(e) => set(Number(e.target.value))} className={cn(field, "w-16")} />;
+  const num = (v: number, set: (n: number) => void, max = 30) => <Input type="number" min={0} max={max} value={v} onChange={(e) => set(Number(e.target.value))} className="w-16" />;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       {s.type === "remind" && <label className="flex items-center gap-1.5">{num(s.daysBefore, (n) => onChange({ ...s, daysBefore: n }))} days before the due date</label>}
       {s.type === "escalate" && (
         <>
           <label className="flex items-center gap-1.5">{num(s.daysAfter, (n) => onChange({ ...s, daysAfter: n }))} days after the due date</label>
-          <select aria-label="Escalate to" value={s.to} onChange={(e) => onChange({ ...s, to: e.target.value as "stand-in" | "owner" })} className={field}><option value="stand-in">ask the stand-in</option><option value="owner">tell the metric owner</option></select>
+          <NativeSelect size="sm" aria-label="Escalate to" value={s.to} onChange={(e) => onChange({ ...s, to: e.target.value as "stand-in" | "owner" })}><option value="stand-in">ask the stand-in</option><option value="owner">tell the metric owner</option></NativeSelect>
         </>
       )}
       {s.type === "check" && (
         <>
           <label className="flex items-center gap-1.5">changes more than {num(s.changePct, (n) => onChange({ ...s, changePct: n }), 1000)} %</label>
-          <label className="flex items-center gap-1.5 max-sm:min-h-11"><input type="checkbox" checked={s.outsideTarget} onChange={(e) => onChange({ ...s, outsideTarget: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> or outside the target</label>
+          <label className="flex items-center gap-1.5 max-sm:min-h-11"><NativeCheckbox checked={s.outsideTarget} onChange={(e) => onChange({ ...s, outsideTarget: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> or outside the target</label>
         </>
       )}
       {s.type === "approve" && (
         <>
-          <select aria-label="Which values wait for Approval" value={s.values === "every" ? "every" : "unusual"} onChange={(e) => onChange({ ...s, values: e.target.value === "every" ? "every" : "unusual" })} className={field}>
+          <NativeSelect size="sm" aria-label="Which values wait for Approval" value={s.values === "every" ? "every" : "unusual"} onChange={(e) => onChange({ ...s, values: e.target.value === "every" ? "every" : "unusual" })}>
             <option value="unusual">Unusual values only</option>
             <option value="every">Every value</option>
-          </select>
+          </NativeSelect>
           <span>approved by</span>
           {s.approvers.map((a, i) => (
             <span key={i} className="flex items-center gap-1">
               {i > 0 && <span>then</span>}
-              <select aria-label={`Approver ${i + 1}`} value={a} onChange={(e) => onChange({ ...s, approvers: s.approvers.map((x, j) => (j === i ? e.target.value : x)) })} className={field}>
+              <NativeSelect size="sm" aria-label={`Approver ${i + 1}`} value={a} onChange={(e) => onChange({ ...s, approvers: s.approvers.map((x, j) => (j === i ? e.target.value : x)) })}>
                 {people.filter((p) => !p.contact).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              </NativeSelect>
               <IconBtn label={`Remove approver ${i + 1}`} onClick={() => onChange({ ...s, approvers: s.approvers.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></IconBtn>
             </span>
           ))}
-          {s.approvers.length < 3 && <button type="button" onClick={() => onChange({ ...s, approvers: [...s.approvers, people[0]?.id ?? ""] })} className="underline">Add approver</button>}
+          {s.approvers.length < 3 && <Button type="button" variant="link" size="text" onClick={() => onChange({ ...s, approvers: [...s.approvers, people[0]?.id ?? ""] })} className="text-foreground">Add approver</Button>}
           <span>Nobody approves their own value; the next one does.</span>
           <label className="flex basis-full flex-wrap items-center gap-1.5">
             <span>When nobody else can approve</span>
-            <select aria-label="When nobody else can approve" value={s.nobodyElse === "count" ? "count" : "self-check"} onChange={(e) => onChange({ ...s, nobodyElse: e.target.value === "count" ? "count" : "self-check" })} className={field}>
+            <NativeSelect size="sm" aria-label="When nobody else can approve" value={s.nobodyElse === "count" ? "count" : "self-check"} onChange={(e) => onChange({ ...s, nobodyElse: e.target.value === "count" ? "count" : "self-check" })}>
               <option value="self-check">let the submitter check it</option>
               <option value="count">count it without approval</option>
-            </select>
+            </NativeSelect>
             <span className="text-xs text-muted-foreground">{s.nobodyElse === "count" ? "Such a value counts at once, with a note that nobody else could approve it." : "The submitter gets a task to confirm or correct it, recorded as confirmed by the submitter, not as approved."}</span>
           </label>
           {s.approvers.length > 0 && s.approvers.every((a) => submitters.has(a)) && (
@@ -306,16 +308,16 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
           )}
         </>
       )}
-      {s.type === "tell" && <TellFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} field={field} />}
-      {s.type === "checklist" && <ChecklistFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} field={field} />}
-      {s.type === "send_snapshot" && <SnapshotFields s={s} people={people} dashboards={dashboards} tellFacts={tellFacts} onChange={onChange} field={field} />}
-      {s.type === "publish" && <label className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:flex-wrap"><input type="checkbox" checked={s.lock} disabled={lockHeld} onChange={(e) => onChange({ ...s, lock: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> lock the period once published{lockHeld && <span className="max-sm:basis-full">(kept on: the Send Snapshot step waits for the lock)</span>}</label>}
+      {s.type === "tell" && <TellFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} />}
+      {s.type === "checklist" && <ChecklistFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} />}
+      {s.type === "send_snapshot" && <SnapshotFields s={s} people={people} dashboards={dashboards} tellFacts={tellFacts} onChange={onChange} />}
+      {s.type === "publish" && <label className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:flex-wrap"><NativeCheckbox checked={s.lock} disabled={lockHeld} onChange={(e) => onChange({ ...s, lock: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> lock the period once published{lockHeld && <span className="max-sm:basis-full">(kept on: the Send Snapshot step waits for the lock)</span>}</label>}
     </div>
   );
 }
 
 /** The people and Groups a Tell step or a Checklist Item names: each as a chip with its remove button, and the lists to add more from (never Contacts). */
-function Recipients({ named, people, groups, field, onChange }: { named: { people: string[]; groups: number[] }; people: Profile[]; groups: TellEditorFacts["groups"]; field: string; onChange: (r: { people: string[]; groups: number[] }) => void }) {
+function Recipients({ named, people, groups, onChange }: { named: { people: string[]; groups: number[] }; people: Profile[]; groups: TellEditorFacts["groups"]; onChange: (r: { people: string[]; groups: number[] }) => void }) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const chip = "flex items-center gap-1 rounded-[var(--radius-control)] border border-border px-1.5 py-0.5";
   const pickable = people.filter((p) => !p.contact && !named.people.includes(p.id));
@@ -325,16 +327,16 @@ function Recipients({ named, people, groups, field, onChange }: { named: { peopl
       {named.people.map((p) => <span key={p} className={chip}>{name(p)}<IconBtn label={`Do not tell ${name(p)}`} onClick={() => onChange({ ...named, people: named.people.filter((x) => x !== p) })}><Trash2 className="size-3.5" /></IconBtn></span>)}
       {named.groups.map((g) => <span key={g} className={chip}>Group {groups.find((x) => x.id === g)?.name ?? g}<IconBtn label="Do not tell this Group" onClick={() => onChange({ ...named, groups: named.groups.filter((x) => x !== g) })}><Trash2 className="size-3.5" /></IconBtn></span>)}
       {pickable.length > 0 && named.people.length < TELL_PEOPLE_PER_STEP && (
-        <select aria-label="Add a person to tell" value="" onChange={(e) => e.target.value && onChange({ ...named, people: [...named.people, e.target.value] })} className={field}>
+        <NativeSelect size="sm" aria-label="Add a person to tell" value="" onChange={(e) => e.target.value && onChange({ ...named, people: [...named.people, e.target.value] })}>
           <option value="">Add a person…</option>
           {pickable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </NativeSelect>
       )}
       {more.length > 0 && named.groups.length < TELL_GROUPS_PER_STEP && (
-        <select aria-label="Add a Group to tell" value="" onChange={(e) => e.target.value && onChange({ ...named, groups: [...named.groups, Number(e.target.value)] })} className={field}>
+        <NativeSelect size="sm" aria-label="Add a Group to tell" value="" onChange={(e) => e.target.value && onChange({ ...named, groups: [...named.groups, Number(e.target.value)] })}>
           <option value="">Add a Group…</option>
           {more.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.members})</option>)}
-        </select>
+        </NativeSelect>
       )}
     </>
   );
@@ -342,20 +344,20 @@ function Recipients({ named, people, groups, field, onChange }: { named: { peopl
 
 /** A Checklist Item's fields: its words, its day, who is told and which Group reads its words on the page. Plain text,
  * as everywhere it is shown; the server checks every limit again. */
-function ChecklistFields({ s, people, tellFacts, onChange, field }: { s: Extract<WorkflowStep, { type: "checklist" }>; people: Profile[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void; field: string }) {
+function ChecklistFields({ s, people, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "checklist" }>; people: Profile[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
   const readers = (
     <label className="flex items-center gap-1.5">
       <span>Its words are read on this page by</span>
-      <select aria-label="Who reads its words" value={s.readGroup ?? ""} onChange={(e) => { const next = { ...s }; if (e.target.value) next.readGroup = Number(e.target.value); else delete next.readGroup; onChange(next); }} className={field}>
+      <NativeSelect size="sm" aria-label="Who reads its words" value={s.readGroup ?? ""} onChange={(e) => { const next = { ...s }; if (e.target.value) next.readGroup = Number(e.target.value); else delete next.readGroup; onChange(next); }}>
         <option value="">everyone who sees the Workflow</option>
         {tellFacts.groups.map((g) => <option key={g.id} value={g.id}>the Group {g.name}</option>)}
-      </select>
+      </NativeSelect>
     </label>
   );
   const text = (
     <label className="block basis-full">
       <span className="mb-1 block">Its words ({[...s.text].length} of {CHECKLIST_TEXT_MAX} characters; plain words, no line breaks or web addresses)</span>
-      <textarea aria-label="Checklist item words" value={s.text} maxLength={CHECKLIST_TEXT_MAX} rows={2} onChange={(e) => onChange({ ...s, text: e.target.value })} className="w-full rounded-[var(--radius-control)] border border-input bg-card p-2 text-xs text-foreground" />
+      <Textarea aria-label="Checklist item words" value={s.text} maxLength={CHECKLIST_TEXT_MAX} rows={2} onChange={(e) => onChange({ ...s, text: e.target.value })} />
     </label>
   );
   if (s.kind === "tick") {
@@ -364,9 +366,9 @@ function ChecklistFields({ s, people, tellFacts, onChange, field }: { s: Extract
   return (
     <>
       {text}
-      <label className="flex items-center gap-1.5"><input type="number" aria-label="Working days after the period" min={1} max={CHECKLIST_DAYS_MAX} value={s.day} onChange={(e) => onChange({ ...s, day: Number(e.target.value) })} className={cn(field, "w-16")} /> working days after the period ends (1 is the first working day after it)</label>
+      <label className="flex items-center gap-1.5"><Input type="number" aria-label="Working days after the period" min={1} max={CHECKLIST_DAYS_MAX} value={s.day} onChange={(e) => onChange({ ...s, day: Number(e.target.value) })} className="w-16" /> working days after the period ends (1 is the first working day after it)</label>
       <span className="basis-full">Tell</span>
-      <Recipients named={s} people={people} groups={tellFacts.groups} field={field} onChange={(r) => onChange({ ...s, ...r })} />
+      <Recipients named={s} people={people} groups={tellFacts.groups} onChange={(r) => onChange({ ...s, ...r })} />
       {s.people.length === 0 && s.groups.length === 0 && <span role="note" className="basis-full text-[var(--foreground)]">Nobody is chosen yet, so nothing is sent.</span>}
       <span className="basis-full">Sent once for each period, by each person&apos;s Delivery Preference, after their Quiet Hours, and never more than {TELL_PEOPLE_PER_STEP} people. It holds your words and a link, no value. Only members with a sign-in get it, and each can stop it in Your settings.</span>
       {readers}
@@ -376,18 +378,18 @@ function ChecklistFields({ s, people, tellFacts, onChange, field }: { s: Extract
 
 /** A Send Snapshot step's fields: the dashboard and who gets a link to its Snapshot. The server checks again that the dashboard
  * is one the owner may take a Snapshot of, and each recipient is checked for opening it when the link is sent. */
-function SnapshotFields({ s, people, dashboards, tellFacts, onChange, field }: { s: Extract<WorkflowStep, { type: "send_snapshot" }>; people: Profile[]; dashboards: { id: number; name: string; pick: boolean }[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void; field: string }) {
+function SnapshotFields({ s, people, dashboards, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "send_snapshot" }>; people: Profile[]; dashboards: { id: number; name: string; pick: boolean }[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
   return (
     <>
       <label className="flex items-center gap-1.5">
         <span>Dashboard</span>
-        <select aria-label="Dashboard whose Snapshot is sent" value={s.dashboardId || ""} onChange={(e) => onChange({ ...s, dashboardId: Number(e.target.value) || 0 })} className={field}>
+        <NativeSelect size="sm" aria-label="Dashboard whose Snapshot is sent" value={s.dashboardId || ""} onChange={(e) => onChange({ ...s, dashboardId: Number(e.target.value) || 0 })}>
           <option value="">Pick a dashboard…</option>
           {dashboards.filter((d) => d.pick || d.id === s.dashboardId).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       <span className="basis-full">Send to</span>
-      <Recipients named={s} people={people} groups={tellFacts.groups} field={field} onChange={(r) => onChange({ ...s, ...r })} />
+      <Recipients named={s} people={people} groups={tellFacts.groups} onChange={(r) => onChange({ ...s, ...r })} />
       {(!s.dashboardId || (s.people.length === 0 && s.groups.length === 0)) && <span role="note" className="basis-full text-[var(--foreground)]">{!s.dashboardId ? "No dashboard is picked yet" : "Nobody is chosen yet"}, so nothing is sent.</span>}
       <span className="basis-full">Once the period is finished (every value locked and every checklist task done) it takes the period&apos;s Snapshot in your name, shows it, and sends each person who may open the dashboard a link to it, once for each period. The message holds no value and no Metric name; each person sees only the Metrics they may see. People who may not open the dashboard are skipped and you are told who: share it with them and they get the next one. Only members with a sign-in get it, and each can stop it in Your settings.</span>
     </>
@@ -435,7 +437,7 @@ function RunPanel({ schedule, canRun, pending, onRun }: { schedule: Schedule; ca
 
 
 /** A Tell step's fields: the condition, who is told (people and Groups), and who the step will skip for lack of sight. */
-function TellFields({ s, people, tellFacts, onChange, field }: { s: Extract<WorkflowStep, { type: "tell" }>; people: Profile[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void; field: string }) {
+function TellFields({ s, people, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "tell" }>; people: Profile[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
   const c = s.condition;
   const level = "value" in c ? c.value : c.share;
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
@@ -451,23 +453,23 @@ function TellFields({ s, people, tellFacts, onChange, field }: { s: Extract<Work
     <>
       <label className="flex items-center gap-1.5">
         <span>when</span>
-        <select aria-label="Tell when" value={c.kind} onChange={(e) => setKind(e.target.value as typeof c.kind)} className={field}>
+        <NativeSelect size="sm" aria-label="Tell when" value={c.kind} onChange={(e) => setKind(e.target.value as typeof c.kind)}>
           <option value="share_of_target">a value reaches a share of its target</option>
           <option value="at_or_above">a value reaches</option>
           <option value="below">a value falls below</option>
           <option value="changed_more">a value changes more than</option>
-        </select>
-        <input aria-label="Level" inputMode="decimal" value={level} onChange={(e) => setLevel(e.target.value)} className={cn(field, "w-24")} />
+        </NativeSelect>
+        <Input aria-label="Level" inputMode="decimal" value={level} onChange={(e) => setLevel(e.target.value)} className="w-24" />
         {(c.kind === "share_of_target" || c.kind === "changed_more") && <span>%</span>}
       </label>
       <span className="basis-full">Tell</span>
-      <Recipients named={s} people={people} groups={tellFacts.groups} field={field} onChange={(r) => onChange({ ...s, ...r })} />
+      <Recipients named={s} people={people} groups={tellFacts.groups} onChange={(r) => onChange({ ...s, ...r })} />
       {hooks.map((id) => <span key={id} className="flex items-center gap-1 rounded-[var(--radius-control)] border border-border px-1.5 py-0.5">Webhook {hook(id)?.name ?? "(not shown to you)"}{tellFacts.webhooks.length > 0 && <IconBtn label={`Do not tell Webhook ${hook(id)?.name ?? ""}`} onClick={() => onChange({ ...s, webhooks: hooks.filter((x) => x !== id) })}><Trash2 className="size-3.5" /></IconBtn>}</span>)}
       {pickableHooks.length > 0 && hooks.length < TELL_WEBHOOKS_PER_STEP && (
-        <select aria-label="Add a Webhook to tell" value="" onChange={(e) => e.target.value && onChange({ ...s, webhooks: [...hooks, e.target.value] })} className={field}>
+        <NativeSelect size="sm" aria-label="Add a Webhook to tell" value="" onChange={(e) => e.target.value && onChange({ ...s, webhooks: [...hooks, e.target.value] })}>
           <option value="">Add a Webhook…</option>
           {pickableHooks.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-        </select>
+        </NativeSelect>
       )}
       {hooks.some((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)) && <span role="note" className="basis-full text-[var(--foreground)]">{hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).map((id) => hook(id)!.name).join(", ")} {hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).length === 1 ? "is" : "are"} switched off or did not choose the event “A Tell step fires” on the Webhooks page, and will get nothing until then.</span>}
       <span className="basis-full">A Webhook gets the Metric, period, value, target and condition, and only for a Metric shared with Everyone. Only an Owner or Admin names one.</span>
@@ -492,7 +494,7 @@ function AddMetrics({ workflow, metrics, workflows, pending, onAdd }: { workflow
         {offered.map((m) => (
           <li key={m.id}>
             <label className="flex items-start gap-2 max-sm:min-h-11">
-              <input type="checkbox" className="mt-1" checked={picked.includes(m.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))} />
+              <NativeCheckbox className="mt-1" checked={picked.includes(m.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))} />
               <span>{m.name}{m.workflow_id !== null && <span className="text-xs text-muted-foreground"> (now on {workflows.find((w) => w.id === m.workflow_id)?.name ?? "another workflow"})</span>}</span>
             </label>
           </li>

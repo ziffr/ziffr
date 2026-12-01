@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import type { EntryView, PickerList } from "@ziffr/core/analysis-picker";
 import { cn } from "@/lib/utils";
 import { ShortHelp } from "./short-help";
+import { Button } from "@/components/ui/button";
 
 /** What a Method is and when to use it: plain text a person reads once they have chosen it. */
 function EntryDetails({ e }: { e: EntryView }) {
@@ -32,13 +33,14 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
   const panel = `entry-${e.id}`;
   return (
     <li className={cn("rounded-[var(--radius-card)] text-sm", ok ? "stock" : "border border-dashed border-[var(--border)] text-muted-foreground", open && "ring-1 ring-foreground/30")}>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         disabled={!ok}
         aria-expanded={ok ? open : undefined}
         aria-controls={ok ? panel : undefined}
         onClick={() => onPick(e.id)}
-        className="flex w-full min-w-0 items-start gap-1.5 p-2.5 text-left disabled:cursor-not-allowed"
+        className="h-auto w-full min-w-0 items-start justify-start gap-1.5 whitespace-normal p-2.5 text-left font-normal disabled:cursor-not-allowed"
       >
         {ok
           ? <ChevronRight aria-hidden className={cn("mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
@@ -47,7 +49,7 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
           <span dir="auto" className={cn("break-words", ok ? "font-medium text-foreground" : "font-medium")}>{e.name}</span>
           {!e.fit.ok && <span dir="auto" className="block break-words text-xs text-foreground/80" role="note">{e.short ? e.short.words : <><span className="font-medium">Not now.</span> {e.fit.reason}</>}</span>}
         </span>
-      </button>
+      </Button>
       {!ok && <ShortHelp entry={e} />}
       {ok && open && <div id={panel} className="space-y-3 border-t border-[var(--border)] p-2.5"><EntryDetails e={e} />{children}</div>}
     </li>

@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import type { CanvasPanel } from "./canvas-board";
 import { MethodPicker } from "./method-picker";
 import type { ResultItem } from "./results";
+import { Button } from "@/components/ui/button";
 
 /** What the panel shows now, and what it can ask of the page. */
 export type PanelState = {
@@ -95,7 +96,7 @@ function Metrics({ data: sent, ids, onAdd, onQuestions, docked }: PanelState & {
       <Pool data={data} saved={[]} metricsOnly onAdd={onAdd} inPanel={{ added: ids, drag: docked }} />
       {ids.length > 0 && (
         <div className={cn("sticky border-t border-[var(--border)] py-3", docked ? "-bottom-3 bg-[var(--muted)]" : "bottom-0 bg-popover")}>
-          <button type="button" onClick={onQuestions} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-card)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-10"><Wand2 aria-hidden className="size-4" /> Pick a question</button>
+          <Button type="button" size="lg" onClick={onQuestions} className="w-full max-sm:h-11"><Wand2 aria-hidden /> Pick a question</Button>
         </div>
       )}
     </SeriesProvider>

@@ -6,8 +6,11 @@
 import type { CanvasMetric, EntryView } from "@ziffr/core/analysis-picker";
 import type { SettingDef, SlotDef } from "@ziffr/core/method-picker";
 import { questionFor, type Picked } from "@ziffr/core/method-picker-names";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
-const FIELD = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 /** What the person has chosen so far: the Metrics of each Slot, and each setting as typed. */
 export type Answers = { slots: Record<string, number[]>; settings: Record<string, string> };
@@ -40,8 +43,7 @@ function SlotQuestion({ slot, canvas, chosen, onChange }: { slot: SlotDef; canva
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {canvas.map((m) => (
             <label key={m.id} className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
-              <input
-                type="checkbox"
+              <NativeCheckbox
                 checked={chosen.includes(m.id)}
                 onChange={(ev) => onChange(ev.target.checked ? [...chosen, m.id] : chosen.filter((i) => i !== m.id))}
               />
@@ -54,10 +56,10 @@ function SlotQuestion({ slot, canvas, chosen, onChange }: { slot: SlotDef; canva
   }
   return (
     <label className="block text-xs text-muted-foreground">{slot.question}
-      <select value={chosen[0] ?? ""} onChange={(ev) => onChange(ev.target.value === "" ? [] : [Number(ev.target.value)])} className={`mt-1 ${FIELD}`}>
+      <NativeSelect value={chosen[0] ?? ""} onChange={(ev) => onChange(ev.target.value === "" ? [] : [Number(ev.target.value)])} className="mt-1 w-full">
         <option value="">{slot.optional ? "None" : "Choose a Metric"}</option>
         {canvas.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -67,11 +69,11 @@ function SettingQuestion({ def, value, onChange }: { def: SettingDef; value: str
   return (
     <label className="block text-xs text-muted-foreground">{label}
       {def.kind === "date" ? (
-        <input type="date" lang="en-GB" min="1970-01-01" max="2100-12-31" value={value} onChange={(ev) => onChange(ev.target.value)} className={`mt-1 ${FIELD}`} />
+        <Input type="date" lang="en-GB" min="1970-01-01" max="2100-12-31" value={value} onChange={(ev) => onChange(ev.target.value)} className="mt-1" />
       ) : def.kind === "whole" ? (
-        <input type="number" inputMode="numeric" min={def.min} max={def.max} step={1} value={value} onChange={(ev) => onChange(ev.target.value)} className={`mt-1 ${FIELD}`} />
+        <Input type="number" inputMode="numeric" min={def.min} max={def.max} step={1} value={value} onChange={(ev) => onChange(ev.target.value)} className="mt-1" />
       ) : (
-        <input type="text" inputMode="decimal" autoComplete="off" value={value} onChange={(ev) => onChange(ev.target.value)} className={`mt-1 ${FIELD}`} />
+        <Input type="text" inputMode="decimal" autoComplete="off" value={value} onChange={(ev) => onChange(ev.target.value)} className="mt-1" />
       )}
       <span className="mt-0.5 block">{def.hint}{def.kind === "whole" && ` From ${def.min} to ${def.max}.`}</span>
     </label>
@@ -96,7 +98,7 @@ export function AskForm({ entry, title, canvas, answers, onChange, onRun, pendin
           <SettingQuestion key={d.id} def={d} value={answers.settings[d.id] ?? ""} onChange={(v) => onChange({ ...answers, settings: { ...answers.settings, [d.id]: v } })} />
         ))}
       </div>
-      <button type="submit" disabled={pending} className="stock min-h-9 rounded-[var(--radius-card)] px-3 text-sm disabled:opacity-50">{pending ? "Working it out…" : "Work it out"}</button>
+      <Button type="submit" variant="outline" disabled={pending}>{pending ? "Working it out…" : "Work it out"}</Button>
     </form>
   );
 }

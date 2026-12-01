@@ -7,20 +7,23 @@ import { X } from "lucide-react";
 import type { Metric } from "@ziffr/core/types";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 /** The role control of one chip: pressed on the one to explain, a button to make it so on the others. */
 function RoleButton({ m, explained, onExplain, disabled }: { m: Metric; explained: boolean; onExplain: () => void; disabled: boolean }) {
   return (
-    <button
+    <Button
       type="button"
+      variant={explained ? "default" : "outline"}
+      size="xs"
       aria-pressed={explained}
       aria-label={explained ? `${m.name} is the one to explain` : `Make ${m.name} the one to explain`}
       disabled={disabled}
       onClick={() => { if (!explained) onExplain(); }}
-      className={cn("min-h-7 rounded-[var(--radius-control)] px-1.5 text-xs", explained ? "bg-foreground font-medium text-background" : "border border-[var(--border)] text-muted-foreground hover:bg-muted hover:text-foreground")}
+      className={cn("max-sm:h-8", !explained && "text-muted-foreground")}
     >
       {explained ? "The one to explain" : "Make this the one to explain"}
-    </button>
+    </Button>
   );
 }
 
@@ -35,7 +38,7 @@ export function CanvasChips({ ms, explainedId, onExplain, onRemove, disabled }: 
             <span className="flex items-center gap-1.5">
               {m.name}
               <span className="text-xs text-muted-foreground">{PERIOD_LABEL[m.period].toLowerCase()}</span>
-              <button onClick={() => onRemove(m.id)} aria-label={`Take ${m.name} off the canvas`} className="rounded p-0.5 text-muted-foreground hover:bg-muted"><X className="size-3" /></button>
+              <Button type="button" variant="ghost" size="icon-xs" onClick={() => onRemove(m.id)} aria-label={`Take ${m.name} off the canvas`} className="text-muted-foreground"><X aria-hidden /></Button>
             </span>
             {ms.length > 1
               ? <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{!explained && "Compared with"}<RoleButton m={m} explained={explained} onExplain={() => onExplain(m.id)} disabled={disabled} /></span>
