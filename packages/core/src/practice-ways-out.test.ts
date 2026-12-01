@@ -16,6 +16,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/auth-email.ts": "a sign-in email, nobody's Workspace; a .invalid address is refused by sendMail",
   "packages/core/src/invitations.ts": "no invitation is made (assertMayLeave, and the database); sendMail gets the Workspace, for invitations and the Transfer ownership emails",
   "packages/core/src/inbound-email.ts": "the answer to an email goes through sendMail with the Workspace",
+  "packages/core/src/mail-capture.ts": "no Practice Workspace takes mail at a Quick add address (and none can make one); sendMail gets the Workspace",
   "packages/core/src/share-proposals.ts": "no proposal by email is made or confirmed; sendMail gets the Workspace",
   "apps/web/src/app/auth-actions.ts": "signing in: a .invalid address is refused before the sign-in service is asked",
   // Slack. A bot is handed out by slackBot alone, and none for a Practice Workspace.

@@ -11,6 +11,7 @@ import * as profile from "@ziffr/core/profile";
 import * as businessFunction from "@ziffr/core/business-function";
 import * as optOut from "@ziffr/core/email-opt-out";
 import * as usageDigest from "@ziffr/core/usage-digest";
+import * as captureAddress from "@ziffr/core/capture-address";
 import * as workspace from "@ziffr/core/workspace-settings";
 import * as fiscalYear from "@ziffr/core/fiscal-year";
 import * as quiet from "@ziffr/core/quiet-hours";
@@ -78,6 +79,23 @@ export async function setAnswerLanguages(languages: string[]) {
   return attempt(async () => {
     await workspace.setAnswerLanguages(await currentActor(), languages);
     revalidatePath("/settings/workspace");
+  });
+}
+
+/** Makes or replaces your own address for sending a value by email; the answer is the only time it is shown. */
+export async function createQuickAddAddress() {
+  return attempt(async () => {
+    const made = await captureAddress.createCaptureAddress(await currentActor());
+    revalidatePath("/settings/deliveries");
+    return made;
+  });
+}
+
+/** Removes your own address for sending a value by email: it stops working at once. */
+export async function removeQuickAddAddress() {
+  return attempt(async () => {
+    await captureAddress.removeCaptureAddress(await currentActor());
+    revalidatePath("/settings/deliveries");
   });
 }
 

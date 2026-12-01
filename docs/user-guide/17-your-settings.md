@@ -272,6 +272,21 @@ Owners also see **Email me when Metrics, dashboards or decks go unused**. It is 
 
 Pick the first and the last day you are **Away**. While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
 
+### Send a value by email
+
+Members can get an address of their own for sending a value without being asked. You see this where the Workspace sends and receives email and **Quick add** is on.
+
+1. Under **Send a value by email** choose **Make my address**.
+2. Save the address in your contacts. Ziffr shows it only once.
+3. Write a new email to it, from the address Ziffr has for you, with a Metric's name or Other Name and the value, such as "Calories 900". One value per line works too.
+
+Ziffr answers at the address it has for you: what it recorded, or what it needs to know. If your mail provider's check of the sender does not reach Ziffr, nothing is recorded yet: you get a link, valid for 48 hours, that shows your words and records them when you confirm. At most 3 such messages wait at once.
+
+- Only the new text of the message counts, not the subject, a signature or quoted words. A forwarded or attached message records nothing.
+- Write to the address alone, with nobody else in To or Cc. A message from another address, an automatic reply or a message more than 24 hours old is ignored without an answer.
+- It takes up to 10 messages a minute and 200 a day.
+- Anyone you give the address to can only send to it; it records nothing for them. If it gets out, choose **Replace address**: the old one stops working at once. **Remove address** ends it.
+
 ### Heads-ups
 
 Under **Heads-ups** you choose whether Ziffr shows you the [Heads-ups](13-analyze.md#heads-ups) it notices and whether it also tells you by message. **Show me Heads-ups under Analyze** is on unless you turn it off; turning it off also stops the messages. **Also tell me by message** is off until you turn it on. Then the strongest Heads-ups you were not told yet reach you by your Delivery Preference for replies and updates, at most 3 in any 7 days, each once (one that ended and came back can be sent again). Quiet hours hold them like an Alert, and one is not sent after you lose sight of either of its Metrics. A message cannot be answered; open Ziffr. An email has a link to stop Heads-ups by message. Leaving a Workspace removes these choices. **Metrics you muted** lists the Metrics you muted from a Heads-up, with **Hear about it again**; only Metrics you can still see are listed. Heads-up choices are yours alone and can't be changed in the demo.
