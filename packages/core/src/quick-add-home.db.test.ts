@@ -11,7 +11,7 @@ import { acceptMetricOffer } from "./metric-offer";
 import { updateMetricDetails } from "./metrics";
 import { QUICK_METRICS, quickAnswers, quickPickFrom, recentQuickMetrics } from "./quick-add-home";
 import { setQuickAdd } from "./workspace-settings";
-import { workspace } from "./test/db-fixtures";
+import { opened, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -110,8 +110,8 @@ describe("a value that fits no Metric on the page", () => {
     const yes = { keptId: kept.id, part: answer.part, words: quickPickFrom({ part: answer.part, words: answer.offer })!.words!, source: "web_form" } as const;
     const { metric, parts } = await acceptMetricOffer(s.mine, yes, quiet);
     expect(await quickAnswers(s.mine, parts)).toMatchObject([{ tone: "done", text: expect.stringContaining("Weight") }]);
-    const rows = (await db().from("observations").select("value, submitter_id, source").eq("workspace_id", s.w.id).throwOnError()).data!;
-    expect(rows).toEqual([{ value: 75, submitter_id: s.sender, source: "web_form" }]);
+    const stored = (await db().from("observations").select("id, value, submitter_id, source").eq("workspace_id", s.w.id).throwOnError()).data!;
+    expect(await opened("observations", s.w.id, stored)).toMatchObject([{ value: 75, submitter_id: s.sender, source: "web_form" }]);
     expect((await s.names())[0]).toBe(metric.name);
   });
 
