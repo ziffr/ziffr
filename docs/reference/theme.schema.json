@@ -159,7 +159,7 @@
         "flat",
         "plain"
       ],
-      "description": "paper: textured with a soft shadow; flat: a hairline edge; plain: no edge at all."
+      "description": "flat: a hairline edge and a soft shadow; plain: no edge at all; paper: an older name, drawn as flat."
     },
     "slides": {
       "type": "object",

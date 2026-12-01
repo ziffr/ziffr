@@ -512,7 +512,7 @@ export type ThemeTokens = {
   fontBody: FontId;
   fontFigures: FontId;
   radius: number;
-  /** paper: textured with a soft shadow; flat: a hairline edge; plain: no edge at all. */
+  /** flat: a hairline edge and a soft shadow; plain: no edge at all; paper: an older name, drawn as flat. */
   cards: "paper" | "flat" | "plain";
   /** The dark variant (#583): the colours shown to a viewer whose Appearance is dark. Absent: derived from the
    * colours above (theme-dark.ts). Fonts, corners and cards are the same in both. */
