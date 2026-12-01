@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronDown, Home, Plus, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { DashboardAccess } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
@@ -49,8 +50,8 @@ export function DashboardSwitcher({ current, dashboards, homeId, ownerName, onNe
           {!mine.length && !shared.length && <p className="px-2 py-3 text-sm text-muted-foreground">No dashboard matches.</p>}
         </div>
         <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm">
-          {onNew ? <button type="button" onClick={() => { setOpen(false); onNew(); }} className="flex items-center gap-1 rounded-[var(--radius-control)] px-2 py-1 hover:bg-muted"><Plus aria-hidden className="size-3.5" /> New dashboard</button> : <span />}
-          <Link href="/dashboards" onClick={() => setOpen(false)} className="rounded-[var(--radius-control)] px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">All dashboards</Link>
+          {onNew ? <Button type="button" variant="ghost" size="sm" onClick={() => { setOpen(false); onNew(); }}><Plus aria-hidden /> New dashboard</Button> : <span />}
+          <Link href="/dashboards" onClick={() => setOpen(false)} className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted-foreground" })}>All dashboards</Link>
         </div>
       </PopoverContent>
     </Popover>

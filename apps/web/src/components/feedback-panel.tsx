@@ -8,6 +8,9 @@ import { useEffect, useState, useTransition } from "react";
 import { myFeedback, myFeedbackThread, replyToMyFeedback, sendFeedback } from "@/app/feedback-actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { isActionError } from "@/lib/action-error";
 import { FEEDBACK_KINDS, FEEDBACK_WORDS_MAX, type FeedbackKind, type FeedbackStatus } from "@ziffr/core/feedback-rules";
 import type { MyFeedback, MyFeedbackThread } from "@ziffr/core/feedback";
@@ -143,15 +146,17 @@ export function FeedbackPanel({ route }: { route: string }) {
         </div>
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1 text-sm font-medium">What is it?</legend>
-            {FEEDBACK_KINDS.map((k) => (
-              <label key={k} className="flex cursor-pointer items-start gap-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring">
-                <input type="radio" name="feedback-kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="mt-0.5 accent-[var(--foreground)]" />
-                <span><span className="font-medium">{KIND_WORDS[k].label}</span> <span className="text-muted-foreground">{KIND_WORDS[k].hint}</span></span>
-              </label>
-            ))}
-          </fieldset>
+          <FieldSet className="gap-1.5">
+            <FieldLegend id="feedback-kind-legend" variant="label" className="mb-1">What is it?</FieldLegend>
+            <RadioGroup name="feedback-kind" aria-labelledby="feedback-kind-legend" value={kind ?? ""} onValueChange={(v) => setKind(v as typeof kind)} className="gap-1.5">
+              {FEEDBACK_KINDS.map((k) => (
+                <label key={k} className="flex cursor-pointer items-start gap-2 text-sm max-md:min-h-11 pointer-coarse:min-h-11">
+                  <RadioGroupItem value={k} className="mt-0.5" />
+                  <span><span className="font-medium">{KIND_WORDS[k].label}</span> <span className="text-muted-foreground">{KIND_WORDS[k].hint}</span></span>
+                </label>
+              ))}
+            </RadioGroup>
+          </FieldSet>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="feedback-words" className="text-sm font-medium">Your words</label>
             <Textarea id="feedback-words" value={words} onChange={(e) => setWords(e.target.value)} rows={6} aria-describedby="feedback-notice feedback-count" aria-invalid={error ? true : undefined} />
@@ -159,9 +164,9 @@ export function FeedbackPanel({ route }: { route: string }) {
               <span className="fig">{words.length}</span> of <span className="fig">{FEEDBACK_WORDS_MAX}</span> characters
             </p>
           </div>
-          <p id="feedback-notice" className="rounded-md border border-border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+          <Alert role="note" id="feedback-notice"><AlertDescription className="text-xs">
             Your words will be public on GitHub. Your name and your Workspace&apos;s data are never sent. Ziffr adds only the page you are on and the version of the app. Do not write anything private.
-          </p>
+          </AlertDescription></Alert>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={pending} className="w-fit">{pending ? "Sending…" : "Send feedback"}</Button>
         </form>
@@ -176,10 +181,10 @@ export function FeedbackPanel({ route }: { route: string }) {
           <ul className="divide-y divide-border">
             {mine.rows.map((f) => (
               <li key={f.id} className="py-2.5 text-sm">
-                <button type="button" onClick={() => setOpen(f.id)} className="block w-full rounded-sm text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring">
+                <Button type="button" variant="ghost" onClick={() => setOpen(f.id)} className="-mx-2 h-auto w-[calc(100%+1rem)] flex-col items-start gap-0 px-2 py-1 text-left font-normal whitespace-normal">
                   <span className="block">{firstWords(f.words)}</span>
                   <span className="block text-xs text-muted-foreground">{KIND_WORDS[f.kind].label}, {STATUS_WORDS[f.status].toLowerCase()}, sent {formatDate(f.createdAt)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

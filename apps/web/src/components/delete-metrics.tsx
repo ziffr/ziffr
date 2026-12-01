@@ -8,8 +8,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { archiveInstead, deleteMetrics, previewMetricDelete } from "@/app/metric-delete-actions";
 import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY, SCROLLING_DIALOG_TITLE } from "@/app/metrics/[slug]/scrolling-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
@@ -40,11 +43,11 @@ function Tick({ label, note, lines, on, onChange, disabled }: { label: string; n
   return (
     <div className="rounded-[var(--radius-control)] border border-border px-3 pb-2">
       <label className="flex min-h-11 cursor-pointer items-center gap-2.5 font-medium">
-        <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+        <Checkbox checked={on} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} />
         <span>{label}</span>
       </label>
-      <ul className="ml-[1.875rem] list-disc space-y-0.5 pl-4 text-muted-foreground [overflow-wrap:anywhere]">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-      {note && <p className="ml-[1.875rem] mt-1 text-muted-foreground">{note}</p>}
+      <ul className="ml-[1.625rem] list-disc space-y-0.5 pl-4 text-muted-foreground [overflow-wrap:anywhere]">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      {note && <p className="ml-[1.625rem] mt-1 text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -220,17 +223,17 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
               onSubmit={(e) => { e.preventDefault(); if (ready && confirmed && !pending) remove(); }}
             >
               <h3 className="font-medium">2. Delete</h3>
-              <label className="block">
-                <span className="mb-1 block [overflow-wrap:anywhere]">{ready ? <>Type <span className="font-medium">{plan.confirm}</span> to confirm</> : "Download the record first."}</span>
-                <Input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!ready || pending} autoComplete="off" autoCapitalize="none" spellCheck={false} className="min-h-11 text-base sm:min-h-9 sm:text-sm" />
-              </label>
+              <Field className="gap-1">
+                <FieldLabel htmlFor="delete-metrics-confirm" className="block font-normal [overflow-wrap:anywhere]">{ready ? <>Type <span className="font-medium">{plan.confirm}</span> to confirm</> : "Download the record first."}</FieldLabel>
+                <Input id="delete-metrics-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!ready || pending} autoComplete="off" autoCapitalize="none" spellCheck={false} className="min-h-11 sm:min-h-9" />
+              </Field>
               <Button type="submit" variant="destructive" className={cn(TALL, "h-auto w-full whitespace-normal sm:w-auto")} disabled={!ready || !confirmed || pending}>
                 {pending ? "Working…" : `Delete ${metrics(plan.ids.length)} for good`}
               </Button>
             </form>
           </>
         )}
-        {problem && <p role="alert" className="rounded-[var(--radius-control)] border border-destructive/40 px-3 py-2 text-destructive [overflow-wrap:anywhere]">{problem}</p>}
+        {problem && <Alert variant="destructive"><AlertDescription className="[overflow-wrap:anywhere]">{problem}</AlertDescription></Alert>}
         {archivable > 0 && (
           <section aria-label="Archive instead" className="space-y-1.5 border-t border-border pt-3">
             <p className="text-muted-foreground">

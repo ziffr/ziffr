@@ -3,17 +3,18 @@
 // Widget, Snapshot, Deck): pick a deck the person may change, or a new one; for a widget also a slide or a new one.
 // The deck opens with an independent copy of the widget there, or with the Snapshot's slides at its end. The decks
 // are asked for when the panel opens (spec 0050), so a dashboard full of widgets loads none of them.
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { addSnapshotToDeck, addToDeck, deckChoices } from "@/app/convert-actions";
 import type { DeckTarget } from "@ziffr/core/deck-additions";
 import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { SlideOverWindow } from "./slide-over-window";
 
 const NEW = "new";
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** What is added: a copy of one widget, or a Snapshot's slides. */
 type Source = { widgetId: number } | { snapshotId: number };
@@ -37,6 +38,7 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
   const widget = "widgetId" in source;
   // A new deck here is drawn in the slide editor, so it is offered only where that can show.
   const editor = useSlideEditorShows();
+  const id = useId();
   const nowhere = editor === false && decks?.length === 0;
 
   useEffect(() => {
@@ -67,26 +69,26 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
   return (
     <div className="space-y-3">
         {!decks ? <p className="text-sm text-muted-foreground">Listing your decks…</p> : (
-          <div className="space-y-3 text-sm">
-            {!nowhere && <label className="block space-y-1">
-              <span className="text-xs font-medium">Deck</span>
-              <select className={field} value={deck} onChange={(e) => { setDeck(e.target.value); setSlide(NEW); }} aria-label="Deck">
-                {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                {editor && <option value={NEW}>New deck</option>}
-              </select>
-            </label>}
+          <FieldGroup className="gap-3 text-sm">
+            {!nowhere && <Field>
+              <FieldLabel htmlFor={`${id}-deck`}>Deck</FieldLabel>
+              <NativeSelect id={`${id}-deck`} className="w-full" value={deck} onChange={(e) => { setDeck(e.target.value); setSlide(NEW); }} aria-label="Deck">
+                {decks.map((d) => <NativeSelectOption key={d.id} value={d.id}>{d.name}</NativeSelectOption>)}
+                {editor && <NativeSelectOption value={NEW}>New deck</NativeSelectOption>}
+              </NativeSelect>
+            </Field>}
             {nowhere && <p className="text-xs text-muted-foreground">Only decks drawn in the slide editor take {widget ? "a widget" : "a Snapshot"}, and it has no license key on this Installation. Make a deck from a dashboard or a Deck Template instead.</p>}
             {editor && !decks.length && <p className="text-xs text-muted-foreground">You may change no deck yet: a new one is made, named after the {widget ? "widget" : "Snapshot"}.</p>}
             {chosen && widget && (
-              <label className="block space-y-1">
-                <span className="text-xs font-medium">Slide</span>
-                <select className={field} value={slide} onChange={(e) => setSlide(e.target.value)} aria-label="Slide">
-                  <option value={NEW}>New slide at the end</option>
-                  {chosen.slides.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </label>
+              <Field>
+                <FieldLabel htmlFor={`${id}-slide`}>Slide</FieldLabel>
+                <NativeSelect id={`${id}-slide`} className="w-full" value={slide} onChange={(e) => setSlide(e.target.value)} aria-label="Slide">
+                  <NativeSelectOption value={NEW}>New slide at the end</NativeSelectOption>
+                  {chosen.slides.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
+                </NativeSelect>
+              </Field>
             )}
-          </div>
+          </FieldGroup>
         )}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>

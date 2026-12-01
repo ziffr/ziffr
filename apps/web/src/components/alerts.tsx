@@ -14,12 +14,16 @@ import type { AlertChoices, AlertDelivery, MyAlert } from "@ziffr/core/alerts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { usePanel } from "@/lib/panel-param";
 
 /** One of the person's own Personal Webhooks an Alert may also send to, and whether it hears `alert.fired`. */
 export type WebhookChoice = { id: string; name: string; hearsAlerts: boolean };
 
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
+/** A tick with its words: one row, 44 px high where it is touched. */
+const TICK = "flex items-start gap-2 text-sm max-md:min-h-11 pointer-coarse:min-h-11";
 const KIND_LABEL: Record<AlertKind, string> = {
   share_of_target: "Reaches a share of its target",
   at_or_above: "Reaches a value (at or above)",
@@ -56,46 +60,48 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
     } catch (e) { toast.error("Not saved", { description: shown(e) }); }
   });
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <div>
-        <label htmlFor="alert-kind" className="text-sm font-medium">Tell me when this Metric</label>
-        <select id="alert-kind" value={kind} onChange={(e) => setKind(e.target.value as AlertKind)} className={`mt-1 ${field}`}>
-          {KINDS.map((k) => <option key={k} value={k} disabled={Boolean(unavailable[k])}>{KIND_LABEL[k]}</option>)}
-        </select>
-        {KINDS.filter((k) => unavailable[k]).map((k) => <p key={k} className="mt-1 text-xs text-muted-foreground">{unavailable[k]}</p>)}
-      </div>
-      {kind !== "missing_after_due" && (
-        <div>
-          <label htmlFor="alert-number" className="text-sm font-medium">{isShare ? `Share, in % (${ALERT_SHARE_MIN} to ${ALERT_SHARE_MAX})` : "Value"}</label>
-          <Input id="alert-number" inputMode="decimal" value={num} onChange={(e) => setNum(e.target.value)} placeholder={isShare ? "80" : "10000"} className="mt-1 w-40" required />
-        </div>
-      )}
-      <div>
-        <label htmlFor="alert-delivery" className="text-sm font-medium">Tell me by</label>
-        <select id="alert-delivery" value={delivery} onChange={(e) => setDelivery(e.target.value as AlertDelivery)} className={`mt-1 ${field}`}>
-          {(Object.keys(DELIVERY_WORDS) as AlertDelivery[]).filter((d) => d !== "teams" || offerTeams || initial?.delivery === "teams").map((d) => <option key={d} value={d}>{DELIVERY_WORDS[d]}</option>)}
-        </select>
-        <p className="mt-1 text-xs text-muted-foreground">&ldquo;My usual way&rdquo; follows your Delivery Preference.</p>
-      </div>
-      {kind !== "missing_after_due" && (
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
-          <span>Include values not approved yet<span className="block text-xs text-muted-foreground">Off: you hear only about values that are published or approved.</span></span>
-        </label>
-      )}
-      {kind !== "missing_after_due" && webhooks.length > 0 && (
-        <fieldset className="space-y-1">
-          <legend className="text-sm font-medium">Also send to</legend>
-          {webhooks.map((w) => (
-            <label key={w.id} className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={hooks.includes(w.id)} disabled={!w.hearsAlerts && !hooks.includes(w.id)} onChange={(e) => setHooks(e.target.checked ? [...hooks, w.id] : hooks.filter((h) => h !== w.id))} className="mt-0.5 size-4 accent-[var(--foreground)]" />
-              <span>{w.name}{!w.hearsAlerts && <span className="block text-xs text-muted-foreground">This Webhook does not listen for Alerts yet.</span>}</span>
-            </label>
-          ))}
-          <p className="text-xs text-muted-foreground">One of your own Personal Webhooks. It still tells you the usual way, and the Webhook gets the same moment as a message with the Metric, period, value and target.</p>
-        </fieldset>
-      )}
-      <Button type="submit" disabled={pending}>{pending ? "Saving…" : initial ? "Save the Alert" : "Set the Alert"}</Button>
+    <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <FieldGroup className="gap-3">
+        <Field className="gap-1">
+          <FieldLabel htmlFor="alert-kind">Tell me when this Metric</FieldLabel>
+          <NativeSelect id="alert-kind" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as AlertKind)}>
+            {KINDS.map((k) => <NativeSelectOption key={k} value={k} disabled={Boolean(unavailable[k])}>{KIND_LABEL[k]}</NativeSelectOption>)}
+          </NativeSelect>
+          {KINDS.filter((k) => unavailable[k]).map((k) => <FieldDescription key={k} className="text-xs">{unavailable[k]}</FieldDescription>)}
+        </Field>
+        {kind !== "missing_after_due" && (
+          <Field className="gap-1">
+            <FieldLabel htmlFor="alert-number">{isShare ? `Share, in % (${ALERT_SHARE_MIN} to ${ALERT_SHARE_MAX})` : "Value"}</FieldLabel>
+            <Input id="alert-number" inputMode="decimal" value={num} onChange={(e) => setNum(e.target.value)} placeholder={isShare ? "80" : "10000"} className="w-40!" required />
+          </Field>
+        )}
+        <Field className="gap-1">
+          <FieldLabel htmlFor="alert-delivery">Tell me by</FieldLabel>
+          <NativeSelect id="alert-delivery" className="w-full" value={delivery} onChange={(e) => setDelivery(e.target.value as AlertDelivery)}>
+            {(Object.keys(DELIVERY_WORDS) as AlertDelivery[]).filter((d) => d !== "teams" || offerTeams || initial?.delivery === "teams").map((d) => <NativeSelectOption key={d} value={d}>{DELIVERY_WORDS[d]}</NativeSelectOption>)}
+          </NativeSelect>
+          <FieldDescription className="text-xs">&ldquo;My usual way&rdquo; follows your Delivery Preference.</FieldDescription>
+        </Field>
+        {kind !== "missing_after_due" && (
+          <label className={TICK}>
+            <Checkbox checked={include} onCheckedChange={(v) => setInclude(v === true)} className="mt-0.5" />
+            <span>Include values not approved yet<span className="block text-xs text-muted-foreground">Off: you hear only about values that are published or approved.</span></span>
+          </label>
+        )}
+        {kind !== "missing_after_due" && webhooks.length > 0 && (
+          <FieldSet className="gap-1">
+            <FieldLegend variant="label" className="mb-1">Also send to</FieldLegend>
+            {webhooks.map((w) => (
+              <label key={w.id} className={TICK}>
+                <Checkbox checked={hooks.includes(w.id)} disabled={!w.hearsAlerts && !hooks.includes(w.id)} onCheckedChange={(v) => setHooks(v === true ? [...hooks, w.id] : hooks.filter((h) => h !== w.id))} className="mt-0.5" />
+                <span>{w.name}{!w.hearsAlerts && <span className="block text-xs text-muted-foreground">This Webhook does not listen for Alerts yet.</span>}</span>
+              </label>
+            ))}
+            <FieldDescription className="text-xs">One of your own Personal Webhooks. It still tells you the usual way, and the Webhook gets the same moment as a message with the Metric, period, value and target.</FieldDescription>
+          </FieldSet>
+        )}
+        <Button type="submit" disabled={pending} className="w-fit">{pending ? "Saving…" : initial ? "Save the Alert" : "Set the Alert"}</Button>
+      </FieldGroup>
     </form>
   );
 }
@@ -117,11 +123,11 @@ export function AlertRows({ alerts, showMetric, choices, offerTeams, webhooks = 
               <p className="text-xs text-muted-foreground">By {DELIVERY_WORDS[a.delivery]}{a.includeUnapproved ? ", values not approved yet included" : ""}. {standing(a)}.{a.webhookIds.length > 0 && ` Also sent to ${a.webhookIds.map((id) => webhooks.find((w) => w.id === id)?.name ?? "a Webhook").join(", ")}.`}</p>
             </div>
             <div className="flex gap-1">
-              <button type="button" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                {a.pausedByPerson ? <Play aria-hidden className="size-3.5" /> : <Pause aria-hidden className="size-3.5" />}
-              </button>
-              <button type="button" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Pencil aria-hidden className="size-3.5" /></button>
-              <button type="button" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")}>
+                {a.pausedByPerson ? <Play aria-hidden /> : <Pause aria-hidden />}
+              </Button>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)}><Pencil aria-hidden /></Button>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")}><Trash2 aria-hidden /></Button>
             </div>
           </div>
           {editing === a.id && <div className="border-t border-border pt-3"><AlertForm metricId={a.metric.id} initial={a} choices={choices} offerTeams={offerTeams} webhooks={webhooks} onDone={() => setEditing(null)} /></div>}

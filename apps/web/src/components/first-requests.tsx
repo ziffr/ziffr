@@ -3,6 +3,7 @@
 // that sends them, off until chosen, saying how many messages go to whom, and on the finished screen what went out and
 // when the rest is asked. Used on the Packs page and in the Setup Guide.
 import Link from "next/link";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { PackSetupOptions, PackSetupResult } from "@ziffr/core/pack-setup";
 import type { PackSetupPlan } from "@ziffr/core/pack-setup-plan";
 
@@ -32,8 +33,8 @@ export function SendFirstRequests({ to, checked, onChange, followed }: { to: Rec
   if (!to.length) return null;
   const otherwise = followed === undefined ? "" : followed ? " The Workflow asks at its next run." : " No Workflow is picked, so nothing asks by itself.";
   return (
-    <label className="flex items-start gap-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 shrink-0 accent-[var(--foreground)]" />
+    <label className="flex items-start gap-2 max-md:min-h-11 pointer-coarse:min-h-11">
+      <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5" />
       <span className="[overflow-wrap:anywhere]">Send the first requests now: {toWhom(to)}<span className="block text-xs text-muted-foreground">{checked ? "One message for each Metric and person, for the period that ended last." : `Unticked, setting up sends no request.${otherwise}`}</span></span>
     </label>
   );

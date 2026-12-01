@@ -5,6 +5,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { feedbackPromptShown, sayWhatIsMissing, stopFeedbackPrompt } from "@/app/feedback-prompt-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 const REPO = "https://github.com/ziffr/ziffr";
 const SESSION_KEY = "ziffr-feedback-prompt";
@@ -31,7 +32,7 @@ export function FeedbackPrompt({ askForStar }: { askForStar: boolean }) {
   if (step === "gone") return null;
   const close = () => setStep("gone");
   return (
-    <aside role="complementary" aria-label="Feedback" className="fixed bottom-4 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border border-[var(--border)] bg-background p-4 text-sm shadow-lg">
+    <aside role="complementary" aria-label="Feedback" className="fixed bottom-4 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[var(--radius-card)] bg-popover p-4 text-sm text-popover-foreground popup-edge">
       {step === "ask" && (
         <>
           <p className="font-medium">Enjoying Ziffr?</p>
@@ -40,7 +41,7 @@ export function FeedbackPrompt({ askForStar }: { askForStar: boolean }) {
             <Button variant="outline" onClick={() => setStep("no")} aria-label="No, something is missing">👎 Not yet</Button>
             <Button variant="ghost" onClick={close}>Not now</Button>
           </div>
-          <button type="button" className="mt-3 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => { void stopFeedbackPrompt("never"); close(); }}>Don&apos;t ask again</button>
+          <Button type="button" variant="link" size="xs" className="mt-3 px-0 text-muted-foreground underline hover:text-foreground" onClick={() => { void stopFeedbackPrompt("never"); close(); }}>Don&apos;t ask again</Button>
         </>
       )}
       {step === "yes" && (
@@ -65,7 +66,7 @@ export function FeedbackPrompt({ askForStar }: { askForStar: boolean }) {
           }}
         >
           <label className="block font-medium" htmlFor="feedback-words">What is missing?</label>
-          <textarea id="feedback-words" value={words} onChange={(e) => setWords(e.target.value)} maxLength={1000} rows={3} className="mt-2 w-full rounded-[var(--radius-control)] border border-input bg-background p-2" />
+          <Textarea id="feedback-words" value={words} onChange={(e) => setWords(e.target.value)} maxLength={1000} rows={3} className="mt-2" />
           <p className="mt-1 text-xs text-muted-foreground">Goes to the people who run this Ziffr, without your name.</p>
           {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
           <div className="mt-3 flex items-center gap-2">

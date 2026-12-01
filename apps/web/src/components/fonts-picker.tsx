@@ -4,6 +4,7 @@
 import { useId, useTransition } from "react";
 import { Type } from "lucide-react";
 import { toast } from "sonner";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 import { FONT_SETS, fontSet, themeFontNames } from "@ziffr/core/font-sets";
 import type { ThemeTokens } from "@ziffr/core/types";
@@ -22,17 +23,17 @@ export function FontsPicker({ value, tokens, teamDefault, help, onChange }: { va
         <Type aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         Fonts
       </span>
-      <select
+      <NativeSelect
+        className="min-w-0 max-md:w-full max-md:flex-1"
         // A stored key Ziffr does not know counts as no pick.
         value={fontSet(value)?.key ?? ""}
         aria-describedby={help ? helpId : undefined}
         disabled={pending}
         onChange={(e) => { const picked = e.target.value || null; start(async () => { try { unwrap(await onChange(picked)); } catch (err) { toast.error("Fonts not changed", { description: shown(err) }); } }); }}
-        className="h-9 min-w-0 max-w-full rounded-[var(--radius-control)] border border-input bg-card px-2 max-md:h-11 max-md:w-full max-md:flex-1 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
       >
-        <option value="">{none}</option>
-        {FONT_SETS.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
-      </select>
+        <NativeSelectOption value="">{none}</NativeSelectOption>
+        {FONT_SETS.map((s) => <NativeSelectOption key={s.key} value={s.key}>{s.name}</NativeSelectOption>)}
+      </NativeSelect>
     </label>
   );
   if (!help) return field;
