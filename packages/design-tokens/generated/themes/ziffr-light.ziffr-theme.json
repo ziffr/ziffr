@@ -1,0 +1,62 @@
+{
+  "format": "ziffr.theme/3",
+  "name": "Ziffr Light",
+  "colors": {
+    "canvas": "#F4F3EF",
+    "surface": "#FFFFFF",
+    "ink": "#1C1B18",
+    "muted": "#625F55",
+    "rule": "#E3E1D9",
+    "accent": "#2457C5",
+    "data": [
+      "#2457C5",
+      "#7A7466",
+      "#B06A0A",
+      "#7B52A8",
+      "#0F7391"
+    ],
+    "good": "#23704A",
+    "bad": "#B3261E",
+    "band": "#E9E7E0",
+    "cover": "#1C1B18",
+    "coverText": "#F4F3EF",
+    "coverAccent": "#7FA6F0",
+    "soft": "#DFE8F8"
+  },
+  "fonts": {
+    "heading": "inter",
+    "body": "inter",
+    "figures": "inter"
+  },
+  "radius": 12,
+  "cards": "flat",
+  "dark": {
+    "canvas": "#131210",
+    "surface": "#1C1B18",
+    "ink": "#F0EEE8",
+    "muted": "#AAA698",
+    "rule": "#34322B",
+    "accent": "#7FA6F0",
+    "data": [
+      "#7FA6F0",
+      "#9D998B",
+      "#E3AB4F",
+      "#B996DD",
+      "#55BCCB"
+    ],
+    "good": "#9BE5BD",
+    "bad": "#F07A6C",
+    "band": "#2C2A25",
+    "cover": "#0B0B09",
+    "coverText": "#F0EEE8",
+    "coverAccent": "#7FA6F0",
+    "soft": "#223354"
+  },
+  "slides": {
+    "logoPosition": "top-right",
+    "logoWidth": 140,
+    "showSlideNumber": true,
+    "titleSize": 56,
+    "bodySize": 24
+  }
+}

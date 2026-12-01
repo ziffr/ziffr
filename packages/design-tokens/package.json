@@ -1,0 +1,38 @@
+{
+  "name": "@ziffr/design-tokens",
+  "version": "0.0.0-dev",
+  "private": true,
+  "description": "Ziffr's colours, type, spacing, radius, shadow and motion in one W3C Design Tokens file, and the CSS, email values and Theme files generated from it.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ziffr/ziffr.git",
+    "directory": "packages/design-tokens"
+  },
+  "type": "module",
+  "exports": {
+    "./tokens.json": "./tokens.json",
+    "./tokens.css": "./generated/tokens.css",
+    "./email": "./generated/email.ts",
+    "./themes/ziffr-light.json": "./generated/themes/ziffr-light.ziffr-theme.json",
+    "./themes/ziffr-dark.json": "./generated/themes/ziffr-dark.ziffr-theme.json"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@ziffr/pack": "workspace:*",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsdoc": "^65.4.5",
+    "typescript": "^5",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^4.1.12"
+  }
+}
