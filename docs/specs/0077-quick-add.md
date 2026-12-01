@@ -1,6 +1,6 @@
 # 0077 Quick add: send any value, whenever it suits you
 
-**Status:** in progress. **Tracking issue:** #1517.
+**Status:** in progress. **Tracking issue:** #1517. Every ticket is merged (2026-12-01); #1550 stays open until it was tried on a phone.
 
 ## Problem Statement
 
