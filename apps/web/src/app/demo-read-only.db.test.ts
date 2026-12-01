@@ -366,6 +366,11 @@ const CASES: Record<string, Case> = {
   "tag-actions:deleteTag": { open: () => ["00000000-0000-4000-8000-000000000000"] },
   "usage-actions:archiveUnused": { blocked: (i) => [[i.ownMetric]] },
   "size-actions:archiveForRoom": { blocked: (i) => [[i.ownMetric]] },
+  // The demo takes no value this way and keeps no message or choice, so there is nothing to refuse.
+  "send/actions:sendQuickValue": { nothing: "Quick add is off in the demo", blocked: () => ["Revenue 42"] },
+  "send/actions:finishKept": { nothing: "the demo keeps no message", blocked: () => ["00000000-0000-4000-8000-000000000000"] },
+  "send/actions:discardKept": { nothing: "the demo keeps no message", blocked: () => ["00000000-0000-4000-8000-000000000000"] },
+  "send/actions:forgetChoice": { nothing: "the demo remembers no choice", blocked: () => ["00000000-0000-4000-8000-000000000000"] },
   "series-actions:setMetricSources": { open: (i) => [i.ownMetric, ["web_form", "slack"]] },
   "series-actions:updateMetricDetails": { open: (i) => [i.ownMetric, { description: "Changed by a visitor" }] },
   "series-actions:askMeNow": { open: (i) => [i.ownMetric] },

@@ -44,6 +44,7 @@ export const WALK: Record<string, Walk> = {
   "/submit/all/[code]": { open: "/submit/all/gone", sees: "This link does not work", signedOut: true },
   "/schedule/submit/[slug]": { skip: REDIRECT },
   "/paste-values": { open: "/paste-values", sees: /paste/i },
+  "/send": { open: "/send", sees: "Send a value" },
   "/schedule": { open: "/schedule", sees: "Schedule" },
   "/actions": { skip: REDIRECT },
   "/actions/[id]": { open: "/schedule?view=asked", follow: /^\/actions\/\d+$/, sees: "Schedule" },

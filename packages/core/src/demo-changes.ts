@@ -322,6 +322,11 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "value-note-actions:saveFormNote",
     // The demo keeps no record of what was sent, so there is nothing to undo there.
     "series-actions:undoRecordedValue",
+    // Quick add is off in the demo: nothing is recorded or kept, and no choice is remembered (spec 0077).
+    "send/actions:sendQuickValue",
+    "send/actions:finishKept",
+    "send/actions:discardKept",
+    "send/actions:forgetChoice",
     "alert-actions:createAlert",
     "alert-actions:deleteAlert",
     "alert-actions:updateAlert",
