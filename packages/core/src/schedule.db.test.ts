@@ -16,6 +16,8 @@ async function ws() { const w = await workspace(); cleanups.push(w.cleanup); ret
 // Thursday 19 November 2026, noon in UTC.
 const NOW = new Date("2026-11-19T12:00:00Z");
 const LONG_AGO = "2026-01-01T00:00:00Z";
+// A Token's expiry is held against the real clock, not NOW: far enough off that it never runs out under these tests.
+const STILL_VALID = "2099-01-31";
 const MONTHLY_CLOSE = { dueWorkingDays: 3, steps: [{ type: "remind", daysBefore: 2 }, { type: "publish", lock: false }] };
 
 type W = Awaited<ReturnType<typeof ws>>;
@@ -119,7 +121,7 @@ describe("values due", () => {
     const m = await w.metric(sara, { name: "Revenue", created_at: LONG_AGO, workflow_id: await workflow(w, sara) });
     await token(m.id, ana, { stand_in_id: ben });
     // Ben stands in with a Token of his own, so he sees the Metric.
-    await token(m.id, ben, { stands_in_for: ana, expires_at: "2027-01-31" });
+    await token(m.id, ben, { stands_in_for: ana, expires_at: STILL_VALID });
     await w.value(m.id, "2026-08-01", 1, ana); await w.value(m.id, "2026-09-01", 1, ana);
     await db().from("away").insert({ user_id: ana, starts: "2026-11-01", ends: "2026-11-10" });
     const span = { from: "2026-11-16", to: "2026-12-06" };
@@ -131,7 +133,7 @@ describe("values due", () => {
     // A Stand-in who does not see the Metric (no Token of their own yet) gets nothing about it.
     await db().from("tokens").delete().eq("metric_id", m.id).eq("submitter_id", ben);
     expect(brief(await schedule(w.actor(ben, "member"), span, NOW))).toEqual([]);
-    await token(m.id, ben, { stands_in_for: ana, expires_at: "2027-01-31" });
+    await token(m.id, ben, { stands_in_for: ana, expires_at: STILL_VALID });
     // Away moved later: the entry moves with it as soon as it is saved.
     await db().from("away").update({ starts: "2026-12-01", ends: "2026-12-04" }).eq("user_id", ana);
     expect(brief(await schedule(w.actor(ben, "member"), span, NOW))).toEqual(["value_due Revenue 2026-11-01 2026-12-03"]);

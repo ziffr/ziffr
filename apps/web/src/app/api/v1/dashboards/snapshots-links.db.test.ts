@@ -60,7 +60,8 @@ describe("Snapshots over HTTP", () => {
     const again = await take(k.req("POST", `/dashboards/${dash}/snapshots`, october), k.params(dash));
     expect(again.status).toBe(422);
     expect((await again.json()).error.message).toMatch(/already/);
-    expect((await take(k.req("POST", `/dashboards/${dash}/snapshots`, { kind: "month", start: "2026-12-01" }), k.params(dash))).status).toBe(422);
+    // The month running now, by the real clock: a fixed one would be over some day.
+    expect((await take(k.req("POST", `/dashboards/${dash}/snapshots`, { kind: "month", start: `${inDays(0).slice(0, 7)}-01` }), k.params(dash))).status).toBe(422);
     expect((await take(k.req("POST", `/dashboards/${dash}/snapshots`, { kind: "day", start: "2026-10-01" }), k.params(dash))).status).toBe(400);
     expect((await take(k.req("POST", `/dashboards/${dash}/snapshots`, { ...october, extra: 1 }), k.params(dash))).status).toBe(400);
     expect((await take(k.req("POST", "/dashboards/abc/snapshots", october), k.params("abc"))).status).toBe(400);

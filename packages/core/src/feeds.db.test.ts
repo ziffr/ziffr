@@ -138,7 +138,10 @@ describe("a Feed as a Metric's Submitter", () => {
   it("is never asked for a value, and its missing value is the owner's to follow up", async () => {
     const { w, sara, m, feedId } = await withFeed({ name: "Pipeline", period: "month" });
     const config = { dueWorkingDays: 3, steps: [{ type: "remind" as const, daysBefore: 1 }, { type: "escalate" as const, to: "stand-in" as const, daysAfter: 1 }] };
-    await setMetricWorkflow(w.actor(sara), m.id, await saveWorkflow(w.actor(sara), null, "Close", config));
+    // Made long ago and following the Workflow from the start (set on the row, so no Audit Log event dates the start
+    // today): a run on a fixed day never asks for a period whose Due Date is before either day.
+    const flow = await saveWorkflow(w.actor(sara), null, "Close", config);
+    await db().from("metrics").update({ workflow_id: flow, created_at: "2026-01-01T00:00:00Z" }).eq("id", m.id).throwOnError();
     const due = dueDate("2026-11-01", "month", config);
     const at = (day: string) => new Date(`${day}T09:00:00Z`);
     const clock = { id: w.id, time_zone: "UTC", run_hour: 8 };
