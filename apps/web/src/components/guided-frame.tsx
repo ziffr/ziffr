@@ -3,6 +3,7 @@
 // words it is given and nothing else.
 import { ArrowLeft, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Wordmark } from "@/components/wordmark";
 import { cn } from "@/lib/utils";
 
 /** A way out of the frame: a plain link, so the page is loaded anew. The app shell and its menu are drawn by the root
@@ -13,17 +14,6 @@ export function FullLoadLink({ children, ...props }: React.ComponentProps<"a">) 
 
 /** A button of the frame: 44 px on a phone. */
 export const FRAME_TAP = "h-11 md:h-9";
-
-function Brand() {
-  return (
-    <span className="flex items-center gap-2">
-      {/* The same mark as the sign-in pages; decorative, the word beside it names it. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/ziffr-logo.svg" width={28} height={28} alt="" className="size-7" />
-      <span className="text-lg font-semibold tracking-[-0.03em]">Ziffr</span>
-    </span>
-  );
-}
 
 type FrameProps = {
   /** The names of the steps, in order. */
@@ -52,7 +42,7 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notic
     <div className="flex min-h-svh flex-col bg-background md:flex-row">
       {/* It stays in view beside a long screen, so the ways out are always at its foot. */}
       <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:flex">
-        <Brand />
+        <Wordmark ground="sidebar" className="h-7" />
         <ol className="space-y-1 text-sm">
           {steps.map((name, i) => (
             <li key={i} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5", i === current ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground")}>
@@ -75,7 +65,7 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notic
       </aside>
       <div className="border-b border-border px-4 py-2 md:hidden">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <Brand />
+          <Wordmark className="h-7" />
           <div className="-mr-2 flex items-center">{ways}</div>
         </div>
         {within && <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}: {steps[current]}</p>}
