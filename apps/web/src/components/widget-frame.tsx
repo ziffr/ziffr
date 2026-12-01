@@ -3,7 +3,7 @@ import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { RelativeTime } from "@/components/relative-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -17,6 +17,11 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useConfirm } from "@/components/confirm-dialog";
 import { TakeawayHostProvider, type TakeawayHost } from "@/views/takeaway-host";
 import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { MetricChart } from "@/views/metric-chart";
@@ -100,6 +105,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const slotFill = useSlotFill(data);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const router = useRouter();
   const frame = useRef<HTMLDivElement>(null);
   // Its words, rows and axes grow with the card, from a usual Widget up to presenting size (#763).
@@ -175,6 +181,11 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
     change({ settings: display ? { ...rest, display } : rest });
   };
   const toggle = (key: keyof WidgetSettings) => widget.id && change({ settings: { ...widget.settings, [key]: !widget.settings[key] } });
+  // The list becomes fixed only on a yes: the Metrics shown now are then shown to everyone the dashboard is shared with.
+  const stopFollowingTag = async () => {
+    if (!(await confirm({ title: "Keep today's Metrics and stop following the Tag?", description: "These Metrics will be shown to everyone this dashboard is shared with.", confirmLabel: "Stop following the Tag", destructive: false }))) return;
+    change({ settings: withoutTagSource(widget.settings), metricIds: widget.metric_ids });
+  };
 
   // One item list, rendered both as right-click menu and ⋯ menu.
   const items = (K: typeof CM | typeof DM) => (
@@ -273,7 +284,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {widget.settings.tagSource && widget.metric_ids.length > 0 && (
               <>
                 <K.Separator />
-                <K.Item title="These Metrics will be shown to everyone this dashboard is shared with." onClick={() => { if (window.confirm("These Metrics will be shown to everyone this dashboard is shared with. Keep today's Metrics and stop following the Tag?")) change({ settings: withoutTagSource(widget.settings), metricIds: widget.metric_ids }); }}>Keep today&apos;s Metrics, stop following the Tag</K.Item>
+                <K.Item title="These Metrics will be shown to everyone this dashboard is shared with." onClick={stopFollowingTag}>Keep today&apos;s Metrics, stop following the Tag</K.Item>
               </>
             )}
           </K.SubContent>
@@ -371,6 +382,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       </ContextMenu>
 
       {slotFill.dialog}
+      {confirmDialog}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
       {layoutOpen && widget.id && (
@@ -482,26 +494,26 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
           </ul>
         </div>
       )}
-      <table className="w-full text-xs">
-        <tbody>
-          {!h && <tr><td className="p-3 text-muted-foreground">Loading…</td></tr>}
+      <Table className="text-xs">
+        <TableBody>
+          {!h && <TableRow><TableCell className="p-3 text-muted-foreground">Loading…</TableCell></TableRow>}
           {h?.observations.slice(0, 60).map((o) => (
-            <tr key={o.id} className="border-b last:border-0">
-              <td className="py-1.5 pl-3 text-muted-foreground">{periodLabel(o.period_start, m.period, data.yearStart, true)}</td>
-              <td className="fig py-1.5">
+            <TableRow key={o.id}>
+              <TableCell className="py-1.5 pl-3 whitespace-normal text-muted-foreground">{periodLabel(o.period_start, m.period, data.yearStart, true)}</TableCell>
+              <TableCell className="fig py-1.5">
                 {formatValue(m, Number(o.value), data.numberStyle)}
                 {o.original_value !== null && <span className="ml-1 text-muted-foreground line-through">{formatValue(m, Number(o.original_value), data.numberStyle)}</span>}
-              </td>
-              <td className="py-1.5 text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}</td>
-              <td className="py-1.5 pr-3 text-right text-muted-foreground">
+              </TableCell>
+              <TableCell className="py-1.5 whitespace-normal text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}</TableCell>
+              <TableCell className="py-1.5 pr-3 text-right whitespace-normal text-muted-foreground">
                 {o.submitter_id ? people[o.submitter_id]?.name.split(" ")[0] : ""}
                 {/* A Filled-in Value: who typed it. The core sends no ids to a Guest (metricHistory), so nothing shows for them. */}
                 {o.entered_by && <span className="block">entered by {people[o.entered_by]?.name.split(" ")[0] ?? "someone"}</span>}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -528,6 +540,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const [via, setVia] = useState<ConnectorId | "">("");
   const [readers, setReaders] = useState<string>("");
   const [pending, start] = useTransition();
+  const fieldId = useId();
   return (
     <form
       className="space-y-3 p-3"
@@ -540,45 +553,49 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         });
       }}
     >
-      <div className="flex rounded-[12px] bg-muted p-1 text-sm">
-        {(["question", "task"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={cn("min-h-8 flex-1 rounded-[var(--radius-control)] capitalize transition-colors", kind === k ? "stock font-medium" : "text-muted-foreground hover:text-foreground")}>{k}</button>
-        ))}
-      </div>
+      {/* One of the two stays chosen: pressing the chosen one again changes nothing. */}
+      <ToggleGroup aria-label="Question or task" value={[kind]} onValueChange={(v) => { if (v[0]) setKind(v[0] as ActionKind); }} variant="outline" spacing={0} className="w-full">
+        {(["question", "task"] as const).map((k) => <ToggleGroupItem key={k} value={k} className="flex-1 capitalize">{k}</ToggleGroupItem>)}
+      </ToggleGroup>
       {row && <p className="text-xs text-muted-foreground">About <span className="font-medium text-foreground">{row}</span> in the breakdown</p>}
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <label className="space-y-1">
-          <span className="text-muted-foreground">About</span>
-          <select value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
-            {pts.slice(0, 36).map((p) => <option key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</option>)}
-          </select>
-        </label>
-        <label className="space-y-1">
-          <span className="text-muted-foreground">{kind === "task" ? "Assign to" : "Ask"}</span>
-          <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
-            {others.map((p) => <option key={p.id} value={p.id}>{p.name.split(" ")[0]}</option>)}
-          </select>
-        </label>
+      <div className="grid grid-cols-2 gap-2">
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${fieldId}-period`}>About</FieldLabel>
+          <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="w-full">
+            {pts.slice(0, 36).map((p) => <NativeSelectOption key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</NativeSelectOption>)}
+          </NativeSelect>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${fieldId}-who`}>{kind === "task" ? "Assign to" : "Ask"}</FieldLabel>
+          <NativeSelect id={`${fieldId}-who`} value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-full">
+            {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name.split(" ")[0]}</NativeSelectOption>)}
+          </NativeSelect>
+        </Field>
       </div>
       <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} autoFocus />
       {kind === "task" && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">Due <Input type="date" value={due} min={format(new Date(), "yyyy-MM-dd")} onChange={(e) => setDue(e.target.value)} /></label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${fieldId}-due`}>Due</FieldLabel>
+          <Input id={`${fieldId}-due`} type="date" value={due} min={format(new Date(), "yyyy-MM-dd")} onChange={(e) => setDue(e.target.value)} />
+        </Field>
       )}
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        Who can read
-        <select value={readers} onChange={(e) => setReaders(e.target.value)} className="h-8 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2">
-          <option value="">Everyone</option>
-          {data.groups.map((g) => <option key={g.id} value={g.id}>{g.name} only</option>)}
-        </select>
-      </label>
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        Send via
-        <select value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="h-8 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2">
-          <option value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</option>
-          {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
-          {CONNECTOR_IDS.filter((c) => c !== "teams").map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
-        </select>
-      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${fieldId}-readers`}>Who can read</FieldLabel>
+          <NativeSelect id={`${fieldId}-readers`} value={readers} onChange={(e) => setReaders(e.target.value)} className="w-full">
+            <NativeSelectOption value="">Everyone</NativeSelectOption>
+            {data.groups.map((g) => <NativeSelectOption key={g.id} value={g.id}>{g.name} only</NativeSelectOption>)}
+          </NativeSelect>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${fieldId}-via`}>Send via</FieldLabel>
+          <NativeSelect id={`${fieldId}-via`} value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="w-full">
+            <NativeSelectOption value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</NativeSelectOption>
+            {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
+            {CONNECTOR_IDS.filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
+          </NativeSelect>
+        </Field>
+      </div>
       <Button type="submit" className="w-full" disabled={pending || !text.trim()}>{kind === "task" ? "Assign task" : "Send question"}</Button>
     </form>
   );

@@ -9,6 +9,7 @@ import { History, RotateCcw, Tag } from "lucide-react";
 import { listVersions, nameVersion, restoreVersion, saveNamedVersion } from "@/app/version-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Item, ItemContent, ItemFooter } from "@/components/ui/item";
 import type { Profile } from "@ziffr/core/types";
 
 type VersionType = "widget" | "dashboard" | "deck" | "metric" | "template" | "theme" | "workflow" | "snapshot";
@@ -53,18 +54,23 @@ export function VersionsPanel({ type, id, people, onRestored, hideTitle }: { typ
       ) : (
         <ol className="max-h-[50vh] space-y-1 overflow-y-auto">
           {rows.map((v, i) => (
-            <li key={v.id} className="rounded-[var(--radius-control)] border border-border p-2.5">
+            <li key={v.id}>
+              <Item variant="outline" size="sm">
+              <ItemContent className="min-w-0">
               <div className="flex items-baseline gap-2">
                 <span className="fig text-xs text-muted-foreground">v{v.version}</span>
                 <span className="font-medium">{v.name ?? v.message ?? (i === 0 ? "Current" : "Edited")}</span>
                 <span className="ml-auto text-xs text-muted-foreground">{who(v.author)}, <RelativeTime at={v.at} /></span>
               </div>
-              {v.changes.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{v.changes.join("; ")}</p>}
+              {v.changes.length > 0 && <p className="text-xs text-muted-foreground">{v.changes.join("; ")}</p>}
+              </ItemContent>
               {canRestore && (
-                <div className="mt-1.5 flex gap-1">
+                <ItemFooter className="justify-start gap-1">
                   {i > 0 && (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       disabled={pending}
                       onClick={() => start(async () => {
                         try {
@@ -76,10 +82,9 @@ export function VersionsPanel({ type, id, people, onRestored, hideTitle }: { typ
                           toast.error("Not restored", { description: shown(err) });
                         }
                       })}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs hover:bg-muted"
                     >
-                      <RotateCcw aria-hidden className="size-3.5" /> Restore
-                    </button>
+                      <RotateCcw aria-hidden /> Restore
+                    </Button>
                   )}
                   {naming === v.id ? (
                     <form className="flex flex-1 gap-1" onSubmit={(e) => { e.preventDefault(); const n = String(new FormData(e.currentTarget).get("n") ?? ""); start(async () => { if (told(await nameVersion(v.id, n), "Not named")) return; setNaming(null); await load(); }); }}>
@@ -87,12 +92,13 @@ export function VersionsPanel({ type, id, people, onRestored, hideTitle }: { typ
                       <Button type="submit" size="sm">Save</Button>
                     </form>
                   ) : (
-                    <button type="button" onClick={() => setNaming(v.id)} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
-                      <Tag aria-hidden className="size-3.5" /> {v.name ? "Rename" : "Name"}
-                    </button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setNaming(v.id)} className="text-muted-foreground">
+                      <Tag aria-hidden /> {v.name ? "Rename" : "Name"}
+                    </Button>
                   )}
-                </div>
+                </ItemFooter>
               )}
+              </Item>
             </li>
           ))}
         </ol>

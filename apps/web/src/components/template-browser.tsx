@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { DropSource } from "@/app/canvas-actions";
 import type { CanvasData, WidgetTemplate } from "@ziffr/core/types";
 import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
@@ -40,23 +42,25 @@ export function TemplateBrowser({ data, onUse }: { data: CanvasData; onUse: (s: 
 
   return (
     <div className="space-y-3">
-        <label className="flex items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
-          <Search aria-hidden className="size-4 text-muted-foreground" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter templates" className="h-9 w-full bg-transparent text-sm outline-none" />
-        </label>
+        <InputGroup>
+          <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
+          <InputGroupInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter templates" />
+        </InputGroup>
         <div className="space-y-5">
           {groups.map((g) => (
             <section key={g.title} aria-label={g.title}>
               <h3 className="pb-2 text-xs font-medium text-muted-foreground">{g.title}</h3>
               <ul className="grid gap-3">
                 {g.cards.map((c) => (
-                  <li key={c.key} className="stock flex flex-col gap-2 rounded-[var(--radius-card)] p-3">
+                  <li key={c.key}>
+                    <Card size="sm" className="h-full gap-2 px-3">
                     <WhenVisible className="flex h-44 items-start justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--muted)] p-2">{c.draw}</WhenVisible>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{c.name}</p>
                       {c.blurb && <p className="text-xs text-muted-foreground">{c.blurb}</p>}
                     </div>
                     <Button size="sm" variant="outline" className="self-start" onClick={() => onUse(c.source)} aria-label={`Use ${c.name}`}>Use</Button>
+                    </Card>
                   </li>
                 ))}
               </ul>

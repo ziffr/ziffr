@@ -1,7 +1,7 @@
 "use client";
 // A dashboard's Snapshots (spec 0013, ticket #175; spec 0020; GLOSSARY: Snapshot): the list by its title, newest period first,
 // drafts marked, and Take a Snapshot… for its owner and Editors. The core decides which Snapshots are listed.
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -10,7 +10,10 @@ import { Camera, ChevronDown, Repeat } from "lucide-react";
 import { setAutoSnapshots, snapshotChoices, takeSnapshot } from "@/app/snapshot-actions";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { completePeriods, isFree, noValuesWords, offeredPeriods, type SnapshotChoices, type SnapshotPeriodKind } from "@ziffr/core/snapshot-periods";
 import type { SnapshotSummary } from "@ziffr/core/snapshots";
@@ -40,7 +43,7 @@ export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart,
             {snapshots.map((s) => (
               <DropdownMenuItem key={s.id} onClick={() => router.push(`/dashboards/${dashboardId}/snapshots/${s.id}`)}>
                 <span className="flex-1">{s.label}</span>
-                {!s.shownAt && <span className="rounded-[var(--radius-control)] bg-[var(--muted)] px-1.5 text-xs text-muted-foreground">Draft</span>}
+                {!s.shownAt && <Badge variant="secondary">Draft</Badge>}
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
@@ -78,7 +81,7 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
   const none = choices ? noValuesWords(choices, kind, today) : null;
   const [pending, run] = useTransition();
   const pick = (k: SnapshotPeriodKind) => { setKind(k); setStart(null); };
-  const select = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
+  const id = useId();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-md">
@@ -87,21 +90,23 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
           The dashboard as it is now, with the values up to the end of the period. Its numbers never change; you write its words afterwards. It is a draft for you and the dashboard&rsquo;s Editors until you show it.
         </DialogDescription>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm"><span className="text-muted-foreground">Period</span>
-            <select aria-label="Period length" value={kind} onChange={(e) => pick(e.target.value as SnapshotPeriodKind)} className={select}>
-              {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm"><span className="text-muted-foreground">Which</span>
-            <select aria-label="Which period" value={start} onChange={(e) => setStart(e.target.value)} className={select}>
-              {periods.map((p) => <option key={p.start} value={p.start} disabled={!isFree(p)}>{p.takenId !== null ? `${p.label} (taken)` : p.hasValues ? p.label : `${p.label} (no values)`}</option>)}
-            </select>
-          </label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-kind`}>Period</FieldLabel>
+            <NativeSelect id={`${id}-kind`} aria-label="Period length" value={kind} onChange={(e) => pick(e.target.value as SnapshotPeriodKind)} className="w-full">
+              {KINDS.map((k) => <NativeSelectOption key={k.id} value={k.id}>{k.label}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-which`}>Which</FieldLabel>
+            <NativeSelect id={`${id}-which`} aria-label="Which period" value={start} onChange={(e) => setStart(e.target.value)} className="w-full">
+              {periods.map((p) => <NativeSelectOption key={p.start} value={p.start} disabled={!isFree(p)}>{p.takenId !== null ? `${p.label} (taken)` : p.hasValues ? p.label : `${p.label} (no values)`}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
         </div>
         <p className="text-sm text-muted-foreground">One Snapshot per period. To take it again, delete the old one first.</p>
         {existing && <Link href={`/dashboards/${dashboardId}/snapshots/${existing.takenId}`} onClick={onClose} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">Open the Snapshot of {existing.label}</Link>}
         {none && <p role="status" className="text-sm">{none}</p>}
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={pending || choices === undefined || Boolean(none)} onClick={() => run(async () => {
             try { unwrap(await takeSnapshot(dashboardId, kind, start)); } catch (err) {
@@ -110,7 +115,7 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
               toast.error("No Snapshot taken", { description: shown(err) });
             }
           })}>Take Snapshot</Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -122,7 +127,7 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
   const [kind, setKind] = useState<string>(auto.every ?? "");
   const [wait, setWait] = useState(String(auto.waitDays));
   const [pending, run] = useTransition();
-  const select = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
+  const id = useId();
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-md">
@@ -131,23 +136,25 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
           Each period&rsquo;s Snapshot is taken in your name as soon as every Metric on the dashboard is Locked for it, or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.
         </DialogDescription>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm"><span className="text-muted-foreground">Take one</span>
-            <select aria-label="Take one" value={kind} onChange={(e) => setKind(e.target.value)} className={select}>
-              <option value="">Only by hand</option>
-              {KINDS.map((k) => <option key={k.id} value={k.id}>Every {k.label.toLowerCase()}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm"><span className="text-muted-foreground">Wait at most (days)</span>
-            <Input aria-label="Wait at most, in days" type="number" min={0} max={60} value={wait} onChange={(e) => setWait(e.target.value)} disabled={!kind} />
-          </label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-every`}>Take one</FieldLabel>
+            <NativeSelect id={`${id}-every`} aria-label="Take one" value={kind} onChange={(e) => setKind(e.target.value)} className="w-full">
+              <NativeSelectOption value="">Only by hand</NativeSelectOption>
+              {KINDS.map((k) => <NativeSelectOption key={k.id} value={k.id}>Every {k.label.toLowerCase()}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          <Field data-disabled={!kind}>
+            <FieldLabel htmlFor={`${id}-wait`}>Wait at most (days)</FieldLabel>
+            <Input id={`${id}-wait`} aria-label="Wait at most, in days" type="number" min={0} max={60} value={wait} onChange={(e) => setWait(e.target.value)} disabled={!kind} />
+          </Field>
         </div>
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={pending} onClick={() => run(async () => {
             try { unwrap(await setAutoSnapshots(dashboardId, kind || null, Number(wait))); toast.success(kind ? `A Snapshot of every ${every(kind as SnapshotPeriodKind)} is taken by itself` : "Snapshots are taken by hand only"); onClose(); router.refresh(); }
             catch (err) { toast.error("Not saved", { description: shown(err) }); }
           })}>Save</Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

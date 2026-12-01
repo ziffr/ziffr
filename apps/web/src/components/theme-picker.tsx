@@ -1,11 +1,13 @@
 "use client";
 // Picks the theme of one dashboard or deck (GLOSSARY: Theme). Empty means the team default.
 import Link from "next/link";
-import { useTransition } from "react";
+import { useId, useTransition } from "react";
 import { Palette } from "lucide-react";
 import { toast } from "sonner";
 import { addStandardTheme, themeLogoSource } from "@/app/theme-actions";
 import { useConfirm } from "@/components/confirm-dialog";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 import { addedStandardTheme, STANDARD_THEMES, standardTheme } from "@ziffr/core/standard-themes";
 import type { Theme } from "@ziffr/core/types";
@@ -18,6 +20,7 @@ const STANDARD = "standard:";
 export function ThemePicker({ themes, value, onChange, disabled, canAdd = false }: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; disabled?: boolean; canAdd?: boolean }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
+  const id = useId();
   const def = themes.find((t) => t.is_default);
   // The standard Themes the Workspace does not have yet, for whoever may add Themes (`canAdd`; the core checks again).
   const standard = canAdd ? STANDARD_THEMES.filter((s) => !addedStandardTheme(s, themes)) : [];
@@ -32,24 +35,27 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
   };
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-      <label className="flex min-w-0 items-center gap-1.5">
-        <Palette aria-hidden className="size-4 text-muted-foreground" />
-        <span className="sr-only">Theme</span>
-        <select
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Label htmlFor={id}>
+          <Palette aria-hidden className="size-4 text-muted-foreground" />
+          <span className="sr-only">Theme</span>
+        </Label>
+        <NativeSelect
+          id={id}
           value={value ?? ""}
           disabled={disabled || pending}
           onChange={(e) => { const picked = e.target.value; start(async () => { try { await pick(picked); } catch (err) { toast.error("Theme not changed", { description: shown(err) }); } }); }}
-          className="h-9 min-w-0 rounded-[var(--radius-control)] border border-input bg-card px-2 max-md:h-11 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
+          className="min-w-0"
         >
-          <option value="">{def ? `${def.name} (team default)` : "Team default"}</option>
-          {themes.filter((t) => !t.is_default).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <NativeSelectOption value="">{def ? `${def.name} (team default)` : "Team default"}</NativeSelectOption>
+          {themes.filter((t) => !t.is_default).map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.name}</NativeSelectOption>)}
           {standard.length > 0 && (
-            <optgroup label="Standard Themes">
-              {standard.map((s) => <option key={s.key} value={`${STANDARD}${s.key}`}>{s.name}</option>)}
-            </optgroup>
+            <NativeSelectOptGroup label="Standard Themes">
+              {standard.map((s) => <NativeSelectOption key={s.key} value={`${STANDARD}${s.key}`}>{s.name}</NativeSelectOption>)}
+            </NativeSelectOptGroup>
           )}
-        </select>
-      </label>
+        </NativeSelect>
+      </span>
       {dialog}
       <Link href="/themes" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">Themes</Link>
     </span>

@@ -1,14 +1,4 @@
 {
   "ticket": 1638,
-  "files": {
-    "apps/web/src/components/snapshot-menu.tsx": { "<select>": 3 },
-    "apps/web/src/components/story-editor.tsx": { "<button>": 2, "<select>": 3 },
-    "apps/web/src/components/template-browser.tsx": { "<input>": 1 },
-    "apps/web/src/components/theme-picker.tsx": { "<select>": 1 },
-    "apps/web/src/components/tour.tsx": { "<button>": 4 },
-    "apps/web/src/components/versions-panel.tsx": { "<button>": 2 },
-    "apps/web/src/components/view-as.tsx": { "<select>": 1 },
-    "apps/web/src/components/view-links.tsx": { "<input>": 2, "<select>": 1 },
-    "apps/web/src/components/widget-frame.tsx": { "<button>": 1, "<select>": 4, "<table>": 1 }
-  }
+  "files": {}
 }
