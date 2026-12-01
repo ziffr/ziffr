@@ -3,7 +3,7 @@
 // intake asks (Lock, Submission Rule, the sender's Token) does not apply here. A write counts only when the database
 // confirms that it wrote exactly one value, and only while that value is still as it was read, so a change made in
 // between is never overwritten; otherwise it throws Ziffr's words and the database's stay in the server log.
-// Security: callers decide who may do this; the Metric and Workspace they pass bound every read and write.
+// Security: callers decide who may do this; the Workspace, Metric and period they pass bound every read and write.
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
 import { CONDENSED_CODE, condensedWords } from "./condensed-values";
 import { db } from "./db";
@@ -29,11 +29,12 @@ export type ValueAsRead = {
   stored: { sealed: string } | { plain: string };
 };
 
-/** The value to replace, as it is now; null when this Metric holds no such value. Throws when it cannot be read. */
-export async function readForReplacing({ workspaceId, metricId }: ValuePlace, observationId: number): Promise<ValueAsRead | null> {
+/** The value to replace, as it is now; null when this period of the Metric holds no such value. Throws when it cannot
+ * be read. */
+export async function readForReplacing({ workspaceId, metricId, period }: ValuePlace, observationId: number): Promise<ValueAsRead | null> {
   // `plain` is the number's own digits: as a JSON number it may lose some, and would then never match again.
   const { data, error } = await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed, submitter_id, plain:value::text")
-    .eq("id", observationId).eq("workspace_id", workspaceId).eq("metric_id", metricId).maybeSingle();
+    .eq("id", observationId).eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).maybeSingle();
   if (error) {
     console.error("A value to replace could not be read:", error.message);
     throw new Error(NOT_SAVED);
@@ -65,7 +66,8 @@ export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: n
   const patch = await sealRow("observations", place.workspaceId, { id: was.id, value, original_value: was.original });
   delete patch.id;
   if (bySubmitter) patch.entered_by = null;
-  const target = db().from("observations").update(patch).eq("id", was.id).eq("workspace_id", place.workspaceId).eq("metric_id", place.metricId);
+  const target = db().from("observations").update(patch).eq("id", was.id).eq("workspace_id", place.workspaceId).eq("metric_id", place.metricId)
+    .eq("period_start", place.period);
   const asRead = "sealed" in was.stored ? target.eq("value_sealed", was.stored.sealed) : target.eq("value", was.stored.plain);
   const { data, error } = await asRead.select("id");
   if (error) throw await writeRefusal(place, error);
