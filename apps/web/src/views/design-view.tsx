@@ -438,10 +438,10 @@ function GaugeMark({ v }: { v: DesignValues }) {
   return (
     <div className="relative min-h-16 w-full flex-1">
     <svg viewBox="0 0 120 68" className="absolute inset-0 size-full" role="img" aria-label={`${m.name} ${formatValue(m, value, v.data.numberStyle)} against target`}>
-      <path d={arc(0, 1, 46)} stroke="var(--color-paper-3)" strokeWidth={10} fill="none" />
-      <path d={arc(tMin, tMax, 46)} stroke="var(--color-success)" strokeOpacity={0.45} strokeWidth={10} fill="none" />
-      {value !== undefined && <line x1={60} y1={60} x2={nx} y2={ny} stroke={ok ? "var(--color-ink)" : "var(--color-error)"} strokeWidth={2.5} strokeLinecap="round" />}
-      <circle cx={60} cy={60} r={3.5} fill="var(--color-ink)" />
+      <path d={arc(0, 1, 46)} stroke="var(--accent)" strokeWidth={10} fill="none" />
+      <path d={arc(tMin, tMax, 46)} stroke="var(--good)" strokeOpacity={0.45} strokeWidth={10} fill="none" />
+      {value !== undefined && <line x1={60} y1={60} x2={nx} y2={ny} stroke={ok ? "var(--foreground)" : "var(--bad)"} strokeWidth={2.5} strokeLinecap="round" />}
+      <circle cx={60} cy={60} r={3.5} fill="var(--foreground)" />
     </svg>
     </div>
   );
@@ -498,9 +498,9 @@ function MatrixRows({ v }: { v: DesignValues }) {
                 const c = matrix?.[i][j];
                 const r = a.id === b.id ? 1 : c?.ok ? c.r : null;
                 const title = a.id === b.id ? undefined : !c ? undefined : c.ok ? [`r = ${formatNumber(c.r, 2, ns)}`, basisLabel(c), comparedBy(c) ?? `over ${periodCountLabel(c.period, c.n)}`].join(", ") : c.reason;
-                const bg = r === null ? "var(--color-paper-2)" : r >= 0 ? `color-mix(in oklch, var(--color-data) ${Math.abs(r) * 55}%, var(--color-cotton))` : `color-mix(in oklch, var(--color-error) ${Math.abs(r) * 55}%, var(--color-cotton))`;
+                const bg = r === null ? "var(--muted)" : r >= 0 ? `color-mix(in oklch, var(--chart-1) ${Math.abs(r) * 55}%, var(--card))` : `color-mix(in oklch, var(--bad) ${Math.abs(r) * 55}%, var(--card))`;
                 return (
-                  <td key={b.id} title={title} className={cn("fig size-[calc(2.75rem*var(--widget-scale,1))] text-center", r !== null && Math.abs(r) > 0.6 && "text-[var(--color-board-type)]")} style={{ background: bg }}>
+                  <td key={b.id} title={title} className={cn("fig size-[calc(2.75rem*var(--widget-scale,1))] text-center", r !== null && Math.abs(r) > 0.6 && "text-[var(--primary-foreground)]")} style={{ background: bg }}>
                     {r === null ? "–" : formatNumber(r, 2, ns)}
                   </td>
                 );
@@ -548,8 +548,8 @@ function DriverRows({ v }: { v: DesignValues }) {
       {(v.drivers?.ranked ?? []).filter((_, i) => v.driversTake?.rows[i].takeaway.kind !== "refusal").map(({ metric: o, result: res }) => (
         <li key={o.id} title={[basisLabel(res), comparedBy(res)].filter(Boolean).join(", ")} className="widget-text-xs grid grid-cols-[minmax(0,10.67em)_1fr_4em] items-center gap-[0.67em]">
           <span className="truncate">{o.name}{res.combined && <span className="text-muted-foreground"> · by {periodWord(res.period)}</span>}</span>
-          <span className="h-[0.67em] rounded-full bg-[var(--color-paper-3)]">
-            <span className="block h-[0.67em] rounded-full" style={{ width: `${Math.abs(res.r) * 100}%`, background: res.r >= 0 ? "var(--color-data)" : "var(--color-error)" }} />
+          <span className="h-[0.67em] rounded-full bg-[var(--accent)]">
+            <span className="block h-[0.67em] rounded-full" style={{ width: `${Math.abs(res.r) * 100}%`, background: res.r >= 0 ? "var(--chart-1)" : "var(--bad)" }} />
           </span>
           <span className="fig text-right">{formatNumber(res.r, 2, ns)}</span>
         </li>

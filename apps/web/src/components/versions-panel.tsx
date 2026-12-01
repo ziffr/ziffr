@@ -53,7 +53,7 @@ export function VersionsPanel({ type, id, people, onRestored, hideTitle }: { typ
       ) : (
         <ol className="max-h-[50vh] space-y-1 overflow-y-auto">
           {rows.map((v, i) => (
-            <li key={v.id} className="rounded-[var(--radius-input)] border border-border p-2.5">
+            <li key={v.id} className="rounded-[var(--radius-control)] border border-border p-2.5">
               <div className="flex items-baseline gap-2">
                 <span className="fig text-xs text-muted-foreground">v{v.version}</span>
                 <span className="font-medium">{v.name ?? v.message ?? (i === 0 ? "Current" : "Edited")}</span>
@@ -76,7 +76,7 @@ export function VersionsPanel({ type, id, people, onRestored, hideTitle }: { typ
                           toast.error("Not restored", { description: shown(err) });
                         }
                       })}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs hover:bg-muted"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs hover:bg-muted"
                     >
                       <RotateCcw aria-hidden className="size-3.5" /> Restore
                     </button>
@@ -87,7 +87,7 @@ export function VersionsPanel({ type, id, people, onRestored, hideTitle }: { typ
                       <Button type="submit" size="sm">Save</Button>
                     </form>
                   ) : (
-                    <button type="button" onClick={() => setNaming(v.id)} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
+                    <button type="button" onClick={() => setNaming(v.id)} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
                       <Tag aria-hidden className="size-3.5" /> {v.name ? "Rename" : "Name"}
                     </button>
                   )}

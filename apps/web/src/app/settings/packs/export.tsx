@@ -102,7 +102,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
               {field("author", "Author", "Your name or your company")}
               <div className="sm:col-span-2">{field("summary", "Summary", "One line: what it is for")}</div>
               <label className="block text-xs font-medium">License
-                <select value={m.license} onChange={(e) => setM({ ...m, license: e.target.value })} className="mt-1 h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+                <select value={m.license} onChange={(e) => setM({ ...m, license: e.target.value })} className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
                   {PACK_LICENSES.map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
               </label>
@@ -113,18 +113,18 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
                 <legend className="mb-1 text-xs font-medium">{label}</legend>
                 <ul className="grid gap-1 sm:grid-cols-2">
                   {options[k].map((o) => (
-                    <li key={o.id}><label className="flex items-start gap-2"><input type="checkbox" checked={(picked[k] ?? []).includes(o.id)} onChange={() => toggle(k, o.id)} className="mt-0.5 accent-[var(--color-ink)]" /><span>{o.name}{o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}</span></label></li>
+                    <li key={o.id}><label className="flex items-start gap-2"><input type="checkbox" checked={(picked[k] ?? []).includes(o.id)} onChange={() => toggle(k, o.id)} className="mt-0.5 accent-[var(--foreground)]" /><span>{o.name}{o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}</span></label></li>
                   ))}
                 </ul>
               </fieldset>
             ))}
             <PackLogoField themes={options.themes.filter((t) => t.hasLogo)} value={logo} onChange={setLogo} author={m.author} />
             {options.metrics.length > 0 && (
-              <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
             )}
             </>}
             {leftOut.length > 0 && (
-              <div role="status" className="rounded-[var(--radius-input)] bg-muted p-2.5 text-xs">
+              <div role="status" className="rounded-[var(--radius-control)] bg-muted p-2.5 text-xs">
                 <p className="font-medium">Stayed out of the last file</p>
                 <ul className="mt-1 list-disc pl-4">{leftOut.map((l, i) => <li key={i}>{l.name}: {l.why}</li>)}</ul>
               </div>

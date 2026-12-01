@@ -43,7 +43,7 @@ export function SlideLines({ slide, w, h, colour }: { slide: TLShapeId; w: numbe
   const words = useValue("slide lines", () => (data ? slideLines(editor, slide, kept, data).join(" | ") : ""), [editor, slide, kept, data]);
   if (!words) return null;
   return (
-    <div style={{ position: "absolute", left: 0, top: h - 22, width: w, height: 18, fontSize: 12, lineHeight: "18px", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: colour ?? "var(--color-muted)", fontFamily: "var(--font-deck)", pointerEvents: "none" }}>
+    <div style={{ position: "absolute", left: 0, top: h - 22, width: w, height: 18, fontSize: 12, lineHeight: "18px", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: colour ?? "var(--muted-foreground)", fontFamily: "var(--font-deck)", pointerEvents: "none" }}>
       {words}
     </div>
   );

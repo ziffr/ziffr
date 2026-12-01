@@ -20,7 +20,7 @@ export function SizeAndUsage({ usage: u, cloud = false }: { usage: Usage; cloud?
           {u.label && <p className="text-sm">Size: <span className="font-medium">{u.label}</span></p>}
           <p className="text-sm"><span className="fig font-medium">{n(u.metrics)} of {n(u.limit)}</span> Metrics. Archived Metrics are not counted.</p>
           {u.overSince && u.metrics > u.limit && (
-            <p className="text-sm text-[var(--color-ink-2)]">
+            <p className="text-sm text-[var(--foreground)]">
               {u.waiting
                 ? `Over the limit since ${dayWords(u.overSince)}: new Metrics wait until it holds fewer than ${n(u.limit)}.`
                 : `Over the limit since ${dayWords(u.overSince)}: new Metrics can be made until ${dayWords(u.graceEnds!)}, up to ${n(u.room!)}.`}
@@ -29,7 +29,7 @@ export function SizeAndUsage({ usage: u, cloud = false }: { usage: Usage; cloud?
           )}
           {/* Ticket #457: one 14-day grace per 90 days; say when the next is possible. */}
           {u.nextGraceOn && !(u.overSince && !u.waiting) && (
-            <p className="text-sm text-[var(--color-ink-2)]">
+            <p className="text-sm text-[var(--foreground)]">
               The {u.graceDays} days over the limit were used recently{u.waiting ? ", so new Metrics wait now" : ""}. The next ones are possible from {dayWords(u.nextGraceOn)}.
             </p>
           )}

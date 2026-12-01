@@ -42,8 +42,8 @@ function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => 
       toast.error("No deck made", { description: shown(err) });
     }
   });
-  const choice = "flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] p-3 has-checked:border-[var(--color-ink)]";
-  const radio = "mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]";
+  const choice = "flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--border)] p-3 has-checked:border-[var(--foreground)]";
+  const radio = "mt-0.5 size-4 shrink-0 accent-[var(--foreground)]";
   const live = (
     <label className={choice}>
       <input type="radio" name="deck-numbers" checked={!kept} onChange={() => setKept(false)} className={radio} />
@@ -61,7 +61,7 @@ function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => 
         <span className="block text-xs text-muted-foreground">A slide for each part of the Snapshot. The numbers never change. Each person sees them only if they may open the Snapshot: sharing the deck does not show them.</span>
         {!choices.length && <span className="mt-1 block text-xs font-medium">{none}</span>}
         {!one && choices.length > 0 && (
-          <select aria-label="Which Snapshot" value={snapshot} onChange={(e) => { setSnapshot(Number(e.target.value)); setKept(true); }} className="mt-2 h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm">
+          <select aria-label="Which Snapshot" value={snapshot} onChange={(e) => { setSnapshot(Number(e.target.value)); setKept(true); }} className="mt-2 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm">
             {choices.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         )}

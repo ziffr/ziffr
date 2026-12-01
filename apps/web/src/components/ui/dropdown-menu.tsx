@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
+import { useThemedPortal } from "@/components/ui/themed-portal"
 import { cn } from "@/lib/utils"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
 
@@ -10,7 +11,8 @@ function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
-  return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+  const themed = useThemedPortal()
+  return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...themed} {...props} />
 }
 
 function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
@@ -29,8 +31,9 @@ function DropdownMenuContent({
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
+  const themed = useThemedPortal()
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal {...themed}>
       <MenuPrimitive.Positioner
         className="isolate z-[var(--z-popup)] outline-none"
         align={align}

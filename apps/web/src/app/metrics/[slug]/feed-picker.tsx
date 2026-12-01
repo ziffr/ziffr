@@ -19,7 +19,7 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`feed-${metricId}`}>Values from a Feed</label>
-      <select id={`feed-${metricId}`} value={feed} onChange={(e) => setFeed(e.target.value)} className="h-8 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+      <select id={`feed-${metricId}`} value={feed} onChange={(e) => setFeed(e.target.value)} className="h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       <Button size="sm" variant="outline" disabled={pending || !feed} onClick={() => start(async () => {

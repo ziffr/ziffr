@@ -49,7 +49,7 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
               {plan.items.map((i) => <li key={i.key}>{i.name}: <span className="text-muted-foreground">{i.change}{i.changedHere ? ", changed here" : ""}</span></li>)}
             </ul>
             {plan.assistantTexts.length > 0 && (
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
             )}
             {plan.blocked && <p role="alert" className="text-sm font-medium">{plan.blocked}</p>}
             <div className="flex justify-end gap-2">

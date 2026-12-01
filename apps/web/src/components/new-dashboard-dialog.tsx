@@ -34,7 +34,7 @@ const WAYS: { way: Way; title: string; sub: string }[] = [
   { way: "pack", title: "A Pack", sub: "Ready-made, with its numbers" },
 ];
 
-const chosen = (on: boolean) => cn("cursor-pointer rounded-[var(--radius-stock)] border text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", on ? "border-[var(--color-ink)] bg-muted" : "border-input");
+const chosen = (on: boolean) => cn("cursor-pointer rounded-[var(--radius-card)] border text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", on ? "border-[var(--foreground)] bg-muted" : "border-input");
 
 /** The dialog for a new dashboard: empty, from a template with its Slots filled, or from a Pack. */
 export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tags = [], viewer = "", numberStyle, startWith = "empty" }: {
@@ -96,11 +96,11 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
   const option = (x: DashboardTemplateSummary) => (
     <li key={String(x.id)} className="min-w-0">
       <label className={cn("flex h-full flex-col gap-2 p-2.5", chosen(picked === x.id))}>
-        <WhenVisible className="flex h-32 items-start justify-center overflow-hidden rounded-[var(--radius-input)] bg-[var(--color-paper-2)] p-1.5">
+        <WhenVisible className="flex h-32 items-start justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--muted)] p-1.5">
           {() => <DashboardTemplatePreview template={x} viewer={viewer} numberStyle={numberStyle} width={212} />}
         </WhenVisible>
         <span className="flex items-start gap-2">
-          <input type="radio" name="template" checked={picked === x.id} onChange={() => pick(x.id)} className="mt-0.5 accent-[var(--color-ink)]" />
+          <input type="radio" name="template" checked={picked === x.id} onChange={() => pick(x.id)} className="mt-0.5 accent-[var(--foreground)]" />
           <span><span className="font-medium">{x.name}</span><span className="block text-xs text-muted-foreground">{`${x.description ? `${x.description} ` : ""}${x.widgets} widget${x.widgets === 1 ? "" : "s"}${x.owner_id ? "" : ", from Ziffr"}.`}</span></span>
         </span>
       </label>
@@ -119,7 +119,7 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
               <div className={cn("grid gap-2.5", ways.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
                 {ways.map((w) => (
                   <label key={w.way} className={cn("flex min-h-11 items-start gap-2 p-2.5", chosen(way === w.way))}>
-                    <input ref={w.way === "template" ? templateWay : undefined} type="radio" name="way" value={w.way} checked={way === w.way} onChange={() => setWay(w.way)} className="mt-0.5 accent-[var(--color-ink)]" />
+                    <input ref={w.way === "template" ? templateWay : undefined} type="radio" name="way" value={w.way} checked={way === w.way} onChange={() => setWay(w.way)} className="mt-0.5 accent-[var(--foreground)]" />
                     <span><span className="font-medium">{w.title}</span><span className="block text-xs text-muted-foreground">{w.sub}</span></span>
                   </label>
                 ))}

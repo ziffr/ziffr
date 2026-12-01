@@ -95,7 +95,7 @@ export function ScoreboardMark({ v }: { v: DesignValues }) {
                 <td className={`py-[0.43em] text-right whitespace-nowrap ${CHANGE_FROM}`}>
                   {change ? (
                     // Direction is an arrow and a sign in the text colour; colour is kept for the target (see target-chip).
-                    <span className="inline-flex items-center gap-0.5 text-[var(--color-ink-2)]" title={change.title}>
+                    <span className="inline-flex items-center gap-0.5 text-[var(--foreground)]" title={change.title}>
                       {change.dir === "up" ? <ArrowUpRight aria-hidden className="size-[1em]" /> : change.dir === "down" ? <ArrowDownRight aria-hidden className="size-[1em]" /> : <ArrowRight aria-hidden className="size-[1em]" />}
                       <span className="fig">{change.text}</span>
                     </span>

@@ -41,7 +41,7 @@ export function DraftSteps({ id, step, stay }: { id: string; step: DraftStep; st
       <ol className="flex flex-wrap gap-2 text-sm">
         {STEPS.map((s) => {
           const current = s.step === step ? ("step" as const) : undefined;
-          const look = cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] border px-3 md:min-h-9", current ? "border-foreground font-medium" : "border-border text-muted-foreground");
+          const look = cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 md:min-h-9", current ? "border-foreground font-medium" : "border-border text-muted-foreground");
           const words = `${s.step}. ${s.name}`;
           return (
             <li key={s.step}>

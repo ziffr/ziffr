@@ -8,7 +8,7 @@ import type { EntryView } from "@ziffr/core/analysis-picker";
 import { FillPast } from "@/app/metrics/[slug]/fill-past";
 import { ShortExample } from "./short-example";
 
-const BUTTON = "stock flex min-h-11 items-center gap-1.5 rounded-[var(--radius-stock)] px-3 text-sm text-foreground";
+const BUTTON = "stock flex min-h-11 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground";
 
 /** The buttons under a greyed question: an example of its answer, and earlier values where history is what is short. */
 export function ShortHelp({ entry }: { entry: EntryView }) {

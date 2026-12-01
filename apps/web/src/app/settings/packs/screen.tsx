@@ -53,7 +53,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
       {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Packs.</p>
         : !installed.length ? <p className="text-sm text-muted-foreground">No Pack yet.{manages ? " Pick one under Find a Pack, or add one from a file there." : ""}</p>
           : (
-            <ul aria-label="Installed in this Workspace" className="stock divide-y divide-[var(--color-rule)] rounded-[var(--radius-card)]">
+            <ul aria-label="Installed in this Workspace" className="stock divide-y divide-[var(--border)] rounded-[var(--radius-card)]">
               {installed.map((p) => (
                 <InstalledRow key={p.id} pack={p} manages={manages} card={after.find((c) => c.installId === p.id) ?? null} includedUpdate={newer(p)} marketplaceUpdates={offered(p)}
                   withdrawn={gone(p)} report={reports.find((r) => r.installId === p.id)?.address ?? null} viewer={viewer} practice={practice} />
@@ -80,7 +80,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   ];
   return (
     <Tabs value={open} onValueChange={(v) => show(v as PacksView)} className="gap-6">
-      <TabsList variant="line" className="w-full flex-wrap justify-start border-b border-[var(--color-rule)] group-data-horizontal/tabs:h-auto">
+      <TabsList variant="line" className="w-full flex-wrap justify-start border-b border-[var(--border)] group-data-horizontal/tabs:h-auto">
         {manages && <TabsTrigger value="find" className={TAB}>Find a Pack</TabsTrigger>}
         <TabsTrigger value="installed" className={TAB}>Installed ({installed.length})</TabsTrigger>
         {drafts && <TabsTrigger value="mine" className={TAB}>My Packs ({drafts.length})</TabsTrigger>}
@@ -91,7 +91,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
           {notes.length > 0 && (
             <ul aria-label="Installed Packs to look at" className="space-y-2">
               {notes.map((note, i) => (
-                <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-input)] border border-input px-3 text-sm">
+                <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-control)] border border-input px-3 text-sm">
                   <span className="min-w-0 py-2 [overflow-wrap:anywhere]">{note}</span>
                   <Button variant="link" className="h-11 px-0" onClick={() => show("installed")}>See Installed</Button>
                 </li>
@@ -146,7 +146,7 @@ function InstallFromFile({ viewer, numberStyle }: { viewer: string; numberStyle:
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
       <Button variant="outline" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Choose a Pack file…</Button>
       {problems.length > 0 && (
-        <div role="alert" className="rounded-[var(--radius-input)] border border-destructive/40 p-3 text-sm">
+        <div role="alert" className="rounded-[var(--radius-control)] border border-destructive/40 p-3 text-sm">
           <p className="font-medium">This file is not a Pack Ziffr can install:</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">{problems.map((p, i) => <li key={i}>{p.line ? `Line ${p.line}: ` : ""}{p.path ? <code>{p.path}</code> : null} {p.message}</li>)}</ul>
         </div>

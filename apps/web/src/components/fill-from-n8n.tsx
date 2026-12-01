@@ -14,7 +14,7 @@ import { downloadFeedTemplate } from "@/app/feed-template-actions";
 type Template = { id: string; label: string; reads: string; needs: string; rows: boolean };
 type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[] };
 
-const field = "h-8 rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
+const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** Hands the browser a file to save. */
 function save(name: string, text: string, type: string) {
@@ -49,7 +49,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
 
   if (made) {
     return (
-      <div className="mt-3 space-y-2 rounded-[var(--radius-input)] border border-input p-3 text-sm" aria-live="polite">
+      <div className="mt-3 space-y-2 rounded-[var(--radius-control)] border border-input p-3 text-sm" aria-live="polite">
         <p className="font-medium">The n8n workflow for {chosen.label} is downloaded</p>
         <p className="text-xs text-muted-foreground">It is the Feed “{made.feed.name}” that sends the values, and it now takes values for {made.metrics.map((m) => m.name).join(", ")}.</p>
         <ol className="list-decimal space-y-1 pl-5 text-xs">
@@ -59,7 +59,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
           <li>You need: {chosen.needs}</li>
         </ol>
         {made.key && (
-          <div className="rounded-[var(--radius-input)] bg-muted p-2 text-xs">
+          <div className="rounded-[var(--radius-control)] bg-muted p-2 text-xs">
             <p className="font-medium">Your Feed Key, shown once (works until {made.key.expiresOn})</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <code className="fig break-all">{made.key.secret}</code>
@@ -76,7 +76,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
     );
   }
   return (
-    <div className="mt-3 space-y-3 rounded-[var(--radius-input)] border border-input p-3 text-sm">
+    <div className="mt-3 space-y-3 rounded-[var(--radius-control)] border border-input p-3 text-sm">
       <div>
         <p className="font-medium">Fill {metrics.length === 1 ? metrics[0].name : `${metrics.length} Metrics`} from n8n</p>
         <p className="text-xs text-muted-foreground">Downloads a ready n8n workflow with your Ziffr&rsquo;s address in it. You add the other system&rsquo;s login in n8n; Ziffr never sees it and never runs the workflow. The Feed you pick becomes a Submitter of {metrics.length === 1 ? "this Metric" : "these Metrics"}; a Feed Key works for every Metric its Feed submits to, so a new Feed keeps a key to these only.</p>
@@ -96,7 +96,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
         </select>
         {!feed && <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder={chosen.label} aria-label="Name of the new Feed" className={`${field} w-56`} />}
       </label>
-      <label className="flex items-start gap-2"><input type="checkbox" checked={makeKey} onChange={(e) => setMakeKey(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> Make a Feed Key for it and show it once (not written into the file; it ends within a year)</label>
+      <label className="flex items-start gap-2"><input type="checkbox" checked={makeKey} onChange={(e) => setMakeKey(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> Make a Feed Key for it and show it once (not written into the file; it ends within a year)</label>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
         <Button disabled={pending} onClick={make}>Download the workflow</Button>

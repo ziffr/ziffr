@@ -76,7 +76,7 @@ export function TagsList({ tags, keeper }: { tags: Row[]; keeper: boolean }) {
             )}
             {keeper && editing?.id === t.id && editing.mode === "merge" && (
               <form className="ml-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => mergeTags(t.id, into), `Merged into the other Tag`); }}>
-                <select aria-label={`Merge ${t.name} into`} value={into} onChange={(e) => setInto(e.target.value)} className="h-8 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+                <select aria-label={`Merge ${t.name} into`} value={into} onChange={(e) => setInto(e.target.value)} className="h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
                   <option value="">Choose a Tag</option>
                   {tags.filter((o) => o.id !== t.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                 </select>

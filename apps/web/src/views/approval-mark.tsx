@@ -6,12 +6,12 @@ import type { CanvasData } from "@ziffr/core/types";
 
 /** The mark itself on a value that waits for Approval, for pages that know the waiting periods without CanvasData. */
 export function NotApprovedMark({ short }: { short?: boolean }) {
-  return <span title="Not approved yet" className="rounded-[var(--radius-input)] border border-dashed border-[var(--color-accent-2)] widget-text-xs px-[0.334em] leading-[1.334] text-[var(--color-accent-2)]">{short ? "unapproved" : "not approved yet"}</span>;
+  return <span title="Not approved yet" className="rounded-[var(--radius-control)] border border-dashed border-[var(--ring)] widget-text-xs px-[0.334em] leading-[1.334] text-[var(--ring)]">{short ? "unapproved" : "not approved yet"}</span>;
 }
 
 /** The mark on a running total that is not final before its Due Date (GLOSSARY: Submission Rule). */
 export function SoFarMark() {
-  return <span title="A total so far: not final yet" className="rounded-[var(--radius-input)] border border-dashed border-[var(--color-accent-2)] widget-text-xs px-[0.334em] leading-[1.334] whitespace-nowrap text-[var(--color-accent-2)]">so far</span>;
+  return <span title="A total so far: not final yet" className="rounded-[var(--radius-control)] border border-dashed border-[var(--ring)] widget-text-xs px-[0.334em] leading-[1.334] whitespace-nowrap text-[var(--ring)]">so far</span>;
 }
 
 /** Whether a value waits for Approval or is locked (GLOSSARY: Approval, Lock), wherever a value is shown. */

@@ -8,7 +8,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { NEVER_QUIET, WEEKDAYS, neverQuiet, type QuietRule } from "@ziffr/core/quiet-rules";
 
-const field = "rounded-[var(--radius-input)] border border-border bg-background px-2 py-1.5 text-sm";
+const field = "rounded-[var(--radius-control)] border border-border bg-background px-2 py-1.5 text-sm";
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 // Monday first, as people read a week; the rule counts Sunday as 0.
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -60,7 +60,7 @@ export function QuietHoursForm({ rule, inherited, own, canEdit, workspaceTimeZon
         <div className="mt-1 flex flex-wrap gap-3">
           {ORDER.map((d) => (
             <label key={d} className="flex items-center gap-1.5 text-sm">
-              <input type="checkbox" checked={days.includes(d)} onChange={(e) => setDays(e.target.checked ? [...days, d] : days.filter((x) => x !== d))} className="size-4 accent-[var(--color-ink)]" />
+              <input type="checkbox" checked={days.includes(d)} onChange={(e) => setDays(e.target.checked ? [...days, d] : days.filter((x) => x !== d))} className="size-4 accent-[var(--foreground)]" />
               {WEEKDAYS[d].slice(0, 3)}
             </label>
           ))}

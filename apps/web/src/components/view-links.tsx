@@ -17,7 +17,7 @@ const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().
 /** What is said before a link to a Snapshot is made when Metrics it shows were deleted since (spec 0065). */
 export function DeletedLeftOut({ names }: { names: string[] }) {
   return (
-    <p role="status" className="rounded-[var(--radius-input)] border border-input bg-muted/40 p-2.5 text-xs [overflow-wrap:anywhere]">
+    <p role="status" className="rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs [overflow-wrap:anywhere]">
       Left out of the link: {names.join(", ")}. A link shows nothing of a deleted Metric, so every widget that draws one stays out. People who sign in still see it in the Snapshot as before.
     </p>
   );
@@ -81,7 +81,7 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
               {type === "dashboard" ? (
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Shows</span>
-                  <select aria-label="What the link shows" value={shows} onChange={(e) => setShows(e.target.value)} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm">
+                  <select aria-label="What the link shows" value={shows} onChange={(e) => setShows(e.target.value)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm">
                     <option value="live">Live numbers, until the link ends</option>
                     {snapshots.map((s) => <option key={s.id} value={String(s.id)}>Snapshot of {s.label}</option>)}
                   </select>
@@ -89,27 +89,27 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
                 </label>
               ) : (
                 <label className="flex items-start gap-2">
-                  <input type="checkbox" checked={frozen} onChange={(e) => setFrozen(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+                  <input type="checkbox" checked={frozen} onChange={(e) => setFrozen(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
                   <span>Freeze today&rsquo;s numbers<span className="block text-xs text-muted-foreground">Otherwise it shows live numbers until it ends.</span></span>
                 </label>
               )}
               {leftOut > 0 && (
-                <p role="status" className="rounded-[var(--radius-input)] border border-input bg-muted/40 p-2.5 text-xs">
+                <p role="status" className="rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs">
                   {leftOut === 1 ? "One part of this deck is" : `${leftOut} parts of this deck are`} left out of View Links: someone with a link sees no Snapshot&rsquo;s numbers. Send them a PDF or PowerPoint file instead.
                 </p>
               )}
               {deleted.length > 0 && <DeletedLeftOut names={deleted} />}
               {empty.length > 0 && (
-                <p role="status" className="rounded-[var(--radius-input)] border border-input bg-muted/40 p-2.5 text-xs [overflow-wrap:anywhere]">
+                <p role="status" className="rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs [overflow-wrap:anywhere]">
                   Shown with no number: {empty.join(", ")}. A link shows a Total&rsquo;s numbers only while the Total is open, or where the link shows every Metric it adds up.
                 </p>
               )}
               <label className="flex items-start gap-2">
-                <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+                <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
                 <span>Show names<span className="block text-xs text-muted-foreground">Off by default: the link shows no one&rsquo;s name, only &ldquo;Someone&rdquo;. Tick it for an internal link.</span></span>
               </label>
               {type === "dashboard" && shows === "live" && toFix > 0 && (
-                <div role="status" className="space-y-2 rounded-[var(--radius-input)] border border-input bg-muted/40 p-2.5 text-xs">
+                <div role="status" className="space-y-2 rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs">
                   <p>{toFix === 1 ? "A widget on this dashboard shows" : `${toFix} widgets on this dashboard show`} all Metrics with a Tag. A link shows a list you chose, so the list is fixed first: each such widget keeps the Metrics you see now and no longer follows the Tag. These Metrics will be shown to everyone this dashboard is shared with.</p>
                   <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => start(async () => { if (told(await fixListsForLink(id), "Not fixed")) return; setToFix(0); toast.success("The list is fixed"); })}>Fix the list</Button>
                 </div>

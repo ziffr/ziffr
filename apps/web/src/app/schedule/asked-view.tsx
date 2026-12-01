@@ -16,9 +16,9 @@ type People = Record<string, Profile | undefined>;
 function Row({ a, people, quiet }: { a: AskedRow; people: People; quiet?: boolean }) {
   return (
     <li className="border-b border-border last:border-0">
-      <Link href={`/actions/${a.id}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--color-paper-2)]", quiet && "text-muted-foreground")}>
+      <Link href={`/actions/${a.id}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]", quiet && "text-muted-foreground")}>
         <StatusBadge status={a.status} kind={a.kind} />
-        {a.kind === "task" && <span className="rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 text-xs text-[var(--color-ink-2)]">Task{a.dueDate ? `, due ${a.dueDate.slice(5)}` : ""}</span>}
+        {a.kind === "task" && <span className="rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]">Task{a.dueDate ? `, due ${a.dueDate.slice(5)}` : ""}</span>}
         <span className="min-w-[14rem] flex-1">
           <span className="block text-xs text-muted-foreground">{a.metricName}, {a.periodLabel}</span>
           <span className={cn("block", !quiet && "font-medium")}>{a.isApproval ? approvalQuestionForWeb(a.question) : a.question}</span>
@@ -52,7 +52,7 @@ export function AskedView({ rows, people }: { rows: AskedRow[]; people: People }
       {groups.map((g) => (
         <section key={g.id} aria-label={g.title}>
           <h2 className="mb-2 text-sm font-semibold">{g.title} <span className="font-normal text-muted-foreground">{g.list.length}</span></h2>
-          {g.list.length === 0 ? <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 text-sm text-muted-foreground">Nothing here.</p> : (
+          {g.list.length === 0 ? <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">Nothing here.</p> : (
             <ul className="overflow-hidden stock rounded-[var(--radius-card)]">{g.list.map((a) => <Row key={a.id} a={a} people={people} />)}</ul>
           )}
         </section>

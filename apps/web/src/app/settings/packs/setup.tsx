@@ -24,7 +24,7 @@ import type { PackSetupInput, PackSetupOptions, PackSetupResult, PackSetupRoom, 
 import type { LineStart } from "@ziffr/core/pack-setup-adding";
 import { FillMadeUp } from "./fill-made-up";
 
-const field = "h-8 rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
+const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** The button that opens setting up from one installed Pack, and the form it opens. */
 export function SetUpFromPack({ installId, viewer, practice = false }: { installId: number; viewer: string; practice?: boolean }) {
@@ -106,7 +106,7 @@ function FillAfterSetUp({ options, made }: { options: PackSetupOptions; made: Pa
 /** What to do first after a Set up whose formulas read targets, such as a quota: a link to each Targets tab. */
 function TargetsNext({ metrics }: { metrics: PackSetupResult["targetsToSet"] }) {
   return (
-    <div className="mt-2 rounded-[var(--radius-input)] border border-input p-2">
+    <div className="mt-2 rounded-[var(--radius-control)] border border-input p-2">
       <p className="font-medium">Next: set the targets</p>
       <p className="text-xs">Calculated Metrics read them, such as a quota. Give every period its target on each Targets tab:</p>
       <ul className="flex flex-wrap gap-x-4 text-xs">
@@ -225,7 +225,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
 
   if (made) {
     return (
-      <div className="mt-3 rounded-[var(--radius-input)] border border-input p-3 text-sm" aria-live="polite">
+      <div className="mt-3 rounded-[var(--radius-control)] border border-input p-3 text-sm" aria-live="polite">
         <p className="font-medium">{adding ? `Added ${lineName}` : `Set up from ${options.install.name}`}</p>
         {made.targetsToSet.length > 0 && <TargetsNext metrics={made.targetsToSet} />}
         <ul className="mt-1 list-disc space-y-0.5 pl-5">
@@ -246,7 +246,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
     );
   }
   return (
-    <div className="mt-3 space-y-4 rounded-[var(--radius-input)] border border-input p-3 text-sm">
+    <div className="mt-3 space-y-4 rounded-[var(--radius-control)] border border-input p-3 text-sm">
       <div>
         <p className="font-medium">{adding ? `Add a ${adding.repeat.name} to what was set up from ${options.install.name}` : `Set up from ${options.install.name}`}</p>
         <p className="text-xs text-muted-foreground">{adding ? <>Makes only the new {adding.repeat.name}. There already: {adding.start.lines.join(", ")}.</> : <>Makes ordinary Metrics, dashboards and Workflows, as if you made them by hand.</>} Each Metric counts towards the Workspace&rsquo;s limit.</p>
@@ -263,16 +263,16 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           const needed = !picked.has(e.key) && making.has(e.key);
           return (
             <label key={e.key} className="flex items-start gap-2">
-              <input type="checkbox" checked={making.has(e.key)} disabled={needed} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" />
+              <input type="checkbox" checked={making.has(e.key)} disabled={needed} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5 accent-[var(--foreground)]" />
               <span>{e.name} <span className="text-xs text-muted-foreground">by {e.period}{e.unit ? `, in ${e.unit}` : ""}{e.repeat ? `, one for each ${options.repeats.find((r) => r.key === e.repeat)?.name ?? e.repeat}` : ""}{e.derived ? madeWith(e, e.inputs.map((i) => byKey.get(i)?.name ?? i), options) : ""}{needed ? ", made for a Derived Metric" : ""}</span>{e.tags.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[11px]">{t}</span>)}</span>}</span>
             </label>
           );
         })}
         {uncovered && (
-          <label className="mt-2 flex items-start gap-2"><input type="checkbox" checked={askMe} onChange={(e) => setAskMe(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> Make me the Submitter of {options.positions ? "the values no Position covers" : "their values"}</label>
+          <label className="mt-2 flex items-start gap-2"><input type="checkbox" checked={askMe} onChange={(e) => setAskMe(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> Make me the Submitter of {options.positions ? "the values no Position covers" : "their values"}</label>
         )}
         {alsoAsk.length > 0 && (
-          <label className={`${uncovered ? "pl-6" : "mt-2"} flex items-start gap-2`}><input type="checkbox" checked={askElsewhere} onChange={(e) => setAskElsewhere(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /><span>Ask me also for {alsoAsk.join(", ")}<span className="block text-xs text-muted-foreground">The Pack says another system sends {alsoAsk.length === 1 ? "it" : "them"} or that {alsoAsk.length === 1 ? "it is" : "they are"} set as a target, so nobody is asked unless you tick this{options.positions ? ", and nobody else is asked either way" : ""}.</span></span></label>
+          <label className={`${uncovered ? "pl-6" : "mt-2"} flex items-start gap-2`}><input type="checkbox" checked={askElsewhere} onChange={(e) => setAskElsewhere(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /><span>Ask me also for {alsoAsk.join(", ")}<span className="block text-xs text-muted-foreground">The Pack says another system sends {alsoAsk.length === 1 ? "it" : "them"} or that {alsoAsk.length === 1 ? "it is" : "they are"} set as a target, so nobody is asked unless you tick this{options.positions ? ", and nobody else is asked either way" : ""}.</span></span></label>
         )}
         {making.size > 0 && options.feeds.length > 0 && (
           <label className="mt-2 flex flex-wrap items-center gap-2">

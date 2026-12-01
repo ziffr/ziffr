@@ -66,7 +66,7 @@ function Cards(props: Props) {
   return <SeriesProvider ensure={ensure}><Offered {...props} data={data} ensure={ensure} /></SeriesProvider>;
 }
 
-const field = "h-9 w-full min-w-0 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm max-lg:h-11 max-sm:text-base";
+const field = "h-9 w-full min-w-0 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm max-lg:h-11 max-sm:text-base";
 
 function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props & { ensure: (ids: number[]) => Promise<void> }) {
   const phone = useMedia("(max-width: 639px)");
@@ -147,7 +147,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
   const row = ({ name, source, onPointerEnter, children, more }: { name: string; source: DropSource; onPointerEnter?: () => void; children: React.ReactNode; more?: React.ReactNode }) => {
     const add = () => onAdd(source, startWith);
     return (
-      <div {...drag(source)} onPointerEnter={onPointerEnter} onClick={onDrag ? undefined : add} className={cn("flex min-h-11 items-center gap-2 rounded-[var(--radius-input)] px-2 text-sm hover:bg-[var(--color-cotton)]", onDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}>
+      <div {...drag(source)} onPointerEnter={onPointerEnter} onClick={onDrag ? undefined : add} className={cn("flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm hover:bg-[var(--card)]", onDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}>
         {onDrag && <GripVertical aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
         <span className="min-w-0 flex-1 py-1">{children}</span>
         <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>

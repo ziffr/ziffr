@@ -24,7 +24,7 @@ export function ChannelCards({ demo, email, slack, telegram, ways, installationH
             <div className="flex items-center gap-2 font-semibold"><Icon aria-hidden className="size-4" /> {c.label}</div>
             <p className="mt-1 text-muted-foreground">{c.blurb}</p>
             <ul className="mt-3 space-y-0.5 text-xs">
-              {c.capabilities.map((k) => <li key={k} className="flex items-center gap-1.5"><CheckCircle2 aria-hidden className="size-3.5 text-[var(--color-success)]" /> {CAPABILITY_LABEL[k]}</li>)}
+              {c.capabilities.map((k) => <li key={k} className="flex items-center gap-1.5"><CheckCircle2 aria-hidden className="size-3.5 text-[var(--good)]" /> {CAPABILITY_LABEL[k]}</li>)}
             </ul>
             {c.sourceId && demo && <Link href="/connectors/sources" aria-label={`Try sending a value by ${c.label}`} className="mt-3 inline-block text-xs underline max-sm:mt-1 max-sm:flex max-sm:min-h-11 max-sm:items-center">Try sending a value</Link>}
             {/* Real, simulated or off, from the core's whatWorksHere (spec 0021), so it says what the queue does. */}

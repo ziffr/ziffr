@@ -5,28 +5,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f4f1">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14100d">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3ef">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131210">
   <title>Ziffr needs a connection</title>
   <style>
-    /* Colours from tokens.css and, for a dark device, appearance.css: --color-paper, --color-ink, --color-muted,
-       --color-board, --color-board-type, --color-focus. */
+    /* Colours from @ziffr/design-tokens, light and for a dark device dark: --background, --foreground,
+       --muted-foreground, --primary, --primary-foreground, --ring. The mark keeps its own colours. */
     :root { color-scheme: light; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8f4f1; color: #1d1614;
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f3ef; color: #1c1b18;
       font-family: "Inter", ui-sans-serif, system-ui, sans-serif; }
     main { max-width: 22rem; padding: 2rem 1rem; text-align: center; }
     svg { width: 64px; height: 64px; }
     h1 { margin: 1.5rem 0 0.5rem; font-size: 1.44rem; font-weight: 600; letter-spacing: -0.03em; }
-    p { margin: 0 0 1.5rem; color: #615955; line-height: 1.5; }
-    a { display: inline-block; padding: 0.6rem 1rem; border-radius: 6px; background: #1f1917; color: #f8f4f1;
+    p { margin: 0 0 1.5rem; color: #625f55; line-height: 1.5; }
+    a { display: inline-block; padding: 0.6rem 1rem; border-radius: 8px; background: #1c1b18; color: #f4f3ef;
       text-decoration: none; font-weight: 500; }
-    a:focus-visible { outline: 2px solid #bd3a2b; outline-offset: 2px; }
+    a:focus-visible { outline: 2px solid #2457c5; outline-offset: 2px; }
     @media (prefers-color-scheme: dark) {
       :root { color-scheme: dark; }
-      body { background: #14100d; color: #eeeae7; }
-      p { color: #aea6a0; }
-      a { background: #e8e4df; color: #181210; }
-      a:focus-visible { outline-color: #fb8371; }
+      body { background: #131210; color: #f0eee8; }
+      p { color: #aaa698; }
+      a { background: #f0eee8; color: #1c1b18; }
+      a:focus-visible { outline-color: #7fa6f0; }
     }
   </style>
 </head>

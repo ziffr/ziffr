@@ -67,7 +67,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <AuthShell below={offers.demo && !(await atAdminAddress()) ? DEMO_LINK : undefined}>
       <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
       {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
-      {full && <p role="status" className="mb-6 rounded-[var(--radius-input)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
+      {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
       <LoginForm next={sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
     </AuthShell>
     </>

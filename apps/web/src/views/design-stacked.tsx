@@ -13,8 +13,8 @@ import { useWidgetScale } from "./widget-scale";
 
 // A colour per row, by its place in the stack, from Theme tokens: the same label has the same colour in every bar. Colour
 // never carries a row alone: the legend names each one and the text alternative gives every value. Other is muted.
-const FILLS = ["var(--color-data)", "var(--color-data-2)", "var(--color-data-4)", "var(--color-accent)", "color-mix(in oklab, var(--color-accent) 45%, var(--color-paper))"];
-const OTHER_FILL = "color-mix(in oklab, var(--color-muted) 35%, var(--color-paper))";
+const FILLS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-4)", "var(--ring)", "color-mix(in oklab, var(--ring) 45%, var(--card))"];
+const OTHER_FILL = "color-mix(in oklab, var(--muted-foreground) 35%, var(--card))";
 
 /** Stacked bars of a Metric's Breakdowns over its last periods. */
 export function StackedMark({ v }: { v: DesignValues }) {
@@ -59,7 +59,7 @@ function StackedChart({ v, model }: { v: DesignValues; model: Extract<ReturnType
       <div ref={box} className="relative min-h-[4.5rem] w-full flex-1">
         {(
           <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
-            <line x1={0} x2={W} y1={H - bottom} y2={H - bottom} stroke="var(--color-rule)" strokeWidth={0.8} />
+            <line x1={0} x2={W} y1={H - bottom} y2={H - bottom} stroke="var(--border)" strokeWidth={0.8} />
             {bars.map((b, i) => {
               const x = slot * i + (slot - bw) / 2;
               let y = H - bottom;
@@ -71,13 +71,13 @@ function StackedChart({ v, model }: { v: DesignValues; model: Extract<ReturnType
                     y -= h;
                     // A thin line of the card's colour between segments, so neighbours are told apart by more than their fill.
                     return (
-                      <rect key={j} x={x} y={y} width={bw} height={h} fill={fill(j)} stroke="var(--color-paper)" strokeWidth={0.8}>
+                      <rect key={j} x={x} y={y} width={bw} height={h} fill={fill(j)} stroke="var(--card)" strokeWidth={0.8}>
                         <title>{`${segments[j].label}, ${b.label}: ${formatValue(m, part, data.numberStyle)}`}</title>
                       </rect>
                     );
                   })}
-                  {shown(i) && <text x={inside(x + bw / 2, compactValue(m, b.total, data.numberStyle))} y={y - 3} textAnchor="middle" fontSize={fs * 0.9} fill="var(--color-ink)" style={{ fontFamily: "var(--font-outlier)" }}>{compactValue(m, b.total, data.numberStyle)}</text>}
-                  {shown(i) && <text x={inside(x + bw / 2, b.label)} y={H - 3} textAnchor="middle" fontSize={fs * 0.9} fill="var(--color-muted)">{b.label}</text>}
+                  {shown(i) && <text x={inside(x + bw / 2, compactValue(m, b.total, data.numberStyle))} y={y - 3} textAnchor="middle" fontSize={fs * 0.9} fill="var(--foreground)" style={{ fontFamily: "var(--font-mono)" }}>{compactValue(m, b.total, data.numberStyle)}</text>}
+                  {shown(i) && <text x={inside(x + bw / 2, b.label)} y={H - 3} textAnchor="middle" fontSize={fs * 0.9} fill="var(--muted-foreground)">{b.label}</text>}
                 </g>
               );
             })}
@@ -89,7 +89,7 @@ function StackedChart({ v, model }: { v: DesignValues; model: Extract<ReturnType
         <ul className="widget-text-xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
           {segments.map((s, i) => ({ s, i })).reverse().map(({ s, i }) => (
             <li key={s.label} className="flex items-center gap-1">
-              <span aria-hidden className="inline-block size-2 shrink-0 border border-[var(--color-paper)]" style={{ background: fill(i) }} />
+              <span aria-hidden className="inline-block size-2 shrink-0 border border-[var(--card)]" style={{ background: fill(i) }} />
               <span>{s.label}</span>
               <span className="text-muted-foreground">{model.latest[i].value}</span>
             </li>

@@ -32,7 +32,7 @@ function WhoCanSeeBody({ type, id, people }: { type: ObjectType; id: number; peo
     <div className="space-y-4 text-sm">
       {data.owner === "" && <p className="text-muted-foreground">How this is shared with you.</p>}
       {data.requests.length > 0 && (
-        <div className="rounded-[var(--radius-input)] border border-[var(--color-accent-2)] p-3">
+        <div className="rounded-[var(--radius-control)] border border-[var(--ring)] p-3">
           <div className="mb-2 font-medium">Asking for access</div>
           <ul className="space-y-2">
             {data.requests.map((r) => (

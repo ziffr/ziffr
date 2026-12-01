@@ -10,7 +10,7 @@ import type { Format, UnitPosition } from "@ziffr/core/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 type UnitState = {
   format: Format; unit: string; side: UnitPosition; decimals: string;

@@ -48,7 +48,7 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
   return (
     <div className="max-w-2xl space-y-8 text-sm [overflow-wrap:anywhere]">
       {draft.positions.length === 0 && draft.repeats.length === 0 && (
-        <details className="rounded-[var(--radius-input)] bg-muted px-3">
+        <details className="rounded-[var(--radius-control)] bg-muted px-3">
           <summary className="cursor-pointer py-3 font-medium">Roles and lists are added in the draft’s file</summary>
           <div className="space-y-2 pb-3">
           <p>This Pack has no roles, such as who approves a number, and no lists, such as your shops. You add them in the file: download it, change it and upload it again. <a href={ADD_A_ROLE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Add a role<span className="sr-only"> (opens in a new tab)</span></a></p>

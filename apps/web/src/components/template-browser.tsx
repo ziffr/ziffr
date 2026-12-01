@@ -40,7 +40,7 @@ export function TemplateBrowser({ data, onUse }: { data: CanvasData; onUse: (s: 
 
   return (
     <div className="space-y-3">
-        <label className="flex items-center gap-1.5 rounded-[var(--radius-input)] border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
+        <label className="flex items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
           <Search aria-hidden className="size-4 text-muted-foreground" />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter templates" className="h-9 w-full bg-transparent text-sm outline-none" />
         </label>
@@ -50,8 +50,8 @@ export function TemplateBrowser({ data, onUse }: { data: CanvasData; onUse: (s: 
               <h3 className="pb-2 text-xs font-medium text-muted-foreground">{g.title}</h3>
               <ul className="grid gap-3">
                 {g.cards.map((c) => (
-                  <li key={c.key} className="stock flex flex-col gap-2 rounded-[var(--radius-stock)] p-3">
-                    <WhenVisible className="flex h-44 items-start justify-center overflow-hidden rounded-[var(--radius-input)] bg-[var(--color-paper-2)] p-2">{c.draw}</WhenVisible>
+                  <li key={c.key} className="stock flex flex-col gap-2 rounded-[var(--radius-card)] p-3">
+                    <WhenVisible className="flex h-44 items-start justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--muted)] p-2">{c.draw}</WhenVisible>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{c.name}</p>
                       {c.blurb && <p className="text-xs text-muted-foreground">{c.blurb}</p>}

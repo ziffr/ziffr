@@ -39,9 +39,9 @@ describe("heatmap", () => {
 
   it("shades with the data tone only, never the colours of on or off target", () => {
     const html = draw(revenue);
-    expect(html).toContain("var(--color-data)");
-    expect(html).not.toContain("var(--color-success)");
-    expect(html).not.toContain("var(--color-error)");
+    expect(html).toContain("var(--chart-1)");
+    expect(html).not.toContain("var(--good)");
+    expect(html).not.toContain("var(--bad)");
   });
 
   it("draws a period with no value as an empty outline, never as a shade", () => {

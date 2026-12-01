@@ -23,7 +23,7 @@ export function ReviewQueue({ items }: { items: Item[] }) {
         <thead className="text-xs text-muted-foreground">
           <tr><th scope="col" className="py-2 pr-3">Kind</th><th scope="col" className="py-2 pr-3">Words</th><th scope="col" className="py-2 pr-3">Page</th><th scope="col" className="py-2 pr-3">Version</th><th scope="col" className="py-2 pr-3">Sent</th><th scope="col" className="py-2"><span className="sr-only">Decide</span></th></tr>
         </thead>
-        <tbody className="divide-y divide-[var(--color-rule-2)]">
+        <tbody className="divide-y divide-[var(--border)]">
           {items.map((item) => <Row key={item.id} item={item} />)}
         </tbody>
       </table>

@@ -24,6 +24,6 @@ export function SlideElementShape({ shape, data: live, settings }: { shape: Widg
   const ready = useSeriesReady(shape.props.metricIds, data);
   const element = settings.element;
   if (!element) return null;
-  if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full w-full animate-pulse rounded-[var(--radius-input)] bg-muted/40" />;
+  if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
   return <SlideElementView element={element} context={{ data, metrics: elementMetrics(shape.props.metricIds, data), slide: page, footer: master?.footer }} w={shape.props.w} h={shape.props.h} logo={master?.logo} />;
 }

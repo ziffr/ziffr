@@ -30,7 +30,7 @@ export function HeadsUpsHint({ state, children }: { state: HintState; children?:
   }, [asked]);
   if (state.kind === "count" && !look) return null;
   return (
-    <section aria-labelledby="heads-ups-heading" className="mb-5 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] px-4 py-1.5 text-sm">
+    <section aria-labelledby="heads-ups-heading" className="mb-5 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border border-[var(--border)] px-4 py-1.5 text-sm">
       <h2 id="heads-ups-heading" className="flex items-center gap-2 text-sm font-semibold">
         <Bell aria-hidden className="size-3.5" /> Heads-ups{" "}
         {state.kind === "count" && <span className="fig font-normal text-muted-foreground">{state.count}</span>}

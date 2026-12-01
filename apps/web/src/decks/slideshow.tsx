@@ -67,12 +67,12 @@ export function Slideshow({ deck, data, kept = null, start, publicNote, back = `
     return () => ro.disconnect();
   }, [editor, step.i]);
 
-  const btn = "flex size-10 pointer-coarse:size-11 items-center justify-center rounded-[var(--radius-input)] text-[var(--color-muted)] hover:bg-[var(--muted)] hover:text-[var(--color-ink)] disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[var(--color-accent-2)]";
+  const btn = "flex size-10 pointer-coarse:size-11 items-center justify-center rounded-[var(--radius-control)] text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
   return (
     <DeckData.Provider value={data}>
       <KeptNumbers.Provider value={kept}>
       <DeckMaster.Provider value={master}>
-        <ThemeScope theme={theme} scheme={pub ? "designed" : "follow"} className="slideshow fixed inset-0 z-[var(--z-modal)] flex flex-col bg-[var(--color-desk)]">
+        <ThemeScope theme={theme} scheme={pub ? "designed" : "follow"} className="slideshow fixed inset-0 z-[var(--z-modal)] flex flex-col bg-[var(--background)]">
           <div className="relative min-h-0 flex-1" {...(zoomed ? {} : step.swipe)} style={{ touchAction: zoomed ? "auto" : "pan-y pinch-zoom", pointerEvents: "auto" }}>
             {/* On an upright phone only the slide's own 16:9 band is drawn, so the slides above and below do not show.
                 Text is laid out at its own size: Chrome otherwise keeps chart labels where the last zoom put them. */}
@@ -99,19 +99,19 @@ export function Slideshow({ deck, data, kept = null, start, publicNote, back = `
               />
             </div>
             {/* 28.125vw is half the height of a 16:9 slide as wide as the screen. */}
-            <p className="absolute inset-x-4 bottom-[calc(50%+28.125vw+1rem)] hidden text-center font-medium [overflow-wrap:anywhere] text-[var(--color-ink)] max-sm:portrait:block">{deck.name}</p>
-            <div className="absolute inset-x-4 top-[calc(50%+28.125vw+1rem)] hidden space-y-3 text-center text-sm text-[var(--color-muted)] max-sm:portrait:block">
+            <p className="absolute inset-x-4 bottom-[calc(50%+28.125vw+1rem)] hidden text-center font-medium [overflow-wrap:anywhere] text-[var(--foreground)] max-sm:portrait:block">{deck.name}</p>
+            <div className="absolute inset-x-4 top-[calc(50%+28.125vw+1rem)] hidden space-y-3 text-center text-sm text-[var(--muted-foreground)] max-sm:portrait:block">
               {count > 0 && <p><RotateCw aria-hidden className="mr-1.5 inline size-4 align-[-0.15em]" />Turn your phone sideways for a larger slide, or pinch to zoom.</p>}
               {pub && <p className="text-xs">{publicNote}</p>}
             </div>
-            {editor && count === 0 && <p className="absolute inset-0 m-auto h-fit text-center text-sm text-[var(--color-muted)]">This deck has no slides yet. <Link href={back} className="underline">Add slides in the deck</Link>.</p>}
+            {editor && count === 0 && <p className="absolute inset-0 m-auto h-fit text-center text-sm text-[var(--muted-foreground)]">This deck has no slides yet. <Link href={back} className="underline">Add slides in the deck</Link>.</p>}
             {/* Click the right half to go on, the left half to go back. Not over the notice that stands for a canvas. */}
             {count > 0 && !refused && <>
               <button type="button" aria-label="Previous slide" tabIndex={-1} onClick={step.prev} className="absolute inset-y-0 left-0 w-1/3 cursor-w-resize opacity-0" />
               <button type="button" aria-label="Next slide" tabIndex={-1} onClick={step.next} className="absolute inset-y-0 right-0 w-2/3 cursor-e-resize opacity-0" />
             </>}
           </div>
-          <nav aria-label="Slides" className="flex items-center gap-2 px-3 py-1.5 text-sm text-[var(--color-muted)]">
+          <nav aria-label="Slides" className="flex items-center gap-2 px-3 py-1.5 text-sm text-[var(--muted-foreground)]">
             {/* Hidden but still taking its room on an upright phone, where the name stands above the slide. */}
             <span className="min-w-0 flex-1 truncate max-sm:portrait:invisible">{deck.name}</span>
             <button type="button" onClick={step.prev} disabled={step.i === 0} className={btn} aria-label="Previous slide"><ChevronLeft aria-hidden className="size-5" /></button>

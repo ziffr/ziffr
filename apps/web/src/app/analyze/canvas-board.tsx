@@ -17,9 +17,9 @@ export type CanvasPanel = "metrics" | "methods";
 /** The three steps of an empty canvas, in words. */
 const STEPS = ["Add a Metric.", "Pick a question.", "Read the answer."] as const;
 
-const BUTTON = "flex min-h-11 items-center gap-2 rounded-[var(--radius-stock)] px-4 text-sm font-medium sm:min-h-10";
+const BUTTON = "flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] px-4 text-sm font-medium sm:min-h-10";
 const PRIMARY = cn(BUTTON, "bg-primary text-primary-foreground hover:opacity-90");
-const SECONDARY = cn(BUTTON, "border border-[var(--color-rule-2)] bg-card hover:bg-muted");
+const SECONDARY = cn(BUTTON, "border border-[var(--border)] bg-card hover:bg-muted");
 
 /** What a button that opens a panel says about it. `data-opens` is how the focus finds its way back to it. */
 type Opens = (kind: CanvasPanel) => { type: "button"; "data-opens": CanvasPanel; "aria-expanded": boolean; "aria-haspopup": "dialog" | undefined; onClick: () => void };
@@ -30,7 +30,7 @@ function EmptyCanvas({ opens, onExample }: { opens: Opens; onExample?: () => voi
       <ol className="space-y-2 text-left text-sm" aria-label="How it works">
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-start gap-3">
-            <span aria-hidden className="fig flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--color-rule-2)] text-xs">{i + 1}</span>
+            <span aria-hidden className="fig flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-xs">{i + 1}</span>
             <span className="pt-0.5">{s}</span>
           </li>
         ))}
@@ -59,14 +59,14 @@ export function CanvasBoard({ ms, explainedId, pending, panel, docked, onPanel, 
         setDrag(null);
         onDrop(s);
       }}
-      className={cn("desk min-h-72 rounded-[var(--radius-card)] p-4 outline-2 -outline-offset-2", over ? "outline-dashed outline-[var(--color-ink-2)]" : "outline-transparent")}
+      className={cn("desk min-h-72 rounded-[var(--radius-card)] p-4 outline-2 -outline-offset-2", over ? "outline-dashed outline-[var(--foreground)]" : "outline-transparent")}
     >
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-medium">
         <FlaskConical className="size-4 text-primary" /> Analysis canvas
         <span className="fig font-normal text-muted-foreground">{n}</span><span className="font-normal text-muted-foreground">metric{n === 1 ? "" : "s"}</span>
         {n > 0 && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onClear} className="flex min-h-11 items-center gap-1 rounded-[var(--radius-input)] px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-10"><Trash2 aria-hidden className="size-3.5" /> Clear</button>
+            <button type="button" onClick={onClear} className="flex min-h-11 items-center gap-1 rounded-[var(--radius-control)] px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-10"><Trash2 aria-hidden className="size-3.5" /> Clear</button>
             <button {...opens("metrics")} className={SECONDARY}><Plus aria-hidden className="size-4" /> Add a Metric</button>
             <button {...opens("methods")} className={PRIMARY}><Wand2 aria-hidden className="size-4" /> Pick a question</button>
           </div>

@@ -17,7 +17,7 @@ import { CalculationNoteField } from "../calculation-note-field";
 import { OtherNamesField } from "../other-names-field";
 import { Textarea } from "@/components/ui/textarea";
 
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 type Wrap = "change" | "prev" | "target";
 
@@ -26,7 +26,7 @@ function Wraps({ fns, chosen, onChoose }: { fns: Wrap[]; chosen: Wrap | null; on
   return (
     <div className="flex flex-wrap gap-1.5">
       {fns.map((fn) => (
-        <button key={fn} type="button" aria-pressed={chosen === fn} onClick={() => onChoose(chosen === fn ? null : fn)} className="rounded-full border border-[var(--color-rule-2)] bg-card px-2.5 py-1 text-xs hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary/10">
+        <button key={fn} type="button" aria-pressed={chosen === fn} onClick={() => onChoose(chosen === fn ? null : fn)} className="rounded-full border border-[var(--border)] bg-card px-2.5 py-1 text-xs hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary/10">
           {fn}( )
         </button>
       ))}
@@ -70,7 +70,7 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
           <h2 className="mb-1 font-medium">How is it calculated?</h2>
           <p className="mb-4 text-xs text-muted-foreground">A formula over Metrics you own or edit. Pick a Metric to add it, and type <code>+ - * /</code>, brackets and numbers between them.</p>
           {choices.length === 0 ? (
-            <p role="status" className="rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-4 text-sm">
+            <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
               You see no Metric to calculate from yet. <Link href="/metrics/new?scratch=1" className="underline">Make one first</Link>.
             </p>
           ) : (
@@ -86,7 +86,7 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
                   <div className="mb-1.5 text-xs font-medium text-muted-foreground">Metrics</div>
                   <div className="flex flex-wrap gap-1.5">
                     {choices.map((c) => (
-                      <button key={c.slug} type="button" onClick={() => { insert(wrap ? `${wrap}({${c.slug}})` : `{${c.slug}}`); setWrap(null); }} className="rounded-full border border-[var(--color-rule-2)] bg-card px-2.5 py-1 text-xs hover:bg-muted/60">
+                      <button key={c.slug} type="button" onClick={() => { insert(wrap ? `${wrap}({${c.slug}})` : `{${c.slug}}`); setWrap(null); }} className="rounded-full border border-[var(--border)] bg-card px-2.5 py-1 text-xs hover:bg-muted/60">
                         {c.name} <span className="text-muted-foreground">· {PERIOD_LABEL[c.period].toLowerCase()}</span>
                       </button>
                     ))}

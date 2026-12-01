@@ -20,7 +20,7 @@ export function BesidePanel({ id, title, hint, onClose, children }: Props) {
       aria-label={title}
       // A menu opened from inside is drawn elsewhere on the page: its Escape closes the menu, not the panel.
       onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) onClose(); }}
-      className="sticky top-4 flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col self-start rounded-[var(--radius-card)] border border-border bg-[var(--color-paper-2)] outline-none"
+      className="sticky top-4 flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col self-start rounded-[var(--radius-card)] border border-border bg-[var(--muted)] outline-none"
     >
       <div className="border-b p-3">
         <div className="flex items-center gap-2">

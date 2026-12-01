@@ -53,7 +53,7 @@ function Card({ card }: { card: WayCard }) {
     <li className="stock rounded-[var(--radius-card)] p-4 text-sm sm:p-3" aria-labelledby={`way-${card.way}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span id={`way-${card.way}`} className="flex items-center gap-2 font-semibold">
-          {ok ? <CheckCircle2 aria-hidden className="size-4 text-[var(--color-success)]" /> : card.status === "one-click" ? <Circle aria-hidden className="size-4 text-muted-foreground" /> : <Info aria-hidden className="size-4 text-muted-foreground" />}
+          {ok ? <CheckCircle2 aria-hidden className="size-4 text-[var(--good)]" /> : card.status === "one-click" ? <Circle aria-hidden className="size-4 text-muted-foreground" /> : <Info aria-hidden className="size-4 text-muted-foreground" />}
           {card.label}
         </span>
         <span className="text-xs text-muted-foreground">{STATUS_WORDS[card.status]}</span>

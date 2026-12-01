@@ -67,11 +67,11 @@ export function ObservationTip({ metric, period, label, value, goal, data, singl
   const waits = single && data.pending?.[metric.id]?.includes(period);
   const locked = single && data.locked?.[metric.id]?.includes(period);
   return (
-    <div role="tooltip" className="stock widget-text-xs max-w-[22em] space-y-[0.15em] rounded-[var(--radius-input)] px-[0.83em] py-[0.5em]">
+    <div role="tooltip" className="stock widget-text-xs max-w-[22em] space-y-[0.15em] rounded-[var(--radius-control)] px-[0.83em] py-[0.5em]">
       <div className="font-medium">{label}</div>
       <div>{metric.name}: <span className="fig font-medium">{formatValue(metric, value, data.numberStyle)}</span></div>
-      {status && <div className={cn("font-medium", status === "on" ? "text-[var(--color-success)]" : "text-destructive")}>{targetLabel(metric.polarity, status)}</div>}
-      {waits && <div className="text-[var(--color-accent-2)]">{data.soFar?.[metric.id]?.includes(period) ? "So far, not final yet" : "Not approved yet"}</div>}
+      {status && <div className={cn("font-medium", status === "on" ? "text-[var(--good)]" : "text-destructive")}>{targetLabel(metric.polarity, status)}</div>}
+      {waits && <div className="text-[var(--ring)]">{data.soFar?.[metric.id]?.includes(period) ? "So far, not final yet" : "Not approved yet"}</div>}
       {!waits && locked && <div className="text-muted-foreground">Locked</div>}
       {children}
       {details && (

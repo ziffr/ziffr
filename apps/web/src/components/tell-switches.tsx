@@ -17,7 +17,7 @@ export function TellSwitches({ items }: { items: TellSubscription[] }) {
     catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
   return (
-    <ul className="divide-y divide-[var(--color-rule-2)] rounded-[var(--radius-card)] border border-[var(--color-rule-2)]">
+    <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-card)] border border-[var(--border)]">
       {items.map((w) => (
         <li key={w.workflowId} className="flex items-center justify-between gap-3 p-3 text-sm">
           <span><span className="font-medium">{w.name}</span><span className="block text-xs text-muted-foreground">{w.stopped ? "You asked not to be told by this Workflow." : "Tells you when a Metric of it reaches a level."}</span></span>

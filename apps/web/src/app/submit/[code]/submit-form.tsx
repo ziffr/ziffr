@@ -109,7 +109,7 @@ export function SubmitForm({ code, label, placeholder, numberStyle, named = null
             </Link>
           ) : nothingDue && <p className="mt-4 text-sm text-muted-foreground sm:hidden">No other value of yours is due now.</p>}
         >
-          <div role="status" className="rounded-lg border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] px-3 py-2">
+          <div role="status" className="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
             <p>{result.detail}</p>
             {words && <NoteSaid words={words} />}
           </div>

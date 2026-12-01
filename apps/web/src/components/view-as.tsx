@@ -15,7 +15,7 @@ export function ViewAs({ profiles, current, roles }: { profiles: Profile[]; curr
         value={current}
         disabled={pending}
         onChange={(e) => start(() => setViewer(e.target.value))}
-        className="h-9 max-md:h-11 max-md:text-base rounded-[var(--radius-input)] border border-input bg-card px-2 font-medium"
+        className="h-9 max-md:h-11 max-md:text-base rounded-[var(--radius-control)] border border-input bg-card px-2 font-medium"
       >
         {profiles.map((p) => (
           <option key={p.id} value={p.id}>

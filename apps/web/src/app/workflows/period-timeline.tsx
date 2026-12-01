@@ -38,10 +38,10 @@ export function PeriodTimelines({ timelines }: { timelines: PeriodTimeline[] }) 
                 {byDay(t).map((d) => (
                   <li key={d.day}>
                     <div className="text-xs font-medium text-muted-foreground">{formatDate(d.day)}</div>
-                    <ol className="relative mt-1 space-y-2 before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px before:bg-[var(--color-rule-2)]">
+                    <ol className="relative mt-1 space-y-2 before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px before:bg-[var(--border)]">
                       {d.events.map((e, k) => (
                         <li key={`${e.at}-${k}`} className="relative flex gap-3 pl-4">
-                          <span aria-hidden className={cn("absolute top-1.5 left-0 size-[7px] rounded-full border border-[var(--color-rule-2)] bg-card", (e.kind === "locked" || e.kind === "published") && "bg-[var(--color-ink)]")} />
+                          <span aria-hidden className={cn("absolute top-1.5 left-0 size-[7px] rounded-full border border-[var(--border)] bg-card", (e.kind === "locked" || e.kind === "published") && "bg-[var(--foreground)]")} />
                           <span className="w-11 shrink-0 text-xs tabular-nums text-muted-foreground">{e.time}</span>
                           <div className="min-w-0">
                             <p>{e.path ? <Link href={e.path} className="hover:underline max-sm:block max-sm:py-3">{e.text}</Link> : e.text}</p>

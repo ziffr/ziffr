@@ -27,11 +27,11 @@ const colours = HighlightStyle.define([
 ]);
 
 const theme = EditorView.theme({
-  "&": { fontSize: "12px", backgroundColor: "var(--card)", color: "var(--foreground)", border: "1px solid var(--input)", borderRadius: "var(--radius-input)" },
+  "&": { fontSize: "12px", backgroundColor: "var(--card)", color: "var(--foreground)", border: "1px solid var(--input)", borderRadius: "var(--radius-control)" },
   "&.cm-focused": { outline: "2px solid var(--ring)" },
   ".cm-scroller": { fontFamily: "var(--font-mono, ui-monospace, monospace)", lineHeight: "1.25rem", maxHeight: "36rem", minHeight: "30rem" },
   ".cm-gutters": { backgroundColor: "transparent", color: "var(--muted-foreground)", border: "none" },
-  ".cm-tooltip": { backgroundColor: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)", borderRadius: "var(--radius-input)" },
+  ".cm-tooltip": { backgroundColor: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)", borderRadius: "var(--radius-control)" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--accent)", color: "var(--accent-foreground)" },
   ".cm-help": { padding: "6px 8px", maxWidth: "26rem", whiteSpace: "pre-wrap", fontFamily: "inherit" },
   ".cm-completionInfo": { whiteSpace: "pre-wrap", maxWidth: "22rem" },

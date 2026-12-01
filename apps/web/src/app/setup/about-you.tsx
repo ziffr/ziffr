@@ -12,7 +12,7 @@ import { saveAboutYou, skipStep } from "./actions";
 import { BUSINESS_FUNCTIONS, BUSINESS_FUNCTION_LABELS, type BusinessFunction } from "@ziffr/pack/business-functions";
 
 // 44 px tall and 16 px text on a phone (a smaller text makes iPhone Safari zoom in on focus); the compact size from the small breakpoint.
-const field = "block h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base disabled:opacity-70 sm:h-9 sm:text-sm";
+const field = "block h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base disabled:opacity-70 sm:h-9 sm:text-sm";
 const SKIP = "Skip this question";
 
 /** One question: the label and what it is for on the left, the answer on the right. */

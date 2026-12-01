@@ -37,7 +37,7 @@ export function FromAPackCard() {
   const may = useContext(Offered);
   if (!may) return null;
   return (
-    <Link href={PICK_FROM_PACK_PAGE} className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
+    <Link href={PICK_FROM_PACK_PAGE} className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
       <Package aria-hidden className="size-5 text-muted-foreground" />
       <div>
         <div className="font-medium">From a Pack</div>

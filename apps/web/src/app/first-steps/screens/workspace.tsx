@@ -13,7 +13,7 @@ import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
 // 44 px tall and 16 px text on a phone; the compact size from the desktop shell.
-const field = "block h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
+const field = "block h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
 
 function Select({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
   return (

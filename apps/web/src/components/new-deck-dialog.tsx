@@ -67,7 +67,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
               <ul aria-label="Slides left out or cut short" className="space-y-2 text-sm">
                 {made.notes.map((n, i) => (
-                  <li key={i} className="break-words rounded-[var(--radius-input)] border border-dashed border-[var(--color-rule-2)] p-3">
+                  <li key={i} className="break-words rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3">
                     <span className="font-medium">{TYPE_WORDS[n.type] ?? n.type}, slide {n.slide} of the template: {n.made ? "shows less" : "not made"}.</span> {n.why}
                   </li>
                 ))}
@@ -84,8 +84,8 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
               <ul className="grid gap-2 sm:grid-cols-2">
                 {offered.map((x) => (
                   <li key={x.id}>
-                    <label className={cn("flex h-full cursor-pointer items-start gap-2 rounded-[var(--radius-stock)] border p-2.5 text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === x.id ? "border-[var(--color-ink)] bg-muted" : "border-input")}>
-                      <input type="radio" name="deck-template" checked={picked === x.id} onChange={() => pick(x)} className="mt-0.5 accent-[var(--color-ink)]" />
+                    <label className={cn("flex h-full cursor-pointer items-start gap-2 rounded-[var(--radius-card)] border p-2.5 text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === x.id ? "border-[var(--foreground)] bg-muted" : "border-input")}>
+                      <input type="radio" name="deck-template" checked={picked === x.id} onChange={() => pick(x)} className="mt-0.5 accent-[var(--foreground)]" />
                       <span>
                         <span className="font-medium">{x.name}</span>
                         <span className="block text-xs text-muted-foreground">{x.description ? `${x.description} ` : ""}<span className="fig">{x.slides}</span> slide{x.slides === 1 ? "" : "s"}, by {people[x.owner_id]?.name.split(" ")[0] ?? "a former member"}.</span>

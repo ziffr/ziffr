@@ -38,7 +38,7 @@ async function save(res: Response) {
 function Tick({ label, note, lines, on, onChange, disabled }: { label: string; note?: string; lines: string[]; on: boolean; onChange: (on: boolean) => void; disabled: boolean }) {
   if (!lines.length) return null;
   return (
-    <div className="rounded-[var(--radius-input)] border border-border px-3 pb-2">
+    <div className="rounded-[var(--radius-control)] border border-border px-3 pb-2">
       <label className="flex min-h-11 cursor-pointer items-center gap-2.5 font-medium">
         <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-primary" />
         <span>{label}</span>
@@ -230,7 +230,7 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
             </form>
           </>
         )}
-        {problem && <p role="alert" className="rounded-[var(--radius-input)] border border-destructive/40 px-3 py-2 text-destructive [overflow-wrap:anywhere]">{problem}</p>}
+        {problem && <p role="alert" className="rounded-[var(--radius-control)] border border-destructive/40 px-3 py-2 text-destructive [overflow-wrap:anywhere]">{problem}</p>}
         {archivable > 0 && (
           <section aria-label="Archive instead" className="space-y-1.5 border-t border-border pt-3">
             <p className="text-muted-foreground">

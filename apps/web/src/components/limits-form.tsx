@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { shown, unwrap, type ActionError } from "@/lib/action-error";
 import type { LimitView } from "@ziffr/core/limit-levels";
 
-const field = "mt-1 block h-9 w-28 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
+const field = "mt-1 block h-9 w-28 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 const UNIT: Record<LimitView["unit"], string> = { alerts: "Alerts", messages: "messages", days: "days", percent: "%" };
 
 function Row({ limit, canEdit, save }: { limit: LimitView; canEdit: boolean; save: (key: string, value: number | null) => Promise<ActionError | void> }) {

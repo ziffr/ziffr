@@ -60,21 +60,21 @@ function ParetoChart({ model }: { model: Extract<ReturnType<typeof paretoModel>,
     <div ref={whole} className="flex min-h-0 w-full flex-1 flex-col">
       <div ref={box} className="relative min-h-[4.5rem] w-full flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={model.alt} className="absolute inset-0 size-full">
-          <line x1={left} x2={W - right} y1={base} y2={base} stroke="var(--color-rule-2)" />
-          <line x1={left} x2={W - right} y1={ref} y2={ref} stroke="var(--color-ink)" strokeDasharray="4 3" strokeOpacity={0.55} />
-          {words && <text x={W - right + 4} y={ref + 3} fontSize={fs * 0.9} fill="var(--color-ink)">{pctText(PARETO_REFERENCE)}</text>}
+          <line x1={left} x2={W - right} y1={base} y2={base} stroke="var(--border)" />
+          <line x1={left} x2={W - right} y1={ref} y2={ref} stroke="var(--foreground)" strokeDasharray="4 3" strokeOpacity={0.55} />
+          {words && <text x={W - right + 4} y={ref + 3} fontSize={fs * 0.9} fill="var(--foreground)">{pctText(PARETO_REFERENCE)}</text>}
           {bars.map((b, i) => (
             <g key={`${b.label}-${i}`}>
               <title>{`${b.label}: ${b.text}, ${pctText(b.share)} of the total, ${pctText(b.cumulative)} so far`}</title>
               {/* Other is muted, so it never reads as one more cause; the colour carries no other meaning. */}
-              <rect x={x(i) - bw / 2} y={yBar(b.value)} width={bw} height={base - yBar(b.value)} fill={b.other ? "var(--color-rule-2)" : "var(--color-data)"} rx={1.5} />
-              {valueWords && <text x={x(i)} y={yBar(b.value) - 3} fontSize={fs * 0.9} textAnchor="middle" fill="var(--color-ink)" className="fig">{b.text}</text>}
+              <rect x={x(i) - bw / 2} y={yBar(b.value)} width={bw} height={base - yBar(b.value)} fill={b.other ? "var(--border)" : "var(--chart-1)"} rx={1.5} />
+              {valueWords && <text x={x(i)} y={yBar(b.value) - 3} fontSize={fs * 0.9} textAnchor="middle" fill="var(--foreground)" className="fig">{b.text}</text>}
               {words && (
                 <text
                   x={slanted ? x(i) + 3 : x(i)}
                   y={base + fs + 1}
                   fontSize={fs * 0.9}
-                  fill="var(--color-ink)"
+                  fill="var(--foreground)"
                   textAnchor={slanted ? "end" : "middle"}
                   transform={slanted ? `rotate(-35 ${x(i) + 3} ${base + fs + 1})` : undefined}
                 >
@@ -83,13 +83,13 @@ function ParetoChart({ model }: { model: Extract<ReturnType<typeof paretoModel>,
               )}
             </g>
           ))}
-          <path d={line} fill="none" stroke="var(--color-ink)" strokeWidth={1.6} strokeLinejoin="round" />
+          <path d={line} fill="none" stroke="var(--foreground)" strokeWidth={1.6} strokeLinejoin="round" />
           {bars.map((b, i) => (
-            <circle key={`dot-${i}`} cx={x(i)} cy={yShare(b.cumulative)} r={i === reaches ? 3.5 : 2} fill={i === reaches ? "var(--color-ink)" : "var(--color-paper)"} stroke="var(--color-ink)" strokeWidth={1.4} />
+            <circle key={`dot-${i}`} cx={x(i)} cy={yShare(b.cumulative)} r={i === reaches ? 3.5 : 2} fill={i === reaches ? "var(--foreground)" : "var(--card)"} stroke="var(--foreground)" strokeWidth={1.4} />
           ))}
           {/* Direct labels on the line: where it reaches 80 %, and its end at 100 %. */}
-          {words && <text x={Math.min(x(reaches) + 6, W - right - 24)} y={Math.min(yShare(bars[reaches].cumulative) + fs + 4, base - 4)} fontSize={fs * 0.9} fontWeight={600} fill="var(--color-ink)">{pctText(bars[reaches].cumulative)}</text>}
-          {words && <text x={W - right + 4} y={yShare(1) + 3} fontSize={fs * 0.9} fill="var(--color-ink)">100 %</text>}
+          {words && <text x={Math.min(x(reaches) + 6, W - right - 24)} y={Math.min(yShare(bars[reaches].cumulative) + fs + 4, base - 4)} fontSize={fs * 0.9} fontWeight={600} fill="var(--foreground)">{pctText(bars[reaches].cumulative)}</text>}
+          {words && <text x={W - right + 4} y={yShare(1) + 3} fontSize={fs * 0.9} fill="var(--foreground)">100 %</text>}
         </svg>
       </div>
       {showCaption && <p className="widget-text-xs mt-0.5 text-muted-foreground">{model.caption}</p>}

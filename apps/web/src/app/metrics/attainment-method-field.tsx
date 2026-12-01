@@ -3,7 +3,7 @@
 // only one of the two keys.
 import { ATTAINMENT_METHODS, ATTAINMENT_METHOD_LABEL, ATTAINMENT_METHOD_RULE, type AttainmentMethod } from "@ziffr/core/attainment-method";
 
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 /** The "Attainment" select: the Workspace's default first, then each method with its rule. */
 export function AttainmentMethodField({ value, workspaceMethod, id, className }: { value: AttainmentMethod | null; workspaceMethod: AttainmentMethod; id: string; className?: string }) {

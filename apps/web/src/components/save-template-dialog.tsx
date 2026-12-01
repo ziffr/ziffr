@@ -135,11 +135,11 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
             });
           }}
         >
-          {note && <p role="note" className="rounded-[var(--radius-input)] border border-input bg-muted/40 p-2.5 text-xs">{note}</p>}
+          {note && <p role="note" className="rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs">{note}</p>}
           {mine.length > 0 && (
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Save as</span>
-              <select value={replaceId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setReplaceId(id); const t = mine.find((x) => x.id === id); if (t) { setName(t.name); setDescription(t.description); if (t.slots.length === preview.slots.length) setLabels(t.slots.map((x) => x.label)); } }} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+              <select value={replaceId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setReplaceId(id); const t = mine.find((x) => x.id === id); if (t) { setName(t.name); setDescription(t.description); if (t.slots.length === preview.slots.length) setLabels(t.slots.map((x) => x.label)); } }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
                 <option value="">A new {noun}</option>
                 {mine.map((t) => <option key={t.id} value={t.id}>Replace “{t.name}” (keeps its versions)</option>)}
               </select>
@@ -176,7 +176,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
                 {items.map((x) => (
                   <li key={x.key} className="space-y-1">
                     <span className="truncate" title={x.text}>“{x.text}” <span className="text-xs text-muted-foreground">at {x.kind === "period" ? periodLabel(x.at, grain, data.yearStart, true) : x.at}</span></span>
-                    <select aria-label={`Rule for ${x.text}`} value={choices[x.key]} onChange={(e) => setChoices({ ...choices, [x.key]: e.target.value as Choices[string] })} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+                    <select aria-label={`Rule for ${x.text}`} value={choices[x.key]} onChange={(e) => setChoices({ ...choices, [x.key]: e.target.value as Choices[string] })} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
                       {RULES_FOR[x.kind].map((r) => <option key={r.rule} value={r.rule}>{r.label}</option>)}
                       <option value="drop">Leave out</option>
                     </select>
@@ -187,13 +187,13 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
           )}
 
           {preview.notices.length > 0 && (
-            <ul className="space-y-0.5 rounded-[var(--radius-input)] bg-muted p-2.5 text-xs text-muted-foreground">
+            <ul className="space-y-0.5 rounded-[var(--radius-control)] bg-muted p-2.5 text-xs text-muted-foreground">
               {preview.notices.map((n, i) => <li key={i}>{n}</li>)}
             </ul>
           )}
           {Boolean(preview.typed?.length) && (
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={keepTyped} onChange={(e) => setKeepTyped(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+              <input type="checkbox" checked={keepTyped} onChange={(e) => setKeepTyped(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
               Keep the numbers and row names typed into text boxes
             </label>
           )}

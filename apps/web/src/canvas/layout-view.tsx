@@ -21,7 +21,7 @@ export default function LayoutView({ settings, data }: { settings: WidgetSetting
   });
   return (
     <DeckData.Provider value={data}>
-      <div className="layout-view relative h-full w-full overflow-hidden rounded-[var(--radius-input)]" style={{ pointerEvents: "none" }}>
+      <div className="layout-view relative h-full w-full overflow-hidden rounded-[var(--radius-control)]" style={{ pointerEvents: "none" }}>
         <SlideCanvas
           shapeUtils={shapeUtils}
           snapshot={snapshot}
@@ -37,7 +37,7 @@ export default function LayoutView({ settings, data }: { settings: WidgetSetting
           }}
         />
         {moved && (
-          <span className="absolute right-1 bottom-1 flex items-center gap-1 rounded-[var(--radius-input)] bg-[var(--color-cotton)] px-1.5 py-0.5 text-xs text-muted-foreground shadow-[var(--edge-stock)]" title="Free text and arrows stay where they were drawn; check they still point at the right thing.">
+          <span className="absolute right-1 bottom-1 flex items-center gap-1 rounded-[var(--radius-control)] bg-[var(--card)] px-1.5 py-0.5 text-xs text-muted-foreground card-edge" title="Free text and arrows stay where they were drawn; check they still point at the right thing.">
             <TriangleAlert aria-hidden className="size-3" /> Data changed since this layout was drawn
           </span>
         )}

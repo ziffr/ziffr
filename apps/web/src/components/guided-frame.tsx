@@ -55,7 +55,7 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notic
         <Brand />
         <ol className="space-y-1 text-sm">
           {steps.map((name, i) => (
-            <li key={i} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-input)] px-2 py-1.5", i === current ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground")}>
+            <li key={i} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5", i === current ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground")}>
               <span aria-hidden className="flex size-4 shrink-0 items-center justify-center tabular-nums">{i < current ? <Check className="size-4" /> : i + 1}</span>
               <span className="min-w-0 break-words">{name}{i < current && <span className="sr-only">, done</span>}</span>
             </li>
@@ -81,7 +81,7 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notic
         {within && <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}: {steps[current]}</p>}
       </div>
       <Body className={cn("mx-auto w-full min-w-0 flex-1 px-4 py-6 md:py-12", wide ? "max-w-3xl" : "max-w-xl")}>
-        {notice && <p className="mb-4 rounded-[var(--radius-input)] border border-input bg-muted p-2.5 text-sm break-words">{notice}</p>}
+        {notice && <p className="mb-4 rounded-[var(--radius-control)] border border-input bg-muted p-2.5 text-sm break-words">{notice}</p>}
         {onBack && (
           <Button type="button" variant="ghost" className={cn("-ml-3 mb-2", FRAME_TAP)} onClick={onBack}>
             <ArrowLeft aria-hidden /> Back

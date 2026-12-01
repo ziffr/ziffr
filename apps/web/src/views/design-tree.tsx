@@ -37,18 +37,18 @@ function Box({ box, at, hatch }: { box: TreeBox; at: Placed; hatch: string }) {
   const lines = words?.lines ?? (outside ? [...fitWords(box.label, Math.floor((TREE_WIDTH - left - 3) / CHAR), 2).map((t) => ({ t, muted: false })), { t: box.text, muted: gap }] : []);
   const first = at.y + (ROW.h - lines.length * STEP) / 2 + SIZE - 1;
   // Each line is its own text, isolated, so a name written right to left and its number never run together; a halo keeps it readable over the hatching.
-  const halo = { stroke: "var(--color-paper-3)", strokeWidth: 2.4, paintOrder: "stroke", strokeLinejoin: "round", unicodeBidi: "plaintext" } as const;
+  const halo = { stroke: "var(--accent)", strokeWidth: 2.4, paintOrder: "stroke", strokeLinejoin: "round", unicodeBidi: "plaintext" } as const;
   return (
     <g data-box={box.id} data-taken={box.taken || undefined} data-gap={gap || undefined}>
       <title>{box.alt}</title>
-      <rect x={at.x} y={at.y} width={at.w} height={at.h} fill={gap ? "none" : "var(--color-data)"} fillOpacity={box.level === 0 ? 0.3 : 0.14} stroke={gap ? "var(--color-muted)" : "var(--color-data)"} strokeWidth={0.9} strokeDasharray={gap ? "3 2" : undefined} />
+      <rect x={at.x} y={at.y} width={at.w} height={at.h} fill={gap ? "none" : "var(--chart-1)"} fillOpacity={box.level === 0 ? 0.3 : 0.14} stroke={gap ? "var(--muted-foreground)" : "var(--chart-1)"} strokeWidth={0.9} strokeDasharray={gap ? "3 2" : undefined} />
       {box.taken && <rect x={at.x} y={at.y} width={at.w} height={at.h} fill={`url(#${hatch})`} />}
       {/* A box thinner than a line is still found: a mark as wide as the line, over its place. */}
       {/* Parts that add up to another number than the box's own: a mark in its corner, which the rule under the drawing explains (never only in the tooltip). */}
-      {box.differs && <polygon data-differs points={`${at.x + at.w},${at.y} ${at.x + at.w - Math.min(7, at.w)},${at.y} ${at.x + at.w},${at.y + Math.min(7, at.w)}`} fill="var(--color-ink)" />}
-      {at.w < 1.5 && <rect x={at.x + at.w / 2 - 0.75} y={at.y} width={1.5} height={at.h} fill="var(--color-ink)" />}
-      {lines.map((ln, k) => <text key={k} x={left} y={first + k * STEP} fontSize={SIZE} fill={ln.muted ? "var(--color-muted)" : "var(--color-ink)"} fontWeight={k === lines.length - 1 ? 600 : 400} style={halo}>{ln.t}</text>)}
-      {words && box.taken && <text x={at.x + at.w - 3} y={first + (lines.length - 1) * STEP} fontSize={SIZE} textAnchor="end" fill="var(--color-ink)" style={halo}>−</text>}
+      {box.differs && <polygon data-differs points={`${at.x + at.w},${at.y} ${at.x + at.w - Math.min(7, at.w)},${at.y} ${at.x + at.w},${at.y + Math.min(7, at.w)}`} fill="var(--foreground)" />}
+      {at.w < 1.5 && <rect x={at.x + at.w / 2 - 0.75} y={at.y} width={1.5} height={at.h} fill="var(--foreground)" />}
+      {lines.map((ln, k) => <text key={k} x={left} y={first + k * STEP} fontSize={SIZE} fill={ln.muted ? "var(--muted-foreground)" : "var(--foreground)"} fontWeight={k === lines.length - 1 ? 600 : 400} style={halo}>{ln.t}</text>)}
+      {words && box.taken && <text x={at.x + at.w - 3} y={first + (lines.length - 1) * STEP} fontSize={SIZE} textAnchor="end" fill="var(--foreground)" style={halo}>−</text>}
     </g>
   );
 }
@@ -67,12 +67,12 @@ function TreeDrawing({ model }: { model: TreeModel }) {
         <svg viewBox={`0 0 ${TREE_WIDTH} ${height}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
           <defs>
             <pattern id={hatch} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1={0} y1={0} x2={0} y2={5} stroke="var(--color-ink)" strokeOpacity={0.4} strokeWidth={1.4} />
+              <line x1={0} y1={0} x2={0} y2={5} stroke="var(--foreground)" strokeOpacity={0.4} strokeWidth={1.4} />
             </pattern>
           </defs>
           {boxes.map((b) => <Box key={b.id} box={b} at={placed[b.id]} hatch={hatch} />)}
           {boxes.filter((b) => b.op === "product").flatMap((p) => boxes.filter((k) => k.parent === p.id && k.glyph).map((k) => (
-            <text key={`op${k.id}`} x={placed[k.id].x - OPERATOR_WIDTH / 2} y={placed[k.id].y + ROW.h / 2 + SIZE / 3} fontSize={SIZE + 2} textAnchor="middle" fill="var(--color-ink)">{k.glyph}</text>
+            <text key={`op${k.id}`} x={placed[k.id].x - OPERATOR_WIDTH / 2} y={placed[k.id].y + ROW.h / 2 + SIZE / 3} fontSize={SIZE + 2} textAnchor="middle" fill="var(--foreground)">{k.glyph}</text>
           )))}
         </svg>
       </div>

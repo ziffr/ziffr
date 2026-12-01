@@ -27,7 +27,7 @@ export function SlidePreview({ design }: { design: SlideDesign }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-input)] shadow-[0_0_0_1px_var(--color-rule)]">
+    <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-control)] shadow-[0_0_0_1px_var(--border)]">
       <div style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, transformOrigin: "0 0", position: "absolute" }}>
         <MasterArt master={design} w={SLIDE_W} h={SLIDE_H} index={1} sample />
       </div>
@@ -76,16 +76,16 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
       </div>
       {s.logo && (
         <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-3">
-          <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-input)] bg-muted p-1" role="radiogroup" aria-label="Logo position">
+          <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] bg-muted p-1" role="radiogroup" aria-label="Logo position">
             {POSITIONS.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={s.logo_position === p.id} onClick={() => set("logo_position", p.id)} className={cn("min-h-8 rounded-[var(--radius-input)] text-xs", s.logo_position === p.id ? "bg-card font-medium shadow-[0_0_0_1px_var(--color-rule)]" : "text-muted-foreground hover:text-foreground")}>
+              <button key={p.id} type="button" role="radio" aria-checked={s.logo_position === p.id} onClick={() => set("logo_position", p.id)} className={cn("min-h-8 rounded-[var(--radius-control)] text-xs", s.logo_position === p.id ? "bg-card font-medium shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}>
                 {p.label}
               </button>
             ))}
           </div>
           <label className="block text-xs text-muted-foreground">
             Logo width <span className="fig text-foreground">{s.logo_width}px</span>
-            <input type="range" min={40} max={400} step={10} value={s.logo_width} onChange={(e) => set("logo_width", Number(e.target.value))} className="mt-1 w-full accent-[var(--color-ink)]" />
+            <input type="range" min={40} max={400} step={10} value={s.logo_width} onChange={(e) => set("logo_width", Number(e.target.value))} className="mt-1 w-full accent-[var(--foreground)]" />
           </label>
         </div>
       )}
@@ -96,7 +96,7 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
       </label>
       <div className="grid grid-cols-3 items-end gap-2 text-xs">
         <label className="flex min-h-9 items-center gap-2 text-sm">
-          <input type="checkbox" checked={s.show_slide_number} onChange={(e) => set("show_slide_number", e.target.checked)} className="size-4 accent-[var(--color-ink)]" />
+          <input type="checkbox" checked={s.show_slide_number} onChange={(e) => set("show_slide_number", e.target.checked)} className="size-4 accent-[var(--foreground)]" />
           Numbers
         </label>
         <label className="block text-muted-foreground">Title px<Input type="number" min={24} max={96} value={s.title_size} onChange={(e) => set("title_size", Number(e.target.value))} className="mt-1" /></label>
@@ -108,7 +108,7 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
 
 function ImageButton({ label, onChange }: { label: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
-    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-input)] border border-input bg-card px-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
       <ImagePlus aria-hidden className="size-4" /> {label}
       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={onChange} className="sr-only" />
     </label>
@@ -117,7 +117,7 @@ function ImageButton({ label, onChange }: { label: string; onChange: (e: React.C
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-9 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-9 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground">
       <Trash2 className="size-4" />
     </button>
   );

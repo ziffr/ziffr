@@ -51,14 +51,14 @@ describe("slope", () => {
     const html = draw([revenue.id], { slope: "previous" });
     expect(html.match(/Largest (rise|fall)/g)?.length ?? 0).toBe(marked);
     expect(marked).toBeLessThanOrEqual(2);
-    expect(html.match(/<line[^>]*stroke="var\(--color-accent\)"/g)?.length ?? 0).toBe(marked);
-    expect(html.match(/<line[^>]*stroke="var\(--color-data\)"/g)?.length ?? 0).toBe(model.rows.length - marked);
+    expect(html.match(/<line[^>]*stroke="var\(--ring\)"/g)?.length ?? 0).toBe(marked);
+    expect(html.match(/<line[^>]*stroke="var\(--chart-1\)"/g)?.length ?? 0).toBe(model.rows.length - marked);
   });
 
   it("never uses the colours that mean on or off target", () => {
     const html = draw([revenue.id], { slope: "previous" });
-    expect(html).not.toContain("var(--color-success)");
-    expect(html).not.toContain("var(--color-error)");
+    expect(html).not.toContain("var(--good)");
+    expect(html).not.toContain("var(--bad)");
   });
 
   it("compares several Metrics of one unit as they were placed, and a year earlier for rows on request", () => {

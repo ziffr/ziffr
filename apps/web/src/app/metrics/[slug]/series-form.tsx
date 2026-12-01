@@ -112,9 +112,9 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
   return (
     <div className="space-y-3">
       {dialog}
-      <div role="tablist" aria-label="Series" className="inline-flex rounded-[var(--radius-input)] border border-border p-0.5 text-sm">
+      <div role="tablist" aria-label="Series" className="inline-flex rounded-[var(--radius-control)] border border-border p-0.5 text-sm">
         {(["target", "projection"] as const).map((k) => (
-          <button key={k} role="tab" type="button" aria-selected={kind === k} onClick={() => { setKind(k); setPaste(null); }} className={cn("rounded-[calc(var(--radius-input)-2px)] px-3 py-1", kind === k ? "stock font-medium" : "text-muted-foreground hover:text-foreground")}>
+          <button key={k} role="tab" type="button" aria-selected={kind === k} onClick={() => { setKind(k); setPaste(null); }} className={cn("rounded-[calc(var(--radius-control)-2px)] px-3 py-1", kind === k ? "stock font-medium" : "text-muted-foreground hover:text-foreground")}>
             {k === "target" ? "Targets" : "Projections"}
           </button>
         ))}
@@ -135,7 +135,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
                       aria-label={`Period of row ${i + 1}`}
                       value={r.period}
                       onChange={(e) => { const v = e.target.value; setList((all) => all.map((x) => (x.key === r.key ? { ...x, period: v } : x))); }}
-                      className="h-8 w-28 sm:w-44 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm"
+                      className="h-8 w-28 sm:w-44 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
                     >
                       {(choices.includes(r.period) || !r.period ? choices : [r.period, ...choices]).map((p) => <option key={p} value={p}>{periodLabel(p, metric.period, yearStart)}</option>)}
                     </select>
@@ -157,11 +157,11 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
                     aria-invalid={bad && r.value !== "" ? true : undefined}
                     value={r.value}
                     onChange={(e) => { const v = e.target.value; setList((all) => all.map((x) => (x.key === r.key ? { ...x, value: v } : x))); }}
-                    className={cn("fig h-8 w-32 text-right sm:w-40", read(r.value) !== r.saved && !bad && "border-[var(--color-accent-2)]")}
+                    className={cn("fig h-8 w-32 text-right sm:w-40", read(r.value) !== r.saved && !bad && "border-[var(--ring)]")}
                   />
                 </td>
                 <td className="py-1.5 text-right">
-                  <button type="button" disabled={pending} aria-label={r.saved === undefined ? "Remove this row" : `Remove the ${word} for ${periodLabel(r.period, metric.period, yearStart)}`} title="Remove this row" onClick={() => (r.saved === undefined ? setList((all) => all.filter((x) => x.key !== r.key)) : removeSaved(r))} className="flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-3.5" /></button>
+                  <button type="button" disabled={pending} aria-label={r.saved === undefined ? "Remove this row" : `Remove the ${word} for ${periodLabel(r.period, metric.period, yearStart)}`} title="Remove this row" onClick={() => (r.saved === undefined ? setList((all) => all.filter((x) => x.key !== r.key)) : removeSaved(r))} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-3.5" /></button>
                 </td>
               </tr>
             );
@@ -175,7 +175,7 @@ export function TargetsEditor({ metric, targets, projections, canEdit, yearStart
       {paste !== null && (
         <div className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
           <label className="block text-xs font-medium" htmlFor="series-paste">Copy two columns, period and value, and paste them here</label>
-          <textarea id="series-paste" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={month ? "2026-12\t140000\n2027-01\t112000" : long ? [current, shiftPeriod(current, metric.period, 1)].map((p, i) => `${p.slice(0, 7)}\t${140000 + 12000 * i}`).join("\n") : "2026-12-07\t140000"} className="fig w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 py-2 text-sm" />
+          <textarea id="series-paste" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={month ? "2026-12\t140000\n2027-01\t112000" : long ? [current, shiftPeriod(current, metric.period, 1)].map((p, i) => `${p.slice(0, 7)}\t${140000 + 12000 * i}`).join("\n") : "2026-12-07\t140000"} className="fig w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 py-2 text-sm" />
           {preview && (preview.rows.length > 0 || preview.skipped.length > 0) && (
             <div className="text-sm">
               <p className="text-xs text-muted-foreground">{preview.rows.length} row{preview.rows.length === 1 ? "" : "s"} read{preview.skipped.length ? `, ${preview.skipped.length} line${preview.skipped.length === 1 ? "" : "s"} skipped` : ""}. Rows for a period already in the table replace it there.</p>

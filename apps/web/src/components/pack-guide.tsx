@@ -34,7 +34,7 @@ export function PackGuideView({ guide, author }: { guide: PackGuide; author: str
   if (!filled.length) return null;
   const first = filled.some((s) => OPEN_FIRST.includes(s.key)) ? OPEN_FIRST : [filled[0].key];
   return (
-    <section aria-label="Pack Guide" className="rounded-[var(--radius-input)] border border-input text-sm [overflow-wrap:anywhere]">
+    <section aria-label="Pack Guide" className="rounded-[var(--radius-control)] border border-input text-sm [overflow-wrap:anywhere]">
       <p className="px-3 pt-2.5 text-xs text-muted-foreground">Guide to this Pack, written by {author}.</p>
       {filled.map((s) => (
         <details key={s.key} open={first.includes(s.key)} className="border-b border-border px-3 last:border-b-0">

@@ -66,7 +66,7 @@ export function MethodPicker({ ids, explains = null, writes = false, openEntry =
       {!list && !failed && <p className="text-xs text-muted-foreground">Loading the list…</p>}
       {list && <PickerGroups list={list} openId={openId} onPick={(id) => setOpenId((cur) => (cur === id ? null : id))} ask={(e) => <Open key={`${e.id}:${list.key}`} entry={e} list={list} onResult={onResult} />} />}
       {/* Only those who may add a Method to the Workspace are shown the way to write one: for everyone else there is no link. */}
-      {writes && <p className="border-t border-[var(--color-rule-2)] pt-3 text-xs text-muted-foreground">Can&rsquo;t find the question you want? <Link href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Write your own method</Link></p>}
+      {writes && <p className="border-t border-[var(--border)] pt-3 text-xs text-muted-foreground">Can&rsquo;t find the question you want? <Link href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Write your own method</Link></p>}
     </div>
   );
 }

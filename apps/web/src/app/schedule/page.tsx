@@ -52,7 +52,7 @@ function Entries({ list }: { list: ScheduleEntry[] }) {
     <ul className="overflow-hidden stock rounded-[var(--radius-card)]">
       {list.map((e) => (
         <li key={`${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}`} className="border-b border-border last:border-0">
-          <Link href={e.path} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--color-paper-2)]">
+          <Link href={e.path} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]">
             <span className="min-w-[12rem] flex-1 font-medium">{entryTitle(e)}</span>
             <span className="text-xs text-muted-foreground">{notes(e).join(" · ")}</span>
           </Link>
@@ -126,7 +126,7 @@ async function ToDo({ sp }: { sp: Params }) {
           days={s.days.map((d) => ({ date: d.date, entries: d.entries.map(duty) }))}
           list={
             <div className="space-y-6">
-              {nothing && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 text-sm text-muted-foreground">Nothing to do in the next {DAYS_SHOWN} days, and nothing overdue.</p>}
+              {nothing && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">Nothing to do in the next {DAYS_SHOWN} days, and nothing overdue.</p>}
               {s.overdue.length > 0 && <Section title="Overdue" hint={String(s.overdue.length)}><Entries list={s.overdue} /></Section>}
               {listDays.map((d) => (
                 <Section key={d.date} title={d.date === s.today ? `Today, ${dayName(d.date)}` : dayName(d.date)}><Entries list={d.entries} /></Section>

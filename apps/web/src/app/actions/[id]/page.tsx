@@ -77,7 +77,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
       <div className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <StatusBadge status={a.status} kind={a.kind} />
-          <span className="rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 py-0.5 text-xs font-medium capitalize">{a.kind}</span>
+          <span className="rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 py-0.5 text-xs font-medium capitalize">{a.kind}</span>
           {a.due_date && <span className="text-xs">due {formatDate(a.due_date)}</span>}
           {/* A Checklist Task has no Metric: it names its Workflow and period instead (spec 0045). */}
           {m === null ? <>{about?.workflow ? <Link href={`/workflows?id=${about.workflow.id}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{about.workflow.name}</Link> : null}<span>{about?.period}</span></> : <>{seesMetric ? <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{m.name}</Link> : <span className="font-medium text-foreground">{m.name}</span>}<span>{periodLabel(a.period_start, m.period, yearStart)}</span></>}
@@ -180,12 +180,12 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
           </div>
         </form>
       ) : a.status === "closed" ? (
-        <div className="mt-4 flex items-center justify-between rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 text-sm text-muted-foreground">
+        <div className="mt-4 flex items-center justify-between rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">
           Closed.
           {canCloseOrReopen && <form action={setActionStatus.bind(null, a.id, "open")}><Button type="submit" variant="outline" size="sm">Reopen</Button></form>}
         </div>
       ) : (
-        <p className="mt-4 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 text-sm text-muted-foreground">
+        <p className="mt-4 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">
           You’re viewing as {people[viewer]?.name}. Switch “Viewing as” to {people[a.assignee_id]?.name.split(" ")[0]} (at the bottom of the sidebar) to answer this.
         </p>
       )}

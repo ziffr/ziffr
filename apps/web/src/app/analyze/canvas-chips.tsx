@@ -17,7 +17,7 @@ function RoleButton({ m, explained, onExplain, disabled }: { m: Metric; explaine
       aria-label={explained ? `${m.name} is the one to explain` : `Make ${m.name} the one to explain`}
       disabled={disabled}
       onClick={() => { if (!explained) onExplain(); }}
-      className={cn("min-h-7 rounded-[var(--radius-input)] px-1.5 text-xs", explained ? "bg-foreground font-medium text-background" : "border border-[var(--color-rule-2)] text-muted-foreground hover:bg-muted hover:text-foreground")}
+      className={cn("min-h-7 rounded-[var(--radius-control)] px-1.5 text-xs", explained ? "bg-foreground font-medium text-background" : "border border-[var(--border)] text-muted-foreground hover:bg-muted hover:text-foreground")}
     >
       {explained ? "The one to explain" : "Make this the one to explain"}
     </button>
@@ -31,7 +31,7 @@ export function CanvasChips({ ms, explainedId, onExplain, onRemove, disabled }: 
       {ms.map((m) => {
         const explained = m.id === explainedId;
         return (
-          <span key={m.id} data-explained={explained} className={cn("stock flex flex-col gap-1 rounded-[var(--radius-stock)] py-1.5 pr-1.5 pl-2.5 text-sm", explained && ms.length > 1 && "outline-2 -outline-offset-2 outline-[var(--color-ink-2)]")}>
+          <span key={m.id} data-explained={explained} className={cn("stock flex flex-col gap-1 rounded-[var(--radius-card)] py-1.5 pr-1.5 pl-2.5 text-sm", explained && ms.length > 1 && "outline-2 -outline-offset-2 outline-[var(--foreground)]")}>
             <span className="flex items-center gap-1.5">
               {m.name}
               <span className="text-xs text-muted-foreground">{PERIOD_LABEL[m.period].toLowerCase()}</span>

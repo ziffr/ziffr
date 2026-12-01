@@ -79,7 +79,7 @@ function Standing({ section }: { section: SectionView }) {
   // A section with a reason below it (a bot Telegram cannot send answers through, say) is not merely unset.
   // The demo not offered is a choice, not a fault.
   const word = section.working ? "Working" : !section.ready ? "Set on the server for now" : section.id === "demo" ? "Off" : section.detail ? "Not working" : "Not set up";
-  return <span className={section.working ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 text-xs text-[var(--color-ink-2)]"}>{word}</span>;
+  return <span className={section.working ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]"}>{word}</span>;
 }
 
 /** The page's own list of sections: a side list from 768 px with the section you are reading marked, and on a phone one
@@ -106,14 +106,14 @@ function SectionNav({ items }: { items: { id: string; label: string }[] }) {
     <div className="sticky top-0 z-30 bg-background py-2 md:static md:min-w-0 md:py-0">
       <label className="block md:hidden">
         <span className="mb-1 block text-xs font-medium text-muted-foreground">Section</span>
-        <select value={active} onChange={(e) => go(e.target.value)} className="h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base">
+        <select value={active} onChange={(e) => go(e.target.value)} className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base">
           {items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
         </select>
       </label>
       <nav aria-label="Sections" className="hidden md:sticky md:top-20 md:block">
         <ul className="flex flex-col gap-1">
           {items.map((i) => (
-            <li key={i.id}><a href={`#${i.id}`} aria-current={i.id === active ? "location" : undefined} className={cn("flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius-input)] px-2 text-sm hover:bg-muted hover:text-foreground", i.id === active ? "bg-muted font-medium text-foreground" : "text-muted-foreground")}>{i.label}</a></li>
+            <li key={i.id}><a href={`#${i.id}`} aria-current={i.id === active ? "location" : undefined} className={cn("flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius-control)] px-2 text-sm hover:bg-muted hover:text-foreground", i.id === active ? "bg-muted font-medium text-foreground" : "text-muted-foreground")}>{i.label}</a></li>
           ))}
         </ul>
       </nav>
@@ -236,7 +236,7 @@ function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, fee
 function FeedbackWords({ words }: { words: { at: string; words: string }[] }) {
   if (!words.length) return <p className="max-w-[62ch] text-sm text-muted-foreground">Nobody has said what is missing yet.</p>;
   return (
-    <ul className="max-w-[62ch] divide-y divide-[var(--color-rule-2)] text-sm" aria-label="What people said is missing">
+    <ul className="max-w-[62ch] divide-y divide-[var(--border)] text-sm" aria-label="What people said is missing">
       {words.map((w, i) => (
         <li key={i} className="py-2"><span className="block text-xs text-muted-foreground">{w.at.slice(0, 10)}</span><span className="whitespace-pre-wrap break-words">{w.words}</span></li>
       ))}
@@ -350,12 +350,12 @@ function Field({ setting: s, value, disabled, onChange, onRemove }: { setting: S
       <label htmlFor={id} className="block text-sm font-medium">{s.label} <span className="break-all font-mono text-xs font-normal text-muted-foreground">{s.name}</span></label>
       <p className="text-xs text-muted-foreground">{s.help}</p>
       {fixed ? (
-        <p id={id} className="rounded-[var(--radius-input)] border border-dashed border-border px-2 py-1.5 text-sm">{s.secret ? "Set on the server" : s.choices?.find((c) => c.value === s.value)?.label ?? s.value ?? (s.source === "cloud" ? "The usual value" : "")}{s.source === "cloud" && <span className="ml-2 text-xs text-muted-foreground">set by Ziffr Cloud</span>}</p>
+        <p id={id} className="rounded-[var(--radius-control)] border border-dashed border-border px-2 py-1.5 text-sm">{s.secret ? "Set on the server" : s.choices?.find((c) => c.value === s.value)?.label ?? s.value ?? (s.source === "cloud" ? "The usual value" : "")}{s.source === "cloud" && <span className="ml-2 text-xs text-muted-foreground">set by Ziffr Cloud</span>}</p>
       ) : (
         <div className="flex gap-2">
           {s.choices ? (
             <select id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}
-              className="h-9 min-w-0 flex-1 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+              className="h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
               <option value="">{s.source === "default" ? "The Installation's default" : "Choose"}</option>
               {s.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
             </select>
@@ -398,7 +398,7 @@ function TelegramTest({ disabled }: { disabled: boolean }) {
     return () => clearInterval(timer);
   }, [url, waiting]);
   return (
-    <div className="max-w-xl space-y-2 rounded-[var(--radius-input)] border border-border p-3">
+    <div className="max-w-xl space-y-2 rounded-[var(--radius-control)] border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" disabled={disabled || pending}
           onClick={() => start(async () => {
@@ -493,7 +493,7 @@ function ReplyTest({ initial }: { initial: ReplyTestStatus }) {
   }, [status.state]);
   const words = replyTestWords(status);
   return (
-    <div className="space-y-2 rounded-[var(--radius-input)] border border-border p-3">
+    <div className="space-y-2 rounded-[var(--radius-control)] border border-border p-3">
       <Button type="button" variant="outline" disabled={pending}
         onClick={() => start(async () => { if (await report(startReplyTest(), "Sent.")) setStatus({ state: "waiting", at: new Date().toISOString() }); })}>
         Test replies by email

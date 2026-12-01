@@ -1,6 +1,7 @@
 "use client"
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
+import { useThemedPortal } from "@/components/ui/themed-portal"
 import { cn } from "@/lib/utils"
 
 function TooltipProvider({
@@ -37,8 +38,9 @@ function TooltipContent({
     TooltipPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
+  const themed = useThemedPortal()
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal {...themed}>
       <TooltipPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}

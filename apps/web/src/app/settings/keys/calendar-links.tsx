@@ -27,7 +27,7 @@ export function CalendarLinks({ links }: { links: CalendarLinkListed[] }) {
               <span className="font-medium">{l.name}</span>
               <span className="text-muted-foreground">made {formatDate(l.createdAt)}</span>
               <span className="text-muted-foreground">{l.lastFetchedAt ? `last fetched ${formatDate(l.lastFetchedAt)}` : "never fetched"}</span>
-              <button type="button" aria-label={`Revoke ${l.name}'s calendar link`} disabled={pending} onClick={() => revoke(l)} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+              <button type="button" aria-label={`Revoke ${l.name}'s calendar link`} disabled={pending} onClick={() => revoke(l)} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
             </li>
           ))}
         </ul>

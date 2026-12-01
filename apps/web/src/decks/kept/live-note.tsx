@@ -10,7 +10,7 @@ export function LiveNumbersNote({ editor }: { editor: Editor }) {
   const old = useValue("live snapshot slides", () => orderedSlides(editor).some((s) => liveUpTo(editor, s.id) !== null), [editor]);
   if (!old) return null;
   return (
-    <p role="note" className="mb-4 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--muted)] px-4 py-3 text-sm">
+    <p role="note" className="mb-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-sm">
       <span className="font-medium">The numbers in this deck are live.</span> It was made from a Snapshot before decks kept numbers, so a value corrected or recorded since shows on its slides. For numbers that stay, open the Snapshot and choose <span className="font-medium">Add to a deck…</span> or <span className="font-medium">Make a deck…</span>
     </p>
   );

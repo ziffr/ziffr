@@ -54,7 +54,7 @@ export function MyPacks({ drafts, publishing }: { drafts: PackDraftSummary[]; pu
         <Link href="/settings/packs/new" className={buttonVariants({ className: "h-11" })}>Create a Pack</Link>
       </NewDraft>
       {!left.length ? <p className="text-sm text-muted-foreground">No Pack Draft yet.</p> : (
-        <ul className="stock divide-y divide-[var(--color-rule)] rounded-[var(--radius-card)]">
+        <ul className="stock divide-y divide-[var(--border)] rounded-[var(--radius-card)]">
           {left.map((d) => <DraftRow key={d.id} draft={d} publishing={publishing} pending={pending} onCheck={check} onDelete={remove} />)}
         </ul>
       )}

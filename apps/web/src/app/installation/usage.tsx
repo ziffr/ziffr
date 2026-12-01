@@ -94,7 +94,7 @@ function Exclusion({ workspaces, excluded, fromServer }: { workspaces: { workspa
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <label className="text-xs">
             <span className="mb-1 block">Workspace</span>
-            <select value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-64 rounded-[var(--radius-input)] border border-border bg-background px-2 text-sm">
+            <select value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-64 rounded-[var(--radius-control)] border border-border bg-background px-2 text-sm">
               <option value="">None</option>
               {excluded && !workspaces.some((w) => w.workspaceId === excluded) && <option value={excluded}>Another Workspace (set by someone else)</option>}
               {workspaces.map((w) => <option key={w.workspaceId} value={w.workspaceId}>{w.name}</option>)}

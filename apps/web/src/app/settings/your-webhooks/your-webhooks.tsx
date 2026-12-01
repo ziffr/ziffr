@@ -38,14 +38,14 @@ export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webho
         <p className="max-w-prose text-sm text-muted-foreground">
           A Webhook is an address outside Ziffr, such as an n8n flow of yours, that gets a signed message when something happens. Yours hears only what you may see in this Workspace, at the moment it is sent, and acts as you: ticking a task off in your own list marks it done here as you. You can have {limits.most} here, up to {limits.perDay.toLocaleString()} messages a day; the log keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}
         </p>
-        <p role="note" className="mt-2 max-w-prose rounded-[var(--radius-input)] border border-border p-3 text-sm">
+        <p role="note" className="mt-2 max-w-prose rounded-[var(--radius-control)] border border-border p-3 text-sm">
           Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. You answer for where your data goes; an Owner or Admin can see that you have a Webhook, where it points (the address masked) and when it sent, never what it sent, and can remove it.
         </p>
       </div>
       {secret && (
         <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-4 text-sm">
           <p>The secret of <strong>{secret.name}</strong>. Copy it now; it is not shown again. The receiver uses it to check each message&rsquo;s signature.</p>
-          <input readOnly value={secret.value} onFocus={(e) => e.target.select()} aria-label="Webhook secret" className="h-9 w-full max-w-xl rounded-[var(--radius-input)] border border-input bg-card px-2 font-mono text-sm" />
+          <input readOnly value={secret.value} onFocus={(e) => e.target.select()} aria-label="Webhook secret" className="h-9 w-full max-w-xl rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" />
           <Button size="sm" variant="ghost" type="button" onClick={() => setSecret(null)}>I have copied it</Button>
         </div>
       )}
@@ -104,7 +104,7 @@ function Card({ hook: w, log, metrics, names, max, pending, run, onSecret }: { h
   // Picks the person lost sight of come as a count only, never named or numbered.
   const hidden = w.hiddenMetrics;
   const reset = () => { setEditing(false); setName(w.name); setUrl(""); setEvents(w.events); setPicked(w.metricIds); };
-  const icon = "flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  const icon = "flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
   const named = names.filter((m) => w.metricIds.includes(m.id)).map((m) => m.name);
   return (
     <li className="space-y-3 rounded-[var(--radius-card)] border border-border p-4 text-sm">

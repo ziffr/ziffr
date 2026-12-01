@@ -53,9 +53,9 @@ function Outline({ marks, dashed, square, closed = true, radius = (x) => x }: { 
   const n = marks.length;
   const pts = marks.map((m, i) => (m.at === null ? null : at(i, n, R * radius(m.at))));
   const whole = pts.every((p) => p !== null);
-  const stroke = dashed ? "var(--color-ink)" : "var(--color-data)";
+  const stroke = dashed ? "var(--foreground)" : "var(--chart-1)";
   const lines: ReactNode[] = [];
-  if (whole && closed) lines.push(<polygon key="shape" points={pts.map((p) => p!.join(",")).join(" ")} fill={dashed ? "none" : "var(--color-data)"} fillOpacity={dashed ? 0 : 0.18} stroke={stroke} strokeWidth={1.6} strokeDasharray={dashed ? "4 3" : undefined} strokeLinejoin="round" />);
+  if (whole && closed) lines.push(<polygon key="shape" points={pts.map((p) => p!.join(",")).join(" ")} fill={dashed ? "none" : "var(--chart-1)"} fillOpacity={dashed ? 0 : 0.18} stroke={stroke} strokeWidth={1.6} strokeDasharray={dashed ? "4 3" : undefined} strokeLinejoin="round" />);
   else {
     // A gap breaks the line: the two spokes beside it are not joined through the centre or through each other.
     pts.forEach((p, i) => {
@@ -63,7 +63,7 @@ function Outline({ marks, dashed, square, closed = true, radius = (x) => x }: { 
       if (p && q && n > 1) lines.push(<line key={`s${i}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke={stroke} strokeWidth={1.6} strokeDasharray={dashed ? "4 3" : undefined} />);
     });
   }
-  const dots = pts.map((p, i) => (p ? square ? <rect key={`d${i}`} x={p[0] - 2.4} y={p[1] - 2.4} width={4.8} height={4.8} fill="var(--color-paper-3)" stroke={stroke} strokeWidth={1.4} /> : <circle key={`d${i}`} cx={p[0]} cy={p[1]} r={2.6} fill={stroke} /> : null));
+  const dots = pts.map((p, i) => (p ? square ? <rect key={`d${i}`} x={p[0] - 2.4} y={p[1] - 2.4} width={4.8} height={4.8} fill="var(--accent)" stroke={stroke} strokeWidth={1.4} /> : <circle key={`d${i}`} cx={p[0]} cy={p[1]} r={2.6} fill={stroke} /> : null));
   return <g>{lines}{dots}</g>;
 }
 
@@ -71,9 +71,9 @@ function Frame({ n, rings, inner, children, label }: { n: number; rings: number[
   return (
     <div className="relative min-h-40 w-full flex-1">
       <svg viewBox="-30 0 260 200" className="absolute inset-0 size-full" role="img" aria-label={label}>
-        {rings.map((f) => <circle key={f} cx={C} cy={C} r={R * f} fill="none" stroke="var(--color-rule)" strokeWidth={0.8} />)}
-        {inner !== undefined && <circle cx={C} cy={C} r={R * inner} fill="none" stroke="var(--color-muted)" strokeOpacity={0.6} strokeWidth={0.8} strokeDasharray="2 2" />}
-        {Array.from({ length: n }, (_, i) => { const [x, y] = at(i, n, R); return <line key={i} x1={C} y1={C} x2={x} y2={y} stroke="var(--color-rule)" strokeWidth={0.8} />; })}
+        {rings.map((f) => <circle key={f} cx={C} cy={C} r={R * f} fill="none" stroke="var(--border)" strokeWidth={0.8} />)}
+        {inner !== undefined && <circle cx={C} cy={C} r={R * inner} fill="none" stroke="var(--muted-foreground)" strokeOpacity={0.6} strokeWidth={0.8} strokeDasharray="2 2" />}
+        {Array.from({ length: n }, (_, i) => { const [x, y] = at(i, n, R); return <line key={i} x1={C} y1={C} x2={x} y2={y} stroke="var(--border)" strokeWidth={0.8} />; })}
         {children}
       </svg>
     </div>
@@ -95,7 +95,7 @@ function Spokes({ labels, n, size = 7, stagger = false }: { labels: Label[]; n: 
         const s = Math.sin(angle(i, n));
         const first = s < -0.5 ? y - (lines.length - 1) * step : s > 0.5 ? y + step : y - ((lines.length - 1) * step) / 2 + size / 3;
         // Each line is its own text, isolated, so a name written right to left and its value never run together.
-        return lines.map((ln, k) => <text key={`${i}-${k}`} x={x} y={first + k * step} textAnchor={anchor(i, n)} fontSize={size} fill={ln.muted ? "var(--color-muted)" : "var(--color-ink)"} style={{ unicodeBidi: "plaintext" }}>{ln.text}</text>);
+        return lines.map((ln, k) => <text key={`${i}-${k}`} x={x} y={first + k * step} textAnchor={anchor(i, n)} fontSize={size} fill={ln.muted ? "var(--muted-foreground)" : "var(--foreground)"} style={{ unicodeBidi: "plaintext" }}>{ln.text}</text>);
       })}
     </>
   );

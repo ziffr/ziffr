@@ -31,7 +31,7 @@ export function MetricWorkflow({ metric, workflowId, workflows, period, state, t
   const wf = workflows.find((w) => w.id === workflowId);
   const name = (id: string | null) => people.find((p) => p.id === id)?.name.split(" ")[0] ?? "nobody";
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
-  const field = "h-8 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm disabled:opacity-70";
+  const field = "h-8 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm disabled:opacity-70";
   return (
     <section className="stock rounded-[var(--radius-card)] p-5 text-sm">
       <h2 className="mb-1 flex items-center gap-2 font-medium"><GitPullRequestArrow aria-hidden className="size-4" /> Workflow</h2>

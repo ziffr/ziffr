@@ -9,7 +9,7 @@ import { setYearStart } from "@/app/settings-actions";
 import { monthName, periodLabel, periodStart, type YearStart } from "@ziffr/core/periods";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => (i + 1) as YearStart);
-const field = "mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
+const field = "mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 
 /** "Year starts in", with a form for Owners and Admins; months that would split what is kept by quarter or year are
  * left out, and the page says why. */

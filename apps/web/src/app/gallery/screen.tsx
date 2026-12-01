@@ -20,7 +20,7 @@ import { TEMPLATE_GROUPS, builtinTemplates } from "@/components/template-groups"
 import { told } from "@/lib/action-toast";
 import { useMedia } from "@/lib/use-media";
 
-const field = "h-8 rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
+const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 type Dashboard = { id: number; name: string };
 
 /** The Gallery: the Metric picker, the grouped cards, and the step that adds a chosen view to a dashboard. */

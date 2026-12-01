@@ -45,7 +45,7 @@ describe("a Theme that names General Sans", () => {
   it("is drawn in Inter and loads only Inter's stylesheet", () => {
     expect(fontHrefs(old)).toEqual([FONTS.inter.href]);
     const vars = themeVars(old);
-    for (const k of ["--font-display", "--font-body", "--font-outlier"]) expect(vars[k], k).toBe(FONTS.inter.stack);
+    for (const k of ["--font-heading", "--font-sans", "--font-mono"]) expect(vars[k], k).toBe(FONTS.inter.stack);
     expect(themeLook({ tokens: old, slides: base.slides }, "Northwind")).toMatchObject({ fontHeading: "inter", fontBody: "inter" });
   });
 

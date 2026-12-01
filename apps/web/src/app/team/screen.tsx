@@ -38,7 +38,7 @@ export function Contacts({ contacts, canEdit }: { contacts: Profile[]; canEdit: 
               <span className="font-medium">{c.name}</span>
               <span className="text-muted-foreground">{[c.email, c.slack_handle, c.phone].filter(Boolean).join(", ")}</span>
               {canEdit && (
-                <button type="button" disabled={pending} onClick={async () => { if (await confirm({ title: `Remove ${c.name}?`, description: "Their values stay. Their form link stops working and they can no longer submit values.", confirmLabel: "Remove contact" })) run(() => removeContact(c.id), "Contact removed"); }} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring" aria-label={`Remove ${c.name}`} title="Remove contact">
+                <button type="button" disabled={pending} onClick={async () => { if (await confirm({ title: `Remove ${c.name}?`, description: "Their values stay. Their form link stops working and they can no longer submit values.", confirmLabel: "Remove contact" })) run(() => removeContact(c.id), "Contact removed"); }} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring" aria-label={`Remove ${c.name}`} title="Remove contact">
                   <Trash2 aria-hidden className="size-3.5" />
                 </button>
               )}
@@ -67,7 +67,7 @@ export function AwayDates({ userId, current, can }: { userId: string; current?: 
   const [ends, setEnds] = useState(current?.ends ?? "");
   const [pending, start] = useTransition();
   const save = (s: string, e: string) => start(async () => { try { unwrap(await setAway(userId, s || null, e || null)); if (s && e) toast.success("Away dates saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } });
-  const field = "h-8 rounded-[var(--radius-input)] border border-input bg-card px-1.5 text-xs disabled:opacity-60";
+  const field = "h-8 rounded-[var(--radius-control)] border border-input bg-card px-1.5 text-xs disabled:opacity-60";
   return (
     <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
       <input type="date" lang="en-GB" aria-label="Away from" value={starts} disabled={!can || pending} onChange={(e) => { setStarts(e.target.value); if (ends && e.target.value) save(e.target.value, ends); }} className={field} />

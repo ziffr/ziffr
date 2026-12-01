@@ -27,7 +27,7 @@ export async function PanelNav({ current }: { current: PanelPageId }) {
         {items.map((i) => (
           <li key={i.id}>
             <Link href={i.href} aria-current={i.id === current ? "page" : undefined}
-              className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] border px-3 text-sm hover:bg-muted md:min-h-9", i.id === current ? "border-[var(--color-ink-2)] bg-muted font-medium text-foreground" : "border-border text-muted-foreground")}>
+              className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 text-sm hover:bg-muted md:min-h-9", i.id === current ? "border-[var(--foreground)] bg-muted font-medium text-foreground" : "border-border text-muted-foreground")}>
               {i.label}
             </Link>
           </li>

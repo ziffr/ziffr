@@ -61,7 +61,7 @@ export default async function TryItPage() {
           return (
             <li key={w.way} className="stock rounded-[var(--radius-card)] p-4 text-sm">
               <div className="flex items-center gap-2 font-semibold">
-                {ok ? <CheckCircle2 aria-label="Tried" className="size-4 text-[var(--color-success)]" /> : <Circle aria-label="Not tried yet" className="size-4 text-muted-foreground" />}
+                {ok ? <CheckCircle2 aria-label="Tried" className="size-4 text-[var(--good)]" /> : <Circle aria-label="Not tried yet" className="size-4 text-muted-foreground" />}
                 {w.label}
               </div>
               <WayLine way={w} className="mt-1" />

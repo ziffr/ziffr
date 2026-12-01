@@ -51,7 +51,7 @@ export function Preview({ widget, data, size, width = 280, sample, className, re
   const natural = reflow && cells.width > narrow ? { width: narrow, height: cells.height + REFLOW_ROOM } : cells;
   const scale = Math.min(1, width / natural.width, maxHeight && !reflow ? maxHeight / natural.height : 1);
   const free = TEMPLATES[widget.template]?.kind === "layout" && !widget.settings.canvas?.document;
-  const badge = (place: string) => <span className={cn("rounded-[var(--radius-input)] bg-[var(--color-cotton)] px-1.5 py-0.5 text-xs text-muted-foreground shadow-[var(--edge-stock)]", place)}>Sample data</span>;
+  const badge = (place: string) => <span className={cn("rounded-[var(--radius-control)] bg-[var(--card)] px-1.5 py-0.5 text-xs text-muted-foreground card-edge", place)}>Sample data</span>;
   const frame = (
     <div
       aria-hidden
@@ -115,7 +115,7 @@ export function DashboardTemplatePreview({ template, viewer, numberStyle, width 
       aria-hidden
       inert
       data-preview="dashboard"
-      className={cn("relative shrink-0 overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-paper-2)] select-none", className)}
+      className={cn("relative shrink-0 overflow-hidden rounded-[var(--radius-card)] bg-[var(--muted)] select-none", className)}
       style={{ width: natural.width * scale, height: natural.height * scale }}
     >
       <div className="pointer-events-none relative origin-top-left" style={{ width: natural.width, height: natural.height, transform: `scale(${scale})` }}>
@@ -128,7 +128,7 @@ export function DashboardTemplatePreview({ template, viewer, numberStyle, width 
           );
         })}
       </div>
-      {!unmarked && <span className="absolute top-1.5 right-1.5 rounded-[var(--radius-input)] bg-[var(--color-cotton)] px-1.5 py-0.5 text-xs text-muted-foreground shadow-[var(--edge-stock)]">Sample data</span>}
+      {!unmarked && <span className="absolute top-1.5 right-1.5 rounded-[var(--radius-control)] bg-[var(--card)] px-1.5 py-0.5 text-xs text-muted-foreground card-edge">Sample data</span>}
     </div>
   );
 }

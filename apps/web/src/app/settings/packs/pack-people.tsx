@@ -3,7 +3,7 @@
 // text.
 import type { PackPeople } from "@ziffr/core/pack-places";
 
-const card = "rounded-[var(--radius-input)] border border-input p-2.5 [overflow-wrap:anywhere]";
+const card = "rounded-[var(--radius-control)] border border-input p-2.5 [overflow-wrap:anywhere]";
 const heading = "mb-1.5 text-xs font-medium";
 
 /** What a Pack's Positions do, what Set up makes once per line and every Share the Pack proposes. */

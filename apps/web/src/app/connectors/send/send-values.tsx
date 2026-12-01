@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { examplesFor, endpointOf, type ExampleRoute } from "@/lib/connect-examples";
 
-const field = "h-8 rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
+const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 const ANSWERS: [string, string][] = [
   ["200 / 201", "Taken. A Feed answers 200 with one result per item (look at each: recorded, awaiting_approval, locked or refused with a code); a person's key answers 201 for one value."],
@@ -60,7 +60,7 @@ export function SendValues({ address, metrics, canFeed, demo }: { address: strin
         {examples.map((e) => <Button key={e.id} role="tab" aria-selected={e.id === shown.id} size="sm" variant={e.id === shown.id ? "default" : "outline"} onClick={() => setWhich(e.id)}>{e.label}</Button>)}
       </div>
       <div className="relative">
-        <pre className="overflow-x-auto rounded-[var(--radius-input)] bg-muted p-3 text-xs leading-relaxed" tabIndex={0}><code>{shown.text}</code></pre>
+        <pre className="overflow-x-auto rounded-[var(--radius-control)] bg-muted p-3 text-xs leading-relaxed" tabIndex={0}><code>{shown.text}</code></pre>
         <Button size="sm" variant="outline" className="absolute right-2 top-2 max-sm:static max-sm:mt-2" onClick={copy}><Copy aria-hidden /> Copy</Button>
       </div>
       <p className="text-xs text-muted-foreground">

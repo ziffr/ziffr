@@ -41,7 +41,7 @@ export function ResultCharts({ chart, describedBy, style, yearStart }: { chart: 
   return (
     <div className="space-y-4">
       {chart.map((part, i) => (
-        <figure key={i} tabIndex={0} aria-describedby={describedBy} aria-label={titleOf(part)} className="m-0 rounded-[var(--radius-input)] outline-offset-2 focus-visible:outline focus-visible:outline-2" data-result-chart-part={part.kind}>
+        <figure key={i} tabIndex={0} aria-describedby={describedBy} aria-label={titleOf(part)} className="m-0 rounded-[var(--radius-control)] outline-offset-2 focus-visible:outline focus-visible:outline-2" data-result-chart-part={part.kind}>
           <figcaption className="mb-1 text-xs font-medium text-foreground">{titleOf(part)}</figcaption>
           <Part part={part} style={style} yearStart={yearStart} />
         </figure>

@@ -22,10 +22,10 @@ type Plot = Extract<Part, { mark: "plot" }>;
 type Row = { period: string; value?: number; fc?: number; band?: [number, number]; rband?: [number, number]; rfc?: number; partial?: number; target?: number; [recipe: `recipe:${string}`]: number | undefined };
 
 // Theme tokens only: a design names a role, the Theme gives it a colour.
-export const TONE: Record<Exclude<Tone, "status">, string> = { data: "var(--color-data)", muted: "var(--color-muted)", ink: "var(--color-ink)", good: "var(--color-success)", bad: "var(--color-error)", accent: "var(--color-accent)" };
+export const TONE: Record<Exclude<Tone, "status">, string> = { data: "var(--chart-1)", muted: "var(--muted-foreground)", ink: "var(--foreground)", good: "var(--good)", bad: "var(--bad)", accent: "var(--ring)" };
 
 // Axis words grow with the card (widget scale, #763): 1 in a usual Widget, so they read as they always did.
-const tick = (size: number, figures = false) => ({ fontSize: size, fill: "var(--color-muted)", ...(figures ? { fontFamily: "var(--font-outlier)" } : {}) });
+const tick = (size: number, figures = false) => ({ fontSize: size, fill: "var(--muted-foreground)", ...(figures ? { fontFamily: "var(--font-mono)" } : {}) });
 
 /** A plot of a View Design: lines, areas, bars, bands and rules over the periods, or points of two Metrics. */
 export function DesignPlot({ part, v, onPointContext }: { part: Plot; v: DesignValues; onPointContext?: (period: string) => void }) {
@@ -108,7 +108,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
   // A sparkline with room shows its context (ends, latest, highest and lowest, target; #782), on a fitted range.
   const ctx = none ? sparklineContext({ scale: s, points: pts, target: v.flags.showTarget ? v.goal(last) : null, bars: !!bars }) : null;
   if (ctx) domain = ctx.domain;
-  const note = { fontSize: 11 * s, fill: "var(--color-muted)" };
+  const note = { fontSize: 11 * s, fill: "var(--muted-foreground)" };
   const strong = lineTone(marks.find((k) => k.mark === "line" || k.mark === "bar")?.tone);
   const margin = ctx ? { top: 18 * s, right: 6 * s, bottom: 18 * s, left: 6 * s } : none ? undefined : compact ? { top: 4 * s, right: 4 * s, bottom: 0, left: 0 } : { top: 12 * s, right: 12 * s, bottom: 0, left: 8 * s };
   // A popup on each point wherever there is an axis, and on a sparkline once it has room for its context.
@@ -125,26 +125,26 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
           {bars && (
             <defs>
               <pattern id={hatch} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-                <rect width="6" height="6" fill="var(--color-data)" fillOpacity={0.25} />
-                <line x1="0" y1="0" x2="0" y2="6" stroke="var(--color-data)" strokeWidth="3" />
+                <rect width="6" height="6" fill="var(--chart-1)" fillOpacity={0.25} />
+                <line x1="0" y1="0" x2="0" y2="6" stroke="var(--chart-1)" strokeWidth="3" />
               </pattern>
             </defs>
           )}
-          {part.grid === "horizontal" && <CartesianGrid vertical={false} stroke="var(--color-rule)" />}
-          {part.grid === "both" && <CartesianGrid stroke="var(--color-rule)" />}
-          {!none && <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, v.by, data.yearStart, true)} tick={tick((compact ? 11 : 12) * s)} minTickGap={(compact ? 16 : 24) * s} height={30 * s} stroke="var(--color-rule-2)" />}
+          {part.grid === "horizontal" && <CartesianGrid vertical={false} stroke="var(--border)" />}
+          {part.grid === "both" && <CartesianGrid stroke="var(--border)" />}
+          {!none && <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, v.by, data.yearStart, true)} tick={tick((compact ? 11 : 12) * s)} minTickGap={(compact ? 16 : 24) * s} height={30 * s} stroke="var(--border)" />}
           {ctx && <XAxis dataKey="period" hide />}
           {ctx && <TargetMark ctx={ctx} text={(x) => compactValue(m, x, data.numberStyle)} note={note} s={s} />}
-          {none ? <YAxis hide domain={domain} /> : <YAxis domain={domain} ticks={axis?.ticks.length ? axis.ticks : undefined} interval={axis?.ticks.length ? 0 : undefined} tickFormatter={(x) => axisText(x)} tick={tick((compact ? 11 : 12) * s, true)} width={(compact ? 56 : 68) * s} stroke="var(--color-rule-2)" />}
+          {none ? <YAxis hide domain={domain} /> : <YAxis domain={domain} ticks={axis?.ticks.length ? axis.ticks : undefined} interval={axis?.ticks.length ? 0 : undefined} tickFormatter={(x) => axisText(x)} tick={tick((compact ? 11 : 12) * s, true)} width={(compact ? 56 : 68) * s} stroke="var(--border)" />}
           {/* Beside the point, never over it; a bare sparkline has none, one with room does. */}
-          {tips && <Tooltip active={closed ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} />} cursor={bars ? { fill: "var(--color-paper-3)" } : ctx ? { stroke: "var(--color-rule-2)" } : undefined} isAnimationActive={false} />}
+          {tips && <Tooltip active={closed ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} />} cursor={bars ? { fill: "var(--accent)" } : ctx ? { stroke: "var(--border)" } : undefined} isAnimationActive={false} />}
           {marks.map((k, i) => {
             switch (k.mark) {
               case "band":
                 if (!bandOn || (tMin === null && tMax === null)) return null;
                 return Array.isArray(domain) && typeof domain[0] === "number"
-                  ? <ReferenceArea key={i} y1={tMin ?? domain[0]} y2={tMax ?? (domain[1] as number)} fill="var(--color-band)" fillOpacity={0.6} stroke="none" ifOverflow="extendDomain" />
-                  : <ReferenceArea key={i} y1={tMin ?? 0} y2={tMax ?? undefined} fill="var(--color-band)" fillOpacity={0.6} ifOverflow="extendDomain" />;
+                  ? <ReferenceArea key={i} y1={tMin ?? domain[0]} y2={tMax ?? (domain[1] as number)} fill="var(--target-band)" fillOpacity={0.6} stroke="none" ifOverflow="extendDomain" />
+                  : <ReferenceArea key={i} y1={tMin ?? 0} y2={tMax ?? undefined} fill="var(--target-band)" fillOpacity={0.6} ifOverflow="extendDomain" />;
               case "rule": {
                 const y = k.show.startsWith("recipe.") ? recipeValue(v, k.show) : k.show === "target.min" ? m.target_min : m.target_max;
                 return y === null || y === undefined ? null : <ReferenceLine key={i} y={y} stroke={lineTone(k.tone ?? "muted")} strokeDasharray="4 3" ifOverflow="extendDomain" />;
@@ -156,7 +156,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
                 return (
                   <Bar key={i} dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false} onMouseEnter={(d) => (hovered.current = (d as unknown as { period: string }).period)}>
                     {pts.map((p) => (
-                      <Cell key={p.period} data-to-date={p.toDate || undefined} data-partial={isPartial(p) || undefined} fill={p.toDate || isPartial(p) ? `url(#${hatch})` : ctx && p.period !== ctx.last.period ? "var(--color-rule-2)" : k.tone === "status" && status(p) === "bad" ? TONE.bad : lineTone(k.tone === "status" ? "data" : k.tone)} fillOpacity={0.85} stroke={p.toDate || isPartial(p) ? "var(--color-data)" : undefined} strokeDasharray={p.toDate ? "3 2" : undefined} />
+                      <Cell key={p.period} data-to-date={p.toDate || undefined} data-partial={isPartial(p) || undefined} fill={p.toDate || isPartial(p) ? `url(#${hatch})` : ctx && p.period !== ctx.last.period ? "var(--border)" : k.tone === "status" && status(p) === "bad" ? TONE.bad : lineTone(k.tone === "status" ? "data" : k.tone)} fillOpacity={0.85} stroke={p.toDate || isPartial(p) ? "var(--chart-1)" : undefined} strokeDasharray={p.toDate ? "3 2" : undefined} />
                     ))}
                   </Bar>
                 );
@@ -170,7 +170,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
                 if (k.show.startsWith("recipe.")) return <Line key={i} dataKey={`recipe:${k.show.slice("recipe.".length)}`} stroke={stroke} {...weight} strokeDasharray={dash} dot={false} isAnimationActive={false} connectNulls />;
                 if (k !== full) return <Line key={i} dataKey="value" stroke={stroke} {...weight} strokeDasharray={dash} dot={false} isAnimationActive={false} />;
                 return [
-                  toDate ? <Line key={`${i}-to-date`} dataKey="partial" stroke={stroke} {...weight} strokeDasharray="2 3" isAnimationActive={false} activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number; payload?: Row }) => (p.cx === undefined || p.cy === undefined || p.payload?.value !== undefined || p.payload?.partial === undefined ? <g key={p.index} /> : <circle key={p.index} data-to-date cx={p.cx} cy={p.cy} r={3 * s} fill="var(--color-cotton)" stroke={stroke} strokeWidth={1.5 * s} strokeDasharray="2 1.5" />)} /> : null,
+                  toDate ? <Line key={`${i}-to-date`} dataKey="partial" stroke={stroke} {...weight} strokeDasharray="2 3" isAnimationActive={false} activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number; payload?: Row }) => (p.cx === undefined || p.cy === undefined || p.payload?.value !== undefined || p.payload?.partial === undefined ? <g key={p.index} /> : <circle key={p.index} data-to-date cx={p.cx} cy={p.cy} r={3 * s} fill="var(--card)" stroke={stroke} strokeWidth={1.5 * s} strokeDasharray="2 1.5" />)} /> : null,
                   <Line
                     key={i}
                     dataKey="value"
@@ -187,8 +187,8 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
                         <g key={p.index} data-period={period} onContextMenu={onPointContext ? () => onPointContext(period) : undefined}>
                           {onPointContext && <circle cx={p.cx} cy={p.cy} r={12 * s} fill="transparent" />}
                           {x && isPartial(x) ? (
-                            <circle data-partial cx={p.cx} cy={p.cy} r={4 * s} fill="var(--color-cotton)" stroke={stroke} strokeWidth={1.5 * s} strokeDasharray="2 2" />
-                          ) : pts.length < 40 && <circle cx={p.cx} cy={p.cy} r={3 * s} fill="var(--color-cotton)" stroke={stroke} strokeWidth={1.5 * s} />}
+                            <circle data-partial cx={p.cx} cy={p.cy} r={4 * s} fill="var(--card)" stroke={stroke} strokeWidth={1.5 * s} strokeDasharray="2 2" />
+                          ) : pts.length < 40 && <circle cx={p.cx} cy={p.cy} r={3 * s} fill="var(--card)" stroke={stroke} strokeWidth={1.5 * s} />}
                         </g>
                       );
                     }}
@@ -199,7 +199,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
                 // The forecast's likely range at each period as a bar from low to high (a floating bar), with the forecast as its middle value on request.
                 return fc ? [
                   <Bar key={`${i}-range`} dataKey="rband" barSize={Math.max(4, 8 * s)} radius={2} isAnimationActive={false} fill={lineTone(k.tone)} fillOpacity={0.3} stroke={lineTone(k.tone)} />,
-                  ...(k.centre ? [<Line key={`${i}-centre`} dataKey="rfc" stroke="none" dot={{ r: 3 * s, fill: lineTone(k.tone), stroke: "var(--color-cotton)" }} activeDot={false} isAnimationActive={false} />] : []),
+                  ...(k.centre ? [<Line key={`${i}-centre`} dataKey="rfc" stroke="none" dot={{ r: 3 * s, fill: lineTone(k.tone), stroke: "var(--card)" }} activeDot={false} isAnimationActive={false} />] : []),
                 ] : null;
               case "point":
                 return null;
@@ -246,20 +246,20 @@ function TargetMark({ ctx, text, note, s }: { ctx: SparklineContext; text: (x: n
   if (!t?.drawn) return null;
   const label = { value: targetText(t, text), position: "insideTopRight" as const, offset: 2 * s, ...note };
   return t.min !== null && t.max !== null
-    ? <ReferenceArea y1={t.min} y2={t.max} fill="var(--color-band)" fillOpacity={0.45} stroke="none" label={label} />
-    : <ReferenceLine y={(t.min ?? t.max)!} stroke="var(--color-muted)" strokeOpacity={0.6} strokeDasharray="4 3" label={label} />;
+    ? <ReferenceArea y1={t.min} y2={t.max} fill="var(--target-band)" fillOpacity={0.45} stroke="none" label={label} />
+    : <ReferenceLine y={(t.min ?? t.max)!} stroke="var(--muted-foreground)" strokeOpacity={0.6} strokeDasharray="4 3" label={label} />;
 }
 
 /** The latest value's dot (never labelled: the number is the headline), and the highest and lowest with a label each. */
 function RangeMarks({ ctx, text, note, s, strong, bars }: { ctx: SparklineContext; text: (x: number) => string; note: Note; s: number; strong: string; bars: boolean }) {
   const edge = (p: { period: string; value: number }, position: "top" | "bottom") => (
-    <ReferenceDot key={`${position}-${p.period}`} x={p.period} y={p.value} r={bars ? 0 : 2.5 * s} fill="var(--color-cotton)" stroke="var(--color-muted)" strokeWidth={1.25 * s} label={{ value: text(p.value), position, offset: 4 * s, ...note }} />
+    <ReferenceDot key={`${position}-${p.period}`} x={p.period} y={p.value} r={bars ? 0 : 2.5 * s} fill="var(--card)" stroke="var(--muted-foreground)" strokeWidth={1.25 * s} label={{ value: text(p.value), position, offset: 4 * s, ...note }} />
   );
   return (
     <>
       {ctx.high && edge(ctx.high, "top")}
       {ctx.low && edge(ctx.low, bars ? "top" : "bottom")}
-      {!bars && <ReferenceDot x={ctx.last.period} y={ctx.last.value} r={3.5 * s} fill={strong} stroke="var(--color-cotton)" strokeWidth={1.5 * s} />}
+      {!bars && <ReferenceDot x={ctx.last.period} y={ctx.last.value} r={3.5 * s} fill={strong} stroke="var(--card)" strokeWidth={1.5 * s} />}
     </>
   );
 }
@@ -289,7 +289,7 @@ function PeriodTip({ active, row: r, v, label }: { active?: boolean; row?: Row; 
   }
   if (r.fc === undefined) return null;
   return (
-    <div role="tooltip" className="stock widget-text-xs rounded-[var(--radius-input)] px-[0.83em] py-[0.5em]">
+    <div role="tooltip" className="stock widget-text-xs rounded-[var(--radius-control)] px-[0.83em] py-[0.5em]">
       <div className="font-medium">{label(r.period)}</div>
       <div>Forecast: <span className="fig">{formatValue(m, r.fc, ns)}</span></div>
       {r.band && <div className="text-muted-foreground">Likely {formatValue(m, r.band[0], ns)} – {formatValue(m, r.band[1], ns)}</div>}
@@ -314,15 +314,15 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
       <ResponsiveContainer width="100%" height="100%">
         {/* Room on the right for half of the last x label, which is centred on the edge (#16). */}
         <ComposedChart accessibilityLayer={false} margin={{ top: 8 * s, right: 28 * s, bottom: 8 * s, left: 8 * s }}>
-          <CartesianGrid stroke="var(--color-rule)" />
-          <XAxis type="number" dataKey="x" name={x.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(x, n, ns)} tick={tick(12 * s, true)} height={30 * s} stroke="var(--color-rule-2)" />
-          <YAxis type="number" dataKey="y" name={y.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(y, n, ns)} tick={tick(12 * s, true)} width={68 * s} stroke="var(--color-rule-2)" />
+          <CartesianGrid stroke="var(--border)" />
+          <XAxis type="number" dataKey="x" name={x.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(x, n, ns)} tick={tick(12 * s, true)} height={30 * s} stroke="var(--border)" />
+          <YAxis type="number" dataKey="y" name={y.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(y, n, ns)} tick={tick(12 * s, true)} width={68 * s} stroke="var(--border)" />
           <Tooltip
             content={({ payload }) => {
               const p = payload?.[0]?.payload as { period: string; x: number; y: number } | undefined;
               if (!p) return null;
               return (
-                <div className="stock widget-text-xs rounded-[var(--radius-input)] px-[0.83em] py-[0.5em]">
+                <div className="stock widget-text-xs rounded-[var(--radius-control)] px-[0.83em] py-[0.5em]">
                   <div className="font-medium">{periodLabel(p.period, commonPeriod(x.period, y.period), data.yearStart)}</div>
                   <div>{x.name}: <span className="fig">{formatValue(x, p.x, ns)}</span></div>
                   <div>{y.name}: <span className="fig">{formatValue(y, p.y, ns)}</span></div>

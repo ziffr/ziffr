@@ -31,7 +31,7 @@ export function FeedbackPrompt({ askForStar }: { askForStar: boolean }) {
   if (step === "gone") return null;
   const close = () => setStep("gone");
   return (
-    <aside role="complementary" aria-label="Feedback" className="fixed bottom-4 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-background p-4 text-sm shadow-lg">
+    <aside role="complementary" aria-label="Feedback" className="fixed bottom-4 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border border-[var(--border)] bg-background p-4 text-sm shadow-lg">
       {step === "ask" && (
         <>
           <p className="font-medium">Enjoying Ziffr?</p>
@@ -65,7 +65,7 @@ export function FeedbackPrompt({ askForStar }: { askForStar: boolean }) {
           }}
         >
           <label className="block font-medium" htmlFor="feedback-words">What is missing?</label>
-          <textarea id="feedback-words" value={words} onChange={(e) => setWords(e.target.value)} maxLength={1000} rows={3} className="mt-2 w-full rounded-[var(--radius-input)] border border-input bg-background p-2" />
+          <textarea id="feedback-words" value={words} onChange={(e) => setWords(e.target.value)} maxLength={1000} rows={3} className="mt-2 w-full rounded-[var(--radius-control)] border border-input bg-background p-2" />
           <p className="mt-1 text-xs text-muted-foreground">Goes to the people who run this Ziffr, without your name.</p>
           {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
           <div className="mt-3 flex items-center gap-2">

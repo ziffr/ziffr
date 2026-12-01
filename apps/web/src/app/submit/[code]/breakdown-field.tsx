@@ -20,10 +20,10 @@ export function BreakdownField({ numberStyle, name = "breakdown" }: { numberStyl
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={"Germany\t61200\nAustria\t16800"}
-        className="fig mt-2 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 py-2 text-sm"
+        className="fig mt-2 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 py-2 text-sm"
       />
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <label className="inline-flex min-h-8 cursor-pointer max-sm:min-h-11 items-center gap-1.5 rounded-[var(--radius-input)] px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-within:outline-2 focus-within:outline-ring">
+        <label className="inline-flex min-h-8 cursor-pointer max-sm:min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-within:outline-2 focus-within:outline-ring">
           <FileUp aria-hidden className="size-3.5" /> Load a CSV file
           <input
             type="file"

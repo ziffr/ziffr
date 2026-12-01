@@ -33,7 +33,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
   const { role, deck } = view;
   if (!role || !deck) {
     return (
-      <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm">
+      <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm">
         <p className="font-medium">This deck isn&rsquo;t shared with you</p>
         <RequestAccess type="deck" id={id} owner={view.ownerFirstName ?? "the owner"} />
       </div>

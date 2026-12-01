@@ -24,14 +24,14 @@ type Props = {
 /** The pencil in a note's title bar. */
 export function NoteEditButton({ called, onClick }: { called: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={`Edit words of ${called}`} title="Edit words" onMouseDown={(e) => e.stopPropagation()} onClick={onClick} className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-md:-my-1.5 max-md:size-11 max-[420px]:order-2"><PencilLine aria-hidden className="size-4" /></button>
+    <button type="button" aria-label={`Edit words of ${called}`} title="Edit words" onMouseDown={(e) => e.stopPropagation()} onClick={onClick} className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-md:-my-1.5 max-md:size-11 max-[420px]:order-2"><PencilLine aria-hidden className="size-4" /></button>
   );
 }
 
 /** What stands in an empty note for who may write it. */
 export function NoteStart({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex h-full min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--radius-input)] border-2 border-dashed border-[var(--color-rule-2)] p-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><PencilLine aria-hidden className="size-4" /> Write something</button>
+    <button type="button" onClick={onClick} className="flex h-full min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--radius-control)] border-2 border-dashed border-[var(--border)] p-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><PencilLine aria-hidden className="size-4" /> Write something</button>
   );
 }
 

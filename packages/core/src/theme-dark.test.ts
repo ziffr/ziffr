@@ -95,14 +95,14 @@ describe("the Appearance setting", () => {
   });
   it("draws every colour as light-dark(designed, dark) when given the dark variant, and plainly without", () => {
     const v = themeVars(base, base.dark!);
-    expect(v["--color-desk"]).toBe(`light-dark(${base.canvas}, ${base.dark!.canvas})`);
-    expect(v["--color-data"]).toBe(`light-dark(${base.data[0]}, ${base.dark!.data[0]})`);
+    expect(v["--background"]).toBe(`light-dark(${base.canvas}, ${base.dark!.canvas})`);
+    expect(v["--chart-1"]).toBe(`light-dark(${base.data[0]}, ${base.dark!.data[0]})`);
     expect(v.color).toContain("light-dark(");
     expect(JSON.stringify(themeVars(base))).not.toContain("light-dark");
   });
   it("copes with a dark variant that has fewer data colours than the Theme", () => {
     const v = themeVars(base, { ...base.dark!, data: ["#FFFFFF"] });
-    expect(v["--color-data-4"]).toContain("#FFFFFF");
+    expect(v["--chart-4"]).toContain("#FFFFFF");
   });
 });
 

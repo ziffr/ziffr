@@ -18,10 +18,10 @@ const MAX_CHIPS = 3;
 
 /** The colour of each kind: a left edge on the chip. The words (due, Approve:, Task:, Question:) carry the kind too. */
 const KIND_EDGE: Record<Duty["kind"], string> = {
-  value_due: "var(--color-success)",
-  approval: "var(--color-accent-2)",
-  task: "var(--color-ink-2)",
-  question: "var(--color-violet)",
+  value_due: "var(--good)",
+  approval: "var(--ring)",
+  task: "var(--foreground)",
+  question: "var(--chart-4)",
 };
 
 const dayName = (d: string) => format(parseISO(d), "EEE d MMM");
@@ -63,10 +63,10 @@ function Chip({ p, today, compact }: { p: Placed<Duty>; today: string; compact?:
     <Link
       href={d.path}
       style={{ borderLeftColor: KIND_EDGE[d.kind] }}
-      className="block rounded-[var(--radius-sm)] border border-border border-l-[3px] bg-[var(--color-cotton)] px-2 py-1 text-xs leading-snug hover:bg-[var(--color-paper-2)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+      className="block rounded-[var(--radius-sm)] border border-border border-l-[3px] bg-[var(--card)] px-2 py-1 text-xs leading-snug hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span className={cn("block font-medium", compact && "line-clamp-2")}>
-        {d.overdue && <span className="mr-1 rounded-sm bg-[var(--color-error)] px-1 py-px text-xs font-semibold text-background">Overdue</span>}
+        {d.overdue && <span className="mr-1 rounded-sm bg-[var(--bad)] px-1 py-px text-xs font-semibold text-background">Overdue</span>}
         {d.title}
       </span>
       {p.originalDate && <span className="block text-xs text-muted-foreground">{p.originalDate !== today && `from ${dayName(p.originalDate)}, `}{plural(d.lateDays, "working day")} late</span>}
@@ -129,7 +129,7 @@ function Week({ anchor, setAnchor, today, span, placed, weekStart }: { anchor: s
                 tabIndex={day === focusDay ? 0 : -1}
                 aria-label={dayLabel(day, list.length, today)}
                 onKeyDown={(e) => onKeyDown(e, day)}
-                className={cn(cell, "min-h-40", day === today && "bg-[var(--color-paper-2)] ring-2 ring-[var(--color-ink)]", day > span.to && "opacity-45")}
+                className={cn(cell, "min-h-40", day === today && "bg-[var(--muted)] ring-2 ring-[var(--foreground)]", day > span.to && "opacity-45")}
               >
                 <p className={cn("mb-1.5 text-xs", day === today ? "font-semibold" : "text-muted-foreground")}>{format(parseISO(day), "EEE d")}{day === today && " · Today"}</p>
                 <ul className="space-y-1.5">{list.map((p) => <li key={p.entry.key}><Chip p={p} today={today} /></li>)}</ul>
@@ -141,7 +141,7 @@ function Week({ anchor, setAnchor, today, span, placed, weekStart }: { anchor: s
           {days.map((day) => {
             const list = placed.get(day) ?? [];
             return (
-              <li key={day} className={cn("rounded-[var(--radius-sm)] border border-border p-2", day === today && "bg-[var(--color-paper-2)] ring-2 ring-[var(--color-ink)]")}>
+              <li key={day} className={cn("rounded-[var(--radius-sm)] border border-border p-2", day === today && "bg-[var(--muted)] ring-2 ring-[var(--foreground)]")}>
                 <h3 className="mb-1.5 text-sm font-semibold">{day === today ? `Today, ${dayName(day)}` : dayName(day)}</h3>
                 {list.length ? <ul className="space-y-1.5">{list.map((p) => <li key={p.entry.key}><Chip p={p} today={today} /></li>)}</ul> : <p className="text-xs text-muted-foreground">Nothing to do.</p>}
               </li>
@@ -181,7 +181,7 @@ function Month({ anchor, setAnchor, today, span, placed, weekStart }: { anchor: 
                 aria-current={date === today ? "date" : undefined}
                 onClick={() => setPicked(date)}
                 onKeyDown={(e) => onKeyDown(e, date)}
-                className={cn(cell, "min-h-14 cursor-pointer md:min-h-28", (!inMonth || date > span.to) && "opacity-45", date === today && "bg-[var(--color-paper-2)] ring-2 ring-[var(--color-ink)]", date === inView && "outline-2 outline-offset-1 outline-[var(--color-focus)]")}
+                className={cn(cell, "min-h-14 cursor-pointer md:min-h-28", (!inMonth || date > span.to) && "opacity-45", date === today && "bg-[var(--muted)] ring-2 ring-[var(--foreground)]", date === inView && "outline-2 outline-offset-1 outline-[var(--ring)]")}
               >
                 <p className={cn("text-xs", date === today ? "font-semibold" : "text-muted-foreground")}>{Number(date.slice(8))}</p>
                 {/* A phone has no room for chips: a dot per duty, in its kind's colour; the day's list is below the grid. */}
@@ -215,7 +215,7 @@ export function ScheduleViews({ person, list, today, span, overdue, days, weekSt
   const pick = (v: View) => { setChosen(v); remember(person, v); };
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="View" className="inline-flex rounded-[var(--radius-stock)] border border-border p-0.5">
+      <div role="radiogroup" aria-label="View" className="inline-flex rounded-[var(--radius-card)] border border-border p-0.5">
         {VIEWS.map((v) => (
           <button
             key={v.id}

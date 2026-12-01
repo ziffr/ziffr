@@ -109,7 +109,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
           {licenses.map((l) => (
             <li key={l.id}>
               <label className="flex min-h-11 items-start gap-2 py-1">
-                <input type="radio" name={`${base}-license`} value={l.id} checked={words.license === l.id} onChange={() => setWords({ ...words, license: l.id })} className="mt-0.5 accent-[var(--color-ink)]" />
+                <input type="radio" name={`${base}-license`} value={l.id} checked={words.license === l.id} onChange={() => setWords({ ...words, license: l.id })} className="mt-0.5 accent-[var(--foreground)]" />
                 <span>{l.name}<span className="block text-xs text-muted-foreground">{l.says}</span></span>
               </label>
             </li>

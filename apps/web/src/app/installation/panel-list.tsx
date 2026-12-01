@@ -33,5 +33,5 @@ export function PanelPager({ path, noun, total, page, pages, search }: { path: s
 
 /** A word in a frame for how a row stands, never a colour alone. */
 export function PanelBadge({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
-  return <span className={`inline-flex items-center rounded-[var(--radius-input)] border px-1.5 text-xs ${strong ? "border-destructive font-medium text-destructive" : "border-[var(--color-rule-2)] text-[var(--color-ink-2)]"}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-[var(--radius-control)] border px-1.5 text-xs ${strong ? "border-destructive font-medium text-destructive" : "border-[var(--border)] text-[var(--foreground)]"}`}>{children}</span>;
 }

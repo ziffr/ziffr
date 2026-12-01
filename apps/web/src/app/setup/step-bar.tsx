@@ -47,7 +47,7 @@ function DesktopBar({ steps, current }: { steps: SetupStep[]; current: SetupStep
               <Link
                 href={`/setup?step=${s.id}`}
                 aria-current={here ? "step" : undefined}
-                className={`flex flex-col rounded-[var(--radius-input)] border px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${here ? "border-foreground/40 bg-card font-semibold" : "border-transparent text-muted-foreground hover:bg-card"}`}
+                className={`flex flex-col rounded-[var(--radius-control)] border px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${here ? "border-foreground/40 bg-card font-semibold" : "border-transparent text-muted-foreground hover:bg-card"}`}
               >
                 <span>{i + 1}. {STEP_INFO[s.id].label}</span>
                 <span className="text-xs font-normal">{stateOf(s)}</span>

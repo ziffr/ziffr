@@ -157,7 +157,7 @@ export async function addElement(pptx: Pptx, slide: Slide, props: ElementProps, 
   // they are drawn, and so named in the file, in Arial.
   if (!theme) {
     host.style.fontFamily = FONTS.arial.stack;
-    for (const k of ["--font-display", "--font-body"]) host.style.setProperty(k, FONTS.arial.stack);
+    for (const k of ["--font-heading", "--font-sans"]) host.style.setProperty(k, FONTS.arial.stack);
   }
   document.body.appendChild(host);
   const root = createRoot(host);

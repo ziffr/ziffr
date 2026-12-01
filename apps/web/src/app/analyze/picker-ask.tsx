@@ -7,7 +7,7 @@ import type { CanvasMetric, EntryView } from "@ziffr/core/analysis-picker";
 import type { SettingDef, SlotDef } from "@ziffr/core/method-picker";
 import { questionFor, type Picked } from "@ziffr/core/method-picker-names";
 
-const FIELD = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+const FIELD = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 /** What the person has chosen so far: the Metrics of each Slot, and each setting as typed. */
 export type Answers = { slots: Record<string, number[]>; settings: Record<string, string> };
@@ -83,7 +83,7 @@ export function AskForm({ entry, title, canvas, answers, onChange, onRun, pendin
   return (
     <form
       aria-label={title}
-      className="mt-3 space-y-3 border-t border-[var(--color-rule-2)] pt-3"
+      className="mt-3 space-y-3 border-t border-[var(--border)] pt-3"
       onSubmit={(ev) => { ev.preventDefault(); onRun(); }}
     >
       {/* The row above already names the question; the title is repeated only when the chosen Metrics have changed it. */}
@@ -96,7 +96,7 @@ export function AskForm({ entry, title, canvas, answers, onChange, onRun, pendin
           <SettingQuestion key={d.id} def={d} value={answers.settings[d.id] ?? ""} onChange={(v) => onChange({ ...answers, settings: { ...answers.settings, [d.id]: v } })} />
         ))}
       </div>
-      <button type="submit" disabled={pending} className="stock min-h-9 rounded-[var(--radius-stock)] px-3 text-sm disabled:opacity-50">{pending ? "Working it out…" : "Work it out"}</button>
+      <button type="submit" disabled={pending} className="stock min-h-9 rounded-[var(--radius-card)] px-3 text-sm disabled:opacity-50">{pending ? "Working it out…" : "Work it out"}</button>
     </form>
   );
 }

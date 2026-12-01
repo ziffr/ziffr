@@ -9,7 +9,7 @@ import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import type { ChartLine, LinesChart } from "@ziffr/core/result-chart";
 import { levelName, lineName, markName } from "./words";
 
-const COLORS = ["var(--color-data)", "var(--color-accent)"];
+const COLORS = ["var(--chart-1)", "var(--ring)"];
 const SHAPES = ["circle", "square"] as const;
 type Row = { period: string } & Record<string, number | string | null>;
 type Side = "left" | "right";
@@ -27,7 +27,7 @@ function dotOf(shape: (typeof SHAPES)[number], color: string, key: string) {
   const Mark = ({ cx, cy, index, payload }: { cx?: number; cy?: number; index?: number; payload?: Row }) => {
     const v = payload?.[key];
     if (cx === undefined || cy === undefined || typeof v !== "number") return <g key={index} />;
-    const common = { "data-period": payload!.period, "data-value": v, fill: "var(--color-cotton)", stroke: color, strokeWidth: 1.5 };
+    const common = { "data-period": payload!.period, "data-value": v, fill: "var(--card)", stroke: color, strokeWidth: 1.5 };
     return shape === "square" ? <rect key={index} x={cx - 3} y={cy - 3} width={6} height={6} {...common} /> : <circle key={index} cx={cx} cy={cy} r={3} {...common} />;
   };
   return Mark;
@@ -39,13 +39,13 @@ function Legend({ c, both }: { c: LinesChart; both: boolean }) {
     <ul className="m-0 mb-1 flex list-none flex-wrap gap-x-4 gap-y-0.5 p-0 text-xs text-muted-foreground">
       {c.lines.map((l, k) => (
         <li key={k} className="flex items-center gap-1.5">
-          <svg width="22" height="10" aria-hidden><line x1="0" x2="22" y1="5" y2="5" stroke={COLORS[k % 2]} strokeWidth="2" strokeDasharray={dashOf(l, k)} />{SHAPES[k % 2] === "square" ? <rect x="8" y="2" width="6" height="6" fill="var(--color-cotton)" stroke={COLORS[k % 2]} /> : <circle cx="11" cy="5" r="3" fill="var(--color-cotton)" stroke={COLORS[k % 2]} />}</svg>
+          <svg width="22" height="10" aria-hidden><line x1="0" x2="22" y1="5" y2="5" stroke={COLORS[k % 2]} strokeWidth="2" strokeDasharray={dashOf(l, k)} />{SHAPES[k % 2] === "square" ? <rect x="8" y="2" width="6" height="6" fill="var(--card)" stroke={COLORS[k % 2]} /> : <circle cx="11" cy="5" r="3" fill="var(--card)" stroke={COLORS[k % 2]} />}</svg>
           <span dir="auto">{lineName(l)}{both ? ` (${l.scale} axis)` : ""}</span>
         </li>
       ))}
-      {(c.levels ?? []).map((l, k) => <li key={`l${k}`} className="flex items-center gap-1.5"><svg width="22" height="10" aria-hidden><line x1="0" x2="22" y1="5" y2="5" stroke="var(--color-ink)" strokeWidth="1.5" strokeDasharray={l.kind === "actual" ? undefined : "2 3"} /></svg>{levelName(l)}</li>)}
-      {c.band && <li className="flex items-center gap-1.5"><svg width="22" height="10" aria-hidden><rect width="22" height="10" fill="var(--color-band)" stroke="var(--color-rule-2)" /></svg>{levelName(c.band)}</li>}
-      {(c.marks ?? []).map((m, k) => <li key={`m${k}`} className="flex items-center gap-1.5"><svg width="22" height="10" aria-hidden><line x1="11" x2="11" y1="0" y2="10" stroke="var(--color-ink)" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{markName(m)}</li>)}
+      {(c.levels ?? []).map((l, k) => <li key={`l${k}`} className="flex items-center gap-1.5"><svg width="22" height="10" aria-hidden><line x1="0" x2="22" y1="5" y2="5" stroke="var(--foreground)" strokeWidth="1.5" strokeDasharray={l.kind === "actual" ? undefined : "2 3"} /></svg>{levelName(l)}</li>)}
+      {c.band && <li className="flex items-center gap-1.5"><svg width="22" height="10" aria-hidden><rect width="22" height="10" fill="var(--target-band)" stroke="var(--border)" /></svg>{levelName(c.band)}</li>}
+      {(c.marks ?? []).map((m, k) => <li key={`m${k}`} className="flex items-center gap-1.5"><svg width="22" height="10" aria-hidden><line x1="11" x2="11" y1="0" y2="10" stroke="var(--foreground)" strokeWidth="1.5" strokeDasharray="3 2" /></svg>{markName(m)}</li>)}
     </ul>
   );
 }
@@ -63,30 +63,30 @@ export function LinesView({ chart: c, style, yearStart }: { chart: LinesChart; s
       <div style={{ height: 240 }} data-chart="lines">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-rule)" />
-            <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, c.span, yearStart, true)} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={24} stroke="var(--color-rule-2)" />
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, c.span, yearStart, true)} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} minTickGap={24} stroke="var(--border)" />
             {sides.map((s) => {
               const { axis, unit } = axes[s];
               const text = axisLabels(unit, axis.ticks, axis.step, style);
-              return <YAxis key={s} yAxisId={s} orientation={s} domain={axis.domain} ticks={axis.ticks} interval={0} tickFormatter={(v: number) => text[axis.ticks.indexOf(v)] ?? compactValue(unit, v, style)} tick={{ fontSize: 12, fill: "var(--color-muted)", fontFamily: "var(--font-outlier)" }} width={68} stroke="var(--color-rule-2)" />;
+              return <YAxis key={s} yAxisId={s} orientation={s} domain={axis.domain} ticks={axis.ticks} interval={0} tickFormatter={(v: number) => text[axis.ticks.indexOf(v)] ?? compactValue(unit, v, style)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />;
             })}
             <Tooltip
               content={({ active, payload }) => {
                 const r = payload?.[0]?.payload as Row | undefined;
                 if (!active || !r) return null;
                 return (
-                  <div className="stock rounded-[var(--radius-input)] px-2.5 py-1.5 text-xs">
+                  <div className="stock rounded-[var(--radius-control)] px-2.5 py-1.5 text-xs">
                     <div className="font-medium">{label(r.period)}</div>
                     {c.lines.map((l, k) => typeof r[`v${k}`] === "number" && <div key={k}>{lineName(l)}: <span className="fig">{formatValue(l.unit, r[`v${k}`] as number, style)}</span></div>)}
                   </div>
                 );
               }}
             />
-            {c.band && <ReferenceArea yAxisId="left" x1={c.band.from} x2={c.band.to} y1={c.band.lo} y2={c.band.hi} fill="var(--color-band)" fillOpacity={0.8} stroke="var(--color-rule-2)" strokeDasharray="2 3" ifOverflow="extendDomain" />}
+            {c.band && <ReferenceArea yAxisId="left" x1={c.band.from} x2={c.band.to} y1={c.band.lo} y2={c.band.hi} fill="var(--target-band)" fillOpacity={0.8} stroke="var(--border)" strokeDasharray="2 3" ifOverflow="extendDomain" />}
             {(c.levels ?? []).map((l, k) => (l.from === l.to
-              ? <ReferenceDot key={k} yAxisId="left" x={l.from} y={l.value} r={5} fill="var(--color-ink)" stroke="var(--color-cotton)" data-level={l.kind} data-value={l.value} />
-              : <ReferenceLine key={k} yAxisId="left" segment={[{ x: l.from, y: l.value }, { x: l.to, y: l.value }]} stroke="var(--color-ink)" strokeWidth={1.5} strokeDasharray={l.kind === "actual" ? undefined : "2 3"} data-level={l.kind} data-value={l.value} />))}
-            {(c.marks ?? []).map((m, k) => <ReferenceLine key={`m${k}`} yAxisId={sides[0]} x={m.period} stroke="var(--color-ink)" strokeWidth={1.5} strokeDasharray="3 2" />)}
+              ? <ReferenceDot key={k} yAxisId="left" x={l.from} y={l.value} r={5} fill="var(--foreground)" stroke="var(--card)" data-level={l.kind} data-value={l.value} />
+              : <ReferenceLine key={k} yAxisId="left" segment={[{ x: l.from, y: l.value }, { x: l.to, y: l.value }]} stroke="var(--foreground)" strokeWidth={1.5} strokeDasharray={l.kind === "actual" ? undefined : "2 3"} data-level={l.kind} data-value={l.value} />))}
+            {(c.marks ?? []).map((m, k) => <ReferenceLine key={`m${k}`} yAxisId={sides[0]} x={m.period} stroke="var(--foreground)" strokeWidth={1.5} strokeDasharray="3 2" />)}
             {c.lines.map((l: ChartLine, k) => (
               <Line key={k} yAxisId={l.scale} dataKey={`v${k}`} stroke={COLORS[k % 2]} strokeWidth={1.75} strokeDasharray={dashOf(l, k)} isAnimationActive={false} connectNulls={false} activeDot={false} dot={drawn ? dotOf(SHAPES[k % 2], COLORS[k % 2], `v${k}`) : false} />
             ))}

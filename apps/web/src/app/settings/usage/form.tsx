@@ -37,7 +37,7 @@ export function ArchiveSuggestions({ items }: { items: { id: number; name: strin
         {items.map((m) => (
           <li key={m.id}>
             <label className="flex min-h-10 items-center gap-3 px-3 py-2">
-              <input type="checkbox" checked={chosen.has(m.id)} onChange={() => toggle(m.id)} className="size-4 accent-[var(--color-ink)]" />
+              <input type="checkbox" checked={chosen.has(m.id)} onChange={() => toggle(m.id)} className="size-4 accent-[var(--foreground)]" />
               <span className="font-medium">{m.name}</span>
               <span className="ml-auto text-xs text-muted-foreground">{m.why}</span>
             </label>

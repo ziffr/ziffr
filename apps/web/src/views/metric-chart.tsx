@@ -110,25 +110,25 @@ export function MetricChart({
           data={rows}
           margin={{ top: 12, right: 12, bottom: 0, left: 8 }}
         >
-          <CartesianGrid vertical={false} stroke="var(--color-rule)" />
+          <CartesianGrid vertical={false} stroke="var(--border)" />
           {(metric.target_min !== null || metric.target_max !== null) && (
             <ReferenceArea
               y1={metric.target_min ?? domain[0]}
               y2={metric.target_max ?? domain[1]}
-              fill="var(--color-band)"
+              fill="var(--target-band)"
               fillOpacity={0.6}
               stroke="none"
               ifOverflow="extendDomain"
             />
           )}
-          <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, mp, yearStart, true)} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={24} stroke="var(--color-rule-2)" />
-          <YAxis domain={domain} ticks={axis.ticks.length ? axis.ticks : undefined} interval={axis.ticks.length ? 0 : undefined} tickFormatter={(v) => axisText.get(v) ?? compactValue(metric, v, numberStyle)} tick={{ fontSize: 12, fill: "var(--color-muted)", fontFamily: "var(--font-outlier)" }} width={68} stroke="var(--color-rule-2)" />
+          <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, mp, yearStart, true)} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} minTickGap={24} stroke="var(--border)" />
+          <YAxis domain={domain} ticks={axis.ticks.length ? axis.ticks : undefined} interval={axis.ticks.length ? 0 : undefined} tickFormatter={(v) => axisText.get(v) ?? compactValue(metric, v, numberStyle)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />
           <Tooltip
             content={({ active, payload }) => {
               const r = payload?.[0]?.payload as Row | undefined;
               if (!active || !r) return null;
               return (
-                <div className="stock rounded-[var(--radius-input)] px-2.5 py-1.5 text-xs">
+                <div className="stock rounded-[var(--radius-control)] px-2.5 py-1.5 text-xs">
                   <div className="font-medium">{label(r.period)}</div>
                   {r.value !== undefined || r.partial !== undefined ? (
                     <>
@@ -145,13 +145,13 @@ export function MetricChart({
               );
             }}
           />
-          <Area dataKey="band" stroke="none" fill="var(--color-data)" fillOpacity={0.07} isAnimationActive={false} />
-          <Line dataKey="fc" stroke="var(--color-muted)" strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-          {targetLine?.length ? <Line dataKey="target" stroke="var(--color-muted)" strokeWidth={1} strokeOpacity={0.8} dot={false} isAnimationActive={false} connectNulls /> : null}
-          {toDate && <Line dataKey="partial" stroke="var(--color-data)" strokeWidth={1.75} strokeDasharray="2 3" isAnimationActive={false} activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number; payload?: Row }) => (p.cx === undefined || p.cy === undefined || p.payload?.value !== undefined || p.payload?.partial === undefined ? <g key={p.index} /> : <circle key={p.index} data-to-date cx={p.cx} cy={p.cy} r={3} fill="var(--color-cotton)" stroke="var(--color-data)" strokeWidth={1.5} strokeDasharray="2 1.5" />)} />}
+          <Area dataKey="band" stroke="none" fill="var(--chart-1)" fillOpacity={0.07} isAnimationActive={false} />
+          <Line dataKey="fc" stroke="var(--muted-foreground)" strokeDasharray="5 4" dot={false} isAnimationActive={false} />
+          {targetLine?.length ? <Line dataKey="target" stroke="var(--muted-foreground)" strokeWidth={1} strokeOpacity={0.8} dot={false} isAnimationActive={false} connectNulls /> : null}
+          {toDate && <Line dataKey="partial" stroke="var(--chart-1)" strokeWidth={1.75} strokeDasharray="2 3" isAnimationActive={false} activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number; payload?: Row }) => (p.cx === undefined || p.cy === undefined || p.payload?.value !== undefined || p.payload?.partial === undefined ? <g key={p.index} /> : <circle key={p.index} data-to-date cx={p.cx} cy={p.cy} r={3} fill="var(--card)" stroke="var(--chart-1)" strokeWidth={1.5} strokeDasharray="2 1.5" />)} />}
           <Line
             dataKey="value"
-            stroke="var(--color-data)"
+            stroke="var(--chart-1)"
             strokeWidth={1.75}
             isAnimationActive={false}
             activeDot={false}
@@ -162,19 +162,19 @@ export function MetricChart({
                 <g key={p.index} data-period={period} onClick={onSelect ? () => onSelect(period) : undefined} onContextMenu={onPointContext ? () => onPointContext(period) : undefined} className={onSelect ? "cursor-pointer" : undefined}>
                   {(onSelect || onPointContext) && <circle cx={p.cx} cy={p.cy} r={12} fill="transparent" />}
                   {partial?.(period) ? (
-                    <circle data-partial cx={p.cx} cy={p.cy} r={4} fill="var(--color-cotton)" stroke="var(--color-data)" strokeWidth={1.5} strokeDasharray="2 2" />
-                  ) : points.length < 40 && <circle cx={p.cx} cy={p.cy} r={3} fill="var(--color-cotton)" stroke="var(--color-data)" strokeWidth={1.5} />}
+                    <circle data-partial cx={p.cx} cy={p.cy} r={4} fill="var(--card)" stroke="var(--chart-1)" strokeWidth={1.5} strokeDasharray="2 2" />
+                  ) : points.length < 40 && <circle cx={p.cx} cy={p.cy} r={3} fill="var(--card)" stroke="var(--chart-1)" strokeWidth={1.5} />}
                 </g>
               );
             }}
           />
           {markers.map((p) =>
             byPeriod.get(p)?.value !== undefined ? (
-              <ReferenceDot key={p} x={p} y={byPeriod.get(p)!.value!} r={9} fill="none" stroke="var(--color-ink)" strokeWidth={1.5} strokeDasharray="3 2" />
+              <ReferenceDot key={p} x={p} y={byPeriod.get(p)!.value!} r={9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} strokeDasharray="3 2" />
             ) : null,
           )}
           {selected && byPeriod.get(selected)?.value !== undefined && (
-            <ReferenceDot x={selected} y={byPeriod.get(selected)!.value!} r={7} fill="var(--color-ink)" stroke="var(--color-cotton)" strokeWidth={2} />
+            <ReferenceDot x={selected} y={byPeriod.get(selected)!.value!} r={7} fill="var(--foreground)" stroke="var(--card)" strokeWidth={2} />
           )}
         </ComposedChart>
       </ResponsiveContainer>

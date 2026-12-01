@@ -68,12 +68,12 @@ function annotationMarks(anns: Annotation[] | undefined, items: { label: string;
     const t = resolveAnchor(items, a.anchor);
     if (!t) continue; // the data moved on: the annotation hides rather than point at the wrong thing
     const lift = span * 0.2;
-    if (a.kind === "ring") marks.push(Plot.dot([t], { x: "label", y: "top", dy: -9, r: 25, stroke: "var(--color-accent-2)", strokeWidth: 2, fill: "none" }));
+    if (a.kind === "ring") marks.push(Plot.dot([t], { x: "label", y: "top", dy: -9, r: 25, stroke: "var(--ring)", strokeWidth: 2, fill: "none" }));
     if (a.kind === "callout" && a.text) {
-      marks.push(Plot.text([t], { x: "label", y: (d: typeof t) => d.top + lift, text: () => a.text!, fill: "var(--color-accent-2)", fontWeight: 600, fontSize: 12, lineWidth: 12, dy: -6 }));
-      if (a.arrow !== false) marks.push(Plot.arrow([t], { x1: "label", x2: "label", y1: (d: typeof t) => d.top + lift, y2: "top", stroke: "var(--color-accent-2)", insetStart: 4, insetEnd: 18, headLength: 6 }));
+      marks.push(Plot.text([t], { x: "label", y: (d: typeof t) => d.top + lift, text: () => a.text!, fill: "var(--ring)", fontWeight: 600, fontSize: 12, lineWidth: 12, dy: -6 }));
+      if (a.arrow !== false) marks.push(Plot.arrow([t], { x1: "label", x2: "label", y1: (d: typeof t) => d.top + lift, y2: "top", stroke: "var(--ring)", insetStart: 4, insetEnd: 18, headLength: 6 }));
     }
-    if (a.kind === "note" && a.text) marks.push(Plot.text([t], { x: "label", y: "top", text: () => a.text!, dy: -26, fill: "var(--color-muted)", fontSize: 11, lineWidth: 12 }));
+    if (a.kind === "note" && a.text) marks.push(Plot.text([t], { x: "label", y: "top", text: () => a.text!, dy: -26, fill: "var(--muted-foreground)", fontSize: 11, lineWidth: 12 }));
   }
   return marks;
 }
@@ -104,7 +104,7 @@ function usePlot(draw: (width: number, height: number, el: HTMLElement) => Eleme
   return box;
 }
 
-const STYLE = { fontFamily: "var(--font-body)", fontSize: "clamp(12px, 1.2cqw, calc(18px * var(--widget-scale, 1)))", color: "var(--color-muted)", background: "transparent", overflow: "visible" };
+const STYLE = { fontFamily: "var(--font-sans)", fontSize: "clamp(12px, 1.2cqw, calc(18px * var(--widget-scale, 1)))", color: "var(--muted-foreground)", background: "transparent", overflow: "visible" };
 
 /** How wide each text is in the chart's own type, measured in `el` so the container's font size counts. */
 function textWidths(el: HTMLElement, texts: string[], fontWeight: number): number[] {
@@ -138,8 +138,8 @@ function PeriodBars({ m, data, panel, domain }: { m: Metric; data: CanvasData; p
         x: { type: "band", domain: rows.map((r) => r.label), ticks: named.map((i) => rows[i].label), label: null, tickSize: 0, padding: 0.18 },
         y: { axis: null, domain: domain ?? undefined, nice: true, zero: true },
         marks: [
-          Plot.barY(rows, { x: "label", y: "value", fill: (r: Bar) => (hl(r) ? "var(--color-accent-2)" : "var(--color-rule-2)") }),
-          Plot.ruleY([0], { stroke: "var(--color-data)" }),
+          Plot.barY(rows, { x: "label", y: "value", fill: (r: Bar) => (hl(r) ? "var(--ring)" : "var(--border)") }),
+          Plot.ruleY([0], { stroke: "var(--chart-1)" }),
           // dy and fontWeight are constants in Plot, so labels split by sign and emphasis.
           ...[
             [rows.filter((r) => r.value >= 0 && !hl(r)), -9, 400],
@@ -147,9 +147,9 @@ function PeriodBars({ m, data, panel, domain }: { m: Metric; data: CanvasData; p
             [rows.filter((r) => r.value >= 0 && hl(r)), -9, 700],
             [rows.filter((r) => r.value < 0 && hl(r)), 11, 700],
           ].map(([subset, dy, weight]) =>
-            Plot.text((subset as Bar[]).filter((r) => labelled.has(rows.indexOf(r))), { x: "label", y: "value", text: (r: Bar) => texts[rows.indexOf(r)], dy: dy as number, fill: "var(--color-print)", fontWeight: weight as number }),
+            Plot.text((subset as Bar[]).filter((r) => labelled.has(rows.indexOf(r))), { x: "label", y: "value", text: (r: Bar) => texts[rows.indexOf(r)], dy: dy as number, fill: "var(--card-foreground)", fontWeight: weight as number }),
           ),
-          ...(ref ? [Plot.ruleY([ref.value], { stroke: "var(--color-accent-2)", strokeDasharray: "5 4" }), Plot.text([ref], { y: "value", frameAnchor: "right", dx: 38, text: "label", fill: "var(--color-accent-2)" })] : []),
+          ...(ref ? [Plot.ruleY([ref.value], { stroke: "var(--ring)", strokeDasharray: "5 4" }), Plot.text([ref], { y: "value", frameAnchor: "right", dx: 38, text: "label", fill: "var(--ring)" })] : []),
           ...annotationMarks(panel.annotations, rows.map((r) => ({ ...r, top: Math.max(0, r.value) })), Math.max(...rows.map((r) => Math.abs(r.value)), 1)),
         ],
       });
@@ -233,7 +233,7 @@ export function bridgeSteps(m: Metric, data: CanvasData, panel: Panel): { steps:
 function Bridge({ m, data, panel }: { m: Metric; data: CanvasData; panel: Panel }) {
   const { steps, note } = bridgeSteps(m, data, panel);
   const ref = panel.refLine?.kind === "constant" && panel.refLine.value !== undefined ? { value: panel.refLine.value, label: panel.refLine.label ?? compactValue(m, panel.refLine.value, data.numberStyle) } : null;
-  const fill = (s: Step) => (s.kind === "down" ? "var(--color-error)" : s.kind === "up" ? "var(--color-success)" : s.key === "e" ? "var(--color-data)" : "var(--color-rule-2)");
+  const fill = (s: Step) => (s.kind === "down" ? "var(--bad)" : s.kind === "up" ? "var(--good)" : s.key === "e" ? "var(--chart-1)" : "var(--border)");
   // A variance bridge zooms to the band where the steps happen (totals are cut at the bottom, as in finance);
   // a bridge of one breakdown's rows starts at zero, like the CFO's walk from gross to net.
   const variance = panel.bridge?.mode === "variance";
@@ -253,13 +253,13 @@ function Bridge({ m, data, panel }: { m: Metric; data: CanvasData; panel: Panel 
         marks: [
           // Only the bars are clipped (totals cut at the zoomed floor); labels and callouts may sit above.
           Plot.barY(steps, { x: "label", y1: (x: Step) => (variance && x.kind === "total" ? domain![0] : x.start), y2: "end", fill, clip: true }),
-          Plot.tickY(connectors, { x: "label", y: "y", stroke: "var(--color-muted)", strokeDasharray: "2 3" }),
+          Plot.tickY(connectors, { x: "label", y: "y", stroke: "var(--muted-foreground)", strokeDasharray: "2 3" }),
           Plot.text(steps, {
             x: "label", y: (x: Step) => Math.max(x.start, x.end), dy: -10,
             text: (x: Step) => (x.kind === "total" ? compactValue(m, x.end, data.numberStyle) : `${x.end - x.start > 0 ? "+" : MINUS}${compactValue(m, Math.abs(x.end - x.start), data.numberStyle)}`),
-            fill: (x: Step) => (x.kind === "down" ? "var(--color-error)" : "var(--color-print)"), fontWeight: 700, fontSize: 13,
+            fill: (x: Step) => (x.kind === "down" ? "var(--bad)" : "var(--card-foreground)"), fontWeight: 700, fontSize: 13,
           }),
-          ...(ref ? [Plot.ruleY([ref.value], { stroke: "var(--color-accent-2)", strokeDasharray: "5 4" }), Plot.text([ref], { y: "value", frameAnchor: "right", dx: 42, text: "label", fill: "var(--color-accent-2)" })] : []),
+          ...(ref ? [Plot.ruleY([ref.value], { stroke: "var(--ring)", strokeDasharray: "5 4" }), Plot.text([ref], { y: "value", frameAnchor: "right", dx: 42, text: "label", fill: "var(--ring)" })] : []),
           ...annotationMarks(
             panel.annotations,
             steps.map((x) => ({ label: x.label, value: x.end, top: Math.max(x.start, x.end), delta: x.kind === "total" ? undefined : x.end - x.start })),
@@ -290,7 +290,7 @@ export function PanelView({ panel, data, render }: { panel: Panel; data: CanvasD
       <div className="grid min-h-0 flex-1 gap-4" style={{ gridTemplateColumns: `repeat(${ms.length}, minmax(0, 1fr))` }}>
         {ms.map((m) => (
           <div key={m.id} className="flex min-h-0 min-w-0 flex-col">
-            {(ms.length > 1 || panel.title) && <div className="mb-1 text-center widget-text-sm font-semibold text-[var(--color-print)]">{ms.length > 1 ? m.name : panel.title}</div>}
+            {(ms.length > 1 || panel.title) && <div className="mb-1 text-center widget-text-sm font-semibold text-[var(--card-foreground)]">{ms.length > 1 ? m.name : panel.title}</div>}
             <div className="min-h-0 flex-1">{render(m, domain)}</div>
           </div>
         ))}

@@ -27,9 +27,9 @@ export function DesignRange({ figures, tone, caption }: { figures: RangeFigures 
           <li key={i} aria-hidden className="widget-text-xs grid grid-cols-[minmax(0,8em)_minmax(4em,1fr)_minmax(0,auto)] items-center gap-[0.67em]" data-range={r.label}>
             <span dir="auto" title={r.label}>{fitWords(r.label, 14, 2).map((l, k) => <span key={k} className="block whitespace-nowrap">{l}</span>)}</span>
             <span className="relative block h-[1.2em]">
-              <span className="absolute inset-y-0 border-l border-[var(--color-rule-2)]" style={{ left: `${at(0)}%` }} />
+              <span className="absolute inset-y-0 border-l border-[var(--border)]" style={{ left: `${at(0)}%` }} />
               <span className="absolute top-1/2 h-[0.5em] -translate-y-1/2 rounded-full" style={{ left: `${at(r.low)}%`, width: `${at(r.high) - at(r.low)}%`, minWidth: "3px", background: colour, opacity: 0.35, border: `1px solid ${colour}` }} />
-              {r.centre !== null && <span className="absolute top-1/2 size-[0.8em] -translate-x-1/2 -translate-y-1/2 rotate-45" style={{ left: `${at(r.centre)}%`, background: "var(--color-ink)" }} />}
+              {r.centre !== null && <span className="absolute top-1/2 size-[0.8em] -translate-x-1/2 -translate-y-1/2 rotate-45" style={{ left: `${at(r.centre)}%`, background: "var(--foreground)" }} />}
             </span>
             <span className="fig text-right text-muted-foreground">{r.centreText !== null ? `${r.centreText} · ` : ""}{r.lowText} to {r.highText}</span>
           </li>

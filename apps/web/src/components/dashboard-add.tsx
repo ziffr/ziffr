@@ -180,7 +180,7 @@ export function GridStage({ width, scale, card, children }: { width: number; sca
             data-add-card
             onClick={card.onOpen}
             style={box}
-            className={cn("absolute flex flex-col items-center justify-center gap-1 overflow-hidden rounded-[var(--radius-card)] border-2 border-dashed border-[var(--color-rule-2)] p-2 text-center text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring", card.hidden && "pointer-events-none invisible")}
+            className={cn("absolute flex flex-col items-center justify-center gap-1 overflow-hidden rounded-[var(--radius-card)] border-2 border-dashed border-[var(--border)] p-2 text-center text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring", card.hidden && "pointer-events-none invisible")}
           >
             <span className="flex items-center gap-1.5 font-medium"><Plus aria-hidden className="size-4" /> Add widget</span>
             <span className="text-xs text-muted-foreground">{card.first ? "Show your first number" : "Show another number"}</span>

@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 /** A dashed, labelled "Demo controls" box around demo-only buttons, with one line on what they pretend. */
 export function DemoControls({ hint, children, className }: { hint: string; children?: React.ReactNode; className?: string }) {
   return (
-    <section aria-label="Demo controls" className={cn("rounded-[var(--radius-card)] border border-dashed border-[var(--color-accent-2)] p-4", className)}>
-      <h2 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--color-accent-2)] uppercase"><FlaskConical aria-hidden className="size-3.5" /> Demo controls</h2>
+    <section aria-label="Demo controls" className={cn("rounded-[var(--radius-card)] border border-dashed border-[var(--ring)] p-4", className)}>
+      <h2 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--ring)] uppercase"><FlaskConical aria-hidden className="size-3.5" /> Demo controls</h2>
       <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
       {children && <div className="mt-3">{children}</div>}
     </section>

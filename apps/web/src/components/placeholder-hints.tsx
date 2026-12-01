@@ -5,7 +5,7 @@ import { PLACEHOLDERS } from "@ziffr/core/placeholders";
 /** The Placeholders a text may use, folded away until wanted; `about` says whose other Metrics `{metric 2}` means. */
 export function PlaceholderHints({ about = "the widget" }: { about?: string }) {
   return (
-    <details className="rounded-[var(--radius-input)] border border-border p-2 text-xs text-muted-foreground">
+    <details className="rounded-[var(--radius-control)] border border-border p-2 text-xs text-muted-foreground">
       <summary className="cursor-pointer font-medium text-foreground">Words that fill themselves in</summary>
       <ul className="mt-1.5 space-y-0.5">
         {PLACEHOLDERS.map((p) => <li key={p.key}><code className="fig text-foreground">{`{${p.key}}`}</code> {p.hint}</li>)}

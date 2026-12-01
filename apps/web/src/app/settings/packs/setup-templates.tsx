@@ -5,7 +5,7 @@
 import type { PackSetupOptions } from "@ziffr/core/pack-setup";
 import { openSlots } from "./setup-defaults";
 
-const field = "h-8 max-w-full rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
+const field = "h-8 max-w-full rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 type Dashboard = PackSetupOptions["dashboards"][number];
 type Flow = PackSetupOptions["workflows"][number];

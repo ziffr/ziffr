@@ -64,7 +64,7 @@ const BLANK: MetricDescription = {
   attainment_method: null,
 };
 
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string }> }) {
   const sp = await searchParams;
@@ -115,7 +115,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
         <PageHeader title="New metric" sub="Start from the Metric Catalog, or describe one from scratch. You can change everything afterwards." />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
-        <Link href="/metrics/new?scratch=1" className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
+        <Link href="/metrics/new?scratch=1" className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
           <PenLine className="size-5 text-muted-foreground" />
           <div>
             <div className="font-medium">Start from scratch</div>
@@ -123,7 +123,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           </div>
         </Link>
         <FromAPackCard />
-        <Link href="/metrics/new?derived=1" className="mb-8 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4 hover:bg-muted/40">
+        <Link href="/metrics/new?derived=1" className="mb-8 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
           <Sigma className="size-5 text-muted-foreground" />
           <div>
             <div className="font-medium">Calculated from other Metrics</div>
@@ -267,7 +267,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
 
 /** The two ways a Metric is calculated from others: a formula, or a list it adds up. */
 function CalculatedAs({ total = false }: { total?: boolean }) {
-  const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-9 ${on ? "stock font-medium" : "text-muted-foreground hover:bg-muted"}`;
+  const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-9 ${on ? "stock font-medium" : "text-muted-foreground hover:bg-muted"}`;
   return (
     <nav aria-label="How it is calculated" className="mb-4 flex flex-wrap gap-1 text-sm">
       <Link href="/metrics/new?derived=1" aria-current={!total ? "true" : undefined} className={tab(!total)}>A formula</Link>
@@ -309,7 +309,7 @@ function F({ label, hint, className, children }: { label: string; hint?: string;
 /** The Workspace Limit on these pages (spec 0029): the refusal a new Metric would meet, said before the form is
  * filled in, or near the limit how many Metrics it holds of how many. */
 function LimitNotes({ refusal, note }: { refusal: string | null; note: string | null }) {
-  if (refusal) return <p role="alert" className="mb-4 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-4 text-sm">{refusal}</p>;
-  if (note) return <p className="mb-4 text-sm text-[var(--color-ink-2)]">This Workspace holds {note}. Archived Metrics are not counted.</p>;
+  if (refusal) return <p role="alert" className="mb-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">{refusal}</p>;
+  if (note) return <p className="mb-4 text-sm text-[var(--foreground)]">This Workspace holds {note}. Archived Metrics are not counted.</p>;
   return null;
 }

@@ -16,7 +16,7 @@ function CopyLine({ text, label }: { text: string; label: string }) {
   const copy = () => navigator.clipboard?.writeText(text).then(() => toast.success(`${label} copied`), () => toast.error("Copying did not work: select the text instead."));
   return (
     <div className="mt-2 flex items-start gap-2">
-      <code className="min-w-0 flex-1 overflow-x-auto whitespace-pre rounded-[var(--radius-input)] border border-border bg-muted/40 px-2 py-1.5 text-xs">{text}</code>
+      <code className="min-w-0 flex-1 overflow-x-auto whitespace-pre rounded-[var(--radius-control)] border border-border bg-muted/40 px-2 py-1.5 text-xs">{text}</code>
       <Button type="button" variant="outline" size="sm" onClick={copy} aria-label={`Copy ${label.toLowerCase()}`}><Copy /> Copy</Button>
     </div>
   );

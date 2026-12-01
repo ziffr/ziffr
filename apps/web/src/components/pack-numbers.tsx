@@ -54,7 +54,7 @@ function PackNeeds({ overview, included }: { overview: KeptOverview; included: b
  * included. It lays itself out by the room it is given, a page or the side panel. */
 export function PackNumbersView({ overview, included = true }: { overview: KeptOverview; included?: boolean }) {
   return (
-    <section aria-label="Where the numbers come from, and what you need" className="@container space-y-3 rounded-[var(--radius-input)] border border-input p-3 text-sm [overflow-wrap:anywhere]">
+    <section aria-label="Where the numbers come from, and what you need" className="@container space-y-3 rounded-[var(--radius-control)] border border-input p-3 text-sm [overflow-wrap:anywhere]">
       <NumbersTable overview={overview} />
       <PackNeeds overview={overview} included={included} />
     </section>

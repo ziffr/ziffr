@@ -42,14 +42,14 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
         <p className="max-w-prose text-sm text-muted-foreground">
           A Webhook is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program there, such as n8n, passes it on to another system. It belongs to the workspace and keeps working when the person who set it up leaves. A Workspace can have {limits.most} Webhooks, up to {limits.perDay.toLocaleString()} messages a day; the log below keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}
         </p>
-        <p role="note" className="mt-2 max-w-prose rounded-[var(--radius-input)] border border-border p-3 text-sm">
+        <p role="note" className="mt-2 max-w-prose rounded-[var(--radius-control)] border border-border p-3 text-sm">
           Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.
         </p>
       </div>
       {secret && (
         <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-4 text-sm">
           <p>The secret of <strong>{secret.name}</strong>. Copy it now; it is not shown again. The receiver uses it to check each message&rsquo;s signature.</p>
-          <input readOnly value={secret.value} onFocus={(e) => e.target.select()} aria-label="Webhook secret" className="h-9 w-full max-w-xl rounded-[var(--radius-input)] border border-input bg-card px-2 font-mono text-sm" />
+          <input readOnly value={secret.value} onFocus={(e) => e.target.select()} aria-label="Webhook secret" className="h-9 w-full max-w-xl rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" />
           <Button size="sm" variant="ghost" type="button" onClick={() => setSecret(null)}>I have copied it</Button>
         </div>
       )}
@@ -96,7 +96,7 @@ function WebhookCard({ hook: w, log, pending, run, onSecret }: { hook: WebhookIn
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(w.name);
   const [events, setEvents] = useState<string[]>(w.events);
-  const icon = "flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  const icon = "flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
   return (
     <li className="space-y-3 rounded-[var(--radius-card)] border border-border p-4 text-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

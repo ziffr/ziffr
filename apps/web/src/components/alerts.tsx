@@ -19,7 +19,7 @@ import { usePanel } from "@/lib/panel-param";
 /** One of the person's own Personal Webhooks an Alert may also send to, and whether it hears `alert.fired`. */
 export type WebhookChoice = { id: string; name: string; hearsAlerts: boolean };
 
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 const KIND_LABEL: Record<AlertKind, string> = {
   share_of_target: "Reaches a share of its target",
   at_or_above: "Reaches a value (at or above)",
@@ -79,7 +79,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
       </div>
       {kind !== "missing_after_due" && (
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+          <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
           <span>Include values not approved yet<span className="block text-xs text-muted-foreground">Off: you hear only about values that are published or approved.</span></span>
         </label>
       )}
@@ -88,7 +88,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
           <legend className="text-sm font-medium">Also send to</legend>
           {webhooks.map((w) => (
             <label key={w.id} className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={hooks.includes(w.id)} disabled={!w.hearsAlerts && !hooks.includes(w.id)} onChange={(e) => setHooks(e.target.checked ? [...hooks, w.id] : hooks.filter((h) => h !== w.id))} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+              <input type="checkbox" checked={hooks.includes(w.id)} disabled={!w.hearsAlerts && !hooks.includes(w.id)} onChange={(e) => setHooks(e.target.checked ? [...hooks, w.id] : hooks.filter((h) => h !== w.id))} className="mt-0.5 size-4 accent-[var(--foreground)]" />
               <span>{w.name}{!w.hearsAlerts && <span className="block text-xs text-muted-foreground">This Webhook does not listen for Alerts yet.</span>}</span>
             </label>
           ))}
@@ -117,11 +117,11 @@ export function AlertRows({ alerts, showMetric, choices, offerTeams, webhooks = 
               <p className="text-xs text-muted-foreground">By {DELIVERY_WORDS[a.delivery]}{a.includeUnapproved ? ", values not approved yet included" : ""}. {standing(a)}.{a.webhookIds.length > 0 && ` Also sent to ${a.webhookIds.map((id) => webhooks.find((w) => w.id === id)?.name ?? "a Webhook").join(", ")}.`}</p>
             </div>
             <div className="flex gap-1">
-              <button type="button" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")} className="flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              <button type="button" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                 {a.pausedByPerson ? <Play aria-hidden className="size-3.5" /> : <Pause aria-hidden className="size-3.5" />}
               </button>
-              <button type="button" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} className="flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Pencil aria-hidden className="size-3.5" /></button>
-              <button type="button" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")} className="flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+              <button type="button" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Pencil aria-hidden className="size-3.5" /></button>
+              <button type="button" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")} className="flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
             </div>
           </div>
           {editing === a.id && <div className="border-t border-border pt-3"><AlertForm metricId={a.metric.id} initial={a} choices={choices} offerTeams={offerTeams} webhooks={webhooks} onDone={() => setEditing(null)} /></div>}

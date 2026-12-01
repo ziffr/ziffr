@@ -68,8 +68,8 @@ function SetupContent() {
       <p>{done ? "Everything here is done or skipped. You can open any step again." : `${data.steps.filter((s) => s.ticked || s.skipped).length} of ${data.total} done. Each step is optional, and you can skip any of them.`}</p>
       <ol ref={list} tabIndex={-1} aria-label="Setup steps" className="flex flex-col gap-1 outline-none">
         {data.steps.map((s) => (
-          <li key={s.id} aria-current={s.next ? "step" : undefined} className={`flex items-center gap-2 rounded-[var(--radius-input)] border px-2 py-1.5 ${s.next ? "border-foreground/40 bg-card font-medium" : "border-transparent"}`}>
-            {s.ticked ? <Check aria-hidden className="size-4 shrink-0 text-[var(--color-success)]" /> : s.next ? <ArrowRight aria-hidden className="size-4 shrink-0" /> : <Circle aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+          <li key={s.id} aria-current={s.next ? "step" : undefined} className={`flex items-center gap-2 rounded-[var(--radius-control)] border px-2 py-1.5 ${s.next ? "border-foreground/40 bg-card font-medium" : "border-transparent"}`}>
+            {s.ticked ? <Check aria-hidden className="size-4 shrink-0 text-[var(--good)]" /> : s.next ? <ArrowRight aria-hidden className="size-4 shrink-0" /> : <Circle aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
             <Link href={`/setup?step=${s.id}`} onClick={() => panel.close()} className="min-w-0 flex-1 underline-offset-4 hover:underline">
               {label(s.id)}
               <span className="sr-only">{s.ticked ? ", done" : s.skipped ? ", skipped" : s.next ? ", next" : ", to do"}</span>

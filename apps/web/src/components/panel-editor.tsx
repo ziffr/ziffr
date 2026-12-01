@@ -16,7 +16,7 @@ const TYPES: { id: PanelType; label: string }[] = [
   { id: "share", label: "Part of the whole (breakdown)" },
   { id: "pictogram", label: "7 in 10 (breakdown)" },
 ];
-const select = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-xs";
+const select = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-xs";
 
 export function PanelEditor({ panels, data, onChange }: { panels: Panel[]; data: CanvasData; onChange: (p: Panel[]) => void }) {
   // A Metric ticked here may not have been sent with the page: its periods and values are fetched (ticket #125).
@@ -29,13 +29,13 @@ export function PanelEditor({ panels, data, onChange }: { panels: Panel[]; data:
         const periods = m ? Object.keys(data.breakdowns[m.id] ?? {}).sort().reverse() : [];
         const timeSeries = p.type === "period-bars" || p.type === "line";
         return (
-          <fieldset key={i} className="space-y-2 rounded-[var(--radius-input)] border border-border p-2.5">
+          <fieldset key={i} className="space-y-2 rounded-[var(--radius-control)] border border-border p-2.5">
             <legend className="sr-only">Panel {i + 1}</legend>
             <div className="flex gap-1.5">
               <select aria-label="Panel type" value={p.type} onChange={(e) => set(i, { type: e.target.value as PanelType })} className={select}>
                 {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
-              <button type="button" aria-label="Remove panel" onClick={() => onChange(panels.filter((_, j) => j !== i))} className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted"><Trash2 className="size-4" /></button>
+              <button type="button" aria-label="Remove panel" onClick={() => onChange(panels.filter((_, j) => j !== i))} className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted"><Trash2 className="size-4" /></button>
             </div>
             <details className="text-xs" open={p.metricIds.length === 0}>
               <summary className="cursor-pointer text-muted-foreground">
@@ -46,7 +46,7 @@ export function PanelEditor({ panels, data, onChange }: { panels: Panel[]; data:
                 {/* An Archived Metric is offered only while the panel shows it, so it can be taken out. */}
                 {data.metrics.filter((x) => !isArchived(x) || p.metricIds.includes(x.id)).map((x) => (
                   <label key={x.id} className="flex items-center gap-1.5">
-                    <input type="checkbox" checked={p.metricIds.includes(x.id)} onChange={(e) => set(i, { metricIds: e.target.checked ? [...p.metricIds, x.id] : p.metricIds.filter((id) => id !== x.id) })} className="size-3.5 accent-[var(--color-ink)]" />
+                    <input type="checkbox" checked={p.metricIds.includes(x.id)} onChange={(e) => set(i, { metricIds: e.target.checked ? [...p.metricIds, x.id] : p.metricIds.filter((id) => id !== x.id) })} className="size-3.5 accent-[var(--foreground)]" />
                     {x.name}
                   </label>
                 ))}
@@ -66,8 +66,8 @@ export function PanelEditor({ panels, data, onChange }: { panels: Panel[]; data:
                   <option value="last">Highlight the last period</option>
                   <option value="projection">Highlight projections</option>
                 </select>
-                <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={p.projections !== false} onChange={(e) => set(i, { projections: e.target.checked })} className="size-3.5 accent-[var(--color-ink)]" /> Include projections</label>
-                {p.metricIds.length > 1 && <label className="col-span-2 flex items-center gap-1.5 text-xs"><input type="checkbox" checked={!!p.sharedScale} onChange={(e) => set(i, { sharedScale: e.target.checked })} className="size-3.5 accent-[var(--color-ink)]" /> One scale for all metrics</label>}
+                <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={p.projections !== false} onChange={(e) => set(i, { projections: e.target.checked })} className="size-3.5 accent-[var(--foreground)]" /> Include projections</label>
+                {p.metricIds.length > 1 && <label className="col-span-2 flex items-center gap-1.5 text-xs"><input type="checkbox" checked={!!p.sharedScale} onChange={(e) => set(i, { sharedScale: e.target.checked })} className="size-3.5 accent-[var(--foreground)]" /> One scale for all metrics</label>}
               </div>
             )}
             {p.type === "bridge" && (
@@ -112,7 +112,7 @@ export function PanelEditor({ panels, data, onChange }: { panels: Panel[]; data:
           </fieldset>
         );
       })}
-      <button type="button" onClick={() => onChange([...panels, { type: "period-bars", metricIds: panels.at(-1)?.metricIds ?? [], measure: "pct-yoy", periods: 6, highlight: "last" }])} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
+      <button type="button" onClick={() => onChange([...panels, { type: "period-bars", metricIds: panels.at(-1)?.metricIds ?? [], measure: "pct-yoy", periods: 6, highlight: "last" }])} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
         <Plus aria-hidden className="size-3.5" /> Add panel
       </button>
     </div>
@@ -135,7 +135,7 @@ function Annotations({ value, onChange, periods, rows, bridge, labelFor }: { val
   return (
     <div className="space-y-1.5">
       {value.map((a, i) => (
-        <div key={i} className="space-y-1 rounded-[var(--radius-input)] bg-[var(--color-paper-2)] p-1.5">
+        <div key={i} className="space-y-1 rounded-[var(--radius-control)] bg-[var(--muted)] p-1.5">
           <div className="grid grid-cols-[6rem_1fr_auto] gap-1">
             <select aria-label="Kind" value={a.kind} onChange={(e) => set(i, { kind: e.target.value as Annotation["kind"] })} className={select}>
               <option value="callout">Callout</option>
@@ -149,17 +149,17 @@ function Annotations({ value, onChange, periods, rows, bridge, labelFor }: { val
               {!bridge && periods.length > 0 && <optgroup label="A period">{periods.map((p) => <option key={p} value={`period:${p}`}>{labelFor(p)}</option>)}</optgroup>}
               {rows.length > 0 && <optgroup label="A row">{rows.map((r) => <option key={r} value={`row:${r}`}>{r}</option>)}</optgroup>}
             </select>
-            <button type="button" aria-label="Remove annotation" onClick={() => onChange(value.filter((_, j) => j !== i))} className="flex size-9 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted"><Trash2 className="size-3.5" /></button>
+            <button type="button" aria-label="Remove annotation" onClick={() => onChange(value.filter((_, j) => j !== i))} className="flex size-9 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted"><Trash2 className="size-3.5" /></button>
           </div>
           {a.kind !== "ring" && (
             <div className="flex items-center gap-1.5">
               <Input aria-label="Text" value={a.text ?? ""} placeholder="e.g. Booking error, corrected" onChange={(e) => set(i, { text: e.target.value })} className="h-8 text-xs" />
-              {a.kind === "callout" && <label className="flex shrink-0 items-center gap-1 text-xs"><input type="checkbox" checked={a.arrow !== false} onChange={(e) => set(i, { arrow: e.target.checked })} className="size-3.5 accent-[var(--color-ink)]" /> Arrow</label>}
+              {a.kind === "callout" && <label className="flex shrink-0 items-center gap-1 text-xs"><input type="checkbox" checked={a.arrow !== false} onChange={(e) => set(i, { arrow: e.target.checked })} className="size-3.5 accent-[var(--foreground)]" /> Arrow</label>}
             </div>
           )}
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...value, { kind: "callout", anchor: { type: "rule", rule: bridge ? "largest-step" : "max" }, text: "", arrow: true }])} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
+      <button type="button" onClick={() => onChange([...value, { kind: "callout", anchor: { type: "rule", rule: bridge ? "largest-step" : "max" }, text: "", arrow: true }])} className="inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">
         <Plus aria-hidden className="size-3.5" /> Add annotation
       </button>
     </div>

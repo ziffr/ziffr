@@ -31,7 +31,7 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
   const ok = e.fit.ok;
   const panel = `entry-${e.id}`;
   return (
-    <li className={cn("rounded-[var(--radius-stock)] text-sm", ok ? "stock" : "border border-dashed border-[var(--color-rule-2)] text-muted-foreground", open && "ring-1 ring-foreground/30")}>
+    <li className={cn("rounded-[var(--radius-card)] text-sm", ok ? "stock" : "border border-dashed border-[var(--border)] text-muted-foreground", open && "ring-1 ring-foreground/30")}>
       <button
         type="button"
         disabled={!ok}
@@ -49,7 +49,7 @@ function EntryRow({ e, open, onPick, children }: { e: EntryView; open: boolean; 
         </span>
       </button>
       {!ok && <ShortHelp entry={e} />}
-      {ok && open && <div id={panel} className="space-y-3 border-t border-[var(--color-rule-2)] p-2.5"><EntryDetails e={e} />{children}</div>}
+      {ok && open && <div id={panel} className="space-y-3 border-t border-[var(--border)] p-2.5"><EntryDetails e={e} />{children}</div>}
     </li>
   );
 }

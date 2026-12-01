@@ -53,7 +53,7 @@ export function Preferences({ viewer, isOwner, people, prefs, offerTeams }: { of
                     disabled={!row.can || pending}
                     value={pref(row.id, k.id) ?? ""}
                     onChange={(e) => save(row.id, k.id, (e.target.value || null) as ConnectorId | null)}
-                    className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 disabled:opacity-70"
+                    className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 disabled:opacity-70"
                   >
                     {row.id !== null && <option value="">Team default ({CONNECTORS[pref(null, k.id) ?? "email"].label})</option>}
                     {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || pref(row.id, k.id) === c).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}

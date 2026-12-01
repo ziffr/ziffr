@@ -13,7 +13,7 @@ export type NoteNumbers = { metric: Pick<Metric, "decimals" | "unit" | "unit_pos
 /** One note. `clamp` keeps a list short: the caller then links to where the whole note is. */
 export function ValueNoteText({ note, metric, numberStyle, clamp, className }: NoteNumbers & { note: ShownNote; clamp?: boolean; className?: string }) {
   return (
-    <div className={cn("border-l-2 border-[var(--color-rule-2)] pl-3 text-sm [overflow-wrap:anywhere]", className)}>
+    <div className={cn("border-l-2 border-[var(--border)] pl-3 text-sm [overflow-wrap:anywhere]", className)}>
       <p className={cn("whitespace-pre-wrap", clamp && "line-clamp-3")}>{note.words}</p>
       <p className="mt-0.5 text-xs text-muted-foreground">
         Note by {note.author}, {/* The server and the browser may stand on two sides of midnight. */}

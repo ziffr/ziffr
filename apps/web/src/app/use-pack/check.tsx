@@ -99,7 +99,7 @@ export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, d
           </>
         )}
         {assistantTexts.length > 0 && (
-          <div className="rounded-[var(--radius-input)] border border-input p-3 text-sm">
+          <div className="rounded-[var(--radius-control)] border border-input p-3 text-sm">
             <p className="font-medium">Words aimed at AI assistants</p>
             <p className="text-muted-foreground">These texts read like instructions to an assistant. Assistants connected to this Workspace read Metric descriptions; they can do only what their key allows, but read these first.</p>
             <ul className="mt-1 space-y-1 break-words">{assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>

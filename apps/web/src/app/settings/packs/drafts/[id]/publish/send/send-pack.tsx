@@ -152,7 +152,7 @@ export function SendPack({ id }: { id: string }) {
       <p>Ziffr uses this extra tab so that the Marketplace can never reach the tab you work in.</p>
       <div role="status" className="space-y-2">
         {says.title && (
-          <div className="space-y-2 rounded-[var(--radius-input)] border border-border p-3">
+          <div className="space-y-2 rounded-[var(--radius-control)] border border-border p-3">
             <h3 className="font-medium">{says.title}</h3>
             {says.text && <p>{says.text}</p>}
             {status && WITH_DETAILS.includes(status.state) && <PublishDetails status={status} />}

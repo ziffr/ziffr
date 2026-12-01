@@ -74,7 +74,7 @@ function FillInForm({ offer, people, placeholder, numberStyle, onStale }: { offe
       {people.length > 1 ? (
         <label className="block text-sm">
           <span className="mb-1 block font-medium">For</span>
-          <select value={who} onChange={(e) => { setWho(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+          <select value={who} onChange={(e) => { setWho(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
