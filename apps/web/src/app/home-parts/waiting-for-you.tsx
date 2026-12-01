@@ -12,7 +12,7 @@ const KIND: Record<WaitingKind, string> = { values: "Values", approval: "Approva
 const days = (n: number) => `${n} working day${n === 1 ? "" : "s"} late`;
 
 /** When a row is due, in a few words: "Due today", "Due 4 Dec", "Due 4 Nov, 11 working days late". */
-export function dueWords(r: Pick<WaitingRow, "kind" | "date" | "overdue" | "overdueWorkingDays">, today: string): string | null {
+function dueWords(r: Pick<WaitingRow, "kind" | "date" | "overdue" | "overdueWorkingDays">, today: string): string | null {
   if (r.kind === "answered") return null;
   if (!r.date) return "No due date";
   const day = format(parseISO(r.date), "d MMM");
