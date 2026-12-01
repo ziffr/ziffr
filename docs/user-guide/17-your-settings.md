@@ -6,7 +6,7 @@ This chapter covers what is yours rather than the team's: signing in, the demo, 
 
 ## Signing in
 
-The page **Sign in to Ziffr** opens whenever you are not signed in. It is one plain column: the Ziffr mark, a card with the form, and below it **Try the demo** where your Ziffr offers the demo. It looks the same on a phone, and follows your Appearance, dark included.
+The page **Sign in to Ziffr** opens whenever you are not signed in, with **Try the demo** below the form where your Ziffr offers it. It follows your Appearance.
 
 Where the Ziffr has set it up, a short check against bots by Cloudflare sits above the button; the email link and any other way to sign in work once it has passed. If the check fails or Cloudflare cannot be reached, no link is sent, and a new check appears for the next try.
 
@@ -127,10 +127,10 @@ Your assistant can do the same: ask it for "churn march 2026" and it looks the M
 
 On a phone the demo's note is one line, the bar at the top keeps the **?** button next to the Ziffr name and puts the demo's controls on their own row, the guided tour starts as a small round button, and everything you press is at least 44 px high, small links such as **Ziffr** at the top and **User guide** and **Try the demo** on the sign-in page included. The Workspace's Settings pages have one **Section** menu that names the page you are on. On those pages and on your own settings, a field's name sits above the field and each checkbox has its own line. The bar at the bottom fits the screen even on the smallest phones (320 px wide), with its labels a little smaller, and never makes the page scroll sideways.
 
-Ziffr works best on a phone once you install it: it then opens from the home screen like an app, with the same layout. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
+Installed on a phone, Ziffr opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 ## The Schedule and your calendar
 
-Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on its **Asked by me** view. The Schedule has three views, switched at the top: **To do** (the default, described here), **Asked by me** and **Timeline** (see [Actions and Changes](15-actions.md#the-schedule-views)). To do lists what you have to do in the current Workspace, and only that. **All**, **Values**, **Approvals**, **Tasks** and **Questions** above it narrow the list to one kind; **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
+Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on its **Asked by me** view. The Schedule has three views, switched at the top: **To do** (the default, described here), **Asked by me** and **Timeline** (see [Actions and Changes](15-actions.md#the-schedule-views)). To do lists only what you have to do in the current Workspace. **All**, **Values**, **Approvals**, **Tasks** and **Questions** above it narrow the list to one kind; **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
 
 | Part | What it lists |
 | --- | --- |

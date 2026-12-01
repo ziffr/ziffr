@@ -7,6 +7,9 @@ import Link from "next/link";
 import { addDays, format, parseISO } from "date-fns";
 import { entryTitle, schedule, type ScheduleEntry } from "@ziffr/core/schedule";
 import { localTime, workspaceClock } from "@ziffr/core/workspace-clock";
+import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
@@ -147,9 +150,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const num = (s?: string) => (s && /^\d{1,9}$/.test(s) ? Number(s) : null);
   const day = sp.period && /^\d{4}-\d{2}-\d{2}$/.test(sp.period) ? sp.period : null;
   const actor = await currentActor();
+  // Sending without being asked (spec 0077): offered where the Workspace takes it, so never in the demo.
+  const quickAdd = !(await isDemo()) && (await workspaceQuickAdd(actor));
   return (
     <>
-      <PageHeader title="Schedule" sub="What is waiting for you: values to send in, things to approve, and tasks and questions from other people." />
+      <PageHeader title="Schedule" sub="What is waiting for you: values to send in, things to approve, and tasks and questions from other people.">
+        {quickAdd && <Link href="/send" className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11")}>Send a value</Link>}
+      </PageHeader>
       <div className="space-y-6">
         <Choices label="View" current={view} options={VIEWS} make={(id) => href({}, { view: id === "todo" ? "" : id })} />
         {view === "todo" && <ToDo sp={sp} />}
