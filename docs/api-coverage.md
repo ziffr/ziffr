@@ -195,7 +195,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packLogo` (brand-logo.ts): Packs
 - `previewValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
 - `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
+- `candidatesOf` (capture.ts): the capture operation's own read of the acting person's Metrics, shared with the Metric offer; a program lists its Metrics with its Access Key
 - `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
+- `metricOffer` (metric-offer.ts): what a way in offers a person for a value that fits no Metric (spec 0077); it changes nothing, and a program creates a Metric with its Access Key
+- `acceptMetricOffer` (metric-offer.ts): a person's yes to a new Metric offered for a value they sent unasked (spec 0077), which only a way that proves who said it can take; a program creates a Metric with its Access Key
 - `rememberChoice` (remembered-choices.ts): the capture operation keeps which Metric a person's words meant (spec 0077); a program names the Metric itself
 - `removeRememberedChoice` (remembered-choices.ts): a person forgets one of their own remembered choices; a program has none, and an Access Key is refused
 - `discardKeptMessage` (kept-messages.ts): a person removes one of their own Kept Messages (spec 0077); a program has none, and an Access Key is refused

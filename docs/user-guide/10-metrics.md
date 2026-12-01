@@ -874,6 +874,10 @@ Replies are taken for 30 days, only from the person the message went to, and onl
 
 **Without being asked (Quick add).** In your private chat with the Telegram bot, send a Metric's name or Other Name and the value, such as "Calories 900". If you submit to that Metric and it takes Telegram, Ziffr records it, answers with the total where you may see it, and offers **Undo**. When unsure, it asks with buttons. It also answers your own open request for that period. It takes up to 10 a minute and 200 a day, and none from a group, a forwarded message or a command, or where your account is connected in two Workspaces that could take it. A message that records nothing is kept for you alone for 7 days, at most 50. Slack, email and the home page take no such values yet.
 
+**A new Metric for it.** When a short name and one number, such as "Weight 75", fit no Metric and you may create Metrics, the bot also offers to create one and says what it would be: daily, a plain number without a unit, owned by you, shared with nobody, with you as its only Submitter, and a later value for the same day replaces the earlier one. Nothing is made until you press **Yes, create it**. Then Ziffr creates the Metric, records the value for today and answers as above, with **Undo**. Undo takes the value back; the Metric stays until you delete it. You can change anything about it on its page.
+
+There is no offer for a Guest or a Contact, after a trial or at the Metric limit of a trial or of the Workspace's Size, or when your words name a Metric you submit to or can see. A unit ("75 kg"), a day ("yesterday"), a second number or a longer sentence gets no offer either: create such a Metric in Ziffr. The offer is a button on a **Kept message**, so it works once and only for you, for as long as the message is kept. Typing "yes" does nothing.
+
 ## The personal form link
 
 Every Submitter who is a person or a Contact has a personal form link for each Metric they submit. It arrives with the first request and with every **Prompt**, and it opens without signing in: the link itself says who is sending. Keep it to yourself: anyone with it can submit.
