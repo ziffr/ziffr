@@ -9,12 +9,13 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { csvFile } from "@/lib/csv-file";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 type Template = { id: string; label: string; reads: string; needs: string; rows: boolean };
 type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[] };
-
-const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** Hands the browser a file to save. */
 function save(name: string, text: string, type: string) {
@@ -54,7 +55,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
         <p className="text-xs text-muted-foreground">It is the Feed “{made.feed.name}” that sends the values, and it now takes values for {made.metrics.map((m) => m.name).join(", ")}.</p>
         <ol className="list-decimal space-y-1 pl-5 text-xs">
           <li>In n8n, import <code>{made.fileName}</code> (Workflows → Import from file) and fill in its <strong>Settings</strong> node{chosen.rows ? ": the sheet's id and the tab's name" : `: which Metric each figure is for (${made.metrics.map((m) => m.slug).join(", ")}) and what it asks`}. Your Ziffr&rsquo;s address is in it already.</li>
-          {chosen.rows && made.startSheet && <li>Put the Metrics in your sheet: <button type="button" className="underline" onClick={() => save("ziffr-metrics.csv", csvFile(made.startSheet!), "text/csv;charset=utf-8")}>download the starter sheet</button> (a column <code>metric</code> with these slugs, <code>value</code>, and an optional <code>period</code>).</li>}
+          {chosen.rows && made.startSheet && <li>Put the Metrics in your sheet: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.csv", csvFile(made.startSheet!), "text/csv;charset=utf-8")}>download the starter sheet</Button> (a column <code>metric</code> with these slugs, <code>value</code>, and an optional <code>period</code>).</li>}
           <li>{made.key ? "Make a Header Auth credential in n8n named Ziffr Feed Key: name Authorization, value Bearer followed by the key below." : "Use a Feed Key of this Feed (Settings → Feeds) in a Header Auth credential in n8n named Ziffr Feed Key: name Authorization, value Bearer followed by the key."}</li>
           <li>You need: {chosen.needs}</li>
         </ol>
@@ -83,20 +84,20 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
       </div>
       <label className="flex flex-wrap items-center gap-2">
         <span className="w-24 text-xs font-medium">Read from</span>
-        <select value={template} onChange={(e) => setTemplate(e.target.value)} className={field} aria-label="Template">
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-        </select>
+        <NativeSelect size="sm" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="Template">
+          {templates.map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.label}</NativeSelectOption>)}
+        </NativeSelect>
         <span className="text-xs text-muted-foreground">{chosen.reads}</span>
       </label>
       <label className="flex flex-wrap items-center gap-2">
         <span className="w-24 text-xs font-medium">Sent by</span>
-        <select value={feed} onChange={(e) => setFeed(e.target.value)} className={field} aria-label="Feed">
-          {feeds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          <option value="">A new Feed…</option>
-        </select>
-        {!feed && <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder={chosen.label} aria-label="Name of the new Feed" className={`${field} w-56`} />}
+        <NativeSelect size="sm" value={feed} onChange={(e) => setFeed(e.target.value)} aria-label="Feed">
+          {feeds.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}
+          <NativeSelectOption value="">A new Feed…</NativeSelectOption>
+        </NativeSelect>
+        {!feed && <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder={chosen.label} aria-label="Name of the new Feed" className="h-8 w-56 max-w-full" />}
       </label>
-      <label className="flex items-start gap-2"><input type="checkbox" checked={makeKey} onChange={(e) => setMakeKey(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> Make a Feed Key for it and show it once (not written into the file; it ends within a year)</label>
+      <label className="flex items-start gap-2 max-md:min-h-11 pointer-coarse:min-h-11"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} className="mt-0.5" /> Make a Feed Key for it and show it once (not written into the file; it ends within a year)</label>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
         <Button disabled={pending} onClick={make}>Download the workflow</Button>

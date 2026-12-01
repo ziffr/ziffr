@@ -16,6 +16,7 @@ import { useMedia } from "@/lib/use-media";
 import { useBoxSize } from "@/views/use-box-size";
 import { TEMPLATES, DEFAULT_TEMPLATE } from "@/views/templates";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { AddWidget } from "./add-widget";
 import { useSlideOver } from "./slide-over-host";
 
@@ -175,16 +176,17 @@ export function GridStage({ width, scale, card, children }: { width: number; sca
       <div ref={inner} className="relative" style={scale < 1 ? { width, minHeight, transform: `scale(${scale})`, transformOrigin: "top left" } : { minHeight }}>
         {children}
         {card && box && (
-          <button
+          <Button
             type="button"
+            variant="outline"
             data-add-card
             onClick={card.onOpen}
             style={box}
-            className={cn("absolute flex flex-col items-center justify-center gap-1 overflow-hidden rounded-[var(--radius-card)] border-2 border-dashed border-[var(--border)] p-2 text-center text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring", card.hidden && "pointer-events-none invisible")}
+            className={cn("absolute h-auto flex-col gap-1 overflow-hidden rounded-[var(--radius-card)] border-2 border-dashed bg-transparent p-2 text-center font-normal whitespace-normal dark:bg-transparent", card.hidden && "pointer-events-none invisible")}
           >
             <span className="flex items-center gap-1.5 font-medium"><Plus aria-hidden className="size-4" /> Add widget</span>
             <span className="text-xs text-muted-foreground">{card.first ? "Show your first number" : "Show another number"}</span>
-          </button>
+          </Button>
         )}
       </div>
     </div>

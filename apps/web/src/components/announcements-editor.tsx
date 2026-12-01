@@ -7,7 +7,13 @@
 import { useEffect, useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AnnouncementWords } from "@/components/announcement-line";
@@ -73,35 +79,35 @@ export function AnnouncementsSection({ rows, kind }: { rows: AnnouncementRow[]; 
       <p className="max-w-[62ch] text-sm text-muted-foreground">{kind.intro} Each person can dismiss it for their visit, unless you make it one that stays. Several that are on show one after the other, a warning first. At most {kind.activeMax} can be on at once ({on} now).</p>
       <div><Button type="button" onClick={() => openForm()}>Add an Announcement</Button></div>
       {rows.length ? (
-        <div className="relative overflow-x-auto rounded-[var(--radius-card,0.5rem)] border border-border">
-          <table className={kind.installation ? "w-full min-w-[44rem] text-left text-sm" : "w-full min-w-[34rem] text-left text-sm"}>
-            <caption className="sr-only">Announcements, a warning first. Times are in {zone}.</caption>
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">Words</th>
-                <th scope="col" className="px-3 py-2 font-medium">Level</th>
-                {kind.installation && <th scope="col" className="px-3 py-2 font-medium">Shown to</th>}
-                {kind.installation && <th scope="col" className="px-3 py-2 font-medium">On the sign-in page</th>}
-                <th scope="col" className="px-3 py-2 font-medium">Window ({zone})</th>
-                <th scope="col" className="px-3 py-2 font-medium">Status</th>
-                <th scope="col" className="px-3 py-2 font-medium"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border align-top">
+        <Card className="gap-0 py-0">
+          <Table className={kind.installation ? "min-w-[44rem]" : "min-w-[34rem]"}>
+            <TableCaption className="sr-only">Announcements, a warning first. Times are in {zone}.</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal">Words</TableHead>
+                <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal">Level</TableHead>
+                {kind.installation && <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal">Shown to</TableHead>}
+                {kind.installation && <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal">On the sign-in page</TableHead>}
+                <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal">Window ({zone})</TableHead>
+                <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal">Status</TableHead>
+                <TableHead scope="col" className="px-3 py-2 text-xs whitespace-normal"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="max-w-[22rem] px-3 py-2">
+                <TableRow key={r.id}>
+                  <TableCell className="max-w-[22rem] px-3 py-2 align-top whitespace-normal">
                     <span className="break-words">{r.text}</span>
                     {r.link && <span className="block text-xs text-muted-foreground">Link: {r.link.label}</span>}
                     {!r.dismissible && <span className="block text-xs text-muted-foreground">Cannot be dismissed</span>}
                     <span className="block text-xs text-muted-foreground">{r.updatedByName ? `Last changed by ${r.updatedByName}, ` : "Changed "}<RelativeTime at={r.updatedAt} /></span>
-                  </td>
-                  <td className="px-3 py-2">{r.level === "warning" ? "Warning" : "Info"}</td>
-                  {kind.installation && <td className="px-3 py-2">{r.audience === "demo" ? "The demo only" : "Everyone"}</td>}
-                  {kind.installation && <td className="px-3 py-2">{r.public ? "Yes" : "No"}</td>}
-                  <td className="px-3 py-2">{windowWords(r.startsAt, r.endsAt, zone)}</td>
-                  <td className="px-3 py-2"><span className={r.state === "running" ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]"}>{STATE_WORDS[r.state]}</span></td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell className="px-3 py-2 align-top whitespace-normal">{r.level === "warning" ? "Warning" : "Info"}</TableCell>
+                  {kind.installation && <TableCell className="px-3 py-2 align-top whitespace-normal">{r.audience === "demo" ? "The demo only" : "Everyone"}</TableCell>}
+                  {kind.installation && <TableCell className="px-3 py-2 align-top whitespace-normal">{r.public ? "Yes" : "No"}</TableCell>}
+                  <TableCell className="px-3 py-2 align-top whitespace-normal">{windowWords(r.startsAt, r.endsAt, zone)}</TableCell>
+                  <TableCell className="px-3 py-2 align-top whitespace-normal"><Badge variant={r.state === "running" ? "good" : "outline"}>{STATE_WORDS[r.state]}</Badge></TableCell>
+                  <TableCell className="px-3 py-2 align-top whitespace-normal">
                     <div className="flex flex-wrap justify-end gap-1">
                       <Button type="button" size="sm" variant="outline" aria-label={`Change: ${short(r.text)}`} onClick={() => openForm(r)}>Change</Button>
                       {r.state !== "ended" && (
@@ -113,12 +119,12 @@ export function AnnouncementsSection({ rows, kind }: { rows: AnnouncementRow[]; 
                           if (await confirm({ title: "Delete this Announcement?", description: `"${short(r.text)}" goes for good. To keep it for later, switch it off instead.`, confirmLabel: "Delete" })) run(kind.remove(r.id));
                         }}>Delete</Button>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       ) : <p className="text-sm">No Announcements yet.</p>}
       {dialog}
     </section>
@@ -162,54 +168,55 @@ function AnnouncementForm({ row, kind }: { row?: AnnouncementRow; kind: Announce
   });
 
   return (
-    <form className="space-y-4 px-4 pb-6 text-sm" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <div className="space-y-1">
-        <label htmlFor={`${uid}-text`} className="block font-medium">Words</label>
+    <form className="px-4 pb-6 text-sm" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <FieldGroup className="gap-4">
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${uid}-text`}>Words</FieldLabel>
         <Textarea id={`${uid}-text`} value={text} onChange={(e) => setText(e.target.value)} rows={3} autoFocus required aria-describedby={`${uid}-left`} />
         <p id={`${uid}-left`} className={left < 0 ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{left >= 0 ? `${left} characters left.` : `${-left} characters too many.`} Plain words, no markup.</p>
-      </div>
+      </Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-href`} className="block font-medium">Link (optional)</label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${uid}-href`}>Link (optional)</FieldLabel>
           <Input id={`${uid}-href`} type="url" inputMode="url" value={href} onChange={(e) => setHref(e.target.value)} maxLength={ANNOUNCEMENT_URL_MAX} placeholder="https://" autoComplete="off" spellCheck={false} />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-label`} className="block font-medium">Words for the link</label>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${uid}-label`}>Words for the link</FieldLabel>
           <Input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={ANNOUNCEMENT_LABEL_MAX} required={hasLink} placeholder="Read more" autoComplete="off" />
-        </div>
+        </Field>
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">The link must start with https://. It is shown with these words and never opens by itself.</p>
-      <div className="space-y-1">
-        <label htmlFor={`${uid}-level`} className="block font-medium">Level</label>
-        <select id={`${uid}-level`} value={level} onChange={(e) => setLevel(e.target.value as AnnouncementLevel)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
-          <option value="info">Info</option>
-          <option value="warning">Warning (shown first)</option>
-        </select>
-      </div>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${uid}-level`}>Level</FieldLabel>
+        <NativeSelect id={`${uid}-level`} value={level} onChange={(e) => setLevel(e.target.value as AnnouncementLevel)} className="w-full">
+          <NativeSelectOption value="info">Info</NativeSelectOption>
+          <NativeSelectOption value="warning">Warning (shown first)</NativeSelectOption>
+        </NativeSelect>
+      </Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-start`} className="block font-medium">Starts (optional)</label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${uid}-start`}>Starts (optional)</FieldLabel>
           <Input id={`${uid}-start`} type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-end`} className="block font-medium">Ends (optional)</label>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${uid}-end`}>Ends (optional)</FieldLabel>
           <Input id={`${uid}-end`} type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-        </div>
+        </Field>
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">Times are in your browser&apos;s time zone ({zone}). Without a start it shows at once; without an end it stays until you switch it off.</p>
-      {kind.installation && <div className="space-y-1">
-        <label htmlFor={`${uid}-audience`} className="block font-medium">Shown to</label>
-        <select id={`${uid}-audience`} value={audience} onChange={(e) => { setAudience(e.target.value as AnnouncementAudience); if (e.target.value !== "everyone") setIsPublic(false); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
-          <option value="everyone">Everyone</option>
-          <option value="demo">The demo only</option>
-        </select>
-      </div>}
+      {kind.installation && <Field className="gap-1">
+        <FieldLabel htmlFor={`${uid}-audience`}>Shown to</FieldLabel>
+        <NativeSelect id={`${uid}-audience`} value={audience} onChange={(e) => { setAudience(e.target.value as AnnouncementAudience); if (e.target.value !== "everyone") setIsPublic(false); }} className="w-full">
+          <NativeSelectOption value="everyone">Everyone</NativeSelectOption>
+          <NativeSelectOption value="demo">The demo only</NativeSelectOption>
+        </NativeSelect>
+      </Field>}
       <div className="space-y-2">
         {kind.installation && audience === "everyone" && (
-          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /><span>Also show it on the sign-in page, to people who are not signed in</span></label>
+          <label className="flex items-start gap-2 max-md:min-h-11 pointer-coarse:min-h-11"><Checkbox className="mt-0.5" checked={isPublic} onCheckedChange={(v) => setIsPublic(v === true)} /><span>Also show it on the sign-in page, to people who are not signed in</span></label>
         )}
-        <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4" checked={!dismissible} onChange={(e) => setDismissible(!e.target.checked)} /><span>Cannot be dismissed (for a maintenance window that is running)</span></label>
-        <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4" checked={active} onChange={(e) => setActive(e.target.checked)} /><span>Switched on</span></label>
+        <label className="flex items-start gap-2 max-md:min-h-11 pointer-coarse:min-h-11"><Checkbox className="mt-0.5" checked={!dismissible} onCheckedChange={(v) => setDismissible(v !== true)} /><span>Cannot be dismissed (for a maintenance window that is running)</span></label>
+        <label className="flex items-start gap-2 max-md:min-h-11 pointer-coarse:min-h-11"><Checkbox className="mt-0.5" checked={active} onCheckedChange={(v) => setActive(v === true)} /><span>Switched on</span></label>
       </div>
       <div className="space-y-1">
         <p className="font-medium" id={`${uid}-preview`}>Preview</p>
@@ -223,6 +230,7 @@ function AnnouncementForm({ row, kind }: { row?: AnnouncementRow; kind: Announce
         <Button type="submit" disabled={pending || !text.trim()}>{row ? "Save" : "Add"}</Button>
         <Button type="button" variant="outline" onClick={() => panel.close()}>Cancel</Button>
       </div>
+      </FieldGroup>
     </form>
   );
 }

@@ -74,12 +74,12 @@ export function AnnouncementLine({ items, scope, extra = {} }: { items: Announce
       })}
       {hidden > 0 && (
         <div className="mx-auto w-full max-w-7xl px-4 pt-1 text-xs sm:px-6 max-md:hidden">
-          <button type="button" onClick={() => setExpanded(true)} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">+{hidden} more {hidden === 1 ? "announcement" : "announcements"}</button>
+          <Button type="button" variant="link" size="xs" onClick={() => setExpanded(true)} className="h-auto px-0 font-normal text-muted-foreground underline hover:text-foreground">+{hidden} more {hidden === 1 ? "announcement" : "announcements"}</Button>
         </div>
       )}
       {phoneHidden > 0 && (
         <div className="mx-auto w-full max-w-7xl px-4 text-xs sm:px-6 md:hidden">
-          <button type="button" onClick={() => setExpanded(true)} className="flex min-h-11 items-center text-muted-foreground underline underline-offset-2">+{phoneHidden} more {phoneHidden === 1 ? "announcement" : "announcements"}</button>
+          <Button type="button" variant="link" size="xs" onClick={() => setExpanded(true)} className="min-h-11 px-0 font-normal text-muted-foreground underline">+{phoneHidden} more {phoneHidden === 1 ? "announcement" : "announcements"}</Button>
         </div>
       )}
     </>

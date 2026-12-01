@@ -19,6 +19,7 @@ import { DashboardReader, type ReadDashboard } from "@/components/dashboard-read
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { ThemeScope } from "@/components/theme-scope";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { DesignView } from "@/views/design-view";
@@ -208,62 +209,62 @@ function Figures({ page }: { page: FrontPage }) {
   const { columns } = page.charts;
   const arrow = { rose: ArrowUp, fell: ArrowDown, held: ArrowRight };
   // Narrower than a table can be read, each row becomes a block with its column named beside the cell.
-  const cell = "py-1 align-top @max-2xl:flex @max-2xl:items-baseline @max-2xl:justify-between @max-2xl:gap-3 @2xl:px-2 @2xl:py-2";
+  const cell = "px-0 py-1 align-top whitespace-normal @max-2xl:flex @max-2xl:items-baseline @max-2xl:justify-between @max-2xl:gap-3 @2xl:px-2 @2xl:py-2";
   const inline = (text: string) => <span aria-hidden className={cn(LABEL, "@2xl:hidden")}>{text}</span>;
   return (
     <section aria-labelledby="front-figures" className="@container">
       <h2 id="front-figures" className={SECTION}>All the figures</h2>
-      <table className="w-full text-sm @max-2xl:block">
-        <thead className="@max-2xl:sr-only">
-          <tr className="border-b border-[var(--border)]">
+      <Table className="@max-2xl:block">
+        <TableHeader className="@max-2xl:sr-only">
+          <TableRow className="hover:bg-transparent">
             {["Metric", page.label ?? "Value", "Status", "Sent by", ...columns.map((c) => COLUMN[c])].map((h, i) => (
-              <th key={h} scope="col" className={cn(LABEL, "px-2 pb-1 text-left align-bottom font-medium first:pl-0", i === 1 && "text-right")}>{h}</th>
+              <TableHead key={h} scope="col" className={cn(LABEL, "h-auto px-2 pb-1 align-bottom whitespace-normal first:pl-0", i === 1 && "text-right")}>{h}</TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody className="@max-2xl:block">
+          </TableRow>
+        </TableHeader>
+        <TableBody className="@max-2xl:block">
           {page.table.map((e) => (
-            <tr key={e.metric} className="border-b border-[var(--border)] @max-2xl:block @max-2xl:py-2">
-              <th scope="row" className="py-1 text-left align-top font-medium @max-2xl:block @2xl:py-2 @2xl:pr-2"><Name of={e} /></th>
-              <td className={cn(cell, "fig @2xl:text-right")}>
+            <TableRow key={e.metric} className="hover:bg-transparent @max-2xl:block @max-2xl:py-2">
+              <TableHead scope="row" className="h-auto px-0 py-1 align-top whitespace-normal text-foreground @max-2xl:block @2xl:py-2 @2xl:pr-2"><Name of={e} /></TableHead>
+              <TableCell className={cn(cell, "fig @2xl:text-right")}>
                 {inline("Value")}
                 <span className="text-right">
                   <span className="font-semibold whitespace-nowrap">{e.value?.text ?? "No value"}</span>
                   {e.value && e.value.periodLabel !== page.label && <span className="block text-xs text-muted-foreground">{e.value.periodLabel}</span>}
                 </span>
-              </td>
-              <td className={cell}>
+              </TableCell>
+              <TableCell className={cell}>
                 {inline("Status")}
                 <div className="flex min-w-0 flex-col items-start gap-1 text-xs @max-2xl:items-end @max-2xl:text-right">
                   {e.value && <Standing value={e.value} />}
                   <Marks of={e} value={e.value} />
                 </div>
-              </td>
-              <td className={cn(cell, "text-xs text-muted-foreground")}>{inline("Sent by")}<span className="min-w-0 break-words @max-2xl:text-right">{sentBy(e.value) || "Not shown"}</span></td>
+              </TableCell>
+              <TableCell className={cn(cell, "text-xs text-muted-foreground")}>{inline("Sent by")}<span className="min-w-0 break-words @max-2xl:text-right">{sentBy(e.value) || "Not shown"}</span></TableCell>
               {columns.map((c) => {
                 if (c === "change") {
                   const Icon = e.change ? arrow[e.change.direction] : null;
                   return (
-                    <td key={c} className={cell}>
+                    <TableCell key={c} className={cell}>
                       {inline(COLUMN[c])}
                       {e.change && Icon
                         ? <span className="fig inline-flex items-center gap-1 whitespace-nowrap"><Icon aria-hidden className="size-3.5" />{e.change.direction !== "held" && <span className="sr-only">{e.change.direction} </span>}{e.change.text}</span>
                         : <span className="text-xs text-muted-foreground @max-2xl:text-right">{e.notScored}</span>}
-                    </td>
+                    </TableCell>
                   );
                 }
-                if (c === "target") return <td key={c} className={cn(cell, "fig text-muted-foreground")}>{inline(COLUMN[c])}<span className="@max-2xl:text-right">{e.value?.target ?? "None"}</span></td>;
+                if (c === "target") return <TableCell key={c} className={cn(cell, "fig text-muted-foreground")}>{inline(COLUMN[c])}<span className="@max-2xl:text-right">{e.value?.target ?? "None"}</span></TableCell>;
                 return (
-                  <td key={c} className={cn(cell, "@2xl:w-24")}>
+                  <TableCell key={c} className={cn(cell, "@2xl:w-24")}>
                     {inline(COLUMN[c])}
                     <div className="w-24">{e.points.length > 1 && <Sparkline points={e.points} height={28} tone={tone(e.value)} />}</div>
-                  </td>
+                  </TableCell>
                 );
               })}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </section>
   );
 }

@@ -21,6 +21,8 @@ import { SeriesProvider, useCanvasSeries, useSeriesReady } from "@/canvas/series
 import { useFreeLayouts } from "@/decks/slide-license";
 import { BesidePanel } from "@/components/beside-panel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { told } from "@/lib/action-toast";
 import { setDrag } from "@/lib/drag";
 import { useMedia } from "@/lib/use-media";
@@ -65,8 +67,6 @@ function Cards(props: Props) {
   const { data, ensure } = useCanvasSeries(props.data);
   return <SeriesProvider ensure={ensure}><Offered {...props} data={data} ensure={ensure} /></SeriesProvider>;
 }
-
-const field = "h-9 w-full min-w-0 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm max-lg:h-11 max-sm:text-base";
 
 function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props & { ensure: (ids: number[]) => Promise<void> }) {
   const phone = useMedia("(max-width: 639px)");
@@ -180,16 +180,16 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
         {choices.length > 0 ? (
           <label className="flex items-center gap-2 text-sm">
             <span className="shrink-0 font-medium">Show:</span>
-            <select className={field} value={metric?.id ?? ""} onChange={(e) => { setPicked(Number(e.target.value)); onPick(Number(e.target.value)); }}>
-              {choices.map((m) => <option key={m.id} value={m.id}>{m.name}{notes.has(m.id) ? ` (${notes.get(m.id)})` : ""}</option>)}
-            </select>
+            <NativeSelect className="w-full min-w-0 [&>select]:max-lg:h-11" value={metric?.id ?? ""} onChange={(e) => { setPicked(Number(e.target.value)); onPick(Number(e.target.value)); }}>
+              {choices.map((m) => <NativeSelectOption key={m.id} value={m.id}>{m.name}{notes.has(m.id) ? ` (${notes.get(m.id)})` : ""}</NativeSelectOption>)}
+            </NativeSelect>
           </label>
         ) : (
           <p className="text-sm text-muted-foreground">No metrics yet. <Link href="/metrics/new" className="underline">Describe your first one</Link>; metrics teammates share with you show up here too.</p>
         )}
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search what you can add" className={cn(field, "pl-8")} />
+          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search what you can add" className="pl-8 max-lg:h-11" />
         </div>
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">{nothing ? "Nothing matches." : ""}</p>

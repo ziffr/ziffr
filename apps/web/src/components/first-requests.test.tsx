@@ -25,7 +25,7 @@ describe("the tick that sends the first requests", () => {
   it("is unticked and says how many messages go to whom", () => {
     const h = tick([{ name: "Sara", count: 13, you: true }, { name: "Anna", count: 1, you: false }]);
     expect(h).toContain("Send the first requests now: 13 messages to you, 1 message to Anna");
-    expect(h).not.toContain("checked=");
+    expect(h).toContain('aria-checked="false"');
     expect(h).toContain("setting up sends no request.");
   });
   it("says when the values are asked for otherwise", () => {
