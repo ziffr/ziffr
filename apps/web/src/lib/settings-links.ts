@@ -39,18 +39,20 @@ export type TreeLink = { href: string; label: string };
 
 /** The sidebar's Workspace group (spec 0036, ticket #529): the pages people open daily, then Settings. Guests get no
  * Workspace group at all (#504 Q1); every row is one the role can use, so none leads to a refusal. */
-export function workspaceTree(role: WorkspaceRoleName): TreeLink[] {
+export function workspaceTree(role: WorkspaceRoleName, packs = false): TreeLink[] {
   if (role === "guest") return [];
   return [
     { href: "/team", label: "Members and Groups" },
     { href: "/workflows", label: "Workflows" },
     // Sources, the Outbox and Who gets what are tabs of Connectors (#532).
     { href: "/connectors", label: "Connectors" },
+    // Packs (spec 0080): for those `packsInSidebar` names; everyone else reaches it through Settings.
+    ...(packs ? [{ href: "/settings/packs", label: "Packs" }] : []),
     { href: "/settings/workspace", label: "Settings" },
   ];
 }
 
-/** Whether Packs has a place of its own in the sidebar and under More, not a row of the Settings list (spec 0072): for an
+/** Whether Packs has a place of its own in the sidebar's Workspace group and under More, not a row of the Settings list (spec 0072): for an
  * Owner or Admin, and for a Member where My Packs is switched on (`packDrafts`). Never in the demo; never for Guests.
  * It only moves the link: who may open the page and what it shows is decided by the page and the core. */
 export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { demo: boolean; packDrafts: boolean }): boolean {

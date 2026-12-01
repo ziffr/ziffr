@@ -31,6 +31,22 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     expect(packsInSidebar("guest", { demo: false, packDrafts: true })).toBe(false);
     for (const role of ["owner", "admin", "member", "guest"] as const) expect(packsInSidebar(role, { demo: true, packDrafts: true })).toBe(false);
   });
+  it("puts Packs in the Workspace group before Settings, and keeps exactly one way to it for each role, My Packs on or off, and the demo", () => {
+    const cases: [string, "owner" | "admin" | "member" | "guest", { demo: boolean; packDrafts: boolean }][] = [
+      ["owner", "owner", { demo: false, packDrafts: false }], ["admin", "admin", { demo: false, packDrafts: false }],
+      ["member, My Packs on", "member", { demo: false, packDrafts: true }], ["member, My Packs off", "member", { demo: false, packDrafts: false }],
+      ["guest", "guest", { demo: false, packDrafts: true }], ["owner in the demo", "owner", { demo: true, packDrafts: false }], ["member in the demo", "member", { demo: true, packDrafts: true }],
+    ];
+    for (const [name, role, flags] of cases) {
+      const inSidebar = packsInSidebar(role, flags);
+      const tree = workspaceTree(role, inSidebar).map((l) => l.label);
+      const settings = settingsGroups(role, inSidebar).flatMap((g) => g.links.map((l) => l.href));
+      expect(tree.includes("Packs"), `${name}: Workspace group`).toBe(inSidebar);
+      if (inSidebar) expect(tree.slice(-2), name).toEqual(["Packs", "Settings"]);
+      // Nobody loses a way in: the sidebar row or the Settings entry, never both, never neither (Guests have neither).
+      expect(settings.includes("/settings/packs"), `${name}: Settings list`).toBe(role !== "guest" && !inSidebar);
+    }
+  });
   it("leaves Packs out of the Settings list, and the page out of Settings, for whoever has it in the sidebar", () => {
     const moved = settingsGroups("owner", true);
     expect(moved.flatMap((g) => g.links.map((l) => l.href))).not.toContain("/settings/packs");

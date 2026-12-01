@@ -11,7 +11,6 @@ import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
 import { SettingsNav } from "@/components/settings-nav";
 import { inSettings, onPage, type TreeLink } from "@/lib/settings-links";
-import { PACKS_PAGE } from "@/app/use-pack/paths";
 import { OPEN_TOUR } from "@/lib/open-tour";
 import { OPEN_SEARCH, SearchDialog } from "@/components/search-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -62,9 +61,6 @@ const DEMO_PAGES: NavItem[] = YOU.filter((l) => l.href !== "/schedule");
 /** The top rows after Actions and Schedule, in the sidebar's order. */
 const TOP_ORDER = ["/dashboards", "/metrics", "/decks", "/analyze"];
 
-/** Packs (spec 0072): the row under Analyze, for those the layout says have it. */
-const PACKS: NavItem = { href: PACKS_PAGE, label: "Packs" };
-
 /** Whether `path` is on the page `href` or below it; Home is a dashboard, so Dashboards covers it. */
 function isOn(path: string, href: string) {
   return path === href || path.startsWith(href + "/") || (href === "/dashboards" && path === "/");
@@ -72,7 +68,7 @@ function isOn(path: string, href: string) {
 
 
 /** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
-export function AppShell({ workspace, settings, packs = false, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; packs?: boolean; pinned: Pinned[]; due: number; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+export function AppShell({ workspace, settings, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
   const path = usePathname();
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
   const pinned: Pinned[] = useShownPins(pinnedByServer);
@@ -101,7 +97,6 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
                     {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
                   </Fragment>
                 ))}
-                {packs && <SidebarItem render={<Link href={PACKS.href} />} icon={ICONS[PACKS.href]} label={PACKS.label} active={isOn(path, PACKS.href)} />}
               </SidebarGroup>
               <WorkspaceGroup workspace={workspace} settings={settings} path={path} />
             </nav>
@@ -132,7 +127,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <PhoneTabs due={due} packs={packs} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
+        <PhoneTabs due={due} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
@@ -299,7 +294,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function PhoneTabs({ due, packs, pinned, workspace, account, guide, demoPages }: { due: number; packs: boolean; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due: number; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
   // A page change closes More.
@@ -316,7 +311,7 @@ function PhoneTabs({ due, packs, pinned, workspace, account, guide, demoPages }:
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="px-2 pb-3"><MoreRows packs={packs} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
+          <div className="px-2 pb-3"><MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
         </SheetContent>
       </Sheet>
     </>
@@ -324,8 +319,8 @@ function PhoneTabs({ due, packs, pinned, workspace, account, guide, demoPages }:
 }
 
 /** What More lists (#529): only what the tabs do not (no Dashboards, Metrics, Schedule or Search): the pinned dashboards (#509), Decks,
- * Analyze, Packs, the Workspace as one row that opens its pages, Help, your own pages, switching, signing out. */
-function MoreRows({ packs, pinned, workspace, account, guide, demoPages, onHelp }: { packs: boolean; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
+ * Analyze, the Workspace as one row (Packs is one of its pages) that opens its pages, Help, your own pages, switching, signing out. */
+function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
   const openHelp = useOpenHelp(guide);
   const setup = useSetupState();
@@ -346,7 +341,6 @@ function MoreRows({ packs, pinned, workspace, account, guide, demoPages, onHelp 
       <ul>
         {link({ href: "/decks", label: "Decks" }, ICONS["/decks"])}
         {link({ href: "/analyze", label: "Analyze" }, ICONS["/analyze"])}
-        {packs && link(PACKS, ICONS[PACKS.href])}
         {workspace.length > 0 && (
           <li>
             <MenuRow icon={<Building2 aria-hidden />} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>
