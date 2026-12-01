@@ -29,6 +29,9 @@ import type { CanvasData, Share, Widget } from "@ziffr/core/types";
 import type { DashboardAccess } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { SegmentLinks } from "@/components/segment-links";
 import { useSlotFill } from "@/components/slot-dialog";
 import { RequestAccess } from "@/components/who-can-see";
 import { ObjectToolbar } from "@/components/object-toolbar";
@@ -177,17 +180,18 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   const addCard = mayChange && widgets.length < FEW_WIDGETS ? { layout: narrow ? stacked : layout, oneColumn: narrow, first: widgets.length === 0, hidden: add.carrying !== null, onOpen: add.openAdd } : null;
 
   // The Grid and Read switch, with the Front page where it is offered: in the toolbar row on every screen, the one
-  // button besides Share that a phone keeps there.
-  const viewLook = (active: boolean) => cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-md:h-11 max-[360px]:min-w-11 max-[360px]:justify-center", frontOffered && "max-[420px]:min-w-11 max-[420px]:justify-center", active && "bg-[var(--muted)] font-medium");
-  // Three names do not fit beside Share on a narrow phone, so there the symbols stand alone.
+  // button besides Share that a phone keeps there. Three names do not fit beside Share on a narrow phone, so there the
+  // symbols stand alone.
   const viewName = frontOffered ? "max-[420px]:sr-only" : "max-[360px]:sr-only";
+  const viewOf = (name: string, icon: React.ReactNode, href: string, on: boolean) => ({ label: <>{icon} <span className={viewName}>{name}</span></>, href, on });
   const viewToggle = current && (
-    <div role="group" aria-label="View" className={cn("flex gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] p-0.5", frontOffered && "max-[360px]:gap-0 max-[360px]:p-0")}>
-      <Link href={`/dashboards/${current.id}`} aria-current={!onlyReads ? "page" : undefined} className={viewLook(!onlyReads)}><LayoutGrid aria-hidden /> <span className={viewName}>Grid</span></Link>
-      <Link href={`/dashboards/${current.id}?view=read`} aria-current={reading ? "page" : undefined} className={viewLook(reading)}><BookOpen aria-hidden /> <span className={viewName}>Read</span></Link>
-      {frontOffered && <Link href={`/dashboards/${current.id}?view=front`} aria-current={front ? "page" : undefined} className={viewLook(!!front)}><Newspaper aria-hidden /> <span className={viewName}>Front page</span></Link>}
-    </div>
+    <SegmentLinks label="View" items={[
+      viewOf("Grid", <LayoutGrid aria-hidden />, `/dashboards/${current.id}`, !onlyReads),
+      viewOf("Read", <BookOpen aria-hidden />, `/dashboards/${current.id}?view=read`, reading),
+      ...(frontOffered ? [viewOf("Front page", <Newspaper aria-hidden />, `/dashboards/${current.id}?view=front`, !!front)] : []),
+    ]} />
   );
+  const drawn = current ? themeDrawn(data, current) : undefined;
   const pin = usePin({ dashboardId: current?.id ?? 0, name: current?.name ?? "", pinned, demo });
   // Where visitors may change the demo, Home is this visit's own, kept in the browser (demo-visit-prefs.tsx).
   const visit = useDemoPrefs();
@@ -207,30 +211,34 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       <div className="min-w-0">
 
         {closed ? (
-          <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm">
+          <Card className="mx-auto max-w-md items-center px-(--card-spacing) py-8 text-center">
             <p className="font-medium">This dashboard isn&rsquo;t shared with you</p>
             <RequestAccess type="dashboard" id={closed.id} owner={closed.owner} />
-          </div>
+          </Card>
         ) : !current && startChoices ? (
           <StartScreen choices={startChoices} />
         ) : !current ? (
-          <div className="desk rounded-[var(--radius-card)] p-12 text-center">
-            <LayoutDashboard className="mx-auto mb-3 size-8 text-muted-foreground" />
-            <p className="font-medium">{canCreate ? "No dashboards yet" : "Nothing has been shared with you yet"}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{canCreate ? "Create one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</p>
-            {canCreate && <Button onClick={newDashboard} className="mt-4">Create dashboard</Button>}
-          </div>
+          <Card>
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><LayoutDashboard aria-hidden /></EmptyMedia>
+                <EmptyTitle>{canCreate ? "No dashboards yet" : "Nothing has been shared with you yet"}</EmptyTitle>
+                <EmptyDescription>{canCreate ? "Create one, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</EmptyDescription>
+              </EmptyHeader>
+              {canCreate && <EmptyContent><Button onClick={newDashboard}>Create dashboard</Button></EmptyContent>}
+            </Empty>
+          </Card>
         ) : (
           <>
             {/* Only while editing: looking at a dashboard is what a phone is good for. "Look at it" leaves Edit mode. */}
             {editing && mayChange && <LargerScreenNote key={current.id} path={`/dashboards/${current.id}`} send={sendLink} look={{ onLook: () => setEditing(false) }} />}
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
               <div className="min-w-0">
                 <DashboardSwitcher current={current} dashboards={dashboards} homeId={homeShown} ownerName={(id) => people[id]?.name ?? ""} onNew={canCreate ? newDashboard : undefined} />
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1.5">{current.role === "owner" ? <><Users aria-hidden className="size-4" /> Yours</> : current.role === "editor" ? <><Pencil aria-hidden className="size-4" /> {people[current.owner_id]?.name} shared this with you as Editor</> : <><Eye aria-hidden className="size-4" /> {people[current.owner_id]?.name} shared this with you as Viewer</>}</span>
                 </p>
-                {editing && mayChange ? <DashboardText key={current.id} id={current.id} name={current.name} intro={current.intro ?? ""} /> : !reading && current.intro && <p className="mt-3 max-w-3xl whitespace-pre-line text-muted-foreground">{current.intro}</p>}
+                {editing && mayChange ? <DashboardText key={current.id} id={current.id} name={current.name} intro={current.intro ?? ""} /> : !reading && current.intro && <p className="mt-1 max-w-3xl whitespace-pre-line text-muted-foreground">{current.intro}</p>}
               </div>
               <ObjectToolbar
                 type="dashboard"
@@ -269,9 +277,11 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
             {/* The element whose width the grid is laid out by stays in place in both views: the width hook observes the element it
                 first finds, so one that came and went with the Read view left the grid at the width of a removed node (0), and it
                 came back as a narrow single column. It has no padding of its own, so its width is the grid's. */}
-            <div ref={containerRef}>
+            {/* Without a Theme the widgets lie on the page itself: the grid's own padding is taken back, so their edges line up
+                with the header and nothing frames them. A Theme brings its ground, drawn as a canvas with an edge. */}
+            <div ref={containerRef} className={cn(!onlyReads && !drawn && "-mx-4 -mt-4")}>
             {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} widgets={widgets} data={data} header={false} /> : (
-            <ThemeScope theme={themeDrawn(data, current)} className="desk relative min-h-[60vh] rounded-[var(--radius-card)]">
+            <ThemeScope theme={drawn} className={cn("relative min-h-[60vh] rounded-[var(--radius-card)]", drawn ? "desk" : changing && "outline-1 -outline-offset-8 outline-border outline-dashed")}>
               {widgets.length === 0 && !mayChange && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">This dashboard is empty.</div>
               )}
