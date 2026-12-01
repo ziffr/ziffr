@@ -316,6 +316,15 @@ A Practice Workspace holds made-up numbers and made-up people and is used to try
 - **New ways out fail a test.** `practice-ways-out.test.ts` lists every file that sends mail, calls a chat or makes a request, with how a Practice Workspace is kept out of it.
 - **Not covered:** the person themself, and a program with an Access Key of the Workspace, can take its made-up data anywhere they like; whoever the person gives a form link, a View Link or a Calendar Link reads what it shows. A change of address in the moment between the comparison and the mail server taking the message still reaches the address compared.
 
+### Home's Worth a look (spec 0080)
+
+Home lists, apart from what is counted, missed targets of Metrics the person owns, their own fired Alerts and their Heads-ups, each with **Look** and **Dismiss** (a Heads-up has **Not useful**). The harm to prevent is seeing something one may not, or changing what is another person's.
+
+- **Reads** (`home-worth-a-look.ts`) take the Actor first, refuse a Feed or an Access Key, and build every item from reads that already hold back what the person may not see: Metrics through `visibleMetricIds`, Alerts through `listMyAlerts` (their own only) and Heads-ups through `myHeadsUps`. The browser gets the name, a sentence, a key and an address. The key names only the person's own Metric or Alert (ids the person already sees elsewhere: Heads-up keys and the API carry them too); nothing about another person's Metrics or Alerts reaches the browser.
+- **A dismissal is the person's own row** (`worth_a_look_dismissed`, closed in the demo, no direct access for browsers or `authenticated`). It is read and written only under the Actor's id, so another person's is neither readable nor changeable, and it changes only that person's own list.
+- **The write takes one opaque key.** Its shape and length are checked, then it must be one of the items this person is shown right now; a key for a Metric or Alert that is not theirs or not seen, or a miss that has since changed, is refused in the same words. A new miss or firing has another key and shows again. A person keeps at most 1000 (counted in the database under a lock); the rows go when the person leaves the Workspace or is erased (`person_references`).
+- **Not covered:** a Metric Owner whose Metric a Share has since ended is no longer shown it; their old dismissal rows stay until the Metric goes, and name nothing.
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.
