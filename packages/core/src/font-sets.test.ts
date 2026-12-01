@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FONT_IDS } from "@ziffr/pack/kinds";
 import { FONT_WIDTHS } from "./deck-drawing/font-widths.generated";
 import { FONT_SETS, fontSet, inFontSet, themeDrawn, themeFontNames, withFontSet } from "./font-sets";
+import { themeLook } from "./theme-look";
 import { fontHrefs, FONTS } from "./themes";
 import type { Theme, ThemeTokens } from "./types";
 
@@ -60,6 +61,8 @@ describe("the fonts drawn", () => {
     const drawn = inFontSet(data, "gone", "office");
     expect(drawn.themes.map((t) => fonts(t.tokens))).toEqual([["arial", "arial", "arial"], ["arial", "arial", "arial"]]);
     expect(Object.keys(drawn)).toEqual(["themes"]);
+    // The View Link page makes the look of its frame from these Themes, so it is in the same fonts.
+    expect(themeLook(drawn.themes[0], "Acme")).toMatchObject({ fontHeading: "arial", fontBody: "arial" });
     expect(inFontSet(data, "classic", "office").themes[0].tokens).toMatchObject({ fontHeading: "georgia", accent: "#112233" });
     expect(data.themes[0].tokens).toBe(theme);
   });
