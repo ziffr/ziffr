@@ -73,7 +73,7 @@ The deck's page is a form beside the slides.
 | **Name** | The deck's name. |
 | **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: small headlines, the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
 | **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
-| **Theme** | Colours, fonts, logo and footer words. Applies at once. |
+| **Theme** | Colours, fonts, logo and footer words. The first choice is the team default. Applies at once. |
 | **Fonts** | **From the Theme (…)**, or **Team default (…)** where the team has one, picks no fonts of the deck's own. Any other choice is a [Font Set](#fonts-of-a-deck). Applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
