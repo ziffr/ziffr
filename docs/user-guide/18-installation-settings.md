@@ -19,6 +19,8 @@ A row of links at the top of each page leads to the others:
 
 All of them answer "not found" to everyone who is not an Installation Admin. The Settings page and the feedback review are made for a larger screen; Users, Workspaces and Health work on a phone too.
 
+The lists on these pages are tables in Ziffr's common look, and the choices are the same selects as in a Workspace. On a phone the Settings page swaps its row of sections for one **Section** choice at the top.
+
 ## What an Installation Admin can see
 
 - Of each **User**: name, email address, when they signed up and last signed in, whether they are blocked or an Installation Admin, and how many Workspaces they belong to.
