@@ -109,12 +109,14 @@ describe("a form link and a period that was asked for", () => {
     const annCode = await w.token(m.id, ann);
     await db().from("tokens").update({ stand_in_id: tom }).eq("metric_id", m.id).eq("submitter_id", sara);
     const tomCode = await w.token(m.id, tom, { stands_in_for: sara, expires_at: new Date(Date.now() + 86_400_000 * 10).toISOString().slice(0, 10) });
-    await ask(ago(1), tom, sara);
-    expect(await link(`${words(ago(1))}: 5`)).toEqual(refused(m.slug));
-    expect(await link(`${words(ago(1))}: 5`, annCode)).toEqual(refused(m.slug));
-    expect(await stored(ago(1))).toEqual([]);
-    expect(await link(`${words(ago(1))}: 5`, tomCode)).toMatchObject({ ok: true });
-    expect(await stored(ago(1))).toEqual([5]);
+    // Two months back: last month is not due yet on the first days of a month.
+    const p = ago(2);
+    await ask(p, tom, sara);
+    expect(await link(`${words(p)}: 5`)).toEqual(refused(m.slug));
+    expect(await link(`${words(p)}: 5`, annCode)).toEqual(refused(m.slug));
+    expect(await stored(p)).toEqual([]);
+    expect(await link(`${words(p)}: 5`, tomCode)).toMatchObject({ ok: true });
+    expect(await stored(p)).toEqual([5]);
   });
 
   it("proposes a Correction when it is locked and has no value", async () => {
