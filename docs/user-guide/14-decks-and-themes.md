@@ -49,7 +49,7 @@ A Widget added to the dashboard later does not appear in the deck: make the deck
 | Slide | What it shows |
 |---|---|
 | **Cover** | The deck's name, the period and an agenda made from the headlines. |
-| **Summary** | Up to four figures and one chart. |
+| **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
 | **Chart** | One or two Metrics as columns or a line, with the target. |
 | **Table** | Every figure: the latest period, the one before, the change, the trend, and whether it is on target. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
@@ -71,8 +71,8 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. Applies at once. |
-| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
+| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: small headlines, the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
+| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. Applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
@@ -84,6 +84,16 @@ Choose **Save changes**. **Present** and **Print or PDF** show the saved deck: w
 The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
 
 A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+
+### Compact
+
+**Compact** writes out more of the figures a slide already shows:
+
+- **Summary**: up to seven of the Metrics the slide lists, each with its newest target.
+- **Chart** with one Metric: up to eight periods in a table below it, with the target and the gap where the chart shows targets, and beside it the change since earlier periods and the highest and lowest value.
+- **Table**: up to four earlier periods and the target, where all its Metrics share their periods, and the names of the rows off and on target where there is room.
+
+View Links leave these further figures out and show the slides as the other designs fill them.
 
 ## Live numbers or a Snapshot's
 
