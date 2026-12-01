@@ -5,13 +5,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, Blocks, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, Compass, FlaskConical, Hash, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
+import { Activity, BarChart3, Blocks, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneAccount, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
 import { SettingsNav } from "@/components/settings-nav";
 import { inSettings, onPage, type TreeLink } from "@/lib/settings-links";
-import { OPEN_TOUR } from "@/lib/open-tour";
 import { OPEN_SEARCH, SearchDialog } from "@/components/search-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -58,13 +57,16 @@ const yourPages = (account: Account): NavItem[] => (account.guest ? YOUR_PAGES :
 /** The same pages in the demo (#528), read-only as the demo is. Without Connected assistants: they connect to real workspaces only. */
 const DEMO_PAGES: NavItem[] = YOU.filter((l) => l.href !== "/schedule");
 
-/** The top rows after Actions and Schedule, in the sidebar's order. */
-const TOP_ORDER = ["/dashboards", "/metrics", "/decks", "/analyze"];
+/** The top rows after Home, in the sidebar's order (spec 0080): Schedule sits between Metrics and Decks, without a count. */
+const TOP_ORDER = ["/dashboards", "/metrics", "/schedule", "/decks", "/analyze"];
 
-/** Whether `path` is on the page `href` or below it; Home is a dashboard, so Dashboards covers it. */
+/** Whether `path` is on the page `href` or below it. */
 function isOn(path: string, href: string) {
-  return path === href || path.startsWith(href + "/") || (href === "/dashboards" && path === "/");
+  return path === href || path.startsWith(href + "/");
 }
+
+/** The count's words for a row or tab: Home's number counts only what is waiting for the person. */
+const waitingWords = (n: number) => (n > 0 ? `Home, ${n} waiting for you` : "Home");
 
 
 /** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
@@ -89,11 +91,11 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
           <SidebarContent>
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
-                <SidebarItem render={<Link href="/schedule" />} icon={ICONS["/schedule"]} label="Schedule" active={isOn(path, "/schedule") || path.startsWith("/actions")} badge={due > 0 ? due : undefined} tooltip={due ? `Schedule, ${due} due` : "Schedule"} aria-label={due ? `Schedule, ${due} due` : "Schedule"} />
+                <SidebarItem render={<Link href="/" />} icon={<House aria-hidden />} label="Home" active={path === "/"} badge={due > 0 ? due : undefined} tooltip={waitingWords(due)} aria-label={waitingWords(due)} />
                 {TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!).map((l) => (
                   <Fragment key={l.href}>
                     {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
-                    <SidebarItem render={<Link href={l.href} />} icon={ICONS[l.href]} label={l.label} active={isOn(path, l.href) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`))} />
+                    <SidebarItem render={<Link href={l.href} />} icon={ICONS[l.href]} label={l.label} active={(isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`))} />
                     {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
                   </Fragment>
                 ))}
@@ -302,9 +304,9 @@ function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due:
   return (
     <>
       <TabBar aria-label="Tabs">
+        <TabBarItem render={<Link href="/" />} icon={<House aria-hidden />} label="Home" active={path === "/"} badge={due > 0 ? due : undefined} aria-label={due ? waitingWords(due) : undefined} />
         <TabBarItem render={<Link href="/dashboards" />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={isOn(path, "/dashboards")} />
         <TabBarItem render={<Link href="/metrics" />} icon={<Hash aria-hidden />} label="Metrics" active={isOn(path, "/metrics")} />
-        <TabBarItem render={<Link href="/schedule" />} icon={ICONS["/schedule"]} label="Schedule" active={isOn(path, "/schedule") || path.startsWith("/actions")} badge={due > 0 ? due : undefined} aria-label={due ? `Schedule, ${due} waiting for you` : undefined} />
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />
         <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
       </TabBar>
@@ -318,7 +320,7 @@ function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due:
   );
 }
 
-/** What More lists (#529): only what the tabs do not (no Dashboards, Metrics, Schedule or Search): the pinned dashboards (#509), Decks,
+/** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Search), Schedule first: the pinned dashboards (#509), Decks,
  * Analyze, the Workspace as one row (Packs is one of its pages) that opens its pages, Help, your own pages, switching, signing out. */
 function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
@@ -339,6 +341,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         </>
       )}
       <ul>
+        {link({ href: "/schedule", label: "Schedule" }, ICONS["/schedule"])}
         {link({ href: "/decks", label: "Decks" }, ICONS["/decks"])}
         {link({ href: "/analyze", label: "Analyze" }, ICONS["/analyze"])}
         {workspace.length > 0 && (
@@ -358,8 +361,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
           <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">Your settings</h2>
           <ul>
             {DEMO_PAGES.map((l) => link(l))}
-            {/* The phone's demo bar is one row (Viewing as and Help); these two live here so nothing floats over the page. */}
-            <li><MenuRow icon={<Compass aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); window.dispatchEvent(new Event(OPEN_TOUR)); }}>Guided tour</MenuRow></li>
+            {/* The guided tour is Home's card now; Leave the demo lives here so nothing floats over the page. */}
             {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
             <li><MenuRow render={<a href="/demo/leave" />} icon={<LogOut aria-hidden />}>Leave the demo</MenuRow></li>
           </ul>

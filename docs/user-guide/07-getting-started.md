@@ -253,7 +253,7 @@ From 640 pixels wide, such as on a laptop, the note is not shown.
 
 | I want to… | Go to |
 | --- | --- |
-| See what is waiting for me | **Schedule** in the sidebar |
+| See what is waiting for me | **Home** in the sidebar |
 | Find a Metric | **Metrics** |
 | Build or open a dashboard | **Dashboards** |
 | Make slides | **Decks** |

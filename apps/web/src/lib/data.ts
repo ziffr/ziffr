@@ -5,8 +5,6 @@ import "server-only";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { cache } from "react";
 import { currentActor, currentWorkspaceId } from "./viewer";
-import { schedule } from "@ziffr/core/schedule";
-import { toCloseCount } from "@ziffr/core/actions-overview";
 import * as data from "@ziffr/core/workspace-data";
 import { peopleIn } from "@ziffr/core/submissions";
 import { allSeriesFor, peopleFor } from "@ziffr/core/access";
@@ -53,16 +51,3 @@ export const getToday = async () => workspaceToday(await currentWorkspaceId());
 /** Breakdowns of the current workspace. */
 export const getBreakdowns = async (metricIds: number[]) => data.getBreakdowns(await currentWorkspaceId(), metricIds);
 
-/** How many values are due from the viewer, their overdue ones and those due today, and the Actions they have to close (GLOSSARY: Schedule, Due Date), for
- * the sidebar's Schedule row. A number only; where the Schedule cannot be read it is 0, never an error on every page. */
-export const dueValueCount = cache(async (): Promise<number> => {
-  try {
-    const actor = await currentActor();
-    const s = await schedule(actor);
-    const today = s.days.find((d) => d.date === s.today)?.entries ?? [];
-    // Answered Actions waiting for the person to close them count too (the Schedule's To close).
-    return [...s.overdue, ...today].filter((e) => e.kind === "value_due").length + (await toCloseCount(actor));
-  } catch {
-    return 0;
-  }
-});

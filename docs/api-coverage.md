@@ -498,6 +498,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `giveAllFields` (home-waiting.ts): the fields of a Home row's combined form; the API and MCP already submit values one by one or in a batch (spec 0080)
 - `giveAll` (home-waiting.ts): sends a Home row's numbers through the person's own form links; the API and MCP offer `submit_values` (spec 0080)
 - `approvalToConfirm` (home-waiting.ts): what Home says before an Approval is approved in place; the API and MCP read the same Approval as a Thread (spec 0080)
+- `waitingCount` (waiting-count.ts): the number beside Home in the menu, the count of `waitingForYou`; a signed-in person's badge only (ticket #1671)
 - `actionsTimeline` (actions-overview.ts): the Schedule's Timeline view, made of period timelines the API already offers per Workflow as `period-status` (ticket #784)
 - `toCloseCount` (actions-overview.ts): a number for the sidebar badge of a signed-in person (ticket #784)
 - `timelineContext` (period-timeline.ts): shared facts for building many timelines at once; internal to the pages (ticket #784)
