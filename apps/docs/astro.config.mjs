@@ -1,12 +1,25 @@
 // docs.ziffr.net (ticket #551): Starlight over the repository's own docs, which scripts/sync.mjs copies in before
 // every build. One build per channel: the release (docs.ziffr.net) and main ("next"), told apart by DOCS_CHANNEL.
+import { readFileSync } from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightOpenAPI, { openAPISidebarGroups } from "starlight-openapi";
 import starlightLinksValidator from "starlight-links-validator";
+import { colours } from "../../packages/design-tokens/scripts/build.mjs";
 
 const next = process.env.DOCS_CHANNEL === "next";
 const site = process.env.DOCS_SITE ?? "https://docs.ziffr.net";
+
+// The brand guide shows each wordmark on the ground it is drawn for, whichever way the reader's page is set, with its
+// clear space around it. The grounds come from the design tokens, so no colour is typed here.
+const tokens = JSON.parse(readFileSync(new URL("../../packages/design-tokens/tokens.json", import.meta.url), "utf8"));
+const light = colours(tokens, "light");
+const brandPictures = [
+  'img[src*="ziffr-wordmark."], img[src*="ziffr-wordmark-dark."] { box-sizing: border-box; width: 18rem; height: auto; padding: 2rem; border-radius: 12px; border: 1px solid var(--sl-color-hairline); }',
+  `img[src*="ziffr-wordmark."] { background: ${light.card.hex}; }`,
+  `img[src*="ziffr-wordmark-dark."] { background: ${light.sidebar.hex}; }`,
+  'img[src*="ziffr-logo."] { width: 6rem; height: auto; }',
+].join("\n");
 
 export default defineConfig({
   site,
@@ -16,7 +29,7 @@ export default defineConfig({
       description: next ? "What is coming in Ziffr: the docs of the main branch." : "Docs for people who use, run and build on Ziffr.",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/ziffr/ziffr" }],
       // The "next" view shows work that may change; it should not compete with the release docs in search engines.
-      head: next ? [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }] : [],
+      head: [{ tag: "style", content: brandPictures }, ...(next ? [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }] : [])],
       plugins: [
         // Fails the build on a broken internal link or anchor, which is the CI check for the site.
         starlightLinksValidator({ errorOnRelativeLinks: false, errorOnLocalLinks: false }),
@@ -34,6 +47,7 @@ export default defineConfig({
         { label: "Feeds", items: [{ autogenerate: { directory: "feeds" } }] },
         { label: "Webhooks and templates", items: [{ autogenerate: { directory: "webhooks" } }] },
         { label: "Packs and Themes", items: [{ autogenerate: { directory: "packs-and-themes" } }] },
+        { label: "Brand", items: [{ autogenerate: { directory: "brand" } }] },
         { label: "Contributing", items: [{ autogenerate: { directory: "contributing" } }] },
       ],
     }),

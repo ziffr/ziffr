@@ -1,0 +1,37 @@
+<!-- Generated from packages/design-tokens/tokens.json by the generate script of @ziffr/design-tokens. Do not edit. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="248" viewBox="0 0 520 248" font-family="sans-serif" font-size="13" fill="#1c1b18" role="img" aria-label="Ziffr's chart colours, light and dark">
+  <rect width="520" height="248" fill="#ffffff"/>
+  <text x="16" y="28">Name</text>
+  <text x="220" y="28">Light</text>
+  <text x="370" y="28">Dark</text>
+  <text x="16" y="61">--chart-1</text>
+  <rect x="220" y="44" width="56" height="24" rx="6" fill="#2457c5" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="61">#2457c5</text>
+  <rect x="370" y="44" width="56" height="24" rx="6" fill="#7fa6f0" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="61">#7fa6f0</text>
+  <text x="16" y="93">--chart-2</text>
+  <rect x="220" y="76" width="56" height="24" rx="6" fill="#7a7466" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="93">#7a7466</text>
+  <rect x="370" y="76" width="56" height="24" rx="6" fill="#9d998b" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="93">#9d998b</text>
+  <text x="16" y="125">--chart-3</text>
+  <rect x="220" y="108" width="56" height="24" rx="6" fill="#b06a0a" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="125">#b06a0a</text>
+  <rect x="370" y="108" width="56" height="24" rx="6" fill="#e3ab4f" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="125">#e3ab4f</text>
+  <text x="16" y="157">--chart-4</text>
+  <rect x="220" y="140" width="56" height="24" rx="6" fill="#7b52a8" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="157">#7b52a8</text>
+  <rect x="370" y="140" width="56" height="24" rx="6" fill="#b996dd" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="157">#b996dd</text>
+  <text x="16" y="189">--chart-5</text>
+  <rect x="220" y="172" width="56" height="24" rx="6" fill="#0f7391" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="189">#0f7391</text>
+  <rect x="370" y="172" width="56" height="24" rx="6" fill="#55bccb" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="189">#55bccb</text>
+  <text x="16" y="221">--target-band</text>
+  <rect x="220" y="204" width="56" height="24" rx="6" fill="#e9e7e0" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="221">#e9e7e0</text>
+  <rect x="370" y="204" width="56" height="24" rx="6" fill="#2c2a25" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="221">#2c2a25</text>
+</svg>

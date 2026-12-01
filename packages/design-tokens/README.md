@@ -29,7 +29,7 @@ pnpm --filter @ziffr/design-tokens generate
 | `@ziffr/design-tokens/tokens.json` | the source |
 | `@ziffr/design-tokens/brand/<file>` | the Ziffr mark and wordmark, not under the MIT license |
 
-[`generated/brand/swatches.md`](generated/brand/swatches.md) and [`swatches.svg`](generated/brand/swatches.svg) are the colours for the brand guide.
+[`generated/brand/`](generated/brand/) holds what the [brand guide](../../docs/brand/README.md) shows: the colour values ([`swatches.md`](generated/brand/swatches.md), [`swatches.svg`](generated/brand/swatches.svg)), the chart palette ([`chart-palette.svg`](generated/brand/chart-palette.svg)) and the contrast checks ([`contrast.md`](generated/brand/contrast.md)), computed over the pairs the tests hold ([`scripts/pairs.mjs`](scripts/pairs.mjs)).
 
 ## Brand files
 

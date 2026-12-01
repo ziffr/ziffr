@@ -10,6 +10,8 @@ on:
     paths:
       - "docs/**"
       - "packages/*/README.md"
+      - "packages/design-tokens/**"
+      - "apps/web/public/brand/**"
       - "apps/docs/**"
       - "apps/web/src/app/api/v1/**"
       - "*.md"
