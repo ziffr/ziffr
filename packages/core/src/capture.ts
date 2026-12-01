@@ -116,7 +116,7 @@ async function askedEnded(ws: string, person: string, metric: Metric, token: Tok
 type Read = { part: number; words: string; periodsElsewhere: string[] } & ({ outcome: CaptureOutcome } | { fit: CaptureFit; metric: Metric; choice?: string });
 
 /** What a message may be read against: the Metrics this person submits to, among all of the Workspace's. */
-async function candidatesOf(actor: Actor): Promise<{ metrics: Metric[]; mine: Candidate[] }> {
+export async function candidatesOf(actor: Actor): Promise<{ metrics: Metric[]; mine: Candidate[] }> {
   const [submitted, metrics] = await Promise.all([namesOfSubmittedMetrics(actor), getMetrics(actor.workspaceId)]);
   const mine = submitted.flatMap((s) => {
     const metric = metrics.find((m) => m.id === s.metricId);
@@ -126,13 +126,14 @@ async function candidatesOf(actor: Actor): Promise<{ metrics: Metric[]; mine: Ca
 }
 
 /** How the Workspace reads a message today. */
-async function contextOf(ws: string): Promise<CaptureContext> {
+export async function contextOf(ws: string): Promise<CaptureContext> {
   const [style, workspaceYearStart, answers, today] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
   const yearStartOfSpan = (span: Period): YearStart => (span === "quarter" || span === "year" ? workspaceYearStart : JANUARY);
   return { style, today, yearStartOf: yearStartOfSpan, ...answers };
 }
 
-const figuresOf = (among: Candidate[]): CaptureFigure[] =>
+/** Those Metrics as a message is read against them. */
+export const figuresOf = (among: Candidate[]): CaptureFigure[] =>
   among.map(({ metric: m, otherNames }) => ({ id: m.id, name: m.name, otherNames, unit: m.unit, format: m.format, period: m.period, rule: m.submission_rule }));
 
 /** The words of each value in a message, as capture cuts it for this sender now, in the order of its parts: for a way

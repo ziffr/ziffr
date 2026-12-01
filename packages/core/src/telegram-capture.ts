@@ -1,7 +1,8 @@
-// Values sent to the bot without being asked (spec 0077, "Capture" and "Ways in", ticket #1550; GLOSSARY: Quick add,
-// Connector, Kept Message): a person's own message in their private chat that replies to nothing goes to the capture
-// operation, and the bot answers each value with what became of it, an Undo button, or buttons to choose with. Replies
-// are not taken here (telegram-inbound.ts).
+// Values sent to the bot without being asked (spec 0077, "Capture" and "Ways in", tickets #1550 and #1551; GLOSSARY:
+// Quick add, Connector, Kept Message): a person's own message in their private chat that replies to nothing goes to the
+// capture operation, and the bot answers each value with what became of it, an Undo button, or buttons to choose with.
+// Where a value matches no Metric, it may offer a new one (metric-offer.ts), made only by pressing its Yes button.
+// Replies are not taken here (telegram-inbound.ts).
 // The sender is proven as for a reply: the Telegram account a person connected, in the very chat it is connected with,
 // while they are still in that Workspace and it has Telegram on. An account connected in several Workspaces that could
 // take a value records nothing: which one is meant would be a guess.
@@ -18,6 +19,7 @@ import { db } from "./db";
 import { formatValue } from "./format";
 import { finishKeptMessage } from "./kept-message-finish";
 import { listKeptMessages } from "./kept-messages";
+import { acceptMetricOffer, metricOffer, NO_LONGER_OFFERED } from "./metric-offer";
 import { periodLabel, periodStart, JANUARY } from "./periods";
 import { mayAnswer } from "./practice";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -42,8 +44,11 @@ const CHOICE = /^k:([A-Za-z0-9_-]{22}):(\d):(\d{0,15}):(\d{8})?:([0-9a-f]{8})$/;
 /** An Undo: the Metric's id, the period's first day and the recording to take back. */
 const UNDO = /^u:(\d{1,15}):(\d{8}):(\d{1,15})$/;
 
+/** A yes to a new Metric: the Kept Message, the part's place and a check of the words it was offered for. */
+const CREATE = /^n:([A-Za-z0-9_-]{22}):(\d):([0-9a-f]{8})$/;
+
 /** Whether a button press is one of this module's. */
-export const isCapturePress = (data: string) => /^[ku]:/.test(data);
+export const isCapturePress = (data: string) => /^[kun]:/.test(data);
 
 const done = (outcome: TelegramCaptureOutcome, workspaceId: string | null = null): TelegramCaptured => ({ outcome, workspaceId, deliveryId: null });
 
@@ -118,6 +123,14 @@ async function answer(actor: Actor, chatId: number, replyTo: number | undefined,
     const { text, choices, undo } = captureAnswer(part, format);
     const rows: Button[][] = [];
     let more = "";
+    if (part.kind === "no_match" && kept) {
+      // Without an offer the answer stands as it is.
+      const offer = await metricOffer(actor, kept.id, part.part).catch(() => null);
+      if (offer) {
+        more = `\n${offer.text}`;
+        rows.push([{ text: "Yes, create it", callback_data: `n:${packId(kept.id)}:${part.part}:${checkOf(offer.words)}` }]);
+      }
+    }
     if (choices.length) {
       // Only what is kept and not sent yet can be chosen: anything else could be recorded a second time.
       if (kept && !kept.done.includes(part.part)) {
@@ -172,7 +185,7 @@ export async function takeUnaskedTelegram(input: { userId: number; chatId: numbe
 /** What finishing a Kept Message says when it refuses; anything else is told in one general sentence. */
 const KEPT_REFUSALS = new Set(["That message is no longer kept.", "That message is being sent. Try again in a moment.", "That value was sent already."]);
 
-/** A press of a choice or Undo button, taken only in the private chat the pressing account is connected with. */
+/** A press of a choice, Yes or Undo button, taken only in the private chat the pressing account is connected with. */
 export async function pressedCapture(cq: { pressId: string; data: string; userId: number; chatId: number; messageId: number }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured> {
   const { pressId, data, userId, chatId, messageId } = cq;
   /** Ends the press, so Telegram stops showing it as pending; `notice` shows as a short note. */
@@ -186,7 +199,8 @@ export async function pressedCapture(cq: { pressId: string; data: string; userId
 
   const choice = CHOICE.exec(data);
   const undo = UNDO.exec(data);
-  if (!choice && !undo) return end("ignored");
+  const create = CREATE.exec(data);
+  if (!choice && !undo && !create) return end("ignored");
   const senders = await sendersOf(userId, chatId);
   if (!senders.length) return end("wrong_user");
 
@@ -215,17 +229,33 @@ export async function pressedCapture(cq: { pressId: string; data: string; userId
     return end("wrong_user");
   }
 
-  const [, packed, place, metricId, day, check] = choice!;
-  const id = unpackId(packed);
+  const id = unpackId((choice ?? create)![1]);
+  const part = Number((choice ?? create)![2]);
   for (const actor of senders) {
     // Only the person's own Kept Messages are looked at.
     const kept = (await listKeptMessages(actor)).find((k) => k.id === id);
     if (!kept) continue;
     const no = await barred(actor, chatId);
     if (no) return end(no, actor);
-    const part = Number(place);
     if (kept.done.includes(part)) return end("refused", actor, "That value was sent already.");
     if (!(await takeCaptureTurn(actor, "telegram"))) return end("limited", actor, "That was a lot at once. Try again later.");
+    if (create) {
+      try {
+        // The press is by the account connected with this chat, so the yes is this person's own.
+        const offer = await metricOffer(actor, id, part);
+        if (!offer || checkOf(offer.words) !== create[3]) return end("refused", actor, NO_LONGER_OFFERED);
+        const { metric, parts } = await acceptMetricOffer(actor, { keptId: id, part, words: offer.words, source: "telegram", sender: `telegram:${userId}` }, effects);
+        await clear();
+        await say(actor, chatId, `Created the Metric “${metric.name}”.`, messageId);
+        await answer(actor, chatId, messageId, kept.message, parts);
+        return end(went(parts) ? "captured" : "asked", actor);
+      } catch (error) {
+        const known = error instanceof Error && (KEPT_REFUSALS.has(error.message) || error.message === NO_LONGER_OFFERED);
+        if (!known) console.error("Telegram new Metric:", error);
+        return end("refused", actor, known ? (error as Error).message : "Something went wrong. Check in Ziffr before you send the value again.");
+      }
+    }
+    const [, , , metricId, day, check] = choice!;
     const words = (await capturedWords(actor, kept.message))[part];
     if (words === undefined || checkOf(words) !== check) return end("refused", actor, "This message reads differently now. Send it again.");
     const metric = metricId ? (await getMetrics(actor.workspaceId)).find((m) => m.id === Number(metricId)) : undefined;
