@@ -28,26 +28,31 @@ const BLOCK = 160;
 /** The sizes a figure may be written in, the largest that fits first. */
 const SIZES = [40, 26, 22, 18];
 
-/** Where the target stands: "On target, target ≥ 90 %". */
-const oneLine = (figure: SummaryFigure) => `${onTargetWords(figure.onTarget)}, target ${figure.target}`;
+/** How a block's standing is set: bold where it is off target. */
+const standingSet = (figure: SummaryFigure) => ({ size: 12, bold: figure.onTarget === false });
+
+/**
+ * Where the target stands: "On target, target ≥ 90 %", on one line, or broken after the comma where blocks are narrow.
+ * The words are the same either way, so two downloads in different fonts say the same. A strip words its two lines itself.
+ */
+function statusOf(figure: SummaryFigure, strip: boolean, apart: boolean): string[] {
+  const standing = onTargetWords(figure.onTarget);
+  if (figure.onTarget === null) return [standing];
+  if (strip) return [standing, `Target ${figure.target}`];
+  const both = [`${standing},`, `target ${figure.target}`];
+  return apart ? both : [both.join(" ")];
+}
 
 /** One figure under its rule: the Metric, the value, the change and the target. */
-function block({ pen, measure }: Region, figure: SummaryFigure, x: number, y: number, w: number, size: number, apart: boolean): Obj[] {
+function block({ pen, measure }: Region, figure: SummaryFigure, x: number, y: number, w: number, size: number, status: string[], rows: number): Obj[] {
   const name = measure.fit(figure.name, w, { size: 14, bold: true }, 2);
   const when = measure.fit(figure.period ? figure.since : "No value yet", w, { size: 12 }, 2);
-  // In a strip, and wherever one line would cut a target, the target stands on a line of its own.
-  const standing = onTargetWords(figure.onTarget);
-  const status = figure.onTarget === null ? [standing] : apart ? [standing, `Target ${figure.target}`] : [oneLine(figure)];
   return [
     pen.rect({ x, y, w, h: 2 }, "ink"),
     pen.text({ x, y: y + 8, w, h: 36 }, [name], { size: 14, bold: true, line: 1.25 }),
     pen.text({ x, y: y + 43, w, h: 58 }, [measure.fit(figure.latest, w, { size, face: "head", bold: true }, 1)], { size, face: "head", bold: true, line: 1.2, valign: "middle" }),
     pen.text({ x, y: y + 102, w, h: 32 }, [when], { size: 12, color: "muted", line: 1.25 }),
-    pen.text(
-      { x, y: y + 136, w, h: apart ? 36 : 18 },
-      status.map((words) => measure.fit(words, w, { size: 12, bold: figure.onTarget === false }, 1)),
-      { size: 12, line: 1.25, bold: figure.onTarget === false, color: figure.onTarget === false ? "bad" : "muted" },
-    ),
+    pen.text({ x, y: y + 136, w, h: 18 * rows }, status, { ...standingSet(figure), line: 1.25, color: figure.onTarget === false ? "bad" : "muted" }),
   ];
 }
 
@@ -85,11 +90,14 @@ export const summary: SlideType<SummaryContent> = {
     const gap = strip ? GAP : WIDE_GAP;
     const each = (w - gap * (columns - 1)) / columns;
     const fits = content.figures.map((f) => SIZES.find((s) => region.measure.width(f.latest, { size: s, face: "head", bold: true }) <= each * 0.9) ?? 16);
-    // The targets take a second line in a strip, or in every block once one of them would be cut (a design with a narrow body).
-    const apart = strip || content.figures.some((f) => f.onTarget !== null && region.measure.width(oneLine(f), { size: 12, bold: f.onTarget === false }) > each);
+    // The targets take a line of their own in a strip, or in every block once one of them needs it (a design with a
+    // narrow body); a target too long for that line runs on to one more.
+    const apart = strip || content.figures.some((f) => region.measure.wrap(statusOf(f, false, false)[0]!, each, standingSet(f)).length > 1);
+    const statuses = content.figures.map((f) => statusOf(f, strip, apart).map((words) => region.measure.fit(words, each, standingSet(f), 2)));
+    const rows = apart ? Math.max(2, ...statuses.map((lines) => lines.join("\n").split("\n").length)) : 1;
     // A strip writes every figure at one size.
-    const figures = content.figures.flatMap((f, i) => block(region, f, x + i * (each + gap), y, each, strip ? Math.min(...fits) : fits[i]!, apart));
-    const top = BLOCK + (apart ? 32 : 16);
+    const figures = content.figures.flatMap((f, i) => block(region, f, x + i * (each + gap), y, each, strip ? Math.min(...fits) : fits[i]!, statuses[i]!, rows));
+    const top = BLOCK + 16 * rows;
     return [...figures, ...drawTrend(content.chart, { x, y: y + top, w, h: h - top }, region)];
   },
 };
