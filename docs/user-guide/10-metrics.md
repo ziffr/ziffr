@@ -149,7 +149,7 @@ Owners, Admins and Members create Metrics. Guests create nothing: they see no **
 | **All** | Shows the whole catalog. |
 | A category, such as Finance | Shows only that category. Click it again to show all. |
 
-Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to open the form, already filled in; **Catalog** at the top of the form brings you back. If nothing matches, try another word or start from scratch.
+The category chips are buttons: the one that is pressed is filled. Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to open the form, already filled in; **Catalog** at the top of the form brings you back. If nothing matches, try another word or start from scratch. On the pages for **Calculated from other Metrics** and **From a Pack**, a path at the top (**New metric** or **Metric Catalog**, then the page) takes you back one step. On a phone, each comparison on a Metric's Overview tab keeps its name, such as "vs previous period", on its own line, clear of its change.
 
 ### The form
 

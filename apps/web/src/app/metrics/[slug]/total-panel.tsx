@@ -3,6 +3,9 @@
 // Metrics counted in it and, for those who may change them, adding, ending and removing one, its target, and for its
 // owner opening it. Only what the core gave for this person is drawn (totalPage names no Metric they do not see); every
 // change is checked in the core again.
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -20,7 +23,6 @@ import type { Metric, Point } from "@ziffr/core/types";
 import type { PeriodChoice } from "../period-choices";
 import { TotalOpening } from "./total-opening";
 
-const select = "min-h-11 max-w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm";
 
 /** What the owner of an open Total confirms before changing what it adds up. */
 const CONFIRM = "I know that people who see this open Total learn the changed sums, and through them a single Metric’s numbers.";
@@ -60,28 +62,28 @@ export function TotalPanel({ metric, data, values, yearStart, numberStyle, perio
       </p>
       {metric.inputs_withheld && <p role="status" className="mt-3">{OWNER_CANNOT_SHARE}</p>}
       {data.periods.length > 0 && (
-        <table className="mt-3 w-full">
-          <caption className="sr-only">The latest periods</caption>
-          <tbody>
+        <Table className="mt-3 w-full">
+          <TableCaption className="sr-only">The latest periods</TableCaption>
+          <TableBody>
             {data.periods.map((p) => (
-              <tr key={p.period} className="border-t border-border">
-                <th scope="row" className="py-2 pr-3 text-left align-top font-normal whitespace-nowrap text-muted-foreground">{name(p.period)}</th>
-                <td className="py-2 text-right">
+              <TableRow key={p.period} className="border-t border-border">
+                <TableHead scope="row" className="py-2 pr-3 text-left align-top font-normal whitespace-nowrap text-muted-foreground">{name(p.period)}</TableHead>
+                <TableCell className="py-2 text-right">
                   {p.state === "shown" && byPeriod.has(p.period)
                     ? <span className="inline-flex flex-wrap items-center justify-end gap-2"><span className="fig">{formatValue(metric, byPeriod.get(p.period)!, numberStyle)}</span>{data.unapproved.includes(p.period) && <NotApprovedMark />}</span>
                     : p.state === "withheld" ? NOT_SHOWN : p.of ? `${p.in} of ${p.of} in` : NOT_ALL_IN}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
 
       <h3 className="mt-5 font-medium">Metrics</h3>
       <p className="mt-1 text-xs text-muted-foreground">Only Metrics you may see are listed.</p>
       {data.open && data.mayChange && (
         <label className="mt-3 flex min-h-11 items-start gap-2">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+          <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v)} className="mt-0.5" />
           <span>{CONFIRM}</span>
         </label>
       )}
@@ -100,13 +102,12 @@ export function TotalPanel({ metric, data, values, yearStart, numberStyle, perio
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={`Count ${p.name} up to`} className={select} value={p.last ?? ""} disabled={blocked}
-                  onChange={(e) => change(() => setTotalPartPeriods(metric.id, p.id, e.target.value || null, confirmed), e.target.value ? `${p.name} counts up to ${name(e.target.value)}` : `${p.name} counts again`)}
-                >
+                <NativeSelect
+                  aria-label={`Count ${p.name} up to`} value={p.last ?? ""} disabled={blocked}
+                  onChange={(e) => change(() => setTotalPartPeriods(metric.id, p.id, e.target.value || null, confirmed), e.target.value ? `${p.name} counts up to ${name(e.target.value)}` : `${p.name} counts again`)} className="w-full">
                   <option value="">Counts from now on</option>
                   {[...(p.last && !periods.some((c) => c.value === p.last) ? [{ value: p.last, label: name(p.last) }] : []), ...periods].filter((c) => c.value >= p.first).map((c) => <option key={c.value} value={c.value}>Up to {c.label}</option>)}
-                </select>
+                </NativeSelect>
                 <Button variant="ghost" className="min-h-11 sm:min-h-9" disabled={pending} onClick={() => setRemoving(p.id)}>Remove…</Button>
               </div>
             ))}
@@ -115,23 +116,23 @@ export function TotalPanel({ metric, data, values, yearStart, numberStyle, perio
       </ul>
       {data.mayChange && data.choices.length > 0 && (
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <select aria-label="Metric to add" className={select} value={part} onChange={(e) => setPart(e.target.value)}>
+          <NativeSelect aria-label="Metric to add" value={part} onChange={(e) => setPart(e.target.value)} className="w-full">
             <option value="">Add a Metric…</option>
             {data.choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select aria-label="Count it from" className={select} value={from} onChange={(e) => setFrom(e.target.value)}>
+          </NativeSelect>
+          <NativeSelect aria-label="Count it from" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full">
             {periods.map((c) => <option key={c.value} value={c.value}>From {c.label}</option>)}
-          </select>
+          </NativeSelect>
           <Button variant="outline" className="min-h-11 sm:min-h-9" disabled={blocked || !part} onClick={() => change(async () => { const r = await addTotalPart(metric.id, Number(part), from, confirmed); if (!isActionError(r)) setPart(""); return r; }, "Added")}>Add</Button>
         </div>
       )}
       {data.mayChange && (
         <div className="mt-5">
           <label htmlFor="total-targets" className="block font-medium">Target</label>
-          <select id="total-targets" className={`${select} mt-1.5`} value={data.targets} disabled={blocked} onChange={(e) => change(() => setTotalTargets(metric.id, e.target.value, confirmed), "Target changed")}>
+          <NativeSelect id="total-targets" value={data.targets} disabled={blocked} onChange={(e) => change(() => setTotalTargets(metric.id, e.target.value, confirmed), "Target changed")} className="mt-1 w-full">
             <option value="own">Its own target</option>
             <option value="parts">Its Metrics’ targets added up</option>
-          </select>
+          </NativeSelect>
           {data.targets === "own" && <p className="mt-1.5 text-xs text-muted-foreground">Set it under Targets. Choosing the added-up targets takes its own target range away.</p>}
         </div>
       )}

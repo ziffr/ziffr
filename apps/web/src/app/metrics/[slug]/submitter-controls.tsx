@@ -1,6 +1,8 @@
 "use client";
 // Adding and removing a person under a Metric's Who submits (GLOSSARY: Submitter), for its owner and Editors. Both
 // say what will happen and wait for a yes; the core checks who may.
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -9,7 +11,7 @@ import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { PHONE_BUTTON_SM, PHONE_FIELD } from "@/app/setup/phone";
+import { PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY } from "./scrolling-dialog";
 import { addingWords, askNowWords } from "./submitter-words";
 
@@ -31,10 +33,10 @@ export function AddSubmitter({ metric, choices }: { metric: About; choices: Choi
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <select id={`submitter-${metric.id}`} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className={`${PHONE_FIELD} sm:min-w-0 sm:max-w-xs sm:flex-1`}>
+        <NativeSelect id={`submitter-${metric.id}`} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
           <option value="">Who?</option>
           {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{KIND[c.kind]}</option>)}
-        </select>
+        </NativeSelect>
         <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={!person} onClick={() => setOpen(true)}>Add…</Button>
       </div>
       {open && person && <ConfirmAdd metric={metric} person={person} onClose={(added) => { setOpen(false); if (added) setPicked(""); }} />}
@@ -71,7 +73,7 @@ function ConfirmAdd({ metric, person, onClose }: { metric: About; person: Choice
           ) : (
             <div>
               <label className="flex min-h-11 items-center gap-2 font-medium sm:min-h-0">
-                <input type="checkbox" checked={askNow} onChange={(e) => setAskNow(e.target.checked)} aria-describedby="ask-now-says" className="size-4 shrink-0 accent-primary" />
+                <Checkbox checked={askNow} onCheckedChange={(v) => setAskNow(v)} aria-describedby="ask-now-says" />
                 Ask them for the current value now
               </label>
               <p id="ask-now-says" className="text-muted-foreground">{askNowWords({ askNow, workflow: metric.workflow, contact })}</p>

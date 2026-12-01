@@ -2,7 +2,10 @@ import Link from "next/link";
 import { FromAPack } from "@/components/from-a-pack";
 import { ClipboardPaste, Plus, Sigma } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { PageHeader } from "@/components/page-header";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { ListPage } from "@/components/page-templates";
 import { Person } from "@/components/avatar";
 import { Sparkline } from "@/views/sparkline";
 import { getAllSeries, getNumberStyle, getProfileMap, getSeriesValues, getToday, getYearStart } from "@/lib/data";
@@ -88,29 +91,30 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const listed = metrics.map((m) => m.slug).join(" ");
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
   return (
-    <>
-      <PageHeader title="Metrics" sub="Each metric is described once. Its values then arrive by chat, mail, a form link or the API.">
-        {creates && (
+      <ListPage
+      title="Metrics"
+      sub="Each metric is described once. Its values then arrive by chat, mail, a form link or the API."
+      actions={creates ? (
+        <>
           <Link href="/paste-values" className={buttonVariants({ variant: "outline" })}>
             <ClipboardPaste aria-hidden /> Paste values
           </Link>
-        )}
-        {creates && (
           <Link href="/metrics/new" className={buttonVariants()}>
             <Plus aria-hidden /> New metric
           </Link>
-        )}
-      </PageHeader>
+        </>
+      ) : undefined}
+    >
 
       {(archivedCount > 0 || showArchived) && (
-        <nav aria-label="Which Metrics" className="mb-3 flex flex-wrap gap-1 text-sm">
+        <nav aria-label="Which Metrics" className="flex flex-wrap gap-1 text-sm">
           <Link href={href({ archived: false })} aria-current={!showArchived ? "true" : undefined} className={filter(false)}>In use</Link>
           <Link href={href({ archived: true })} aria-current={showArchived ? "true" : undefined} className={filter(true)}>Archived ({archivedCount})</Link>
         </nav>
       )}
 
       {(offered.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || filtered) && (
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <FilterRow label="Tag" name="Tags" choices={offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) }))} />
           <FilterRow label="Origin" choices={originChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === origin, href: href({ origin: c.value === origin ? null : c.value }) }))} />
           <FilterRow label="Kind" choices={kindChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === kind, href: href({ kind: c.value === kind ? null : c.value }) }))} />
@@ -119,36 +123,40 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       )}
 
       {filtered && metrics.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground">{origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></p>
+        <Card><Empty><EmptyHeader><EmptyDescription>{origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></EmptyDescription></EmptyHeader></Empty></Card>
       ) : showArchived && metrics.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground">No Archived Metrics. Archiving a Metric keeps its values and history and stops asking for it.</p>
+        <Card><Empty><EmptyHeader><EmptyDescription>No Archived Metrics. Archiving a Metric keeps its values and history and stops asking for it.</EmptyDescription></EmptyHeader></Empty></Card>
       ) : metrics.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
-          <p className="font-medium">{creates ? "No metrics yet" : "Nothing has been shared with you yet"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{creates ? "Describe your first one, or ask a colleague to share theirs." : "Ask whoever invited you."}</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2 empty:hidden">
-            {creates && <Link href="/metrics/new" className={buttonVariants()}>New metric</Link>}
-            <FromAPack start />
-          </div>
-        </div>
+        <Card>
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{creates ? "No metrics yet" : "Nothing has been shared with you yet"}</EmptyTitle>
+              <EmptyDescription>{creates ? "Describe your first one, or ask a colleague to share theirs." : "Ask whoever invited you."}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className="empty:hidden">
+              {creates && <Link href="/metrics/new" className={buttonVariants()}>New metric</Link>}
+              <FromAPack start />
+            </EmptyContent>
+          </Empty>
+        </Card>
       ) : (
         <>
-        <p className="mb-2 text-xs text-muted-foreground">{COLOUR_LEGEND}</p>
+        <p className="-mb-1 text-xs text-muted-foreground">{COLOUR_LEGEND}</p>
         <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
-          <table className="w-full text-sm max-sm:block">
-            <caption className="sr-only">Metrics with their latest value, change, trend, target and owner</caption>
-            <thead className="max-sm:sr-only">
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                {!demo && <th scope="col" className="w-12 pl-1 font-normal max-sm:hidden"><span className="sr-only">Select</span><SelectAllMetrics list={listed} /></th>}
-                <th scope="col" className={cn("px-4 py-2.5 font-medium", !demo && "sm:pl-2")}>Metric</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium">Latest</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium">Change</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">Trend</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">Target</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">Owner</th>
-              </tr>
-            </thead>
-            <tbody className="max-sm:block">
+          <Table className="w-full text-sm max-sm:block">
+            <TableCaption className="sr-only">Metrics with their latest value, change, trend, target and owner</TableCaption>
+            <TableHeader className="max-sm:sr-only">
+              <TableRow className="border-b border-border text-left text-xs text-muted-foreground">
+                {!demo && <TableHead scope="col" className="w-12 pl-1 font-normal max-sm:hidden"><span className="sr-only">Select</span><SelectAllMetrics list={listed} /></TableHead>}
+                <TableHead scope="col" className={cn("px-4 py-2.5 font-medium", !demo && "sm:pl-2")}>Metric</TableHead>
+                <TableHead scope="col" className="px-4 py-2.5 text-right font-medium">Latest</TableHead>
+                <TableHead scope="col" className="px-4 py-2.5 text-right font-medium">Change</TableHead>
+                <TableHead scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">Trend</TableHead>
+                <TableHead scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">Target</TableHead>
+                <TableHead scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">Owner</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="max-sm:block">
               {metrics.map((m) => {
                 const pts = series[m.slug] ?? [];
                 const last = pts[pts.length - 1];
@@ -159,10 +167,10 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 const tone = health(against, last?.value);
                 const change = last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
                 return (
-                  <tr key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:px-4 max-sm:py-3">
+                  <TableRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:px-4 max-sm:py-3">
                     {/* Above the row's stretched link; part of the download form below the list (spec 0056). */}
-                    {!demo && <td className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></td>}
-                    <td className={cn("px-4 py-3 max-sm:w-full max-sm:p-0", !demo && "max-sm:pr-12 sm:pl-2")}>
+                    {!demo && <TableCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></TableCell>}
+                    <TableCell className={cn("px-4 py-3 max-sm:w-full max-sm:p-0", !demo && "max-sm:pr-12 sm:pl-2")}>
                       <Link href={`/metrics/${m.slug}`} className="font-medium no-underline after:absolute after:inset-0 group-hover:underline">
                         {m.name}
                       </Link>
@@ -181,28 +189,28 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       </div>
                       <div className="fig mt-0.5 text-sm text-[var(--foreground)] sm:hidden">Target {target.words}</div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1" />
-                    </td>
-                    <td className="px-4 py-3 text-right max-sm:mt-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left">
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-right max-sm:mt-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left">
                       <div className="fig whitespace-nowrap max-sm:text-base max-sm:font-medium">{last ? formatValue(m, last.value, numberStyle) : "–"}</div>
                       <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:justify-start max-sm:text-sm">
                         <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
                       </div>
-                    </td>
-                    <td className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:mt-2 max-sm:p-0"><Change numberStyle={numberStyle} pct={change} /></td>
-                    <td className="hidden w-32 px-4 py-3 md:table-cell">{pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</td>
-                    <td className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</td>
-                    <td className="hidden px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:mt-2 max-sm:p-0"><Change numberStyle={numberStyle} pct={change} /></TableCell>
+                    <TableCell className="hidden w-32 px-4 py-3 md:table-cell">{pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</TableCell>
+                    <TableCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</TableCell>
+                    <TableCell className="hidden px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         {/* The demo does not offer the download (spec 0056). */}
         {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} />}
         </>
       )}
-    </>
+    </ListPage>
   );
 }

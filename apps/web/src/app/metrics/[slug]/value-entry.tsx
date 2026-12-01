@@ -1,6 +1,7 @@
 "use client";
 // The parts the forms that type a value in share (GLOSSARY: Submitter, Breakdown, Filled-in Value): the answer to the last
 // try, the value with its optional Breakdown, and sending with the refusal and the unexpected error turned into words.
+import { Button } from "@/components/ui/button";
 import { UNEXPECTED, isActionError } from "@/lib/action-error";
 import { BreakdownField } from "@/app/submit/[code]/breakdown-field";
 import { TuckedNote } from "@/components/value-note-tuck";
@@ -24,7 +25,7 @@ export function ValueEntry({ value, setValue, breakdown, setBreakdown, placehold
         <span className="mb-1 block font-medium">{breakdown ? "Total" : "Value"}</span>
         <Input name="value" value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder={placeholder} className="h-10 text-base" autoComplete="off" autoFocus />
       </label>
-      {breakdown ? <BreakdownField numberStyle={numberStyle} /> : <button type="button" onClick={() => setBreakdown(true)} className="self-start text-sm underline">Add a breakdown</button>}
+      {breakdown ? <BreakdownField numberStyle={numberStyle} /> : <Button type="button" variant="link" size="text" onClick={() => setBreakdown(true)} className="self-start underline max-md:min-h-11">Add a breakdown</Button>}
       {note && <TuckedNote value={note.words} onChange={note.setWords} />}
     </>
   );

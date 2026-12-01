@@ -1,6 +1,7 @@
 "use client";
 // Choosing a Feed (GLOSSARY: Feed) as a Metric's Submitter, for its owner and Editors (spec 0012). Choosing one turns
 // the Metric's API Source on; the core checks who may and that the Feed is this workspace's.
+import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -19,9 +20,9 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <label className="text-xs text-muted-foreground" htmlFor={`feed-${metricId}`}>Values from a Feed</label>
-      <select id={`feed-${metricId}`} value={feed} onChange={(e) => setFeed(e.target.value)} className="h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+      <NativeSelect size="sm" id={`feed-${metricId}`} value={feed} onChange={(e) => setFeed(e.target.value)}>
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+      </NativeSelect>
       <Button size="sm" variant="outline" disabled={pending || !feed} onClick={() => start(async () => {
         try {
           unwrap(await addFeedToMetric(metricId, feed));
@@ -64,7 +65,7 @@ export function RemoveFeed({ metricId, feedId, name }: { metricId: number; feedI
   };
   return (
     <>
-      <button type="button" disabled={pending} className="inline-flex items-center text-xs underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label={`Stop values from ${name}`} onClick={remove}>Remove</button>
+      <Button type="button" variant="link" size="text" disabled={pending} className="text-xs underline max-md:min-h-11 max-md:min-w-11" aria-label={`Stop values from ${name}`} onClick={remove}>Remove</Button>
       {dialog}
     </>
   );

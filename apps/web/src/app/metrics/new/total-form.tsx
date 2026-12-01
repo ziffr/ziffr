@@ -2,6 +2,9 @@
 // "Add up Metrics" (GLOSSARY: Total; spec 0058, "Team totals"): the form for a Total over Metrics the person owns or
 // edits. Only the choices the core listed come here (id, name, period, unit, format, Aggregation). Once one is picked,
 // only those that go with it can be added; the core checks all of it again and its refusal is shown in its own words.
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +20,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { periodChoices } from "../period-choices";
 
-const field = "min-h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm";
 const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** The form: a name, the Metrics to add up, from when they count and what the Total aims at. */
@@ -77,9 +79,9 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
               {choices.map((c) => (
                 <li key={c.id}>
                   <label className="flex min-h-11 items-center gap-3 py-1 text-sm has-disabled:text-muted-foreground">
-                    <input
-                      type="checkbox" className="size-5 shrink-0 accent-primary" checked={picked.includes(c.id)} disabled={!picked.includes(c.id) && (!fits(c) || full)}
-                      onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((id) => id !== c.id)))}
+                    <Checkbox
+                      checked={picked.includes(c.id)} disabled={!picked.includes(c.id) && (!fits(c) || full)}
+                      onCheckedChange={(v) => setPicked((p) => (v ? [...p, c.id] : p.filter((id) => id !== c.id)))}
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]">{c.name} <span className="text-muted-foreground">· {PERIOD_LABEL[c.period].toLowerCase()}{c.unit ? ` · ${c.unit}` : ""}</span></span>
                   </label>
@@ -90,21 +92,20 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
           {first && (
             <div className="mt-4">
               <Label htmlFor="total-from" className="mb-1.5 block">Count them from</Label>
-              <select id="total-from" name="from" className={field} defaultValue="">
+              <NativeSelect id="total-from" name="from" defaultValue="" className="w-full">
                 <option value="">First period with a value</option>
                 {periodChoices(first.period, yearStart, today).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
+              </NativeSelect>
             </div>
           )}
         </section>
 
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-4 font-medium">Target</h2>
-          <fieldset className="space-y-1 text-sm">
-            <legend className="sr-only">Where the target comes from</legend>
-            <label className="flex min-h-11 items-center gap-3"><input type="radio" name="targets" className="size-5 accent-primary" checked={targets === "own"} onChange={() => setTargets("own")} /> Its own target, such as the team’s quota</label>
-            <label className="flex min-h-11 items-center gap-3"><input type="radio" name="targets" className="size-5 accent-primary" checked={targets === "parts"} onChange={() => setTargets("parts")} /> The targets of its Metrics, added up</label>
-          </fieldset>
+          <RadioGroup aria-label="Where the target comes from" value={targets} onValueChange={(v) => setTargets(String(v))} className="gap-0 text-sm">
+            <label className="flex min-h-11 items-center gap-3"><RadioGroupItem value="own" /> Its own target, such as the team’s quota</label>
+            <label className="flex min-h-11 items-center gap-3"><RadioGroupItem value="parts" /> The targets of its Metrics, added up</label>
+          </RadioGroup>
           {targets === "own" && (
             <div className="mt-3 grid grid-cols-2 gap-4">
               <div><Label htmlFor="total-min" className="mb-1.5 block">Target from</Label><Input id="total-min" name="target_min" type="number" step="any" className="max-sm:min-h-11 max-sm:text-base" /></div>

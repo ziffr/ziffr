@@ -2,6 +2,7 @@
 // A Metric's format, unit and the side it stands on (spec 0022, ticket #110; GLOSSARY: Metric Description, Number
 // Style), for the new-Metric form and "Edit details…". Choosing Money fills in the unit the Workspace Profile's
 // currency proposes, which the owner may change; an example shows how a value will read. The core checks every field.
+import { NativeSelect } from "@/components/ui/native-select";
 import { createContext, useContext, useState } from "react";
 import { formatValue } from "@ziffr/core/format";
 import { suggestedSide } from "@ziffr/core/units";
@@ -10,7 +11,6 @@ import type { Format, UnitPosition } from "@ziffr/core/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 type UnitState = {
   format: Format; unit: string; side: UnitPosition; decimals: string;
@@ -65,11 +65,11 @@ export function UnitFormat() {
   return (
     <div>
       <Label htmlFor={`${u.idPrefix}-format`} className="mb-1.5 block">Format</Label>
-      <select id={`${u.idPrefix}-format`} name="format" value={u.format} onChange={(e) => u.choose(e.target.value as Format)} className={field}>
+      <NativeSelect id={`${u.idPrefix}-format`} name="format" value={u.format} onChange={(e) => u.choose(e.target.value as Format)} className="w-full">
         <option value="number">Number</option>
         <option value="currency">Money</option>
         <option value="percent">Percent</option>
-      </select>
+      </NativeSelect>
     </div>
   );
 }
@@ -91,10 +91,10 @@ export function UnitSide() {
   return (
     <div>
       <Label htmlFor={`${u.idPrefix}-side`} className="mb-1.5 block">Stands</Label>
-      <select id={`${u.idPrefix}-side`} name="unit_position" value={u.side} onChange={(e) => u.pickSide(e.target.value as UnitPosition)} className={field}>
+      <NativeSelect id={`${u.idPrefix}-side`} name="unit_position" value={u.side} onChange={(e) => u.pickSide(e.target.value as UnitPosition)} className="w-full">
         <option value="after">after</option>
         <option value="before">before</option>
-      </select>
+      </NativeSelect>
     </div>
   );
 }

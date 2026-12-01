@@ -2,6 +2,7 @@
 // Ticking the Metrics of one installed Pack (ticket 1568; GLOSSARY: Pack, Metric Catalog). What a ticked Metric is
 // calculated from is shown ticked too. An entry already made says so, and making it a second time is asked first
 // (ticket 1579). Only keys are sent; the core decides what is made.
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import Link from "next/link";
 import type { PickEntry, PickPack, PickResult } from "@ziffr/core/pack-pick";
@@ -55,7 +56,7 @@ export function PackPicker({ pack, max }: { pack: PickPack; max: number }) {
         {pack.entries.map((e) => (
           <li key={e.key}>
             <label className="flex min-h-11 items-start gap-3 py-2 text-sm">
-              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" checked={all.has(e.key)} disabled={busy || needed.has(e.key) || e.onePer !== null} onChange={(ev) => toggle(e.key, ev.target.checked)} />
+              <Checkbox className="mt-0.5" checked={all.has(e.key)} disabled={busy || needed.has(e.key) || e.onePer !== null} onCheckedChange={(v) => toggle(e.key, v)} />
               <span className="min-w-0 break-words">
                 <span className="block font-medium">{e.name}</span>
                 <span className="block text-xs text-muted-foreground">

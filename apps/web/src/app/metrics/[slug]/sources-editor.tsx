@@ -1,6 +1,7 @@
 "use client";
 // How values of a Metric may arrive (GLOSSARY: Source): its owner ticks any of the web form, email, Slack and the API, and a
 // submitter may then send a value whichever way suits them. The core checks the owner and the list.
+import { Checkbox } from "@/components/ui/checkbox";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -27,7 +28,7 @@ export function SourcesEditor({ metricId, sources, offerTeams }: { metricId: num
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {choices.map((s) => (
         <label key={s} className="flex items-center gap-1.5">
-          <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, s] : c.filter((x) => x !== s)))} className="size-4 accent-primary" />
+          <Checkbox checked={chosen.includes(s)} onCheckedChange={(v) => setChosen((c) => (v ? [...c, s] : c.filter((x) => x !== s)))} />
           {LABEL[s] ?? SOURCE_LABEL[s]}
         </label>
       ))}

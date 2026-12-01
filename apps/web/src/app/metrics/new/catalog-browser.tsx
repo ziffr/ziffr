@@ -5,11 +5,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { POLARITY_LABEL, targetText } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { CatalogMetric, UnitPosition } from "@ziffr/core/types";
-import { cn } from "@/lib/utils";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 
 /** What the workspace's Workspace Profile says about it, for suggestions: its industry and segment keys and words. */
@@ -31,7 +31,7 @@ export function CatalogBrowser({ items, fit, money, numberStyle }: { items: Cata
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = items.filter((c) => (!onlySuited || suits(c, fit!)) && (!category || c.category === category) && words.every((w) => `${c.name} ${c.description} ${c.calculation_note ?? ""} ${c.unit}`.toLowerCase().includes(w)));
   const groups = Object.entries(Object.groupBy(shown, (c) => c.category));
-  const chip = (active: boolean) => cn("shrink-0 rounded-full border px-3 py-1 text-sm sm:text-xs", active ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-muted/60");
+  const chip = "shrink-0 rounded-full max-md:min-h-11";
 
   return (
     <>
@@ -42,12 +42,12 @@ export function CatalogBrowser({ items, fit, money, numberStyle }: { items: Cata
         </div>
         {/* On a phone the chips are one row that scrolls sideways (with a fade where it goes on), so the first entry is not pushed below the fold. */}
         <div role="group" aria-label="Category" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden">
-          {suited.length > 0 && <button type="button" aria-pressed={onlySuited} onClick={() => setOnlySuited(!onlySuited)} className={chip(onlySuited)}>For {fit!.label} ({suited.length})</button>}
-          <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)} className={chip(category === null)}>All ({items.length})</button>
+          {suited.length > 0 && <Button type="button" size="sm" variant={onlySuited ? "default" : "outline"} aria-pressed={onlySuited} onClick={() => setOnlySuited(!onlySuited)} className={chip}>For {fit!.label} ({suited.length})</Button>}
+          <Button type="button" size="sm" variant={category === null ? "default" : "outline"} aria-pressed={category === null} onClick={() => setCategory(null)} className={chip}>All ({items.length})</Button>
           {categories.map((cat) => (
-            <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(category === cat ? null : cat)} className={chip(category === cat)}>
+            <Button key={cat} type="button" size="sm" variant={category === cat ? "default" : "outline"} aria-pressed={category === cat} onClick={() => setCategory(category === cat ? null : cat)} className={chip}>
               {cat} ({items.filter((c) => c.category === cat).length})
-            </button>
+            </Button>
           ))}
         </div>
       </div>

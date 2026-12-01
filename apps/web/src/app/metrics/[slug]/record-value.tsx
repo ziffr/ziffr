@@ -3,6 +3,7 @@
 // the page's one main action for someone who submits the Metric. The form goes through the same intake as their form
 // link, so the Metric's rule, Locks, Workflow and Retention apply, and what comes back is the intake's own words. The
 // core checks again who may record; this only asks for the number. A slide-over (docs/specs/0036-app-layout.md).
+import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { recordValue } from "@/app/series-actions";
@@ -63,9 +64,9 @@ function RecordForm({ offer }: { offer: RecordingOffer }) {
       {answer?.undo && <UndoValue key={answer.undo.recording} offer={answer.undo} onDone={(words) => setAnswer({ ok: true, detail: words })} />}
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Period</span>
-        <select value={period} onChange={(e) => { setPeriod(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+        <NativeSelect value={period} onChange={(e) => { setPeriod(e.target.value); setAnswer(null); }} className="w-full">
           {offer.periods.map((p, i) => <option key={p.start} value={p.start}>{p.label}{i === 0 ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
-        </select>
+        </NativeSelect>
         {chosen.has !== null && <span className="mt-1 block text-xs text-muted-foreground">Already has <span className="fig">{chosen.has}</span>.</span>}
       </label>
       {answer?.ask && <AskedNote key={answer.ask} code={answer.ask} redraw />}

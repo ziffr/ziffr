@@ -3,11 +3,12 @@
 // done on the Packs page, with everything it asks there.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Package } from "lucide-react";
+import { Package } from "lucide-react";
 import { mayAddPack } from "@ziffr/core/packs";
 import { packMetricChoices, PICK_METRICS_MAX } from "@ziffr/core/pack-pick";
 import { PACKS_PAGE } from "@/app/use-pack/paths";
-import { PageHeader } from "@/components/page-header";
+import { FormPage } from "@/components/page-templates";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { currentActor } from "@/lib/viewer";
 import { PackPicker } from "./picker";
@@ -17,14 +18,16 @@ export default async function FromPackPage() {
   if (!mayAddPack(actor)) notFound();
   const packs = await packMetricChoices(actor);
   return (
-    <>
-      <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> New metric</Link>
-      <PageHeader title="Metrics from a Pack" sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time." />
-      <div className="max-w-2xl space-y-6">
+    <FormPage
+      trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>New metric</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>From a Pack</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>}
+      title="Metrics from a Pack"
+      sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time."
+    >
+      <div className="space-y-6">
         {packs.map((p) => <PackPicker key={p.installId} pack={p} max={PICK_METRICS_MAX} />)}
         {!packs.length && <p className="text-sm text-muted-foreground">No Pack with Metrics is added yet. Add one on the Packs page, then pick from it here.</p>}
         <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline", className: "max-sm:min-h-11" })}><Package aria-hidden className="size-4" /> {packs.length ? "Add another Pack" : "Add a Pack"}</Link>
       </div>
-    </>
+    </FormPage>
   );
 }

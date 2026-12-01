@@ -1,3 +1,5 @@
+import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import Link from "next/link";
 import { FromAPackCard } from "@/components/from-a-pack";
 import { notFound } from "next/navigation";
@@ -16,6 +18,8 @@ import { createMetric } from "@/app/actions";
 import { newMetricRefusal } from "@ziffr/core/workspace-limits";
 import { metricsOfLimit, nearLimitNote } from "@ziffr/core/workspace-usage";
 import { PageHeader } from "@/components/page-header";
+import { FormPage, ListPage } from "@/components/page-templates";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,7 +68,6 @@ const BLANK: MetricDescription = {
   attainment_method: null,
 };
 
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string }> }) {
   const sp = await searchParams;
@@ -82,28 +85,22 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.derived && sp.add && !picked && !copy) {
     const [choices, refusal, yearStart, today] = await Promise.all([totalChoices(await currentActor()), newMetricRefusal(await currentActor()), getYearStart(), getToday()]);
     return (
-      <>
-        <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>
-        <PageHeader title="New total" sub="A sum over a list of Metrics, such as the commit of every salesperson. The list can change; past totals stay." />
-        <CalculatedAs total />
+      <FormPage trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>Metric Catalog</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>New total</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>} title="New total" sub="A sum over a list of Metrics, such as the commit of every salesperson. The list can change; past totals stay.">        <CalculatedAs total />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
         <TotalForm choices={choices} yearStart={yearStart} today={today} />
-      </>
+      </FormPage>
     );
   }
   // "Calculated from other Metrics": a Derived Metric, which takes a formula instead of values and Sources.
   if (sp.derived && !picked && !copy) {
     const [choices, refusal] = await Promise.all([formulaChoices(await currentActor()), newMetricRefusal(await currentActor())]);
     return (
-      <>
-        <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>
-        <PageHeader title="New calculated metric" sub="A number worked out from other Metrics, such as a margin or the change since last week. Nobody is asked for its values." />
-        <CalculatedAs />
+      <FormPage trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>Metric Catalog</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>New calculated metric</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>} title="New calculated metric" sub="A number worked out from other Metrics, such as a margin or the change since last week. Nobody is asked for its values.">        <CalculatedAs />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
         <DerivedForm choices={choices} />
-      </>
+      </FormPage>
     );
   }
   if (!picked && !sp.scratch && !copy) {
@@ -111,11 +108,10 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
     const [profile, numberStyle, refusal] = await Promise.all([workspaceProfile(await currentActor()), getNumberStyle(), newMetricRefusal(await currentActor())]);
     const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
     return (
-      <>
-        <PageHeader title="New metric" sub="Start from the Metric Catalog, or describe one from scratch. You can change everything afterwards." />
+      <ListPage title="New metric" sub="Start from the Metric Catalog, or describe one from scratch. You can change everything afterwards.">
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
-        <Link href="/metrics/new?scratch=1" className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
+        <Link href="/metrics/new?scratch=1" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
           <PenLine className="size-5 text-muted-foreground" />
           <div>
             <div className="font-medium">Start from scratch</div>
@@ -123,7 +119,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           </div>
         </Link>
         <FromAPackCard />
-        <Link href="/metrics/new?derived=1" className="mb-8 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
+        <Link href="/metrics/new?derived=1" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
           <Sigma className="size-5 text-muted-foreground" />
           <div>
             <div className="font-medium">Calculated from other Metrics</div>
@@ -132,7 +128,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
         </Link>
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><BookOpen className="size-4" /> Metric Catalog</h2>
         <CatalogBrowser items={items} fit={fit} money={moneyUnit(profile.currency)} numberStyle={numberStyle} />
-      </>
+      </ListPage>
     );
   }
 
@@ -175,15 +171,15 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           <Section title="How do values arrive?">
             <div className="grid gap-4 sm:grid-cols-2">
               <F label="Period" hint="One value per period.">
-                <select name="period" defaultValue={d.period} className={field}>
+                <NativeSelect name="period" defaultValue={d.period} className="w-full">
                   {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
-                </select>
+                </NativeSelect>
               </F>
               <F label="Who submits" hint="Each gets a personal form link for this metric, and a first request for the value by chat or mail." className="sm:col-span-2">
                 <div className="flex flex-wrap gap-4">
                   {people.map((p) => (
                     <label key={p.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
-                      <input type="checkbox" name="submitters" value={p.id} defaultChecked={copy ? copy.submitters.includes(p.id) : p.id === viewer} className="size-4 accent-primary" />
+                      <Checkbox name="submitters" value={p.id} defaultChecked={copy ? copy.submitters.includes(p.id) : p.id === viewer} />
                       <span className="size-2.5 rounded-full" style={{ background: p.color }} />
                       {p.name.split(" ")[0]} <span className="text-xs text-muted-foreground">{p.role}</span>
                     </label>
@@ -193,7 +189,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               {copy?.workflow && (
                 <F label="Workflow" hint="The path its values take each period, as for the original." className="sm:col-span-2">
                   <label className="flex items-center gap-2 text-sm max-sm:min-h-11">
-                    <input type="checkbox" name="workflow_id" value={copy.workflow.id} defaultChecked className="size-4 accent-primary" />
+                    <Checkbox name="workflow_id" value={String(copy.workflow.id)} defaultChecked />
                     {copy.workflow.name}
                   </label>
                 </F>
@@ -204,9 +200,9 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           <Section title="Target">
             <div className="grid gap-4 sm:grid-cols-3">
               <F label="Which way is good">
-                <select name="polarity" defaultValue={d.polarity} className={field}>
+                <NativeSelect name="polarity" defaultValue={d.polarity} className="w-full">
                   {(Object.keys(POLARITY_LABEL) as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
-                </select>
+                </NativeSelect>
               </F>
               <F label="Target from"><Input name="target_min" type="number" step="any" defaultValue={d.target_min ?? ""} /></F>
               <F label="Target to"><Input name="target_max" type="number" step="any" defaultValue={d.target_max ?? ""} /></F>
@@ -222,23 +218,23 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <UnitSide />
               <UnitDecimals />
               <F label="A second value for the same period" hint="What happens when one arrives.">
-                <select name="submission_rule" defaultValue={d.submission_rule} className={field}>
+                <NativeSelect name="submission_rule" defaultValue={d.submission_rule} className="w-full">
                   {(Object.keys(RULE_LABEL) as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}: {RULE_HINT[r]}</option>)}
-                </select>
+                </NativeSelect>
               </F>
               <F label="Aggregation" hint="How values combine into a longer period, for QoQ or YoY." className="sm:col-span-2">
-                <select name="aggregation" defaultValue={d.aggregation} className={field}>
+                <NativeSelect name="aggregation" defaultValue={d.aggregation} className="w-full">
                   <option value="sum">Sum: counts and amounts, such as revenue or deals</option>
                   <option value="average">Average: levels, such as a score or a delivery time</option>
                   <option value="last">Last value: stocks, such as a balance or headcount</option>
                   <option value="none">Does not combine: rates and ratios</option>
-                </select>
+                </NativeSelect>
               </F>
               <F label="Sources" className="sm:col-span-2">
                 <div className="flex flex-wrap gap-4">
                   {SOURCES.filter((s) => s.id !== "teams" || teamsPreview()).map((s) => (
                     <label key={s.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
-                      <input type="checkbox" name="sources" value={s.id} defaultChecked={(d.sources as SourceId[]).includes(s.id)} className="size-4 accent-primary" />
+                      <Checkbox name="sources" value={s.id} defaultChecked={(d.sources as SourceId[]).includes(s.id)} />
                       {s.label} {s.simulated && demo && <span className="text-xs text-muted-foreground">(played in the demo)</span>}
                     </label>
                   ))}

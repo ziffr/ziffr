@@ -3,6 +3,7 @@
 // owner, in a dialog on the Description tab, opened there or by Edit in the page header (`?panel=edit`). The core checks the owner and every field, refuses a new period once the
 // Metric has values, and keeps each change as a Version. The target range is read in the Workspace's Number Style by
 // the core's one reader, and a number it cannot read is refused rather than dropped.
+import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +31,6 @@ import { readNumber } from "@ziffr/core/numbers";
 import { otherNamesFromLines } from "@ziffr/core/other-names";
 import { EDIT_PANEL } from "./edit-panel";
 
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note">;
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
@@ -89,22 +89,22 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           <UnitFields format={metric.format} unit={metric.unit ?? ""} unitPosition={metric.unit_position} decimals={metric.decimals} money={money} numberStyle={numberStyle} idPrefix="ed" />
           <div>
             <Label htmlFor="ed-period">Period</Label>
-            <select id="ed-period" name="period" defaultValue={metric.period} disabled={Boolean(fixed)} className={field}>
+            <NativeSelect id="ed-period" name="period" defaultValue={metric.period} disabled={Boolean(fixed)} className="w-full">
               {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
-            </select>
+            </NativeSelect>
             {fixed && <p className="mt-1 text-xs text-muted-foreground">{fixed === "values" ? "Fixed once values exist; duplicate the Metric for another period." : "Fixed while it has targets or projections by period; remove them first."}</p>}
           </div>
           <div>
             <Label htmlFor="ed-pol">Which way is good</Label>
-            <select id="ed-pol" name="polarity" defaultValue={metric.polarity} className={field}>
+            <NativeSelect id="ed-pol" name="polarity" defaultValue={metric.polarity} className="w-full">
               {(["higher", "lower", "target"] as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
-            </select>
+            </NativeSelect>
           </div>
           <div>
             <Label htmlFor="ed-agg">Aggregation</Label>
-            <select id="ed-agg" name="aggregation" defaultValue={metric.aggregation} className={field}>
+            <NativeSelect id="ed-agg" name="aggregation" defaultValue={metric.aggregation} className="w-full">
               <option value="sum">Sum</option><option value="average">Average</option><option value="last">Last value</option><option value="none">Does not combine</option>
-            </select>
+            </NativeSelect>
           </div>
           <div><Label htmlFor="ed-tmin">Target from</Label><Input id="ed-tmin" name="target_min" inputMode="decimal" defaultValue={shown(metric.target_min)} placeholder="no lower target" /></div>
           <div><Label htmlFor="ed-tmax">Target up to</Label><Input id="ed-tmax" name="target_max" inputMode="decimal" defaultValue={shown(metric.target_max)} placeholder="no upper target" /></div>
@@ -113,9 +113,9 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           {!metric.formula && (
             <div className="sm:col-span-2">
               <Label htmlFor="ed-rule">A second value for a period</Label>
-              <select id="ed-rule" name="submission_rule" defaultValue={metric.submission_rule} className={field}>
+              <NativeSelect id="ed-rule" name="submission_rule" defaultValue={metric.submission_rule} className="w-full">
                 {(["overwrite", "reject", "add", "keep_both"] as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
-              </select>
+              </NativeSelect>
             </div>
           )}
           {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}

@@ -4,6 +4,7 @@
 // Submitter's value and always marked "Entered by you for Sara". The core decides who may and when (mayFillIn) and
 // checks again on saving; this only shows the button to people it would let in, and, before the Due Date, disabled with the
 // reason. What the core refuses comes back in its own words.
+import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { UserPen } from "lucide-react";
@@ -74,9 +75,9 @@ function FillInForm({ offer, people, placeholder, numberStyle, onStale }: { offe
       {people.length > 1 ? (
         <label className="block text-sm">
           <span className="mb-1 block font-medium">For</span>
-          <select value={who} onChange={(e) => { setWho(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+          <NativeSelect value={who} onChange={(e) => { setWho(e.target.value); setAnswer(null); }} className="w-full">
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       ) : <p className="text-sm">For <span className="font-medium">{target.name}</span></p>}
       {answer?.ask && <AskedNote key={answer.ask} code={answer.ask} />}

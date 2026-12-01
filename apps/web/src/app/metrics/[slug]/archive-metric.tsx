@@ -1,6 +1,8 @@
 "use client";
 // Archiving a Metric and bringing it back (GLOSSARY: Archived Metric): for Owners, Admins and the Metric's owner. A
 // Metric a Total adds up is asked up to which period it counts (spec 0058). The core checks who again.
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -30,15 +32,15 @@ export function ArchiveMetric({ metricId, name, totals = [], open, onOpenChange 
         {totals.map((t) => (
           <label key={t.id} className="mt-1 block text-sm">
             <span className="mb-1.5 block [overflow-wrap:anywhere]">The Total {t.name} adds it up. Count it up to</span>
-            <select className="min-h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm" value={until[t.id] ?? ""} onChange={(e) => setUntil((u) => ({ ...u, [t.id]: e.target.value }))}>
+            <NativeSelect value={until[t.id] ?? ""} onChange={(e) => setUntil((u) => ({ ...u, [t.id]: e.target.value }))} className="w-full">
               {t.periods.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               <option value="">Keep counting it: later periods then wait for a value that does not come</option>
-            </select>
+            </NativeSelect>
           </label>
         ))}
         {totals.some((t) => t.open && until[t.id]) && (
           <label className="flex min-h-11 items-start gap-2 text-sm">
-            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+            <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v)} className="mt-0.5" />
             <span>I know that people who see an open Total learn the changed sums.</span>
           </label>
         )}
