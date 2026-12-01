@@ -10,19 +10,22 @@ import { Button } from "@/components/ui/button";
 import { SOURCE_LABEL } from "@ziffr/core/format";
 import type { SourceId } from "@ziffr/core/types";
 
-const CHOICES: SourceId[] = ["web_form", "mail", "slack", "telegram", "api"];
+const CHOICES: SourceId[] = ["web_form", "mail", "slack", "teams", "telegram", "api"];
 // The API takes values from programs with an Access Key and from Feeds (GLOSSARY: Source, Feed).
 const LABEL: Partial<Record<SourceId, string>> = { api: "API and Feeds", telegram: "Telegram" };
 
 /** Checkboxes for the Metric's Sources with a Save button, for its owner. */
-export function SourcesEditor({ metricId, sources }: { metricId: number; sources: SourceId[] }) {
-  const [chosen, setChosen] = useState<SourceId[]>(sources.filter((s) => CHOICES.includes(s)));
+export function SourcesEditor({ metricId, sources, offerTeams }: { metricId: number; sources: SourceId[]; offerTeams: boolean }) {
+  const choices = CHOICES.filter((s) => s !== "teams" || offerTeams);
+  // A way not offered here, such as Teams while it is a preview (spec 0076), is saved as it was.
+  const kept = sources.filter((s) => !choices.includes(s));
+  const [chosen, setChosen] = useState<SourceId[]>(sources.filter((s) => choices.includes(s)));
   const [pending, start] = useTransition();
   const router = useRouter();
-  const changed = chosen.length !== sources.length || chosen.some((s) => !sources.includes(s));
+  const changed = chosen.length !== sources.length - kept.length || chosen.some((s) => !sources.includes(s));
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {CHOICES.map((s) => (
+      {choices.map((s) => (
         <label key={s} className="flex items-center gap-1.5">
           <input type="checkbox" checked={chosen.includes(s)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, s] : c.filter((x) => x !== s)))} className="size-4 accent-primary" />
           {LABEL[s] ?? SOURCE_LABEL[s]}
@@ -31,7 +34,7 @@ export function SourcesEditor({ metricId, sources }: { metricId: number; sources
       {changed && (
         <Button size="sm" disabled={pending || !chosen.length} onClick={() => start(async () => {
           try {
-            const r = await setMetricSources(metricId, chosen);
+            const r = await setMetricSources(metricId, [...chosen, ...kept]);
             if (isActionError(r)) { toast.error("Not saved", { description: r.error }); return; }
             toast.success("Saved");
             router.refresh();

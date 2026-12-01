@@ -244,7 +244,7 @@ If a Widget draws a Metric you may not see, it shows "No access to this metric. 
 | The text | A draft question, such as "Why is cost so high in March?" when the value is off target. Change it as you like. |
 | **Due** | For a task only: an optional due date. |
 | **Who can read** | **Everyone**, or one Group only. |
-| **Send via** | The person's own choice, or one Connector just for this time. |
+| **Send via** | The person's own choice, or one Connector just for this time (not Teams yet). |
 
 Press **Send question** or **Assign task**. A note says "Question put to …" or "Task put to …", with **Open thread**; it does not say whether the message went out, which the Outbox shows. What happens next is in [Actions](15-actions.md).
 

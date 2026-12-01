@@ -11,12 +11,17 @@ export type CoverContent = { title: string; period: string; date: string; footer
 
 const number = (i: number) => String(i + 1).padStart(2, "0");
 
-/** The deck's name in its place: the largest size that keeps it to two lines, or three in the smallest. */
-function title({ pen, measure }: Region, words: string, x: number, y: number, w: number, color: Role): Obj {
-  const setting = (size: number) => ({ size, face: "head" as const, bold: true });
-  const size = [56, 40].find((s) => measure.wrap(words, w, setting(s)).length <= 2) ?? 26;
+/** The deck's name in its place: the largest size that keeps it to two lines, or three in the smallest. A `large` one
+ * starts bigger, is not bold and stands on the bottom of a taller box, with room under it for the letters that reach
+ * below the line in some fonts; it takes no size that would cut a word apart. */
+function title({ pen, measure }: Region, words: string, x: number, y: number, w: number, color: Role, large = false): Obj {
+  const bold = !large;
+  const setting = (size: number) => ({ size, face: "head" as const, bold });
+  const whole = (size: number) => words.split(/\s+/).every((word) => measure.width(word, setting(size)) <= w * 0.92);
+  const fits = (size: number) => measure.wrap(words, w, setting(size)).length <= 2 && (!large || whole(size));
+  const size = (large ? [96, 56, 40] : [56, 40]).find(fits) ?? 26;
   const set = measure.fit(measure.balance(words, w, setting(size)), w, setting(size), size === 26 ? 3 : 2);
-  return pen.text({ x, y, w, h: 140 }, [set], { size, color, face: "head", bold: true, line: 1.15, placeholder: "title", role: "title" });
+  return pen.text({ x, y, w, h: large ? 240 : 140 }, [set], { size, color, face: "head", bold, line: 1.15, valign: large ? "bottom" : "top", inset: [0, 0, 0, large ? 16 : 0], placeholder: "title", role: "title" });
 }
 
 /** The period and the day under the name, and the footer words at the bottom. */
@@ -54,19 +59,22 @@ function column(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
-/** The band design: the name on the panel, the agenda in columns under it. */
-function band(content: CoverContent, region: Region): Obj[] {
-  const { pen, measure } = region;
-  const objects: Obj[] = [pen.rect({ x: 64, y: 156, w: 56, h: 4 }, "panelmark"), title(region, content.title, 64, 180, 900, "paneltext")];
-  objects.push(...facts(region, content, 64, 340, 640, ["paneltext", "panelmark"]));
-  content.agenda.slice(0, 4).forEach((entry, i) => {
-    const x = 64 + i * 294;
-    objects.push(pen.line([x, 472], [x + 270, 472], { color: "ink" }), badge(pen, x + 16, 504, number(i)));
-    const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
-    objects.push(pen.text({ x, y: 528, w: 270, h: 126 }, [para(entry.section), para(headline, { size: 12, color: "muted", bold: false })], { bold: true, line: 1.4 }));
-  });
-  return objects;
-}
+/** The name above and the agenda in columns under it. The colours are those of the ground the name stands on: the
+ * short mark, the name and the day. */
+const stacked =
+  ([mark, ink, small]: [Role, Role, Role]) =>
+  (content: CoverContent, region: Region): Obj[] => {
+    const { pen, measure, design } = region;
+    const objects: Obj[] = [pen.rect({ x: 64, y: 156, w: 56, h: 4 }, mark), title(region, content.title, 64, 180, 900, ink)];
+    objects.push(...facts(region, content, 64, 340, 640, [ink, small]));
+    content.agenda.slice(0, 4).forEach((entry, i) => {
+      const x = 64 + i * 294;
+      objects.push(pen.line([x, 472], [x + 270, 472], { color: "ink" }), badge(pen, x + 16, 504, number(i), 16, "accent", "onaccent", design.badge));
+      const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
+      objects.push(pen.text({ x, y: 528, w: 270, h: 126 }, [para(entry.section), para(headline, { size: 12, color: "muted", bold: false })], { bold: true, line: 1.4 }));
+    });
+    return objects;
+  };
 
 /** The takeaway bar: the name above, and the agenda in the bar at the bottom, named on its arrow. */
 function bar(content: CoverContent, region: Region): Obj[] {
@@ -88,8 +96,41 @@ function bar(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
+/** The editorial cover: the agenda in a narrow column at the left, and a large name beside it. */
+function editorial(content: CoverContent, region: Region): Obj[] {
+  const { pen, measure, design } = region;
+  const left = design.cover.panel.x;
+  const { x } = design.cover;
+  const objects: Obj[] = [];
+  if (content.agenda.length) objects.push(pen.text({ x: left, y: 96, w: 264, h: 24 }, ["Agenda"], { size: 16, color: "accent", face: "head" }));
+  let y = 136;
+  for (const [i, entry] of content.agenda.entries()) {
+    const headline = measure.fit(entry.headline, 216, { size: 12 }, 12);
+    const tall = 28 + headline.split("\n").length * 17;
+    const pitch = Math.max(76, tall + 24);
+    // Whole entries only: one that does not fit is left out, never cut.
+    if (y + pitch > 640) break;
+    objects.push(pen.line([left, y], [left + 264, y]));
+    objects.push(pen.text({ x: left, y: y + 10, w: 216, h: tall + 4 }, [para(entry.section, { size: 18, face: "head" }), para(headline, { color: "muted" })], { size: 12, line: 1.4 }));
+    objects.push(pen.text({ x: left + 224, y: y + 10, w: 40, h: 30 }, [number(i)], { size: 22, color: "accent", face: "head", align: "right", wrap: false }));
+    y += pitch;
+  }
+  objects.push(pen.line([352, 96], [352, 618]), title(region, content.title, x, 128, 816, "ink", true));
+  objects.push(pen.rect({ x, y: 392, w: 96, h: 3 }, "accent"));
+  objects.push(...facts(region, content, x, 420, 640, ["ink", "muted"], 668));
+  return objects;
+}
+
 /** How each design's cover is drawn. */
-const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = { band, column, "column-right": column, "takeaway-bar": bar };
+const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = {
+  // The band design's name stands on its panel; the open design's on the slide itself.
+  band: stacked(["panelmark", "paneltext", "panelmark"]),
+  column,
+  "column-right": column,
+  "takeaway-bar": bar,
+  editorial,
+  open: stacked(["accent", "ink", "muted"]),
+};
 
 /** The cover. */
 export const cover: SlideType<CoverContent> = {

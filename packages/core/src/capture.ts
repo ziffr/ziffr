@@ -23,7 +23,7 @@ import { missingAskedPeriod, oldestAsked } from "./asked-periods";
 import { CAPTURE_CHARS, chosenWords, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFit, type CaptureFigure, type CapturePart, type CapturePeriodProblem, type CaptureReading, type CaptureValueProblem } from "./capture-reading";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
-import { settleKeptMessage } from "./kept-messages";
+import { holdingKeptMessage, keptIdOf, settleKeptMessage } from "./kept-messages";
 import { periodLabel, periodStart, shiftPeriod, JANUARY, type YearStart } from "./periods";
 import { recordingToken, RECORDABLE_PERIODS } from "./record-own-value";
 import { submitCaptured, peopleIn, submissionEffects, type SubmissionEffects } from "./submissions";
@@ -115,9 +115,53 @@ async function askedEnded(ws: string, person: string, metric: Metric, token: Tok
  * whose choice between several Metrics is to be remembered once the value is in. */
 type Read = { part: number; words: string; periodsElsewhere: string[] } & ({ outcome: CaptureOutcome } | { fit: CaptureFit; metric: Metric; choice?: string });
 
+/** What a message may be read against: the Metrics this person submits to, among all of the Workspace's. */
+async function candidatesOf(actor: Actor): Promise<{ metrics: Metric[]; mine: Candidate[] }> {
+  const [submitted, metrics] = await Promise.all([namesOfSubmittedMetrics(actor), getMetrics(actor.workspaceId)]);
+  const mine = submitted.flatMap((s) => {
+    const metric = metrics.find((m) => m.id === s.metricId);
+    return metric ? [{ metric, otherNames: s.otherNames }] : [];
+  });
+  return { metrics, mine };
+}
+
+/** How the Workspace reads a message today. */
+async function contextOf(ws: string): Promise<CaptureContext> {
+  const [style, workspaceYearStart, answers, today] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
+  const yearStartOfSpan = (span: Period): YearStart => (span === "quarter" || span === "year" ? workspaceYearStart : JANUARY);
+  return { style, today, yearStartOf: yearStartOfSpan, ...answers };
+}
+
+const figuresOf = (among: Candidate[]): CaptureFigure[] =>
+  among.map(({ metric: m, otherNames }) => ({ id: m.id, name: m.name, otherNames, unit: m.unit, format: m.format, period: m.period, rule: m.submission_rule }));
+
+/** The words of each value in a message, as capture cuts it for this sender now, in the order of its parts: for a way
+ * in that kept no more than a part's place and must give the words back with a pick. Empty where the message is not
+ * read at all. Visibility: the words are the sender's own, and nothing about any Metric is returned. */
+export async function capturedWords(actor: Actor, message: string): Promise<string[]> {
+  if (actor.key || !actor.personId) throw new Forbidden();
+  if (message.length > CAPTURE_CHARS) return [];
+  const [{ mine }, context] = await Promise.all([candidatesOf(actor), contextOf(actor.workspaceId)]);
+  const split = splitCapture(message, figuresOf(mine), context);
+  return split.ok ? split.parts.map((p) => p.words) : [];
+}
+
 /** Records the values a person sent without being asked, or says for each what must be settled first. `actor` is the
- * proven sender; their Workspace Role is not looked at, since only their own Tokens give a right to record. */
+ * proven sender; their Workspace Role is not looked at, since only their own Tokens give a right to record. A pick for
+ * words that are a Kept Message of theirs holds that message as finishing it does, so that a value of it is never
+ * recorded twice; it throws as finishKeptMessage does. */
 export async function captureValue(actor: Actor, input: CaptureInput, effects: SubmissionEffects = submissionEffects): Promise<Captured> {
+  const { message, pick } = input;
+  if (!actor.key && actor.personId && typeof pick === "object" && pick !== null && typeof message === "string" && message.length <= CAPTURE_CHARS) {
+    const kept = await keptIdOf(actor, message);
+    if (kept !== null) return holdingKeptMessage(actor, kept, pick, () => captureHeld(actor, input, effects));
+  }
+  return captureHeld(actor, input, effects);
+}
+
+/** The capture itself, for a caller that holds the Kept Message with these words, if there is one: captureValue and
+ * finishKeptMessage only. */
+export async function captureHeld(actor: Actor, input: CaptureInput, effects: SubmissionEffects): Promise<Captured> {
   if (actor.key || !actor.personId) throw new Forbidden();
   const { source, message, pick } = input;
   if (!CAPTURE_WAYS.includes(source) || typeof message !== "string" || (pick !== undefined && (typeof pick !== "object" || pick === null)))
@@ -130,11 +174,7 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
   // Whoever has left the Workspace is told no names, whatever Tokens are still on file.
   if (!(await peopleIn(ws)).some((p) => p.id === actor.personId)) return all({ kind: "no_match" });
 
-  const [submitted, metrics] = await Promise.all([namesOfSubmittedMetrics(actor), getMetrics(ws)]);
-  const mine: Candidate[] = submitted.flatMap((s) => {
-    const metric = metrics.find((m) => m.id === s.metricId);
-    return metric ? [{ metric, otherNames: s.otherNames }] : [];
-  });
+  const { metrics, mine } = await candidatesOf(actor);
   /** Keeps the message where it still waits for its sender, or notes what of a kept one went in. Never turns the
    * answer into a failure. Only reached for a sender who is in a Workspace where Quick add is on. */
   const settled = async (answer: Captured, values: number): Promise<Captured> => {
@@ -143,12 +183,9 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
   };
   if (!mine.length) return settled(all({ kind: "no_match" }), 1);
 
-  const [style, workspaceYearStart, answers, today] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
-  const yearStartFor = (span: Period): YearStart => (span === "quarter" || span === "year" ? workspaceYearStart : JANUARY);
-  const context: CaptureContext = { style, today, yearStartOf: yearStartFor, ...answers };
-  const figures = (among: Candidate[]): CaptureFigure[] =>
-    among.map(({ metric: m, otherNames }) => ({ id: m.id, name: m.name, otherNames, unit: m.unit, format: m.format, period: m.period, rule: m.submission_rule }));
-  const split = splitCapture(message, figures(mine), context);
+  const context = await contextOf(ws);
+  const { today, yearStartOf: yearStartFor } = context;
+  const split = splitCapture(message, figuresOf(mine), context);
   if (!split.ok) return all({ kind: "unclear", metrics: [], why: split.why, unread: [] });
   // A pick is for one part, and only that one is looked at.
   const picking = pick === undefined ? undefined : pick.part ?? (split.parts.length === 1 ? 0 : -1);
@@ -159,8 +196,8 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
     throw new Error("Say which part of the message the choice is for.");
 
   // A Metric counts only where it takes values this way.
-  const open = figures(mine.filter((c) => c.metric.sources.includes(source)));
-  const closed = figures(mine.filter((c) => !c.metric.sources.includes(source)));
+  const open = figuresOf(mine.filter((c) => c.metric.sources.includes(source)));
+  const closed = figuresOf(mine.filter((c) => !c.metric.sources.includes(source)));
   const byId = (id: number) => mine.find((c) => c.metric.id === id)!.metric;
   const labelled = (m: Metric, period: string): CapturePeriod => ({ period, label: periodLabel(period, m.period, yearStartFor(m.period)) });
   const choices = (fits: CaptureFit[]): CaptureOutcome => ({

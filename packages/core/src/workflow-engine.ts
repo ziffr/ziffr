@@ -520,7 +520,7 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
     ]);
     if (!metric || state?.state === "approval" || state?.state === "submitted") return;
     const from = latest?.[0]?.source === "mail" ? "email" : String(latest?.[0]?.source ?? "");
-    const type = (["web_form", "slack", "telegram", "email", "api", "mcp"] as const).find((t) => t === from) ?? "system";
+    const type = (["web_form", "slack", "teams", "telegram", "email", "api", "mcp"] as const).find((t) => t === from) ?? "system";
     await queueWebhookEvent(String(metric.workspace_id), "value.recorded", { type }, { metricId, period });
   } catch (e) {
     console.error("Webhooks: could not announce a value:", (e as Error).message);

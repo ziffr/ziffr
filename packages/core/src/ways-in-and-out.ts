@@ -76,6 +76,8 @@ export type CardInput = {
 };
 
 const PICKABLE = ["email", "slack", "telegram"] as const;
+// This step offers no Teams (spec 0076, a preview), so Microsoft is not asked about anyone for it.
+const NOT_TEAMS = { slack: true, teams: false };
 const manages = (role: WorkspaceRoleName) => role === "owner" || role === "admin";
 
 /** The cards for one viewer, from `whatWorksHere` and who the viewer is. Pure. */
@@ -186,7 +188,7 @@ export async function waysInAndOut(actor: Actor): Promise<WaysInAndOut> {
     myTelegramLink(actor),
     db().from("delivery_preferences").select("connector").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).eq("kind", "reminder").order("position"),
   ]);
-  const reach = await reachOf(actor.workspaceId, actor.personId, true);
+  const reach = await reachOf(actor.workspaceId, actor.personId, true, NOT_TEAMS);
   const cards = wayCards({ ways, role: actor.role, installationAdmin, slackLink, telegramLinked: Boolean(telegramLink) });
   const askedBy = (prefs.data ?? []).map((p) => String(p.connector)).filter((c): c is (typeof PICKABLE)[number] => (PICKABLE as readonly string[]).includes(c));
   const owner = manages(actor.role);
@@ -223,7 +225,7 @@ export async function setMyPromptWays(actor: Actor, ways: unknown): Promise<void
   // Only a way that really goes out here: a way kept in the Outbox would leave the person with no request at all.
   if (list.some((w) => here.find((x) => x.way === w)?.state !== "real")) throw new Error("Only a way that works on this Ziffr can be chosen.");
   // A way real here but not linked to this person would leave their Prompts with nowhere to arrive.
-  const reach = await reachOf(actor.workspaceId, actor.personId, true);
+  const reach = await reachOf(actor.workspaceId, actor.personId, true, NOT_TEAMS);
   for (const w of list as ("email" | "slack" | "telegram")[]) if (w !== "email" && !reach[w]) throw new Error(CONNECT_FIRST[w]);
   await setPreference(actor, actor.personId, "reminder", list.length ? (list as ("email" | "slack" | "telegram")[]) : null);
 }

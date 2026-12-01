@@ -28,8 +28,11 @@ import { personBlocked } from "./user-block";
 /** How long a code to link an account works. */
 export const TEAMS_LINK_MINUTES = 10;
 
-/** The most installs of one organisation Microsoft is asked about for one match, newest first. */
-const INSTALLS_ASKED = 1000;
+/** The most installs of one organisation Microsoft is asked about for one match, newest first. Kept modest: an
+ * install's ids come from a request body the Bot Connector does not sign, so a row proves nothing about who a person is
+ * and only Microsoft's answer counts; each row costs a call, and Microsoft allows 50 a second per app and
+ * organisation. Somebody further back is linked with a code. */
+const INSTALLS_ASKED = 100;
 /** How long Microsoft's answer about an account is used for matching before it is asked again. */
 const ANSWER_MS = 600_000;
 const ANSWERS_KEPT = 5000;

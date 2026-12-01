@@ -32,9 +32,11 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/telegram-connection.ts": "telegramOnIn is true only where Telegram is switched on; its other calls are the Installation's",
   "packages/core/src/telegram-confirm.ts": "no confirmation starts for a Practice Workspace; tellChat is asked with mayAnswer",
   "packages/core/src/telegram-inbound.ts": "answers about a Workspace's message ask mayAnswer with the chat; a link code's answer is quiet for another account",
+  "packages/core/src/telegram-capture.ts": "everything it says goes through say or end, which ask mayAnswer with the chat; nothing is recorded where no answer may go",
   "packages/core/src/installation-telegram-test.ts": "an Installation Admin's own test of the bot, of no Workspace",
   "packages/core/src/installation-settings.ts": "the Installation's own settings checks, of no Workspace",
   // Microsoft Teams (spec 0076).
+  "packages/core/src/teams-send.ts": "sendTeamsDelivery asks heldBack with the very account it sends to",
   "packages/core/src/teams-confirm.ts": "no confirmation starts for a Practice Workspace (teamsConfirmationAddress asks heldBack); tellChat asks heldBack before it sends",
   "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace; every caller of sendTeamsActivity below is kept out",
   "packages/core/src/teams-inbound.ts": "the answer to a connect code asks heldBack with the Workspace the code was made in; a code that names none is answered with fixed words",

@@ -156,7 +156,7 @@ describe("the demo's simulated channels", () => {
   it("say what a message would do, and save nothing", async () => {
     const { data: m } = await db().from("metrics").select("id, name").eq("workspace_id", DEMO_WORKSPACE_ID).eq("slug", "deals-closed").single();
     const [values, log] = [await demoRows("observations"), await demoRows("intake_log")];
-    const r = await simulateMessage(sara, { source: "slack", sender: "@anna", text: "closed 2 deals" });
+    const r = await simulateMessage(sara, { source: "slack", sender: "@anna", text: "Deals closed 2" });
     expect(r.detail).toContain(m!.name);
     const stranger = await simulateMessage(sara, { source: "slack", sender: "@max.stranger", text: "3" });
     expect(stranger).toMatchObject({ ok: false, outcome: "rejected_unknown_sender" });

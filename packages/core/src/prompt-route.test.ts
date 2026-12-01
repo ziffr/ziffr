@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 import { allowedWays, describeRoute, describeRoutes, isNotSentReason, notSentReason, routePrompt, routePrompts, type RouteInput, type RoutesInput } from "./prompt-route";
 import type { SourceId } from "./types";
 
-const all = { slack: true, telegram: true, email: true };
-const none = { slack: false, telegram: false, email: false };
+const all = { slack: true, teams: false, telegram: true, email: true };
+const none = { slack: false, teams: false, telegram: false, email: false };
 const input = (o: Partial<RouteInput>): RouteInput => ({ chosen: "email", accepts: ["slack", "telegram", "mail", "web_form"], mailReplies: true, reach: all, ...o });
 
 describe("routePrompt: chosen vs allowed vs reachable", () => {
+  it("tries Teams after Slack and before Telegram, only for a Metric that takes it", () => {
+    const reach = { ...all, slack: false, teams: true };
+    expect(routePrompt(input({ chosen: "slack", accepts: ["slack", "teams", "telegram"], reach }))).toMatchObject({ via: "teams", answerHere: true, formLink: false });
+    expect(routePrompt(input({ chosen: "slack", accepts: ["slack", "telegram"], reach }))).toMatchObject({ via: "telegram" });
+  });
   const table: { name: string; i: Partial<RouteInput>; via: string | null; chosen?: boolean; answerHere?: boolean; formLink?: boolean }[] = [
     { name: "chosen, allowed, reachable", i: { chosen: "slack" }, via: "slack", chosen: true, answerHere: true, formLink: false },
     { name: "Telegram chosen and allowed", i: { chosen: "telegram" }, via: "telegram", chosen: true, answerHere: true, formLink: false },
@@ -38,7 +43,7 @@ describe("routePrompt: chosen vs allowed vs reachable", () => {
 
 describe("allowedWays", () => {
   it("reads the Sources", () => {
-    expect(allowedWays(["slack"], true)).toEqual({ slack: true, telegram: false, email: false });
+    expect(allowedWays(["slack"], true)).toEqual({ slack: true, teams: false, telegram: false, email: false });
     expect(allowedWays(["mail"], false).email).toBe(false);
     expect(allowedWays(["mail"], true).email).toBe(true);
     expect(allowedWays(["web_form"], false).email).toBe(true);
@@ -94,7 +99,7 @@ describe("routePrompts: several ways, in the person's order", () => {
   });
   it("leaves out a way the Metric refuses or that cannot reach the person", () => {
     expect(vias({ accepts: ["slack", "web_form"] })).toEqual(["slack", "email"]);
-    expect(vias({ reach: { ...all, telegram: false } })).toEqual(["slack", "email"]);
+    expect(vias({ reach: { ...all, teams: false, telegram: false } })).toEqual(["slack", "email"]);
   });
   it("names a way once, and ignores ones that are not ways", () => {
     expect(vias({ chosen: ["slack", "slack", "whatsapp", "telegram"] })).toEqual(["slack", "telegram"]);

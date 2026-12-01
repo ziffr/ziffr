@@ -71,15 +71,15 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a band at the top; **Column left** and **Column right** add a column at that side; **Takeaway bar** names the sections on top and puts the so-what in a bottom bar. A new choice applies at once. |
-| **Emphasis** | **Strong** fills that area with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
-| **Theme** | Colours, fonts, logo and footer words. A new choice applies at once. |
+| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath. Applies at once. |
+| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
+| **Theme** | Colours, fonts, logo and footer words. Applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
 | **Own headline** (on a slide) | Your headline, up to 140 characters. Empty means Ziffr writes it. |
 | A question's box | Your answer, up to 400 characters in at most four lines. The questions come with the template. |
 
-Choose **Save changes**. **Present** and **Print or PDF** show the saved deck, so with unsaved changes Ziffr asks before it leaves the page. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
+Choose **Save changes**. **Present** and **Print or PDF** show the saved deck: with unsaved changes Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
 
 The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
 

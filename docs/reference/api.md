@@ -42,7 +42,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `items[].target_max` | number or null | yes | The high end of its target, if any. |
 | `items[].attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `items[].ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
-| `items[].sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
+| `items[].sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
 | `items[].derived` | boolean | yes | A Derived Metric: computed from others, takes no values. |
 | `items[].archived` | boolean | yes | An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true. |
 | `items[].tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
@@ -92,7 +92,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; left out or null, it follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. Left out, always. |
 | `submit` | boolean | no | Make the key's creator its Submitter, so the key can submit values to it at once. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` (at most 5) | no | Its Sources, the ways values may arrive; left out, every one. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` (at most 5) | no | Its Sources, the ways values may arrive; left out, every one. |
 | `submitters` | array of string, at most 64 characters (at most 20) | no | Who submits: ids from GET /people (people, Contacts) and GET /feeds (Feeds), at most 20. Each gets a first Prompt. Needs metrics:edit as well. |
 | `workflow` | integer or string, at most 120 characters or null | no | One of your own Workflows, by id or exact name (GET /workflows), so the Metric is asked for on its schedule at once. Needs metrics:edit as well. A Workflow with an Approve or Tell step only with workflows:people on a program's key. |
 | `tags` | array of string, at most 100 characters (at most 10) | no | Its Tags, the whole set (at most 10 words of at most 32 characters; no comma, markup or control characters): the Metric carries exactly these afterwards. A word that exists is the same Tag Workspace-wide, a new one is made (at most 200 Tags in a Workspace). Renaming, merging and deleting Tags is done in Ziffr, not here. |
@@ -118,7 +118,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `target_max` | number or null | yes | The high end of its target, if any. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
 | `derived` | boolean | yes | A Derived Metric: computed from others, takes no values. |
 | `archived` | boolean | yes | An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
@@ -207,7 +207,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `target_max` | number or null | yes | The high end of its target, if any. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
 | `derived` | boolean | yes | A Derived Metric: computed from others, takes no values. |
 | `archived` | boolean | yes | An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
@@ -292,7 +292,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `format` | `"number"`, `"currency"`, `"percent"` | no |  |
 | `period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | Only while the Metric has no values and no targets or projections by period: later its values would sit in the wrong periods (422). |
 | `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"` | no | What a second value for a period does. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` (at most 5) | no | Its Sources, all of them: the ones left out are turned off. Not for a Derived Metric. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` (at most 5) | no | Its Sources, all of them: the ones left out are turned off. Not for a Derived Metric. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | no | Whether higher or lower values are better, or a range (target). |
 | `target_min` | number, -1000000000000000 to 1000000000000000 or null | no | The low end of its Target Range; null for none. |
 | `target_max` | number, -1000000000000000 to 1000000000000000 or null | no | The high end of its Target Range; null for none. |
@@ -321,7 +321,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `target_max` | number or null | yes | The high end of its target, if any. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
 | `derived` | boolean | yes | A Derived Metric: computed from others, takes no values. |
 | `archived` | boolean | yes | An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
@@ -417,7 +417,7 @@ Archives a Metric as the key's creator, when they are an Owner or Admin of the w
 | `target_max` | number or null | yes | The high end of its target, if any. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
 | `derived` | boolean | yes | A Derived Metric: computed from others, takes no values. |
 | `archived` | boolean | yes | An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
@@ -465,7 +465,7 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 | `target_max` | number or null | yes | The high end of its target, if any. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | yes | How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` or null | yes | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values. |
-| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
+| `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"api"` | yes | Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric. |
 | `derived` | boolean | yes | A Derived Metric: computed from others, takes no values. |
 | `archived` | boolean | yes | An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true. |
 | `tags` | array of string | yes | Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions. |
@@ -1249,7 +1249,7 @@ The month the workspace's fiscal year starts in, which every quarterly and yearl
 | `time_zone` | string | yes | The workspace's time zone (IANA name), which days, hours and Due Dates are in. |
 | `run_hour` | integer, 0 to 23 | yes | The whole hour its Workflows ask at unless they have an Asking Schedule of their own: the default time of asking. |
 | `week_start` | `"monday"`, `"sunday"` | yes | The first day of its week. |
-| `reached_by` | array of `"email"`, `"slack"`, `"telegram"` | yes | The ways Ziffr can reach the key's creator to ask for a value now. Nothing about their accounts. |
+| `reached_by` | array of `"email"`, `"slack"`, `"teams"`, `"telegram"` | yes | The ways Ziffr can reach the key's creator to ask for a value now. Nothing about their accounts. |
 
 **Errors**
 
@@ -1964,7 +1964,7 @@ The creator's own Alerts (a person's standing request to be told when a Metric's
 | `items[].metric.slug` | string | yes |  |
 | `items[].metric.name` | string | yes |  |
 | `items[].condition` | any | yes |  |
-| `items[].delivery` | `"usual"`, `"email"`, `"slack"`, `"telegram"` | yes | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
+| `items[].delivery` | `"usual"`, `"email"`, `"slack"`, `"teams"`, `"telegram"` | yes | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
 | `items[].include_unapproved` | boolean | yes | Whether values not approved yet count. |
 | `items[].paused_by_person` | boolean | yes |  |
 | `items[].paused` | `"no_access"`, `"archived"`, `"no_target"`, `"no_workflow"` or null | yes | Why Ziffr does not let it fire, or null. |
@@ -1993,7 +1993,7 @@ Makes an Alert for the key's creator, never for anyone else, on a Metric they se
 | --- | --- | --- | --- |
 | `metric` | string, at most 120 characters | yes | The Metric's slug, from GET /metrics. |
 | `condition` | any | yes |  |
-| `delivery` | `"usual"`, `"email"`, `"slack"`, `"telegram"` | no | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
+| `delivery` | `"usual"`, `"email"`, `"slack"`, `"teams"`, `"telegram"` | no | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
 | `include_unapproved` | boolean | no | Also count values waiting for Approval. Off by default. |
 
 **Answer** (201)
@@ -2005,7 +2005,7 @@ Makes an Alert for the key's creator, never for anyone else, on a Metric they se
 | `metric.slug` | string | yes |  |
 | `metric.name` | string | yes |  |
 | `condition` | any | yes |  |
-| `delivery` | `"usual"`, `"email"`, `"slack"`, `"telegram"` | yes | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
+| `delivery` | `"usual"`, `"email"`, `"slack"`, `"teams"`, `"telegram"` | yes | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
 | `include_unapproved` | boolean | yes | Whether values not approved yet count. |
 | `paused_by_person` | boolean | yes |  |
 | `paused` | `"no_access"`, `"archived"`, `"no_target"`, `"no_workflow"` or null | yes | Why Ziffr does not let it fire, or null. |
@@ -2040,7 +2040,7 @@ Changes the condition, way of delivery, option or pause of one of the creator's 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `condition` | any | no |  |
-| `delivery` | `"usual"`, `"email"`, `"slack"`, `"telegram"` | no | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
+| `delivery` | `"usual"`, `"email"`, `"slack"`, `"teams"`, `"telegram"` | no | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
 | `include_unapproved` | boolean | no |  |
 | `paused` | boolean | no | The person's own pause switch. |
 
@@ -2053,7 +2053,7 @@ Changes the condition, way of delivery, option or pause of one of the creator's 
 | `metric.slug` | string | yes |  |
 | `metric.name` | string | yes |  |
 | `condition` | any | yes |  |
-| `delivery` | `"usual"`, `"email"`, `"slack"`, `"telegram"` | yes | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
+| `delivery` | `"usual"`, `"email"`, `"slack"`, `"teams"`, `"telegram"` | yes | The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them. |
 | `include_unapproved` | boolean | yes | Whether values not approved yet count. |
 | `paused_by_person` | boolean | yes |  |
 | `paused` | `"no_access"`, `"archived"`, `"no_target"`, `"no_workflow"` or null | yes | Why Ziffr does not let it fire, or null. |

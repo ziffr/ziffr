@@ -288,6 +288,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:renameWorkspace",
     "settings-actions:setAnswerLanguages",
     "settings-actions:setAttainmentMethod",
+    "settings-actions:setQuickAdd",
     "settings-actions:setEmailReminders",
     "settings-actions:setMyQuietHours",
     "settings-actions:setMyBusinessFunction",

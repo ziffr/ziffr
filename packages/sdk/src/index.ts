@@ -81,7 +81,7 @@ export type MetricDetail = Metric & {
 export type Retention = { keep_months: number; then: "condense"; into: "week" | "month" | "quarter" | "year" } | { keep_months: number; then: "delete" };
 
 /** A Source (GLOSSARY: Source): a way values may arrive at a Metric. */
-export type Source = "web_form" | "mail" | "slack" | "telegram" | "api";
+export type Source = "web_form" | "mail" | "slack" | "teams" | "telegram" | "api";
 
 /** One of a Metric's Submitters: a person, a Contact or a Feed, by id and name. */
 export type Submitter = { id: string; name: string; kind: "person" | "contact" | "feed" };
@@ -103,7 +103,7 @@ export type Observation = {
   submitter_name: string | null;
   /** When it was submitted (ISO 8601), or null for a Derived Metric. */
   submitted_at: string | null;
-  /** The Source it arrived through (web_form, mail, slack, telegram, api), or null for a Derived Metric. */
+  /** The Source it arrived through (web_form, mail, slack, teams, telegram, api), or null for a Derived Metric. */
   source: string | null;
   /** Read only: who entered the value for its submitter (a Filled-in Value), or null; always null for a Guest's key. */
   entered_by?: string | null;
@@ -301,7 +301,7 @@ export type Workspace = {
   run_hour: number;
   week_start: "monday" | "sunday";
   /** The ways Ziffr can reach the key's creator to ask for a value now. */
-  reached_by: ("email" | "slack" | "telegram")[];
+  reached_by: ("email" | "slack" | "teams" | "telegram")[];
 };
 
 /** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, not its name). */
@@ -442,7 +442,7 @@ export type AlertCondition =
   | { kind: "missing_after_due" };
 
 /** The way an Alert's message is sent: the person's Delivery Preference (usual) or one way. */
-export type AlertDelivery = "usual" | "email" | "slack" | "telegram";
+export type AlertDelivery = "usual" | "email" | "slack" | "teams" | "telegram";
 
 /** Where Shares apply: a Metric (named by its slug), a dashboard or a deck (named by number id). */
 export type ShareTarget = { type: "metric"; id: string } | { type: "dashboard" | "deck"; id: number };
