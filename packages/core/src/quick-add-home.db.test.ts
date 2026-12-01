@@ -110,7 +110,7 @@ describe("a value that fits no Metric on the page", () => {
     const yes = { keptId: kept.id, part: answer.part, words: quickPickFrom({ part: answer.part, words: answer.offer })!.words!, source: "web_form" } as const;
     const { metric, parts } = await acceptMetricOffer(s.mine, yes, quiet);
     expect(await quickAnswers(s.mine, parts)).toMatchObject([{ tone: "done", text: expect.stringContaining("Weight") }]);
-    const stored = (await db().from("observations").select("id, value, submitter_id, source").eq("workspace_id", s.w.id).throwOnError()).data!;
+    const stored = (await db().from("observations").select("id, value, value_sealed, submitter_id, source").eq("workspace_id", s.w.id).throwOnError()).data!;
     expect(await opened("observations", s.w.id, stored)).toMatchObject([{ value: 75, submitter_id: s.sender, source: "web_form" }]);
     expect((await s.names())[0]).toBe(metric.name);
   });
