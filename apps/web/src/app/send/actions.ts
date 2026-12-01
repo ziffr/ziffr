@@ -3,11 +3,14 @@
 // Message, Remembered Choice). Each calls only the core, as the current person.
 // Security: every argument is untrusted. The core bounds the message, checks the pick, and finds a Kept Message or a
 // Remembered Choice only among the person's own; a choice for words that are kept finishes that Kept Message through
-// finishKeptMessage, and words that were partly sent are not read as a whole again.
+// finishKeptMessage, and words that were partly sent are not read as a whole again. A yes to an offered Metric is taken
+// by the core, which checks the offer again for the person's own Kept Message before anything is made.
 import { revalidatePath } from "next/cache";
 import { captureValue } from "@ziffr/core/capture";
+import { Refused } from "@ziffr/core/actor";
 import { finishKeptMessage } from "@ziffr/core/kept-message-finish";
 import { discardKeptMessage, listKeptMessages } from "@ziffr/core/kept-messages";
+import { acceptMetricOffer, NO_LONGER_OFFERED } from "@ziffr/core/metric-offer";
 import { quickAnswers, quickPickFrom, type QuickAnswer } from "@ziffr/core/quick-add-home";
 import { removeRememberedChoice } from "@ziffr/core/remembered-choices";
 import { attempt } from "@/lib/action-result";
@@ -35,7 +38,7 @@ export async function sendQuickValue(message: string, choice?: unknown): Promise
       : await captureValue(actor, { message: text, source: "web_form", pick });
     revalidatePath("/", "layout");
     const kept = (await listKeptMessages(actor)).find((k) => k.message === text);
-    return { answers: await quickAnswers(actor, parts, pick), keptId: kept?.id ?? null };
+    return { answers: await quickAnswers(actor, parts, pick, kept?.id), keptId: kept?.id ?? null };
   });
 }
 
@@ -47,7 +50,22 @@ export async function finishKept(id: string, choice?: unknown): Promise<Sent | A
     const { parts } = await finishKeptMessage(actor, String(id), { source: "web_form", pick });
     revalidatePath("/", "layout");
     const kept = (await listKeptMessages(actor)).find((k) => k.id === String(id));
-    return { answers: await quickAnswers(actor, parts, pick), keptId: kept?.id ?? null };
+    return { answers: await quickAnswers(actor, parts, pick, kept?.id), keptId: kept?.id ?? null };
+  });
+}
+
+/** Creates the Metric offered for one value of a Kept Message, after the person pressed "Yes, create it", and records
+ * the value. `offer` is the value's place and the words the offer was for. */
+export async function createOffered(id: string, offer: unknown): Promise<Sent | ActionError> {
+  return attempt(async () => {
+    const actor = await currentActor();
+    const pick = quickPickFrom(offer);
+    if (!pick?.words || pick.part === undefined) throw new Refused(NO_LONGER_OFFERED);
+    const { metric, parts } = await acceptMetricOffer(actor, { keptId: String(id), part: pick.part, words: pick.words, source: "web_form" });
+    revalidatePath("/", "layout");
+    const kept = (await listKeptMessages(actor)).find((k) => k.id === String(id));
+    const answers = await quickAnswers(actor, parts, undefined, kept?.id);
+    return { answers: answers.map((a, n) => (n ? a : { ...a, text: `Created the Metric “${metric.name}”. ${a.text}` })), keptId: kept?.id ?? null };
   });
 }
 

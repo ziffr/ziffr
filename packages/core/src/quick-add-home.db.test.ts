@@ -7,10 +7,11 @@ import { captureValue, type CaptureInput } from "./capture";
 import { db } from "./db";
 import { finishKeptMessage } from "./kept-message-finish";
 import { listKeptMessages } from "./kept-messages";
+import { acceptMetricOffer } from "./metric-offer";
 import { updateMetricDetails } from "./metrics";
 import { QUICK_METRICS, quickAnswers, quickPickFrom, recentQuickMetrics } from "./quick-add-home";
 import { setQuickAdd } from "./workspace-settings";
-import { workspace } from "./test/db-fixtures";
+import { opened, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -96,5 +97,32 @@ describe("a choice shown on the page", () => {
     const answers = await quickAnswers(s.mine, (await s.send("Payroll 5")).parts);
     expect(answers).toMatchObject([{ tone: "stop", choices: [] }]);
     expect(JSON.stringify(answers)).not.toContain("payroll");
+  });
+});
+
+describe("a value that fits no Metric on the page", () => {
+  it("is offered a new Metric, made by the yes and holding the value", async () => {
+    const s = await setup();
+    const sent = await s.send("Weight 75");
+    const [kept] = await listKeptMessages(s.mine);
+    const [answer] = await quickAnswers(s.mine, sent.parts, undefined, kept.id);
+    expect(answer).toMatchObject({ tone: "stop", offer: "Weight 75", text: expect.stringContaining("Create a new Metric “Weight”?") });
+    const yes = { keptId: kept.id, part: answer.part, words: quickPickFrom({ part: answer.part, words: answer.offer })!.words!, source: "web_form" } as const;
+    const { metric, parts } = await acceptMetricOffer(s.mine, yes, quiet);
+    expect(await quickAnswers(s.mine, parts)).toMatchObject([{ tone: "done", text: expect.stringContaining("Weight") }]);
+    const stored = (await db().from("observations").select("id, value, value_sealed, submitter_id, source").eq("workspace_id", s.w.id).throwOnError()).data!;
+    expect(await opened("observations", s.w.id, stored)).toMatchObject([{ value: 75, submitter_id: s.sender, source: "web_form" }]);
+    expect((await s.names())[0]).toBe(metric.name);
+  });
+
+  it("is offered nothing while Quick add is off, and nothing to a Guest", async () => {
+    const s = await setup();
+    const sent = await s.send("Weight 75");
+    const [kept] = await listKeptMessages(s.mine);
+    await db().from("memberships").update({ role: "guest" }).eq("workspace_id", s.w.id).eq("user_id", s.sender).throwOnError();
+    expect((await quickAnswers(s.mine, sent.parts, undefined, kept.id))[0]).not.toHaveProperty("offer");
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", s.w.id).eq("user_id", s.sender).throwOnError();
+    await setQuickAdd(s.w.actor(s.owner), false);
+    expect((await quickAnswers(s.mine, sent.parts, undefined, kept.id))[0]).not.toHaveProperty("offer");
   });
 });

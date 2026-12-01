@@ -8,6 +8,7 @@ import { db } from "./db";
 import { metricsForWords, WORDS_PER_CALL } from "./metric-words";
 import { updateMetricDetails } from "./metrics";
 import { workspace } from "./test/db-fixtures";
+import { setQuickAdd } from "./workspace-settings";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -35,11 +36,11 @@ async function setup() {
   await w.token(payroll.id, sara);
   await w.token(visitors.id, sara, { stand_in_id: ben });
   await w.token(visitors.id, ben, { stands_in_for: sara });
-  const key = async (scopes: ("metrics:read" | "values:submit")[] = ["metrics:read", "values:submit"]) => {
-    const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Assistant", scopes, expiresOn: inDays(30) });
+  const key = async (scopes: ("metrics:read" | "values:submit" | "metrics:write")[] = ["metrics:read", "values:submit"], person = ben) => {
+    const { secret } = await createAccessKey(w.actor(person, "member"), { name: "Assistant", scopes, expiresOn: inDays(30) });
     return (await actorForKey(secret)) as KeyActor;
   };
-  return { w, ben, calories, energy, steps, key };
+  return { w, sara, ben, calories, energy, steps, key };
 }
 
 describe("metricsForWords", () => {
@@ -77,6 +78,40 @@ describe("metricsForWords", () => {
       const key = await s.key([...scopes]);
       for (const words of ["calories", "nothing of that name"]) await expect(metricsForWords(key, [words])).rejects.toBeInstanceOf(Forbidden);
     }
+  });
+
+  it("offers a new Metric, where nothing fits, only to a key that may create Metrics", async () => {
+    const s = await setup();
+    const all = ["metrics:read", "values:submit", "metrics:write"] as const;
+    const without = await metricsForWords(await s.key(), ["Weight"]);
+    expect(without[0]).not.toHaveProperty("offer");
+    const found = await metricsForWords(await s.key([...all]), ["Weight", "Calories", "Margin", "Payroll", "Weight 75 kg yesterday"]);
+    expect(found[0].offer).toEqual({
+      text: expect.stringContaining("Create a new Metric “Weight”?"),
+      metric: { name: "Weight", unit: "", format: "number", period: "day", submission_rule: "overwrite", submit: true },
+    });
+    expect(found[1]).not.toHaveProperty("offer");
+    // Beside a Metric the creator sees, none; a Metric they do not see changes nothing, so the offer confirms no name.
+    expect(found[2]).not.toHaveProperty("offer");
+    expect(found[3].offer?.metric.name).toBe("Payroll");
+    expect(found[4]).not.toHaveProperty("offer");
+    expect((await db().from("metrics").select("id").eq("workspace_id", s.w.id).eq("name", "Weight").throwOnError()).data).toEqual([]);
+  });
+
+  it("offers nothing to a key whose creator is now a Guest, and nothing while Quick add is off", async () => {
+    const s = await setup();
+    const all = ["metrics:read", "values:submit", "metrics:write"] as const;
+    // Someone who owns no Metric, so that their role can change.
+    const cara = await s.w.person("member");
+    const key = await s.key([...all], cara);
+    const offered = async () => "offer" in (await metricsForWords(key, ["Weight"]).catch(() => [{}]))[0];
+    const become = (role: "member" | "guest") => db().from("memberships").update({ role }).eq("workspace_id", s.w.id).eq("user_id", cara).throwOnError();
+    expect(await offered()).toBe(true);
+    await become("guest");
+    expect(await offered()).toBe(false);
+    await become("member");
+    await setQuickAdd(s.w.actor(s.sara), false);
+    expect(await offered()).toBe(false);
   });
 
   it("refuses a list that is empty, too long or holds words too long", async () => {

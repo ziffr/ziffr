@@ -1379,7 +1379,7 @@ Finds Metrics by name, and "Metric + period" when the words include a period ("c
 
 `POST /metric-matches` · scope `metrics:read`
 
-For a program that sends a value for a Metric its user names in their own words, as an assistant does. Needs the scope values:submit as well. Each set of words fits a Metric whose name or Other Name it is, in any script and whatever the capitals; words left over fit nothing, and nothing is guessed. Only Metrics the key's creator sends values to with a Token of their own are found or named: not one they only see, own or stand in for. Metrics that take values from the API come first. One that does not is answered too, and sending a value to it is refused in words that say why. Several Metrics may fit: ask which one is meant. It records nothing and changes nothing.
+For a program that sends a value for a Metric its user names in their own words, as an assistant does. Needs the scope values:submit as well. Each set of words fits a Metric whose name or Other Name it is, in any script and whatever the capitals; words left over fit nothing, and nothing is guessed. Only Metrics the key's creator sends values to with a Token of their own are found or named: not one they only see, own or stand in for. Metrics that take values from the API come first. One that does not is answered too, and sending a value to it is refused in words that say why. Several Metrics may fit: ask which one is meant. Where none fits a short name, a key that also has metrics:write, whose creator may create a Metric, gets an `offer`: put its question to the person and, only after a yes, create the Metric with POST /metrics. It records nothing and changes nothing.
 
 **Body** (JSON)
 
@@ -1398,6 +1398,15 @@ For a program that sends a value for a Metric its user names in their own words,
 | `matches[].metrics[].name` | string | yes |  |
 | `matches[].metrics[].unit` | string | yes |  |
 | `matches[].metrics[].period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | yes | How often it has a value. |
+| `matches[].offer` | object | no | Only where `metrics` is empty, the words are a short name that names no Metric the key's creator sends values to or sees, and the key (scope metrics:write) and its creator may create a Metric now. This call makes nothing. |
+| `matches[].offer.text` | string | yes | The question to put to the person: what would be made. |
+| `matches[].offer.metric` | object | yes | The body to send to POST /metrics, only after the person said yes to the question; then send their value for today. The new Metric's Submitter normally gets a first message, as for any Metric made through the API. |
+| `matches[].offer.metric.name` | string | yes |  |
+| `matches[].offer.metric.unit` | string | yes |  |
+| `matches[].offer.metric.format` | string | yes |  |
+| `matches[].offer.metric.period` | string | yes |  |
+| `matches[].offer.metric.submission_rule` | string | yes |  |
+| `matches[].offer.metric.submit` | boolean | yes |  |
 
 **Errors**
 
