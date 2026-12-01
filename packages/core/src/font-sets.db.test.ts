@@ -10,6 +10,7 @@ import { share } from "./sharing";
 import { STARTER_THEME } from "./themes";
 import { workspace } from "./test/db-fixtures";
 import { listVersions, restoreVersion, saveNamedVersion } from "./version-history";
+import { workspaceLook } from "./workspace-look";
 import { setDefaultFontSet } from "./workspace-themes";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -91,6 +92,17 @@ describe("the team default Font Set", () => {
     expect(await sent()).toBe("classic");
     await db().from("workspaces").update({ font_set: "retired" }).eq("id", w.id);
     expect(await sent()).toBeUndefined();
+  });
+});
+
+describe("the look outside the app", () => {
+  it("is untouched by an empty team default, and takes the fonts of a set one", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const before = await workspaceLook(w.id);
+    await setDefaultFontSet(w.actor(sara), "classic");
+    expect(await workspaceLook(w.id)).toEqual({ ...before, fontHeading: "georgia", fontBody: "arial" });
+    await setDefaultFontSet(w.actor(sara), null);
+    expect(await workspaceLook(w.id)).toEqual(before);
   });
 });
 
