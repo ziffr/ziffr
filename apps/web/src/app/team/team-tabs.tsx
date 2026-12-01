@@ -9,6 +9,8 @@ import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSlideOver } from "@/components/slide-over-host";
 import { createGroup, decideJoin, inviteEveryone, resendInvitation, revokeInvitation, setHeldRole } from "@/app/team-actions";
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
@@ -19,7 +21,6 @@ import { setTeamData, type TeamData } from "./team-store";
 
 const TABS = [{ id: "people", label: "People" }, { id: "groups", label: "Groups" }, { id: "contacts", label: "Contacts" }] as const;
 type TabId = (typeof TABS)[number]["id"];
-const field = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** The page body: the tab bar and the open tab. */
 export function TeamTabs({ data }: { data: TeamData }) {
@@ -35,14 +36,11 @@ export function TeamTabs({ data }: { data: TeamData }) {
   };
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Members and Groups" className="flex gap-1 border-b border-border">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" id={`team-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="team-tabpanel" onClick={() => go(t.id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === t.id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} onValueChange={(id) => go(id as TabId)}>
+        <TabsList variant="line" aria-label="Members and Groups">
+          {TABS.map((t) => <TabsTrigger key={t.id} value={t.id} id={`team-tab-${t.id}`}>{t.label}</TabsTrigger>)}
+        </TabsList>
+      </Tabs>
       <div role="tabpanel" id="team-tabpanel" aria-labelledby={`team-tab-${tab}`}>
         {tab === "people" && <People data={data} />}
         {tab === "groups" && <Groups data={data} />}
@@ -76,15 +74,15 @@ function People({ data }: { data: TeamData }) {
     <section aria-label="People" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" aria-label="Search people" className="w-full sm:w-64" />
-        <select aria-label="Filter by role" value={role} onChange={(e) => setRole(e.target.value)} className={field}>
+        <NativeSelect aria-label="Filter by role" value={role} onChange={(e) => setRole(e.target.value)}>
           <option value="">Any role</option>
           {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-        </select>
+        </NativeSelect>
         {data.groups.length > 0 && (
-          <select aria-label="Filter by group" value={group} onChange={(e) => setGroup(e.target.value)} className={field}>
+          <NativeSelect aria-label="Filter by group" value={group} onChange={(e) => setGroup(e.target.value)}>
             <option value="">Any group</option>
             {data.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
+          </NativeSelect>
         )}
         {data.canEdit && <Button className="sm:ml-auto" onClick={() => panel.open({ title: "Invite", description: "Invite people by email or with a link", content: <InvitePanel /> })}><Plus aria-hidden /> Invite</Button>}
       </div>
@@ -100,8 +98,8 @@ function People({ data }: { data: TeamData }) {
           const tags = data.groups.filter((g) => g.members.includes(p.id));
           return (
             <li key={p.id}>
-              <button type="button" aria-label={`Open ${p.name}`} onClick={() => panel.open({ title: p.name, description: "Role, groups and away dates", content: <PersonPanel id={p.id} /> })}
-                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+              <Button type="button" aria-label={`Open ${p.name}`} onClick={() => panel.open({ title: p.name, description: "Role, groups and away dates", content: <PersonPanel id={p.id} /> })}
+                variant="ghost" className="h-auto w-full flex-wrap justify-start gap-x-3 gap-y-1 whitespace-normal rounded-none px-3 py-2 text-left font-normal max-md:min-h-11">
                 <span className="min-w-0 flex-1 basis-40">
                   <span className="block font-medium">{p.name}</span>
                   {p.role && <span className="block text-xs text-muted-foreground">{p.role}</span>}
@@ -110,7 +108,7 @@ function People({ data }: { data: TeamData }) {
                 {tags.length > 0 && <span className="flex flex-wrap gap-1">{tags.map((g) => <span key={g.id} className="rounded-full bg-muted px-2 py-0.5 text-xs">{g.name}</span>)}</span>}
                 {away && <span className="text-xs text-muted-foreground">Away {formatDate(away.starts)} – {formatDate(away.ends)}</span>}
                 <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -124,10 +122,10 @@ function People({ data }: { data: TeamData }) {
               </span>
             </span>
             {i.held_at && data.isOwner ? (
-              <select aria-label={`Role of ${i.email}`} className={field} value={i.role} disabled={pending} onChange={(e) => run(() => setHeldRole(i.id, e.target.value as WorkspaceRoleName))}>{["admin", "member", "guest"].map((r) => <option key={r} value={r}>{ROLES.find((x) => x.id === r)?.label}</option>)}</select>
+              <NativeSelect aria-label={`Role of ${i.email}`} value={i.role} disabled={pending} onChange={(e) => run(() => setHeldRole(i.id, e.target.value as WorkspaceRoleName))}>{["admin", "member", "guest"].map((r) => <option key={r} value={r}>{ROLES.find((x) => x.id === r)?.label}</option>)}</NativeSelect>
             ) : <span className="text-muted-foreground">{ROLES.find((r) => r.id === i.role)?.label}</span>}
             {data.mailOn && i.email && !i.held_at && i.email_sends < 3 && <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => resendInvitation(i.id), "Emailed again")}>Resend</Button>}
-            <button type="button" aria-label={`Revoke invitation ${i.email ?? "link"}`} disabled={pending} onClick={() => run(() => revokeInvitation(i.id), "Revoked")} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Revoke invitation ${i.email ?? "link"}`} disabled={pending} onClick={() => run(() => revokeInvitation(i.id), "Revoked")}><Trash2 aria-hidden /></Button>
           </li>
         ))}
         {requests.map((r) => (
@@ -168,12 +166,12 @@ function Groups({ data }: { data: TeamData }) {
         </li>
         {data.groups.map((g) => (
           <li key={g.id}>
-            <button type="button" aria-label={`Open ${g.name}`} onClick={() => panel.open({ title: g.name, description: "The people in this group", content: <GroupPanel id={g.id} /> })}
-              className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <Button type="button" aria-label={`Open ${g.name}`} onClick={() => panel.open({ title: g.name, description: "The people in this group", content: <GroupPanel id={g.id} /> })}
+              variant="ghost" className="h-auto w-full justify-start gap-x-3 gap-y-1 whitespace-normal rounded-none px-3 py-2 text-left font-normal max-md:min-h-11">
               <span className="min-w-0 flex-1 truncate font-medium">{g.name}</span>
               <span className="text-muted-foreground">{g.members.length} {g.members.length === 1 ? "person" : "people"}</span>
               <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

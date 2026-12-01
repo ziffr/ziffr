@@ -4,8 +4,8 @@
 // person's own Deliveries settings; the core checks who may set which list.
 import { CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { MAX_PROMPT_WAYS, PROMPT_WAYS } from "@ziffr/core/prompt-route";
+import { NativeSelect } from "@/components/ui/native-select";
 
-const SELECT = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 font-normal disabled:opacity-70";
 
 /** The ways chosen for Prompts in order, with a select for each; `list` is empty when the person leaves it to the team.
  * `onChange` gets the whole new list, or null to go back to the team default. */
@@ -16,15 +16,15 @@ export function PromptWays({ list, teamDefault, team, offerTeams, disabled, labe
   const extra = (slot: number) => PROMPT_WAYS.filter((w) => offered(w) && !shown.some((c, i) => c === w && i !== slot));
   return (
     <div className="space-y-1">
-      <select aria-label={`${label}: first way`} disabled={disabled} value={shown[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value as ConnectorId, ...shown.slice(1).filter((c) => c !== e.target.value)] : null)} className={SELECT}>
+      <NativeSelect className="w-full" aria-label={`${label}: first way`} disabled={disabled} value={shown[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value as ConnectorId, ...shown.slice(1).filter((c) => c !== e.target.value)] : null)}>
         {!team && <option value="">{teamDefault.length ? `Team default (${teamDefault.map((c) => CONNECTORS[c].label).join(", ")})` : "Default: every way you’ve connected"}</option>}
         {CONNECTOR_IDS.filter(offered).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
-      </select>
+      </NativeSelect>
       {shown.length > 0 && Array.from({ length: Math.min(shown.length + 1, MAX_PROMPT_WAYS) - 1 }, (_, i) => i + 1).map((slot) => (
-        <select key={slot} aria-label={`${label}: also by (${slot})`} disabled={disabled} value={shown[slot] ?? ""} onChange={(e) => onChange(e.target.value ? [...shown.slice(0, slot), e.target.value as ConnectorId, ...shown.slice(slot + 1)] : shown.slice(0, slot))} className={SELECT}>
+        <NativeSelect className="w-full" key={slot} aria-label={`${label}: also by (${slot})`} disabled={disabled} value={shown[slot] ?? ""} onChange={(e) => onChange(e.target.value ? [...shown.slice(0, slot), e.target.value as ConnectorId, ...shown.slice(slot + 1)] : shown.slice(0, slot))}>
           <option value="">{slot === 1 ? "Only this way" : "No other way"}</option>
           {extra(slot).map((c) => <option key={c} value={c}>Also by {CONNECTORS[c].label}</option>)}
-        </select>
+        </NativeSelect>
       ))}
     </div>
   );

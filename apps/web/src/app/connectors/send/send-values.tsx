@@ -6,8 +6,8 @@ import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { examplesFor, endpointOf, type ExampleRoute } from "@/lib/connect-examples";
+import { NativeSelect } from "@/components/ui/native-select";
 
-const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 const ANSWERS: [string, string][] = [
   ["200 / 201", "Taken. A Feed answers 200 with one result per item (look at each: recorded, awaiting_approval, locked or refused with a code); a person's key answers 201 for one value."],
@@ -41,17 +41,17 @@ export function SendValues({ address, metrics, canFeed, demo }: { address: strin
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2"><span className="text-xs font-medium">Metric</span>
-          <select className={field} value={slug} onChange={(e) => setSlug(e.target.value)} aria-label="Metric">
+          <NativeSelect size="sm" value={slug} onChange={(e) => setSlug(e.target.value)} aria-label="Metric">
             {list.length === 0 && <option value="">your-metric-slug</option>}
             {list.map((m) => <option key={m.slug} value={m.slug}>{m.name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
         {canFeed && (
           <label className="flex items-center gap-2"><span className="text-xs font-medium">Key</span>
-            <select className={field} value={route} onChange={(e) => setRoute(e.target.value as ExampleRoute)} aria-label="Kind of key">
+            <NativeSelect size="sm" value={route} onChange={(e) => setRoute(e.target.value as ExampleRoute)} aria-label="Kind of key">
               <option value="feed">Feed Key (a system)</option>
               <option value="person">Access Key (me)</option>
-            </select>
+            </NativeSelect>
           </label>
         )}
       </div>

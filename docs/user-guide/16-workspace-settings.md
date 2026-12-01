@@ -289,6 +289,8 @@ In the demo nobody changes these settings, also where visitors may change the re
 
 ## Members and Groups
 
+The tabs, selects, checkboxes and tables on this page, on the Audit Log and on the Connectors pages are the same ones as everywhere else in Ziffr. On a phone a select opens the phone's own picker, and a row you tap is at least 44 pixels high.
+
 **Workspace → Members and Groups** has three tabs: **People** (the first), **Groups** and **Contacts**. The open tab is in the address (`?tab=groups`), so a link opens it and Back returns to the one before. Owners, Admins and Members see the page; only Owners and Admins see the buttons that change people and Groups. A Guest sees only what is shared with them, so the page shows them none of this.
 
 **People** has one row per person: name and job, role, their Groups as small tags and, only when it applies, "Away" with the dates. Search by name or email, or filter by role or Group. Choose a row to open the person beside the page (see [Members and their roles](#members-and-their-roles)). Owners and Admins also see **Works in** in that panel: the **Business Function** each person chose under **Your profile → In this Workspace** (Sales, Finance and so on, or a dash when they gave none). Ziffr shows it to no one else: Members and Guests do not see it, and it is in no Export, View Link, Snapshot or answer to a program. See [In this Workspace](17-your-settings.md#in-this-workspace).

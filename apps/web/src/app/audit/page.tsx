@@ -4,8 +4,11 @@ import Link from "next/link";
 import { currentActor } from "@/lib/viewer";
 import { getProfiles } from "@/lib/data";
 import { isDemo } from "@/lib/auth";
-import { PageHeader } from "@/components/page-header";
-import { buttonVariants } from "@/components/ui/button";
+import { ListPage } from "@/components/page-templates";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { auditLog, AUDIT_EXPORT_CAP, type AuditEvent } from "@ziffr/core/audit-log";
@@ -20,7 +23,6 @@ const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "
 const NOUN: Record<string, string> = { metric: "Metric", dashboard: "dashboard", deck: "deck", group: "Group", person: "person", invitation: "invitation", access_key: "Access Key", workflow: "Workflow", workspace: "workspace", audit_log: "Audit Log" };
 /** A link in a row: 44 px tall to tap on a phone. */
 const TAP = "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
-const field = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** The query string of a filter, with one part changed. */
 function query(f: AuditFilter, change: Record<string, string | number | null | undefined> = {}) {
@@ -99,10 +101,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const actor = await currentActor();
   if (actor.role !== "owner" && actor.role !== "admin") {
     return (
-      <>
-        <PageHeader title="Audit Log" />
+      <ListPage title="Audit Log">
         <p className="text-sm text-muted-foreground">Only Owners and Admins of this workspace see the Audit Log.</p>
-      </>
+      </ListPage>
     );
   }
   const sp = await searchParams;
@@ -117,22 +118,19 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const filtered = Boolean(filter.person || filter.kind || filter.category || filter.objectType || filter.from || filter.to);
 
   return (
-    <>
-      <PageHeader title="Audit Log" sub={`Who changed what, and when. It cannot be edited; events are kept for ${await auditKeptWords()}. Times are in ${timeZone}.`}>
-        <a href={`/audit/export${query(filter)}`} className={buttonVariants({ variant: "outline" })} download>Download CSV</a>
-      </PageHeader>
-      {demo && <p className="mb-4 text-sm text-muted-foreground">The demo keeps no Audit Log: its people are made up and anyone may act as them.</p>}
-      <form method="get" action="/audit" className="mb-5 flex flex-wrap items-end gap-3 text-sm" aria-label="Filter the Audit Log">
+    <ListPage title="Audit Log" sub={`Who changed what, and when. It cannot be edited; events are kept for ${await auditKeptWords()}. Times are in ${timeZone}.`} actions={<a href={`/audit/export${query(filter)}`} className={buttonVariants({ variant: "outline" })} download>Download CSV</a>}>
+      {demo && <p className="text-sm text-muted-foreground">The demo keeps no Audit Log: its people are made up and anyone may act as them.</p>}
+      <form method="get" action="/audit" className="flex flex-wrap items-end gap-3 text-sm" aria-label="Filter the Audit Log">
         <label className="grid w-full min-w-0 gap-1 sm:w-auto">
           <span className="text-muted-foreground">Person</span>
-          <select name="person" defaultValue={filter.person ?? ""} className={`${field} w-full min-w-0`}>
+          <NativeSelect name="person" defaultValue={filter.person ?? ""} className="w-full min-w-0">
             <option value="">Everyone</option>
             {[...named].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
         <label className="grid w-full min-w-0 gap-1 sm:w-auto">
           <span className="text-muted-foreground">What happened</span>
-          <select name="kind" defaultValue={filter.kind ?? filter.category ?? ""} className={`${field} w-full min-w-0`}>
+          <NativeSelect name="kind" defaultValue={filter.kind ?? filter.category ?? ""} className="w-full min-w-0">
             <option value="">Everything</option>
             {(Object.entries(AUDIT_CATEGORIES) as [keyof typeof AUDIT_CATEGORIES, string][]).map(([cat, label]) => (
               <optgroup key={cat} label={label}>
@@ -140,7 +138,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                 {kindsOf(cat).map((k) => <option key={k} value={k}>{AUDIT_KINDS[k].replace(/ (of|for|to)$/, "")}</option>)}
               </optgroup>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="grid w-full min-w-0 gap-1 sm:w-auto">
           <span className="text-muted-foreground">From</span>
@@ -152,11 +150,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </label>
         {filter.objectType && <input type="hidden" name="type" value={filter.objectType} />}
         {filter.objectId && <input type="hidden" name="id" value={filter.objectId} />}
-        <button type="submit" className={buttonVariants({ variant: "default" })}>Show</button>
+        <Button type="submit">Show</Button>
         {filtered && <Link href="/audit" className={buttonVariants({ variant: "ghost" })}>Clear</Link>}
       </form>
       {filter.objectType && (
-        <p className="mb-4 text-sm">
+        <p className="text-sm">
           Only events about one {NOUN[filter.objectType]}{filter.objectId ? ` (#${filter.objectId})` : ""}. <Link href={`/audit${query(filter, { type: null, id: null })}`} className={TAP}>Show all</Link>
         </p>
       )}
@@ -165,42 +163,42 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           {filtered ? "Nothing matches this filter." : "Nothing recorded yet. Role changes, invitations, Shares, Groups, View Links, Access Keys, Locks, Approvals, Corrections, settings, exports and sign-ins show up here."}
         </p>
       ) : (
-        <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
+        <Card className="gap-0 py-0">
           {/* On a phone each event is a small card, not a row of four columns. */}
-          <table className="w-full text-sm max-sm:block">
-            <thead className="text-left text-xs text-muted-foreground max-sm:sr-only">
-              <tr className="border-b border-border">
-                <th scope="col" className="px-4 py-2 font-medium">When</th>
-                <th scope="col" className="px-4 py-2 font-medium">Who</th>
-                <th scope="col" className="px-4 py-2 font-medium">What</th>
-                <th scope="col" className="px-4 py-2 font-medium">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border max-sm:block">
+          <Table className="max-sm:block">
+            <TableHeader className="text-xs max-sm:sr-only">
+              <TableRow>
+                <TableHead scope="col" className="px-4 py-2 font-medium">When</TableHead>
+                <TableHead scope="col" className="px-4 py-2 font-medium">Who</TableHead>
+                <TableHead scope="col" className="px-4 py-2 font-medium">What</TableHead>
+                <TableHead scope="col" className="px-4 py-2 font-medium">Details</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="max-sm:block">
               {events.map((e) => {
                 const object = about(e);
                 return (
-                  <tr key={e.id} className="align-baseline max-sm:block max-sm:px-4 max-sm:py-3">
-                    <td className="fig whitespace-nowrap px-4 py-2 text-xs text-muted-foreground max-sm:block max-sm:p-0"><time dateTime={e.at}>{when.format(new Date(e.at))}</time></td>
-                    <td className="whitespace-nowrap px-4 py-2 font-medium max-sm:block max-sm:p-0">
+                  <TableRow key={e.id} className="align-baseline max-sm:block max-sm:px-4 max-sm:py-3">
+                    <TableCell className="fig whitespace-nowrap px-4 py-2 text-xs text-muted-foreground max-sm:block max-sm:p-0"><time dateTime={e.at}>{when.format(new Date(e.at))}</time></TableCell>
+                    <TableCell className="px-4 py-2 font-medium max-sm:block max-sm:p-0">
                       {e.actorId ? <Link href={`/audit${query(filter, { person: e.actorId })}`} className={`${TAP} no-underline hover:underline`}>{e.actorName}</Link> : e.actorName}
-                    </td>
-                    <td className="px-4 py-2 max-sm:block max-sm:p-0">
+                    </TableCell>
+                    <TableCell className="whitespace-normal px-4 py-2 max-sm:block max-sm:p-0">
                       {e.label}
                       {object && <> {e.objectType && e.objectId ? <Link href={`/audit${query(filter, { type: e.objectType, id: e.objectId })}`} className={cn(TAP, e.hidden && "italic text-muted-foreground")}>{object}</Link> : object}</>}
-                    </td>
-                    <td className="px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{detailText(e, (id) => named.get(id) ?? everyone.get(id))}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="whitespace-normal px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{detailText(e, (id) => named.get(id) ?? everyone.get(id))}</TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
         <span>The CSV holds at most {AUDIT_EXPORT_CAP.toLocaleString("en-GB")} events with this filter; pick dates for more. Downloading it is recorded here too.</span>
         {next && <Link href={`/audit${query(filter, { before: next })}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Older events</Link>}
       </div>
-    </>
+    </ListPage>
   );
 }

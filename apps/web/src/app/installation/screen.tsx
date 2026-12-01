@@ -33,6 +33,7 @@ const INSTALLATION_ANNOUNCEMENTS: AnnouncementsKind = {
 import type { KeyProgress } from "@ziffr/core/workspace-key-progress";
 import { PracticeWorkspaceSection } from "./practice-workspace";
 import type { PracticeWorkspaceState } from "@ziffr/core/practice-workspace";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** The words the page uses for each kind of event of the Installation's audit. */
 const EVENT_WORDS: Record<string, string> = {
@@ -106,9 +107,9 @@ function SectionNav({ items }: { items: { id: string; label: string }[] }) {
     <div className="sticky top-0 z-30 bg-background py-2 md:static md:min-w-0 md:py-0">
       <label className="block md:hidden">
         <span className="mb-1 block text-xs font-medium text-muted-foreground">Section</span>
-        <select value={active} onChange={(e) => go(e.target.value)} className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base">
+        <NativeSelect value={active} onChange={(e) => go(e.target.value)} className="w-full">
           {items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       <nav aria-label="Sections" className="hidden md:sticky md:top-20 md:block">
         <ul className="flex flex-col gap-1">
@@ -354,11 +355,10 @@ function Field({ setting: s, value, disabled, onChange, onRemove }: { setting: S
       ) : (
         <div className="flex gap-2">
           {s.choices ? (
-            <select id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}
-              className="h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+            <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="min-w-0 flex-1">
               <option value="">{s.source === "default" ? "The Installation's default" : "Choose"}</option>
               {s.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
+            </NativeSelect>
           ) : <Input id={id} type={s.secret ? "password" : "text"} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} maxLength={s.maxLength ?? 1000}
             autoComplete={s.secret ? "new-password" : "off"} spellCheck={false} placeholder={s.secret && s.source === "page" ? "Saved: leave empty to keep it" : s.placeholder} />}
           {s.source === "page" && <Button type="button" variant="outline" disabled={disabled} onClick={onRemove}>Remove</Button>}

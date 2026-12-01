@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import type { IntakeEntry, Profile, Prompt, SourceId } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Props = {
   source: Exclude<SourceId, "web_form">;
@@ -81,16 +82,19 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
                   {t.p.answered_at ? (
                     <div className="mt-1 text-xs text-[var(--good)]">✓ answered</div>
                   ) : (
-                    <button
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         setReplyTo(t.p);
                         const p = profiles.find((x) => x.id === t.p.submitter_id);
                         if (p) setSender(ident(p));
                       }}
-                      className="mt-1 -ml-1.5 inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                      className="mt-1 -ml-1.5 text-xs"
                     >
                       <Reply className="size-3" /> Reply
-                    </button>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -124,17 +128,17 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-xs">
             <Reply className="size-3" /> Replying to “{replyTo.text}”
-            <button className="ml-auto text-muted-foreground hover:text-foreground" onClick={() => setReplyTo(null)}>✕</button>
+            <Button type="button" variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground" aria-label="Cancel the reply" onClick={() => setReplyTo(null)}>✕</Button>
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <label className="flex h-9 items-center gap-1 rounded-[var(--radius-control)] border border-input bg-card pl-2.5 text-sm text-muted-foreground focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
+          <label className="flex items-center gap-1 text-sm text-muted-foreground">
             <AtSign aria-hidden className="size-3.5 shrink-0" />
             <span className="sr-only">Send as</span>
-            <select value={sender} onChange={(e) => setSender(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent pr-2 text-foreground outline-none">
+            <NativeSelect value={sender} onChange={(e) => setSender(e.target.value)} className="min-w-0 flex-1 text-foreground">
               {profiles.map((p) => <option key={p.id} value={ident(p)}>{ident(p)}</option>)}
               <option value={stranger}>{stranger} (unknown)</option>
-            </select>
+            </NativeSelect>
           </label>
           <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(); }}>
             <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={replyTo ? "e.g. 3" : source === "slack" ? "e.g. Deals closed 2" : "e.g. Return rate was 5.4 %"} className="flex-1" />
