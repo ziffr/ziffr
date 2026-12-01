@@ -46,7 +46,7 @@ list("docs/automations").forEach((f, i) => add(`docs/automations/${f}`, "webhook
 // The brand guide: written pages from docs/brand, and the two the design tokens generate (never typed by hand).
 [["docs/brand/README.md", "mark-and-wordmark"], ["docs/brand/colours.md", "colours"], ["packages/design-tokens/generated/brand/swatches.md", "colour-values"],
   ["packages/design-tokens/generated/brand/contrast.md", "contrast-checks"], ["docs/brand/type.md", "type"], ["docs/brand/charts.md", "chart-palette"],
-  ["docs/brand/voice.md", "voice"]]
+  ["docs/brand/components.md", "components"], ["docs/brand/voice.md", "voice"]]
   .forEach(([f, slug], i) => add(f, "brand", slug, i));
 /** Repo files that are shown by something other than a copy: the generated API reference. */
 const special = new Map([["docs/reference/api.md", "api/reference/"]]);

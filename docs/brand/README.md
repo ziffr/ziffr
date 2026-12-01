@@ -1,6 +1,6 @@
 # Brand guide
 
-How Ziffr looks and sounds: the mark and the wordmark on this page, then [colours](colours.md), [type](type.md), the [chart palette](charts.md) and [voice](voice.md). Which component a screen takes is in the [component guide](../guides/components.md).
+How Ziffr looks and sounds: the mark and the wordmark on this page, then [colours](colours.md), [type](type.md), the [chart palette](charts.md), [the components that carry the look](components.md) and [voice](voice.md). Which component a screen takes is in the [component guide](../guides/components.md).
 
 The name "Ziffr", the mark and the wordmark belong to Stefan Sonntag. The licenses of the code do not give a right to use them: read the [trademark note](../../packages/design-tokens/brand/TRADEMARK.md).
 
