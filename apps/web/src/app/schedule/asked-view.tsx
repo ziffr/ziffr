@@ -35,34 +35,38 @@ function Row({ a, people, quiet }: { a: AskedRow; people: People; quiet?: boolea
   );
 }
 
-/** A list of what the person asked, as rows. */
-export function AskedRows({ rows, people, quiet }: { rows: AskedRow[]; people: People; quiet?: boolean }) {
+const RECENT_DAYS = 30;
+
+/** The rows as a card of lines, or a sentence when there are none. */
+function Rows({ rows, people, quiet }: { rows: AskedRow[]; people: People; quiet?: boolean }) {
+  if (!rows.length) return <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">Nothing here.</p>;
   return <ul className="overflow-hidden stock rounded-[var(--radius-card)]">{rows.map((a) => <Row key={a.id} a={a} people={people} quiet={quiet} />)}</ul>;
 }
 
-/** The three groups of what the person asked. */
-export function AskedView({ rows, people }: { rows: AskedRow[]; people: People }) {
-  const groups = [
-    { id: "answered", title: "Answered, waiting for you to close", list: rows.filter((r) => r.group === "answered") },
-    { id: "open", title: "Open, waiting for a reply", list: rows.filter((r) => r.group === "open") },
-  ];
+/** What the person asked: Open (answered ones first, they wait to be closed), then Done. Done shows what was asked in
+ * the last 30 days; older ones stay one fold away, so nothing becomes unreachable. */
+export function AskedView({ rows, people, now = Date.now() }: { rows: AskedRow[]; people: People; now?: number }) {
+  const open = [...rows.filter((r) => r.group === "answered"), ...rows.filter((r) => r.group === "open")];
   const done = rows.filter((r) => r.group === "done");
+  const cutoff = now - RECENT_DAYS * 86_400_000;
+  const recent = done.filter((r) => new Date(r.createdAt).getTime() >= cutoff);
+  const older = done.filter((r) => new Date(r.createdAt).getTime() < cutoff);
   return (
     <div className="space-y-6">
-      {groups.map((g) => (
-        <section key={g.id} aria-label={g.title}>
-          <h2 className="mb-2 text-sm font-semibold">{g.title} <span className="font-normal text-muted-foreground">{g.list.length}</span></h2>
-          {g.list.length === 0 ? <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">Nothing here.</p> : (
-            <ul className="overflow-hidden stock rounded-[var(--radius-card)]">{g.list.map((a) => <Row key={a.id} a={a} people={people} />)}</ul>
-          )}
-        </section>
-      ))}
-      <details aria-label="Done">
-        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><Check aria-hidden className="size-4 text-muted-foreground" />Done <span className="font-normal text-muted-foreground">{done.length}</span></summary>
-        {done.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nothing here.</p> : (
-          <ul className="mt-2 overflow-hidden stock rounded-[var(--radius-card)]">{done.map((a) => <Row key={a.id} a={a} people={people} quiet />)}</ul>
+      <section aria-label="Open">
+        <h2 className="mb-2 text-sm font-semibold">Open <span className="font-normal text-muted-foreground">{open.length}</span></h2>
+        <Rows rows={open} people={people} />
+      </section>
+      <section aria-label="Done">
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Check aria-hidden className="size-4 text-muted-foreground" />Done, asked in the last {RECENT_DAYS} days <span className="font-normal text-muted-foreground">{recent.length}</span></h2>
+        <Rows rows={recent} people={people} quiet />
+        {older.length > 0 && (
+          <details className="mt-3">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline sm:min-h-0">Older done <span className="ml-1 font-normal text-muted-foreground">{older.length}</span></summary>
+            <div className="mt-2"><Rows rows={older} people={people} quiet /></div>
+          </details>
         )}
-      </details>
+      </section>
     </div>
   );
 }

@@ -1,12 +1,4 @@
 {
   "ticket": 1641,
-  "files": {
-    "apps/web/src/app/paste-values/paste-screen.tsx": { "#2f855a": 2, "#c53030": 2, "<input>": 3, "<select>": 2, "<table>": 1, "bg-amber-500": 3, "bg-sky-600": 1 },
-    "apps/web/src/app/paste-values/template-download.tsx": { "<select>": 3 },
-    "apps/web/src/app/schedule/calendar-link.tsx": { "<input>": 2 },
-    "apps/web/src/app/schedule/choices.tsx": { "<button>": 1, "<select>": 1 },
-    "apps/web/src/app/schedule/views.tsx": { "<button>": 2 },
-    "apps/web/src/app/submit/[code]/breakdown-field.tsx": { "<textarea>": 1 },
-    "apps/web/src/app/submit/[code]/record-period.tsx": { "<select>": 1 }
-  }
+  "files": {}
 }

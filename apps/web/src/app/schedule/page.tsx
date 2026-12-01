@@ -1,8 +1,9 @@
-// The Schedule (GLOSSARY: Schedule, Action): one page for what a person has to do and what happened, in three views
-// switched at the top: To do (below), Asked by me and Timeline. The old Actions page redirects here.
-// My schedule, now at /schedule (ticket #529) (spec 0027, ticket #242; GLOSSARY: Schedule, Due Date, Stand-in, Approval, Task, Question): what you have
-// to do in this Workspace, overdue first, then the next 14 days, then what has no date. It shows the core's Schedule
-// as it is; every entry links to where it is done. Below it, the Calendar Link (ticket #243).
+// The Schedule (GLOSSARY: Schedule, Action, Home): what is coming and what the person asked of others, in three views
+// switched at the top: Days (opens first), Asked by me and Timeline (spec 0080, ticket #1641). The old Actions page
+// redirects here; the old "To do" address (?view=todo) opens Days. What is the person's own to do now is Home's
+// "Waiting for you"; Days still lists it by date, and keeps what Home does not hold: the Share Proposals waiting for
+// confirmation and the Calendar Link (ticket #243). It shows the core's Schedule as it is; every entry links to where
+// it is done (spec 0027, ticket #242; GLOSSARY: Due Date, Stand-in, Approval, Task, Question).
 import Link from "next/link";
 import { addDays, format, parseISO } from "date-fns";
 import { entryTitle, schedule, type ScheduleEntry } from "@ziffr/core/schedule";
@@ -22,7 +23,7 @@ import { listShareProposals } from "@ziffr/core/share-proposals";
 import { getProfileMap } from "@/lib/data";
 import { ShareProposalButtons } from "@/components/share-proposal-buttons";
 import { ProposalFacts, proposalTitle } from "@/components/share-proposal-summary";
-import { AskedView, AskedRows } from "./asked-view";
+import { AskedView } from "./asked-view";
 import { TimelineList } from "./timeline-view";
 import { Choices, Pick, href, type Params } from "./choices";
 import { periodRecordUrl } from "@/lib/period-record-url";
@@ -78,8 +79,8 @@ const duty = (e: ScheduleEntry): Duty => ({ key: `${e.kind}-${e.metric?.id ?? `w
 
 const KINDS = [{ id: "", label: "All" }, { id: "value_due", label: "Values" }, { id: "approval", label: "Approvals" }, { id: "task", label: "Tasks" }, { id: "question", label: "Questions" }];
 
-/** To do: values to submit, Approvals, Tasks and Questions waiting for the person, overdue first, then by Due Date. */
-async function ToDo({ sp }: { sp: Params }) {
+/** Days: values to submit, Approvals, Tasks and Questions waiting for the person, overdue first, then by Due Date. */
+async function Days({ sp }: { sp: Params }) {
   const actor = await currentActor();
   const kind = KINDS.some((k) => k.id && k.id === sp.kind) ? sp.kind : "";
   const only = (list: ScheduleEntry[]) => (kind ? list.filter((e) => e.kind === kind) : list);
@@ -88,11 +89,12 @@ async function ToDo({ sp }: { sp: Params }) {
   const today = localTime(new Date(), timeZone).day;
   // One fetch serves the list (its next 14 days) and the week and month views (from this week on): the same function.
   const span = calendarSpan(today, weekStart);
-  const [s0, link, demo, proposals, asked, people] = await Promise.all([schedule(actor, span), myCalendarLink(actor), isDemo(), listShareProposals(actor), actionsAskedByMe(actor), getProfileMap()]);
-  // Answered Actions wait for their asker to close them: they are theirs to do, so they are here too (not under a kind filter).
-  const toClose = kind ? [] : asked.filter((a) => a.group === "answered");
+  const [s0, link, demo, proposals] = await Promise.all([schedule(actor, span), myCalendarLink(actor), isDemo(), listShareProposals(actor)]);
+  // Answered Questions to close are Home's and "Asked by me"; they are not repeated here.
   const s = { ...s0, overdue: only(s0.overdue), days: s0.days.map((d) => ({ ...d, entries: only(d.entries) })).filter((d) => d.entries.length), undated: only(s0.undated) };
-  const listDays = s.days.filter((d) => d.date <= format(addDays(parseISO(today), DAYS_SHOWN - 1), "yyyy-MM-dd"));
+  // "Show the next 3 months" lists as far as the core was asked (the span of the week and month views).
+  const more = sp.ahead === "3m";
+  const listDays = s.days.filter((d) => d.date <= (more ? span.to : format(addDays(parseISO(today), DAYS_SHOWN - 1), "yyyy-MM-dd")));
   const nothing = !s.overdue.length && !listDays.length && !s.undated.length;
   return (
     <>
@@ -116,7 +118,6 @@ async function ToDo({ sp }: { sp: Params }) {
             </ul>
           </section>
         )}
-        {toClose.length > 0 && <Section title="To close" hint={`${toClose.length}: answered, close them`}><AskedRows rows={toClose} people={people} /></Section>}
         <ScheduleViews
           person={s.personId}
           today={s.today}
@@ -126,12 +127,13 @@ async function ToDo({ sp }: { sp: Params }) {
           days={s.days.map((d) => ({ date: d.date, entries: d.entries.map(duty) }))}
           list={
             <div className="space-y-6">
-              {nothing && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">Nothing to do in the next {DAYS_SHOWN} days, and nothing overdue.</p>}
+              {nothing && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">{more ? "Nothing in the next 3 months." : `Nothing in the next ${DAYS_SHOWN} days.`}</p>}
               {s.overdue.length > 0 && <Section title="Overdue" hint={String(s.overdue.length)}><Entries list={s.overdue} /></Section>}
               {listDays.map((d) => (
-                <Section key={d.date} title={d.date === s.today ? `Today, ${dayName(d.date)}` : dayName(d.date)}><Entries list={d.entries} /></Section>
+                <Section key={d.date} title={d.date === s.today ? `Today, ${dayName(d.date)}` : dayName(d.date)} hint={d.date === s.today ? "on Home" : undefined}><Entries list={d.entries} /></Section>
               ))}
-              {!nothing && !listDays.length && <p className="text-sm text-muted-foreground">Nothing due in the next {DAYS_SHOWN} days.</p>}
+              {!nothing && !listDays.length && <p className="text-sm text-muted-foreground">Nothing due in the next {more ? "3 months" : `${DAYS_SHOWN} days`}.</p>}
+              {!more && <Link href={href(sp, { ahead: "3m" })} className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11")}>Show the next 3 months</Link>}
             </div>
           }
         />
@@ -142,11 +144,11 @@ async function ToDo({ sp }: { sp: Params }) {
   );
 }
 
-const VIEWS = [{ id: "todo", label: "To do" }, { id: "asked", label: "Asked by me" }, { id: "timeline", label: "Timeline" }];
+const VIEWS = [{ id: "days", label: "Days" }, { id: "asked", label: "Asked by me" }, { id: "timeline", label: "Timeline" }];
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
-  const view = sp.view === "asked" || sp.view === "timeline" ? sp.view : "todo";
+  const view = sp.view === "asked" || sp.view === "timeline" ? sp.view : "days";
   const num = (s?: string) => (s && /^\d{1,9}$/.test(s) ? Number(s) : null);
   const day = sp.period && /^\d{4}-\d{2}-\d{2}$/.test(sp.period) ? sp.period : null;
   const actor = await currentActor();
@@ -154,12 +156,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const quickAdd = !(await isDemo()) && (await workspaceQuickAdd(actor));
   return (
     <>
-      <PageHeader title="Schedule" sub="What is waiting for you: values to send in, things to approve, and tasks and questions from other people.">
+      <PageHeader title="Schedule" sub="What is coming, and what you asked of others">
         {quickAdd && <Link href="/send" className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11")}>Send a value</Link>}
       </PageHeader>
       <div className="space-y-6">
-        <Choices label="View" current={view} options={VIEWS} make={(id) => href({}, { view: id === "todo" ? "" : id })} />
-        {view === "todo" && <ToDo sp={sp} />}
+        <Choices label="View" current={view} options={VIEWS} make={(id) => href({}, { view: id === "days" ? "" : id })} />
+        {view === "days" && <Days sp={sp} />}
         {view === "asked" && <AskedView rows={await actionsAskedByMe(actor)} people={await getProfileMap()} />}
         {view === "timeline" && await (async () => {
           const timeline = await actionsTimeline(actor, { workflowId: num(sp.workflow), metricId: num(sp.metric), period: day });

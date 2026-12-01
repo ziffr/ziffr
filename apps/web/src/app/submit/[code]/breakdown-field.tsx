@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { FileUp } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { parseBreakdown } from "@ziffr/core/parse";
 import type { NumberStyle } from "@ziffr/core/number-style";
 
@@ -13,14 +14,14 @@ export function BreakdownField({ numberStyle, name = "breakdown" }: { numberStyl
     <div className="mt-5">
       <label htmlFor={name} className="text-sm font-medium">Breakdown <span className="font-normal text-muted-foreground">(optional)</span></label>
       <p className="mt-0.5 text-xs text-muted-foreground">Paste two columns from Excel or Sheets, one row per line, such as country and revenue. Leave the total empty and it becomes the sum of the rows at the top. A third column headed Parent, with the name of another row, makes that row a part of it (up to 4 levels).</p>
-      <textarea
+      <Textarea
         id={name}
         name={name}
         rows={5}
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={"Germany\t61200\nAustria\t16800"}
-        className="fig mt-2 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 py-2 text-sm"
+        className="fig mt-2"
       />
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <label className="inline-flex min-h-8 cursor-pointer max-sm:min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-within:outline-2 focus-within:outline-ring">

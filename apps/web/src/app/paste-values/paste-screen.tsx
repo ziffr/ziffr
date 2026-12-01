@@ -7,6 +7,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isActionError } from "@/lib/action-error";
 import { PASTE_LIMITS } from "@ziffr/core/paste-reader";
 import type { PasteLayout } from "@ziffr/core/paste-reader";
@@ -15,7 +19,7 @@ import { previewPaste, recordPaste } from "@/app/paste-actions";
 import { readFile } from "./read-file";
 import { TemplateDownload } from "./template-download";
 import { cn } from "@/lib/utils";
-import { PHONE_BUTTON, PHONE_FIELD } from "@/app/setup/phone";
+import { PHONE_BUTTON } from "@/app/setup/phone";
 
 /** A Metric the person submits for, to pick for a two-column paste. */
 export type PasteChoice = { id: number; name: string };
@@ -26,8 +30,8 @@ const OUTCOME_WORD: Record<PasteOutcome, string> = {
 };
 // The colour only stands beside the word, never instead of it.
 const OUTCOME_TONE: Record<PasteOutcome, string> = {
-  recorded: "bg-[var(--color-good,#2f855a)]", history: "bg-[var(--color-good,#2f855a)]", replaces: "bg-amber-500", adds_up: "bg-amber-500",
-  kept_beside: "bg-amber-500", locked: "bg-sky-600", duplicate: "bg-[var(--color-bad,#c53030)]", refused: "bg-[var(--color-bad,#c53030)]",
+  recorded: "bg-good", history: "bg-good", replaces: "bg-foreground", adds_up: "bg-foreground",
+  kept_beside: "bg-foreground", locked: "bg-ring", duplicate: "bg-bad", refused: "bg-bad",
 };
 const LAYOUT_WORDS: Record<PasteLayout, string> = {
   wide: "Metrics as rows, periods as columns",
@@ -182,17 +186,17 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <label className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-2">
               <span>Two columns are for</span>
-              <select className={cn(PHONE_FIELD, "min-w-0 sm:max-w-xs")} value={metricId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setMetricId(id); read({ metricId: id }); }}>
+              <NativeSelect className="min-w-0 w-full sm:w-auto sm:max-w-xs" value={metricId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setMetricId(id); read({ metricId: id }); }}>
                 <option value="">no Metric (name it in the cells)</option>
                 {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+              </NativeSelect>
             </label>
             <Button variant="outline" className={PHONE_BUTTON} disabled={pending || !text.trim()} onClick={() => read()}>Read the paste</Button>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="inline-flex min-h-11 cursor-pointer items-center underline sm:min-h-0">
               Or choose a file
-              <input type="file" className="sr-only" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,text/csv" disabled={pending} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void takeFile(f); }} />
+              <Input type="file" className="sr-only h-px w-px" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,text/csv" disabled={pending} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void takeFile(f); }} />
             </label>
             <span className="text-muted-foreground">(CSV, Excel or OpenDocument), or drop one here. It is read in your browser; only its cells are sent.</span>
           </div>
@@ -203,9 +207,9 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
               {file.sheets.length > 1 && (
                 <label className="ml-2">
                   , sheet{" "}
-                  <select className={cn(PHONE_FIELD, "min-w-0")} value={file.sheet ?? ""} disabled={pending} onChange={(e) => void takeFile(file.file, e.target.value)}>
+                  <NativeSelect className="min-w-0 w-auto" value={file.sheet ?? ""} disabled={pending} onChange={(e) => void takeFile(file.file, e.target.value)}>
                     {file.sheets.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
+                  </NativeSelect>
                 </label>
               )}
               {file.sheets.length === 1 && file.sheet ? `, sheet ${file.sheet}` : ""}.
@@ -239,7 +243,7 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
               <p className="text-xs text-muted-foreground">No Unusual Value check, marked as imported. Only for past periods that have no value yet; the others are checked as usual.</p>
               {preview.historyMetrics.map((m) => (
                 <label key={m.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-4" checked={asHistory.has(m.id)} disabled={pending} onChange={(e) => toggleHistory(m.id, e.target.checked)} />
+                  <NativeCheckbox checked={asHistory.has(m.id)} disabled={pending} onChange={(e) => toggleHistory(m.id, e.target.checked)} />
                   {m.name}
                 </label>
               ))}
@@ -271,59 +275,59 @@ function Rows({ report, done, pending, onToggle }: { report: PasteReport; done: 
   const choosable = (r: PasteRow) => !done && (r.leftOut || SENT.includes(r.outcome));
   return (
     <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
-      <table className="w-full text-sm">
-        <caption className="sr-only">{done ? "What became of each value" : "What each value would do"}, grouped by Metric</caption>
-        <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
-            {!done && <th scope="col" className="w-8 px-3 py-2 font-medium"><span className="sr-only">Record</span></th>}
-            <th scope="col" className="px-3 py-2 font-medium">Cell</th>
-            <th scope="col" className="px-3 py-2 font-medium">Period</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Value</th>
-            <th scope="col" className="px-3 py-2 font-medium">Outcome</th>
-            <th scope="col" className="px-3 py-2 font-medium">Why</th>
-          </tr>
-        </thead>
+      <Table>
+        <TableCaption className="sr-only">{done ? "What became of each value" : "What each value would do"}, grouped by Metric</TableCaption>
+        <TableHeader>
+          <TableRow className="border-b text-left text-xs text-muted-foreground">
+            {!done && <TableHead scope="col" className="w-8 px-3 py-2 font-medium"><span className="sr-only">Record</span></TableHead>}
+            <TableHead scope="col" className="px-3 py-2 font-medium">Cell</TableHead>
+            <TableHead scope="col" className="px-3 py-2 font-medium">Period</TableHead>
+            <TableHead scope="col" className="px-3 py-2 text-right font-medium">Value</TableHead>
+            <TableHead scope="col" className="px-3 py-2 font-medium">Outcome</TableHead>
+            <TableHead scope="col" className="px-3 py-2 font-medium">Why</TableHead>
+          </TableRow>
+        </TableHeader>
         {groups.map((g) => {
           const places = g.rows.filter(choosable).map((r) => r.place);
           const allOut = places.length > 0 && g.rows.filter(choosable).every((r) => r.leftOut);
           const name = g.metric?.name ?? "Not a Metric you can see here";
           return (
-            <tbody key={g.metric?.id ?? "none"}>
-              <tr className="border-b bg-[var(--muted)]">
+            <TableBody key={g.metric?.id ?? "none"}>
+              <TableRow className="border-b bg-[var(--muted)]">
                 {!done && (
-                  <td className="px-3 py-2">
-                    {places.length > 0 && <input type="checkbox" className="size-4" aria-label={`Record ${name}`} checked={!allOut} disabled={pending} onChange={(e) => onToggle(places, !e.target.checked)} />}
-                  </td>
+                  <TableCell className="px-3 py-2">
+                    {places.length > 0 && <NativeCheckbox aria-label={`Record ${name}`} checked={!allOut} disabled={pending} onChange={(e) => onToggle(places, !e.target.checked)} />}
+                  </TableCell>
                 )}
-                <th scope="rowgroup" colSpan={5} className="px-3 py-2 text-left font-medium">
+                <TableHead scope="rowgroup" colSpan={5} className="px-3 py-2 text-left font-medium">
                   {g.metric ? <Link href={`/metrics/${g.metric.slug}`}>{g.metric.name}</Link> : name}
-                </th>
-              </tr>
+                </TableHead>
+              </TableRow>
               {g.rows.map((r) => (
-                <tr key={r.place} className={cn("border-b last:border-0", r.leftOut && "text-muted-foreground")}>
+                <TableRow key={r.place} className={cn("border-b last:border-0", r.leftOut && "text-muted-foreground")}>
                   {!done && (
-                    <td className="px-3 py-2">
-                      {choosable(r) && <input type="checkbox" className="size-4" aria-label={`Record ${r.place}, ${name}`} checked={!r.leftOut} disabled={pending} onChange={(e) => onToggle([r.place], !e.target.checked)} />}
-                    </td>
+                    <TableCell className="px-3 py-2">
+                      {choosable(r) && <NativeCheckbox aria-label={`Record ${r.place}, ${name}`} checked={!r.leftOut} disabled={pending} onChange={(e) => onToggle([r.place], !e.target.checked)} />}
+                    </TableCell>
                   )}
-                  <td className="fig px-3 py-2">{r.place}</td>
-                  <td className="px-3 py-2">{r.periodLabel ?? "–"}</td>
-                  <td className="fig px-3 py-2 text-right">{r.valueText ?? r.text}{r.before && <span className="block text-xs text-muted-foreground">there now: {r.before}</span>}</td>
-                  <td className="whitespace-nowrap px-3 py-2">
+                  <TableCell className="fig px-3 py-2">{r.place}</TableCell>
+                  <TableCell className="px-3 py-2">{r.periodLabel ?? "–"}</TableCell>
+                  <TableCell className="fig px-3 py-2 text-right">{r.valueText ?? r.text}{r.before && <span className="block text-xs text-muted-foreground">there now: {r.before}</span>}</TableCell>
+                  <TableCell className="whitespace-nowrap px-3 py-2">
                     <span aria-hidden className={cn("mr-1.5 inline-block size-2 rounded-full", r.leftOut ? "bg-muted-foreground" : OUTCOME_TONE[r.outcome])} />
                     {outcomeWord(r)}
                     {r.changed && <span className="block text-xs text-muted-foreground">changed since the preview</span>}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-xs text-muted-foreground">
                     {r.leftOut ? "Left out." : r.detail}
                     {r.approval?.reasons.length ? <span className="block">{r.approval.reasons.join("; ")}</span> : null}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           );
         })}
-      </table>
+      </Table>
     </div>
   );
 }

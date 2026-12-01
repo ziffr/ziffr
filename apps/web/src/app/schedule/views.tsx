@@ -7,6 +7,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { monthGrid, moveDay, placeEntries, step, weekDays, type Placed } from "@ziffr/core/schedule-calendar";
 
@@ -190,7 +191,7 @@ function Month({ anchor, setAnchor, today, span, placed, weekStart }: { anchor: 
                 </div>
                 <ul className="mt-1 hidden space-y-1 md:block">
                   {items.slice(0, MAX_CHIPS).map((p) => <li key={p.entry.key}><Chip p={p} today={today} compact /></li>)}
-                  {items.length > MAX_CHIPS && <li><button type="button" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring" onClick={(e) => { e.stopPropagation(); setPicked(date); }}>+ {items.length - MAX_CHIPS} more</button></li>}
+                  {items.length > MAX_CHIPS && <li><Button type="button" variant="link" size="text" className="text-xs text-muted-foreground" onClick={(e) => { e.stopPropagation(); setPicked(date); }}>+ {items.length - MAX_CHIPS} more</Button></li>}
                 </ul>
               </li>
             );
@@ -199,7 +200,7 @@ function Month({ anchor, setAnchor, today, span, placed, weekStart }: { anchor: 
       </div>
       <section className="mt-4 space-y-2" aria-label={`${fullName(inView)}`}>
         <h3 className="text-sm font-semibold">{inView === today ? `Today, ${dayName(inView)}` : dayName(inView)}</h3>
-        {list.length ? <ul className="grid gap-1.5 md:grid-cols-2">{list.map((p) => <li key={p.entry.key}><Chip p={p} today={today} /></li>)}</ul> : <p className="text-sm text-muted-foreground">{inView > span.to ? "Not loaded: this day is further ahead than My schedule looks." : "Nothing to do."}</p>}
+        {list.length ? <ul className="grid gap-1.5 md:grid-cols-2">{list.map((p) => <li key={p.entry.key}><Chip p={p} today={today} /></li>)}</ul> : <p className="text-sm text-muted-foreground">{inView > span.to ? "Not loaded: this day is further ahead than the Schedule looks." : "Nothing to do."}</p>}
       </section>
     </>
   );
@@ -215,20 +216,9 @@ export function ScheduleViews({ person, list, today, span, overdue, days, weekSt
   const pick = (v: View) => { setChosen(v); remember(person, v); };
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="View" className="inline-flex rounded-[var(--radius-card)] border border-border p-0.5">
-        {VIEWS.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            role="radio"
-            aria-checked={view === v.id}
-            onClick={() => pick(v.id)}
-            className={cn("min-h-11 rounded-[var(--radius-sm)] px-3 py-1 text-sm font-medium sm:min-h-0 focus-visible:outline-2 focus-visible:outline-ring", view === v.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+      <ToggleGroup variant="outline" spacing={0} aria-label="View" value={[view]} onValueChange={(v) => { const next = VIEWS.find((x) => x.id === v[0]); if (next) pick(next.id); }}>
+        {VIEWS.map((v) => <ToggleGroupItem key={v.id} value={v.id} className="max-md:min-h-11 max-md:px-4">{v.label}</ToggleGroupItem>)}
+      </ToggleGroup>
       {view === "list" && list}
       {view === "week" && <Week anchor={anchor} setAnchor={setAnchor} today={today} span={span} placed={placed} weekStart={weekStart} />}
       {view === "month" && <Month anchor={anchor} setAnchor={setAnchor} today={today} span={span} placed={placed} weekStart={weekStart} />}
