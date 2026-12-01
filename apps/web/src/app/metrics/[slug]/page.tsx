@@ -6,9 +6,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock, MessageSquare, Sigma } from "lucide-react";
 import { getAllSeries, getAttainmentMethod, getBreakdowns, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
-import { ATTAINMENT_METHOD_LABEL, attainmentMethodNote, methodFor } from "@ziffr/core/attainment-method";
+import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { CompareTable } from "@/components/compare-table";
-import { attainmentShown, attainmentText, gapText, resolverFrom, summary } from "@ziffr/core/compare";
+import { resolverFrom } from "@ziffr/core/compare";
 import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
 import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
@@ -18,7 +18,7 @@ import { CalculatedValues, LatestNote, NoteHead, RowWithNote, metricNotes, noteS
 import { ArchivedNote } from "./archived-note";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
-import { NoOwnTargets, NoValues, TargetsExplained, aboutKind, targetNote } from "./about-total";
+import { NoOwnTargets, NoValues, TargetsExplained, aboutKind } from "./about-total";
 import { periodChoices } from "../period-choices";
 import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
@@ -31,7 +31,6 @@ import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
 import { EditDetails } from "./edit-details";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
-import { countryCode } from "@/lib/countries";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { metricExtras } from "@ziffr/core/page-data";
 import { pastedValueIds } from "@ziffr/core/paste-values";
@@ -40,7 +39,7 @@ import { can } from "@ziffr/core/actor";
 import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedChoices, feedNames } from "@ziffr/core/feeds";
 import { mcpAddress } from "@/lib/remote-mcp";
-import { formatNumber, formatPercent, formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL, targetStatus } from "@ziffr/core/format";
+import { formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
 import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
@@ -48,11 +47,13 @@ import { SEASON_LENGTH } from "@ziffr/core/suitability";
 import { rankCorrelations } from "@ziffr/core/correlation";
 import { AnalysisTab } from "./analysis-tab";
 import { readyFor } from "@ziffr/core/analysis-picker";
-import { CardMore, DetailPage, Figure, Figures, PageCard } from "@/components/page-templates";
+import { DetailPage, PageCard } from "@/components/page-templates";
 import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { chartRange } from "./chart-range";
+import { LatestFigures } from "./latest-figures";
+import { OverviewAside, breakdownShown } from "./overview-aside";
 import { RecordValue } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -71,9 +72,7 @@ import type { PeriodState, Workflow } from "@ziffr/core/types";
 import { getGroups, getRawShares, readableActions, visibleDashboards, visibleMetricIds } from "@/lib/access";
 import { isDemo } from "@/lib/auth";
 import { visitorsMayChangeDemo } from "@/lib/demo-visit-action";
-import { cn } from "@/lib/utils";
 import { StatusDot } from "@/components/status";
-import { Change, TargetChip } from "@/components/target-chip";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { moneyUnit } from "@ziffr/core/units";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
@@ -92,18 +91,6 @@ const TABS = [
   { id: "settings", label: "Description" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
-
-/** The Breakdown the page shows: the period asked for in `bp` if it has one, else the latest, and whether its rows add up. */
-function breakdownShown<R extends { value: number }>(byPeriod: Record<string, R[]>, bp: string | undefined, all: { period: string; value: number }[]) {
-  const bdPeriods = Object.keys(byPeriod).sort();
-  const bdPeriod = bp && byPeriod[bp] ? bp : bdPeriods[bdPeriods.length - 1];
-  const bdRows = bdPeriod ? [...byPeriod[bdPeriod]].sort((a, b) => b.value - a.value) : [];
-  const bdSum = bdRows.reduce((a, r) => a + r.value, 0);
-  const bdTotal = all.find((p) => p.period === bdPeriod)?.value ?? null;
-  // Rows that add up to nothing have no shares: 0 of 0 would show as "NaN %".
-  const bdAdds = bdTotal !== null && bdSum !== 0 && Math.abs(bdSum - bdTotal) <= Math.abs(bdTotal) * 0.02;
-  return { bdPeriods, bdPeriod, bdRows, bdSum, bdTotal, bdAdds };
-}
 
 /** One metric: its latest value, chart and comparisons, and tabs for analyses, targets, history and settings. */
 /** The sentence under a just-created Metric: only for its owner and Editors, and only right after creating it. */
@@ -153,8 +140,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The band drawn on the chart is the range the forecast Takeaway writes for the same period: one range, in the picture and in the words.
   const fcBand = fc ? withTakeawayBand(fc.points) : null;
   const last = all[all.length - 1];
-  const prev = all[all.length - 2];
-  const change = last && prev && prev.value !== 0 ? (last.value - prev.value) / Math.abs(prev.value) : null;
 
   // Show the numbers: `?basis=values` keeps the older comparison on the values as they are (spec 0041).
   const byValue = sp.basis === "values";
@@ -205,7 +190,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
   const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
-  const { bdPeriods, bdPeriod, bdRows, bdSum, bdTotal, bdAdds } = breakdownShown(bdByPeriod, sp.bp, all);
   // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026).
   const obs = (await getLastValues(metric.id, 12)).reverse(), pasted = new Set(await pastedValueIds(actor, metric.id, obs.map((o) => o.id)));
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
@@ -233,10 +217,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const kept: Record<string, string> = { ...(sp.range === "all" ? { range: "all" } : {}), ...(sp.full ? { full: "1" } : {}), ...(sp.bp ? { bp: sp.bp } : {}) };
   const view = (change: Record<string, string | null>) => at(Object.fromEntries(Object.entries({ ...kept, ...change }).filter((e): e is [string, string] => e[1] !== null)));
   const chart = chartRange(all, metric.period, sp.range === "all");
-  // Attainment of the latest value, worked out as the Comparisons do (GLOSSARY: Attainment).
-  const judged = summary(metric, resolve, tSeries, { keys: [], yearStart, attainmentMethod });
-  const attainment = kind.addedUp && !now.fromSeries ? null : attainmentShown(judged.attainment) ? `Attainment ${attainmentText(judged.attainment, numberStyle, 1)}` : judged.gap !== null ? gapText(metric, judged.gap, numberStyle) : null;
-  const judgedBy = { ...shown, target_min: now.min, target_max: now.max };
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
@@ -244,51 +224,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const aside = hasAside ? {
     asideLabel: "About this metric",
     aside: (
-      <>
-        {open.length > 0 && (
-          <PageCard title="Open questions and tasks" cardClassName="bg-ring/8">
-            <ul className="flex flex-col divide-y divide-border">
-              {open.slice(0, 3).map((a) => (
-                <li key={a.id}>
-                  <Link href={`/actions/${a.id}`} className="flex min-h-11 flex-col justify-center py-1.5 text-sm no-underline hover:underline">
-                    <span className="font-medium">{approvalQuestionForWeb(a.question)}</span>
-                    <span className="text-xs text-muted-foreground">{periodLabel(a.period_start, metric.period, yearStart, true)}{a.breakdown_label ? `, on ${a.breakdown_label}` : ""} · Assigned to {peopleById[a.assignee_id]?.name ?? "someone"}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <CardMore href="?tab=history">All questions and tasks</CardMore>
-          </PageCard>
-        )}
-        {kind.breakdown && (
-          <PageCard title="Breakdown" action={bdPeriods.length > 0 && <SegmentLinks label="Breakdown period" items={bdPeriods.slice(-6).map((p) => ({ label: periodLabel(p, metric.period, yearStart, true), href: view({ bp: p }), on: p === bdPeriod }))} />}>
-            {bdRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
-            ) : (
-              <BreakdownBars rows={bdRows.map((r) => ({ label: r.label, value: r.value, words: formatValue(metric, r.value, numberStyle), share: bdAdds ? formatPercent((r.value / bdSum) * 100, numberStyle) : null }))} />
-            )}
-            {bdRows.length > 0 && bdTotal !== null && !bdAdds && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                These rows don’t add up to the total ({formatValue(metric, bdTotal, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
-              </p>
-            )}
-          </PageCard>
-        )}
-        {!derivedProblem && all.length > 0 && (
-          <PageCard title="Latest values">
-            {/* Reads like the chart: oldest on top, newest at the bottom. */}
-            <ul className="flex flex-col divide-y divide-border text-sm">
-              {all.slice(-5).map((p) => (
-                <li key={p.period} className="flex items-center justify-between gap-3 py-1.5 max-md:py-0">
-                  <span className="flex flex-wrap items-center gap-2"><Link href={periodRecordUrl(metric.slug, p.period)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(p.period, metric.period, yearStart)}</Link>{pending.includes(p.period) && mark(p.period, true)}</span>
-                  <span className="fig">{formatValue(metric, p.value, numberStyle)}</span>
-                </li>
-              ))}
-            </ul>
-            <CardMore href="?tab=history">All history</CardMore>
-          </PageCard>
-        )}
-      </>
+      <OverviewAside metric={shown} open={open} people={peopleById} yearStart={yearStart} numberStyle={numberStyle}
+        breakdown={kind.breakdown ? { ...breakdownShown(bdByPeriod, sp.bp, all), href: (bp) => view({ bp }) } : null}
+        latest={!derivedProblem && all.length > 0 ? { values: all, pending, mark: (period) => mark(period, true) } : null} />
     ),
   } : {};
 
@@ -329,21 +267,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "overview" && (
         <>
-          <Figures label="The latest numbers">
-            <Figure label={last ? `Latest, ${periodLabel(last.period, metric.period, yearStart)}` : "Latest"}
-              note={last && (kind.unapproved.includes(last.period) || targetStatus(judgedBy, last.value)) ? <>{kind.unapproved.includes(last.period) && mark(last.period)}<TargetChip numberStyle={numberStyle} metric={judgedBy} value={last.value} /></> : undefined}>
-              {last ? formatValue(metric, last.value, numberStyle) : "–"}
-            </Figure>
-            <Figure label={prev ? `Change vs. ${periodLabel(prev.period, metric.period, yearStart)}` : "Change vs. previous period"} note={prev && <span className="fig">{last.value > prev.value ? "+" : ""}{formatValue(metric, last.value - prev.value, numberStyle)}</span>}>
-              <Change numberStyle={numberStyle} pct={change} size="size-6" />
-            </Figure>
-            <Figure label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={<>
-              {attainment && <span title={attainmentMethodNote(judged.method)} className={cn("fig font-medium", judged.onTarget !== null && (judged.onTarget ? "text-good" : "text-destructive"))}>{attainment}</span>}
-              <span>{targetNote(metric, now.fromSeries ? now.period : undefined, tSeries.length > 0, yearStart, numberStyle)}</span>
-            </>}>
-              {kind.addedUp && !now.fromSeries ? "–" : now.words}
-            </Figure>
-          </Figures>
+          <LatestFigures metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
           <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
@@ -455,31 +379,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
       </DetailPage>
     </>
-  );
-}
-
-/** A Breakdown's rows (GLOSSARY: Breakdown), largest first, each with a bar against the largest. The page writes the words. */
-function BreakdownBars({ rows }: { rows: { label: string; value: number; words: string; share: string | null }[] }) {
-  const largest = Math.max(...rows.map((r) => Math.abs(r.value)));
-  return (
-    <ul className="flex flex-col gap-2.5 text-sm">
-      {rows.map((r) => {
-        const code = countryCode(r.label);
-        return (
-          <li key={r.label}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {code && <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 shrink-0 rounded-[2px] object-cover" />}
-                {r.label}
-              </span>
-              <span className="fig text-right whitespace-nowrap">{r.words}{r.share && <span className="text-muted-foreground"> · {r.share}</span>}</span>
-            </div>
-            {largest > 0 && <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-chart-1" style={{ width: `${(Math.abs(r.value) / largest) * 100}%` }} /></div>}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
