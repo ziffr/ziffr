@@ -4,12 +4,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { visibleMetricIds } from "./access";
 import { captureValue } from "./capture";
+import { CAPTURE_OFF } from "./capture-chat";
 import { db } from "./db";
 import { listKeptMessages } from "./kept-messages";
 import { acceptMetricOffer, metricOffer, NO_LONGER_OFFERED } from "./metric-offer";
 import { setTelegramEnabled } from "./telegram-connection";
 import { receiveTelegramUpdate } from "./telegram-inbound";
 import { getMetrics } from "./workspace-data";
+import { setQuickAdd } from "./workspace-settings";
 import { fakeTelegram } from "./test/fake-telegram";
 import { valuesOf, workspace } from "./test/db-fixtures";
 
@@ -179,6 +181,27 @@ describe("a new Metric offered for a value that matches none", () => {
     await db().from("workspace_limits").upsert({ workspace_id: sized.w.id, metrics: 1, set_by: "installation_admin" }).throwOnError();
     await send(text(sized.user, "Weight 75"));
     expect(last(sized.user).buttons).toEqual([]);
+  });
+
+  it("makes and records nothing by a button once Quick add is off", async () => {
+    const s = await setup();
+    await send(text(s.user, "900"));
+    const choice = last(s.user).buttons[0].callback_data;
+    await send(text(s.user, "Weight 75"));
+    const yes = last(s.user).buttons[0].callback_data;
+    await setQuickAdd(s.w.actor(s.sara), false);
+    for (const data of [choice, yes]) {
+      expect(await send(press(s.user, data))).toBe("refused");
+      expect(noticed()).toBe(CAPTURE_OFF);
+    }
+    expect(await valuesOf(s.m.id)).toEqual([]);
+    expect(await metricsNamed(s.w.id, "Weight")).toEqual([]);
+    // A positive control: with the switch on again, both buttons still work.
+    await setQuickAdd(s.w.actor(s.sara), true);
+    expect(await send(press(s.user, choice))).toBe("captured");
+    expect(await send(press(s.user, yes))).toBe("captured");
+    expect(await valuesOf(s.m.id)).toHaveLength(1);
+    expect(await metricsNamed(s.w.id, "Weight")).toHaveLength(1);
   });
 
   it("is checked again when the yes arrives", async () => {

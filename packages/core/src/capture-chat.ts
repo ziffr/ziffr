@@ -6,7 +6,8 @@
 // only what this person may be told. A button carries ids, a date and a check of the words, never a value, a name or a
 // word of the message, and gives no right: what a press carries is untrusted and is checked again against the acting
 // person. A choice or a yes is offered only for a Kept Message and is taken only while that message is claimed, so
-// that no value is recorded twice and one Metric is made once.
+// that no value is recorded twice and one Metric is made once. Where Quick add is off, neither records nor makes
+// anything; Undo still takes a value back.
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
 import { capturedWords, type CapturedPart } from "./capture";
@@ -23,7 +24,7 @@ import { trialEnded } from "./trials";
 import { undoValue } from "./undo-value";
 import { personBlocked } from "./user-block";
 import { getMetrics } from "./workspace-data";
-import { numberStyleOf } from "./workspace-settings";
+import { numberStyleOf, quickAddOf } from "./workspace-settings";
 
 /** A chat that takes values unasked. */
 export type CaptureChat = "telegram" | "slack";
@@ -34,7 +35,7 @@ const CHOICE = /^k:([A-Za-z0-9_-]{22}):(\d):(\d{0,15}):(\d{8})?:([0-9a-f]{8})$/;
 /** An Undo: the Metric's id, the period's first day and the recording to take back. */
 const UNDO = /^u:(\d{1,15}):(\d{8}):(\d{1,15})$/;
 /** A yes to a new Metric: the Kept Message, the part's place and a check of the words it was offered for. */
-const CREATE = /^n:([A-Za-z0-9_-]{22}):(\d):([0-9a-f]{8})$/;
+const CREATE = /^n:([A-Za-z0-9_-]{22}):(\d{1,2}):([0-9a-f]{8})$/;
 
 const packId = (uuid: string) => Buffer.from(uuid.replaceAll("-", ""), "hex").toString("base64url");
 const unpackId = (packed: string) => {
@@ -151,6 +152,9 @@ export async function pressUndo(actor: Actor, chat: CaptureChat, press: Extract<
  * stands; anything else is told in one general sentence. */
 const KEPT_REFUSALS = new Set(["That message is no longer kept.", "That message is being sent. Try again in a moment.", "That value was sent already.", NO_LONGER_OFFERED]);
 
+/** What a choice or a yes is refused with where the Workspace has Quick add off. */
+export const CAPTURE_OFF = "Nothing was recorded: sending a value without being asked is switched off.";
+
 /** What a press on a Kept Message came to: the answers to send once it was taken, or why it was not. */
 export type KeptPressed = { outcome: "captured" | "asked"; replies: CaptureReply[] } | { outcome: "refused" | "limited"; notice: string };
 
@@ -161,6 +165,8 @@ export async function pressKept(
 ): Promise<KeptPressed> {
   const refused = (notice: string) => ({ outcome: "refused" as const, notice });
   const { part, check } = press;
+  // A button outlives the switch: where Quick add is off now, it does nothing.
+  if (!(await quickAddOf(actor.workspaceId))) return refused(CAPTURE_OFF);
   if (kept.done.includes(part)) return refused("That value was sent already.");
   if (!(await takeCaptureTurn(actor, chat))) return { outcome: "limited", notice: "That was a lot at once. Try again later." };
   if (press.kind === "create") {

@@ -121,7 +121,7 @@ Write to the app in its direct message, **outside a thread**: a Metric's name or
 
 When a short name and one number, such as "Weight 75", fit no Metric and you may create Metrics, the app also offers to create one that only you see. It is made only when you press **Yes, create it**, and the value is recorded at once ([what the Metric is like](../user-guide/10-metrics.md#sending-a-value-unasked)).
 
-The app takes this only from a Slack user matched to you as for a reply, and only from words you typed there: never from a channel or group, a thread, a forwarded or shared message, a message with a file or a command. It takes up to 10 a minute and 200 a day from one person. Quick add is one switch under **Workspace → General**; while it is off, such a message gets the hint to answer in the thread.
+The app takes this only from a Slack user matched to you as for a reply, and only from words you typed there: never from a channel or group, a thread, a forwarded or shared message, a message with a file or a command. It takes up to 10 a minute and 200 a day from one person. Quick add is one switch under **Workspace → General**; while it is off, such a message gets the hint to answer in the thread, a choice or **Yes, create it** button under an earlier answer records and creates nothing, and **Undo** still takes a value back.
 
 This needs nothing new in the Slack app: an app made from Ziffr's manifest already sends direct messages and button presses to Ziffr.
 

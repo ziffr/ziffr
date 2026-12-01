@@ -4,13 +4,16 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
+import { CAPTURE_OFF } from "./capture-chat";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
 import { claimKeptMessage, listKeptMessages } from "./kept-messages";
+import { NO_LONGER_OFFERED } from "./metric-offer";
 import { finishSlackInstall, slackBot, startSlackInstall, type SlackBot } from "./slack-connection";
 import { receiveSlackEvent, receiveSlackInteraction } from "./slack-inbound";
 import { slackUserFor } from "./slack-people";
 import { setQuickAdd } from "./workspace-settings";
+import { getMetrics } from "./workspace-data";
 import { workspaceToday } from "./workspace-clock";
 import { fakeSlack } from "./test/fake-slack";
 import { valuesOf, workspace } from "./test/db-fixtures";
@@ -74,6 +77,7 @@ const press = (bot: SlackBot, who: Who, on: ReturnType<typeof last>, button: But
   actions: [{ action_id: button.action_id, value: over.value ?? button.value }],
 });
 const count = async (metricId: number) => (await valuesOf(metricId)).length;
+const named = async (workspaceId: string, name: string) => (await getMetrics(workspaceId)).filter((m) => m.name === name);
 
 describe("a value sent to the Slack app without being asked", () => {
   it("is recorded once per event, answered with the total and Undo, and taken back by its sender once", async () => {
@@ -180,14 +184,56 @@ describe("a value sent to the Slack app without being asked", () => {
     expect(await count(s.m.id)).toBe(0);
   });
 
-  it("is answered with the hint where Quick add is off, and a button then records nothing", async () => {
+  it("is answered with the hint where Quick add is off, and a button then records and creates nothing", async () => {
     const s = await setup();
     await send(s.bot, s.ann, "900");
     const asked = last(s.ann.channel);
+    await send(s.bot, s.ann, "Weight 75");
+    const offered = last(s.ann.channel);
     await setQuickAdd(s.w.actor(s.sara), false);
     expect(await send(s.bot, s.ann, "Calories 900")).toBe("hint");
-    await receiveSlackInteraction(press(s.bot, s.ann, asked, asked.buttons[0]), effects);
+    for (const on of [asked, offered]) {
+      expect(await receiveSlackInteraction(press(s.bot, s.ann, on, on.buttons[0]), effects)).toBe("refused");
+      expect(last(s.ann.channel).text).toBe(CAPTURE_OFF);
+    }
     expect(await count(s.m.id)).toBe(0);
+    expect(await named(s.w.id, "Weight")).toEqual([]);
+    // Nothing was claimed or spent: with the switch on again the same buttons work.
+    await setQuickAdd(s.w.actor(s.sara), true);
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, offered, offered.buttons[0]), effects)).toBe("captured");
+    expect(await named(s.w.id, "Weight")).toHaveLength(1);
+  });
+
+  it("offers a new Metric, made only by its sender's Yes, and once", async () => {
+    const s = await setup();
+    expect(await send(s.bot, s.ann, "Weight 75")).toBe("asked");
+    const offered = last(s.ann.channel);
+    expect(offered.text).toContain("Create a new Metric “Weight”?");
+    expect(offered.buttons.map((b) => b.text.text)).toEqual(["Yes, create it"]);
+    const [yes] = offered.buttons;
+    // Another person, another account, another place and altered words make nothing.
+    const ben = await s.member("ben");
+    const stranger = { user: slack.user(mail("stranger")), channel: s.ann.channel };
+    expect(await receiveSlackInteraction(press(s.bot, stranger, offered, yes), effects)).toBe("wrong_user");
+    expect(await receiveSlackInteraction(press(s.bot, ben, offered, yes, { channel: ben.channel }), effects)).toBe("refused");
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, offered, yes, { channel: "C0123456789" }), effects)).toBe("ignored");
+    for (const value of [`${yes.value}x`, ` ${yes.value}`, yes.value.replace(/:0:/, ":100:"), yes.value.replace(/:[0-9a-f]{8}$/, ":zzzzzzzz")]) {
+      expect(await receiveSlackInteraction(press(s.bot, s.ann, offered, yes, { value }), effects), value).toBe("ignored");
+    }
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, offered, yes, { value: yes.value.replace(/[0-9a-f]{8}$/, "00000000") }), effects)).toBe("refused");
+    expect(last(s.ann.channel).text).toBe(NO_LONGER_OFFERED);
+    expect(await named(s.w.id, "Weight")).toEqual([]);
+
+    const both = await Promise.all([1, 2].map(() => receiveSlackInteraction(press(s.bot, s.ann, offered, yes), effects)));
+    expect(both.sort()).toEqual(["captured", "refused"]);
+    expect(await receiveSlackInteraction(press(s.bot, s.ann, offered, yes), effects)).toBe("refused");
+    const made = await named(s.w.id, "Weight");
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ owner_id: s.ann.person });
+    expect((await valuesOf(made[0].id)).map((o) => [o.value, o.source, o.submitter_id])).toEqual([[75, "slack", s.ann.person]]);
+    expect(said(s.ann.channel).map((m) => m.text)).toContain("Created the Metric “Weight”.");
+    expect(last(s.ann.channel).buttons.map((b) => b.text.text)).toEqual(["Undo"]);
+    expect(await listKeptMessages(s.actor)).toEqual([]);
   });
 
   it("stops at the limit for the person and way", async () => {
