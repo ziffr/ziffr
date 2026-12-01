@@ -11,7 +11,7 @@ import { WidgetFrame } from "@/components/widget-frame";
 import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
 import { widgetMetrics } from "@/views/widget-body";
-import { themeFor } from "@ziffr/core/themes";
+import { themeDrawn } from "@ziffr/core/font-sets";
 import { useFullscreen, useStepper } from "@/lib/use-stepper";
 import type { DashboardAccess } from "@/lib/access";
 import type { CanvasData, Widget } from "@ziffr/core/types";
@@ -47,7 +47,7 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
   const step = useStepper(ordered.length, start, pub ? undefined : leave);
   const full = useFullscreen();
   const rows = Math.max(1, ...ordered.map((w) => w.y + w.h));
-  const theme = themeFor(data.themes, dashboard.theme_id);
+  const theme = themeDrawn(data, dashboard);
   // When the rows would share so much height that tiles stretch (a sparse dashboard on a big screen), the tiles keep a
   // sensible shape and more of them sit in each row (ticket #784).
   const height = useWindowHeight();

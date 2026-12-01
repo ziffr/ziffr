@@ -35,7 +35,7 @@ async function widgetsLeft(ws: string, ids: number[]): Promise<number | null> {
 export async function replaceDashboard(ws: string, dashboardId: number, words: Row, widgets: Row[]): Promise<void> {
   const [old, was] = await Promise.all([
     db().from("widgets").select("id").eq("dashboard_id", dashboardId).eq("workspace_id", ws),
-    db().from("dashboards").select("name, theme_id, intro").eq("id", dashboardId).eq("workspace_id", ws).single(),
+    db().from("dashboards").select("name, theme_id, font_set, intro").eq("id", dashboardId).eq("workspace_id", ws).single(),
   ]);
   if (old.error || !old.data || was.error || !was.data) throw failed();
   const oldIds = old.data.map((w) => w.id as number);

@@ -19,7 +19,7 @@ const KINDS: { id: PreferenceKind; label: string }[] = [
 type Pref = { kind: string; connector: string };
 
 /** Your own Delivery Preferences, the switch for email, and your Away dates. `email` says whether Ziffr sends email. */
-export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usageDigest }: { viewer: string; mine: Pref[]; team: Pref[]; optedOut: boolean; away: { starts: string; ends: string } | null; email: boolean; usageDigest: { on: boolean } | null }) {
+export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usageDigest, offerTeams }: { viewer: string; mine: Pref[]; team: Pref[]; optedOut: boolean; away: { starts: string; ends: string } | null; email: boolean; usageDigest: { on: boolean } | null; offerTeams: boolean }) {
   const [pending, start] = useTransition();
   const [stopped, setStopped] = useState(optedOut);
   const [digestOn, setDigestOn] = useState(usageDigest?.on ?? false);
@@ -37,7 +37,7 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
               {k.label}
               <div className="mt-1">
                 <PromptWays
-                  label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
+                  offerTeams={offerTeams} label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
                   onChange={(next) => start(async () => { try { unwrap(await setPreference(viewer, k.id, next)); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } })}
                 />
               </div>
@@ -52,7 +52,7 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
                 className="mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 font-normal"
               >
                 <option value="">Team default ({CONNECTORS[teamFor(k.id)].label})</option>
-                {CONNECTOR_IDS.map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
+                {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || mine.some((p) => p.kind === k.id && p.connector === c)).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
               </select>
             </label>
           ))}

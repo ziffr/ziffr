@@ -12,6 +12,7 @@ import { assertMayLeave, heldBack, isPracticeWorkspace } from "./practice";
 import { openNames } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { teamsApp, teamsId, teamsOn, type TeamsApp } from "./teams-api";
 import { trialEnded } from "./trials";
 import { personBlocked } from "./user-block";
@@ -115,13 +116,16 @@ export async function disconnectTeams(actor: Actor): Promise<void> {
   if (await endTeamsConnection(actor.workspaceId)) await audit(actor, { kind: "teams.disconnected", object: { type: "workspace", id: actor.workspaceId } });
 }
 
-/** Forgets a Workspace's connection and waiting codes, for the core only (disconnecting, a trial that ends). Whether
- * there was a connection. */
+/** Forgets a Workspace's connection and waiting codes, for the core only (disconnecting, a trial that ends), and fails
+ * what waits to go by Teams. Whether there was a connection. */
 export async function endTeamsConnection(workspaceId: string): Promise<boolean> {
   // The codes first: none of them can connect again once the connection is gone.
   const codes = await db().from("teams_connect_codes").delete().eq("workspace_id", workspaceId);
   const gone = await db().from("teams_connections").delete().eq("workspace_id", workspaceId).select("workspace_id");
   if (codes.error || gone.error) throw new Error("Teams could not be disconnected.");
+  const waiting = await db().from("deliveries").update({ mail_state: "failed", last_error: TEAMS_NOT_CONNECTED })
+    .eq("workspace_id", workspaceId).eq("connector", "teams").eq("mail_state", "queued");
+  if (waiting.error) throw new Error("The waiting Teams messages could not be stopped.");
   return gone.data.length > 0;
 }
 

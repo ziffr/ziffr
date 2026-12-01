@@ -11,6 +11,7 @@ import { QuietHoursForm } from "../quiet-hours-form";
 import { headsUpSettings, mutedMetrics } from "@ziffr/core/heads-up-state";
 import { DeliveriesForm } from "./form";
 import { HeadsUpForm } from "./heads-up-form";
+import { teamsPreview } from "@ziffr/core/teams-api";
 
 export default async function DeliveriesPage() {
   const actor = await currentActor();
@@ -18,7 +19,7 @@ export default async function DeliveriesPage() {
   return (
     <>
       <PageHeader title="Your Deliveries" sub="Where Ziffr sends you questions, tasks, reminders and replies, and when someone else is asked instead." />
-      <DeliveriesForm viewer={actor.personId} mine={mine.mine} team={mine.team} optedOut={mine.optedOut} away={mine.away} usageDigest={mine.usageDigest} email={!demo && (await mailOn())} />
+      <DeliveriesForm offerTeams={teamsPreview()} viewer={actor.personId} mine={mine.mine} team={mine.team} optedOut={mine.optedOut} away={mine.away} usageDigest={mine.usageDigest} email={!demo && (await mailOn())} />
       <section aria-labelledby="heads-ups-heading" className="mt-8 max-w-xl space-y-3 border-t border-border pt-6">
         <div>
           <h2 id="heads-ups-heading" className="font-medium">Heads-ups</h2>

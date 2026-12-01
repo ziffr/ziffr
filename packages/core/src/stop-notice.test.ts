@@ -36,7 +36,7 @@ describe("the notice to an owner", () => {
 });
 
 describe("the line beside a Submitter who stopped", () => {
-  const input = (chosen: string[], over: Partial<RoutesInput> = {}): RoutesInput => ({ chosen, accepts: ["slack", "web_form"], mailReplies: false, reach: { slack: true, telegram: false, email: true }, ...over });
+  const input = (chosen: string[], over: Partial<RoutesInput> = {}): RoutesInput => ({ chosen, accepts: ["slack", "web_form"], mailReplies: false, reach: { slack: true, teams: false, telegram: false, email: true }, ...over });
   const view = (i: RoutesInput, stopped: PromptWay[]) => describeWithStops(i, routePrompts(i), new Set(stopped));
   it("says they are not asked when every way is stopped, and never that a request goes", () => {
     expect(view(input(["email"]), ["email"])).toEqual({ ok: false, text: "Not asked by email (unsubscribed)", why: null, fix: null });

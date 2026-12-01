@@ -626,6 +626,7 @@
             "web_form",
             "mail",
             "slack",
+            "teams",
             "telegram",
             "api",
             "import"

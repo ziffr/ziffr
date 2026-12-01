@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { axisLabels, compactValue, formatChange, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, targetStatus, targetText, type ValueUnit } from "./format";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { readNumber } from "./numbers";
@@ -231,5 +231,15 @@ describe("niceAxis and axisLabels (ticket #184)", () => {
     expect(axisLabels({ unit: "d", unit_position: "after", decimals: 0 }, a.ticks, a.step, "1,234.5")).toEqual(["0 d", "3 d", "5 d", "8 d", "10 d"]);
     const big = niceAxis(0, 2_400_000);
     expect(axisLabels(usd2, big.ticks, big.step, "1,234.5")).toEqual(["$0", "$1M", "$2M", "$3M"]);
+  });
+});
+
+describe("SOURCE_LABEL", () => {
+  // Loaded afresh inside the test: the table is made when its module loads, and the mutation job runs against it only
+  // the tests that load the module while they run (stryker.config.mjs).
+  it("names every way a value arrives by", async () => {
+    vi.resetModules();
+    const { SOURCE_LABEL } = await import("./format");
+    expect(SOURCE_LABEL).toEqual({ slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams" });
   });
 });

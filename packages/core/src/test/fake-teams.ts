@@ -47,7 +47,7 @@ export async function fakeTeams() {
   const secret = `test-secret-${randomBytes(12).toString("hex")}`;
   const published: FakeTeamsKey[] = [fakeTeamsKey()];
   const calls: FakeTeamsCall[] = [];
-  const state = { tokenSeconds: 3600, issued: 0, keysDown: false, membersStatus: null as number | null };
+  const state = { tokenSeconds: 3600, issued: 0, keysDown: false, membersStatus: null as number | null, activityStatus: null as number | null };
   /** Who is in which conversation, as the Bot Connector would answer, by conversation id and Teams id. */
   const members = new Map<string, Record<string, unknown>>();
   const tokens = new Set<string>();
@@ -72,6 +72,10 @@ export async function fakeTeams() {
       if (path === "/v1/.well-known/keys") return send(200, { keys: published.map((k) => ({ ...k.publicKey.export({ format: "jwk" }), kid: k.kid, use: "sig", endorsements: k.endorsements })) });
       if (/\/v3\/conversations\/[^/]+\/activities(\/[^/]+)?$/.test(path)) {
         if (!tokens.has(/^Bearer (.+)$/.exec(authorization ?? "")?.[1] ?? "")) return send(401, { error: { code: "Unauthorized" } });
+        if (state.activityStatus) {
+          res.writeHead(state.activityStatus, { "content-type": "application/json", "retry-after": "120" });
+          return res.end("{}");
+        }
         return send(201, { id: `${Date.now()}` });
       }
       const asked = /\/v3\/conversations\/([^/]+)\/members\/([^/]+)$/.exec(path);

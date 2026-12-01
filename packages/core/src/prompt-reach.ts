@@ -7,6 +7,8 @@ import { slackBot } from "./slack-connection";
 import { slackUserFor } from "./slack-people";
 import { telegramSends } from "./telegram-send";
 import { telegramChatOf } from "./telegram-people";
+import { teamsSends } from "./teams-send";
+import { teamsAccountFor } from "./teams-people";
 import { settingsInEffect } from "./settings-in-effect";
 import { allowedWays, PROMPT_WAYS, routePrompts, type PromptWay, type Route } from "./prompt-route";
 import type { SourceId } from "./types";
@@ -17,42 +19,49 @@ export async function mailRepliesReturn(workspaceId: string): Promise<boolean> {
   return initialMailState("email", workspaceId, settings) === "outbox" || inboundEnabled(settings);
 }
 
-/** Where this person can be reached now: Slack when the workspace sends on Slack and they are linked, Telegram when it
- * is on and they connected, email always (a person without a usable address fails with its own reason when sent). Nothing about the account is returned.
- * With `resolve`, a person not linked yet is looked up on Slack by their address, as sending would (a network call, so
- * only where a Prompt is really being made; a Slack that cannot be asked now counts as reachable, the send retries). */
-export async function reachOf(workspaceId: string, personId: string, resolve = false): Promise<Record<PromptWay, boolean>> {
-  const [slackOn, telegramOn, address] = await Promise.all([slackSends(workspaceId), telegramSends(workspaceId), addressIn(workspaceId, personId)]);
-  const [slackLink, telegramLink] = await Promise.all([
-    slackOn ? db().from("slack_links").select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle().then((r) => Boolean(r.data)) : false,
+/** Where this person can be reached now: Slack when the workspace sends on Slack and they are linked, Teams when the
+ * Workspace is connected and their account is known, Telegram when it is on and they connected, email always (a person without a usable address fails with its own reason when sent). Nothing about the account is returned.
+ * With `resolve`, a person not linked yet is looked up on Slack or Teams by their address, as sending would (a network
+ * call, so only where a Prompt is really being made; a service that cannot be asked now counts as reachable, the send
+ * retries). `ask` narrows which of the two is asked. */
+export async function reachOf(workspaceId: string, personId: string, resolve = false, ask: { slack: boolean; teams: boolean } = { slack: true, teams: true }): Promise<Record<PromptWay, boolean>> {
+  const [slackOn, teamsOn, telegramOn, address] = await Promise.all([slackSends(workspaceId), teamsSends(workspaceId), telegramSends(workspaceId), addressIn(workspaceId, personId)]);
+  const linked = (table: "slack_links" | "teams_links") => db().from(table).select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle().then((r) => Boolean(r.data));
+  const [slackLink, teamsLink, telegramLink] = await Promise.all([
+    slackOn ? linked("slack_links") : false,
+    teamsOn ? linked("teams_links") : false,
     telegramOn ? telegramChatOf(workspaceId, personId) : null,
   ]);
   let slack = slackLink;
-  if (slackOn && !slack && resolve && address) {
+  if (slackOn && !slack && resolve && ask.slack && address) {
     const bot = await slackBot(workspaceId);
     slack = bot ? await slackUserFor(bot, personId).then((m) => m.userId !== null, () => true) : false;
   }
-  return { slack, telegram: Boolean(telegramLink), email: true };
+  // Asked without an address here too: a member is found by the one they proved by signing in.
+  const teams = teamsLink || (teamsOn && resolve && ask.teams && (await teamsAccountFor(workspaceId, personId).then((m) => m.userId !== null, () => true)));
+  return { slack, teams, telegram: Boolean(telegramLink), email: true };
 }
 
 /** The decision for one person and Metric: every way the Prompt goes by, in the person's order (`routes`; `route` is the
- * first, or none), with what it was made from (for a stored reason). With `resolve`, Slack is asked about a person not
- * linked yet only when it could change the outcome: the Metric accepts Slack, and the person's own ways did not already
- * decide it (Slack is named in their list, or comes first among the others). */
+ * first, or none), with what it was made from (for a stored reason). With `resolve`, Slack or Teams is asked about a
+ * person not linked yet only when it could change the outcome: the Metric accepts that way, and it is named in their
+ * list or their own ways did not already decide it. In the fixed order Teams is not asked once Slack reaches them. */
 export async function planPrompt(workspaceId: string, personId: string, accepts: readonly SourceId[], chosen: string | readonly string[], resolve = false): Promise<{ route: Route; routes: Extract<Route, { via: PromptWay }>[]; mailReplies: boolean; reach: Record<PromptWay, boolean> }> {
   const list = typeof chosen === "string" ? [chosen] : chosen;
   const [mailReplies, first] = await Promise.all([mailRepliesReturn(workspaceId), reachOf(workspaceId, personId)]);
   let reach = first;
   let routes = routePrompts({ chosen: list, accepts, mailReplies, reach });
-  if (resolve && allowedWays(accepts, mailReplies).slack && !reach.slack && (list.includes("slack") || !routes.some((r) => r.chosen))) {
-    reach = await reachOf(workspaceId, personId, true);
+  for (const way of ["slack", "teams"] as const) {
+    const decided = routes.some((r) => r.chosen) || (way === "teams" && routes.some((r) => r.via === "slack"));
+    if (!resolve || !allowedWays(accepts, mailReplies)[way] || reach[way] || (!list.includes(way) && decided)) continue;
+    reach = { ...reach, [way]: (await reachOf(workspaceId, personId, true, { slack: way === "slack", teams: way === "teams" }))[way] };
     routes = routePrompts({ chosen: list, accepts, mailReplies, reach });
   }
   return { route: routes[0] ?? { via: null }, routes, mailReplies, reach };
 }
 
 /** Where each way keeps who stopped it. */
-const STOPS = { email: "email_opt_outs", slack: "slack_opt_outs", telegram: "telegram_opt_outs" } as const;
+const STOPS = { email: "email_opt_outs", slack: "slack_opt_outs", teams: "teams_opt_outs", telegram: "telegram_opt_outs" } as const;
 
 /** The ways each of these people stopped requests for numbers by, in this Workspace; someone who stopped none has no
  * entry. Checks no Actor: the caller decides who may be told. */
