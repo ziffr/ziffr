@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useTransition } from "react";
 import { LogOut, Plus } from "lucide-react";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { signOut, switchWorkspace } from "@/app/auth-actions";
 import { told } from "@/lib/action-toast";
 
@@ -56,15 +58,15 @@ export function PhoneAccount({ account }: { account: Account }) {
         {(account.workspaces.length > 1 || account.demo) && (
           <label className="flex items-center gap-1.5">
             <span className="text-muted-foreground">Workspace</span>
-            <select value={account.current} disabled={pending} onChange={(e) => { const id = e.target.value; if (id === DEMO_ENTRY.href) { window.location.assign(DEMO_ENTRY.href); return; } start(async () => { told(await switchWorkspace(id)); }); }} className="h-9 rounded-[var(--radius-control)] border border-input bg-card px-2">
-              {account.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              {account.demo && <><option disabled>──────────</option><option value={DEMO_ENTRY.href}>{DEMO_ENTRY.label} ({DEMO_ENTRY.hint})</option></>}
-            </select>
+            <NativeSelect value={account.current} disabled={pending} onChange={(e) => { const id = e.target.value; if (id === DEMO_ENTRY.href) { window.location.assign(DEMO_ENTRY.href); return; } start(async () => { told(await switchWorkspace(id)); }); }}>
+              {account.workspaces.map((w) => <NativeSelectOption key={w.id} value={w.id}>{w.name}</NativeSelectOption>)}
+              {account.demo && <><NativeSelectOption disabled>──────────</NativeSelectOption><NativeSelectOption value={DEMO_ENTRY.href}>{DEMO_ENTRY.label} ({DEMO_ENTRY.hint})</NativeSelectOption></>}
+            </NativeSelect>
           </label>
         )}
         {/* A plain link: First Steps draws its own frame, so the page is loaded anew. */}
-        <a href="/first-steps?another=1" className="flex h-9 items-center gap-1 rounded-[var(--radius-control)] px-2 hover:bg-muted"><Plus aria-hidden className="size-4" /> New workspace</a>
-        <button type="button" disabled={pending} onClick={() => start(() => signOut())} className="flex h-9 items-center gap-1 rounded-[var(--radius-control)] px-2 hover:bg-muted"><LogOut aria-hidden className="size-4" /> Sign out</button>
+        <a href="/first-steps?another=1" className={buttonVariants({ variant: "ghost" })}><Plus aria-hidden /> New workspace</a>
+        <Button variant="ghost" disabled={pending} onClick={() => start(() => signOut())}><LogOut aria-hidden /> Sign out</Button>
       </div>
   );
 }
