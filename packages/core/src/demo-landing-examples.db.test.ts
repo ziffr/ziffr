@@ -103,7 +103,7 @@ describe("the demo around them", () => {
     expect((await listObservations(sara, "gross-margin", { from: "2026-10-01", to: "2026-10-01", limit: 1 })).items[0].value).toBe(38.2);
   });
 
-  it("has no event at midnight and no lock of a past period stamped later than now", async () => {
+  it("has no event at midnight, and no event or lock of a past period stamped later than now", async () => {
     const stamps = async (table: "observations" | "actions" | "thread_messages" | "period_states", column: string) => {
       const q = db().from(table).select(column).eq("workspace_id", DEMO_WORKSPACE_ID);
       return (((table === "period_states" ? await q.in("state", ["published", "locked"]) : await q).data ?? []) as unknown as Record<string, string>[]).map((r) => r[column]);
@@ -111,6 +111,7 @@ describe("the demo around them", () => {
     const midnight = (ts: string[]) => ts.filter((t) => /T00:00:00/.test(t)).length;
     const [obs, actions, messages, states] = await Promise.all([stamps("observations", "created_at"), stamps("actions", "created_at"), stamps("thread_messages", "created_at"), stamps("period_states", "updated_at")]);
     expect([midnight(obs), midnight(actions), midnight(messages), midnight(states)]).toEqual([0, 0, 0, 0]);
-    expect(states.filter((t) => Date.parse(t) > Date.now())).toEqual([]);
+    // The older seed dates last month's values the first days of this month: on those days they would lie ahead.
+    expect([...obs, ...actions, ...messages, ...states].filter((t) => Date.parse(t) > Date.now())).toEqual([]);
   });
 });

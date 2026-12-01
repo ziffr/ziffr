@@ -21,7 +21,7 @@ const OPENED_9 = [
   "canvas-actions:saveDashboardText", "canvas-actions:saveLayout", "canvas-actions:saveToPool", "canvas-actions:updateWidget",
   "dashboard-template-actions:createFromDashboardTemplate", "dashboard-template-actions:saveAsDashboardTemplate", "home-actions:newDashboard",
   "template-actions:deleteTemplate", "template-actions:renameTemplate", "template-actions:saveTemplate",
-  "theme-actions:addStandardTheme", "theme-actions:deleteTheme", "theme-actions:duplicateTheme", "theme-actions:saveTheme", "theme-actions:setDashboardTheme",
+  "theme-actions:addStandardTheme", "theme-actions:deleteTheme", "theme-actions:duplicateTheme", "theme-actions:saveTheme", "theme-actions:setDashboardFontSet", "theme-actions:setDashboardTheme",
   "version-actions:nameVersion", "version-actions:restoreVersion", "version-actions:saveNamedVersion",
   // Ticket 10: decks and Snapshots.
   "convert-actions:addSnapshotToDeck", "convert-actions:addToDeck", "convert-actions:makeDeck", "convert-actions:makeDeckFromSnapshot", "deck-actions:createDeck", "deck-actions:deleteDeck", "deck-actions:renameDeck",

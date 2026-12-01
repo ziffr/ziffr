@@ -52,7 +52,7 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
   }
   if (type === "dashboard") {
     const [{ data: d }, { data: rows }] = await Promise.all([
-      db().from("dashboards").select("id, workspace_id, name, theme_id, intro").eq("id", id).single(),
+      db().from("dashboards").select("id, workspace_id, name, theme_id, font_set, intro").eq("id", id).single(),
       db().from("widgets").select("id, workspace_id, template, metric_ids, settings, title, x, y, w, h").eq("dashboard_id", id).order("y").order("x"),
     ]);
     if (!d) return null;
@@ -60,7 +60,8 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
     const [dash] = await openRows("dashboards", ws, [d]);
     // Their ids and Workspace are not part of what a Version keeps (the words are sealed for the Version, not the row).
     const widgets = (await openRows("widgets", ws, rows)).map((w) => { const kept: Record<string, unknown> = { ...w }; delete kept.id; delete kept.workspace_id; return kept; });
-    return { snapshot: { name: dash.name, theme_id: dash.theme_id, intro: dash.intro ?? "", widgets }, ws };
+    // A Font Set is kept only where one is picked, so a Version without it means none (spec 0078).
+    return { snapshot: { name: dash.name, theme_id: dash.theme_id, ...(dash.font_set ? { font_set: dash.font_set } : {}), intro: dash.intro ?? "", widgets }, ws };
   }
   if (type === "deck") return loaded((await db().from("decks").select("workspace_id, name, theme_id, footer, document").eq("id", id).single()).data);
   if (type === "workflow") {
@@ -197,6 +198,7 @@ export function diffSummary(type: VersionType, a: Record<string, unknown> | null
       const added = [...has].filter((t) => !had.has(t)), removed = [...had].filter((t) => !has.has(t));
       out.push(`tags: ${[...added.map((t) => `+${t}`), ...removed.map((t) => `-${t}`)].join(", ") || "changed"}`);
     } else if (k === "theme_id") out.push("theme");
+    else if (k === "font_set") out.push("fonts");
     else if (k === "calculation_note") out.push(CALCULATION_NOTE_LABEL.toLowerCase());
     else if (k === "ask_note") out.push(ASK_NOTE_SETTING.toLowerCase());
     else if (k === "body") out.push("content replaced");

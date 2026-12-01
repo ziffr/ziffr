@@ -33,7 +33,8 @@ import { useSlotFill } from "@/components/slot-dialog";
 import { RequestAccess } from "@/components/who-can-see";
 import { ObjectToolbar } from "@/components/object-toolbar";
 import { ThemeScope } from "@/components/theme-scope";
-import { setDashboardTheme } from "@/app/theme-actions";
+import { setDashboardFontSet, setDashboardTheme } from "@/app/theme-actions";
+import { themeDrawn } from "@ziffr/core/font-sets";
 import { themeFor } from "@ziffr/core/themes";
 import { DashboardSwitcher } from "@/components/dashboard-switcher";
 import { usePin } from "@/components/pinned-dashboards";
@@ -239,6 +240,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 share={current.role === "owner" ? { name: current.name, ownerId: current.owner_id, shares, groups: data.groups, reveals, canInvite } : null}
                 viewLinks={current.role === "owner"}
                 theme={editable ? { themes: data.themes, value: current.theme_id, onChange: (id) => setDashboardTheme(current.id, id), canAdd: data.canEditThemes } : null}
+                fonts={editable ? { value: current.font_set ?? null, tokens: themeFor(data.themes, current.theme_id)?.tokens, teamDefault: data.teamFontSet, onChange: (key) => setDashboardFontSet(current.id, key) } : null}
                 menu={[
                   // On a phone, where the toolbar's buttons sit in a sheet that stays open, Add widget closes it first.
                   ...(mayChange ? [{ label: "Add widget", icon: <Plus aria-hidden />, phoneOnly: true, onSelect: () => setTimeout(add.openAdd, 0) }] : []),
@@ -268,8 +270,8 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 first finds, so one that came and went with the Read view left the grid at the width of a removed node (0), and it
                 came back as a narrow single column. It has no padding of its own, so its width is the grid's. */}
             <div ref={containerRef}>
-            {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id }} widgets={widgets} data={data} header={false} /> : (
-            <ThemeScope theme={themeFor(data.themes, current.theme_id)} className="desk relative min-h-[60vh] rounded-[var(--radius-card)]">
+            {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} widgets={widgets} data={data} header={false} /> : (
+            <ThemeScope theme={themeDrawn(data, current)} className="desk relative min-h-[60vh] rounded-[var(--radius-card)]">
               {widgets.length === 0 && !mayChange && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">This dashboard is empty.</div>
               )}

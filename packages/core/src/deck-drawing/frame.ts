@@ -46,13 +46,27 @@ export const barArrow = (pen: Pen, box: Box): ShapeObj => pen.shape("homePlate",
 /** A so-what that says something; an empty one is none. */
 export const soWhat = (aside: Aside | undefined): Aside | undefined => (aside?.points?.length || aside?.figure ? aside : undefined);
 
-/** The layout of the content slides of one form: panel, footer rule and logo. A design with a bar has no rule, and an
- * arrow in its tall bar. */
+/** The thin ink rule that makes a double rule with the editorial design's panel. */
+const mastheadRule = (panel: Box): Obj => ({ type: "line", id: "Masthead rule", x1: panel.x, y1: panel.y + panel.h + 4, x2: panel.x + panel.w, y2: panel.y + panel.h + 4, color: "ink", width: 1 });
+
+/** The editorial design's rules above and under the headline. */
+function editorialRules(g: Form): Obj[] {
+  const y = g.title.y + g.title.h + 8;
+  return [mastheadRule(g.panel), { type: "line", id: "Headline rule", x1: g.title.x, y1: y, x2: g.title.x + g.title.w, y2: y, color: "rule", width: 1 }];
+}
+
+/** The rules of the editorial cover: the second of the double rule, and the rule above the foot. */
+export function editorialCoverRules(panel: Box): Obj[] {
+  return [mastheadRule(panel), { type: "line", id: "Footer rule", x1: panel.x, y1: 660, x2: panel.x + panel.w, y2: 660, color: "rule", width: 1 }];
+}
+
+/** The layout of the content slides of one form: panel, footer rule and logo. A design with a bar has no footer rule,
+ * and an arrow in its tall bar; the editorial design also has rules above and under its headline. */
 export function contentLayout(design: Design, form: "full" | "wide", logo: Logo, emphasis: Emphasis): SlideLayout {
   const g = design[form];
   const rule: Obj = { type: "line", id: "Footer rule", x1: g.footer.x, y1: 660, x2: g.footer.x + g.footer.w, y2: 660, color: "rule", width: 1 };
   const bar = g.aside === "bar";
-  const under: Obj[] = bar ? (form === "full" ? [barArrow(createPen(), { ...g.panel, w: ARROW_W })] : []) : [rule];
+  const under: Obj[] = bar ? (form === "full" ? [barArrow(createPen(), { ...g.panel, w: ARROW_W })] : []) : [...(design.id === "editorial" ? editorialRules(g) : []), rule];
   return { name: `${design.id}, ${form}`, objects: [panelObject(g.panel), ...under, ...logoObjects(logo, g.logo, g.logo.onPanel && !bar ? "left" : "right", emphasis)] };
 }
 
@@ -66,13 +80,16 @@ export function badge(pen: Pen, cx: number, cy: number, label: string | number, 
 }
 
 /** The headline in its place: its break chosen, in the largest size that keeps it to two lines. It stands on the bottom
- * of its box, so the distance to the content is the same for one line and two. */
-function headlineObject(pen: Pen, measure: Measure, box: Box, words: string, color: Role): Obj {
-  const fits = (size: number) => measure.wrap(words, box.w, { size, face: "head", bold: true }).length <= 2;
-  const size = HEADLINE_SIZES.find(fits) ?? HEADLINE_SIZES[HEADLINE_SIZES.length - 1]!;
-  const setting = { size, face: "head" as const, bold: true };
+ * of its box, so the distance to the content is the same for one line and two. The editorial design sets it larger and
+ * not bold. */
+function headlineObject(pen: Pen, measure: Measure, box: Box, words: string, color: Role, editorial: boolean): Obj {
+  const sizes = editorial ? ([40, ...HEADLINE_SIZES] as const) : HEADLINE_SIZES;
+  const bold = !editorial;
+  const fits = (size: number) => measure.wrap(words, box.w, { size, face: "head", bold }).length <= 2;
+  const size = sizes.find(fits) ?? sizes[sizes.length - 1]!;
+  const setting = { size, face: "head" as const, bold };
   const set = measure.fit(measure.balance(words, box.w, setting), box.w, setting, 2);
-  return pen.text(box, [set], { size, color, face: "head", bold: true, line: 1.25, valign: "bottom", inset: [0, 0, 0, 4], placeholder: "title", role: "title" });
+  return pen.text(box, [set], { size, color, face: "head", bold, line: editorial ? 1.18 : 1.25, valign: "bottom", inset: [0, 0, 0, 4], placeholder: "title", role: "title" });
 }
 
 type Tone = { words: Role; mark: Role };
@@ -215,16 +232,22 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
   const onBand = design.id === "band";
   const number = String(o.sections.indexOf(o.section) + 1).padStart(2, "0");
   const onBar = g.aside === "bar";
+  const editorial = design.id === "editorial";
   const objects: Obj[] = [];
   if (onBar) {
     objects.push(...progress(pen, measure, g.tracker, o.sections, o.section));
+  } else if (editorial) {
+    // Only this section, with its number, at the right above the double rule.
+    const setting = { size: 14, face: "head" as const };
+    const here = measure.fit(`${Number(number)}. ${o.section}`, g.tracker.w, setting, 1);
+    objects.push(pen.text({ x: g.tracker.x, y: g.tracker.y, w: g.tracker.w, h: 20 }, [here], { ...setting, color: "accent", align: "right", role: "tracker", wrap: false }));
   } else {
     const tracker: Para = {
       runs: o.sections.flatMap((s, i) => [...(i ? [{ t: "    " }] : []), s === o.section ? { t: s, bold: true, color: (onBand ? "panelmark" : "accent") as Role } : { t: s }]),
     };
     objects.push(pen.text({ x: g.tracker.x, y: g.tracker.y, w: g.tracker.w, h: 18 }, [tracker], { size: SMALL, color: onBand ? "paneltext" : "muted", caps: true, track: 0.08, role: "tracker", wrap: false }));
   }
-  objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : "ink"));
+  objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : "ink", editorial));
 
   const body = { ...g.body };
   const regions: Box[] = [];
@@ -246,7 +269,7 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
       regions.push(place);
     }
   } else {
-    if (!onBand) objects.push(badge(pen, g.panel.x + g.panel.w / 2, 44, number, 14, "panelmark", "panel"));
+    if (!onBand && !editorial) objects.push(badge(pen, g.panel.x + g.panel.w / 2, 44, number, 14, "panelmark", "panel"));
     if (aside && g.aside === "lead") {
       const place = g.lead!;
       objects.push(...asideColumn(pen, measure, place, aside, { words: "ink", mark: "accent" }));

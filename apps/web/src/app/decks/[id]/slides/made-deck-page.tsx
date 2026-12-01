@@ -129,6 +129,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             <option value="column">Column left</option>
             <option value="column-right">Column right</option>
             <option value="takeaway-bar">Takeaway bar</option>
+            <option value="editorial">Editorial</option>
           </select>
         </label>
         <label className="text-sm">
