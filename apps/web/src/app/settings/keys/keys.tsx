@@ -4,7 +4,11 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Trash2 } from "lucide-react";
+import { SettingsSection } from "@/components/page-templates";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { createKey, revokeKey } from "@/app/key-actions";
 import type { AccessKeyInfo } from "@ziffr/core/access-keys";
@@ -31,50 +35,63 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
   const [secret, setSecret] = useState<string | null>(null);
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   return (
-    <section aria-labelledby="keys-heading" className="space-y-3 border-t border-border pt-6">
-      <div>
-        <h2 id="keys-heading" className="font-medium">Access Keys</h2>
-        <p className="text-sm text-muted-foreground">For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you, in this workspace only, through the end of the day you pick (UTC). A key sees no more than you do.</p>
-      </div>
-      {keys.length > 0 && (
-        <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border text-sm">
-          {keys.map((k) => (
-            <li key={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
-              <span className="font-medium break-words">{k.name}</span>
-              {/* A connected assistant (spec 0023): its name is what it called itself; revoking it disconnects it. */}
-              {k.kind === "assistant" && <span className="rounded-full border border-border px-2 text-xs text-muted-foreground">Connected assistant</span>}
-              <span className="text-muted-foreground">{k.scopes.map((s) => SCOPE_LABEL[s as Scope] ?? s).join(", ")}</span>
-              <span className="text-muted-foreground">{k.revoked ? "revoked" : `until ${formatDate(k.expires_on)}`}</span>
-              {k.created_by !== viewer && <span className="text-muted-foreground">by {people[k.created_by] ?? "someone"}</span>}
-              {!k.revoked && (isOwner || k.created_by === viewer) && (
-                <button type="button" aria-label={`Revoke ${k.name}`} disabled={pending} onClick={() => run(() => revokeKey(k.id), k.kind === "assistant" ? "Assistant disconnected" : "Key revoked")} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
-              )}
-              <RecentCalls calls={logs[k.id]} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createKey({ name, scopes, expiresOn: expires }))); setName(""); }, "Key created"); }}>
-        <label className="text-xs text-muted-foreground">Name<Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Shop export" className="mt-1 w-48" /></label>
+    <form onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createKey({ name, scopes, expiresOn: expires }))); setName(""); }, "Key created"); }}>
+      <SettingsSection
+        title="Access Keys"
+        description="For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you, in this workspace only, through the end of the day you pick (UTC). A key sees no more than you do."
+        footer={<Button type="submit" disabled={pending || !scopes.length}>Create key</Button>}
+      >
+        {keys.length > 0 && (
+          <ul className="divide-y divide-border text-sm">
+            {keys.map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 first:pt-0">
+                <span className="font-medium break-words">{k.name}</span>
+                {/* A connected assistant (spec 0023): its name is what it called itself; revoking it disconnects it. */}
+                {k.kind === "assistant" && <Badge variant="outline">Connected assistant</Badge>}
+                <span className="text-muted-foreground">{k.scopes.map((s) => SCOPE_LABEL[s as Scope] ?? s).join(", ")}</span>
+                <span className="text-muted-foreground">{k.revoked ? "revoked" : `until ${formatDate(k.expires_on)}`}</span>
+                {k.created_by !== viewer && <span className="text-muted-foreground">by {people[k.created_by] ?? "someone"}</span>}
+                {!k.revoked && (isOwner || k.created_by === viewer) && (
+                  <Button type="button" variant="ghost" size="icon" className="ml-auto text-muted-foreground max-md:size-11" aria-label={`Revoke ${k.name}`} disabled={pending} onClick={() => run(() => revokeKey(k.id), k.kind === "assistant" ? "Assistant disconnected" : "Key revoked")}><Trash2 aria-hidden /></Button>
+                )}
+                <RecentCalls calls={logs[k.id]} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <Field>
+          <FieldLabel htmlFor="new-key-name">Name</FieldLabel>
+          <Input id="new-key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Shop export" />
+        </Field>
         {/* A key may create Metrics or build dashboards only if its creator may (Guests may not); the core refuses it too. */}
-        {(Object.keys(SCOPE_LABEL) as Scope[]).filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canReadUsage || s !== "usage:read") && (!ROLE_SCOPE[s] || can({ personId: "", workspaceId: "", role }, ROLE_SCOPE[s]!))).map((s) => (
-          <label key={s} className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="size-4 accent-[var(--foreground)]" />
-            {SCOPE_LABEL[s]}
-          </label>
-        ))}
-        <label className="text-xs text-muted-foreground">Until<Input type="date" value={expires} min={inDays(1)} max={inDays(365)} onChange={(e) => setExpires(e.target.value)} className="mt-1" /></label>
-        <Button type="submit" variant="outline" disabled={pending || !scopes.length}>Create key</Button>
-      </form>
-      {/* Below the row of boxes, not inside it, so the row stays one short line per box. */}
-      {canCreate && <p className="text-xs text-muted-foreground">{SCOPE_LABEL["metrics:edit"]}: {SCOPE_HINT["metrics:edit"]}.</p>}
-      <p className="text-xs text-muted-foreground">{SCOPE_LABEL["values:approve"]}: {SCOPE_HINT["values:approve"]}.</p>
-      {canCreate && <p className="text-xs text-muted-foreground">{SCOPE_LABEL["view-links:write"]}: {SCOPE_HINT["view-links:write"]}.</p>}
-      {canReadUsage && <p className="text-xs text-muted-foreground">{SCOPE_LABEL["usage:read"]}: {SCOPE_HINT["usage:read"]}.</p>}
-      {canCreate && <p className="text-xs text-muted-foreground">{SCOPE_LABEL["workflows:people"]}: {SCOPE_HINT["workflows:people"]}.</p>}
-      {secret && (
-        <p className="text-sm">Copy it now; it is not shown again: <input readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New access key" className="h-9 w-full max-w-xl rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" /></p>
-      )}
-    </section>
+        <FieldSet className="gap-1">
+          <FieldLegend variant="label">What it may do</FieldLegend>
+          <div className="flex flex-wrap gap-x-5">
+            {(Object.keys(SCOPE_LABEL) as Scope[]).filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canReadUsage || s !== "usage:read") && (!ROLE_SCOPE[s] || can({ personId: "", workspaceId: "", role }, ROLE_SCOPE[s]!))).map((s) => (
+              <label key={s} className="flex min-h-11 items-center gap-2 text-sm">
+                <Checkbox checked={scopes.includes(s)} onCheckedChange={(v) => setScopes(v ? [...scopes, s] : scopes.filter((x) => x !== s))} />
+                {SCOPE_LABEL[s]}
+              </label>
+            ))}
+          </div>
+        </FieldSet>
+        <Field>
+          <FieldLabel htmlFor="new-key-until">Until</FieldLabel>
+          <Input id="new-key-until" type="date" value={expires} min={inDays(1)} max={inDays(365)} onChange={(e) => setExpires(e.target.value)} />
+        </Field>
+        {/* Below the row of boxes, not inside it, so the row stays one short line per box. */}
+        {canCreate && <FieldDescription>{SCOPE_LABEL["metrics:edit"]}: {SCOPE_HINT["metrics:edit"]}.</FieldDescription>}
+        <FieldDescription>{SCOPE_LABEL["values:approve"]}: {SCOPE_HINT["values:approve"]}.</FieldDescription>
+        {canCreate && <FieldDescription>{SCOPE_LABEL["view-links:write"]}: {SCOPE_HINT["view-links:write"]}.</FieldDescription>}
+        {canReadUsage && <FieldDescription>{SCOPE_LABEL["usage:read"]}: {SCOPE_HINT["usage:read"]}.</FieldDescription>}
+        {canCreate && <FieldDescription>{SCOPE_LABEL["workflows:people"]}: {SCOPE_HINT["workflows:people"]}.</FieldDescription>}
+        {secret && (
+          <Field>
+            <FieldLabel htmlFor="new-key-secret">Copy it now; it is not shown again</FieldLabel>
+            <Input id="new-key-secret" readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New access key" className="font-mono" />
+          </Field>
+        )}
+      </SettingsSection>
+    </form>
   );
 }

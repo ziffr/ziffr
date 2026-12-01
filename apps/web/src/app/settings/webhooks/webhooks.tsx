@@ -7,8 +7,14 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import type { WebhookInfo } from "@ziffr/core/webhooks";
 import type { WebhookLogEntry } from "@ziffr/core/webhook-log";
-import { Input } from "@/components/ui/input";
+import { SettingsSection } from "@/components/page-templates";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
 import { createWebhook, deleteWebhook, replaceWebhookSecret, resendWebhookSend, sendTestWebhook, setWebhookEnabled, updateWebhook } from "@/app/webhook-actions";
 
@@ -36,43 +42,45 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const run: Run = (f, ok) => start(async () => { try { await f(); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   return (
-    <section aria-labelledby="webhooks-heading" className="space-y-4 border-t border-border pt-6">
-      <div>
-        <h2 id="webhooks-heading" className="font-medium">Workspace Webhooks</h2>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          A Webhook is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program there, such as n8n, passes it on to another system. It belongs to the workspace and keeps working when the person who set it up leaves. A Workspace can have {limits.most} Webhooks, up to {limits.perDay.toLocaleString()} messages a day; the log below keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}
-        </p>
-        <p role="note" className="mt-2 max-w-prose rounded-[var(--radius-control)] border border-border p-3 text-sm">
-          Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.
-        </p>
-      </div>
-      {secret && (
-        <div role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-4 text-sm">
-          <p>The secret of <strong>{secret.name}</strong>. Copy it now; it is not shown again. The receiver uses it to check each message&rsquo;s signature.</p>
-          <input readOnly value={secret.value} onFocus={(e) => e.target.select()} aria-label="Webhook secret" className="h-9 w-full max-w-xl rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" />
-          <Button size="sm" variant="ghost" type="button" onClick={() => setSecret(null)}>I have copied it</Button>
-        </div>
-      )}
-      {webhooks.length === 0 && <p className="text-sm text-muted-foreground">No Webhooks yet.</p>}
-      <ul className="space-y-3">
-        {webhooks.map((w) => <WebhookCard key={w.id} hook={w} log={logs[w.id] ?? []} pending={pending} run={run} onSecret={(value) => setSecret({ name: w.name, value })} />)}
-      </ul>
+    <>
+      <SettingsSection
+        title="Workspace Webhooks"
+        description={<>A Webhook is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program there, such as n8n, passes it on to another system. It belongs to the workspace and keeps working when the person who set it up leaves. A Workspace can have {limits.most} Webhooks, up to {limits.perDay.toLocaleString()} messages a day; the log below keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}</>}
+      >
+        <Alert role="note">
+          <AlertDescription>Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.</AlertDescription>
+        </Alert>
+        {secret && (
+          <Alert role="status">
+            <AlertDescription className="space-y-2">
+              <p>The secret of <strong>{secret.name}</strong>. Copy it now; it is not shown again. The receiver uses it to check each message&rsquo;s signature.</p>
+              <Input readOnly value={secret.value} onFocus={(e) => e.target.select()} aria-label="Webhook secret" className="max-w-xl font-mono" />
+              <Button size="sm" variant="outline" type="button" onClick={() => setSecret(null)}>I have copied it</Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {webhooks.length === 0 && <p className="text-sm text-muted-foreground">No Webhooks yet.</p>}
+        <ul className="divide-y divide-border">
+          {webhooks.map((w) => <WebhookRow key={w.id} hook={w} log={logs[w.id] ?? []} pending={pending} run={run} onSecret={(value) => setSecret({ name: w.name, value })} />)}
+        </ul>
+      </SettingsSection>
       {webhooks.length < limits.most && <AddForm pending={pending} run={run} onSecret={setSecret} />}
-    </section>
+    </>
   );
 }
 
+/** The events a Webhook may take, as ticks; also used by Your Webhooks. */
 export function Events({ chosen, onChange, disabled, list = EVENTS }: { chosen: string[]; onChange: (events: string[]) => void; disabled?: boolean; list?: { id: string; label: string }[] }) {
   return (
-    <fieldset className="space-y-1" disabled={disabled}>
-      <legend className="text-xs text-muted-foreground">Events it gets</legend>
+    <FieldSet className="gap-0" disabled={disabled}>
+      <FieldLegend variant="label">Events it gets</FieldLegend>
       {list.map((e) => (
-        <label key={e.id} className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={chosen.includes(e.id)} onChange={(ev) => onChange(ev.target.checked ? [...chosen, e.id] : chosen.filter((x) => x !== e.id))} />
+        <label key={e.id} className="flex min-h-11 items-center gap-2 text-sm md:min-h-8">
+          <Checkbox checked={chosen.includes(e.id)} onCheckedChange={(v) => onChange(v ? [...chosen, e.id] : chosen.filter((x) => x !== e.id))} />
           {e.label}
         </label>
       ))}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -81,33 +89,41 @@ function AddForm({ pending, run, onSecret }: { pending: boolean; run: Run; onSec
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["action.created", "action.done"]);
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createWebhook({ name, url, events })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); }, "Webhook added"); }}>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-muted-foreground">New Webhook<Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Microsoft To Do" maxLength={80} className="mt-1 w-56" /></label>
-        <label className="min-w-64 flex-1 text-xs text-muted-foreground">Address (https)<Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://n8n.example.com/webhook/…" maxLength={2000} autoComplete="off" className="mt-1" /></label>
-      </div>
-      <Events chosen={events} onChange={setEvents} />
-      <Button type="submit" variant="outline" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>
+    <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createWebhook({ name, url, events })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); }, "Webhook added"); }}>
+      <SettingsSection title="New Webhook" footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
+        <Field>
+          <FieldLabel htmlFor="new-webhook-name">Name</FieldLabel>
+          <Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Microsoft To Do" maxLength={80} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="new-webhook-url">Address (https)</FieldLabel>
+          <Input id="new-webhook-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://n8n.example.com/webhook/…" maxLength={2000} autoComplete="off" />
+        </Field>
+        <Events chosen={events} onChange={setEvents} />
+      </SettingsSection>
     </form>
   );
 }
 
-function WebhookCard({ hook: w, log, pending, run, onSecret }: { hook: WebhookInfo; log: WebhookLogEntry[]; pending: boolean; run: Run; onSecret: (value: string) => void }) {
+function WebhookRow({ hook: w, log, pending, run, onSecret }: { hook: WebhookInfo; log: WebhookLogEntry[]; pending: boolean; run: Run; onSecret: (value: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(w.name);
   const [events, setEvents] = useState<string[]>(w.events);
-  const icon = "flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  const { confirm, dialog } = useConfirm();
   return (
-    <li className="space-y-3 rounded-[var(--radius-card)] border border-border p-4 text-sm">
+    <li className="space-y-3 py-4 text-sm first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-medium">{w.name}</span>
-        <span className="font-mono text-xs text-muted-foreground">{w.address}</span>
+        <span className="font-medium [overflow-wrap:anywhere]">{w.name}</span>
+        <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{w.address}</span>
         {!w.enabled && <span className="text-destructive">{OFF[w.disabledReason ?? "owner"]}</span>}
-        <button type="button" disabled={pending} onClick={() => { if (confirm(`Delete the Webhook “${w.name}”? Nothing more is sent to it.`)) run(async () => unwrap(await deleteWebhook(w.id)), "Webhook deleted"); }} aria-label={`Delete ${w.name}`} className={`ml-auto ${icon}`}><Trash2 aria-hidden className="size-3.5" /></button>
+        <Button type="button" variant="ghost" size="icon" className="ml-auto text-muted-foreground max-md:size-11" disabled={pending} aria-label={`Delete ${w.name}`} onClick={async () => { if (await confirm({ title: `Delete the Webhook “${w.name}”?`, description: "Nothing more is sent to it.", confirmLabel: "Delete Webhook" })) run(async () => unwrap(await deleteWebhook(w.id)), "Webhook deleted"); }}><Trash2 aria-hidden /></Button>
       </div>
       {editing ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await updateWebhook(w.id, { name, events })); setEditing(false); }, "Saved"); }}>
-          <label className="text-xs text-muted-foreground">Name<Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="mt-1 w-56" /></label>
+          <Field>
+            <FieldLabel htmlFor={`webhook-name-${w.id}`}>Name</FieldLabel>
+            <Input id={`webhook-name-${w.id}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          </Field>
           <Events chosen={events} onChange={setEvents} />
           <div className="flex gap-2"><Button size="sm" type="submit" disabled={pending || !name.trim()}>Save</Button><Button size="sm" variant="ghost" type="button" onClick={() => { setEditing(false); setName(w.name); setEvents(w.events); }}>Cancel</Button></div>
         </form>
@@ -117,33 +133,35 @@ function WebhookCard({ hook: w, log, pending, run, onSecret }: { hook: WebhookIn
       <div className="flex flex-wrap gap-2">
         {!editing && <Button size="sm" variant="outline" disabled={pending} onClick={() => setEditing(true)}>Name and events</Button>}
         <Button size="sm" variant="outline" disabled={pending || !w.enabled} onClick={() => run(async () => unwrap(await sendTestWebhook(w.id)), "Test event sent")}>Send test event</Button>
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => { if (confirm(`Replace the secret of “${w.name}”? The old one keeps signing for 24 hours, so the receiver can switch without a gap.`)) run(async () => onSecret(unwrap(await replaceWebhookSecret(w.id))), "New secret made"); }}>Replace secret</Button>
+        <Button size="sm" variant="outline" disabled={pending} onClick={async () => { if (await confirm({ title: `Replace the secret of “${w.name}”?`, description: "The old one keeps signing for 24 hours, so the receiver can switch without a gap.", confirmLabel: "Replace secret", destructive: false })) run(async () => onSecret(unwrap(await replaceWebhookSecret(w.id))), "New secret made"); }}>Replace secret</Button>
         <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => unwrap(await setWebhookEnabled(w.id, !w.enabled)), w.enabled ? "Switched off" : "Switched on; nothing missed is resent")}>{w.enabled ? "Switch off" : "Switch on"}</Button>
       </div>
       <Log log={log} name={w.name} pending={pending} run={run} canResend={w.enabled} />
+      {dialog}
     </li>
   );
 }
 
+/** A Webhook's log: its sends with their state, and Send again for a failed one. */
 export function Log({ log, name, pending, run, canResend }: { log: WebhookLogEntry[]; name: string; pending: boolean; run: Run; canResend: boolean }) {
   if (!log.length) return <p className="text-muted-foreground">Nothing sent yet.</p>;
   return (
     <details>
       <summary className="cursor-pointer text-muted-foreground">Log of {name}: {log.length} {log.length === 1 ? "send" : "sends"}</summary>
-      <table className="mt-2 w-full text-left text-xs">
-        <thead><tr className="text-muted-foreground"><th className="py-1 pr-3 font-normal">When</th><th className="pr-3 font-normal">Event</th><th className="pr-3 font-normal">About</th><th className="pr-3 font-normal">State</th><th className="pr-3 font-normal">Answer</th><th className="pr-3 font-normal">Tries</th><th /></tr></thead>
-        <tbody>
+      <Table className="mt-2 text-xs">
+        <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Event</TableHead><TableHead>About</TableHead><TableHead>State</TableHead><TableHead>Answer</TableHead><TableHead className="text-right">Tries</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+        <TableBody>
           {log.map((s) => (
-            <tr key={s.id} className="border-t border-border">
-              <td className="py-1 pr-3">{when(s.at)}</td><td className="pr-3 font-mono">{s.type}</td><td className="pr-3">{s.about ?? ""}</td>
-              <td className={`pr-3 ${s.state === "failed" ? "text-destructive" : ""}`}>{STATE[s.state] ?? s.state}</td>
-              <td className="pr-3">{[s.statusCode, s.failure ? FAILURE[s.failure] ?? s.failure : null].filter(Boolean).join(", ")}</td>
-              <td className="pr-3">{s.attempts}</td>
-              <td>{s.state === "failed" && canResend && <button type="button" disabled={pending} className="underline" onClick={() => run(async () => unwrap(await resendWebhookSend(s.id)), "Sent again")}>Send again</button>}</td>
-            </tr>
+            <TableRow key={s.id}>
+              <TableCell>{when(s.at)}</TableCell><TableCell className="font-mono">{s.type}</TableCell><TableCell>{s.about ?? ""}</TableCell>
+              <TableCell className={s.state === "failed" ? "text-destructive" : ""}>{STATE[s.state] ?? s.state}</TableCell>
+              <TableCell>{[s.statusCode, s.failure ? FAILURE[s.failure] ?? s.failure : null].filter(Boolean).join(", ")}</TableCell>
+              <TableCell className="text-right tabular-nums">{s.attempts}</TableCell>
+              <TableCell>{s.state === "failed" && canResend && <Button type="button" variant="link" size="text" disabled={pending} onClick={() => run(async () => unwrap(await resendWebhookSend(s.id)), "Sent again")}>Send again</Button>}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </details>
   );
 }

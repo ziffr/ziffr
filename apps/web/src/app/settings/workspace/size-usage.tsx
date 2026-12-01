@@ -3,7 +3,8 @@
 // and a coming change. Without a limit, only the count. No price and no payment detail: Ziffr holds none. Owners get
 // Change Size and Billing and invoices where Ziffr Cloud is set up.
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { SettingsSection } from "@/components/page-templates";
+import { Button } from "@/components/ui/button";
 import { dayWords, type Usage } from "@ziffr/core/workspace-usage";
 
 const n = (x: number) => x.toLocaleString("en-US");
@@ -11,8 +12,7 @@ const n = (x: number) => x.toLocaleString("en-US");
 /** The section, by its anchor #size, which the banner and the emails link to. */
 export function SizeAndUsage({ usage: u, cloud = false }: { usage: Usage; cloud?: boolean }) {
   return (
-    <section id="size" aria-labelledby="size-heading" className="scroll-mt-20 space-y-2">
-      <h2 id="size-heading" className="text-lg font-medium">Size and usage</h2>
+    <SettingsSection id="size" title="Size and usage" className="scroll-mt-20">
       {u.limit === null ? (
         <p className="text-sm"><span className="fig">{n(u.metrics)}</span> Metric{u.metrics === 1 ? "" : "s"}, without a limit. Archived Metrics are not counted.</p>
       ) : (
@@ -41,10 +41,10 @@ export function SizeAndUsage({ usage: u, cloud = false }: { usage: Usage; cloud?
       {/* Owners only, where Ziffr Cloud is set up: a form post hands them over with a token (spec 0029). */}
       {cloud && (
         <div className="flex flex-wrap gap-2 pt-1">
-          <form method="post" action="/settings/size/handover"><input type="hidden" name="to" value="size" /><button type="submit" className={buttonVariants({ size: "sm" })}>Change Size</button></form>
-          <form method="post" action="/settings/size/handover"><input type="hidden" name="to" value="billing" /><button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>Billing and invoices</button></form>
+          <form method="post" action="/settings/size/handover"><input type="hidden" name="to" value="size" /><Button type="submit" size="sm">Change Size</Button></form>
+          <form method="post" action="/settings/size/handover"><input type="hidden" name="to" value="billing" /><Button type="submit" variant="outline" size="sm">Billing and invoices</Button></form>
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

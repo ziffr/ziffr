@@ -4,10 +4,12 @@
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 import { setWorkspaceClock } from "@/app/team-actions";
 
-const field = "rounded-[var(--radius-control)] border border-border bg-background px-2 py-1.5 text-sm";
 
 /** The time zone and run hour, with a form for those who may change them. */
 export function WorkspaceClock({ timeZone, runHour, weekStart, canEdit }: { timeZone: string; runHour: number; weekStart: 0 | 1; canEdit: boolean }) {
@@ -21,28 +23,27 @@ export function WorkspaceClock({ timeZone, runHour, weekStart, canEdit }: { time
     return ["UTC", ...all.filter((z) => z !== "UTC")];
   }, []);
   const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  const title = "Workspace time";
+  const description = "Which day it is for this team, the hour its Workflows ask, remind and escalate each morning, and the first day of the week in the Schedule.";
+  if (!canEdit) return <SettingsSection title={title} description={description}><p className="text-sm">{timeZone.replace(/_/g, " ")}, Workflows run at {hh(runHour)}, weeks start on {weekStart === 0 ? "Sunday" : "Monday"}.</p></SettingsSection>;
   return (
-    <section aria-labelledby="clock-heading" className="space-y-3 border-t border-border pt-6">
-      <div>
-        <h2 id="clock-heading" className="font-medium">Workspace time</h2>
-        <p className="text-sm text-muted-foreground">Which day it is for this team, the hour its Workflows ask, remind and escalate each morning, and the first day of the week in the Schedule.</p>
-      </div>
-      {canEdit ? (
-        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); start(async () => { try { unwrap(await setWorkspaceClock({ timeZone: zone, runHour: hour, weekStart: first })); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } }); }}>
-          <label className="text-xs text-muted-foreground">Time zone
-            <select value={zone} onChange={(e) => setZone(e.target.value)} className={`${field} mt-1 block`}>{(zones.includes(zone) ? zones : [zone, ...zones]).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}</select>
-          </label>
-          <label className="text-xs text-muted-foreground">Workflows run at
-            <select value={hour} onChange={(e) => setHour(Number(e.target.value))} className={`${field} mt-1 block`}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}</select>
-          </label>
-          <label className="text-xs text-muted-foreground">Week starts on
-            <select value={first} onChange={(e) => setFirst(Number(e.target.value) === 0 ? 0 : 1)} className={`${field} mt-1 block`}><option value={1}>Monday</option><option value={0}>Sunday</option></select>
-          </label>
-          <Button type="submit" variant="outline" disabled={pending || (zone === timeZone && hour === runHour && first === weekStart)}>Save</Button>
-        </form>
-      ) : (
-        <p className="text-sm">{timeZone.replace(/_/g, " ")}, Workflows run at {hh(runHour)}, weeks start on {weekStart === 0 ? "Sunday" : "Monday"}.</p>
-      )}
-    </section>
+    <form onSubmit={(e) => { e.preventDefault(); start(async () => { try { unwrap(await setWorkspaceClock({ timeZone: zone, runHour: hour, weekStart: first })); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } }); }}>
+      <SettingsSection title={title} description={description} footer={<Button type="submit" disabled={pending || (zone === timeZone && hour === runHour && first === weekStart)}>Save</Button>}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field className="sm:col-span-3">
+            <FieldLabel htmlFor="clock-zone">Time zone</FieldLabel>
+            <NativeSelect id="clock-zone" value={zone} onChange={(e) => setZone(e.target.value)} className="w-full">{(zones.includes(zone) ? zones : [zone, ...zones]).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}</NativeSelect>
+          </Field>
+          <Field className="sm:col-span-2">
+            <FieldLabel htmlFor="clock-hour">Workflows run at</FieldLabel>
+            <NativeSelect id="clock-hour" value={hour} onChange={(e) => setHour(Number(e.target.value))} className="w-full">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}</NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="clock-week">Week starts on</FieldLabel>
+            <NativeSelect id="clock-week" value={first} onChange={(e) => setFirst(Number(e.target.value) === 0 ? 0 : 1)} className="w-full"><option value={1}>Monday</option><option value={0}>Sunday</option></NativeSelect>
+          </Field>
+        </div>
+      </SettingsSection>
+    </form>
   );
 }

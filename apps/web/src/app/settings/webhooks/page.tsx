@@ -9,15 +9,14 @@ import { personalWebhooksAllowed } from "@ziffr/core/personal-webhook-state";
 import { webhookLog, type WebhookLogEntry } from "@ziffr/core/webhook-log";
 import { webhookRules } from "@ziffr/core/webhook-trial";
 import { daysNow } from "@ziffr/core/keep-days";
-import { PageHeader } from "@/components/page-header";
+import { FormPage } from "@/components/page-templates";
 import { Webhooks } from "./webhooks";
 import { PersonalWebhooks } from "./personal-webhooks";
 
 const note = (text: string) => (
-  <>
-    <PageHeader title="Webhooks" />
-    <p className="max-w-prose text-sm text-muted-foreground">{text}</p>
-  </>
+  <FormPage title="Webhooks">
+    <p className="text-sm text-muted-foreground">{text}</p>
+  </FormPage>
 );
 
 export default async function WebhooksPage() {
@@ -33,10 +32,9 @@ export default async function WebhooksPage() {
   // Statuses and times only: what a Personal Webhook sent is its person's.
   const personalLogs: Record<string, WebhookLogEntry[]> = Object.fromEntries(await Promise.all(personal.map(async (w) => [w.id, await personalWebhookLogForAdmin(actor, w.id)] as const)));
   return (
-    <>
-      <PageHeader title="Webhooks" />
+    <FormPage title="Webhooks">
       <Webhooks webhooks={webhooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), perDay: rules.sendsPerDay, trial: rules.trial }} />
       <PersonalWebhooks allowed={allowed} webhooks={personal.map((w) => ({ ...w, ownerId: undefined }))} logs={personalLogs} />
-    </>
+    </FormPage>
   );
 }
