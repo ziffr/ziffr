@@ -1,6 +1,6 @@
 # 0079 Redesign: every screen on shadcn components, one Boardroom look for app, email, brand and website
 
-**Status:** draft, for release 0.24. **Tracking:** no issues yet; they are opened with the owner's go-ahead.
+**Status:** draft, for release 0.24. **Tracking:** #1631, with one issue per ticket (#1632 to #1652).
 
 ## Problem Statement
 
