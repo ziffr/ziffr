@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
+import { refuseInDemo } from "./demo";
 import { addressIn, inboundOn, mailOn } from "./mail";
 import { captureEmailAddress, captureSecretHash } from "./mail-capture-read";
 import { isPracticeWorkspace } from "./practice";
@@ -63,8 +64,9 @@ export async function captureAddressState(actor: Actor): Promise<CaptureAddressS
 /** Makes the actor an address, replacing the one they had: the old one stops at once, and what waits for it too. The
  * address is returned this once only. */
 export async function createCaptureAddress(actor: Actor): Promise<{ address: string }> {
+  refuseInDemo(actor);
   await assertMember(actor);
-  if (await shut(actor.workspaceId)) throw new Refused(NOT_HERE);
+  if (await isPracticeWorkspace(actor.workspaceId)) throw new Refused(NOT_HERE);
   const why = await whyNot(actor);
   if (why) throw new Refused(why);
   const domain = String((await settingsInEffect()).ZIFFR_INBOUND_DOMAIN ?? "");
@@ -81,8 +83,9 @@ export async function createCaptureAddress(actor: Actor): Promise<{ address: str
 /** Removes the actor's address: mail to it records nothing from now on, and what waits for it is gone. Possible also
  * while Quick add is switched off. */
 export async function removeCaptureAddress(actor: Actor): Promise<void> {
+  refuseInDemo(actor);
   await assertMember(actor);
-  if (await shut(actor.workspaceId)) throw new Refused(NOT_HERE);
+  if (await isPracticeWorkspace(actor.workspaceId)) throw new Refused(NOT_HERE);
   const { data, error } = await db().from("capture_addresses").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).select("id");
   if (error) throw new Error("Your address could not be removed.");
   if (data?.length) await recordAudit(actor.workspaceId, actor.personId, { kind: "quick_add_address.removed" });

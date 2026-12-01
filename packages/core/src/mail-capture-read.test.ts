@@ -39,6 +39,11 @@ describe("an email to a Quick add address", () => {
       { to: "bob@example.test", headers: [`Cc: ${TO}`] },
       { headers: ["From: Eve <eve@example.test>"] },
       { from: "ann@example.test, eve@example.test" },
+      // A second header written with space before its colon is one too.
+      { headers: ["From : Eve <eve@example.test>"] },
+      { headers: ["To : bob@example.test"] },
+      { headers: ["To\t: bob@example.test"] },
+      { headers: ["Cc : bob@example.test"] },
     ];
     for (const m of not) expect(await read(m), JSON.stringify(m)).toMatchObject({ addressed: false });
   });

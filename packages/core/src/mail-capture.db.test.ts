@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { Forbidden } from "./actor";
 import { captureAddressState, createCaptureAddress, removeCaptureAddress } from "./capture-address";
 import { CAPTURE_TURNS_PER_MINUTE } from "./capture-limit";
+import { db } from "./db";
 import { confirmHeldReply, HELD_PER_DELIVERY, heldReplyView } from "./held-replies";
 import { parseInbound, receiveEmail } from "./inbound-email";
 import type { OutgoingMail } from "./mail";
@@ -156,6 +157,22 @@ describe("a value sent to a person's own address", () => {
     await createCaptureAddress(s.actor);
     await s.w.dropMember(s.ann);
     expect(await rowsOf("capture_addresses", { workspace_id: s.w.id })).toEqual([]);
+  });
+
+  it("ends with the person's place in the workspace, also when a contact of theirs stays", async () => {
+    const s = await setup();
+    const { error } = await db().from("contacts").insert({ workspace_id: s.w.id, person_id: s.ann, email: s.mail });
+    expect(error).toBeNull();
+    expect(await s.send({ auth: "none" })).toBe("held");
+    await s.w.dropMember(s.ann);
+    expect(await rowsOf("contacts", { workspace_id: s.w.id, person_id: s.ann })).toHaveLength(1);
+    expect(await rowsOf("capture_addresses", { workspace_id: s.w.id })).toEqual([]);
+    expect(await rowsOf("held_replies", { workspace_id: s.w.id })).toEqual([]);
+    // Made a member again: the old address stays ended.
+    expect((await db().from("memberships").insert({ workspace_id: s.w.id, user_id: s.ann, role: "member" })).error).toBeNull();
+    expect(await s.send()).toBe("unknown_token");
+    expect(await captureAddressState(s.actor)).toMatchObject({ since: null });
+    expect(await s.values()).toEqual([]);
   });
 
   it("takes nothing while sending unasked is switched off, and still lets the address be removed", async () => {

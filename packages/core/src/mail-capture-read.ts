@@ -85,8 +85,11 @@ export function readUnaskedMail(email: ParsedMail, domain: string, now: Date = n
   const secret = [...to, ...flat(email.cc), (email.deliveredTo ?? "").trim().toLowerCase()].map(secretIn).find((s) => s !== null);
   if (!secret) return null;
 
-  const count = (key: string) => email.headers.filter((h) => h.key === key).length;
-  const header = (key: string) => (email.headers.find((h) => h.key === key)?.value ?? "").trim().toLowerCase();
+  // The parser keeps the space of "From :" in the name, and a provider may read that as a From header: trimmed, so that
+  // it counts as one here too.
+  const headers = email.headers.map((h) => ({ key: h.key.trim(), value: h.value }));
+  const count = (key: string) => headers.filter((h) => h.key === key).length;
+  const header = (key: string) => (headers.find((h) => h.key === key)?.value ?? "").trim().toLowerCase();
   // A quoted name or a comment may hold an "@" of its own; without them, one address has one.
   const fromAts = header("from").replace(/"(?:[^"\\]|\\[\s\S])*"/g, "").replace(/\([^()]*\)/g, "").split("@").length - 1;
   // The To header is what a signature of the sender's domain covers: an address that only the envelope names could be
@@ -103,7 +106,7 @@ export function readUnaskedMail(email: ParsedMail, domain: string, now: Date = n
   const html = email.html ?? "";
   const whole = email.text ?? stripHtml(html);
   const forwarded = FORWARD_SUBJECT.test(email.subject ?? "") || FORWARD_LINE.test(whole)
-    || email.headers.some((h) => FORWARD_HEADERS.has(h.key)) || (email.attachments ?? []).some((a) => a.mimeType === "message/rfc822");
+    || headers.some((h) => FORWARD_HEADERS.has(h.key)) || (email.attachments ?? []).some((a) => a.mimeType === "message/rfc822");
   const cut = html.search(HTML_QUOTE);
   const raw = email.text ?? stripHtml(cut < 0 ? html : html.slice(0, cut));
   const text = ownLines(raw).replace(new RegExp(`(?:add\\+)?${secret}(?:@[a-z0-9-]+(?:\\.[a-z0-9-]+)*)?`, "gi"), "").trim();
