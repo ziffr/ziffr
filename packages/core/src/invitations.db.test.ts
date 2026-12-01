@@ -75,7 +75,8 @@ describe("who invited, on the invitation's page", () => {
     expect(info?.usable).toBe(true);
     expect(info?.invitedBy).toBeTruthy();
     expect(info!.invitedBy!.length).toBeLessThanOrEqual(80);
-    expect(info!.invitedBy).not.toMatch(/"|https?:/);
+    // named() breaks a link with a space ("https: //"), so the text may still hold "https:" but no working link.
+    expect(info!.invitedBy).not.toMatch(/"|https?:\/\/|[\r\n]/);
     // Nothing else about the inviter reaches the page.
     expect(Object.keys(info!).sort()).toEqual(["forEmail", "invitedBy", "role", "trial", "usable", "workspace"]);
     expect(JSON.stringify(info)).not.toContain(sara);
