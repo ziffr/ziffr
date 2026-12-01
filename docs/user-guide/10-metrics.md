@@ -229,17 +229,11 @@ After **Create metric**, the Metric's page opens with the note "Metric created. 
 
 ## A Metric's page
 
-The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description. Under it, **How it is calculated** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula. Below that are three boxes:
+The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is calculated** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.
 
-- **Latest**: the most recent value with its period and on-target label.
-- **Change vs. previous period**: an arrow and a percentage.
-- **Target**: which way is good, and the target that counts for the latest value's period (without a value, the current period). If that period has its own value in the **Target Series**, the box shows it and says so; other periods use the Target Range. "Set for other periods" means this one has no target but others do. The **Target** line on the **Description** tab says the same.
+Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **Description**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
 A Metric with no values says so where its chart would be. If you submit it on the web form, the page says "The line appears after your first value." and offers **Record today's value** (**Record a value** for a Metric that is not daily).
-
-Under the boxes stands the newest [Value Note](#value-notes) of the latest value, if it has one, with a link to the period's page; if it has none and you may write one, the link reads **Add a note on …**.
-
-Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **Description**. On a phone the three boxes sit two to a row, and the tabs do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
 ### Handing a Metric over
 
@@ -251,7 +245,7 @@ If a Metric is not shared with you, its page says "… isn't shared with you", n
 
 ### The buttons at the top
 
-A Metric's page has one main button, **Edit** for those who may change the Metric, **Share** for its owner, and the rest in the **⋯** menu.
+A Metric's page has one main button, **Record a value** for whoever submits the Metric, then **Edit** for those who may change the Metric, **Share** for its owner, and the rest in the **⋯** menu. On a phone, **Record a value** is a wide button at the foot of the screen, above the tab bar, and stays there while you scroll.
 
 | Button | What it does | Who sees it |
 | --- | --- | --- |
@@ -273,13 +267,25 @@ A Metric's page has one main button, **Edit** for those who may change the Metri
 
 On [Analyze](13-analyze.md), **Add earlier values** under a question with too little history opens the same dialog with the ways that take pasted or uploaded values; the paste page then has **Back to Analyze** at the top.
 
-On a phone, **⋯** stays beside the Metric's name when it is the only button. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.
+On a phone, **⋯** stays beside the Metric's name when you may neither change nor share the Metric. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.
 
 ## The Overview tab
 
+The tab starts with the numbers that matter, then the chart and the Comparisons. Beside them on a large screen, and below them on a smaller one, stand the open questions and tasks, the Breakdown and the latest values.
+
+### The latest numbers
+
+Three figures, in one box:
+
+- **Latest**: the most recent value with its period, "unapproved" while it waits for **Approval**, and its on-target label.
+- **Change vs. …**: an arrow and a percentage against the period before, and the difference in the Metric's own unit.
+- **Target**: which way is good, and the target that counts for the latest value's period (without a value, the current period). If that period has its own value in the **Target Series**, the box shows it and says so; other periods use the Target Range. "Set for other periods" means this one has no target but others do. The **Target** line on the **Description** tab says the same. Under it stands the [Attainment](#comparisons) of the latest value.
+
+Under the figures stands the newest [Value Note](#value-notes) of the latest value, if it has one, with a link to the period's page; if it has none and you may write one, the link reads **Add a note on …**.
+
 ### The chart
 
-The chart draws the Metric's values over time. A daily Metric shows its last 90 days. The shaded band is the Target Range, a dashed line is Ziffr's forecast, and a ringed point marks a period that has a question or task.
+The chart draws the Metric's values over time. It opens on the **last 12 months** of a monthly or weekly Metric and on the **last 90 days** of a daily one; where there is older history, **All** above the chart shows every value, and **12 months** or **90 days** goes back. A quarterly or yearly Metric shows all its values. The shaded band is the Target Range, a dashed line is Ziffr's forecast, and a ringed point marks a period that has a question or task.
 
 **Click a point to ask someone about it.** A small box opens, "New Action about" that period, with the value:
 
@@ -295,7 +301,7 @@ See [Actions](15-actions.md) for what happens next; the Questions and Tasks you 
 
 The **Comparisons** box sets the latest value against earlier spans.
 
-At the top it shows the **Value** of the latest period, its **Target** ("(series)" when it comes from the Target Series) and its **Attainment**: how far the value reaches its target, as a percentage where higher is always better. Attainment is green from 100 % up, red below. It is computed one of two ways, set for the Workspace on **Workspace → General** and changed for one Metric under **Edit details…**. Point at the Attainment to see which:
+**Attainment** says how far the value reaches its target, as a percentage where higher is always better. It stands under the target [at the top of the tab](#the-latest-numbers), green when on target and red when off it. It is computed one of two ways, set for the Workspace on **Workspace → General** and changed for one Metric under **Edit details…**. Point at the Attainment to see which:
 
 - **By ratio** divides the value by the target, or the target by the value when lower is better. With a target of at least 10, a value of 5 is 50 %; with a target of at most 10, a value of 5 is 200 %. A ratio means nothing for a target at or below 0, or for a value at or below 0 when lower is better, so there the difference to the target is shown instead, such as "3 € above target", or "6.5 pts below target" for a percentage. This is how Ziffr computed Attainment up to version 0.9.0, and what every Workspace uses until an Owner or Admin changes it.
 - **By distance** counts the distance to the target in steps of the target's size. With a target of at least 10, a value of 5 is 50 %; with a target of at most 10, a value of 5 is 150 %; with a target of at least −10, a value of −5 is 150 %. Only a target of 0 has no percentage.
@@ -304,7 +310,7 @@ For "higher is better" with a target above 0, the two give the same number.
 
 A Widget on a dashboard shows the same Attainment in the strip under its value. **Target** in the Widget's **Comparisons** menu shows or hides it there, apart from the periods (see [Dashboards](12-dashboards.md#comparisons)).
 
-Below is one row per **Comparison** that fits the Metric's period: "vs previous period", DoD, WoW, MoM, QoQ, HoH and YoY (a monthly Metric has no DoD or WoW, a quarterly one has "vs previous period", QoQ, HoH and YoY, and a yearly one only YoY, which is its previous period). Quarters and half-years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, QoQ in May compares April and May with January and February. Each row shows the two spans with their values, the change, and the change in percent; each figure stays on one line, also on a phone. When a comparison cannot be made, the row says why, such as "No values for the earlier span", or that the Metric does not combine into longer periods (its Aggregation is "Does not combine").
+Below is one row per **Comparison** that fits the Metric's period: "vs previous period", DoD, WoW, MoM, QoQ, HoH and YoY (a monthly Metric has no DoD or WoW, a quarterly one has "vs previous period", QoQ, HoH and YoY, and a yearly one only YoY, which is its previous period). Quarters and half-years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, QoQ in May compares April and May with January and February. Each row shows the two spans with their values, the change, and the change in percent; each figure stays on one line, and on a phone the two spans stand under the comparison's name and its change. When a comparison cannot be made, the row says why, such as "No values for the earlier span", or that the Metric does not combine into longer periods (its Aggregation is "Does not combine").
 
 Two buttons choose how spans longer than the Metric's period are compared:
 
@@ -315,9 +321,9 @@ Two buttons choose how spans longer than the Metric's period are compared:
 
 ### Breakdown
 
-A **Breakdown** splits one value into labelled rows, such as revenue by country. The box shows the rows of the latest period that has one, largest first. Buttons above it switch between the last six periods with a Breakdown.
+A **Breakdown** splits one value into labelled rows, such as revenue by country. The box shows the rows of the latest period that has one, largest first, each with a bar measured against the largest. Buttons above it switch between the last six periods with a Breakdown.
 
-When the rows add up to the total, a **Share** column shows each row's part. When they do not, a note says so: the total stays the Metric's value. Rates, for example, never add up. With no Breakdown yet, the box explains how to send one: add rows on the form, or send one line per row, such as "Germany 61,200".
+When the rows add up to the total, each row also shows its share of it. When they do not, a note says so: the total stays the Metric's value. Rates, for example, never add up. With no Breakdown yet, the box explains how to send one: add rows on the form, or send one line per row, such as "Germany 61,200".
 
 A row can be a **part** of another row of the same Breakdown, such as a city of a country: paste a third column headed **Parent** with the name of the row it belongs to (see **Breakdown (optional)** below), or send `parent` with the row through the API. A Breakdown may go down 4 levels and hold 200 rows, every name is used once, and a row cannot be a part of itself or of its own parts; Ziffr refuses a list that breaks one of these and says which row is the problem. This box shows the rows at the top, which are the ones that add up to the value; a View Design's **tree** mark (see **Dashboards**) draws every level.
 
@@ -352,6 +358,12 @@ The Metric Owner and the Metric's **Editors** change this tab. Everyone else see
 | **✕** on a row | Removes the row. A saved one is removed after you confirm. |
 | **Note, for everyone who reads it** | A short note saved with the changed rows, such as "Budget 2027". |
 | **Save … changes** | Saves the changed rows. Rows without a period or a number are pointed out and not saved. |
+
+### Open questions and tasks, and the latest values
+
+**Open questions and tasks** lists up to three Actions that are still open, newest period first, each with who it is assigned to; it is not shown when none is open. **All questions and tasks** opens the History tab.
+
+**Latest values** lists the last five values, oldest on top. Each period opens [its own page](#a-periods-page), and **All history** opens the History tab.
 
 ## The History tab
 

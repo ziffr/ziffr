@@ -6,7 +6,6 @@
     "apps/web/src/components/alerts.tsx": { "<button>": 3, "<input>": 2, "<select>": 2 },
     "apps/web/src/components/announcement-line.tsx": { "<button>": 2 },
     "apps/web/src/components/announcements-editor.tsx": { "<input>": 3, "<select>": 2, "<table>": 1 },
-    "apps/web/src/components/compare-table.tsx": { "<table>": 1 },
     "apps/web/src/components/dashboard-add.tsx": { "<button>": 1 },
     "apps/web/src/components/dashboard-switcher.tsx": { "<button>": 1 },
     "apps/web/src/components/delete-metrics.tsx": { "<input>": 1 },

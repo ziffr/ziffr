@@ -2,14 +2,17 @@
 // alike and none spaces itself by hand. A template only lays out what it is given: what a person may see is decided by
 // the page, through the core, before it gets here.
 import { useId } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 /** What every page template takes: the title, a line under it, the page's actions and, two levels down or more, the trail. */
 export type PageTemplateProps = {
-  title: string;
+  title: React.ReactNode;
   sub?: React.ReactNode;
+  /** `actions` is only one small button (a menu): on a phone it stays beside the title instead of taking a row of its own. */
+  besideTitle?: boolean;
   /** Buttons and links of the whole page; one `default` button at most. */
   actions?: React.ReactNode;
   /** A `Breadcrumb` above the title. */
@@ -17,11 +20,11 @@ export type PageTemplateProps = {
   children: React.ReactNode;
 };
 
-function Head({ title, sub, actions, trail }: Omit<PageTemplateProps, "children">) {
+function Head({ title, sub, actions, trail, besideTitle }: Omit<PageTemplateProps, "children">) {
   return (
     <>
       {trail && <div className="mb-2">{trail}</div>}
-      <PageHeader title={title} sub={sub}>{actions}</PageHeader>
+      <PageHeader title={title} sub={sub} besideTitle={besideTitle}>{actions}</PageHeader>
     </>
   );
 }
@@ -42,18 +45,73 @@ export function ListPage({ filters, children, ...head }: PageTemplateProps & { /
   );
 }
 
+/** The parts of a detail page that run the whole width, above and below its two columns. */
+type DetailPageSlots = {
+  /** What stands under the header, over both columns: notices about the thing, then its tabs. */
+  above?: React.ReactNode;
+  /** The page's one main action, full width above the tab bar of a phone. Hide its copy in `actions` below 768 px. */
+  phoneAction?: React.ReactNode;
+};
+
 /** A page about one thing: the main column, and an optional aside that stands beside it where there is room and below it where there is not. */
-export function DetailPage({ aside, asideLabel, children, ...head }: PageTemplateProps & ({ aside?: undefined; asideLabel?: undefined } | { aside: React.ReactNode; /** Names the aside for screen readers, such as "About this metric". */ asideLabel: string })) {
+export function DetailPage({ aside, asideLabel, above, phoneAction, children, ...head }: PageTemplateProps & DetailPageSlots & ({ aside?: undefined; asideLabel?: undefined } | { aside: React.ReactNode; /** Names the aside for screen readers, such as "About this metric". */ asideLabel: string })) {
   return (
     <>
       <Head {...head} />
+      {above}
       <div className="flex flex-wrap items-start gap-3">
         {/* The main column takes nearly all the spare width; the aside drops below once the two no longer fit. */}
         <div className={cn(stack, "flex-[999_1_35rem]")}>{children}</div>
         {aside && <aside aria-label={asideLabel} className={cn(stack, "flex-[1_1_18rem]")}>{aside}</aside>}
       </div>
+      {/* Stays under the thumb while the page scrolls; from 768 px the same action is among `actions`. */}
+      {phoneAction && <div className="sticky bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] z-20 -mx-4 mt-3 bg-background px-4 py-2 md:hidden [&>button]:h-13 [&>button]:text-base">{phoneAction}</div>}
     </>
   );
+}
+
+/** One card of a screen: its heading, what switches or adds to the card beside it, and its content. */
+export function PageCard({ title, action, children, className, cardClassName, ...props }: Omit<React.ComponentProps<"section">, "title"> & { title: React.ReactNode; action?: React.ReactNode; /** Classes of the card itself, such as a tinted ground for what waits on someone. */ cardClassName?: string }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className={cn("min-w-0", className)} {...props}>
+      <Card className={cn("h-full gap-3", cardClassName)}>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--card-spacing)">
+          <h2 id={id} className="text-base leading-snug font-semibold">{title}</h2>
+          {action}
+        </div>
+        <CardContent>{children}</CardContent>
+      </Card>
+    </section>
+  );
+}
+
+/**
+ * The numbers that matter, first on a screen: one card of up to three `Figure`s. On a phone the first one takes the
+ * whole row and its number is the largest.
+ */
+export function Figures({ children, label }: { children: React.ReactNode; /** Names the group for screen readers. */ label: string }) {
+  return (
+    <Card role="group" aria-label={label} className="py-0">
+      <dl className="grid grid-cols-2 sm:grid-cols-3 sm:divide-x sm:divide-border max-sm:[&>:first-child]:col-span-2 max-sm:[&>:first-child]:border-b max-sm:[&>:first-child_[data-figure]]:text-5xl max-sm:[&>:nth-child(3)]:border-l">{children}</dl>
+    </Card>
+  );
+}
+
+/** One cell of `Figures`: what the number is, the number, and a line or two that judge it. */
+export function Figure({ label, note, children }: { label: React.ReactNode; note?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 border-border p-(--card-spacing)">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd data-figure className="text-2xl leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl">{children}</dd>
+      {note && <dd className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{note}</dd>}
+    </div>
+  );
+}
+
+/** The quiet link at the foot of a card to where all of it is. */
+export function CardMore({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} scroll={false} className="mt-1 inline-flex min-h-8 items-center text-sm font-medium max-md:min-h-11 pointer-coarse:min-h-11">{children}</Link>;
 }
 
 /** A page that is one form: a narrow column, so lines and fields stay easy to read. */

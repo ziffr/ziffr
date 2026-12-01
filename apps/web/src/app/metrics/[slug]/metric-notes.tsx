@@ -3,6 +3,8 @@
 // Server only: the core gives them to this person (@ziffr/core/value-notes), and the page draws what it got.
 import Link from "next/link";
 import { ValueNoteText, type NoteNumbers } from "@/components/value-note";
+import { PageCard } from "@/components/page-templates";
+import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { periodRecordUrl } from "@/lib/period-record-url";
 import { currentValueNotes, periodValueNotes, type PeriodNotes, type ShownNote } from "@ziffr/core/value-notes";
 import { formatValue } from "@ziffr/core/format";
@@ -50,13 +52,12 @@ export function LatestNote({ notes: { latest, last }, yearStart, metric, numberS
   const label = periodLabel(last, metric.period, yearStart);
   const [newest, ...others] = latest.current;
   const href = notesUrl(metric.slug, last);
-  if (!newest) return latest.mayWrite ? <p className="mb-3"><Link href={href} className={link}>Add a note on {label}</Link></p> : null;
+  if (!newest) return latest.mayWrite ? <p><Link href={href} className={link}>Add a note on {label}</Link></p> : null;
   return (
-    <section aria-label={`Note on ${label}`} className="mb-4 stock rounded-[var(--radius-card)] p-3 sm:p-4">
-      <h2 className="mb-1.5 text-xs text-muted-foreground">Note on {label}</h2>
+    <PageCard title={`Note on ${label}`}>
       <ValueNoteText note={newest} metric={metric} numberStyle={numberStyle} />
       <Link href={href} className={`${link} mt-1`}>{others.length ? `${others.length} more, and the history` : latest.mayWrite ? "Add or change notes" : "Open this period"}</Link>
-    </section>
+    </PageCard>
   );
 }
 
@@ -78,7 +79,7 @@ export const noteSpan = (notes: MetricNotes) => (anyListed(notes) ? "lg:col-span
 
 /** The head of the Note column, there while a listed period has a note and the screen has room for it. */
 export function NoteHead({ notes }: { notes: MetricNotes }) {
-  return anyListed(notes) ? <th className="w-2/5 pb-2 pl-3 font-normal max-lg:hidden">Note</th> : null;
+  return anyListed(notes) ? <TableHead className="w-2/5 max-lg:hidden">Note</TableHead> : null;
 }
 
 /** One row of the latest values with its note: in the column on a large screen, else in a row of its own under it. */
@@ -87,11 +88,11 @@ export function RowWithNote({ notes, row, metric, numberStyle, children }: Of & 
   const note = mine && <ListedNote notes={mine} period={row.period_start} metric={metric} numberStyle={numberStyle} />;
   return (
     <>
-      <tr className="border-t">
+      <TableRow className={note ? "max-lg:border-0" : undefined}>
         {children}
-        {anyListed(notes) && <td className="py-2 pl-3 align-top max-lg:hidden">{note}</td>}
-      </tr>
-      {note && <tr className="lg:hidden"><td colSpan={4} className="pb-2">{note}</td></tr>}
+        {anyListed(notes) && <TableCell className="align-top whitespace-normal max-lg:hidden">{note}</TableCell>}
+      </TableRow>
+      {note && <TableRow className="lg:hidden"><TableCell colSpan={4} className="whitespace-normal">{note}</TableCell></TableRow>}
     </>
   );
 }
@@ -102,8 +103,7 @@ export function CalculatedValues({ notes, metric, numberStyle, yearStart }: Of &
   const { calculated, noted, latest } = notes;
   if (!calculated.length || (!anyListed(notes) && !latest?.mayWrite)) return null;
   return (
-    <section className="stock rounded-[var(--radius-card)] p-5 lg:col-span-2">
-      <h2 className="mb-3 font-medium">Latest values</h2>
+    <PageCard title="Latest values" className="lg:col-span-2">
       <ul className="divide-y divide-border">
         {calculated.map((p) => (
           <li key={p.period} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-2 text-sm lg:grid-cols-[9rem_8rem_minmax(0,1fr)]">
@@ -113,6 +113,6 @@ export function CalculatedValues({ notes, metric, numberStyle, yearStart }: Of &
           </li>
         ))}
       </ul>
-    </section>
+    </PageCard>
   );
 }

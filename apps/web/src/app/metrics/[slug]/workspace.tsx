@@ -11,6 +11,8 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { Metric, Point, Profile } from "@ziffr/core/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { PageCard } from "@/components/page-templates";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import { periodRecordUrl } from "@/lib/period-record-url";
 
@@ -24,7 +26,13 @@ export function MetricWorkspace({
   viewer,
   yearStart,
   numberStyle,
+  title,
+  range,
 }: {
+  /** The chart card's heading: the stretch of history it draws. */
+  title: string;
+  /** The switch between the recent stretch and all of it, where there is older history. */
+  range?: React.ReactNode;
   /** The workspace's year start, for naming periods. */
   yearStart: YearStart;
   /** How the workspace writes numbers. */
@@ -55,32 +63,32 @@ export function MetricWorkspace({
   };
 
   return (
-    <div className="stock rounded-[var(--radius-card)] p-4">
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+    <PageCard title={title} action={range}>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5"><MousePointerClick className="size-3.5" /> Click a point to ask someone about it</span>
-        <span className="flex items-center gap-3">
+        <span className="flex flex-wrap items-center gap-3">
           <Legend className="bg-[var(--target-band)]" label="Target range" />
           {forecast && <Legend className="border-t-2 border-dashed border-[var(--muted-foreground)]" label="Forecast" />}
           {!forecast && forecastNote && <span>{forecastNote}</span>}
           {markers.length > 0 && <Legend className="rounded-full border border-chart-5 bg-chart-5/25" label="Action" />}
         </span>
       </div>
-      <MetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} />
+      <MetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
       {selected && point && (
-        <div className="mt-3 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3">
-          <div className="mb-2 flex items-center gap-2 text-sm">
+        <div className="mt-3 rounded-[var(--radius-control)] border border-border bg-muted p-3">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
             <MessageSquarePlus className="size-4 text-primary" />
             <span className="font-medium">New Action about {periodLabel(selected, metric.period, yearStart)}</span>
             <span className="fig text-muted-foreground">{formatValue(metric, point.value, numberStyle)}</span>
             <Link href={periodRecordUrl(metric.slug, selected)} className="text-xs underline">Open this period</Link>
-            <button onClick={() => setSelected(null)} className="ml-auto text-muted-foreground hover:text-foreground" aria-label="Cancel"><X className="size-4" /></button>
+            <Button variant="ghost" size="icon-sm" onClick={() => setSelected(null)} className="ml-auto" aria-label="Cancel"><X /></Button>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="flex shrink-0 items-center gap-2 text-sm">
               Assign to
-              <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
-                {others.map((p) => <option key={p.id} value={p.id}>{p.name.split(" ")[0]} ({p.role})</option>)}
-              </select>
+              <NativeSelect aria-label="Assign to" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+                {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name.split(" ")[0]} ({p.role})</NativeSelectOption>)}
+              </NativeSelect>
             </label>
             <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} className="min-h-9 flex-1" />
             <Button
@@ -97,7 +105,7 @@ export function MetricWorkspace({
           </div>
         </div>
       )}
-    </div>
+    </PageCard>
   );
 }
 

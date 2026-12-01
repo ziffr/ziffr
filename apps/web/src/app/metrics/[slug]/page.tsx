@@ -6,9 +6,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock, MessageSquare, Sigma } from "lucide-react";
 import { getAllSeries, getAttainmentMethod, getBreakdowns, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
-import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
+import { ATTAINMENT_METHOD_LABEL, attainmentMethodNote, methodFor } from "@ziffr/core/attainment-method";
 import { CompareTable } from "@/components/compare-table";
-import { resolverFrom } from "@ziffr/core/compare";
+import { attainmentShown, attainmentText, gapText, resolverFrom, summary } from "@ziffr/core/compare";
 import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
 import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
@@ -40,7 +40,7 @@ import { can } from "@ziffr/core/actor";
 import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedChoices, feedNames } from "@ziffr/core/feeds";
 import { mcpAddress } from "@/lib/remote-mcp";
-import { formatNumber, formatPercent, formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
+import { formatNumber, formatPercent, formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL, targetStatus } from "@ziffr/core/format";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
 import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
@@ -48,7 +48,12 @@ import { SEASON_LENGTH } from "@ziffr/core/suitability";
 import { rankCorrelations } from "@ziffr/core/correlation";
 import { AnalysisTab } from "./analysis-tab";
 import { readyFor } from "@ziffr/core/analysis-picker";
-import { PageHeader } from "@/components/page-header";
+import { CardMore, DetailPage, Figure, Figures, PageCard } from "@/components/page-templates";
+import { SegmentLinks } from "@/components/segment-links";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { chartRange } from "./chart-range";
+import { RecordValue } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
@@ -77,6 +82,7 @@ import { countView } from "@/lib/count-view";
 import { periodRecordUrl } from "@/lib/period-record-url";
 import { teamsPreview } from "@ziffr/core/teams-api";
 
+// What the forecast and the analyses of a daily Metric work from.
 const DAILY_WINDOW = 90;
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -106,19 +112,19 @@ const createdNoteFor = (created: string | undefined, canEdit: boolean, actor: Pa
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
 function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[] }) {
   return (
-    <div className="mb-4 stock rounded-[var(--radius-card)] p-4 text-sm">
+    <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
       {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
       {demo && !derived && <>{" "}<Link href="/connectors/sources" className="font-medium underline">Go to Sources</Link> to answer it.</>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
-    </div>
+    </CardContent></Card>
   );
 }
 
 /** What a person sees for a Metric that is not shared with them: who owns it, and a way to ask for access. */
 function NotShared({ metric, owner }: { metric: { id: number; name: string }; owner?: { name: string } }) {
   return (
-    <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm">
+    <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-border p-8 text-center text-sm">
       <Lock className="mx-auto mb-2 size-6 text-muted-foreground" />
       <p className="font-medium">{metric.name} isn’t shared with you</p>
       <p className="mt-1 text-muted-foreground">{owner ? `${owner.name} owns it.` : "Its owner can share it with you."}</p>
@@ -127,7 +133,7 @@ function NotShared({ metric, owner }: { metric: { id: number; name: string }; ow
   );
 }
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string }> }) {
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
@@ -223,121 +229,133 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Value Notes as the core gives them to this person (spec 0064).
   const notes = await metricNotes(actor, metric, { history: tab === "history", rows: obs, points: all });
 
+  // The links that switch one card of the Overview keep what the other cards show.
+  const kept: Record<string, string> = { ...(sp.range === "all" ? { range: "all" } : {}), ...(sp.full ? { full: "1" } : {}), ...(sp.bp ? { bp: sp.bp } : {}) };
+  const view = (change: Record<string, string | null>) => at(Object.fromEntries(Object.entries({ ...kept, ...change }).filter((e): e is [string, string] => e[1] !== null)));
+  const chart = chartRange(all, metric.period, sp.range === "all");
+  // Attainment of the latest value, worked out as the Comparisons do (GLOSSARY: Attainment).
+  const judged = summary(metric, resolve, tSeries, { keys: [], yearStart, attainmentMethod });
+  const attainment = kind.addedUp && !now.fromSeries ? null : attainmentShown(judged.attainment) ? `Attainment ${attainmentText(judged.attainment, numberStyle, 1)}` : judged.gap !== null ? gapText(metric, judged.gap, numberStyle) : null;
+  const judgedBy = { ...shown, target_min: now.min, target_max: now.max };
+  const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
+  // Only Actions this person may read (`readableActions`).
+  const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
+  const hasAside = tab === "overview" && (open.length > 0 || kind.breakdown || (!derivedProblem && all.length > 0));
+  const aside = hasAside ? {
+    asideLabel: "About this metric",
+    aside: (
+      <>
+        {open.length > 0 && (
+          <PageCard title="Open questions and tasks" cardClassName="bg-ring/8">
+            <ul className="flex flex-col divide-y divide-border">
+              {open.slice(0, 3).map((a) => (
+                <li key={a.id}>
+                  <Link href={`/actions/${a.id}`} className="flex min-h-11 flex-col justify-center py-1.5 text-sm no-underline hover:underline">
+                    <span className="font-medium">{approvalQuestionForWeb(a.question)}</span>
+                    <span className="text-xs text-muted-foreground">{periodLabel(a.period_start, metric.period, yearStart, true)}{a.breakdown_label ? `, on ${a.breakdown_label}` : ""} · Assigned to {peopleById[a.assignee_id]?.name ?? "someone"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <CardMore href="?tab=history">All questions and tasks</CardMore>
+          </PageCard>
+        )}
+        {kind.breakdown && (
+          <PageCard title="Breakdown" action={bdPeriods.length > 0 && <SegmentLinks label="Breakdown period" items={bdPeriods.slice(-6).map((p) => ({ label: periodLabel(p, metric.period, yearStart, true), href: view({ bp: p }), on: p === bdPeriod }))} />}>
+            {bdRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
+            ) : (
+              <BreakdownBars rows={bdRows.map((r) => ({ label: r.label, value: r.value, words: formatValue(metric, r.value, numberStyle), share: bdAdds ? formatPercent((r.value / bdSum) * 100, numberStyle) : null }))} />
+            )}
+            {bdRows.length > 0 && bdTotal !== null && !bdAdds && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                These rows don’t add up to the total ({formatValue(metric, bdTotal, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
+              </p>
+            )}
+          </PageCard>
+        )}
+        {!derivedProblem && all.length > 0 && (
+          <PageCard title="Latest values">
+            {/* Reads like the chart: oldest on top, newest at the bottom. */}
+            <ul className="flex flex-col divide-y divide-border text-sm">
+              {all.slice(-5).map((p) => (
+                <li key={p.period} className="flex items-center justify-between gap-3 py-1.5 max-md:py-0">
+                  <span className="flex flex-wrap items-center gap-2"><Link href={periodRecordUrl(metric.slug, p.period)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(p.period, metric.period, yearStart)}</Link>{pending.includes(p.period) && mark(p.period, true)}</span>
+                  <span className="fig">{formatValue(metric, p.value, numberStyle)}</span>
+                </li>
+              ))}
+            </ul>
+            <CardMore href="?tab=history">All history</CardMore>
+          </PageCard>
+        )}
+      </>
+    ),
+  } : {};
+
+  const header = {
+    title: (
+      <span className="flex flex-wrap items-center gap-2">
+        {metric.name}
+        {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
+      </span>
+    ),
+    sub: metric.description,
+    besideTitle: !isOwner && !canEdit,
+    // Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu.
+    actions: (
+      <MetricToolbar
+        id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={record} askable={askable} canEdit={canEdit}
+        share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
+        canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
+        archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
+      />
+    ),
+    phoneAction: record ? <RecordValue offer={record} wide /> : undefined,
+    above: (
+      <>
+        <ArchivedNote archivedAt={metric.archived_at ?? null} /><MetricTagChips actor={actor} metricId={metric.id} />
+        <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo} />
+        {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
+        {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-3" />}
+        <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
+      </>
+    ),
+  };
+
   return (
     <>
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            {metric.name}
-            {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
-          </span>
-        }
-        sub={metric.description}
-        besideTitle={!isOwner && !record}
-      >
-        {/* Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu. */}
-        <MetricToolbar
-          id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={record} askable={askable} canEdit={canEdit}
-          share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
-          canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
-          archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
-        />
-      </PageHeader>
-      <ArchivedNote archivedAt={metric.archived_at ?? null} /><MetricTagChips actor={actor} metricId={metric.id} />
-      <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo} />
-      {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
-      {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-4" />}
-
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-        <Stat label={last ? `Latest, ${periodLabel(last.period, metric.period, yearStart)}` : "Latest"}>
-          <span className="flex flex-wrap items-center gap-2">{last ? formatValue(metric, last.value, numberStyle) : "–"}{last && kind.unapproved.includes(last.period) && (soFar.includes(last.period) ? <SoFarMark /> : <NotApprovedMark />)}<TargetChip numberStyle={numberStyle} metric={{ ...shown, target_min: now.min, target_max: now.max }} value={last?.value} /></span>
-        </Stat>
-        <Stat label="Change vs. previous period">
-          <Change numberStyle={numberStyle} pct={change} size="size-5" />
-        </Stat>
-        <Stat wide label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={targetNote(metric, now.fromSeries ? now.period : undefined, tSeries.length > 0, yearStart, numberStyle)}>
-          <span className="fig">{kind.addedUp && !now.fromSeries ? "–" : now.words}</span>
-        </Stat>
-      </div>
-
-      <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />
-
-      <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
+      <DetailPage {...header} {...aside}>
 
       {tab === "overview" && (
-        <div className="space-y-6">
+        <>
+          <Figures label="The latest numbers">
+            <Figure label={last ? `Latest, ${periodLabel(last.period, metric.period, yearStart)}` : "Latest"}
+              note={last && (kind.unapproved.includes(last.period) || targetStatus(judgedBy, last.value)) ? <>{kind.unapproved.includes(last.period) && mark(last.period)}<TargetChip numberStyle={numberStyle} metric={judgedBy} value={last.value} /></> : undefined}>
+              {last ? formatValue(metric, last.value, numberStyle) : "–"}
+            </Figure>
+            <Figure label={prev ? `Change vs. ${periodLabel(prev.period, metric.period, yearStart)}` : "Change vs. previous period"} note={prev && <span className="fig">{last.value > prev.value ? "+" : ""}{formatValue(metric, last.value - prev.value, numberStyle)}</span>}>
+              <Change numberStyle={numberStyle} pct={change} size="size-6" />
+            </Figure>
+            <Figure label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={<>
+              {attainment && <span title={attainmentMethodNote(judged.method)} className={cn("fig font-medium", judged.onTarget !== null && (judged.onTarget ? "text-good" : "text-destructive"))}>{attainment}</span>}
+              <span>{targetNote(metric, now.fromSeries ? now.period : undefined, tSeries.length > 0, yearStart, numberStyle)}</span>
+            </>}>
+              {kind.addedUp && !now.fromSeries ? "–" : now.words}
+            </Figure>
+          </Figures>
+          <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
-            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={points} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
+            <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
           )}
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section className="stock rounded-[var(--radius-card)] p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">Comparisons</h2>
-                <nav aria-label="Comparison mode" className="flex gap-1 text-sm sm:text-xs">
-                  <Link href={at()} scroll={false} aria-current={!sp.full ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2 sm:py-1", !sp.full ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>To date</Link>
-                  <Link href={at({ full: "1" })} scroll={false} aria-current={sp.full ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2 sm:py-1", sp.full ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>Full periods</Link>
-                </nav>
-              </div>
-              {/* Worked out on the server (it takes a function), from the formula as it is. */}
-              <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolve} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} />
-            </section>
-
-            {kind.breakdown && (
-              <section className="stock rounded-[var(--radius-card)] p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-medium">Breakdown</h2>
-                  {bdPeriods.length > 0 && (
-                    <nav aria-label="Breakdown period" className="flex flex-wrap gap-1">
-                      {bdPeriods.slice(-6).map((p) => (
-                        <Link key={p} href={at({ bp: p })} scroll={false} aria-current={p === bdPeriod ? "true" : undefined} className={cn("rounded-[var(--radius-control)] px-2 py-1 text-xs no-underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:text-sm", p === bdPeriod ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>
-                          {periodLabel(p, metric.period, yearStart, true)}
-                        </Link>
-                      ))}
-                    </nav>
-                  )}
-                </div>
-                {bdRows.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
-                ) : (
-                  <>
-                    <table className="w-full text-sm">
-                      <thead className="text-left text-xs text-muted-foreground">
-                        <tr><th className="pb-2 font-normal">Row</th><th className="pb-2 text-right font-normal">Value</th>{bdAdds && <th className="pb-2 text-right font-normal">Share</th>}</tr>
-                      </thead>
-                      <tbody>
-                        {bdRows.map((r) => {
-                          const code = countryCode(r.label);
-                          return (
-                            <tr key={r.label} className="border-t border-border">
-                              <td className="py-2">
-                                <span className="flex items-center gap-2">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  {code && <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 rounded-[2px] object-cover" />}
-                                  {r.label}
-                                </span>
-                              </td>
-                              <td className="fig py-2 text-right">{formatValue(metric, r.value, numberStyle)}</td>
-                              {bdAdds && <td className="fig py-2 text-right text-muted-foreground">{formatPercent((r.value / bdSum) * 100, numberStyle)}</td>}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                    {bdTotal !== null && !bdAdds && (
-                      <p className="mt-3 text-xs text-muted-foreground">
-                        These rows don’t add up to the total ({formatValue(metric, bdTotal, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
-                      </p>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
-          </div>
-        </div>
+          <PageCard title="Comparisons" action={<SegmentLinks label="Comparison mode" items={[{ label: "To date", href: view({ full: null }), on: !sp.full }, { label: "Full periods", href: view({ full: "1" }), on: Boolean(sp.full) }]} />}>
+            {/* Worked out on the server (it takes a function), from the formula as it is. */}
+            <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolve} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} figures={false} />
+          </PageCard>
+        </>
       )}
 
       {tab === "analysis" && (
@@ -345,48 +363,45 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "targets" && (
-        <section className="stock max-w-2xl rounded-[var(--radius-card)] p-5">
-          <h2 className="font-medium">Targets and projections</h2>
+        <PageCard title="Targets and projections" className="max-w-2xl">
           <TargetsExplained metric={shown} style={numberStyle} />
           {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
             <TargetsEditor metric={shown} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />
           )}
           {!canEdit && kind.ownTargets && <p className="mt-3 text-xs text-muted-foreground">Only {peopleById[metric.owner_id]?.name ?? "the owner"} and people it is shared with as Editor change them.</p>}
-        </section>
+        </PageCard>
       )}
 
       {tab === "history" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <CalculatedValues notes={notes} metric={shown} numberStyle={numberStyle} yearStart={yearStart} />
           {!metric.formula && (
-            <section className={cn("stock rounded-[var(--radius-card)] p-5", noteSpan(notes))}>
-              {/* Paste history is offered to whoever submits for the Metric on the web form; the core checks again when they paste. */}
-              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3"><h2 className="font-medium">Latest values</h2><HistoryLinks slug={metric.slug} download={!demo} paste={mayPaste(metric, tokens, actor.personId)} /></div>
+            // Paste history is offered to whoever submits for the Metric on the web form; the core checks again when they paste.
+            <PageCard title="Latest values" className={noteSpan(notes)} action={<HistoryLinks slug={metric.slug} download={!demo} paste={mayPaste(metric, tokens, actor.personId)} />}>
               {obs.length === 0 ? <p className="text-sm text-muted-foreground">No values yet.</p> : (
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs text-muted-foreground">
-                    <tr><th className="pb-2 font-normal">Period</th><th className="pb-2 text-right font-normal">Value</th><th className="pb-2 pl-3 font-normal">From</th><th className="pb-2 font-normal">Submitted by</th><NoteHead notes={notes} /></tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow><TableHead>Period</TableHead><TableHead className="text-right">Value</TableHead><TableHead>From</TableHead><TableHead>Submitted by</TableHead><NoteHead notes={notes} /></TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {obs.map((o) => (
                       <RowWithNote key={o.id} notes={notes} row={o} metric={shown} numberStyle={numberStyle}>
-                        <td className="py-2"><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{pending.includes(o.period_start) && <> {soFar.includes(o.period_start) ? <SoFarMark /> : <NotApprovedMark short />}</>}</td>
-                        <td className="py-2 text-right">
+                        <TableCell><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{pending.includes(o.period_start) && <> {soFar.includes(o.period_start) ? <SoFarMark /> : <NotApprovedMark short />}</>}</TableCell>
+                        <TableCell className="text-right">
                           <span className="fig">{formatValue(metric, o.value, numberStyle)}</span>
                           {o.original_value !== null && <span className="block text-xs text-muted-foreground"><span className="line-through">{formatValue(metric, o.original_value, numberStyle)}</span> corrected</span>}
                           <ValueMarks pastedBy={pasted.has(o.id) ? (peopleById[o.submitter_id ?? ""]?.name ?? "someone") : null} imported={Boolean(o.imported)} />
-                        </td>
-                        <td className="py-2 pl-3 text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}{o.access_key_id && keyNames[o.access_key_id] ? ` · ${keyNames[o.access_key_id]}` : null}</td>
-                        <td className="py-2">{actor.role !== "guest" && !o.submitter_id && o.submitted_by_name ? <span>{o.submitted_by_name} <span className="text-muted-foreground">(imported)</span></span> : <Person p={o.submitter_id ? peopleById[o.submitter_id] : undefined} />}<EnteredBy by={o.entered_by && actor.role !== "guest" ? (peopleById[o.entered_by]?.name ?? "Someone") : null} importedName={o.entered_by_name} guest={actor.role === "guest"} /></td>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}{o.access_key_id && keyNames[o.access_key_id] ? ` · ${keyNames[o.access_key_id]}` : null}</TableCell>
+                        <TableCell>{actor.role !== "guest" && !o.submitter_id && o.submitted_by_name ? <span>{o.submitted_by_name} <span className="text-muted-foreground">(imported)</span></span> : <Person p={o.submitter_id ? peopleById[o.submitter_id] : undefined} />}<EnteredBy by={o.entered_by && actor.role !== "guest" ? (peopleById[o.entered_by]?.name ?? "Someone") : null} importedName={o.entered_by_name} guest={actor.role === "guest"} /></TableCell>
                       </RowWithNote>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               )}
-            </section>
+            </PageCard>
           )}
-          <section className="stock rounded-[var(--radius-card)] p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-medium"><MessageSquare className="size-4" /> Questions and tasks</h2>
+          <PageCard title={<span className="flex items-center gap-2"><MessageSquare aria-hidden className="size-4" /> Questions and tasks</span>}>
             {actions.length === 0 ? <p className="text-sm text-muted-foreground">None yet. Click a point on the chart in Overview to ask about it.</p> : (
               <ul className="divide-y">
                 {[...actions].sort((a, b) => a.period_start.localeCompare(b.period_start)).map((a) => (
@@ -401,18 +416,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 ))}
               </ul>
             )}
-          </section>
+          </PageCard>
         </div>
       )}
 
       {tab === "settings" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <section className="stock rounded-[var(--radius-card)] p-5 text-sm">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="font-medium">Description</h2>
-              {canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}
-            </div>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <PageCard title="Description" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
               <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
               <div className="col-span-2">
@@ -436,24 +447,39 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 </>
               )}
             </dl>
-          </section>
+          </PageCard>
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
           {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}
         </div>
       )}
+      </DetailPage>
     </>
   );
 }
 
-/** One figure card; on a phone the cards sit two to a row, and a `wide` one takes the whole row. */
-function Stat({ label, note, wide, children }: { label: string; note?: string; wide?: boolean; children: React.ReactNode }) {
+/** A Breakdown's rows (GLOSSARY: Breakdown), largest first, each with a bar against the largest. The page writes the words. */
+function BreakdownBars({ rows }: { rows: { label: string; value: number; words: string; share: string | null }[] }) {
+  const largest = Math.max(...rows.map((r) => Math.abs(r.value)));
   return (
-    <div className={cn("stock rounded-[var(--radius-card)] p-3 sm:p-4", wide && "col-span-2 sm:col-span-1")}>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{children}</div>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
-    </div>
+    <ul className="flex flex-col gap-2.5 text-sm">
+      {rows.map((r) => {
+        const code = countryCode(r.label);
+        return (
+          <li key={r.label}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {code && <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 shrink-0 rounded-[2px] object-cover" />}
+                {r.label}
+              </span>
+              <span className="fig text-right whitespace-nowrap">{r.words}{r.share && <span className="text-muted-foreground"> · {r.share}</span>}</span>
+            </div>
+            {largest > 0 && <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-chart-1" style={{ width: `${(Math.abs(r.value) / largest) * 100}%` }} /></div>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

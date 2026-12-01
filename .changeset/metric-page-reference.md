@@ -1,0 +1,5 @@
+---
+"@ziffr/web": minor
+---
+
+A Metric's page has a new layout. The latest value, the change and the target lead, the chart opens on the last 12 months with all of it one click away, open questions, the Breakdown and the latest values stand beside it, and on a phone Record a value is a wide button at the foot of the screen.
