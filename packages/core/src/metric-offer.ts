@@ -1,8 +1,10 @@
 // A new Metric offered for a Quick add that matches none (spec 0077, "Capture", ticket #1551; GLOSSARY: Quick add,
-// Kept Message, Metric, Metric Owner, Submitter). Any way in may ask whether there is an offer for a value of a Kept
-// Message and, after its sender said yes, accept it: the Metric is made, private to them, and the value is recorded.
-// Visibility: an offer is made only to a person who may create a Metric here (never a Guest, a Contact or a key), and
-// only for their own Kept Message. It is made of their own words. Whether there is one depends on the Metrics they
+// Kept Message, Metric, Metric Owner, Submitter). A way in that keeps the message may ask whether there is an offer for
+// a value of it and, after its sender said yes, accept it: the Metric is made, private to them, and the value is
+// recorded. A program that sends values for a person keeps no message: it gets the same offer for the name alone
+// (offersByName), and creates the Metric after the person's yes as it creates any Metric, under its key's rules.
+// Visibility: an offer is made only to a person who may create a Metric here (never a Guest or a Contact, and never to
+// a key as itself), and only of their own words. Whether there is one depends on the Metrics they
 // submit to or see, and on the Workspace's room for a Metric, which anyone who may create one is told anyway; a Metric
 // they do not see is never looked at by name.
 // Once only: a yes is taken while the Kept Message is claimed, and everything is checked again inside the claim. After
@@ -24,6 +26,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import { trialEndsAt } from "./trials";
 import { limitOf, metricCount } from "./workspace-limits";
+import type { Metric } from "./types";
 import { numberStyleOf, quickAddOf } from "./workspace-settings";
 
 /** The longest name offered, in characters, and the most words in it: more reads as a sentence, not as a name. */
@@ -41,6 +44,15 @@ export type MetricOffer = { part: number; words: string; name: string; value: nu
 /** What a way in passes on with a yes: the Kept Message, the value's place and the words the offer was for. */
 export type MetricOfferYes = { keptId: string; part: number; words: string; source: CaptureWay; sender?: string };
 
+/** The name these words give a new Metric, its first letter a capital, or null where they are no short name. */
+function offeredName(said: string, ctx: CaptureContext): string | null {
+  const name = said.trim().replace(/ +/g, " ");
+  if (name.length < 2 || name.length > NAME_CHARS || name.split(" ").length > NAME_WORDS || !NAME.test(name)) return null;
+  // "weight yesterday" names a day, which is not part of a name.
+  if (findPeriodWords(name, ctx.today, ctx.yearStartOf("day"), ctx.languages ?? DEFAULT_ANSWER_LANGUAGES, ctx.monthFirst ?? false).length) return null;
+  return name.charAt(0).toLocaleUpperCase() + name.slice(1);
+}
+
 /** A short name followed by one number ("Weight 75", "steps: 9000"), or null. Anything else is not offered: it could
  * not be told apart from a sentence, a period or a unit. */
 function nameAndValue(words: string, ctx: CaptureContext): { name: string; value: number } | null {
@@ -51,11 +63,8 @@ function nameAndValue(words: string, ctx: CaptureContext): { name: string; value
   const before = words.slice(0, from);
   // The number stands apart from the name.
   if (!/[\s:=]$/u.test(before)) return null;
-  const name = before.replace(/[\s:=]+$/u, "").trim().replace(/ +/g, " ");
-  if (name.length < 2 || name.length > NAME_CHARS || name.split(" ").length > NAME_WORDS || !NAME.test(name)) return null;
-  // "weight yesterday 75" names a day, which is not part of a name.
-  if (findPeriodWords(name, ctx.today, ctx.yearStartOf("day"), ctx.languages ?? DEFAULT_ANSWER_LANGUAGES, ctx.monthFirst ?? false).length) return null;
-  return { name: name.charAt(0).toLocaleUpperCase() + name.slice(1), value };
+  const name = offeredName(before.replace(/[\s:=]+$/u, ""), ctx);
+  return name === null ? null : { name, value };
 }
 
 /** The acting person's Workspace Role if they may create a Metric here now, read afresh, or null: not for a key, the
@@ -80,6 +89,16 @@ async function creatorRole(actor: Actor): Promise<WorkspaceRoleName | null> {
   return role;
 }
 
+/** Whether the words name a Metric the person submits to (`figures`) or only sees. Nothing is offered beside one. */
+async function namesTheirMetric(actor: Actor, words: string, metrics: Metric[], figures: CaptureFigure[]): Promise<boolean> {
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const known = [...figures, ...metrics.filter((m) => seen.has(m.id)).map((m) => ({ name: m.name, otherNames: otherNamesFrom(m.other_names) }))];
+  return figuresMentioned(words, known).length > 0;
+}
+
+/** The question every way in puts to the person: what would be made. */
+const question = (name: string) => `Create a new Metric “${name}”? It would be daily, a plain number without a unit, owned by you and shared with nobody, with you as its only Submitter. A later value for the same day replaces the earlier one.`;
+
 /** The offer for one value of these words, with the role to create it under, or null. */
 async function offered(actor: Actor, message: string, part: number): Promise<(MetricOffer & { role: WorkspaceRoleName; decimals: number }) | null> {
   if (typeof message !== "string" || message.length > CAPTURE_CHARS || !Number.isInteger(part) || part < 0) return null;
@@ -94,10 +113,7 @@ async function offered(actor: Actor, message: string, part: number): Promise<(Me
   const { words } = split.parts[part];
   const read = nameAndValue(words, context);
   if (!read || readCapture(words, figures, context).kind !== "no_match") return null;
-  // Nothing is offered beside a Metric of theirs, submitted to or only seen, that the words name.
-  const seen = await visibleMetricIds(ws, actor.personId, metrics);
-  const known = [...figures, ...metrics.filter((m) => seen.has(m.id)).map((m) => ({ name: m.name, otherNames: otherNamesFrom(m.other_names) }))];
-  if (figuresMentioned(words, known).length) return null;
+  if (await namesTheirMetric(actor, words, metrics, figures)) return null;
   // Only what the new Metric would then record is offered: the message is cut and read once more with it among them.
   const made: CaptureFigure = { id: OFFERED, name: read.name, otherNames: [], unit: "", format: "number", period: "day", rule: "overwrite" };
   const after = splitCapture(message, [...figures, made], context);
@@ -106,7 +122,7 @@ async function offered(actor: Actor, message: string, part: number): Promise<(Me
   if (reading.kind !== "value" || reading.figure !== OFFERED || reading.value !== read.value || reading.period !== null) return null;
   const decimals = Math.min(6, String(read.value).split(".")[1]?.length ?? 0);
   const shown = formatValue({ unit: "", unit_position: "after", decimals }, read.value, await numberStyleOf(ws));
-  const text = `Create a new Metric “${read.name}”? It would be daily, a plain number without a unit, owned by you and shared with nobody, with you as its only Submitter. A later value for the same day replaces the earlier one. Yes creates it and records ${shown} for today.`;
+  const text = `${question(read.name)} Yes creates it and records ${shown} for today.`;
   return { part, words, name: read.name, value: read.value, text, role, decimals };
 }
 
@@ -118,6 +134,24 @@ export async function metricOffer(actor: Actor, keptId: string, part: number): P
   if (!kept || kept.done.includes(part)) return null;
   const offer = await offered(actor, kept.message, part);
   return offer && { part, words: offer.words, name: offer.name, value: offer.value, text: offer.text };
+}
+
+/** What a program is given to create the offered Metric with once its user said yes: `metric` is the body of
+ * POST /api/v1/metrics, and makes the same Metric a yes in a chat makes (acceptMetricOffer). */
+export type NewMetricOffer = { text: string; metric: { name: string; unit: ""; format: "number"; period: "day"; submission_rule: "overwrite"; submit: true } };
+
+/** For each set of words a person calls one Metric, without a value: the offer of a new Metric of that name, or null.
+ * The rules are those of a Kept Message's offer: who may create, and only a short name that names no Metric the person
+ * submits to or sees. Changes nothing. */
+export async function offersByName(actor: Actor, words: string[]): Promise<(NewMetricOffer | null)[]> {
+  if (!(await creatorRole(actor))) return words.map(() => null);
+  const [{ metrics, mine }, context] = await Promise.all([candidatesOf(actor), contextOf(actor.workspaceId)]);
+  const figures = figuresOf(mine);
+  return Promise.all(words.map(async (said) => {
+    const name = offeredName(said, context);
+    if (name === null || (await namesTheirMetric(actor, said, metrics, figures))) return null;
+    return { text: question(name), metric: { name, unit: "", format: "number", period: "day", submission_rule: "overwrite", submit: true } };
+  }));
 }
 
 /** Creates the offered Metric after the acting person said yes, and records the value. Only the way in can know that

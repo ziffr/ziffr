@@ -42,6 +42,8 @@ jobs:
         run: node .github/scripts/client-imports.mjs
       - name: The app reaches the database only through the core
         run: node .github/scripts/app-db-access.mjs
+      - name: No ignored file is tracked in Git (built files stay out)
+        run: node .github/scripts/ignored-not-tracked.mjs
       - name: The agents' guard hook blocks what it should
         run: bash .claude/hooks/test-guard.sh
       - name: Public surface changes come with docs

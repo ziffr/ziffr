@@ -13,7 +13,7 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint && pnpm -s guards",
-    "guards": "node .github/scripts/client-imports.mjs && node .github/scripts/app-db-access.mjs",
+    "guards": "node .github/scripts/client-imports.mjs && node .github/scripts/app-db-access.mjs && node .github/scripts/ignored-not-tracked.mjs",
     "test": "pnpm -r --if-present test && node --test scripts/*.test.mjs .github/scripts/*.test.mjs docker/*.test.mjs",
     "health": "knip && node scripts/code-health.mjs",
     "health:worst": "node scripts/code-health.mjs --worst",

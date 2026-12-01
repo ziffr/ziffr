@@ -330,6 +330,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     // Quick add is off in the demo: nothing is recorded or kept, and no choice is remembered (spec 0077).
     "send/actions:sendQuickValue",
     "send/actions:finishKept",
+    "send/actions:createOffered",
     "send/actions:discardKept",
     "send/actions:forgetChoice",
     "alert-actions:createAlert",

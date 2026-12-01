@@ -8,7 +8,7 @@ import { deleteMetric } from "./metrics";
 import { askForMissingValues } from "./questions";
 import { runWorkspaceIfDue } from "./scheduled-runs";
 import { changeRows, insertRow, opened, rowsOf, workspace } from "./test/db-fixtures";
-import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { saveWorkflow } from "./workflows";
 import type { WorkflowConfig } from "./types";
 
 const state = vi.hoisted(() => ({ on: true, failFor: null as string | null }));
@@ -37,8 +37,10 @@ async function setUp() {
   const sara = await w.person("owner");
   const ann = await w.person("member", { email: `ann-${w.id.slice(0, 8)}@ziffr.invalid` });
   const bob = await w.person("member", { email: `bob-${w.id.slice(0, 8)}@ziffr.invalid` });
-  const metric = async (name: string, submitter: string) => {
-    const m = await w.metric(sara, { name, period: "month" });
+  // With a Workflow, the Metric was made long ago and follows it from the start (set on the row, so no Audit Log event
+  // dates the start today): a run on a fixed day never asks for a period whose Due Date is before either day.
+  const metric = async (name: string, submitter: string, flow?: number) => {
+    const m = await w.metric(sara, { name, period: "month", ...(flow ? { workflow_id: flow, created_at: "2026-01-01T00:00:00Z" } : {}) });
     await w.token(m.id, submitter);
     return m;
   };
@@ -110,7 +112,7 @@ describe("a run's Prompts", () => {
   it("are reminded about in one message per person and run", async () => {
     const { w, sara, ann, metric } = await setUp();
     const flow = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 3, steps: STEPS });
-    for (const name of ["Revenue", "Costs"]) await setMetricWorkflow(w.actor(sara), (await metric(name, ann)).id, flow);
+    for (const name of ["Revenue", "Costs"]) await metric(name, ann, flow);
     const clock = { id: w.id, time_zone: "UTC", run_hour: 8 };
     expect(await runWorkspaceIfDue(clock, new Date("2026-12-01T09:00:00Z"))).toBe("ran");
     expect(await sentTo(w.id, ann)).toHaveLength(1);
@@ -142,9 +144,8 @@ describe("a run's Prompts", () => {
     const flow = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 10, steps: STEPS });
     const mine: number[] = [];
     const theirs: number[] = [];
-    for (const name of ["Revenue", "Costs"]) mine.push((await metric(name, ann)).id);
-    for (const name of ["Visits", "Leads"]) theirs.push((await metric(name, bob)).id);
-    for (const id of [...mine, ...theirs]) await setMetricWorkflow(w.actor(sara), id, flow);
+    for (const name of ["Revenue", "Costs"]) mine.push((await metric(name, ann, flow)).id);
+    for (const name of ["Visits", "Leads"]) theirs.push((await metric(name, bob, flow)).id);
     const clock = { id: w.id, time_zone: "UTC", run_hour: 8 };
     state.failFor = bob;
     expect(await runWorkspaceIfDue(clock, new Date("2026-12-01T09:00:00Z"))).toBe("failed");
