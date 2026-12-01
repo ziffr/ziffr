@@ -40,6 +40,15 @@ export function themeDrawn(data: { themes: Theme[]; teamFontSet?: string }, obje
   return tokens === theme.tokens ? theme : { ...theme, tokens };
 }
 
+/** Data as a View Link or a Snapshot's reader is sent it (GLOSSARY: View Link, Snapshot): where a Font Set applies, the
+ * dashboard's own pick, else the team default, every Theme in it carries that set's fonts in place of its own. The page
+ * then draws them with no pick to be told of, so neither pick goes along and no font that is not drawn is named
+ * (rule 3). The same object where neither names a set Ziffr knows. */
+export function inFontSet<D extends { themes: Theme[] }>(data: D, own: string | null | undefined, team: string | null | undefined): D {
+  if (!fontSet(own) && !fontSet(team)) return data;
+  return { ...data, themes: data.themes.map((t) => ({ ...t, tokens: withFontSet(t.tokens, own, team) })) };
+}
+
 /** The names of a Theme's headline and text fonts, each once, as the picker says what "From the Theme" is. */
 export function themeFontNames(tokens: Pick<ThemeTokens, "fontHeading" | "fontBody">): string {
   return [...new Set([tokens.fontHeading, tokens.fontBody].map((f) => (fontOf(f) ?? FONTS.inter).label))].join(" and ");
