@@ -98,14 +98,15 @@ export async function closeOpenPrompts(ws: string, metricId: number, personId: s
 /** What an accepted value does to the Prompts it answers. One that names its Prompt closes it, and when that Prompt was
  * already answered on another way the value is still taken by the Metric's rule as any other, and the words say it came
  * second: never dropped without a word (returned to append to what the sender is told, empty when nothing is to add). A
- * value typed on the form link names no Prompt and answers the Submitter's open ones for that Metric and period. */
-export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; period: string; said: string }): Promise<string> {
+ * value typed on the form link names no Prompt and answers the Submitter's open ones for that Metric and period, and so
+ * does one sent without being asked (`captured`, spec 0077), by whichever way: only the sender's own are closed. */
+export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; captured?: boolean; period: string; said: string }): Promise<string> {
   if (i.prompt) {
     if (await closePrompt(i.ws, i.prompt.id, i.source, i.said)) return "";
     const where = i.prompt.answered_source && i.prompt.answered_source in SOURCE_LABEL ? ` on ${SOURCE_LABEL[i.prompt.answered_source as SourceId]}` : "";
     return ` The request was already answered${where}; the Metric’s rule decided what this value did.`;
   }
-  if (i.senderId && i.source === "web_form") await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
+  if (i.senderId && (i.source === "web_form" || i.captured)) await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
   return "";
 }
 

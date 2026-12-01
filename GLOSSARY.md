@@ -813,7 +813,7 @@ The sender taking back their own latest value for a metric and period within 24 
 _Avoid_: Retract, revoke, delete a value
 
 **Quick add**:
-Sending a value without being asked: a person writes the Metric's name or one of its other names with the value, and Ziffr records it, or asks where it is unsure; it never guesses. Only Metrics they submit to are considered, it gives no new right, and the value follows the Metric's rules like any other. One switch of the Workspace, on by default and set by an Owner or Admin, turns it off for chat, email and the home page; what programs and assistants send by the API does not change with it. Not a reply to a Prompt or to another Delivery, which works whether it is on or off.
+Sending a value without being asked: a person writes the Metric's name or one of its other names with the value, and Ziffr records it, or asks where it is unsure; it never guesses. Only Metrics they submit to are considered, it gives no new right, and the value follows the Metric's rules like any other; it answers the sender's own open **Prompt** for its period. A person has a limit on how many one way takes from them. One switch of the Workspace, on by default and set by an Owner or Admin, turns it off for chat, email and the home page; what programs and assistants send by the API does not change with it. Not a reply to a Prompt or to another Delivery, which works whether it is on or off.
 _Avoid_: Capture (the name of the operation in code only), spontaneous value, ad hoc value
 
 **Remembered Choice**:
