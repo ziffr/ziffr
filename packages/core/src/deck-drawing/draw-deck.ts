@@ -90,7 +90,8 @@ function bigOf(filled: SlideFill<unknown>): { big?: BigFigure; aside?: Aside } {
   const { aside } = filled;
   if (!aside?.figure) return { big: filled.big, aside };
   const { figure, ...rest } = aside;
-  return { big: { label: aside.heading ?? "", value: figure.value, words: figure.words }, aside: rest };
+  // The column says "So what" over the points, so the figure needs no label that would say it again.
+  return { big: { label: "", value: figure.value, words: figure.words }, aside: rest };
 }
 
 /** Draws every slide of a deck that is not hidden, with the slide types given (all that Ziffr has, unless a test says). */

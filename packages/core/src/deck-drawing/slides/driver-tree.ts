@@ -142,7 +142,8 @@ export const driverTree: SlideType<TreeContent> = {
     const words = periodWords(metric, data, period);
     const value = valueIn(metric, listed.data, period);
     return {
-      big: value === null ? undefined : bigValue(metric, listed.data, value, words),
+      // A third level needs the whole width: beside a large figure its boxes would cut their words.
+      big: value === null || root.inputs.some((n) => n.inputs.length) ? undefined : bigValue(metric, listed.data, value, words),
       headline: headlineOf({ show: "metric", metric }, listed.data, deck.today),
       source: sourceOf(listed.metrics, words),
       content: { title: `${name} and what it is calculated from, ${midLine(words)}`, root },

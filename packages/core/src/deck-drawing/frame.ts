@@ -3,7 +3,7 @@
 // the same on every slide of one form is its layout (a PowerPoint slide layout); the rest is the slide's own. Pure.
 import type { Design, Form } from "./designs";
 import type { Measure } from "./measure";
-import { createPen, para, SLIDE, textBody, type Box, type Obj, type Para, type Pen, type ShapeObj } from "./objects";
+import { createPen, keep, para, SLIDE, textBody, type Box, type Obj, type Para, type Pen, type ShapeObj } from "./objects";
 import type { Aside, BigFigure } from "./slide-type";
 import type { Emphasis, Role } from "./theme";
 
@@ -185,17 +185,22 @@ function figureColumn(pen: Pen, measure: Measure, box: Box, big: BigFigure | und
   // The word after the figure is set small beside it, and cut where it would take more than half the line.
   const small = (size: number) => (size > 56 ? 40 : 18);
   const after = (size: number) => (big.after ? `\u00a0${measure.fit(big.after, w / 2, set(small(size)), 1)}` : "");
-  const fits = (size: number) => measure.width(big.value, set(size)) + measure.width(after(size), set(small(size))) <= w * 0.92;
+  // The figure never parts from a unit written in it.
+  const figure = keep(big.value);
+  const fits = (size: number) => measure.width(figure, set(size)) + measure.width(after(size), set(small(size))) <= w * 0.92;
   const size = BIG_SIZES.find(fits) ?? 26;
-  const value = fits(size) ? big.value : measure.fit(big.value, w / 2, set(size), 1);
+  const value = fits(size) ? figure : measure.fit(figure, w / 2, set(size), 1);
   const runs = [{ t: value }, ...(big.after ? [{ t: after(size), size: small(size) }] : [])];
+  // What follows the figure stands close under it, whatever size the figure took.
+  const tall = Math.round(size * 1.3);
+  const under = y + 42 + tall + 8;
   const out: Obj[] = [
-    pen.text({ x, y, w, h: 40 }, [measure.fit(big.label, w, { size: 14, bold: true }, 2)], { size: 14, bold: true, line: 1.35 }),
-    pen.text({ x, y: y + 42, w, h: 200 }, [{ runs }], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle", wrap: false }),
+    ...(big.label ? [pen.text({ x, y, w, h: 40 }, [measure.fit(big.label, w, { size: 14, bold: true }, 2)], { size: 14, bold: true, line: 1.35 })] : []),
+    pen.text({ x, y: y + 42, w, h: tall }, [{ runs }], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle", wrap: false }),
   ];
-  if (big.words) out.push(pen.text({ x, y: y + 248, w, h: 52 }, [measure.fit(big.words, w, { size: 18 }, 2)], { size: 18, line: 1.35 }));
+  if (big.words) out.push(pen.text({ x, y: under, w, h: 52 }, [measure.fit(big.words, w, { size: 18 }, 2)], { size: 18, line: 1.35 }));
   if (aside?.points?.length) {
-    const top = y + 312;
+    const top = under + (big.words ? 68 : 16);
     const heading = { size: SMALL, bold: true, caps: true, track: 0.1 };
     out.push(pen.line([x, top - 6], [x + w, top - 6], { color: "ink" }));
     out.push(pen.text({ x, y: top, w, h: 18 }, [measure.fit(aside.heading ?? "So what", w, heading, 1)], { ...heading, color: "accent" }));

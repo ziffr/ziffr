@@ -29,12 +29,14 @@ function block({ pen, measure }: Region, figure: SummaryFigure, x: number, y: nu
   const size = SIZES.find((s) => measure.width(figure.latest, { size: s, face: "head", bold: true }) <= w * 0.9) ?? 16;
   const when = measure.fit(figure.period ? figure.since : "No value yet", w, { size: 12 }, 2);
   const status = figure.onTarget === null ? onTargetWords(null) : `${onTargetWords(figure.onTarget)}, target ${figure.target}`;
+  // In a narrow column the target takes a second line rather than losing its figure.
+  const lines = w < 200 ? 2 : 1;
   return [
     pen.rect({ x, y, w, h: 2 }, "ink"),
     pen.text({ x, y: y + 8, w, h: 36 }, [name], { size: 14, bold: true, line: 1.25 }),
     pen.text({ x, y: y + 43, w, h: 58 }, [measure.fit(figure.latest, w, { size, face: "head", bold: true }, 1)], { size, face: "head", bold: true, line: 1.2, valign: "middle" }),
     pen.text({ x, y: y + 102, w, h: 32 }, [when], { size: 12, color: "muted", line: 1.25 }),
-    pen.text({ x, y: y + 136, w, h: 18 }, [measure.fit(status, w, { size: 12 }, 1)], { size: 12, bold: figure.onTarget === false, color: figure.onTarget === false ? "bad" : "muted" }),
+    pen.text({ x, y: y + 136, w, h: lines * 17 + 1 }, [measure.fit(status, w, { size: 12 }, lines)], { size: 12, line: 1.25, bold: figure.onTarget === false, color: figure.onTarget === false ? "bad" : "muted" }),
   ];
 }
 

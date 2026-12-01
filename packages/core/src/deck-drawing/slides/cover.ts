@@ -133,13 +133,17 @@ function bigNumber(content: CoverContent, region: Region): Obj[] {
   const objects: Obj[] = [];
   // "Q3 2026" is written as a large "Q3" over "2026"; words without a year at their end stay together.
   const [, lead = content.period, year = ""] = /^(.*\S)\s+(\d{4})$/.exec(content.period) ?? [];
+  // The year follows the words before it, however many lines they took.
+  let below = 168;
   if (lead) {
     const setting = (size: number) => ({ size, face: "head" as const, bold: true });
     const size = PERIOD_SIZES.find((s) => measure.width(lead, setting(s)) <= w * 0.92) ?? 40;
     const set = measure.fit(lead, w, setting(size), size === 40 ? 3 : 1);
-    objects.push(pen.text({ x: left, y: 164, w, h: 200 }, [set], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle" }));
+    const tall = Math.ceil(set.split("\n").length * size * 1.3);
+    objects.push(pen.text({ x: left, y: below, w, h: tall }, [set], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle" }));
+    below += tall + 4;
   }
-  if (year) objects.push(pen.text({ x: left, y: 372, w, h: 80 }, [year], { size: 56, face: "head", bold: true, line: 1.3, wrap: false }));
+  if (year) objects.push(pen.text({ x: left, y: below, w, h: 80 }, [year], { size: 56, face: "head", bold: true, line: 1.3, wrap: false }));
   objects.push(title(region, content.title, x, 136, 720, "ink"));
   objects.push(pen.text({ x, y: 300, w: 720, h: 24 }, [measure.fit(content.date, 720, { size: 14 }, 1)], { color: "muted" }));
   content.agenda.slice(0, 4).forEach((entry, i) => {
