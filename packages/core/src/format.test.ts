@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { axisLabels, compactValue, formatChange, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, SOURCE_LABEL, targetStatus, targetText, type ValueUnit } from "./format";
+import { describe, expect, it, vi } from "vitest";
+import { axisLabels, compactValue, formatChange, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, targetStatus, targetText, type ValueUnit } from "./format";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { readNumber } from "./numbers";
 import { metric } from "./test/fixtures";
@@ -235,7 +235,11 @@ describe("niceAxis and axisLabels (ticket #184)", () => {
 });
 
 describe("SOURCE_LABEL", () => {
-  it("names every way a value arrives by", () => {
+  // Loaded afresh inside the test: the table is made when its module loads, and the mutation job runs against it only
+  // the tests that load the module while they run (stryker.config.mjs).
+  it("names every way a value arrives by", async () => {
+    vi.resetModules();
+    const { SOURCE_LABEL } = await import("./format");
     expect(SOURCE_LABEL).toEqual({ slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams" });
   });
 });
