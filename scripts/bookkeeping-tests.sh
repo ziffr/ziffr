@@ -6,5 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # The files generated from the design tokens, and the package's brand copies, are current and were not edited by hand.
 node packages/design-tokens/scripts/generate.mjs --check
+# No new plain controls or literal colours in the app (spec 0079; docs/guides/components.md).
+node --test scripts/screen-check.test.mjs
+node scripts/screen-check.mjs
 pnpm --filter @ziffr/core exec vitest run src/api-coverage.test.ts src/extensions.test.ts src/catalogue.test.ts
 pnpm --filter @ziffr/web exec vitest run src/app/demo-read-only-table.test.ts src/app/api/v1/openapi.test.ts src/lib/help-index.test.ts src/lib/user-guide-render.test.ts src/lib/route-tiers.test.ts

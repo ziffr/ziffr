@@ -1,0 +1,7 @@
+{
+  "ticket": 1640,
+  "files": {
+    "apps/web/src/app/dashboards/start-screen.tsx": { "<button>": 1 },
+    "apps/web/src/app/gallery/screen.tsx": { "<select>": 1 }
+  }
+}

@@ -76,4 +76,37 @@ A plain element is right only where a component would be worse. These are the re
 | Colour inputs | The browser's colour picker is the control |
 | Emails, PowerPoint and PDF files, View Designs | No browser components there. They take the colours of the tokens, not the components |
 
-Another case needs a comment at the element that says why.
+Another case needs a comment at the element that says why, and an [exception](#adding-an-exception).
+
+## The check
+
+`node scripts/screen-check.mjs` runs in `pnpm precheck` and in CI. It reads the app (`apps/web/src`, without tests) and fails on:
+
+- a new plain `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>` outside `components/ui`. A file, hidden or colour input with its `type` written out is always allowed;
+- a new literal colour, `components/ui` included: a hex value, `rgb()`, `oklch()` and the like, a Tailwind palette class such as `bg-white` or `text-slate-500`, or a colour's name as a value.
+
+What was there before is on a list per area in `scripts/screen-check/`, one file for each screen ticket of spec 0079: `components`, `metrics`, `dashboards`, `schedule`, `settings`, `team`, `workflows`, `decks`, `getting-in` and `rest`. An entry is a file with a count of each thing found. The lists only get shorter: a listed case that is gone fails too. After you rebuilt a screen, rewrite its area's list:
+
+```bash
+node scripts/screen-check.mjs --shrink metrics
+```
+
+The command only removes entries and lowers counts. Never add an entry or raise a count by hand: use the shared component. The one case for editing a list is a file you moved or renamed, whose line takes the new path (and goes to the other area's list if it changed area).
+
+### Adding an exception
+
+An exception is for a case that stays for good, for one of the [reasons above](#when-not-to-use-one) or one as strong. Add it to `scripts/screen-check/exceptions.json`:
+
+```json
+{
+  "path": "apps/web/src/components/wordmark.tsx",
+  "allow": ["#1f1917", "#f8f4f1"],
+  "reason": "The wordmark's fixed colours: the Z mark is the same in every Appearance and Theme."
+}
+```
+
+- `path` is a file, or a folder ending in `/`. Take the narrowest that fits.
+- `allow` names what the check found (`"<button>"`, `"#1f1917"`, `"black"`), or `"controls"` or `"colours"` for all of either kind.
+- `reason` says why a shared component or a colour name cannot do it.
+
+Then run the `--shrink` command for the area, so that the list drops what the exception now covers. A new reason also gets a row in the table above.
