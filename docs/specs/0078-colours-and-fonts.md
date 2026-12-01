@@ -1,6 +1,6 @@
 # 0078 Colours and fonts, picked separately
 
-**Status:** accepted; decisions taken by the owner 2026-11-30. Tracking issue #1564. For release 0.23. Builds on specs 0069 (made decks) and 0074 (Theme /3, new fonts), and on #1561 (Standard Themes in the picker, the Survey Standard Theme). Since #1561 General Sans is no longer offered in Themes: a Theme that names it is read as Inter.
+**Status:** done (2026-12-01); decisions taken by the owner 2026-11-30. Tracking issue #1564. For release 0.23. Builds on specs 0069 (made decks) and 0074 (Theme /3, new fonts), and on #1561 (Standard Themes in the picker, the Survey Standard Theme). Since #1561 General Sans is no longer offered in Themes: a Theme that names it is read as Inter.
 
 ## Problem
 
