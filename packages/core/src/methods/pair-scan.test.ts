@@ -3,7 +3,7 @@
 // fractions, to cases worked by hand, to hostile inputs (no pairs, too few, a constant series, NaN, huge and tiny values, a
 // pair that ends long before the other) and to properties (symmetry, scale, sign, bounds, determinism). What is not here: the
 // correction for the number of pairs (false-discovery.test.ts), the sentences (heads-up.test.ts), and the false-discovery
-// simulation (heads-up-simulation.test.ts).
+// simulations (heads-up-simulation.test.ts, heads-up-pair-simulation.test.ts).
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { changes } from "../basis";

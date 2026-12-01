@@ -1,6 +1,7 @@
 // The browser check of the deck slides (spec 0069; GLOSSARY: Slide, Slide Type, Deck Design, Theme): every slide type in
 // every design, both emphases, every check Theme, every Font Set and both drawings of fonts, drawn by the screen renderer in a headless
 // Chromium and measured there (quality-check.ts). ZIFFR_SLIDE_PICTURES=<folder> also saves pictures of the slides.
+// ZIFFR_SLIDES_PART=2/3 runs one part of the designs (apps/web/src/test/slides-part.ts), as CI does to check them side by side.
 import { readdirSync, readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,13 +23,18 @@ import { FONT_SETS, withFontSet } from "@ziffr/core/font-sets";
 import { deckFontFaces } from "../../../../../../scripts/deck-fonts.mjs";
 import { slideFontStack } from "../fonts";
 import { SlideView } from "../slide-view";
+import { inPart, slidesPart } from "../../../test/slides-part";
 import type { CheckPlan } from "./quality-check";
 import { CONTENT_TYPES, DECK, hardDeck, SAMPLES, slideOf, THEMES } from "./samples";
 
 const ROOT = fileURLToPath(new URL("../../../../../../", import.meta.url));
 const PICTURES = process.env.ZIFFR_SLIDE_PICTURES;
 const TYPES = { ...SLIDE_TYPES, ...CONTENT_TYPES };
-const DESIGNS = Object.keys(DECK_DESIGNS) as DeckDesignId[];
+const PART = slidesPart(process.env.ZIFFR_SLIDES_PART);
+/** The designs of this part; all of them when the check runs whole. */
+const DESIGNS = inPart(Object.keys(DECK_DESIGNS) as DeckDesignId[], PART);
+/** What does not go design by design runs in the first part only. */
+const FIRST = PART.part === 1;
 
 let browser: Browser;
 let page: Page;
@@ -113,7 +119,7 @@ function packNames(): string[] {
 }
 
 describe("the deck slides in a browser", () => {
-  it("have a sample of every slide type", () => {
+  it.runIf(FIRST)("have a sample of every slide type", () => {
     expect(Object.keys(SAMPLES).sort()).toEqual(Object.keys(SLIDE_TYPES).sort());
   });
 
@@ -181,7 +187,7 @@ describe("the deck slides in a browser", () => {
     expect(found.slice(0, 60)).toEqual([]);
   });
 
-  it("catches planted faults", async () => {
+  it.runIf(FIRST)("catches planted faults", async () => {
     const input = realistic("band", "ziffr-light");
     const drawing = drawDeck(input, TYPES);
     const slide = drawing.slides[2]!;
@@ -203,7 +209,7 @@ describe("the deck slides in a browser", () => {
     expect((await faults({ ...slide, objects: slide.objects.filter((o) => o.role !== "source") }, drawing, input)).join("\n")).toContain("source: missing");
   });
 
-  it("measures words as the browser sets them", async () => {
+  it.runIf(FIRST)("measures words as the browser sets them", async () => {
     const sentences = ["Revenue reached 12.4 M€, 3 % above its target", "AVATAR Wave: Yo-yo fjord Ljubljana 0123456789", "ÄÖÜäöüß éàçñ Ωλ Привет −1.5 ✓ × → “quoted” …"];
     // Several sizes of the type scale, as a font with optical sizes is drawn differently in each; and a large one.
     const sizes = [11, 14, 18, 26, 56, 96, 100];
@@ -243,7 +249,7 @@ describe("the deck slides in a browser", () => {
     }
   });
 
-  it("scales to the width it is given and breaks the same lines", async () => {
+  it.runIf(FIRST)("scales to the width it is given and breaks the same lines", async () => {
     const input = realistic("column", "paris");
     const drawing = drawDeck(input, TYPES);
     const slide = drawing.slides[1]!;

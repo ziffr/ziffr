@@ -1,0 +1,74 @@
+// What a change needs of CI (ci-scope.mjs): only a pull request skips anything, and only for paths that are named.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { cannotChangeSlides, scope } from "./ci-scope.mjs";
+
+const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
+const all = { slides: true, pictures: true, database: true, numbers: true };
+
+test("a pull request of documents no test reads runs none of the skippable parts", () => {
+  const files = ["docs/specs/0001-hardening.md", ".changeset/x.md", "CONTRIBUTING.md", "docs/adr/0001-x.md"];
+  assert.deepEqual(pull(files), { slides: false, pictures: false, database: false, numbers: false });
+});
+
+test("documents that the app or its tests read run the database tests, not the slides", () => {
+  for (const file of ["README.md", "GLOSSARY.md", "docs/guides/api.md", "docs/user-guide/01-start.md", "docs/automations/excel-feed.json", "packages/sdk/README.md"]) {
+    assert.deepEqual(pull([file]), { slides: false, pictures: false, database: true, numbers: false }, file);
+  }
+});
+
+test("one other file among documents runs everything it could touch, and an unknown path runs it all but pictures", () => {
+  for (const file of ["something/new.ts", "pnpm-lock.yaml", ".github/workflows/ci.yml", "packages/core/src/format.ts", "packages/figures/src/index.ts", "apps/web/src/app/globals.css", "docs/new-folder.txt"]) {
+    const needs = pull(["CONTRIBUTING.md", file]);
+    assert.equal(needs.database, true, file);
+    assert.equal(needs.slides, file !== "docs/new-folder.txt", file);
+    assert.equal(needs.pictures, false, file);
+  }
+});
+
+test("drawing code saves pictures", () => {
+  for (const file of ["packages/core/src/deck-drawing/draw-deck.ts", "packages/core/src/font-sets.ts", "apps/web/src/decks/slides/slide-view.tsx", "scripts/deck-fonts.mjs", "packs/saas.pack.json"]) {
+    assert.deepEqual(pull([file]), { slides: true, pictures: true, database: true, numbers: false }, file);
+  }
+});
+
+test("calculations run unless the paths script said no", () => {
+  assert.equal(pull(["README.md"], true).numbers, true);
+  assert.equal(scope({ event: "pull_request", files: ["README.md"] }).numbers, true);
+});
+
+test("when what changed is not known, everything runs", () => {
+  for (const files of [null, [], undefined]) assert.deepEqual(pull(files), all);
+});
+
+test("anything but a pull request runs everything; pictures only for drawing code", () => {
+  for (const event of ["push", "merge_group", undefined]) {
+    assert.deepEqual(scope({ event, files: ["CONTRIBUTING.md"], calculates: false }), { ...all, pictures: false });
+    assert.deepEqual(scope({ event, files: null, calculates: false }), all);
+  }
+});
+
+test("nothing the slide check imports counts as unable to change slides", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const { build } = createRequire(`${root}apps/web/package.json`)("esbuild");
+  const { metafile } = await build({
+    absWorkingDir: root,
+    entryPoints: [
+      "apps/web/src/decks/slides/check/slides.browser.test.ts",
+      "apps/web/src/decks/slides/check/quality-check.ts",
+      "apps/web/src/decks/file/file.browser.test.ts",
+      "apps/web/src/decks/file/write-deck-file.test.ts",
+      "apps/web/vitest.slides.config.ts",
+    ],
+    bundle: true, write: false, metafile: true, platform: "node", format: "esm", outdir: "unused", logLevel: "silent", jsx: "automatic",
+    tsconfig: "apps/web/tsconfig.json",
+    external: ["vitest", "vitest/*", "@playwright/test", "playwright", "playwright-core", "esbuild", "fsevents"],
+    loader: { ".css": "empty", ".node": "empty" },
+  });
+  const files = Object.keys(metafile.inputs).filter((file) => !file.includes("node_modules"));
+  assert.ok(files.some((file) => file.startsWith("packages/core/src/deck-drawing/")), "the drawing is among the imports");
+  assert.deepEqual(files.filter(cannotChangeSlides), []);
+});
