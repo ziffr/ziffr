@@ -82,7 +82,7 @@ describe("replies by email", () => {
     expect(log![0].detail).toContain("“2” and “1”");
     expect(log![1].detail).toMatch(/^This Prompt asks for \w+ \d{4}, but “last month” is \w+ \d{4}\./);
   });
-  it("holds a reply that names more than one sender, for the person to confirm", async () => {
+  it("holds a reply, for the person to confirm, unless it reads as one sender", async () => {
     const { m, d, annMail } = await promptFor();
     const other = address("other");
     const send = async (change: (raw: string) => string) =>
@@ -195,7 +195,7 @@ describe("replies by email", () => {
     } finally {
       process.env.ZIFFR_INBOUND_AUTHSERV_ID = "mx.provider.test";
     }
-    // Nor from a message that names more than one sender, though the provider's results pass.
+    // Nor from a message that does not read as one sender.
     for (const second of ["From: other@example.test", "From : other@example.test"])
       expect(await receiveEmail(await approve({ headers: second })), second).toBe("unverified");
     expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");

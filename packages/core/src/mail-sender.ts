@@ -21,6 +21,9 @@ export function unquoted(value: string): { bare: string; closed: boolean } {
   return { bare, closed: !quoted && depth === 0 };
 }
 
+/** A From value longer than this is no ordinary one, and is not read. */
+const FROM_MAX = 2000;
+
 /** Whether a message names one sender: exactly one From header, however its name is spaced, holding exactly one
  * mailbox that is not a group. A quoted name or a comment may hold an "@" or a comma of its own. */
 export function oneSender(headers: { key: string; value: string }[]): boolean {
@@ -29,10 +32,11 @@ export function oneSender(headers: { key: string; value: string }[]): boolean {
   const from = headers.filter((h) => h.key.trim().toLowerCase() === "from");
   if (from.length !== 1) return false;
   const { value } = from[0]!;
+  if (value.length > FROM_MAX) return false;
   const { bare, closed } = unquoted(value);
   // Without quoted strings and comments one address has one "@". A stray backslash or ")", or a quote or "(" inside
   // square brackets, could be read in more than one way.
-  if (!closed || /[\\)]/.test(bare) || /\[[^\]]*["(]/.test(value) || bare.split("@").length !== 2) return false;
+  if (!closed || /[\\)]/.test(bare) || /\[[^[\]]*["(]/.test(value) || bare.split("@").length !== 2) return false;
   const named = addressParser(value);
   return named.length === 1 && !("group" in named[0]! && named[0]!.group);
 }

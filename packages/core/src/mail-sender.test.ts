@@ -43,11 +43,18 @@ describe("a vouched message", () => {
     for (const header of ["From: ann@example.test", 'From: "Lee, Ann" <ann@example.test>', 'From: "ann@example.test" <ann@example.test>', "From: Ann Lee\r\n <ann@example.test>"])
       expect(await parse(header), header).toMatchObject({ from: "ann@example.test", verified: true });
   });
-  it("is not one that names more than one sender", async () => {
+  it("reads one sender per message", async () => {
     for (const headers of [
       ["From: ann@example.test", "From: bob@example.test"], ["From: ann@example.test", "From : bob@example.test"], ["From : bob@example.test", "From: ann@example.test"],
       ["From: ann@example.test, bob@example.test"], ["From: ann@example.test", "From: ann@example.test"],
     ]) expect(await parse(...headers), headers.join(" | ")).toMatchObject({ verified: false, failed: false });
+  });
+  it("answers at once for a long value", () => {
+    const started = Date.now();
+    expect(oneSender([from(`ann@example.test ${"[".repeat(1_000_000)}`)])).toBe(false);
+    expect(oneSender([from(`ann@example.test ${"[".repeat(1_900)}`)])).toBe(true);
+    expect(oneSender([from(`ann@example.test ${"(".repeat(1_900)}`)])).toBe(false);
+    expect(Date.now() - started).toBeLessThan(500);
   });
   it("takes no results from below a topmost results header with space in its name", () => {
     const headers = [{ key: "authentication-results ", value: "other.test; none" }, { key: "authentication-results", value: results }];
