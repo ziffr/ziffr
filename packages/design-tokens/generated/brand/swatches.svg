@@ -1,4 +1,4 @@
-<!-- Generated from packages/design-tokens/tokens.json by `pnpm --filter @ziffr/design-tokens generate`. Do not edit. -->
+<!-- Generated from packages/design-tokens/tokens.json by the generate script of @ziffr/design-tokens. Do not edit. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="1272" viewBox="0 0 520 1272" font-family="sans-serif" font-size="13" fill="#1c1b18" role="img" aria-label="Ziffr's colours, light and dark">
   <rect width="520" height="1272" fill="#ffffff"/>
   <text x="16" y="28">Name</text>

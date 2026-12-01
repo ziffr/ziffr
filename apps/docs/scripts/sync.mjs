@@ -43,6 +43,11 @@ list("docs/automations").forEach((f, i) => add(`docs/automations/${f}`, "webhook
   .forEach(([pkg, section, slug], i) => add(`packages/${pkg}/README.md`, section, slug, 20 + i));
 [["CONTRIBUTING.md", "contributing"], ["GLOSSARY.md", "glossary"], ["SECURITY.md", "security"], ["CODE_OF_CONDUCT.md", "code-of-conduct"]]
   .forEach(([f, slug], i) => add(f, "contributing", slug, i));
+// The brand guide: written pages from docs/brand, and the two the design tokens generate (never typed by hand).
+[["docs/brand/README.md", "mark-and-wordmark"], ["docs/brand/colours.md", "colours"], ["packages/design-tokens/generated/brand/swatches.md", "colour-values"],
+  ["packages/design-tokens/generated/brand/contrast.md", "contrast-checks"], ["docs/brand/type.md", "type"], ["docs/brand/charts.md", "chart-palette"],
+  ["docs/brand/voice.md", "voice"]]
+  .forEach(([f, slug], i) => add(f, "brand", slug, i));
 /** Repo files that are shown by something other than a copy: the generated API reference. */
 const special = new Map([["docs/reference/api.md", "api/reference/"]]);
 
@@ -72,6 +77,15 @@ function relativeUrl(from, to) {
   return (r === "" ? "." : r) + "/";
 }
 
+/** True when the "](" at `at` closes the words of a picture ("![…]"), not of a link. */
+function closesPicture(line, at) {
+  for (let i = at - 1, depth = 0; i >= 0; i--) {
+    if (line[i] === "]") depth++;
+    else if (line[i] === "[" && depth-- === 0) return line[i - 1] === "!";
+  }
+  return false;
+}
+
 /** Rewrites links outside code fences, then adds the title and order. */
 function convert(file, page, text) {
   const here_ = pageUrl(page);
@@ -80,10 +94,12 @@ function convert(file, page, text) {
   const lines = text.replace(/<!--[\s\S]*?-->\n?/g, "").split("\n").map((line) => {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     if (fenced) return line;
-    return line.replace(/(\]\(|^\s*\[[^\]]+\]:\s*)(<[^>]+>|[^)\s]+)/g, (all, lead, raw) => {
+    return line.replace(/(\]\(|^\s*\[[^\]]+\]:\s*)(<[^>]+>|[^)\s]+)/g, (all, lead, raw, at) => {
       const url = rewrite(raw.replace(/^<|>$/g, ""), file, here_);
       if (url.startsWith("@image:")) {
         const img = url.slice(7);
+        // A link to a picture file (not a picture shown on the page) goes to the file in the repository.
+        if (lead === "](" && !closesPicture(line, at)) return `${lead}${GITHUB}/blob/${BRANCH}/${img}`;
         copied.add(img);
         return `${lead}${posix.relative(posix.join(out, page.section), posix.join(images, posix.basename(img)))}`;
       }

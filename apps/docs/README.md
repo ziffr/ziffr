@@ -1,6 +1,6 @@
 # @ziffr/docs
 
-The docs site (docs.ziffr.net), built with [Starlight](https://starlight.astro.build) from the docs that already live in this repository. Nothing is copied by hand: `scripts/sync.mjs` reads `docs/user-guide`, `docs/guides`, `docs/automations`, the package READMEs and the contributing files on every build, adds titles, and turns relative links into site links (or GitHub links for source files). `scripts/openapi.mjs` writes the OpenAPI document that the API reference renders.
+The docs site (docs.ziffr.net), built with [Starlight](https://starlight.astro.build) from the docs that already live in this repository. Nothing is copied by hand: `scripts/sync.mjs` reads `docs/user-guide`, `docs/guides`, `docs/automations`, the brand guide (`docs/brand`, with the colour values and contrast checks that `@ziffr/design-tokens` generates), the package READMEs and the contributing files on every build, adds titles, and turns relative links into site links (or GitHub links for source files). `scripts/openapi.mjs` writes the OpenAPI document that the API reference renders.
 
 ```sh skip="builds the docs site"
 pnpm --filter @ziffr/docs dev      # sync, then a live site on http://localhost:4321

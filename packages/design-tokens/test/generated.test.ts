@@ -18,6 +18,10 @@ describe("generated files", () => {
     const there = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(out, path.join(e.parentPath, e.name)));
     expect(there.sort()).toEqual(Object.keys(files).sort());
   });
+  // "--" inside an XML comment makes the whole file invalid, so a browser shows no picture.
+  it("holds pictures a browser can read", () => {
+    for (const [name, text] of Object.entries(files).filter(([n]) => n.endsWith(".svg"))) for (const [, comment] of text.matchAll(/<!--([\s\S]*?)-->/g)) expect(comment, name).not.toContain("--");
+  });
   it("passes the check the quick checks run", () => {
     expect(execFileSync("node", [path.join(root, "scripts/generate.mjs"), "--check"], { encoding: "utf8" })).toContain("up to date");
   });

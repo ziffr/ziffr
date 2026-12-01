@@ -1,6 +1,9 @@
 // The generator of the design tokens: turns tokens.json (the one source) into the files that go to the app and the website
 // (tokens.css), to emails, to the two Standard Themes (GLOSSARY: Standard Theme) and to the brand guide. Pure: it takes the
 // parsed JSON and returns each file's text by its path, so the script and the tests build the very same thing.
+import { contrast, difference, seenLab, VISIONS } from "./colour.mjs";
+import { COLOUR_APART, DATA, LEAST, LIGHTNESS_APART, MARKS_ON, pairs, TEXT_ON } from "./pairs.mjs";
+
 /**
  * A colour as W3C Design Tokens writes it: oklch parts for browsers that read them, and the sRGB fallback.
  * @typedef {{ colorSpace: "oklch", components: [number, number, number], alpha?: number, hex: string }} Colour
@@ -14,6 +17,8 @@
 export const MODES = /** @type {const} */ (["light", "dark"]);
 
 const NOTE = "Generated from packages/design-tokens/tokens.json by `pnpm --filter @ziffr/design-tokens generate`. Do not edit.";
+/** The same note for an SVG file, whose XML comments may not hold two hyphens in a row. */
+const SVG_NOTE = "Generated from packages/design-tokens/tokens.json by the generate script of @ziffr/design-tokens. Do not edit.";
 
 /** The value of the token at a dotted path, with aliases like {primitive.color.blue.600} followed. @param {Tree} tokens @param {string} path @returns {any} */
 function resolve(tokens, path, seen = new Set()) {
@@ -144,20 +149,23 @@ const swatchRows = (tokens) => Object.keys(colours(tokens, "light")).map((name) 
 function swatchTable(tokens) {
   const cells = (/** @type {Colour} */ c) => `\`${c.hex}\` | \`${oklchText(c)}\``;
   return [
-    `<!-- ${NOTE} -->\n\n![Ziffr's colours, light and dark](swatches.svg)\n\n`,
+    `<!-- ${NOTE} -->\n\n# Colour values\n\n![Ziffr's colours, light and dark](swatches.svg)\n\n`,
     "| Name | Light | Light, oklch | Dark | Dark, oklch |\n| --- | --- | --- | --- | --- |\n",
     ...swatchRows(tokens).map((r) => `| \`--${r.name}\` | ${cells(r.light)} | ${cells(r.dark)} |\n`),
   ].join("");
 }
 
-/** brand/swatches.svg: the same colours as a picture, one row per name. @param {Tree} tokens */
-function swatchPicture(tokens) {
-  const rows = swatchRows(tokens);
+/**
+ * A picture of colours, one row per name, light and dark: brand/swatches.svg holds them all, brand/chart-palette.svg
+ * those of charts. @param {Tree} tokens @param {string} title @param {(name: string) => boolean} [wanted]
+ */
+function swatchPicture(tokens, title, wanted = () => true) {
+  const rows = swatchRows(tokens).filter((r) => wanted(r.name));
   const height = 56 + rows.length * 32;
   const label = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ words) => `  <text x="${x}" y="${y}">${words}</text>\n`;
   const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {Colour} */ c) => `  <rect x="${x}" y="${y}" width="56" height="24" rx="6" fill="${c.hex}" stroke="#8a8679" stroke-width="0.5"/>\n`;
   return [
-    `<!-- ${NOTE} -->\n<svg xmlns="http://www.w3.org/2000/svg" width="520" height="${height}" viewBox="0 0 520 ${height}" font-family="sans-serif" font-size="13" fill="#1c1b18" role="img" aria-label="Ziffr's colours, light and dark">\n`,
+    `<!-- ${SVG_NOTE} -->\n<svg xmlns="http://www.w3.org/2000/svg" width="520" height="${height}" viewBox="0 0 520 ${height}" font-family="sans-serif" font-size="13" fill="#1c1b18" role="img" aria-label="${title}">\n`,
     `  <rect width="520" height="${height}" fill="#ffffff"/>\n`,
     label(16, 28, "Name"), label(220, 28, "Light"), label(370, 28, "Dark"),
     ...rows.flatMap((r, i) => {
@@ -165,6 +173,37 @@ function swatchPicture(tokens) {
       return [label(16, y + 17, `--${r.name}`), box(220, y, r.light), label(284, y + 17, r.light.hex), box(370, y, r.dark), label(434, y + 17, r.dark.hex)];
     }),
     "</svg>\n",
+  ].join("");
+}
+
+/** A figure cut (never rounded up) to so many places, so a pair just under its bar never reads as reaching it. */
+const cut = (/** @type {number} */ v, /** @type {number} */ places) => (Math.floor(v * 10 ** places) / 10 ** places).toFixed(places);
+
+/** brand/contrast.md: the brand guide's contrast checks, computed over the pairs the tests hold. @param {Tree} tokens */
+function contrastPage(tokens) {
+  const [light, dark] = MODES.map((mode) => colours(tokens, mode));
+  const table = (/** @type {string} */ first, /** @type {[string, string][]} */ list) => [
+    `| ${first} | On | Light | Dark |\n| --- | --- | ---: | ---: |\n`,
+    ...list.map(([c, ground]) => `| \`--${c}\` | \`--${ground}\` | ${[light, dark].map((all) => `${cut(contrast(all[c].hex, all[ground].hex), 2)}`).join(" | ")} |\n`),
+  ].join("");
+  const lightness = (/** @type {Record<string, Colour>} */ all, /** @type {typeof VISIONS[number]} */ vision) => Math.abs(seenLab(all.good.hex, vision)[0] - seenLab(all.bad.hex, vision)[0]);
+  const seen = { normal: "normal sight", deuteranopia: "no working green cones (deuteranopia)", protanopia: "no working red cones (protanopia)" };
+  return [
+    `<!-- ${NOTE} -->\n\n# Contrast checks\n\n`,
+    "These figures are computed from the colour values, and the package's tests fail when one is under its least. Ratios are WCAG 2 contrast ratios of the sRGB values, cut to two places: 7.25 means 7.25 to 1.\n",
+    `\n## Text: at least ${LEAST.text} to 1\n\n`,
+    table("Text", pairs(TEXT_ON)),
+    `\n## Field edges and focus marks: at least ${LEAST.graphic} to 1\n\n`,
+    table("Mark", pairs(MARKS_ON)),
+    `\n## Data colours: at least ${LEAST.graphic} to 1 on a card\n\n`,
+    table("Data colour", DATA.map((c) => /** @type {[string, string]} */ ([c, "card"]))),
+    "\n## Good and Bad\n\n",
+    `Their difference in CIELAB lightness is at least ${LIGHTNESS_APART.light} in light and ${LIGHTNESS_APART.dark} in dark.\n\n`,
+    "| Lightness apart, seen with | Light | Dark |\n| --- | ---: | ---: |\n",
+    ...VISIONS.map((v) => `| ${seen[v]} | ${cut(lightness(light, v), 1)} | ${cut(lightness(dark, v), 1)} |\n`),
+    "\nWithout working green or red cones they must also differ in colour (CIE76).\n\n",
+    "| Colour difference, seen with | At least | Light | Dark |\n| --- | ---: | ---: | ---: |\n",
+    .../** @type {const} */ (["deuteranopia", "protanopia"]).map((v) => `| ${seen[v]} | ${COLOUR_APART[v]} | ${[light, dark].map((all) => cut(difference(all.good.hex, all.bad.hex, v), 1)).join(" | ")} |\n`),
   ].join("");
 }
 
@@ -176,6 +215,8 @@ export function build(tokens) {
     "themes/ziffr-light.ziffr-theme.json": themeFile(tokens, "light"),
     "themes/ziffr-dark.ziffr-theme.json": themeFile(tokens, "dark"),
     "brand/swatches.md": swatchTable(tokens),
-    "brand/swatches.svg": swatchPicture(tokens),
+    "brand/swatches.svg": swatchPicture(tokens, "Ziffr's colours, light and dark"),
+    "brand/chart-palette.svg": swatchPicture(tokens, "Ziffr's chart colours, light and dark", (name) => DATA.includes(name) || name === "target-band"),
+    "brand/contrast.md": contrastPage(tokens),
   };
 }
