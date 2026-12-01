@@ -103,7 +103,9 @@ describe("the Versions of a dashboard", () => {
     await setDashboardFontSet(actor, id, "editorial");
     await saveNamedVersion(actor, "dashboard", id, "Picked");
     const version = async (name: string) => (await listVersions(actor, "dashboard", id)).versions.find((v) => v.name === name)!;
-    expect((await version("Picked")).changes).toContain("fonts");
+    // The pick records a Version of its own, which says "fonts"; naming the state straight after changes nothing more.
+    const history = (await listVersions(actor, "dashboard", id)).versions.map((v) => [v.name, v.changes]);
+    expect(history).toEqual([["Picked", []], [null, ["fonts"]], ["No pick", ["Created"]]]);
     await restoreVersion(actor, (await version("No pick")).id);
     expect(await stored("dashboards", id)).toBeNull();
     await restoreVersion(actor, (await version("Picked")).id);
