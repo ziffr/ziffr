@@ -182,7 +182,7 @@ The **Playground**, opened from the Library (**Open the Playground**, shown to O
 
 - **Start from** loads a built-in View's design; **Upload** loads a file. You can also paste or type.
 - The file is in a code editor with colours. While you type, it offers the fields and values the format allows at the cursor (press Ctrl+Space to ask for them) and says what a field means when you rest the pointer on it or its value. The editor does not take the Tab key, so Tab moves on to the next control. If the editor cannot load, the file stays a plain text box. **How to write a View Design** at the top right of the Library opens the guide in a new tab.
-- Ziffr checks the file as you type. Every mistake is listed above the file with its line, such as "Line 3: name must be plain text, without markup or web addresses". Click one to select that line. While the file has mistakes, the drawing keeps the last version that passed.
+- Ziffr checks the file as you type. Every mistake is listed above the file with its line, such as "Line 3: name must be plain text, without markup or web addresses". Click one to select that line; on a phone each one is a full-height tap target. While the file has mistakes, the drawing keeps the last version that passed.
 - **Sample Data** draws the design with made-up Metrics. **My Metrics** asks for a Metric for each Slot, from those you can see and use (not Archived Metrics), and draws your values.
 - **Download with Sample Data** saves the file and a Sample Data file. For Owners and Admins, **Add to the Workspace** adds the design, checked again on the server, as in the Library.
 
