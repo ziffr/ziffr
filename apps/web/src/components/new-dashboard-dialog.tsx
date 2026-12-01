@@ -33,7 +33,7 @@ type Way = "pack" | "template" | "empty";
 const WAYS: { way: Way; title: string; sub: string }[] = [
   { way: "empty", title: "Empty", sub: "Add widgets yourself" },
   { way: "template", title: "A template", sub: "Our layouts with your numbers" },
-  { way: "pack", title: "A Pack", sub: "Ready-made, with its numbers" },
+  { way: "pack", title: "From a Pack…", sub: "Ready-made, with its numbers" },
 ];
 
 /** The dialog for a new dashboard: empty, from a template with its Slots filled, or from a Pack. */
@@ -142,7 +142,7 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
               <div className="space-y-3">
                 {metrics.length
                   ? <p className="text-sm text-muted-foreground">Pick a Metric for each of its places once, even when several widgets show it. Templates are drawn with sample data.</p>
-                  : <p className="text-sm">You see no Metrics yet to fill a template with.{packOffered && " To start with ready-made ones, choose A Pack above."}</p>}
+                  : <p className="text-sm">You see no Metrics yet to fill a template with.{packOffered && " To start with ready-made ones, choose From a Pack above."}</p>}
                 <RadioGroup name="template" aria-label="Templates" value={picked} onValueChange={(v) => pick(v as DashboardTemplateSummary["id"])}>
                   <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Templates">{templates.map(option)}</ul>
                 </RadioGroup>

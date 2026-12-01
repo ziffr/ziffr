@@ -10,7 +10,7 @@ import { movePin, parsePrefs, prefsKey, resolveRef, resolveRefs, serializePrefs,
 type Prefs = {
   /** The pins to show, in order: the visitor's, or the demo's own until the visitor changes them. */
   pinned: DashboardRef[];
-  /** The visitor's home dashboard, or null to keep the demo's. */
+  /** The visitor's main dashboard, or null to keep the demo's. */
   homeId: number | null;
   isPinned: (id: number) => boolean;
   /** Pins or unpins; a sentence if it is refused (the list is full). */

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Home's start screen and the line on the example dashboard as a person sees them (#1292; GLOSSARY: Home dashboard, Test
+// Home's start screen and the line on the example dashboard as a person sees them (#1292; GLOSSARY: Main dashboard, Test
 // Metric): only the choices the core allows, and words that say what Remove does before it is pressed.
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";

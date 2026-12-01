@@ -6,15 +6,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { Camera, ChevronDown, Repeat } from "lucide-react";
+import { Camera } from "lucide-react";
+import type { MenuEntry } from "@/components/object-toolbar";
 import { setAutoSnapshots, snapshotChoices, takeSnapshot } from "@/app/snapshot-actions";
 import { Input } from "@/components/ui/input";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { completePeriods, isFree, noValuesWords, offeredPeriods, type SnapshotChoices, type SnapshotPeriodKind } from "@ziffr/core/snapshot-periods";
 import type { SnapshotSummary } from "@ziffr/core/snapshots";
 import { type YearStart } from "@ziffr/core/periods";
@@ -24,42 +23,28 @@ const KINDS: { id: SnapshotPeriodKind; label: string }[] = [{ id: "month", label
 /** "half-year" for "half": how a period length reads in "every …". */
 const every = (k: SnapshotPeriodKind) => (KINDS.find((x) => x.id === k)?.label ?? k).toLowerCase();
 
-/** The Snapshots button and menu of one dashboard; `canTake` for its owner and Editors who may create. `auto` is how it
- * takes Snapshots by itself, given only to its owner, who alone may change it (#176). `today` is the day it is in the
- * Workspace, from the server: which periods are complete never follows the browser's calendar. */
-export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart, today }: { dashboardId: number; snapshots: SnapshotSummary[]; canTake: boolean; auto?: { every: SnapshotPeriodKind | null; waitDays: number } | null; yearStart: YearStart; today: string }) {
+/** The Snapshots entry of one dashboard’s More menu, and the two windows it opens; `canTake` for its owner and Editors who may
+ * create. `auto` is how it takes Snapshots by itself, given only to its owner, who alone may change it (#176). `today` is
+ * the day it is in the Workspace, from the server: which periods are complete never follows the browser’s calendar. The
+ * entry is null for whoever sees none and may take none. Draw `dialogs` once beside the toolbar. */
+export function useSnapshotEntry({ dashboardId, snapshots, canTake, auto, yearStart, today }: { dashboardId: number; snapshots: SnapshotSummary[]; canTake: boolean; auto?: { every: SnapshotPeriodKind | null; waitDays: number } | null; yearStart: YearStart; today: string }): { entry: MenuEntry | null; dialogs: React.ReactNode } {
   const router = useRouter();
   const [taking, setTaking] = useState(false);
   const [setting, setSetting] = useState(false);
-  if (!snapshots.length && !canTake) return null;
-  return (
+  const dialogs = (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger className={buttonVariants({ variant: "outline" })}><Camera aria-hidden /> Snapshots <ChevronDown aria-hidden className="size-3.5" /></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-72">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>The dashboard as it stood for a period</DropdownMenuLabel>
-            {snapshots.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">None yet.</p>}
-            {snapshots.map((s) => (
-              <DropdownMenuItem key={s.id} onClick={() => router.push(`/dashboards/${dashboardId}/snapshots/${s.id}`)}>
-                <span className="flex-1">{s.label}</span>
-                {!s.shownAt && <Badge variant="secondary">Draft</Badge>}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-          {canTake && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setTimeout(() => setTaking(true), 0)}><Camera aria-hidden /> Take a Snapshot…</DropdownMenuItem>
-              {auto && <DropdownMenuItem onClick={() => setTimeout(() => setSetting(true), 0)}><Repeat aria-hidden /> {auto.every ? `Takes one every ${every(auto.every)}…` : "Take one by itself…"}</DropdownMenuItem>}
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
       {taking && <TakeDialog dashboardId={dashboardId} yearStart={yearStart} today={today} onClose={() => setTaking(false)} />}
       {setting && auto && <AutoDialog dashboardId={dashboardId} auto={auto} onClose={() => setSetting(false)} />}
     </>
   );
+  if (!snapshots.length && !canTake) return { entry: null, dialogs };
+  const sub: NonNullable<MenuEntry["sub"]> = [
+    ...snapshots.map((s) => ({ key: s.id, label: s.shownAt ? s.label : `${s.label} (draft)`, onSelect: () => router.push(`/dashboards/${dashboardId}/snapshots/${s.id}`) })),
+    ...(snapshots.length === 0 ? [{ key: "none", label: "None yet", onSelect: () => {} }] : []),
+    ...(canTake ? [{ key: "take", label: "Take a Snapshot…", separated: true, onSelect: () => setTimeout(() => setTaking(true), 0) }] : []),
+    ...(canTake && auto ? [{ key: "auto", label: auto.every ? `Takes one every ${every(auto.every)}…` : "Take one by itself…", onSelect: () => setTimeout(() => setSetting(true), 0) }] : []),
+  ];
+  return { entry: { label: "Snapshots", icon: <Camera aria-hidden />, sub }, dialogs };
 }
 
 /** Picks the period to take a Snapshot of: by default the last complete month that has values and no Snapshot yet.

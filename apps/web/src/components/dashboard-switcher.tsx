@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { DashboardAccess } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-/** The current dashboard's name as a button that opens the list. `homeId` marks the Home dashboard. */
+/** The current dashboard's name as a button that opens the list. `homeId` marks the Main dashboard. */
 export function DashboardSwitcher({ current, dashboards, homeId, ownerName, onNew }: { current: DashboardAccess; dashboards: DashboardAccess[]; homeId: number | null; ownerName: (id: string) => string; onNew?: () => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -22,7 +22,7 @@ export function DashboardSwitcher({ current, dashboards, homeId, ownerName, onNe
     <li key={d.id}>
       <Link href={`/dashboards/${d.id}`} onClick={() => setOpen(false)} aria-current={d.id === current.id ? "page" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-sm hover:bg-muted", d.id === current.id && "font-medium")}>
         <span className="min-w-0 flex-1 truncate">{d.name}</span>
-        {d.id === homeId && <Home aria-label="Home" className="size-3.5 text-muted-foreground" />}
+        {d.id === homeId && <Home aria-label="Main dashboard" className="size-3.5 text-muted-foreground" />}
         {d.role !== "owner" && <span className="shrink-0 text-xs text-muted-foreground">{ownerName(d.owner_id)}</span>}
       </Link>
     </li>
@@ -51,7 +51,7 @@ export function DashboardSwitcher({ current, dashboards, homeId, ownerName, onNe
         </div>
         <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm">
           {onNew ? <Button type="button" variant="ghost" size="sm" onClick={() => { setOpen(false); onNew(); }}><Plus aria-hidden /> New dashboard</Button> : <span />}
-          <Link href="/dashboards" onClick={() => setOpen(false)} className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted-foreground" })}>All dashboards</Link>
+          <Link href="/dashboards?all=1" onClick={() => setOpen(false)} className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted-foreground" })}>All dashboards</Link>
         </div>
       </PopoverContent>
     </Popover>
