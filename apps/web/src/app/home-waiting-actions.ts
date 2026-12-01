@@ -23,6 +23,8 @@ export async function giveAllForm(numbers: { slug: string; period: string }[]) {
 export async function giveAllValues(entries: { slug: string; period: string; value: string }[]) {
   return attempt(() => inDemoVisit("home-waiting-actions:giveAllValues", async (visiting) => {
     // A visitor's texts go through the text rules first (spec 0051).
+    // Capped before any text is mapped; the core's cap says the same words.
+    if (Array.isArray(entries) && entries.length > 50) throw new Error("Those numbers could not be read.");
     const clean = Array.isArray(entries) ? entries.map((e) => ({ slug: String(e?.slug ?? ""), period: String(e?.period ?? ""), value: demoTextForVisit(visiting, String(e?.value ?? ""), "name") })) : entries;
     const rows = await giveAll(await currentActor(), clean);
     revalidatePath("/", "layout");

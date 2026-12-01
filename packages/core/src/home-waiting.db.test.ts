@@ -98,13 +98,53 @@ describe("Approve in place", () => {
     await expect(approvalToConfirm(w.actor(task.sara), task.id)).rejects.toThrow("not yours");
   });
 
+  /** An Approval the engine is waiting on: the Metric has a Workflow and its period state names this action and `for`. */
+  async function waiting(w: W, over: { enteredBy?: string | null; observationId?: number | null } = {}) {
+    const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara, { name: "Cost", created_at: LONG_AGO, unit: "€" });
+    const { data: wf } = await db().from("workflows").insert({ owner_id: sara, name: "Close", config: { dueWorkingDays: 0, steps: [{ type: "approve", approvers: [sara], values: "every" }] }, workspace_id: w.id }).select("id").single();
+    await w.patchMetric(m.id, { workflow_id: wf!.id });
+    const obs = await w.value(m.id, "2026-10-01", 1200, ben);
+    if (over.enteredBy) await db().from("observations").update({ entered_by: over.enteredBy }).eq("id", obs);
+    const id = await w.action({ metric_id: m.id, period_start: "2026-10-01", asker_id: ben, assignee_id: sara, kind: "task", purpose: "approval", observation_id: over.observationId === null ? null : obs, question: "Approve Cost for October 2026: 1.200 €, 40 % above the usual. Reply to approve." });
+    return { sara, ben, m, id, obs, state: (forWhom: string | null) => db().from("period_states").upsert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-10-01", state: "approval", approval_step: 0, approval_action_id: id, approval_for: forWhom }, { onConflict: "metric_id,period_start" }) };
+  }
+
   it("does not let a person approve their own value, however the row asks", async () => {
-    const w = await ws(); const sara = await w.person("owner");
-    const m = await w.metric(sara, { name: "Cost", created_at: LONG_AGO });
-    const obs = await w.value(m.id, "2026-10-01", 5, sara);
-    const id = await w.action({ metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: sara, kind: "task", purpose: "approval", observation_id: obs, question: "Approve Cost for October 2026: 5" });
-    await expect(approveValue(w.actor(sara), id)).rejects.toThrow();
-    const { data } = await db().from("actions").select("status").eq("id", id).single();
+    const w = await ws(); const t = await waiting(w);
+    await t.state(t.sara);
+    await expect(approveValue(w.actor(t.sara), t.id)).rejects.toThrow("Nobody approves their own value");
+    const { data } = await db().from("actions").select("status").eq("id", t.id).single();
     expect(data!.status).toBe("open");
+  });
+
+  it("does not let a person approve a value they entered for someone else", async () => {
+    const w = await ws(); const t = await waiting(w);
+    await db().from("observations").update({ entered_by: t.sara }).eq("id", t.obs);
+    await t.state(t.ben);
+    await expect(approveValue(w.actor(t.sara), t.id)).rejects.toThrow("Nobody approves a value they entered");
+  });
+
+  it("without a value row on the Approval, shows the period's own value, named for whom the round is about", async () => {
+    const w = await ws(); const t = await waiting(w, { observationId: null });
+    await w.value(t.m.id, "2026-09-01", 77, t.ben);
+    await t.state(t.ben);
+    const sum = await approvalToConfirm(w.actor(t.sara), t.id);
+    expect(sum.value).toContain("1.200");
+    expect(sum.value).not.toContain("77");
+  });
+
+  it("without a value row, does not show a newer value than the one the question names", async () => {
+    const w = await ws(); const t = await waiting(w, { observationId: null });
+    await t.state(t.ben);
+    await w.value(t.m.id, "2026-10-01", 3400, t.ben);
+    await expect(approvalToConfirm(w.actor(t.sara), t.id)).rejects.toThrow("A newer value came in. Open the Approval.");
+  });
+
+  it("tells an assignee who may not see the Metric only the summary's fields", async () => {
+    const w = await ws(); const t = await waiting(w);
+    await t.state(t.ben);
+    const sum = await approvalToConfirm(w.actor(t.sara), t.id);
+    expect(Object.keys(sum).sort()).toEqual(["metric", "period", "reason", "submittedBy", "value"]);
   });
 });

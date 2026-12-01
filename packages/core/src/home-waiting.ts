@@ -17,6 +17,7 @@ import { formatValue } from "./format";
 import { actionThread } from "./page-data";
 import { latestOfPeriod } from "./late-values";
 import { approvalQuestionForWeb } from "./approval-question";
+import { getState } from "./workflow-engine";
 import { periodLabel } from "./periods";
 import { ownFormCode, schedule } from "./schedule";
 import { calendarSpan } from "./schedule-calendar";
@@ -92,7 +93,9 @@ export async function giveAll(actor: Actor, entries: unknown, effects: Submissio
     const code = due.has(`${t.slug}|${t.period}`) ? await ownFormCode(actor, t.slug) : null;
     if (!code) { rows.push({ slug: t.slug, period: t.period, ok: false, detail: "This number is not asked of you now." }); continue; }
     const r = await submitFormLink(code, { value: t.value, period: t.period }, effects);
-    rows.push({ slug: t.slug, period: t.period, ok: !r.outcome.startsWith("rejected"), detail: r.detail });
+    // The form link's period refusal speaks of a link; here the row is the form, so it says what the form says elsewhere.
+    const notNow = r.outcome === "rejected_period";
+    rows.push({ slug: t.slug, period: t.period, ok: !r.outcome.startsWith("rejected"), detail: notNow ? "This number is not asked of you now." : r.detail });
   }
   return rows;
 }
@@ -111,16 +114,30 @@ export async function approvalToConfirm(actor: Actor, actionId: unknown): Promis
   const t = await actionThread(actor, id);
   const a = t?.action;
   if (!t || !a || a.purpose !== "approval" || a.assignee_id !== actor.personId || a.status !== "open" || !t.metric) throw refused;
-  // An Approval waiting is not tied to a value row by the engine (a Self-check is): what waits is the latest value of its period.
-  const held = t.observation ? { value: t.observation.value, submitter_id: t.observation.submitter_id } : await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start);
-  if (!held || held.value === null) throw refused;
   const [yearStart, style, people] = await Promise.all([yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId), peopleIn(actor.workspaceId)]);
-  const value = formatValue(t.metric, held.value, style);
   const label = periodLabel(a.period_start, t.metric.period, yearStart);
-  const submitter = held.submitter_id ? people.find((p) => p.id === held.submitter_id)?.name ?? "Someone who left" : "A program";
-  // The question reads "Approve <Metric> for <period>: <value>, <reasons>. Reply ..."; the reasons are what follows the value.
+  // An Approval waiting is not tied to a value row by the engine (a Self-check is): its question names the value it was
+  // opened for, so that is what is shown. A newer value (a Correction, a late one) is not shown as if it were that one.
   const words = approvalQuestionForWeb(a.question);
-  const head = `Approve ${t.metric.name} for ${label}: ${value}`;
-  const rest = words.startsWith(head) ? words.slice(head.length).replace(/^,\s*/, "").replace(/\.\s*$/, "").trim() : "";
+  const head = `Approve ${t.metric.name} for ${label}: `;
+  let value: string;
+  let submitterId: string | null;
+  if (t.observation) {
+    if (t.observation.value === null) throw refused;
+    value = formatValue(t.metric, t.observation.value, style);
+    submitterId = t.observation.submitter_id;
+  } else {
+    const latest = await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start);
+    if (!latest || latest.value === null) throw refused;
+    const named = formatValue(t.metric, latest.value, style);
+    const after = words.startsWith(head + named) ? words.charAt((head + named).length) : "x";
+    if (!(after === "" || after === "," || after === ".")) throw new Error("A newer value came in. Open the Approval.");
+    value = named;
+    // Whom the round is about, as `approve` names them, not whoever sent the latest value.
+    submitterId = (await getState(t.metric.id, a.period_start))?.approval_for ?? latest.submitter_id;
+  }
+  const submitter = submitterId ? people.find((p) => p.id === submitterId)?.name ?? "Someone who left" : "A program";
+  // The question reads "Approve <Metric> for <period>: <value>, <reasons>. Reply ..."; the reasons are what follows the value.
+  const rest = words.startsWith(head + value) ? words.slice((head + value).length).replace(/^,\s*/, "").replace(/\.\s*$/, "").trim() : "";
   return { metric: t.metric.name, period: label, value, submittedBy: submitter, reason: rest ? rest.slice(0, 300) : "Its Workflow asks for an Approval." };
 }
