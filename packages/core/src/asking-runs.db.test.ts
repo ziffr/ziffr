@@ -2,24 +2,32 @@
 // Workflow, Due Date): a Workflow with its own days and hour runs on them and not otherwise, once however often the
 // job is called, while the others run with the Workspace's run; steps wait for the next run day; saving after the hour
 // does not run today; run now claims the day.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { claimAskingDay, runAskingWorkflowsIfDue, runDueWorkspaces, runWorkspaceIfDue, skipPassedAskingDay } from "./scheduled-runs";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
-import { runTodayNow, saveWorkflow, setMetricWorkflow, workflowAskingRun } from "./workflows";
+import { runTodayNow, saveWorkflow, workflowAskingRun } from "./workflows";
 import { Forbidden } from "./actor";
 import type { AskingSchedule, WorkflowConfig } from "./types";
 
+// The clock the core reads (what "today" is when a schedule is saved or run now) stands before every day the runs
+// below name, so no test depends on the date or the hour it is run at.
+const NOW = new Date("2026-11-25T12:00:00Z");
+// When the Metrics were made, before the Due Date of what they are asked about. Given here, as the database would
+// otherwise stamp the real moment, and a Period that was due before its Metric was made is never asked about.
+const MADE = "2026-11-01T00:00:00Z";
+
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); vi.restoreAllMocks(); });
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
+afterEach(async () => { vi.useRealTimers(); for (const c of cleanups.splice(0)) await c(); vi.restoreAllMocks(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const clock = (w: { id: string }, timeZone = "UTC", runHour = 8) => ({ id: w.id, time_zone: timeZone, run_hour: runHour });
 const at = (day: string, time = "09:00") => new Date(`${day}T${time}:00Z`);
 const asks = async (metricId: number) => (await db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", metricId)).count;
 const allRows = async (workflowId: number) => (await db().from("workflow_asking_runs").select("day, trigger, state, prompts, reminders, escalations").eq("workflow_id", workflowId).order("day")).data ?? [];
-// Saving a schedule whose hour has passed today records the real today as skipped (before every day these tests use),
-// so the runs the tests look at leave those rows out.
+// Saving a schedule whose hour has passed today records today (NOW's day) as skipped, so the runs the tests look at
+// leave those rows out.
 const rows = async (workflowId: number) => (await allRows(workflowId)).filter((r) => r.trigger !== "saved");
 
 const STEPS: WorkflowConfig["steps"] = [{ type: "remind", daysBefore: 1 }, { type: "escalate", to: "owner", daysAfter: 1 }];
@@ -31,9 +39,10 @@ const MONDAY: AskingSchedule = { hour: 14, days: { kind: "chosen_weekdays", days
  * on Monday 30 November, due Thursday 3 December, reminding the day before and telling the owner the day after. */
 async function withWorkflow(asking?: AskingSchedule) {
   const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
-  const m = await w.metric(sara, { name: "Revenue", period: "month" }); await w.token(m.id, ann);
   const id = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 3, steps: STEPS, ...(asking ? { asking } : {}) });
-  await setMetricWorkflow(w.actor(sara), m.id, id);
+  // Made with its Workflow: setting it afterwards would leave an Audit Log event the database stamps with the real
+  // moment, and a Period due before its Metric began following the Workflow is never asked about.
+  const m = await w.metric(sara, { name: "Revenue", period: "month", created_at: MADE, workflow_id: id }); await w.token(m.id, ann);
   return { w, sara, ann, m, id };
 }
 
