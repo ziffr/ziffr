@@ -11,6 +11,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { changeWorkspaceKey } from "@/app/installation-actions";
 import { SEALED_LABELS as WHAT } from "@ziffr/core/sealed-labels";
 import type { KeyProgress } from "@ziffr/core/workspace-key-progress";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const n = (x: number) => x.toLocaleString("en-US");
 
@@ -70,22 +71,22 @@ export function EncryptionSection({ progress }: { progress: KeyProgress }) {
       )}
       {progress.columns.length > 0 && (
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm">
+          <Table className="w-full min-w-[32rem] text-left text-sm">
             <caption className="sr-only">Sealed values by kind</caption>
-            <thead className="text-xs text-muted-foreground">
-              <tr><th scope="col" className="py-1 pr-3 font-normal">What</th><th scope="col" className="py-1 pr-3 text-right font-normal">Values</th><th scope="col" className="py-1 pr-3 text-right font-normal">In clear</th><th scope="col" className="py-1 text-right font-normal">Workspaces done</th></tr>
-            </thead>
-            <tbody className="divide-y divide-border">
+            <TableHeader className="whitespace-normal text-xs text-muted-foreground">
+              <TableRow><TableHead scope="col" className="whitespace-normal py-1 pr-3 font-normal">What</TableHead><TableHead scope="col" className="whitespace-normal py-1 pr-3 text-right font-normal">Values</TableHead><TableHead scope="col" className="whitespace-normal py-1 pr-3 text-right font-normal">In clear</TableHead><TableHead scope="col" className="whitespace-normal py-1 text-right font-normal">Workspaces done</TableHead></TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-border">
               {progress.columns.map((c) => (
-                <tr key={`${c.table}.${c.column}`}>
-                  <th scope="row" className="py-1.5 pr-3 font-normal">{WHAT[`${c.table}.${c.column}`] ?? `${c.table} ${c.column}`}</th>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{n(c.total)}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{n(c.plain)}</td>
-                  <td className="py-1.5 text-right tabular-nums">{n(c.workspacesDone)} of {n(c.workspaces)}</td>
-                </tr>
+                <TableRow key={`${c.table}.${c.column}`}>
+                  <TableHead scope="row" className="whitespace-normal py-1.5 pr-3 font-normal">{WHAT[`${c.table}.${c.column}`] ?? `${c.table} ${c.column}`}</TableHead>
+                  <TableCell className="whitespace-normal py-1.5 pr-3 text-right tabular-nums">{n(c.total)}</TableCell>
+                  <TableCell className="whitespace-normal py-1.5 pr-3 text-right tabular-nums">{n(c.plain)}</TableCell>
+                  <TableCell className="whitespace-normal py-1.5 text-right tabular-nums">{n(c.workspacesDone)} of {n(c.workspaces)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
       {progress.listed.length > 0 && (

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { approveFeedbackAction, rejectFeedbackAction } from "@/app/installation-feedback-actions";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 /** One waiting feedback as the queue gets it: no person, no Workspace. */
 type Item = { id: string; kind: string; words: string; route: string | null; appVersion: string | null; createdAt: string };
@@ -18,15 +19,15 @@ export function ReviewQueue({ items }: { items: Item[] }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Nothing is waiting for review.</p>;
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[40rem] text-left text-sm">
+      <Table className="w-full min-w-[40rem] text-left text-sm">
         <caption className="sr-only">Feedback waiting for review, oldest first</caption>
-        <thead className="text-xs text-muted-foreground">
-          <tr><th scope="col" className="py-2 pr-3">Kind</th><th scope="col" className="py-2 pr-3">Words</th><th scope="col" className="py-2 pr-3">Page</th><th scope="col" className="py-2 pr-3">Version</th><th scope="col" className="py-2 pr-3">Sent</th><th scope="col" className="py-2"><span className="sr-only">Decide</span></th></tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--border)]">
+        <TableHeader className="whitespace-normal text-xs text-muted-foreground">
+          <TableRow><TableHead scope="col" className="whitespace-normal py-2 pr-3">Kind</TableHead><TableHead scope="col" className="whitespace-normal py-2 pr-3">Words</TableHead><TableHead scope="col" className="whitespace-normal py-2 pr-3">Page</TableHead><TableHead scope="col" className="whitespace-normal py-2 pr-3">Version</TableHead><TableHead scope="col" className="whitespace-normal py-2 pr-3">Sent</TableHead><TableHead scope="col" className="whitespace-normal py-2"><span className="sr-only">Decide</span></TableHead></TableRow>
+        </TableHeader>
+        <TableBody className="divide-y divide-[var(--border)]">
           {items.map((item) => <Row key={item.id} item={item} />)}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -50,9 +51,9 @@ function Row({ item }: { item: Item }) {
   const cancel = () => { setMode(null); setError(null); };
 
   return (
-    <tr className="align-top">
-      <td className="py-3 pr-3 whitespace-nowrap">{item.kind}</td>
-      <td className="py-3 pr-3 max-w-[36ch]">
+    <TableRow className="align-top">
+      <TableCell className="py-3 pr-3 whitespace-nowrap">{item.kind}</TableCell>
+      <TableCell className="whitespace-normal py-3 pr-3 max-w-[36ch]">
         {mode === "edit" ? (
           <Textarea aria-label="Words, edited" value={words} onChange={(e) => { setWords(e.target.value); setError(null); }} maxLength={2000} rows={4} />
         ) : (
@@ -64,11 +65,11 @@ function Row({ item }: { item: Item }) {
           </label>
         )}
         {error && <span role="alert" className="mt-2 block text-sm text-destructive">{error}</span>}
-      </td>
-      <td className="py-3 pr-3 font-mono text-xs break-all">{item.route ?? "—"}</td>
-      <td className="py-3 pr-3 whitespace-nowrap">{item.appVersion ?? "—"}</td>
-      <td className="py-3 pr-3 whitespace-nowrap">{item.createdAt}</td>
-      <td className="py-3">
+      </TableCell>
+      <TableCell className="whitespace-normal py-3 pr-3 font-mono text-xs break-all">{item.route ?? "—"}</TableCell>
+      <TableCell className="py-3 pr-3 whitespace-nowrap">{item.appVersion ?? "—"}</TableCell>
+      <TableCell className="py-3 pr-3 whitespace-nowrap">{item.createdAt}</TableCell>
+      <TableCell className="whitespace-normal py-3">
         <div className="flex flex-wrap justify-end gap-2">
           {mode === null && (
             <>
@@ -90,7 +91,7 @@ function Row({ item }: { item: Item }) {
             </>
           )}
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

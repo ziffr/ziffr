@@ -9,6 +9,8 @@ import { Link2, X } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useSlideOver } from "@/components/slide-over-host";
 import { InviteLock, useInviteGate } from "@/components/invite-lock";
@@ -21,7 +23,6 @@ import { useTeamData } from "./team-store";
 
 // The role names come from the one place that words them, which the Setup Guide's Team step uses as well.
 export const ROLES: { id: WorkspaceRoleName; label: string }[] = WORKSPACE_ROLE_ORDER.map((id) => ({ id, label: WORKSPACE_ROLE_WORDS[id].label }));
-const field = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** Runs a server action, says so in a toast and reports a refusal in words. */
 function useRun() {
@@ -61,9 +62,9 @@ export function PersonPanel({ id }: { id: string }) {
       <section aria-labelledby="person-role" className="space-y-2">
         <h3 id="person-role" className="font-medium">Role</h3>
         {mayChange ? (
-          <select aria-label={`Role of ${person.name}`} value={person.workspaceRole} disabled={pending} className={field} onChange={(e) => run(() => changeRole(person.id, e.target.value as WorkspaceRoleName), "Role changed")}>
+          <NativeSelect aria-label={`Role of ${person.name}`} value={person.workspaceRole} disabled={pending} onChange={(e) => run(() => changeRole(person.id, e.target.value as WorkspaceRoleName), "Role changed")}>
             {grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </select>
+          </NativeSelect>
         ) : (
           <p>{ROLES.find((r) => r.id === person.workspaceRole)?.label}</p>
         )}
@@ -75,7 +76,7 @@ export function PersonPanel({ id }: { id: string }) {
             {data.groups.map((g) => (
               <li key={g.id}>
                 <label className="flex items-center gap-2 max-sm:min-h-11">
-                  <input type="checkbox" aria-label={`${person.name} in ${g.name}`} checked={g.members.includes(person.id)} disabled={pending} onChange={(e) => run(() => setMember(g.id, person.id, e.target.checked))} className="size-4 accent-[var(--foreground)]" />
+                  <Checkbox aria-label={`${person.name} in ${g.name}`} checked={g.members.includes(person.id)} disabled={pending} onCheckedChange={(on) => run(() => setMember(g.id, person.id, on))} />
                   {g.name}
                 </label>
               </li>
@@ -108,10 +109,10 @@ export function PersonPanel({ id }: { id: string }) {
           <h3 id="person-remove" className="font-medium">Remove from the workspace</h3>
           {leaving ? (
             <div className="space-y-2">
-              <select aria-label={`Who takes over from ${person.name}`} value={successor} onChange={(e) => setSuccessor(e.target.value)} className={`${field} w-full`}>
+              <NativeSelect aria-label={`Who takes over from ${person.name}`} value={successor} onChange={(e) => setSuccessor(e.target.value)} className="w-full">
                 <option value="">Who takes over their Metrics and everything else?</option>
                 {data.people.filter((x) => x.id !== person.id && x.workspaceRole !== "guest").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
+              </NativeSelect>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" disabled={pending || !successor} aria-label={`Remove ${person.name}`}
                   onClick={() => run(async () => { unwrap(await removeMemberWithHandover(person.id, successor)); panel.close(); }, "Removed; their things were handed over")}>Remove</Button>
@@ -178,7 +179,7 @@ export function GroupPanel({ id }: { id: number }) {
             {inGroup.map((p) => (
               <li key={p.id} className="flex items-center gap-2 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                {canEdit && <button type="button" disabled={pending} aria-label={`Remove ${p.name} from ${group.name}`} title="Remove from group" onClick={() => run(() => setMember(group.id, p.id, false))} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><X aria-hidden className="size-3.5" /></button>}
+                {canEdit && <Button type="button" variant="ghost" size="icon-sm" disabled={pending} aria-label={`Remove ${p.name} from ${group.name}`} title="Remove from group" onClick={() => run(() => setMember(group.id, p.id, false))}><X aria-hidden /></Button>}
               </li>
             ))}
           </ul>
@@ -217,9 +218,9 @@ export function InvitePanel() {
       <InviteLock {...invites} id="invite-panel-why" onMembers />
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await inviteMember({ email, role, contactPersonId: contact || null })); setLink({ url: made.link, emailed: made.emailed }); toast.success(invitationMessage(made.emailed, email, data.mailOn)); setEmail(""); invites.look(); }); }}>
         <label className="block text-xs text-muted-foreground">Invite by email<Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" disabled={closed} aria-describedby={why} className="mt-1" /></label>
-        <label className="block text-xs text-muted-foreground">as<select value={role} disabled={closed} onChange={(e) => setRole(e.target.value as WorkspaceRoleName)} className={`${field} mt-1 block w-full disabled:opacity-50`}>{grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+        <label className="block text-xs text-muted-foreground">as<NativeSelect value={role} disabled={closed} onChange={(e) => setRole(e.target.value as WorkspaceRoleName)} className="mt-1 w-full">{grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</NativeSelect></label>
         {data.contacts.length > 0 && (
-          <label className="block text-xs text-muted-foreground">who is the Contact<select value={contact} disabled={closed} onChange={(e) => setContact(e.target.value)} className={`${field} mt-1 block w-full`}><option value="">nobody yet</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className="block text-xs text-muted-foreground">who is the Contact<NativeSelect value={contact} disabled={closed} onChange={(e) => setContact(e.target.value)} className="mt-1 w-full"><option value="">nobody yet</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></label>
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" disabled={pending || closed}>Invite</Button>
@@ -227,11 +228,11 @@ export function InvitePanel() {
         </div>
       </form>
       {link && (
-        <p>{link.emailed === null ? "Send this link:" : link.emailed ? "Emailed. You can also send this link yourself:" : "Not emailed. Send this link yourself:"} <input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Invitation link" className={`${field} mt-1 w-full font-mono`} /></p>
+        <p>{link.emailed === null ? "Send this link:" : link.emailed ? "Emailed. You can also send this link yourself:" : "Not emailed. Send this link yourself:"} <Input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Invitation link" className="mt-1 w-full font-mono" /></p>
       )}
       {data.isOwner && !data.trial && (
         <label className="flex items-start gap-2 max-sm:min-h-11">
-          <input type="checkbox" checked={Boolean(data.joinDomain)} disabled={pending || (!data.joinDomain && !data.myDomain)} onChange={(e) => run(() => setDomainJoining(e.target.checked))} className="mt-0.5 size-4 accent-[var(--foreground)]" />
+          <Checkbox className="mt-0.5" checked={Boolean(data.joinDomain)} disabled={pending || (!data.joinDomain && !data.myDomain)} onCheckedChange={(on) => run(() => setDomainJoining(on))} />
           {data.joinDomain ? `People with an address at ${data.joinDomain} may ask to join` : data.myDomain ? `Let people with an address at ${data.myDomain} ask to join` : "Domain joining needs a verified company address"}
         </label>
       )}

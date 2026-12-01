@@ -1,19 +1,4 @@
 {
   "ticket": 1643,
-  "files": {
-    "apps/web/src/app/audit/page.tsx": { "<button>": 1, "<select>": 2, "<table>": 1 },
-    "apps/web/src/app/connectors/preferences-view.tsx": { "<select>": 1, "<table>": 1 },
-    "apps/web/src/app/connectors/prompt-ways.tsx": { "<select>": 2 },
-    "apps/web/src/app/connectors/send/send-values.tsx": { "<select>": 2 },
-    "apps/web/src/app/connectors/sources/page.tsx": { "<table>": 1 },
-    "apps/web/src/app/connectors/sources/simulator.tsx": { "<button>": 2, "<select>": 1, "text-white": 2 },
-    "apps/web/src/app/installation/encryption.tsx": { "<table>": 1 },
-    "apps/web/src/app/installation/feedback/queue.tsx": { "<table>": 1 },
-    "apps/web/src/app/installation/health/page.tsx": { "<table>": 1 },
-    "apps/web/src/app/installation/screen.tsx": { "<select>": 2 },
-    "apps/web/src/app/installation/usage.tsx": { "<select>": 1, "<table>": 1 },
-    "apps/web/src/app/team/screen.tsx": { "<button>": 2, "<input>": 2 },
-    "apps/web/src/app/team/team-panels.tsx": { "<button>": 1, "<input>": 3, "<select>": 4 },
-    "apps/web/src/app/team/team-tabs.tsx": { "<button>": 4, "<select>": 3 }
-  }
+  "files": {}
 }

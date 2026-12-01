@@ -11,6 +11,7 @@ import { isDemo } from "@/lib/auth";
 import { visitorsMayChangeDemo } from "@/lib/demo-visit-action";
 import { DesktopOnly } from "@/components/desktop-only";
 import type { IntakeEntry, Prompt } from "@ziffr/core/types";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 // Connectors → Sources (spec 0021; GLOSSARY: Source, Prompt): where values come from, and in the demo the Slack and Mail
 // simulators. A tab of Connectors since #532.
@@ -75,24 +76,24 @@ function WebFormLog({ log, metricNames }: { log: IntakeEntry[]; metricNames: Rec
       <h2 className="mb-1 font-medium">From the web form</h2>
       <p className="mb-3 text-sm text-muted-foreground">The latest values sent with a personal form link or pasted from a spreadsheet, newest first.</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr><th scope="col" className="pb-2 font-normal">When</th><th scope="col" className="pb-2 font-normal">Metric</th><th scope="col" className="pb-2 font-normal">Sent</th><th scope="col" className="pb-2 font-normal">What happened</th></tr>
-          </thead>
-          <tbody>
+        <Table className="w-full text-sm">
+          <TableHeader className="whitespace-normal text-left text-xs text-muted-foreground">
+            <TableRow><TableHead scope="col" className="whitespace-normal pb-2 font-normal">When</TableHead><TableHead scope="col" className="whitespace-normal pb-2 font-normal">Metric</TableHead><TableHead scope="col" className="whitespace-normal pb-2 font-normal">Sent</TableHead><TableHead scope="col" className="whitespace-normal pb-2 font-normal">What happened</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
             {latest.map((l) => (
-              <tr key={l.id} className="border-t align-top">
-                <td className="whitespace-nowrap py-2 pr-3 text-muted-foreground">{format(new Date(l.at), "d MMM HH:mm")}</td>
-                <td className="py-2 pr-3">{l.metric_id ? (metricNames[l.metric_id] ?? "–") : "–"}</td>
-                <td className="py-2 pr-3">
+              <TableRow key={l.id} className="border-t align-top">
+                <TableCell className="whitespace-nowrap py-2 pr-3 text-muted-foreground">{format(new Date(l.at), "d MMM HH:mm")}</TableCell>
+                <TableCell className="whitespace-normal py-2 pr-3">{l.metric_id ? (metricNames[l.metric_id] ?? "–") : "–"}</TableCell>
+                <TableCell className="whitespace-normal py-2 pr-3">
                   <span className="whitespace-pre-wrap">{l.raw}</span>
                   {l.marks?.includes("paste") && <span className="block text-xs text-muted-foreground">{l.marks.includes("import") ? "pasted as history" : "pasted"}</span>}
-                </td>
-                <td className="py-2 text-xs text-muted-foreground">{l.detail}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="whitespace-normal py-2 text-xs text-muted-foreground">{l.detail}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </section>
   );

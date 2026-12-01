@@ -48,5 +48,10 @@
     "path": "apps/web/src/decks/text/insert-value.tsx",
     "allow": ["black"],
     "reason": "tldraw's own name for its ink, not a CSS colour."
+  },
+  {
+    "path": "apps/web/src/app/connectors/sources/simulator.tsx",
+    "allow": ["text-white"],
+    "reason": "The chat simulator's sender initials sit on each person's own colour, which can be any colour: white is the one text colour that reads on all of them."
   }
 ]

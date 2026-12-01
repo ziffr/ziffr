@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
 import { makeUsageKey, revokeUsageKey, saveInstallationSettings } from "@/app/installation-actions";
 import type { UsageDay, UsageKeyInfo } from "@ziffr/core/installation-usage";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const n = (x: unknown) => (typeof x === "number" ? x.toLocaleString("en-US") : "·");
 const sum = (d: UsageDay, ...keys: string[]) => (keys.some((k) => typeof d[k] === "number") ? keys.reduce((s, k) => s + (typeof d[k] === "number" ? (d[k] as number) : 0), 0) : null);
@@ -94,11 +96,11 @@ function Exclusion({ workspaces, excluded, fromServer }: { workspaces: { workspa
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <label className="text-xs">
             <span className="mb-1 block">Workspace</span>
-            <select value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-64 rounded-[var(--radius-control)] border border-border bg-background px-2 text-sm">
+            <NativeSelect value={value} onChange={(e) => setValue(e.target.value)} className="w-64">
               <option value="">None</option>
               {excluded && !workspaces.some((w) => w.workspaceId === excluded) && <option value={excluded}>Another Workspace (set by someone else)</option>}
               {workspaces.map((w) => <option key={w.workspaceId} value={w.workspaceId}>{w.name}</option>)}
-            </select>
+            </NativeSelect>
           </label>
           <Button type="submit" size="sm" disabled={pending || value === (excluded ?? "")}>{pending ? "Saving…" : "Save"}</Button>
         </form>
@@ -116,26 +118,26 @@ function UsageTable({ days }: { days: UsageDay[] }) {
       <h3 className="text-sm font-medium">The last 30 days</h3>
       {rows.length ? (
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
-            <thead><tr className="text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-1 pr-3 font-normal">Day</th>
-              {["Workspaces", "People", "Metrics", "Dashboards", "Values", "API calls", "Views"].map((h) => <th key={h} scope="col" className="py-1 pr-3 text-right font-normal">{h}</th>)}
-            </tr></thead>
-            <tbody className="divide-y divide-border">
+          <Table className="w-full min-w-[40rem] text-sm">
+            <TableHeader><TableRow className="text-left text-xs text-muted-foreground">
+              <TableHead scope="col" className="whitespace-normal py-1 pr-3 font-normal">Day</TableHead>
+              {["Workspaces", "People", "Metrics", "Dashboards", "Values", "API calls", "Views"].map((h) => <TableHead key={h} scope="col" className="whitespace-normal py-1 pr-3 text-right font-normal">{h}</TableHead>)}
+            </TableRow></TableHeader>
+            <TableBody className="divide-y divide-border">
               {rows.map((d) => (
-                <tr key={d.day}>
-                  <th scope="row" className="py-1 pr-3 text-left font-normal">{d.day}</th>
-                  <td className="fig py-1 pr-3 text-right">{n(d.workspaces)}</td>
-                  <td className="fig py-1 pr-3 text-right">{n(d.people)}</td>
-                  <td className="fig py-1 pr-3 text-right">{n(d.metrics)}</td>
-                  <td className="fig py-1 pr-3 text-right">{n(d.dashboards)}</td>
-                  <td className="fig py-1 pr-3 text-right">{n(sum(d, "values_web", "values_email", "values_slack", "values_telegram", "values_api", "values_feed", "values_mcp"))}</td>
-                  <td className="fig py-1 pr-3 text-right">{n(d.api_calls)}</td>
-                  <td className="fig py-1 pr-3 text-right">{n(sum(d, "views_dashboards", "views_decks", "views_metrics"))}</td>
-                </tr>
+                <TableRow key={d.day}>
+                  <TableHead scope="row" className="whitespace-normal py-1 pr-3 text-left font-normal">{d.day}</TableHead>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(d.workspaces)}</TableCell>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(d.people)}</TableCell>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(d.metrics)}</TableCell>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(d.dashboards)}</TableCell>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(sum(d, "values_web", "values_email", "values_slack", "values_telegram", "values_api", "values_feed", "values_mcp"))}</TableCell>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(d.api_calls)}</TableCell>
+                  <TableCell className="whitespace-normal fig py-1 pr-3 text-right">{n(sum(d, "views_dashboards", "views_decks", "views_metrics"))}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : <p className="text-sm">No figures yet. The first day is counted at 04:40 UTC, for the day before.</p>}
       {withheld.length > 0 && <p className="max-w-[62ch] text-xs text-muted-foreground">With fewer than 3 Workspaces, nothing is split by kind, Source or Pack; only totals are shown.</p>}

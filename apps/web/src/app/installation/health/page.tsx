@@ -9,6 +9,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { panelPageActor, ziffrVersion } from "@/lib/installation";
 import { PanelBadge } from "../panel-list";
 import { PanelNav } from "../panel-nav";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const CHANNEL: Record<string, string> = { email: "Email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
 // The settings that say whether messages can leave at all.
@@ -45,15 +46,15 @@ export default async function HealthPage() {
           {health.late && <p role="status" className="font-medium text-destructive">Warning: a message has been due for more than {SENDING_LATE_MINUTES} minutes. Check that the clock runs and that the connection works.</p>}
           {health.failed.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full max-w-md text-left">
+              <Table className="w-full max-w-md text-left">
                 <caption className="mb-1 text-left text-muted-foreground">Messages that failed for good, by channel</caption>
-                <thead><tr className="border-b border-border"><th scope="col" className="py-1 pr-3 font-medium">Channel</th><th scope="col" className="py-1 pr-3 text-right font-medium">Last 24 hours</th><th scope="col" className="py-1 text-right font-medium">Last 7 days</th></tr></thead>
-                <tbody>
+                <TableHeader><TableRow className="border-b border-border"><TableHead scope="col" className="whitespace-normal py-1 pr-3 font-medium">Channel</TableHead><TableHead scope="col" className="whitespace-normal py-1 pr-3 text-right font-medium">Last 24 hours</TableHead><TableHead scope="col" className="whitespace-normal py-1 text-right font-medium">Last 7 days</TableHead></TableRow></TableHeader>
+                <TableBody>
                   {health.failed.map((f) => (
-                    <tr key={f.channel} className="border-b border-border"><th scope="row" className="py-1 pr-3 font-normal">{CHANNEL[f.channel] ?? f.channel}</th><td className="fig py-1 pr-3 text-right">{f.day.toLocaleString("en-US")}</td><td className="fig py-1 text-right">{f.week.toLocaleString("en-US")}</td></tr>
+                    <TableRow key={f.channel} className="border-b border-border"><TableHead scope="row" className="whitespace-normal py-1 pr-3 font-normal">{CHANNEL[f.channel] ?? f.channel}</TableHead><TableCell className="whitespace-normal fig py-1 pr-3 text-right">{f.day.toLocaleString("en-US")}</TableCell><TableCell className="whitespace-normal fig py-1 text-right">{f.week.toLocaleString("en-US")}</TableCell></TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           ) : <p>No message failed in the last 7 days.</p>}
         </section>
