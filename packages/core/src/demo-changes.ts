@@ -413,6 +413,7 @@ const OPEN: readonly string[] = [
   "template-actions:renameTemplate",
   "theme-actions:deleteTheme",
   "theme-actions:saveTheme",
+  "theme-actions:setDashboardFontSet",
   "theme-actions:setDashboardTheme",
   "theme-actions:setDeckTheme",
   "version-actions:nameVersion",
