@@ -9,7 +9,7 @@
 // another person's is neither visible nor changeable, and it only takes an item off their own list. What the browser
 // sends to dismiss is one opaque key; it is checked for its shape and then against the items shown to this person now,
 // so a key of a Metric they do not see, of an Alert that is not theirs or of a miss that has since changed is refused
-// in the same words. Only the words and the address of each item leave here: no id of a Metric, owner or Alert.
+// in the same words. Only the words and the address of each item leave here. The dismissal key names only the person's own Metric or Alert (ids the person already sees elsewhere: Heads-up keys and the API carry them too); nothing about another person's Metrics or Alerts reaches the browser.
 import { allSeriesFor, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import type { AlertCondition } from "./alert-rules";
