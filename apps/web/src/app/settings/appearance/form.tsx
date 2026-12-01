@@ -29,7 +29,7 @@ function Preview({ choice }: { choice: Appearance }) {
     </g>
   );
   return (
-    <svg viewBox="0 0 120 72" aria-hidden className="h-auto w-full rounded-[var(--radius-control)]">
+    <svg viewBox="0 0 120 72" aria-hidden className="size-auto w-full rounded-[var(--radius-control)]">
       {choice === "system" ? (
         <>
           <defs><clipPath id="left"><rect width="60" height="72" /></clipPath><clipPath id="right"><rect x="60" width="60" height="72" /></clipPath></defs>
