@@ -110,6 +110,15 @@ describe("the summary", () => {
   it("says that there is no value", () => {
     expect(refused(summary, slide("summary", [3]), both)).toBe("No value to show yet.");
   });
+  it("writes each target whole where a design's blocks are narrow", () => {
+    const four = [1, 2, 3, 4].map((i) => metric(i, `Rate ${i}`, { unit: "%", target_min: 90, target_max: null }));
+    const from = data(four, { 1: [88, 91], 2: [88, 89], 3: [88, 92], 4: [88, 87] });
+    from.targets = { 4: [{ period: "2026-09-01", value: 95 }] };
+    const said = words(deckOf([slide("summary", [1, 2, 3, 4])], from, { design: "big-number" }))[0]!.replace(/\s+/g, " ");
+    expect(said).toContain("Off target, target ≥ 90");
+    expect(said).toContain("target as set for the period");
+    expect(said).not.toContain("…");
+  });
   it("says that it shows four", () => {
     const many = [1, 2, 3, 4, 5].map((i) => metric(i, `${LONG} ${i}`));
     const out = filled(summary, slide("summary", [1, 2, 3, 4, 5]), data(many, { 1: [-1, -2] }));
