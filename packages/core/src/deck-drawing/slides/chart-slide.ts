@@ -3,12 +3,13 @@
 // Metric's line is read against. Visibility: only the slide's listed Metrics are read. Pure.
 import type { Metric } from "../../types";
 import type { SlideSource, SlideType } from "../slide-type";
+import { chartDetail, DETAIL_GAP, detailFacts, detailHeight, detailTable, FACTS_W, type ChartDetail } from "./dense";
 import { bigNewest, drawTrend, periodCount, trendOf, type Trend } from "./figures";
 import { cannotHeadline, headlineOf, subjectOf } from "./headlines";
 import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 
 /** What a chart slide shows: one chart or two. */
-export type ChartContent = { charts: Trend[] };
+export type ChartContent = { charts: Trend[]; detail?: ChartDetail };
 
 const GAP = 40;
 
@@ -59,11 +60,22 @@ export const chartSlide: SlideType<ChartContent> = {
     if (charts.every((c) => !c.spec)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
     // Two charts have no one main figure.
     const big = charted.length === 1 ? bigNewest(charted[0]!, listed.data) : undefined;
-    return { headline, source, big, content: { charts } };
+    // A dense design writes one chart's periods out under it and what changed beside it.
+    const detail = deck.dense && charted.length === 1 ? chartDetail(charted[0]!, listed.data, options.count, options.target) : undefined;
+    return { headline, source, big, content: { charts, detail } };
   },
   /** The charts side by side. */
-  draw({ charts }, region) {
+  draw({ charts, detail }, region) {
     const { x, y, w, h } = region;
+    if (detail) {
+      const beside = detail.facts.length ? FACTS_W + DETAIL_GAP : 0;
+      const under = detailHeight(detail);
+      return [
+        ...drawTrend(charts[0]!, { x, y, w: w - beside, h: h - under - 12 }, region),
+        detailTable(detail, { x, y: y + h - under, w: w - beside }, region),
+        ...(beside ? detailFacts(detail, { x: x + w - FACTS_W, y, w: FACTS_W, h }, region) : []),
+      ];
+    }
     const each = (w - GAP * (charts.length - 1)) / charts.length;
     return charts.flatMap((chart, i) => drawTrend(chart, { x: x + i * (each + GAP), y, w: each, h }, region));
   },

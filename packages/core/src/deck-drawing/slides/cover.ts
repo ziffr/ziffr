@@ -157,6 +157,32 @@ function bigNumber(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
+/** The compact cover: the footer words over a thick rule, the name small under it, and the agenda as the rows of a
+ * table across the width. */
+function compact(content: CoverContent, region: Region): Obj[] {
+  const { pen, measure, design } = region;
+  const { x, w } = design.cover.panel;
+  const objects: Obj[] = [];
+  const small = { size: 11, bold: true, caps: true, track: 0.1 };
+  if (content.footer) objects.push(pen.text({ x, y: 40, w: 800, h: 32 }, [measure.fit(content.footer, 800, small, 2)], { ...small, color: "muted", line: 1.4, valign: "bottom", role: "footer" }));
+  const setting = (size: number) => ({ size, face: "head" as const, bold: true });
+  const size = [40, 26].find((s) => measure.wrap(content.title, 960, setting(s)).length <= 2) ?? 22;
+  const set = measure.fit(measure.balance(content.title, 960, setting(size)), 960, setting(size), size === 22 ? 3 : 2);
+  objects.push(pen.text({ x, y: 112, w: 960, h: 112 }, [set], { size, face: "head", bold: true, line: 1.2, placeholder: "title", role: "title" }));
+  objects.push(pen.text({ x, y: 240, w, h: 28 }, [measure.fit(content.period, w, { size: 18 }, 1)], { size: 18 }));
+  objects.push(pen.text({ x, y: 272, w, h: 24 }, [measure.fit(content.date, w, { size: 14 }, 1)], { color: "muted" }));
+  if (!content.agenda.length) return objects;
+  objects.push(pen.text({ x, y: 352, w: 240, h: 18 }, ["Agenda"], { ...small, color: "accent" }), pen.line([x, 378], [x + w, 378], { color: "ink" }));
+  content.agenda.slice(0, 4).forEach((entry, i) => {
+    const y = 380 + i * 56;
+    objects.push(pen.text({ x, y: y + 10, w: 40, h: 22 }, [number(i)], { size: 13, color: "accent", bold: true, wrap: false }));
+    objects.push(pen.text({ x: x + 56, y: y + 10, w: 224, h: 40 }, [measure.fit(entry.section, 224, { size: 13, bold: true }, 2)], { size: 13, bold: true, line: 1.35 }));
+    objects.push(pen.text({ x: x + 304, y: y + 10, w: w - 304, h: 40 }, [measure.fit(entry.headline, w - 304, { size: 13 }, 2)], { size: 13, line: 1.35 }));
+    objects.push(pen.line([x, y + 56], [x + w, y + 56]));
+  });
+  return objects;
+}
+
 /** How each design's cover is drawn. */
 const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = {
   // The band design's name stands on its panel; the open design's on the slide itself.
@@ -167,6 +193,7 @@ const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Ob
   editorial,
   open: stacked(["accent", "ink", "muted"]),
   "big-number": bigNumber,
+  compact,
 };
 
 /** The cover. */

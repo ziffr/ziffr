@@ -52,6 +52,8 @@ Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Deli
 
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
+The same goes for `fontSet`, the key of a picked Font Set: on the header's `workspace` (the team default), a `dashboard` and a `deck`. A file holds it only where one is picked. An import leaves out a key it does not list, and takes the rest of the file.
+
 A writer lists `target` and `projection` records sorted by Metric label and then period, comparing labels by JavaScript code units (in SQL, `COLLATE "C"`), so “m10” comes before “m9”.
 
 Names, descriptions, Tags, Groups, people and Breakdown labels hold whatever a person typed in Ziffr (markup and web addresses are data here, never rendered or followed as such): only control characters, line and paragraph separators, characters that reverse the direction of text and invisible characters (zero-width spaces, soft hyphens, tag characters) are refused. A Metric's description may have 2,000 characters. The text inside the documents of dashboards, decks, Workflows and Themes follows the same rule, so no dashboard is lost for a title typed in Ziffr; a Pack file keeps the Pack's plain-text rules. A writer never truncates silently: text over a limit is an error it reports. A file's text may reach 1 GB and the file 200 MB (a reader may set other limits): Ziffr's writer gzips by default and refuses to write a file over the limits, so what it writes is always read.

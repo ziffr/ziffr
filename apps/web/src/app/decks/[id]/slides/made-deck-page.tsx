@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useShowViewLinks } from "@/components/view-links";
 import { shown, unwrap } from "@/lib/action-error";
 import { DownloadDeck } from "@/decks/file/download-deck";
-import { slideFontsHref } from "@/decks/slides/fonts";
+import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
 import { TYPE_WORDS } from "@/decks/slides/type-words";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
@@ -102,7 +102,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
 
   return (
     <div>
-      {drawing && <link rel="stylesheet" href={slideFontsHref(drawing.look.fonts)} />}
+      {drawing && slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
       <div className="mb-6 flex flex-wrap items-end gap-3 border-b border-border pb-5">
         <label className="min-w-0 flex-1 basis-60">
           <span className="text-sm text-muted-foreground">Name</span>
@@ -131,7 +131,8 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             <option value="takeaway-bar">Takeaway bar</option>
             <option value="editorial">Editorial</option>
             <option value="open">Open</option>
-              <option value="big-number">Big number</option>
+            <option value="big-number">Big number</option>
+            <option value="compact">Compact</option>
           </select>
         </label>
         <label className="text-sm">

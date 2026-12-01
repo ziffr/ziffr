@@ -29,6 +29,7 @@ import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { fontSet } from "./font-sets";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
 import { MADE_FOR_SINCE } from "@ziffr/pack";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
@@ -313,7 +314,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
           view: w.view as DashboardTemplateFile["widgets"][number]["view"], slots: w.metricSlots, ...titleOf(w.title), x: w.x, y: w.y, w: w.w, h: w.h, ...settingsOf(w.settings, designKey),
         })),
       };
-      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); }
+      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); noteFonts(body, name, leftOut); }
     } else if (r.kind === "deck" && ids("decks").includes(Number(r.id))) {
       const body = r.body as DeckTemplateBody;
       if (body.made) {
@@ -322,7 +323,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       }
       const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
       const file = deckFile({ ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}), slides: body.slides.map((s) => ({ ...(s.cover ? { cover: true } : {}), shapes: s.shapes.flatMap((sh) => slideShapeOf(sh, designKey)) })) });
-      if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); }
+      if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); noteFonts(body, name, leftOut); }
     } else if (r.kind === "workflow" && ids("workflows").includes(Number(r.id))) {
       const b = r.body as WorkflowTemplateBody;
       const file: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", ...head, dueWorkingDays: b.dueWorkingDays, steps: b.steps.map((s) => (s.type === "approve" ? { type: "approve", approvers: s.approvers, ...(s.values ? { values: s.values } : {}), ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) } : s)) };
@@ -397,6 +398,13 @@ function keep(_file: unknown, res: FormatCheck<unknown>, name: string, leftOut: 
   if (res.ok) return true;
   leftOut.push({ name, why: res.problems[0] ? `${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}` : "It does not fit the format." });
   return false;
+}
+
+/** Says that a saved template's Font Set is not in the file: a Pack holds none (spec 0078). The file is built field by
+ * field, so the key never reaches it. */
+function noteFonts(body: { fontSet?: string }, name: string, leftOut: ExportResult["leftOut"]) {
+  const set = fontSet(body.fontSet);
+  if (set) leftOut.push({ name, why: `Its Fonts (${set.name}) were left out: a Pack does not carry them.` });
 }
 
 /** A widget's title as a file keeps it: only when it fits. */

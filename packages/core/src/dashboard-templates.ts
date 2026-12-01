@@ -4,6 +4,7 @@
 import { inUse } from "./metric-row";
 import { assertSettingsDesigns } from "./widget-designs";
 import { db } from "./db";
+import { fontSet } from "./font-sets";
 import { insertSealed } from "./sealed-columns";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
@@ -42,7 +43,8 @@ export async function listDashboardTemplates(actor: Pick<Actor, "workspaceId" | 
   return [...BUILT_IN_DASHBOARD_TEMPLATES, ...((data ?? []) as DashboardTemplate[])].map((t) => ({
     id: t.id, owner_id: t.owner_id, name: t.name, description: t.description,
     slots: t.slots.map((s) => ({ label: s.label, multiple: s.multiple, exampleIds: (s.exampleIds ?? []).filter((id) => seen.has(id)) })),
-    body: t.body, widgets: t.body.widgets.length,
+    // The picker draws the widgets only, so no more than they go to the browser (rule 3).
+    body: { widgets: t.body.widgets }, widgets: t.body.widgets.length,
     // Slots a Tag may fill instead of ticked Metrics (spec 0038).
     tagFillable: tagFillable(t.slots, t.body),
   }));
@@ -101,6 +103,15 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
   for (const w of widgets) assertSettingsDesigns(w.settings);
   await assertSeesMetrics(actor, widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)));
   const id = await createDashboard(actor, String(name ?? "").trim() || t.name);
+  // The template's Font Set, kept only when it is listed. It goes on before the widgets and the first Version.
+  const fonts = fontSet(t.body.fontSet)?.key;
+  if (fonts) {
+    const { error } = await db().from("dashboards").update({ font_set: fonts }).eq("id", id).eq("workspace_id", actor.workspaceId);
+    if (error) {
+      await db().from("dashboards").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
+      throw new Error("The dashboard could not be made from the template.");
+    }
+  }
   if (widgets.length) {
     try {
       const placed = await insertSealed("widgets", actor.workspaceId, widgets.map((w) => ({ ...w, owner_id: actor.personId, dashboard_id: id, saved: false })));

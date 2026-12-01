@@ -22,13 +22,18 @@ Third-party software and assets
 - The deck slides' font width tables
   (packages/core/src/deck-drawing/font-widths.generated.ts) hold the character
   widths of these fonts, each under the SIL Open Font License 1.1
-  (https://openfontlicense.org). No font file is part of Ziffr.
+  (https://openfontlicense.org). Of these fonts, Ziffr carries the files of
+  Geologica, Bricolage Grotesque and Newsreader only, in apps/web/public/fonts,
+  each folder with its license (OFL.txt).
   Arimo (Copyright 2020 The Arimo Project Authors), Gelasio (Copyright 2022
   The Gelasio Project Authors), Inter (Copyright 2020 The Inter Project
   Authors), IBM Plex Sans and IBM Plex Mono (Copyright 2017 IBM Corp., with
   Reserved Font Name "Plex"), Libre Franklin (Copyright 2020 The Libre Franklin
   Project Authors), Source Serif 4 (Copyright 2014 The Source Serif 4 Project
   Authors), Playfair Display (Copyright 2017 The Playfair Display Project
-  Authors, with Reserved Font Name "Playfair Display") and Geist Mono
-  (Copyright 2024 The Geist Project Authors).
+  Authors, with Reserved Font Name "Playfair Display"), Geist Mono
+  (Copyright 2024 The Geist Project Authors), Geologica (Copyright 2020 The
+  Geologica Project Authors), Bricolage Grotesque (Copyright 2022 The Bricolage
+  Grotesque Project Authors) and Newsreader (Copyright 2020 The Newsreader
+  Project Authors).
 - All npm dependencies keep their own licenses; see `pnpm licenses list`.

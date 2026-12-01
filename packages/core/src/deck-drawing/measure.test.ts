@@ -7,20 +7,22 @@ const arial = createMeasure({ head: "arial", body: "arial" });
 const at14 = { size: 14 };
 
 describe("the fonts a deck is drawn in", () => {
-  it("are the Theme's own where Ziffr has their widths, and Arial where it has none", () => {
+  it("are the Theme's own, those Ziffr serves too", () => {
     expect(deckFonts({ fontHeading: "playfair", fontBody: "inter" })).toEqual({ head: "playfair", body: "inter" });
-    expect(deckFonts({ fontHeading: "bricolage-condensed", fontBody: "newsreader" })).toEqual({ head: "arial", body: "arial" });
+    expect(deckFonts({ fontHeading: "geologica-sharp", fontBody: "geologica" })).toEqual({ head: "geologica-sharp", body: "geologica" });
+    expect(deckFonts({ fontHeading: "bricolage-condensed", fontBody: "newsreader" })).toEqual({ head: "bricolage-condensed", body: "newsreader" });
+  });
+
+  it("are, for Google Slides, the font a cut of Ziffr's own is made from", () => {
+    expect(deckFonts({ fontHeading: "geologica-sharp", fontBody: "geologica" }, "google")).toEqual({ head: "geologica", body: "geologica" });
+    expect(deckFonts({ fontHeading: "bricolage-condensed", fontBody: "newsreader" }, "google")).toEqual({ head: "bricolage-grotesque", body: "newsreader" });
+    expect(deckFonts({ fontHeading: "playfair", fontBody: "inter" }, "google")).toEqual({ head: "playfair", body: "inter" });
   });
 
   it("are Inter for a Theme that names General Sans, and Arial in the set any computer has", () => {
     const named = { fontHeading: "general-sans", fontBody: "general-sans" } as const;
     expect(deckFonts(named)).toEqual({ head: "inter", body: "inter" });
     expect(deckFonts(named, "office")).toEqual({ head: "arial", body: "arial" });
-  });
-
-  it("are Inter for Geologica, which has no width table yet", () => {
-    expect(deckFonts({ fontHeading: "geologica-sharp", fontBody: "geologica" })).toEqual({ head: "inter", body: "inter" });
-    expect(deckFonts({ fontHeading: "newsreader", fontBody: "bricolage-grotesque" })).toEqual({ head: "arial", body: "arial" });
   });
 
   it("are Georgia for serifs and Arial for the rest in the set any computer has", () => {
@@ -40,6 +42,18 @@ describe("the fonts a deck is drawn in", () => {
 });
 
 describe("measuring words", () => {
+  it("takes the widths of the size the words are set in, for a font that has optical sizes", () => {
+    const { width } = createMeasure({ head: "newsreader", body: "bricolage-grotesque" });
+    for (const face of ["head", "body"] as const) {
+      const em = (size: number) => width("Revenue by month", { size, face }) / size;
+      // Small letters are set wider; between two measured sizes the width changes evenly, and past the last it stays.
+      expect(em(12)).toBeGreaterThan(em(56));
+      expect(em(96)).toBeCloseTo(em(200), 9);
+    }
+    const body = (size: number) => width("Revenue by month", { size }) / size;
+    expect(body(54)).toBeCloseTo((body(12) + body(96)) / 2, 6);
+  });
+
   it("knows Arial's widths: a figure is 0.556 em, bold words are wider", () => {
     expect(arial.width("0", { size: 1000 })).toBeCloseTo(556.15, 1);
     expect(arial.width("Revenue", { ...at14, bold: true })).toBeGreaterThan(arial.width("Revenue", at14));

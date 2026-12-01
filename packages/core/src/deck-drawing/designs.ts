@@ -3,11 +3,13 @@
 // mirror; `takeaway-bar` has a progress strip at the top and a bar at the bottom that carries the so-what; `editorial`
 // has a large headline over thin rules and the so-what in a narrow column at the left, with no filled area; `open` has
 // no panel at all: the so-what stands in columns under the content, badges are round and one rule is above the foot;
-// `big-number` writes one figure large in a left third, under a thick rule, with the content on the right. Pure.
+// `big-number` writes one figure large in a left third, under a thick rule, with the content on the right; `compact`
+// is the dense one: a small headline, narrow margins, the sections as tabs, the so-what at the foot under a thick rule,
+// and slides that show more of the same figures. Pure.
 import type { Box } from "./objects";
 
 /** The id of a Deck Design. */
-export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial" | "open" | "big-number";
+export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial" | "open" | "big-number" | "compact";
 
 /** The places of one form of a content slide. */
 export type Form = {
@@ -20,8 +22,9 @@ export type Form = {
   body: Box;
   /** Where the so-what stands: a column left of the content, the side panel, columns under the content, or the panel
    * as a bar at the bottom, which also makes the section line a progress strip. `figure` is a left column that
-   * carries the slide's one large figure, and the so-what under it. */
-  aside: "lead" | "panel" | "row" | "bar" | "figure";
+   * carries the slide's one large figure, and the so-what under it. `foot` is a band for the so-what over the source
+   * line, with the sections as tabs at the top. */
+  aside: "lead" | "panel" | "row" | "bar" | "figure" | "foot";
   /** The lead column's place, where the form has one. */
   lead?: Box;
   /** The footer: its left edge and width, from the rule above it, and its top where it is not the usual one. */
@@ -37,6 +40,8 @@ export type Design = {
   id: DeckDesignId;
   /** The shape of the numbered badges; left out, square. */
   badge?: "ellipse";
+  /** True: its slides set their content closer and show further blocks of the figures they read. */
+  dense?: true;
   /** The cover's form: a panel across the top, or a column at one side. `x` is where the words that stand under or
    * beside the panel start. */
   cover: { panel: Box; logo: Box; x: number };
@@ -97,6 +102,15 @@ const bigNumberCommon = {
   aside: "figure" as const,
   footer: { x: 64, w: 1152 },
   logo: { x: 1048, y: 673, w: 112, h: 22 },
+};
+
+/** What both forms of a compact slide share. The logo stands at the top, after the deck's name. */
+const compactCommon = {
+  tracker: { x: 40, y: 14, w: 800 },
+  title: { x: 40, y: 48, w: 1200, h: 52 },
+  aside: "foot" as const,
+  footer: { x: 40, w: 1200 },
+  logo: { x: 1128, y: 12, w: 112, h: 22 },
 };
 
 /** Every design. */
@@ -177,5 +191,13 @@ export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
     // The thick rule stands over the figure; on a slide without one it is at the top edge and the content takes the width.
     full: { ...bigNumberCommon, panel: { x: 64, y: 140, w: 384, h: 8 }, body: { x: 496, y: 140, w: 720, h: 510 }, lead: { x: 64, y: 160, w: 384, h: 490 } },
     wide: { ...bigNumberCommon, panel: { x: 64, y: 0, w: 384, h: 8 }, body: { x: 64, y: 140, w: 1152, h: 510 } },
+  },
+  compact: {
+    id: "compact",
+    dense: true,
+    cover: { panel: { x: 40, y: 80, w: 1200, h: 3 }, logo: { x: 1100, y: 40, w: 140, h: 28 }, x: 40 },
+    // The thick rule stands over the so-what; on a slide without one it is just above the source line.
+    full: { ...compactCommon, panel: { x: 40, y: 584, w: 1200, h: 3 }, body: { x: 40, y: 112, w: 1200, h: 462 }, lead: { x: 40, y: 592, w: 1200, h: 64 } },
+    wide: { ...compactCommon, panel: { x: 40, y: 655, w: 1200, h: 3 }, body: { x: 40, y: 112, w: 1200, h: 532 } },
   },
 };

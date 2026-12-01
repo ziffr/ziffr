@@ -242,6 +242,31 @@ describe("the big number design", () => {
   });
 });
 
+describe("the compact design", () => {
+  const told = saying("told", "Summary", {
+    fill: () => ({ headline: "It rose", source: "Ziffr", aside: { points: [{ lead: "Why", words: "Large accounts" }] }, content: "told" }),
+  });
+  const drawn = (slides: SlideSource[], more: Partial<DeckDrawingInput> = {}) => drawDeck(input({ design: "compact", slides, ...more }), { ...types, told }).slides;
+
+  it("names every section as a tab, the current one bold, and the deck beside them", () => {
+    const [, chart] = drawn([slide("summary"), slide("chart")]);
+    const tabs = flatten(chart!.objects).filter((o): o is TextObj => o.type === "text" && o.role === "tracker");
+    expect(tabs.map(said)).toEqual(["Summary", "Performance"]);
+    expect(tabs.map((t) => Boolean(t.body.paras[0]!.runs[0]!.bold || t.body.bold))).toEqual([false, true]);
+    expect(said(role(chart!.objects, "section"))).toBe("Quarterly review");
+  });
+
+  it("sets a so-what at the foot under the thick rule, and gives the content that room where there is none", () => {
+    const [with_, without] = drawn([slide("told"), slide("chart")]);
+    expect(with_!.form).toBe("full");
+    expect(words(with_!.objects)).toEqual(expect.arrayContaining(["So what", "Why\nLarge accounts"]));
+    expect(with_!.regions).toEqual([expect.objectContaining({ x: 40, w: 1200, h: 462 }), expect.objectContaining({ y: 592, h: 64 })]);
+    expect(without!.form).toBe("wide");
+    expect(without!.regions).toEqual([expect.objectContaining({ x: 40, w: 1200, h: 532 })]);
+    expect(without!.layout.objects.find((o) => o.id === "Design panel")).toMatchObject({ y: 655, h: 3 });
+  });
+});
+
 describe("the drawing's objects", () => {
   it("join two shapes with a connector and group them, with the rectangle each covers", () => {
     const pen = createPen();

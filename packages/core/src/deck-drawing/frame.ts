@@ -22,6 +22,10 @@ const FOOTER_Y = 668;
 const PAGE_W = 44;
 const SMALL = 11;
 const ARROW_W = 196;
+/** The sizes a compact headline takes. */
+const DENSE_SIZES = [18, 16, 14] as const;
+/** The width a compact slide's foot gives the so-what's heading. */
+const FOOT_HEAD_W = 112;
 
 /** The logo in the box a design gives it, as large as its shape allows. On a strong panel it stands on a plate of the
  * slide's own surface, so a logo made for the slides is read there too. */
@@ -69,7 +73,10 @@ export function contentLayout(design: Design, form: "full" | "wide", logo: Logo,
   const g = design[form];
   const rule = footerRule(g.footer.x, g.footer.w);
   const bar = g.aside === "bar";
-  const under: Obj[] = bar ? (form === "full" ? [barArrow(createPen(), { ...g.panel, w: ARROW_W })] : []) : [...(design.id === "editorial" ? editorialRules(g) : []), rule];
+  // A compact slide has a thin rule under its tabs, and one above the foot only where the thick rule stands higher.
+  const tabRule: Obj = { type: "line", id: "Tab rule", x1: g.title.x, y1: 42, x2: g.title.x + g.title.w, y2: 42, color: "rule", width: 1 };
+  const own: Obj[] = g.aside === "foot" ? [tabRule, ...(form === "full" ? [rule] : [])] : [...(design.id === "editorial" ? editorialRules(g) : []), rule];
+  const under: Obj[] = bar ? (form === "full" ? [barArrow(createPen(), { ...g.panel, w: ARROW_W })] : []) : own;
   return { name: `${design.id}, ${form}`, objects: [panelObject(g.panel), ...under, ...logoObjects(logo, g.logo, g.logo.onPanel && !bar ? "left" : "right", emphasis)] };
 }
 
@@ -85,8 +92,8 @@ export function badge(pen: Pen, cx: number, cy: number, label: string | number, 
 /** The headline in its place: its break chosen, in the largest size that keeps it to two lines. It stands on the bottom
  * of its box, so the distance to the content is the same for one line and two. The editorial design sets it larger and
  * not bold. */
-function headlineObject(pen: Pen, measure: Measure, box: Box, words: string, color: Role, editorial: boolean): Obj {
-  const sizes = editorial ? ([40, ...HEADLINE_SIZES] as const) : HEADLINE_SIZES;
+function headlineObject(pen: Pen, measure: Measure, box: Box, words: string, color: Role, editorial: boolean, dense: boolean): Obj {
+  const sizes: readonly number[] = dense ? DENSE_SIZES : editorial ? [40, ...HEADLINE_SIZES] : HEADLINE_SIZES;
   const bold = !editorial;
   const fits = (size: number) => measure.wrap(words, box.w, { size, face: "head", bold }).length <= 2;
   const size = sizes.find(fits) ?? sizes[sizes.length - 1]!;
@@ -172,6 +179,36 @@ function asideBar(pen: Pen, measure: Measure, bar: Box, aside: Aside): Obj[] {
   ];
 }
 
+/** The compact design's so-what: its heading at the left of the foot, the figure and the points beside it. */
+function asideFoot(pen: Pen, measure: Measure, box: Box, aside: Aside): Obj[] {
+  const { x, y, w, h } = box;
+  const heading = { size: SMALL, bold: true, caps: true, track: 0.1 };
+  const room = FOOT_HEAD_W - 12;
+  return [
+    pen.text({ x, y, w: room, h }, [measure.fit(aside.heading ?? "So what", room, heading, 3)], { ...heading, color: "accent", line: 1.4 }),
+    ...asideColumns(pen, measure, { x: x + FOOT_HEAD_W, y: y + 3, w: w - FOOT_HEAD_W, h: h - 3 }, aside, { words: "ink", mark: "accent" }),
+  ];
+}
+
+/** The compact design's tabs: every section across the top, the current one bold over a mark. */
+function tabs(pen: Pen, measure: Measure, at: Form["tracker"], sections: string[], section: string): Obj[] {
+  const gap = 24;
+  const most = Math.floor((at.w - gap * (sections.length - 1)) / sections.length);
+  let x = at.x;
+  return sections.flatMap((name) => {
+    const current = name === section;
+    const setting = { size: SMALL, bold: current, caps: true, track: 0.08 };
+    // The width is that of the bold name, so the tabs stand in the same places on every slide.
+    const w = Math.min(most, Math.ceil(measure.width(name, { ...setting, bold: true }) / 0.9) + 4);
+    const left = x;
+    x += w + gap;
+    return [
+      pen.text({ x: left, y: at.y, w, h: 18 }, [measure.fit(name, w, setting, 1)], { ...setting, color: current ? "ink" : "muted", role: "tracker", wrap: false }),
+      ...(current ? [pen.rect({ x: left, y: at.y + 25, w, h: 3 }, "accent", { role: "bleed" })] : []),
+    ];
+  });
+}
+
 /** The sizes the large figure of a slide takes: the largest at which it stands on one line. */
 const BIG_SIZES = [144, 96, 56, 40, 26] as const;
 
@@ -228,7 +265,8 @@ function progress(pen: Pen, measure: Measure, at: Form["tracker"], sections: str
 /** The footer: the source line (after a note), the footer words and the page number. */
 function footerObjects(pen: Pen, measure: Measure, g: Form, o: { source: string; note?: string; footer: string; page: number | null; logo: Logo }): Obj[] {
   const right = g.footer.x + g.footer.w;
-  const logoInFooter = Boolean(o.logo) && !g.logo.onPanel;
+  // A logo that stands at the top of the slide takes none of the footer's room.
+  const logoInFooter = Boolean(o.logo) && !g.logo.onPanel && g.logo.y > 600;
   const end = logoInFooter ? g.logo.x - 16 : right - (o.page === null || g.page ? 0 : PAGE_W + 16);
   const y = g.footer.y ?? FOOTER_Y;
   const wordsW = o.footer ? Math.min(360, Math.round(g.footer.w * 0.32)) : 0;
@@ -242,7 +280,8 @@ function footerObjects(pen: Pen, measure: Measure, g: Form, o: { source: string;
   }
   if (o.page !== null) {
     const at = g.page ?? { x: right - PAGE_W, y: 676, w: PAGE_W, h: 18 };
-    const look = g.page ? { size: 16, color: "paneltext" as Role, bold: true } : { size: SMALL, color: "muted" as Role };
+    const dense = g.aside === "foot";
+    const look = g.page ? { size: 16, color: "paneltext" as Role, bold: true } : { size: dense ? 13 : SMALL, color: (dense ? "ink" : "muted") as Role, bold: dense };
     out.push(pen.text(at, [String(o.page)], { ...look, align: "right", wrap: false, placeholder: "number", role: "page" }));
   }
   return out;
@@ -266,6 +305,8 @@ export type FrameInput = {
   aside?: Aside;
   /** The large figure, for a design with a column for it. */
   big?: BigFigure;
+  /** The deck's name, for a design that writes it on every slide. */
+  deck?: string;
 };
 
 /** The frame of a content slide: its own shared objects, the box left for its content and the places content may stand. */
@@ -276,8 +317,15 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
   const number = String(o.sections.indexOf(o.section) + 1).padStart(2, "0");
   const onBar = g.aside === "bar";
   const editorial = design.id === "editorial";
+  const dense = g.aside === "foot";
   const objects: Obj[] = [];
-  if (onBar) {
+  if (dense) {
+    objects.push(...tabs(pen, measure, g.tracker, o.sections, o.section));
+    // The deck's name ends before the logo, where there is one.
+    const end = o.logo ? g.logo.x - 16 : g.title.x + g.title.w;
+    const x = g.tracker.x + g.tracker.w + 24;
+    if (o.deck) objects.push(pen.text({ x, y: g.tracker.y, w: end - x, h: 18 }, [measure.fit(o.deck, end - x, { size: SMALL }, 1)], { size: SMALL, color: "muted", align: "right", role: "section", wrap: false }));
+  } else if (onBar) {
     objects.push(...progress(pen, measure, g.tracker, o.sections, o.section));
   } else if (editorial) {
     // Only this section, with its number, at the right above the double rule.
@@ -290,7 +338,7 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
     };
     objects.push(pen.text({ x: g.tracker.x, y: g.tracker.y, w: g.tracker.w, h: 18 }, [tracker], { size: SMALL, color: onBand ? "paneltext" : "muted", caps: true, track: 0.08, role: "tracker", wrap: false }));
   }
-  objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : "ink", editorial));
+  objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : "ink", editorial, dense));
 
   const body = { ...g.body };
   const regions: Box[] = [];
@@ -300,6 +348,11 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
     if (aside) {
       objects.push(...asideBar(pen, measure, g.panel, aside));
       regions.push(g.panel);
+    }
+  } else if (g.aside === "foot") {
+    if (g.lead && aside) {
+      objects.push(...asideFoot(pen, measure, g.lead, aside));
+      regions.push(g.lead);
     }
   } else if (g.aside === "figure") {
     if (g.lead && (o.big || aside)) {
