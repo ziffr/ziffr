@@ -2,6 +2,12 @@
 
 **Status:** draft, for release 0.24. **Tracking:** #1631, with one issue per ticket (#1632 to #1652).
 
+**Changed by [spec 0080](0080-home-the-count-and-getting-started.md)** (owner, 1 December 2026), which adds Home, one count, a narrower Schedule, a new menu order and dashboard header, and later getting started and messages:
+
+- New features and flows are in 0080, with their own tickets. A new read that depends on who is asking gets a security review there, whatever decision 5 says.
+- Tickets 8 (#1639), 9 (#1640), 10 (#1641), 13 (#1644) and 15 (#1646) are re-scoped; each has a comment saying how. Tickets 11, 12 and 14 do not change.
+- Nothing becomes unreachable (decision 3), but the Schedule's To do view moves to Home, and Home's next-step card replaces the demo's guided tour widget.
+
 ## Problem Statement
 
 Ziffr has the start of a look (the Z mark and its colours) but no design system: no wordmark, no brand guide, colours kept apart in the app, the emails and the website. Its screens do not look or behave as one product. shadcn is set up, but `Select`, `Table`, `Card`, `Checkbox` and `Separator` are imported nowhere, about 150 dropdowns are plain `<select>` elements, and many buttons and fields are plain HTML. Ziffr's own colour names and textures run beside shadcn's. A mock-up of the Metric page with a clearer hierarchy was judged much better than today's screen.
@@ -107,14 +113,14 @@ Plain controls today are in brackets: a rough measure of size.
 | 5 | App shell (sidebar, header, tab bar, Slide-over) and page templates | 3 |
 | 6 | Reference screens: Metric page, a dashboard, a settings form; their patterns written into the design guide. **The owner approves them, dark colours included, before 7 to 15 start** | 5 |
 | 7 | Shared parts in `components` (157), split into several pull requests | 6 |
-| 8 | Metrics: list, new, a period (61) | 6 |
-| 9 | Dashboards, Gallery, Stories, View Links, Snapshots | 6 |
-| 10 | Schedule, Actions, recording and sending values (about 25) | 6 |
+| 8 | Metrics: list, new, a period (61); "From a Pack…" in New metric (0080) | 6 |
+| 9 | Dashboards, Gallery, Stories, View Links, Snapshots; new header, Main dashboard (0080) | 6 |
+| 10 | Schedule (Days, Asked by me, Timeline), Actions, recording and sending values (about 25) | 6, #1670 |
 | 11 | Settings, in two pull requests (93) | 6 |
 | 12 | Team, Audit Log, Changes, Connectors, Installation (about 50) | 6 |
-| 13 | Workflows and Analyze (52) | 6 |
+| 13 | Workflows and Analyze (52); Heads-ups become a link (0080) | 6; the link after #1674 |
 | 14 | Decks and Themes screens, deck colours (about 40) | 6 |
-| 15 | Getting in: sign-in, invite, welcome, first steps, set-up, try, Packs (about 20) | 6 |
+| 15 | In 0.24 only the invitation page and Packs; sign-in, welcome, first steps, set-up and try wait for 0080 | 6, #1669, #1676 |
 | 16 | Empty the list, remove what is unused, finish user guide screens | 7 to 15 |
 | 17 | Wordmark: options on real screens, **the owner picks**; vector files and icons | |
 | 18 | Email layout on the generated values, with the wordmark | 1, 17 |
@@ -124,7 +130,7 @@ Plain controls today are in brackets: a rough measure of size.
 
 ## Out of Scope
 
-A phone-only version; new features or flows; new website pages or text; any change to permissions or visibility.
+A phone-only version; new features or flows (those of release 0.24 are in [spec 0080](0080-home-the-count-and-getting-started.md)); new website pages or text; any change to permissions or visibility.
 
 ## Open Questions
 
