@@ -11,6 +11,7 @@ import { can } from "@ziffr/core/actor";
 import { leadToFirstSteps, openFirstSteps } from "@ziffr/core/first-steps";
 import { setupGuidePending } from "@ziffr/core/setup-guide";
 import { waitingForYou } from "@ziffr/core/waiting-for-you";
+import { keyNumbers } from "@ziffr/core/home-key-numbers";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { isDemo } from "@/lib/auth";
@@ -21,6 +22,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { DemoTourCard } from "./home-parts/demo-tour-card";
+import { KeyNumbersSection } from "./home-parts/key-numbers";
 import { NextStepCard } from "./home-parts/next-step-card";
 import { WaitingSection } from "./home-parts/waiting-for-you";
 
@@ -32,7 +34,7 @@ export default async function Home() {
   const to = homeRedirect({ firstSteps: loaded && (await leadToFirstSteps(actor).catch(() => false)), setupGuide: await setupGuidePending(actor) });
   if (to) redirect(to);
   const demo = await isDemo();
-  const [waiting, first] = await Promise.all([waitingForYou(actor), demo ? null : openFirstSteps(actor).catch(() => null)]);
+  const [waiting, numbers, first] = await Promise.all([waitingForYou(actor), keyNumbers(actor).catch(() => null), demo ? null : openFirstSteps(actor).catch(() => null)]);
   const changes = demo && Boolean(demoChangesInEffect(await settingsInEffect()));
   const nothing = !waiting.rows.length;
   return (
@@ -42,6 +44,7 @@ export default async function Home() {
         {demo && <DemoTourCard guest={!can(actor, "create")} changes={changes} />}
         {first && !first.hidden && <NextStepCard next={first.next} invitesClosed={first.invitesClosed} />}
         <WaitingSection waiting={waiting} />
+        {numbers && <KeyNumbersSection numbers={numbers} />}
         {nothing && (
           <Card className="items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p>Nothing needs you now.</p>
