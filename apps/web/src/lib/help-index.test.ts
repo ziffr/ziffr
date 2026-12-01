@@ -1,7 +1,8 @@
 // The Help panel's data (spec 0050): the search index is current with docs/user-guide and covers every chapter, the route
 // table points at real chapters and real pages, and searches find the chapter a person would expect.
 // help-index.generated.json is a git-ignored build artifact (apps/web/scripts/help-index.mjs writes it before build, dev,
-// test, typecheck and lint, and after install); `pnpm --filter @ziffr/web help:index` rebuilds it by hand.
+// test, typecheck and lint, and after install, and vitest.config.ts when the tests start); `pnpm --filter
+// @ziffr/web help:index` rebuilds it by hand.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

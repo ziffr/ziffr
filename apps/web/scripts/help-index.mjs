@@ -1,6 +1,6 @@
 // GLOSSARY: Slide-over. Builds src/lib/help-index.generated.json, the Help panel's search index, from docs/user-guide.
 // The file is a build artifact (git-ignored): package.json runs this before build, dev, test, typecheck and lint and after
-// install, so a fresh clone has it. The logic lives in src/lib/help-index-build.ts; esbuild bundles that TypeScript on the
+// install, and vitest.config.ts runs it for tests started directly, so a fresh clone has it. The logic lives in src/lib/help-index-build.ts; esbuild bundles that TypeScript on the
 // fly so this runs on any Node version without type-stripping flags. Writes only when the content changed.
 import { build } from "esbuild";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";

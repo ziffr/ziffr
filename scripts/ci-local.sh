@@ -41,6 +41,7 @@ if command -v gitleaks >/dev/null; then gitleaks git --redact --no-banner .; els
 pnpm audit --prod
 node .github/scripts/client-imports.mjs
 node .github/scripts/app-db-access.mjs
+node .github/scripts/ignored-not-tracked.mjs
 
 step "Prose"
 if command -v vale >/dev/null; then vale --minAlertLevel=error docs/guides docs/user-guide docs/specs docs/security README.md CONTRIBUTING.md AGENTS.md SECURITY.md CHANGELOG.md; else echo "vale not installed: skipped (brew install vale)"; fi
