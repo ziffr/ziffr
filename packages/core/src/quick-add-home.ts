@@ -3,13 +3,15 @@
 // through the capture operation (capture.ts); nothing here records anything.
 // Visibility: the Metrics are those the person holds a Token for that counts today and that take values from the web
 // form, by slug and name only; their order comes from the person's own sending, and no value is returned. The answers
-// repeat what capture already allowed this person to learn, in words, and add nothing to it. An Access Key is refused.
+// repeat what capture already allowed this person to learn, in words, and add to it only the offer of a new Metric, which
+// metric-offer.ts decides. An Access Key is refused.
 // Security: a pick comes from a browser, so its shape and sizes are checked before capture sees it.
 import { Forbidden, type Actor } from "./actor";
 import type { CapturedPart, CaptureInput, CaptureMetric } from "./capture";
 import { CAPTURE_CHARS } from "./capture-reading";
 import { db } from "./db";
 import { formatValue } from "./format";
+import { metricOffer } from "./metric-offer";
 import { peopleIn } from "./submissions";
 import { namesOfSubmittedMetrics } from "./submitted-names";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -71,8 +73,9 @@ export function quickPickFrom(raw: unknown): QuickPick | undefined {
 export type QuickChoice = { label: string; pick: QuickPick };
 
 /** What the home page says about one value of a message. `done`: something changed. `ask`: a choice is to be made.
- * `stop`: nothing was recorded and no button helps. */
-export type QuickAnswer = { part: number; words: string; tone: "done" | "ask" | "stop"; text: string; choices: QuickChoice[]; undo: UndoOffer | null };
+ * `stop`: nothing was recorded and no choice helps. `offer`: a new Metric is offered for a value that fits none, and
+ * these are the words its yes is for (metric-offer.ts). */
+export type QuickAnswer = { part: number; words: string; tone: "done" | "ask" | "stop"; text: string; choices: QuickChoice[]; undo: UndoOffer | null; offer?: string };
 
 const NOTHING = "Nothing was recorded.";
 
@@ -135,8 +138,9 @@ export function quickAnswer(p: CapturedPart, write: (slug: string, value: number
   }
 }
 
-/** The outcomes of a message in words for the acting person, with their values written as the Workspace writes them. */
-export async function quickAnswers(actor: Actor, parts: CapturedPart[], before?: QuickPick): Promise<QuickAnswer[]> {
+/** The outcomes of a message in words for the acting person, with their values written as the Workspace writes them.
+ * With the id of the Kept Message that holds it, a value that fits no Metric carries the offer of a new one. */
+export async function quickAnswers(actor: Actor, parts: CapturedPart[], before?: QuickPick, keptId?: string | null): Promise<QuickAnswer[]> {
   if (actor.key || !actor.personId) throw new Forbidden();
   const ws = actor.workspaceId;
   const [metrics, style] = await Promise.all([getMetrics(ws), numberStyleOf(ws)]);
@@ -145,5 +149,12 @@ export async function quickAnswers(actor: Actor, parts: CapturedPart[], before?:
     const metric = metrics.find((m) => m.slug === slug);
     return metric ? formatValue(metric, value, style) : String(value);
   };
-  return parts.map((p) => quickAnswer(p, write, before));
+  return Promise.all(parts.map(async (p) => {
+    const answer = quickAnswer(p, write, before);
+    if (p.kind !== "no_match" || !keptId) return answer;
+    // Visibility: metricOffer reads only the person's own Kept Message, and offers only to who may create a Metric.
+    // The offer is extra: where it cannot be worked out, the answer stands as it is.
+    const offer = await metricOffer(actor, keptId, p.part).catch(() => null);
+    return offer ? { ...answer, text: `${answer.text} ${offer.text}`, offer: offer.words } : answer;
+  }));
 }
