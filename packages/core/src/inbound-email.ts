@@ -21,6 +21,7 @@ import { repliesAllowed } from "./prompt-reply";
 import { isPracticeWorkspace } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
+import { oneSender, unquoted } from "./mail-sender";
 
 export { newText };
 
@@ -40,7 +41,7 @@ export const INBOUND_TOTAL = 1000;
 
 /** What the webhook found in a message: the reply tokens it was sent to, who sent it, its new text, its Message-ID,
  * whether it was written by a machine (an out-of-office reply), which is never taken, and whether the receiving
- * provider vouched for the sender (see senderVerified). */
+ * provider vouched for the sender (see senderVerified) of a message that names one (see oneSender). */
 export type InboundEmail = { tokens: string[]; from: string | null; text: string; messageId: string | null; automatic: boolean; verified: boolean;
   /** The named provider said, in its own topmost Authentication-Results, that DMARC failed for the sender's domain: a positive sign of forgery (see senderFailed). */
   failed?: boolean;
@@ -56,19 +57,7 @@ export type InboundOutcome =
  * Comments in parentheses and quoted strings are taken out first, so text the sender controls inside them (an
  * envelope address such as "a;dkim=pass"@x, a comment) can never read as a separator or a result of its own. */
 export function authResults(value: string): string[] {
-  let out = "";
-  let depth = 0;
-  let quoted = false;
-  for (let i = 0; i < value.length; i++) {
-    const c = value[i];
-    if (c === "\\" && (quoted || depth > 0)) { i++; continue; }
-    if (quoted) { if (c === '"') quoted = false; continue; }
-    if (depth > 0) { if (c === "(") depth++; else if (c === ")") depth--; continue; }
-    if (c === '"') { quoted = true; out += "q"; continue; }
-    if (c === "(") { depth = 1; out += " "; continue; }
-    out += c;
-  }
-  return out.split(";").map((part) => part.replace(/\s+/g, " ").trim().toLowerCase());
+  return unquoted(value).bare.split(";").map((part) => part.replace(/\s+/g, " ").trim().toLowerCase());
 }
 
 /** Whether the provider that received the message vouched for its From address. A From header is written by whoever
@@ -80,8 +69,9 @@ export function senderVerified(headers: { key: string; value: string }[], from: 
   const fromDomain = from.split("@")[1] ?? "";
   // Only the topmost one: the receiving provider adds its own above everything the sender wrote, and a sender can
   // write one that names the provider further down.
-  const top = headers.find((h) => h.key.toLowerCase() === "authentication-results");
-  if (!top) return false;
+  // A topmost one whose name has space around it is still the topmost, and vouches for nothing.
+  const top = headers.find((h) => h.key.trim().toLowerCase() === "authentication-results");
+  if (top?.key.toLowerCase() !== "authentication-results") return false;
   const [id, ...results] = authResults(top.value);
   if (id.split(/\s+/)[0] !== authservId.toLowerCase()) return false;
   return results.some((r) => {
@@ -135,7 +125,8 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string): Prom
   const automatic = (header("auto-submitted") !== "" && header("auto-submitted") !== "no") || /^(auto_reply|bulk|junk|list)$/.test(header("precedence")) || header("x-autoreply") !== "" || header("x-autorespond") !== "";
   const text = newText(email.text ?? stripHtml(email.html ?? ""));
   const parts = email.headers.map((h) => ({ key: h.key, value: h.value }));
-  const verified = senderVerified(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
+  // Vouched only for a message that names one sender: otherwise `from` is just the first one it names.
+  const verified = oneSender(parts) && senderVerified(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
   const failed = !verified && senderFailed(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
   // A message to a Quick add address is parsed again, its own way.
   const unasked = readUnaskedMail(email, domain) && readUnaskedMail(await PostalMime.parse(raw, CAPTURE_PARSE), domain);
