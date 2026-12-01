@@ -1,6 +1,7 @@
 // The eval report as Markdown (tickets #614 and #1497; GLOSSARY: Metric), for a pull request body or a job summary:
-// what the run spent, one table row per scenario run and what failed, and for the stance scenarios the passes per rule,
-// by scenario and by language, with every answer to read. Pure, so it is easy to read and to change.
+// what the run spent, one table row per scenario run with the whole conversation of each that failed, and for the
+// stance scenarios the passes per rule, by scenario and by language, with every answer to read. Pure, so it is easy to
+// read and to change.
 import { RULES } from "./rules";
 import type { Outcome, Progress } from "./suite";
 import { PRICE_NOTE, totalTokens, type Usage } from "./usage";
@@ -24,10 +25,8 @@ function failures(o: Outcome): string[] {
 
 function plain(outcomes: Outcome[]): string[] {
   const rows = outcomes.map((o) => [o.id, o.finished ? mark(passes(o)) : "unfinished", `${o.checks.filter((c) => c.ok).length}/${o.checks.length}`, o.questions, o.toolCalls, o.toolErrors.length, totalTokens(o.usage)]);
-  const details = outcomes.filter((o) => !passes(o)).flatMap((o) => [
-    "", `### ${o.id}${o.run > 1 ? `, run ${o.run}` : ""}`, "", ...failures(o), `- tools called: ${o.called.join(", ") || "none"}`,
-    ...(o.words.length ? ["", `> ${oneLine(o.words[o.words.length - 1], 400)}`] : []),
-  ]);
+  // A failed run is read in full: what a check missed may stand in an earlier answer.
+  const details = outcomes.filter((o) => !passes(o)).flatMap(answer);
   return ["", "## Scenarios", "", ...table(["Scenario", "Result", "Checks", "Questions asked", "Tool calls", "Tool errors", "Tokens"], rows), ...details];
 }
 
