@@ -12,7 +12,9 @@ import { can } from "@ziffr/core/actor";
 import { offeredItems } from "@ziffr/core/pack-updates";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { getProfileMap } from "@/lib/data";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { listIncludedPacks } from "@ziffr/core/included-packs";
 import { PacksScreen } from "./screen";
 import { DesktopOnly } from "@/components/desktop-only";
@@ -49,6 +51,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
     <>
+      <div className="mb-2"><Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Packs</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb></div>
       <PageHeader title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work." />
       <DesktopOnly path="/settings/packs" />
       <PacksScreen

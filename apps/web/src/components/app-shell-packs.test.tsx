@@ -27,7 +27,7 @@ let host: HTMLElement; let root: Root;
 async function show(packs: boolean, path = "/settings/packs") {
   at.path = path;
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<AppShell workspace={workspaceTree("owner")} settings={settingsGroups("owner", packs)} packs={packs} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
+  await act(async () => { root.render(<AppShell workspace={workspaceTree("owner", packs)} settings={settingsGroups("owner", packs)} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
 }
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 
@@ -37,19 +37,24 @@ const marked = () => [...sidebar().querySelectorAll('[aria-current="page"], [dat
 const settingsList = () => document.querySelector("main nav");
 
 describe("Packs in the sidebar", () => {
-  it("follows Analyze, is the one row marked, and shows no Settings list beside the page", async () => {
+  it("is a row of the Workspace group before Settings, the one row marked, and shows no Settings list beside the page", async () => {
     await show(true);
-    expect(rows(sidebar()).indexOf("Packs")).toBe(rows(sidebar()).indexOf("Analyze") + 1);
+    const r = rows(sidebar());
+    expect(r.indexOf("Packs")).toBe(r.indexOf("Connectors") + 1);
+    expect(r.indexOf("Settings")).toBe(r.indexOf("Packs") + 1);
     expect(sidebar().querySelector('a[href="/settings/packs"]')).not.toBeNull();
     expect(marked()).toEqual(["Packs"]);
     expect(settingsList()).toBeNull();
   });
 
-  it("is also under More on a phone, after Analyze", async () => {
+  it("is also in the Workspace part of More on a phone, not beside Analyze", async () => {
     await show(true);
     await act(async () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!.click());
-    const more = rows(document.querySelector('[role="dialog"]')!);
-    expect(more.indexOf("Packs")).toBe(more.indexOf("Analyze") + 1);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(rows(dialog)).not.toContain("Packs");
+    await act(async () => [...dialog.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Workspace")!.click());
+    const more = rows(dialog);
+    expect(more.indexOf("Packs")).toBe(more.indexOf("Connectors") + 1);
   });
 
   it("stays in the Settings list for everyone else", async () => {
