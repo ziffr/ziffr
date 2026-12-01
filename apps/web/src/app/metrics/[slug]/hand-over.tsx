@@ -1,6 +1,7 @@
 "use client";
 // Handing a Metric over (GLOSSARY: Metric Owner): beside the owner's name, for the Metric's owner, Owners and Admins.
 // The core checks who may and who may take it.
+import { NativeSelect } from "@/components/ui/native-select";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -18,10 +19,10 @@ export function HandOver({ metricId, name, choices }: { metricId: number; name: 
   if (!open) return <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={`Hand ${name} over to someone else`}>Hand over…</Button>;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <select aria-label={`Who takes over ${name}`} value={to} onChange={(e) => setTo(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 text-sm">
+      <NativeSelect size="sm" aria-label={`Who takes over ${name}`} value={to} onChange={(e) => setTo(e.target.value)}>
         <option value="">Who takes over?</option>
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+      </NativeSelect>
       <Button size="sm" variant="outline" disabled={pending || !to} onClick={() => start(async () => {
         try {
           const r = await handOverMetricTo(metricId, to);

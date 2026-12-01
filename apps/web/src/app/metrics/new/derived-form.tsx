@@ -2,6 +2,7 @@
 // "Calculated from other Metrics" (GLOSSARY: Derived Metric; ticket #619): the form for a Metric worked out by a
 // formula from Metrics the person sees. Only the choices the core listed come here (slug, name, period, unit); the
 // core checks the formula, the period and every field again, and its refusal is shown under the form in its own words.
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { createDerivedMetric } from "@/app/actions";
@@ -17,7 +18,6 @@ import { CalculationNoteField } from "../calculation-note-field";
 import { OtherNamesField } from "../other-names-field";
 import { Textarea } from "@/components/ui/textarea";
 
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
 
 type Wrap = "change" | "prev" | "target";
 
@@ -26,9 +26,9 @@ function Wraps({ fns, chosen, onChoose }: { fns: Wrap[]; chosen: Wrap | null; on
   return (
     <div className="flex flex-wrap gap-1.5">
       {fns.map((fn) => (
-        <button key={fn} type="button" aria-pressed={chosen === fn} onClick={() => onChoose(chosen === fn ? null : fn)} className="rounded-full border border-[var(--border)] bg-card px-2.5 py-1 text-xs hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary/10">
+        <Button key={fn} type="button" variant="outline" size="sm" aria-pressed={chosen === fn} onClick={() => onChoose(chosen === fn ? null : fn)} className="rounded-full max-md:min-h-11 aria-pressed:border-primary aria-pressed:bg-primary/10">
           {fn}( )
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -86,9 +86,9 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
                   <div className="mb-1.5 text-xs font-medium text-muted-foreground">Metrics</div>
                   <div className="flex flex-wrap gap-1.5">
                     {choices.map((c) => (
-                      <button key={c.slug} type="button" onClick={() => { insert(wrap ? `${wrap}({${c.slug}})` : `{${c.slug}}`); setWrap(null); }} className="rounded-full border border-[var(--border)] bg-card px-2.5 py-1 text-xs hover:bg-muted/60">
+                      <Button key={c.slug} type="button" variant="outline" size="sm" onClick={() => { insert(wrap ? `${wrap}({${c.slug}})` : `{${c.slug}}`); setWrap(null); }} className="rounded-full max-md:min-h-11">
                         {c.name} <span className="text-muted-foreground">· {PERIOD_LABEL[c.period].toLowerCase()}</span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -127,16 +127,16 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
             </div>
             <div>
               <Label htmlFor="derived-period" className="mb-1.5 block">Period</Label>
-              <select id="derived-period" name="period" defaultValue="" className={field}>
+              <NativeSelect id="derived-period" name="period" defaultValue="" className="w-full">
                 <option value="">Same as its Metrics</option>
                 {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
-              </select>
+              </NativeSelect>
             </div>
             <div>
               <Label htmlFor="derived-polarity" className="mb-1.5 block">Which way is good</Label>
-              <select id="derived-polarity" name="polarity" defaultValue="higher" className={field}>
+              <NativeSelect id="derived-polarity" name="polarity" defaultValue="higher" className="w-full">
                 {(Object.keys(POLARITY_LABEL) as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
-              </select>
+              </NativeSelect>
             </div>
           </div>
         </section>
