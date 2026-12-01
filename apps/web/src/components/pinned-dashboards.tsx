@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { pinDashboard, reorderPinned, unpinDashboard } from "@/app/pin-actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarItem, useSidebar } from "@/components/ui/sidebar";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { useDemoPrefs } from "@/components/demo-visit-prefs";
@@ -126,8 +126,8 @@ export function usePin({ dashboardId, name, pinned: pinnedByServer, demo: inDemo
 export function PinButton({ dashboardId, name, pinned: pinnedByServer, compact = false, demo: inDemo = false, className }: { dashboardId: number; name: string; pinned: boolean; compact?: boolean; demo?: boolean; className?: string }) {
   const { label, pending, pinned, demo, onPress } = usePin({ dashboardId, name, pinned: pinnedByServer, demo: inDemo });
   return (
-    <button type="button" aria-pressed={pinned} aria-label={compact ? label : undefined} title={label} disabled={!demo && pending} aria-disabled={demo || undefined} onClick={onPress} className={cn(demo && "cursor-not-allowed opacity-50", compact ? cn("flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring", className) : cn(buttonVariants({ variant: "outline" }), className))}>
-      <Pin aria-hidden className={cn("size-4", pinned && "fill-current")} />{!compact && (pinned ? "Pinned" : "Pin")}
-    </button>
+    <Button type="button" variant={compact ? "ghost" : "outline"} size={compact ? "icon" : "default"} aria-pressed={pinned} aria-label={compact ? label : undefined} title={label} disabled={!demo && pending} aria-disabled={demo || undefined} onClick={onPress} className={cn(compact && "text-muted-foreground", demo && "cursor-not-allowed opacity-50", className)}>
+      <Pin aria-hidden className={cn(pinned && "fill-current")} />{!compact && (pinned ? "Pinned" : "Pin")}
+    </Button>
   );
 }

@@ -17,6 +17,8 @@ import type { DashboardAccess } from "@/lib/access";
 import type { CanvasData, Widget } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { BrandBar } from "@/components/brand-bar";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import type { ThemeLook } from "@ziffr/core/theme-look";
 
 /** A grid row taller than this (in px) would stretch the tiles: the overview then fits more tiles per row instead. */
@@ -53,18 +55,18 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
   const height = useWindowHeight();
   const sparse = height !== null && (height - CHROME_PX - (rows - 1) * 16) / rows > MOST_ROW_PX;
 
-  const bar = "flex min-h-10 items-center gap-1.5 max-md:min-h-11 max-md:min-w-11 max-md:justify-center rounded-[var(--radius-control)] px-2.5 text-sm hover:bg-[var(--muted)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
   return (
     <ThemeScope theme={theme} scheme={pub ? "designed" : "follow"} className="desk fixed inset-0 z-[var(--z-modal)] flex flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2 max-sm:gap-x-1 sm:px-6">
         {brand && <BrandBar look={brand} compact />}
         <h1 className="min-w-0 flex-1 truncate font-[family-name:var(--font-heading)] text-[length:clamp(1.1rem,2.2vw,1.6rem)] font-semibold tracking-[-0.02em]">{dashboard.name}</h1>
         <div role="group" aria-label="View" className="flex gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] p-0.5">
-          <button type="button" aria-label="Overview" aria-pressed={mode === "overview"} onClick={() => setMode("overview")} className={cn(bar, mode === "overview" && "bg-[var(--muted)] font-medium")}><LayoutGrid aria-hidden className="size-4" /> <span className="hidden sm:inline">Overview</span></button>
-          <button type="button" aria-label="One at a time" aria-pressed={mode === "single"} onClick={() => setMode("single")} className={cn(bar, mode === "single" && "bg-[var(--muted)] font-medium")}><Square aria-hidden className="size-4" /> <span className="hidden sm:inline">One at a time</span></button>
+          {/* Two single toggles, not a toggle group: each stays a Tab stop, and the arrow keys go on stepping through the widgets. */}
+          <Toggle aria-label="Overview" pressed={mode === "overview"} onPressedChange={() => setMode("overview")} className="gap-1.5 max-md:min-w-11"><LayoutGrid aria-hidden /> <span className="hidden sm:inline">Overview</span></Toggle>
+          <Toggle aria-label="One at a time" pressed={mode === "single"} onPressedChange={() => setMode("single")} className="gap-1.5 max-md:min-w-11"><Square aria-hidden /> <span className="hidden sm:inline">One at a time</span></Toggle>
         </div>
-        <button type="button" onClick={full.toggle} className={bar} aria-label={full.on ? "Leave full screen" : "Full screen"}>{full.on ? <Minimize aria-hidden className="size-4" /> : <Maximize aria-hidden className="size-4" />}</button>
-        {pub ? <span className="text-xs text-[var(--muted-foreground)]">{publicNote}</span> : <Link href={back} onClick={single ? (e) => { e.preventDefault(); router.back(); } : undefined} className={bar} aria-label="Stop presenting"><X aria-hidden className="size-4" /> <span className="hidden sm:inline">Close</span></Link>}
+        <Button type="button" variant="ghost" size="icon" onClick={full.toggle} aria-label={full.on ? "Leave full screen" : "Full screen"}>{full.on ? <Minimize aria-hidden /> : <Maximize aria-hidden />}</Button>
+        {pub ? <span className="text-xs text-[var(--muted-foreground)]">{publicNote}</span> : <Link href={back} onClick={single ? (e) => { e.preventDefault(); router.back(); } : undefined} className={cn(buttonVariants({ variant: "ghost" }), "max-md:min-w-11")} aria-label="Stop presenting"><X aria-hidden /> <span className="hidden sm:inline">Close</span></Link>}
       </header>
 
       {ordered.length === 0 ? (
@@ -93,9 +95,9 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
             <WidgetFrame key={ordered[step.i].id} widget={ordered[step.i]} data={data} targets={[]} className="h-full" readOnly={pub} />
           </div>
           <nav aria-label="Widgets" className="mt-2 flex items-center justify-center gap-3 text-sm">
-            <button type="button" onClick={step.prev} disabled={step.i === 0} className={cn(bar, "disabled:opacity-40")} aria-label="Previous"><ChevronLeft aria-hidden className="size-5" /></button>
+            <Button type="button" variant="ghost" size="icon" onClick={step.prev} disabled={step.i === 0} aria-label="Previous"><ChevronLeft aria-hidden className="size-5" /></Button>
             <span className="fig min-w-14 text-center" aria-live="polite">{step.i + 1} / {ordered.length}</span>
-            <button type="button" onClick={step.next} disabled={step.i === ordered.length - 1} className={cn(bar, "disabled:opacity-40")} aria-label="Next"><ChevronRight aria-hidden className="size-5" /></button>
+            <Button type="button" variant="ghost" size="icon" onClick={step.next} disabled={step.i === ordered.length - 1} aria-label="Next"><ChevronRight aria-hidden className="size-5" /></Button>
           </nav>
         </main>
       )}
