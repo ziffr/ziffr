@@ -232,7 +232,8 @@ describe("a value sent to the Slack app without being asked", () => {
     expect(made[0]).toMatchObject({ owner_id: s.ann.person });
     expect((await valuesOf(made[0].id)).map((o) => [o.value, o.source, o.submitter_id])).toEqual([[75, "slack", s.ann.person]]);
     expect(said(s.ann.channel).map((m) => m.text)).toContain("Created the Metric “Weight”.");
-    expect(last(s.ann.channel).buttons.map((b) => b.text.text)).toEqual(["Undo"]);
+    // Presses that came late were told no after the answer, so the answer is not the last message.
+    expect(said(s.ann.channel).flatMap((m) => m.buttons.map((b) => b.text.text))).toEqual(["Yes, create it", "Undo"]);
     expect(await listKeptMessages(s.actor)).toEqual([]);
   });
 
