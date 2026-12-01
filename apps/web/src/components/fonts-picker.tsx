@@ -17,15 +17,18 @@ export function FontsPicker({ value, tokens, teamDefault, help, onChange }: { va
   const helpId = useId();
   const field = (
     <label className="flex min-w-0 items-center gap-1.5 text-sm">
-      <Type aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="shrink-0">Fonts</span>
+      {/* One piece, so that where a settings screen puts a label above its field (phone-fields), the icon stays beside the word. */}
+      <span className="flex shrink-0 items-center gap-1.5">
+        <Type aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        Fonts
+      </span>
       <select
         // A stored key Ziffr does not know counts as no pick.
         value={fontSet(value)?.key ?? ""}
         aria-describedby={help ? helpId : undefined}
         disabled={pending}
         onChange={(e) => { const picked = e.target.value || null; start(async () => { try { unwrap(await onChange(picked)); } catch (err) { toast.error("Fonts not changed", { description: shown(err) }); } }); }}
-        className="h-9 min-w-0 max-w-full rounded-[var(--radius-input)] border border-input bg-card px-2 max-md:h-11 max-md:flex-1 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
+        className="h-9 min-w-0 max-w-full rounded-[var(--radius-input)] border border-input bg-card px-2 max-md:h-11 max-md:w-full max-md:flex-1 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
       >
         <option value="">{none}</option>
         {FONT_SETS.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}

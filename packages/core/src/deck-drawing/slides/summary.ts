@@ -28,21 +28,24 @@ const BLOCK = 160;
 /** The sizes a figure may be written in, the largest that fits first. */
 const SIZES = [40, 26, 22, 18];
 
+/** Where the target stands: "On target, target ≥ 90 %". */
+const oneLine = (figure: SummaryFigure) => `${onTargetWords(figure.onTarget)}, target ${figure.target}`;
+
 /** One figure under its rule: the Metric, the value, the change and the target. */
-function block({ pen, measure }: Region, figure: SummaryFigure, x: number, y: number, w: number, size: number, strip: boolean): Obj[] {
+function block({ pen, measure }: Region, figure: SummaryFigure, x: number, y: number, w: number, size: number, apart: boolean): Obj[] {
   const name = measure.fit(figure.name, w, { size: 14, bold: true }, 2);
   const when = measure.fit(figure.period ? figure.since : "No value yet", w, { size: 12 }, 2);
-  // In a strip the target stands on a line of its own.
+  // In a strip, and wherever one line would cut a target, the target stands on a line of its own.
   const standing = onTargetWords(figure.onTarget);
-  const status = figure.onTarget === null ? [standing] : strip ? [standing, `Target ${figure.target}`] : [`${standing}, target ${figure.target}`];
+  const status = figure.onTarget === null ? [standing] : apart ? [standing, `Target ${figure.target}`] : [oneLine(figure)];
   return [
     pen.rect({ x, y, w, h: 2 }, "ink"),
     pen.text({ x, y: y + 8, w, h: 36 }, [name], { size: 14, bold: true, line: 1.25 }),
     pen.text({ x, y: y + 43, w, h: 58 }, [measure.fit(figure.latest, w, { size, face: "head", bold: true }, 1)], { size, face: "head", bold: true, line: 1.2, valign: "middle" }),
     pen.text({ x, y: y + 102, w, h: 32 }, [when], { size: 12, color: "muted", line: 1.25 }),
     pen.text(
-      { x, y: y + 136, w, h: strip ? 36 : 18 },
-      status.map((words) => measure.fit(words, w, { size: 12 }, 1)),
+      { x, y: y + 136, w, h: apart ? 36 : 18 },
+      status.map((words) => measure.fit(words, w, { size: 12, bold: figure.onTarget === false }, 1)),
       { size: 12, line: 1.25, bold: figure.onTarget === false, color: figure.onTarget === false ? "bad" : "muted" },
     ),
   ];
@@ -76,15 +79,17 @@ export const summary: SlideType<SummaryContent> = {
   /** The figures in a row and the chart under them. */
   draw(content, region) {
     const { x, y, w, h } = region;
-    // More than four stand closer, and their targets take a second line.
+    // More than four stand closer.
     const strip = content.figures.length > FIGURES;
     const columns = Math.max(FIGURES, content.figures.length);
     const gap = strip ? GAP : WIDE_GAP;
     const each = (w - gap * (columns - 1)) / columns;
     const fits = content.figures.map((f) => SIZES.find((s) => region.measure.width(f.latest, { size: s, face: "head", bold: true }) <= each * 0.9) ?? 16);
+    // The targets take a second line in a strip, or in every block once one of them would be cut (a design with a narrow body).
+    const apart = strip || content.figures.some((f) => f.onTarget !== null && region.measure.width(oneLine(f), { size: 12, bold: f.onTarget === false }) > each);
     // A strip writes every figure at one size.
-    const figures = content.figures.flatMap((f, i) => block(region, f, x + i * (each + gap), y, each, strip ? Math.min(...fits) : fits[i]!, strip));
-    const top = BLOCK + (strip ? 32 : 16);
+    const figures = content.figures.flatMap((f, i) => block(region, f, x + i * (each + gap), y, each, strip ? Math.min(...fits) : fits[i]!, apart));
+    const top = BLOCK + (apart ? 32 : 16);
     return [...figures, ...drawTrend(content.chart, { x, y: y + top, w, h: h - top }, region)];
   },
 };
