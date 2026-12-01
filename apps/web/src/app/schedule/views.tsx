@@ -217,7 +217,7 @@ export function ScheduleViews({ person, list, today, span, overdue, days, weekSt
   return (
     <div className="space-y-4">
       <ToggleGroup variant="outline" spacing={0} aria-label="View" value={[view]} onValueChange={(v) => { const next = VIEWS.find((x) => x.id === v[0]); if (next) pick(next.id); }}>
-        {VIEWS.map((v) => <ToggleGroupItem key={v.id} value={v.id} className="max-md:min-h-11 max-md:px-4">{v.label}</ToggleGroupItem>)}
+        {VIEWS.map((v) => <ToggleGroupItem key={v.id} value={v.id} className="max-md:min-h-11 max-md:min-w-11 max-md:px-4">{v.label}</ToggleGroupItem>)}
       </ToggleGroup>
       {view === "list" && list}
       {view === "week" && <Week anchor={anchor} setAnchor={setAnchor} today={today} span={span} placed={placed} weekStart={weekStart} />}

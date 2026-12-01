@@ -67,7 +67,7 @@ describe("while a request waits", () => {
     answered.on = "telegram";
     try {
       const html = await draw();
-      expect(html).toContain('<select name="period"');
+      expect(html).toMatch(/<select [^>]*name="period"/);
       expect(html).toContain("19 Nov 2026 · today");
       expect(html).toContain('<option value="2026-11-18" selected="">18 Nov 2026 · asked for</option>');
       expect(html).toContain("17 Nov 2026 · asked for");

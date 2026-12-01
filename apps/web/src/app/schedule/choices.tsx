@@ -21,7 +21,7 @@ export function Choices({ label, options, current, make }: { label: string; opti
   return (
     <nav aria-label={label} className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 text-sm sm:mx-0 sm:px-0">
       {options.map((o) => (
-        <Link key={o.id} href={make(o.id)} aria-current={o.id === current ? "true" : undefined} className={cn(buttonVariants({ variant: o.id === current ? "default" : "outline", size: "sm" }), "shrink-0 max-md:h-11")}>{o.label}</Link>
+        <Link key={o.id} href={make(o.id)} aria-current={o.id === current ? "true" : undefined} className={cn(buttonVariants({ variant: o.id === current ? "default" : "outline", size: "sm" }), "shrink-0 max-md:h-11 max-md:min-w-11")}>{o.label}</Link>
       ))}
     </nav>
   );
