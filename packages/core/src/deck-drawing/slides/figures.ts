@@ -25,7 +25,7 @@ export function periodCount(slide: SlideSource): number {
 const written = (metric: Metric, data: CanvasData, value: number) => compactValue(metric, value, data.numberStyle);
 
 /** A change since the period before: in percent, in points for a share in percent, else as a difference. */
-function changeText(metric: Metric, data: CanvasData, abs: number, pct: number | null | undefined): string {
+export function changeText(metric: Metric, data: CanvasData, abs: number, pct: number | null | undefined): string {
   if (metric.unit === "%") return writeNumber(abs, metric.decimals, data.numberStyle, { unit: "pts", side: "after", change: true });
   if (typeof pct === "number") return writeNumber(pct, 1, data.numberStyle, { unit: "%", side: "after", change: true });
   return writeNumber(abs, metric.decimals, data.numberStyle, { unit: metric.unit, side: metric.unit_position, change: true });

@@ -41,6 +41,9 @@ export type DeckFacts = {
   address: string | null;
   /** Shown through a View Link, where nobody can download the deck. */
   viewLink?: boolean;
+  /** The slides fill the further blocks of a dense Deck Design. Never through a View Link, whose viewer gets no number
+   * another design would not write. */
+  dense?: boolean;
   /** The Theme's or the deck's footer words. */
   footer: string;
   agenda: AgendaEntry[];

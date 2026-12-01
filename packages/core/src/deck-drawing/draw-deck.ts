@@ -117,6 +117,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     listed: [...new Set(shown.flatMap(({ source }) => source.metrics.filter((id) => held.has(id))))],
     address: input.viewLink ? null : ownAddress(input.address),
     viewLink: input.viewLink === true,
+    dense: design.dense === true && input.viewLink !== true,
   };
   // The content slides say what they say first: the cover's agenda is made from their headlines.
   const filling = shown.filter((s) => !s.type.cover).map((s) => {
@@ -145,9 +146,10 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
       const editorial = design.id === "editorial";
       const open = design.id === "open";
       const figure = design.full.aside === "figure";
+      const foot = design.full.aside === "foot";
       const { panel } = design.cover;
-      const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !editorial && !open && !figure && design.full.aside !== "bar" }, editorial ? "right" : "left", input.emphasis);
-      const under = editorial ? editorialCoverRules(panel) : open ? [footerRule(panel.x, panel.w)] : [];
+      const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !editorial && !open && !figure && !foot && design.full.aside !== "bar" }, editorial || foot ? "right" : "left", input.emphasis);
+      const under = editorial ? editorialCoverRules(panel) : open || foot ? [footerRule(panel.x, panel.w)] : [];
       const layout = { name: `${design.id}, cover`, objects: [panelObject(design.cover.panel), ...under, ...mark] };
       return [{ ...base, form: "cover", layout, objects, regions: [whole], headline: filled.headline }];
     }
@@ -155,8 +157,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     const { big, aside } = design.full.aside === "figure" ? bigOf(filled) : { big: undefined, aside: "cannot" in filled ? undefined : filled.aside };
     // A design that keeps its so-what in a column of the content's width gives the content that width where there is
     // none; a design with a bar makes its bar slim; one with a column for a large figure keeps it only where a figure or
-    // a so-what stands in it.
-    const column = design.full.aside === "bar" ? Boolean(soWhat(aside)) : design.full.aside === "figure" ? Boolean(big || soWhat(aside)) : null;
+    // a so-what stands in it; one with a band at the foot gives that band's room to the content where there is none.
+    const column = design.full.aside === "bar" || design.full.aside === "foot" ? Boolean(soWhat(aside)) : design.full.aside === "figure" ? Boolean(big || soWhat(aside)) : null;
     const form = column === null ? (type.wide || (design.full.aside === "lead" && !aside) ? "wide" : "full") : column ? "full" : "wide";
     const framing = (on: Pen, page: number) =>
       frame({
@@ -174,6 +176,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         logo,
         aside,
         big,
+        deck: facts.name,
       });
     // The room is the same on every slide it goes on over, so it is asked once, with a pen whose objects are not kept.
     const spare = createPen();
