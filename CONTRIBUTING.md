@@ -133,7 +133,7 @@ Between releases, the pre-release **Preview** on the releases page shows what `m
 
 ### The MIT packages
 
-`@ziffr/sdk`, `@ziffr/figures`, `@ziffr/mcp`, `@ziffr/feed-kit` and `@ziffr/feed-sql` carry the product's version from 0.12.0 on and are published to npm with every release (ADR 0014). The Release workflow writes the version into each package without committing it, packs them in a job with no way to publish, and publishes them with npm provenance in the environment `release`, each before the packages that depend on it. Nothing else publishes them. main's CI tested each against the running app on that commit already.
+`@ziffr/sdk`, `@ziffr/figures`, `@ziffr/mcp`, `@ziffr/feed-kit`, `@ziffr/feed-sql` and `@ziffr/design-tokens` carry the product's version from 0.12.0 on and are published to npm with every release (ADR 0014). The Release workflow writes the version into each package without committing it, packs them in a job with no way to publish, and publishes them with npm provenance in the environment `release`, each before the packages that depend on it. Nothing else publishes them. main's CI tested each on that commit already, those that call Ziffr against the running app. In `@ziffr/design-tokens` the tokens are MIT, but the license does not cover the brand files in its `brand/` folder, nor the Ziffr name ([the note](packages/design-tokens/brand/TRADEMARK.md)).
 
 Publishing needs no token: each package has trusted publishing set up on npmjs.com (repository `ziffr/ziffr`, workflow `release.yml`, environment `release`; the environment deploys only from `main`). A new package is published once by hand or with a short-lived token, then gets the same setup.
 

@@ -1,7 +1,6 @@
 {
   "name": "@ziffr/design-tokens",
   "version": "0.0.0-dev",
-  "private": true,
   "description": "Ziffr's colours, type, spacing, radius, shadow and motion in one W3C Design Tokens file, and the CSS, email values and Theme files generated from it.",
   "license": "MIT",
   "repository": {
@@ -15,13 +14,37 @@
     "./tokens.css": "./generated/tokens.css",
     "./email": "./generated/email.ts",
     "./themes/ziffr-light.json": "./generated/themes/ziffr-light.ziffr-theme.json",
-    "./themes/ziffr-dark.json": "./generated/themes/ziffr-dark.ziffr-theme.json"
+    "./themes/ziffr-dark.json": "./generated/themes/ziffr-dark.ziffr-theme.json",
+    "./brand/*": "./brand/*"
   },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./tokens.json": "./tokens.json",
+      "./tokens.css": "./generated/tokens.css",
+      "./email": {
+        "types": "./dist/email.d.ts",
+        "default": "./dist/email.js"
+      },
+      "./themes/ziffr-light.json": "./generated/themes/ziffr-light.ziffr-theme.json",
+      "./themes/ziffr-dark.json": "./generated/themes/ziffr-dark.ziffr-theme.json",
+      "./brand/*": "./brand/*"
+    }
+  },
+  "files": [
+    "tokens.json",
+    "generated",
+    "dist",
+    "brand",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run"
