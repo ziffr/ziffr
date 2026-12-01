@@ -16,7 +16,7 @@ export const DECK_DESCRIPTION_FORMAT = "ziffr.deck/1";
  * `column-right`, that column at the right; `takeaway-bar`, a strip naming the sections at the top and a bar at the
  * bottom for the so-what; `editorial`, a large headline over thin rules with the so-what in a narrow column; `open`,
  * no panel, with the so-what in columns under the content. */
-export const DECK_DESIGNS = ["band", "column", "column-right", "takeaway-bar", "editorial", "open"] as const;
+export const DECK_DESIGNS = ["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number"] as const;
 /** One Deck Design. */
 export type DeckDesign = (typeof DECK_DESIGNS)[number];
 

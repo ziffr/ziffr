@@ -58,10 +58,15 @@ type Filled = {
   others?: string[];
 };
 
+/** The one figure a Deck Design with a place for it writes large: what it is, the figure, a word set small after it
+ * and what it means. Made only from what the slide itself shows. */
+export type BigFigure = { label: string; value: string; after?: string; words?: string };
+
 /** What `fill` gives: the content to draw, or, where the data cannot carry the slide, the sentence that says why. */
 export type SlideFill<Content> =
-  // `note` stands above the source line: what a reader must know to read the figures.
-  | (Filled & { note?: string; aside?: Aside; content: Content })
+  // `note` stands above the source line: what a reader must know to read the figures. `big` is the slide's one main
+  // figure, or a count of what it shows; a slide of words has none.
+  | (Filled & { note?: string; aside?: Aside; big?: BigFigure; content: Content })
   | (Filled & { cannot: string });
 
 /** The room a slide type draws in, with the design it is drawn in and the slide's pen and measures. */
