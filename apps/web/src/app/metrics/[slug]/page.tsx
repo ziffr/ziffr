@@ -53,7 +53,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
-import { OverviewAside, breakdownShown } from "./overview-aside";
+import { OpenQuestions, OverviewAside, breakdownShown } from "./overview-aside";
 import { RecordValue } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -274,6 +274,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           ) : (
             <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
           )}
+          {/* On a phone the questions come before the comparisons; from 768 px they are in the aside. */}
+          <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
           <PageCard title="Comparisons" action={<SegmentLinks label="Comparison mode" items={[{ label: "To date", href: view({ full: null }), on: !sp.full }, { label: "Full periods", href: view({ full: "1" }), on: Boolean(sp.full) }]} />}>
             {/* Worked out on the server (it takes a function), from the formula as it is. */}

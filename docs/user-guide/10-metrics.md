@@ -271,7 +271,7 @@ On a phone, **⋯** stays beside the Metric's name when you may neither change n
 
 ## The Overview tab
 
-The tab starts with the numbers that matter, then the chart and the Comparisons. Beside them on a large screen, and below them on a smaller one, stand the open questions and tasks, the Breakdown and the latest values.
+The tab starts with the numbers that matter, then the chart and the Comparisons. Beside them on a large screen, and below them on a smaller one, stand the open questions and tasks, the Breakdown and the latest values. On a phone, the open questions and tasks come higher: right under the chart, above the Comparisons.
 
 ### The latest numbers
 

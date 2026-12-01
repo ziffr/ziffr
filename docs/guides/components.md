@@ -112,7 +112,7 @@ In all of them: what the reader came for stands first, what belongs to it stands
 | `phoneAction` | The main action again, full width above the tab bar of a phone. Hide its copy in `actions` with `max-md:hidden`. Pass it only to someone who may do it |
 | The numbers | First in the main column: `Figures` with up to three `Figure`s, each a name, the number and a line that judges it (`Change`, `TargetChip`, Attainment). On a phone the first takes the whole row |
 | Blocks | A `PageCard` each: the heading, what switches the block in `action`, then the content. `CardMore` at its foot leads to where all of it is |
-| `aside` | What waits on someone first, on a tinted ground (`cardClassName="bg-ring/8"`), then how the latest value splits, then the latest values. A card shows only when it has something |
+| `aside` | What waits on someone first, on a tinted ground (`cardClassName="bg-ring/8"`), then how the latest value splits, then the latest values. A card shows only when it has something. On a phone what waits on someone comes right under the chart, above the comparisons: one component placed twice, `md:hidden` in the main column and `max-md:hidden` in the aside, never moved with CSS `order` |
 | Switching a span, period or measure | `segment-links` `SegmentLinks`: the choice is an address, so it can be shared and works before scripts run |
 | Rows in a card | A list with `divide-y divide-border`; a row that is a link is 44 px on a phone |
 | A chart over time | Opens on the recent span, with all of it one click away: 90 days for daily values, 12 months for weekly and monthly ones, everything for quarterly and yearly ones (`app/metrics/[slug]/chart-range.ts`) |

@@ -27,6 +27,37 @@ export function breakdownShown(byPeriod: Record<string, { label: string; value: 
 
 type Action = Awaited<ReturnType<typeof readableActions>>[number];
 
+/**
+ * The open Actions about a Metric, three at most; nothing when none is open. The page places it twice, each copy hidden
+ * (`display: none`, so from screen readers too) where the other shows: reading order stays what is seen.
+ */
+export function OpenQuestions({ metric, open, people, yearStart, className }: {
+  metric: Metric;
+  /** The open Actions this person may read, newest period first. */
+  open: Action[];
+  people: Record<string, { name: string }>;
+  yearStart: YearStart;
+  /** Says at which width this copy is hidden. */
+  className: string;
+}) {
+  if (open.length === 0) return null;
+  return (
+    <PageCard title="Open questions and tasks" className={className} cardClassName="bg-ring/8">
+      <ul className="flex flex-col divide-y divide-border">
+        {open.slice(0, 3).map((a) => (
+          <li key={a.id}>
+            <Link href={`/actions/${a.id}`} className="flex min-h-11 flex-col justify-center py-1.5 text-sm no-underline hover:underline">
+              <span className="font-medium">{approvalQuestionForWeb(a.question)}</span>
+              <span className="text-xs text-muted-foreground">{periodLabel(a.period_start, metric.period, yearStart, true)}{a.breakdown_label ? `, on ${a.breakdown_label}` : ""} · Assigned to {people[a.assignee_id]?.name ?? "someone"}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <CardMore href="?tab=history">All questions and tasks</CardMore>
+    </PageCard>
+  );
+}
+
 /** The cards beside the Overview, each only where it has something to show. */
 export function OverviewAside({ metric, open, people, breakdown, latest, yearStart, numberStyle }: {
   metric: Metric;
@@ -42,21 +73,8 @@ export function OverviewAside({ metric, open, people, breakdown, latest, yearSta
 }) {
   return (
     <>
-      {open.length > 0 && (
-        <PageCard title="Open questions and tasks" cardClassName="bg-ring/8">
-          <ul className="flex flex-col divide-y divide-border">
-            {open.slice(0, 3).map((a) => (
-              <li key={a.id}>
-                <Link href={`/actions/${a.id}`} className="flex min-h-11 flex-col justify-center py-1.5 text-sm no-underline hover:underline">
-                  <span className="font-medium">{approvalQuestionForWeb(a.question)}</span>
-                  <span className="text-xs text-muted-foreground">{periodLabel(a.period_start, metric.period, yearStart, true)}{a.breakdown_label ? `, on ${a.breakdown_label}` : ""} · Assigned to {people[a.assignee_id]?.name ?? "someone"}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <CardMore href="?tab=history">All questions and tasks</CardMore>
-        </PageCard>
-      )}
+      {/* From 768 px the questions stand here; on a phone the page shows them under the chart instead. */}
+      <OpenQuestions metric={metric} open={open} people={people} yearStart={yearStart} className="max-md:hidden" />
       {breakdown && (
         <PageCard title="Breakdown" action={breakdown.periods.length > 0 && <SegmentLinks label="Breakdown period" items={breakdown.periods.slice(-6).map((p) => ({ label: periodLabel(p, metric.period, yearStart, true), href: breakdown.href(p), on: p === breakdown.period }))} />}>
           {breakdown.rows.length === 0 ? (
