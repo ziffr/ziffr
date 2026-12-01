@@ -40,7 +40,7 @@ export function FromAPackCard() {
     <Link href={PICK_FROM_PACK_PAGE} className="mb-3 flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
       <Package aria-hidden className="size-5 text-muted-foreground" />
       <div>
-        <div className="font-medium">From a Pack</div>
+        <div className="font-medium">From a Pack…</div>
         <div className="text-xs text-muted-foreground">Ready-made Metrics for your kind of work: take one or a few.</div>
       </div>
     </Link>
