@@ -116,7 +116,7 @@ export const table: SlideType<TableContent> = {
     const listed = listedData(slide, data);
     if (!listed) return NOT_THERE;
     const { metrics } = listed;
-    const further = deck.dense ? periodColumns(metrics, listed.data) : undefined;
+    const further = deck.dense ? periodColumns(metrics, listed.data, periodCount(slide)) : undefined;
     const rows: TableRow[] = metrics.map((m, i) => ({ ...figureOf(m, listed.data), trend: historyOf(m, listed.data, periodCount(slide)).values, ...further?.rows[i] }));
     const [headline = "", ...next] = headlinesOf(subjectOf(metrics), listed.data, deck.today);
     const source = sourceOf(metrics);

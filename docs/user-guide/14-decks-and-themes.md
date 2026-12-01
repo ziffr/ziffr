@@ -91,7 +91,7 @@ A made deck has no Versions panel yet, cannot be saved as a Deck Template or put
 
 - **Summary**: up to seven of the Metrics the slide lists, each with its newest target.
 - **Chart** with one Metric: up to eight periods in a table below it, with the target and the gap where the chart shows targets, and beside it the change since earlier periods and the highest and lowest value.
-- **Table**: up to four earlier periods and the target, where all its Metrics share their periods, and the names of the rows off and on target where there is room.
+- **Table**: up to four earlier periods (fewer where the slide shows fewer) and the target, where all its Metrics share their periods, and the names of the rows off and on target where there is room.
 
 View Links leave these further figures out and show the slides as the other designs fill them.
 

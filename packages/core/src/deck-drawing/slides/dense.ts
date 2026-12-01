@@ -126,14 +126,16 @@ export function detailFacts(detail: ChartDetail, box: Box, { pen, measure }: Reg
 export type PeriodColumns = { earlier: string[]; latest: string };
 
 /** The earlier periods and the target of each row, where every Metric with a value shares its periods and the newest
- * of them; nothing where they do not, as one heading could not name them. */
-export function periodColumns(metrics: Metric[], data: CanvasData): { columns: PeriodColumns; rows: { earlier: string[]; target: string }[] } | undefined {
+ * of them; nothing where they do not, as one heading could not name them. `count` is how many periods the slide shows,
+ * the newest among them, so at most four of the others stand before it. */
+export function periodColumns(metrics: Metric[], data: CanvasData, count: number): { columns: PeriodColumns; rows: { earlier: string[]; target: string }[] } | undefined {
   const newestOf = metrics.map((m) => newestPeriod(m, data));
   const found = new Set(newestOf.filter((p) => p !== undefined));
   const grain = metrics[0]!.period;
   if (found.size !== 1 || metrics.some((m) => m.period !== grain)) return undefined;
   const newest = [...found][0]!;
-  const periods = [4, 3, 2, 1].map((back) => shiftPeriod(newest, grain, -back));
+  const back = Math.min(4, count - 1);
+  const periods = Array.from({ length: back }, (_, i) => shiftPeriod(newest, grain, i - back));
   const values = metrics.map((m) => {
     const history = historyOf(m, data, periods.length + 1, newest);
     return new Map(history.periods.map((p, i) => [p, history.values[i]!]));

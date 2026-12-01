@@ -273,22 +273,27 @@ const charts: SlideType<Charts> = {
 
 type Figures = { head: string[]; rows: string[][] };
 
-/** A table of figures, the first column the widest. */
+/** A table of figures, the first column the widest and no other narrower than its widest words. */
 const table: SlideType<Figures> = {
   id: "sample-table",
   section: "Drivers",
   wide: true,
   fill: () => ({ headline: "", source: "", cannot: "A sample is filled by the check." }),
-  draw({ head, rows }: Figures, { x, y, w, pen }: Region) {
-    const first = Math.round(w * 0.34);
-    const other = (w - first) / (head.length - 1);
+  draw({ head, rows }: Figures, { x, y, w, pen, measure }: Region) {
+    const even = (w - Math.round(w * 0.34)) / (head.length - 1);
+    // A wide font takes more than an even share; the room is the words' own, the cell's 16 and 4 to spare.
+    const others = head.slice(1).map((words, i) =>
+      Math.max(even, measure.columnFor([[words, { size: 12, bold: true }], ...rows.map((row): [string, { size: number }] => [row[i + 1]!, { size: 13 }])], 20)),
+    );
+    const cols = [w - others.reduce((a, b) => a + b, 0), ...others];
     const cell = (words: string, column: number, header: boolean): Cell => ({
-      body: textBody([words], { size: header ? 12 : 13, bold: header, color: header ? "muted" : "ink", align: column ? "right" : "left", valign: "middle", inset: [8, 4, 8, 4] }),
+      // The line breaks written in, as every slide's table has them.
+      body: textBody([measure.fit(words, cols[column]! - 16, { size: header ? 12 : 13, bold: header }, 2)], { size: header ? 12 : 13, bold: header, color: header ? "muted" : "ink", align: column ? "right" : "left", valign: "middle", inset: [8, 4, 8, 4] }),
       borderBottom: { color: header ? "ink" : "rule", width: 1 },
       fill: !header && words.startsWith("×") ? "badsoft" : undefined,
     });
     const all: Row[] = [{ h: 36, header: true, cells: head.map((words, i) => cell(words, i, true)) }, ...rows.map((row) => ({ h: 44, cells: row.map((words, i) => cell(words, i, false)) }))];
-    return [pen.table(x, y, [first, ...Array<number>(head.length - 1).fill(other)], all, "Every figure")];
+    return [pen.table(x, y, cols, all, "Every figure")];
   },
 };
 
