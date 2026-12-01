@@ -156,6 +156,15 @@ export async function sendTeamsActivity(app: TeamsApp, to: { serviceUrl: string;
   return { id: typeof json.id === "string" ? json.id : null };
 }
 
+/** Replaces one activity the bot sent. Throws a TeamsError, also before anything is sent when the address is not the
+ * Bot Connector's. */
+export async function updateTeamsActivity(app: TeamsApp, of: { serviceUrl: string; conversationId: string; activityId: string }, activity: Record<string, unknown>, env: Settings = process.env): Promise<void> {
+  const url = of.activityId ? teamsActivitiesUrl({ serviceUrl: of.serviceUrl, conversationId: of.conversationId, replyToId: of.activityId }, env) : null;
+  if (!url) throw new TeamsError("bad_address");
+  const token = await teamsToken(app, Date.now(), env);
+  await ask(url, { method: "PUT", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ...activity, id: of.activityId }) });
+}
+
 /** Where Microsoft is asked about one member of a conversation: on the same fixed host as messages; null for any
  * other service address or an id that is not one. */
 export function teamsMemberUrl(of: { serviceUrl: string; conversationId: string; userId: string }, env: Settings = process.env): string | null {

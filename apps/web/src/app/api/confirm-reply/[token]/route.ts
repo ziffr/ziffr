@@ -4,6 +4,7 @@
 // page. The page holds only the reply's own words (escaped) and the words of what it would do, a line for each figure and its
 // note; where a note offers a change of the value (spec 0064), a second button takes it. A value without a note has an
 // optional field above Confirm, with the question where its Metric asks; what is typed there comes back with the POST.
+// A value emailed unasked to a person's Quick add address waits at the same link and is shown with its own words.
 import { confirmHeldReply, heldReplyView, type HeldReplyView } from "@ziffr/core/held-replies";
 import { readLimited } from "@/lib/limited-body";
 import { escapeHtml as escape, unsubscribePage as page } from "@/lib/unsubscribe-page";
@@ -41,7 +42,10 @@ export async function GET(_req: Request, ctx: Ctx) {
   const effect = view.effect.split("\n").map((line) => `<p>${escape(line)}</p>`).join("");
   // The offered change goes back as the address of a second form; the core takes it only if the reply still offers just that.
   const offer = view.offer ? `<p><button type="submit" formaction="?take=${escape(encodeURIComponent(view.offer.take))}">${escape(view.offer.label)}</button></p>` : "";
-  return page("Confirm your reply", `<p>You replied by email:</p><blockquote>${escape(view.text)}</blockquote>${effect}<p>Only confirm if you sent it. If you did not, close this page: nothing is recorded.</p><form method="post">${noteFields(view)}<p><button type="submit">Confirm</button></p>${offer}</form>`);
+  const unasked = view.kind === "capture";
+  // Its lines are kept apart, as each may be a value of its own.
+  const words = unasked ? view.text.split("\n").map(escape).join("<br>") : escape(view.text);
+  return page(unasked ? "Confirm your value" : "Confirm your reply", `<p>${unasked ? "You sent this by email:" : "You replied by email:"}</p><blockquote>${words}</blockquote>${effect}<p>Only confirm if you sent it. If you did not, close this page: nothing is recorded.</p><form method="post">${noteFields(view)}<p><button type="submit">Confirm</button></p>${offer}</form>`);
 }
 
 /** Confirms the reply, with the offered change when that button was pressed: from the page's buttons only. */

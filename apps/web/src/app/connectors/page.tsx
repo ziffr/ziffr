@@ -17,7 +17,7 @@ import { OptedOutNote } from "./opted-out";
 import { SlackPanel } from "./slack-panel";
 import { TeamsPanel } from "./teams-panel";
 import { teamsConnection } from "@ziffr/core/teams-connection";
-import { myTeamsLink } from "@ziffr/core/teams-people";
+import { myTeamsLink, teamsOptedOut } from "@ziffr/core/teams-people";
 import { TelegramPanel } from "./telegram-panel";
 import { whatWorksHere } from "@ziffr/core/what-works-here";
 import { practiceWays } from "@ziffr/core/practice-ways";
@@ -40,7 +40,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   const [optedOut, demo, slack, slackLink, slackStopped, telegram, telegramLink, telegramStopped, { slack: outcome }, installer, ways, mail, inbound] = await Promise.all([emailOptedOut(actor), isDemo(), slackConnection(actor), mySlackLink(actor), slackOptedOut(actor), telegramConnection(actor), myTelegramLink(actor), telegramOptedOut(actor), searchParams, signedInActor(), whatWorksHere(actor), mailOn(), inboundOn()]);
   // Nothing of Teams unless it is set up here (spec 0076): connecting for Owners and Admins, and for every member
   // their own link once an organisation is connected.
-  const [teams, teamsLink] = await Promise.all([teamsConnection(actor), myTeamsLink(actor)]);
+  const [teams, teamsLink, teamsStopped] = await Promise.all([teamsConnection(actor), myTeamsLink(actor), teamsOptedOut(actor)]);
   const runsIt = !demo && installer !== null && (await isInstallationAdmin(installer));
   // In a Practice Workspace only (spec 0063), and only for the person it was made for: null otherwise.
   const toYourself = demo ? null : await practiceWays(actor);
@@ -49,7 +49,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
       {toYourself && <PracticePanel ways={toYourself} />}
       {optedOut && <OptedOutNote />}
       {(slack.enabled || slack.team) && <SlackPanel connection={slack} link={slackLink} stopped={slackStopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} />}
-      {(teams.enabled || teamsLink) && <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} />}
+      {(teams.enabled || teamsLink) && <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={teamsStopped} />}
       {telegram.configured && <TelegramPanel connection={telegram} linked={Boolean(telegramLink)} stopped={telegramStopped} />}
       <ChannelCards demo={demo} email={mail ? (inbound ? "both" : "send") : "off"} slack={slack.team ? "connected" : "off"} telegram={telegram.enabled ? "on" : "off"} ways={ways} installationHref={runsIt ? installationHref("/installation") : null} />
       {/* The demo has no Access Keys, so it offers no assistant. */}

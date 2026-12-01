@@ -200,6 +200,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `metricOffer` (metric-offer.ts): what a way in offers a person for a value that fits no Metric (spec 0077); it changes nothing, and a program creates a Metric with its Access Key
 - `acceptMetricOffer` (metric-offer.ts): a person's yes to a new Metric offered for a value they sent unasked (spec 0077), which only a way that proves who said it can take; a program creates a Metric with its Access Key
 - `rememberChoice` (remembered-choices.ts): the capture operation keeps which Metric a person's words meant (spec 0077); a program names the Metric itself
+- `createCaptureAddress` (capture-address.ts): a person makes their own Quick add address, signed in, and sees it once; a program submits its own values with its Access Key
+- `removeCaptureAddress` (capture-address.ts): a person removes their own Quick add address, signed in
+- `takeCapture` (mail-capture-take.ts): the inbound email path hands a vouched or confirmed message of a person to the capture operation; nothing a program asks for
 - `removeRememberedChoice` (remembered-choices.ts): a person forgets one of their own remembered choices; a program has none, and an Access Key is refused
 - `discardKeptMessage` (kept-messages.ts): a person removes one of their own Kept Messages (spec 0077); a program has none, and an Access Key is refused
 - `finishKeptMessage` (kept-message-finish.ts): a person sends one of their own Kept Messages again, through the capture operation; a program submits its own values
@@ -396,6 +399,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `startTeamsLink` (teams-people.ts): a person's own Teams link
 - `myTeamsLink` (teams-people.ts): a person's own Teams link
 - `unlinkTeams` (teams-people.ts): a person's own Teams link
+- `teamsOptBackIn` (teams-people.ts): a person's own choice about Teams messages
 - `telegramConnection` (telegram-connection.ts): the Telegram connection
 - `setTelegramEnabled` (telegram-connection.ts): the Telegram connection
 - `trialFeedKey` (trial-feed-key.ts): a Trial's key for n8n
@@ -581,6 +585,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
+- `captureAddressState` (capture-address.ts): whether the signed-in person has a Quick add address, for Your Deliveries
 - `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the Send a value page; a program has none, and an Access Key is refused
 - `rememberedMetric` (remembered-choices.ts): the capture operation looks up the Metric a person chose before for their words; nothing a program asks for
 - `recentQuickMetrics` (quick-add-home.ts): the names of the Metrics a person can send a value for on the Send a value page (spec 0077, #1555); a program lists its Metrics with its own scopes, and an Access Key is refused

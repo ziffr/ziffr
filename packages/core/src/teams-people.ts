@@ -28,6 +28,19 @@ import { personBlocked } from "./user-block";
 /** How long a code to link an account works. */
 export const TEAMS_LINK_MINUTES = 10;
 
+/** Whether the actor stopped requests for numbers and reminders in Teams in their Workspace. */
+export async function teamsOptedOut(actor: Actor): Promise<boolean> {
+  const { data } = await db().from("teams_opt_outs").select("person_id").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
+  return Boolean(data);
+}
+
+/** The actor gets requests for numbers and reminders in Teams again in their Workspace. Only they can: it was their
+ * choice. */
+export async function teamsOptBackIn(actor: Actor): Promise<void> {
+  if (actor.key) throw new Forbidden();
+  await db().from("teams_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
+}
+
 /** The most installs of one organisation Microsoft is asked about for one match, newest first. Kept modest: an
  * install's ids come from a request body the Bot Connector does not sign, so a row proves nothing about who a person is
  * and only Microsoft's answer counts; each row costs a call, and Microsoft allows 50 a second per app and

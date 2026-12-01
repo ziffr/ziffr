@@ -2,7 +2,7 @@
 // signed, for another bot), the service address it names, the size limit, an activity that arrives twice, and nothing
 // at all without the settings. Microsoft is the fake of `test/fake-teams`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MAX_TEAMS_BYTES, pruneTeamsActivities, TEAMS_ACTIVITIES_KEPT_DAYS } from "@ziffr/core/teams-inbound";
+import { MAX_TEAMS_BYTES, pruneTeamsActivities, TEAMS_ACTIVITIES_KEPT_DAYS, TEAMS_INVOKE_ANSWER } from "@ziffr/core/teams-inbound";
 import { fakeTeams, fakeTeamsKey, teamsClaimOf } from "@ziffr/core/test/fake-teams";
 import { POST } from "./route";
 
@@ -79,6 +79,20 @@ describe("POST /api/teams/messages", () => {
     expect((await post("not json")).status).toBe(400);
     expect((await post("[]")).status).toBe(403);
     expect((await post(teams.activity({ id: "" }))).status).toBe(400);
+  });
+
+  it("answers a card's button with the same fixed words, also one that does nothing, and refuses one unsigned", async () => {
+    const press = () => teams.activity({ type: "invoke", name: "adaptiveCard/action", value: { action: { verb: "ziffr_send", data: { delivery: 2_000_000_000, value: "12" } } } });
+    const a = press();
+    for (const res of [await post(a), await post(a)]) {
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(TEAMS_INVOKE_ANSWER);
+    }
+    const unsigned = press();
+    const refused = await post(unsigned, null);
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toBe("");
+    expect(await isClaimed(unsigned)).toBe(false);
   });
 
   it("refuses an oversize body, whether or not it says its length", async () => {

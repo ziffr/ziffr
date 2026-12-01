@@ -19,6 +19,8 @@ import { holdReply } from "./held-replies";
 import { newText, stripHtml } from "./reply-cleaning";
 import { repliesAllowed } from "./prompt-reply";
 import { isPracticeWorkspace } from "./practice";
+import { takeUnaskedEmail } from "./mail-capture";
+import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 
 export { newText };
 
@@ -41,7 +43,9 @@ export const INBOUND_TOTAL = 1000;
  * provider vouched for the sender (see senderVerified). */
 export type InboundEmail = { tokens: string[]; from: string | null; text: string; messageId: string | null; automatic: boolean; verified: boolean;
   /** The named provider said, in its own topmost Authentication-Results, that DMARC failed for the sender's domain: a positive sign of forgery (see senderFailed). */
-  failed?: boolean };
+  failed?: boolean;
+  /** What a message to a person's own Quick add address holds (mail-capture-read.ts). Never logged: it carries that address's secret. */
+  unasked?: UnaskedMail };
 
 /** What became of an inbound email, for the provider's logs; it never says more than the outcome's name. */
 export type InboundOutcome =
@@ -133,7 +137,9 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string): Prom
   const parts = email.headers.map((h) => ({ key: h.key, value: h.value }));
   const verified = senderVerified(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
   const failed = !verified && senderFailed(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
-  return { tokens, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed };
+  // A message to a Quick add address is parsed again, its own way.
+  const unasked = readUnaskedMail(email, domain) && readUnaskedMail(await PostalMime.parse(raw, CAPTURE_PARSE), domain);
+  return { tokens, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, ...(unasked ? { unasked } : {}) };
 }
 
 /** Whether one more message may be counted against this key this hour, and counts it if so. A database that does not
@@ -158,6 +164,10 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   if (!(await claimInbound(`${vouched}:${inboxOf(email.from)}`, INBOUND_PER_SENDER))) return "limited";
   if (!(await claimInbound(`all:${vouched}`, INBOUND_ALL))) return "limited";
   const token = email.tokens[0];
+  // No reply address: perhaps a person's own Quick add address (spec 0077), taken by its own rules.
+  if (!token && email.unasked) {
+    return takeUnaskedEmail(email.unasked, email, effects, { total: () => claimInbound("total", INBOUND_TOTAL), sayLimited: (id) => claimInbound(`capture-slow:${id}`, 1) });
+  }
   if (!token) return "unknown_token";
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, connector, created_at").eq("reply_token", token).maybeSingle();
   // A reply to an Installation Admin's test of replies (installation-replies.ts) is no Delivery's and reaches no Workspace.

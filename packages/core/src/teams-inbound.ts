@@ -8,11 +8,12 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { db } from "./db";
 import { heldBack } from "./practice";
-import { teamsEventOf } from "./teams-activity";
+import { of, teamsEventOf } from "./teams-activity";
 import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
 import { redeemTeamsCode } from "./teams-connection";
 import { forgetTeamsInstall, keepTeamsInstall } from "./teams-installs";
 import { linkTeamsByCode, TEAMS_LINK_REFUSED, teamsLinkWords } from "./teams-people";
+import { takeTeamsCard, takeTeamsTyped } from "./teams-replies";
 
 /** The largest request the bot takes. */
 export const MAX_TEAMS_BYTES = 256 * 1024;
@@ -74,9 +75,6 @@ export async function teamsRequestToken(authorization: string | null, now = Date
  * `duplicate` was received before, `handled` was claimed and acted on, `ignored` was claimed and needs nothing done. */
 export type TeamsOutcome = "refused" | "invalid" | "duplicate" | "handled" | "ignored";
 
-/** A property of a value from outside, when the value is an object. */
-const of = (value: unknown, name: string): unknown => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[name] : undefined);
-
 /** An id from outside: a short, non-empty string. */
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 500;
 
@@ -111,6 +109,13 @@ async function link(request: TeamsRequest, event: { tenantId: string; conversati
   await say(request, event.conversationId, result.outcome === "refused" ? TEAMS_LINK_REFUSED : teamsLinkWords(result));
 }
 
+/** What the HTTP answer to a card's button says: the same words for every one, so it tells nothing about any
+ * Workspace, Delivery or account. What came of the button is sent as a message or shown on the card. */
+export const TEAMS_INVOKE_ANSWER = { statusCode: 200, type: "application/vnd.microsoft.activity.message", value: "Received." } as const;
+
+/** Whether an activity is a card's button, which Teams wants an answer with a body to. */
+export const isTeamsCardAction = (activity: unknown): boolean => of(activity, "type") === "invoke" && of(activity, "name") === "adaptiveCard/action";
+
 /** Takes one activity of a signed request. It must come from Teams and name the service address the token names; then
  * it is claimed by its ids, and only then acted on. The answer says nothing about any Workspace. */
 export async function receiveTeamsActivity(request: TeamsRequest, activity: unknown): Promise<{ outcome: TeamsOutcome }> {
@@ -126,6 +131,12 @@ export async function receiveTeamsActivity(request: TeamsRequest, activity: unkn
   if (error) throw new Error("The Teams activity could not be recorded.");
   const event = teamsEventOf(activity);
   if (!event) return { outcome: "ignored" };
+  if (event.kind === "card" || event.kind === "typed") {
+    // The claim is kept whatever happens: part of an answer may have been recorded, so it is never taken twice.
+    await (event.kind === "card" ? takeTeamsCard(request, event, key) : takeTeamsTyped(request, event, key))
+      .catch((e: unknown) => console.error(`Teams: a ${event.kind === "card" ? "card answer" : "typed message"} could not be taken (${e instanceof TeamsError ? e.code : "error"})`));
+    return { outcome: "handled" };
+  }
   if (event.kind === "connect" || event.kind === "link") {
     // The code is used up whatever happens next, so a failure here is logged by its code and not asked for again.
     await (event.kind === "connect" ? connect(request, event.conversationId, event.tenantId, event.code) : link(request, event))

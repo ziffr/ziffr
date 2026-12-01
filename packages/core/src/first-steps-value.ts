@@ -21,6 +21,7 @@ import { setSetupFirstMetric } from "./setup-guide";
 import { trialEnded, trialEndsAt } from "./trials";
 import type { Period, SourceId } from "./types";
 import { whatWorksHere } from "./what-works-here";
+import { offeredWays } from "./teams-api";
 
 /** Adds Submitters without asking anybody: nothing First Steps does by itself sends a request for a value. */
 export const ASK_NOBODY: MetricEffects = { ...metricEffects, /**
@@ -39,7 +40,7 @@ export async function assertFirstSteps(actor: Actor): Promise<void> {
 export type MadeMetric = { id: number; name: string; unit: string; period: Period; sources: SourceId[]; workflowId: number | null };
 
 /** Whether people send a Metric's values (not programs alone). */
-export const sentByPeople = (m: MadeMetric): boolean => m.sources.some((s) => PEOPLE_SOURCES.includes(s));
+export const sentByPeople = (m: MadeMetric): boolean => offeredWays(m.sources).some((s) => PEOPLE_SOURCES.includes(s));
 
 /** The made Metrics, oldest first: what the person owns that takes values. This is all the sets and the clean slate hand
  * over to the screens after them. `until` leaves out those made later. The caller has checked who asks. */
@@ -129,7 +130,7 @@ async function progressOf(actor: Actor, metric: MadeMetric, address: string | nu
   const { data: state } = sent ? await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", sent.period).maybeSingle() : { data: null };
   const canInvite = Boolean(await trialEndsAt(actor.workspaceId)) && (await inviteGate(actor)).state === "open";
   return {
-    value: { metric: metric.name, value: value.value, period: value.period, byReply: ["mail", "slack", "telegram"].includes(value.source), waitsApproval: state?.state === "approval" },
+    value: { metric: metric.name, value: value.value, period: value.period, byReply: ["mail", "slack", "teams", "telegram"].includes(value.source), waitsApproval: state?.state === "approval" },
     canInvite, reply: null,
   };
 }

@@ -207,7 +207,7 @@ A word in a language that is not ticked is simply not understood. The rules stil
 
 ### Quick add
 
-**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat or on the **Send a value** page (email takes none yet); replies to requests and the API work as before. A choice or **Yes, create it** button under an earlier answer in Telegram or Slack then records and creates nothing; **Undo** still takes a value back.
+**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, by email or on the **Send a value** page; replies to requests and the API work as before. A choice or **Yes, create it** button under an earlier answer in Telegram or Slack then records and creates nothing; **Undo** still takes a value back.
 
 ### Attainment
 
@@ -446,7 +446,19 @@ Microsoft Teams is a preview, and the box appears only where whoever runs this Z
 
 #### What Ziffr sends by Teams
 
-Once connected, Teams is a way to pick for your messages, usually after Slack and before Telegram. Each message is a card from the app, one for each number asked. Answering on the card does not work yet: open its link, or answer another way. The **Outbox** shows each as waiting, sent or failed, also when Ziffr finds nobody in Teams. One person gets at most 20 an hour and causes at most 300 a day.
+Once connected, Teams is a way to pick for your messages, usually after Slack and before Telegram. Each message is a card from the app, one for each number asked. The **Outbox** shows each as waiting, sent or failed, also when Ziffr finds nobody in Teams. One person gets at most 20 an hour and causes at most 300 a day.
+
+##### Answering in Teams
+
+You answer in your private chat with the Ziffr app. Ziffr takes an answer only from the account it sent the card to, for 30 days, and at most 20 answers for one card.
+
+- **A number.** Type it in the card's field and send it. The card then shows what was recorded. A card that asks for several numbers at once has a text field: write your answer as the card says. It is replaced once every number is in. A card whose number came in another way is changed to say so.
+- **A typed number.** While exactly one request in Teams is waiting for you, in all your workspaces together, you can type the number to the app as a message. The answer names the workspace, the Metric and the period. With none or several waiting, nothing is recorded and the app asks you to use the card (at most ten times a minute).
+- **A reply or a Correction.** On a card about a question or a task, write in its field. Your words go into the Thread. A line such as `Correction: 1,234` proposes a Correction.
+- **An approval.** The approver's card has **Approve**. Pressing it approves, and the card says so. What you write in its field goes into the Thread and decides nothing; to send a value back, open the link.
+- **Stop these in Teams.** On a card asking for a number or reminding you, this stops requests and reminders by Teams from that workspace, for you only. Its Owners are told. To start them again, open **Connectors**, find Microsoft Teams and choose **Turn them on again**.
+
+An answer on a card gets a short reply from the app, or the card changes. The Teams app asks no follow-up questions about a note and offers no further numbers.
 
 #### Who is who in Teams
 

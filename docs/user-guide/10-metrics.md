@@ -874,18 +874,19 @@ Replies are taken for 30 days, only from the person the message went to, and onl
 
 ## Sending a value unasked
 
-You can send a value at any time, without waiting to be asked (**Quick add**): a Metric's name or Other Name and the value, such as "Calories 900". You can do so in your private chat with the Telegram bot, in your direct message with the Ziffr app on Slack (not in a thread), and on the **Send a value** page. Email takes no such values yet. If you submit to that Metric and it takes values that way, Ziffr records it, says what it recorded, with **Undo**, and when unsure asks which you mean. It also answers your own open request for that period.
+You can send a value at any time, without waiting to be asked (**Quick add**): a Metric's name or Other Name and the value, such as "Calories 900". You can do so in your private chat with the Telegram bot, in your direct message with the Ziffr app on Slack (not in a thread), by email to your own address, and on the **Send a value** page. If you submit to that Metric and it takes values that way, Ziffr records it, says what it recorded, with **Undo**, and when unsure asks which you mean. It also answers your own open request for that period.
 
 **In Telegram and Slack** the answer shows the new total where you may see it, and the choices are buttons. Each takes up to 10 a minute and 200 a day from you. Nothing is taken from a group or channel, a forwarded or shared message, a message with a file, or a command, and on Telegram none where your account is connected in two Workspaces that could take it.
 
+**By email.** With your own address from [Your Deliveries](17-your-settings.md#send-a-value-by-email), write the name and the value in a new email. The Metric must take email. Ziffr answers at the address it has for you, with the new total where you may see it, and a link to the Metric where you can undo. An email has no buttons: where Ziffr is unsure it names the choices, and you send the value again. It takes up to 10 a minute and 200 a day from you.
+
 **A new Metric for it.** When a short name and one number, such as "Weight 75", fit no Metric and you may create Metrics, the Telegram bot or the Slack app also offers to create one and says what it would be: daily, a plain number without a unit, owned by you, shared with nobody, with you as its only Submitter, and a later value for the same day replaces the earlier one. Nothing is made until you press **Yes, create it**. Then Ziffr creates the Metric, records the value for today and answers as above, with **Undo**. Undo takes the value back; the Metric stays until you delete it. You can change anything about it on its page.
 
-There is no offer for a Guest or a Contact, after a trial or at the Metric limit of a trial or of the Workspace's Size, or when your words name a Metric you submit to or can see. A unit ("75 kg"), a day ("yesterday"), a second number or a longer sentence gets no offer either: create such a Metric in Ziffr. The offer is a button on a **Kept message**, so it works once and only for you, for as long as the message is kept. Typing "yes" does nothing, and the **Send a value** page makes no such offer.
+There is no offer for a Guest or a Contact, after a trial or at the Metric limit of a trial or of the Workspace's Size, or when your words name a Metric you submit to or can see. A unit ("75 kg"), a day ("yesterday"), a second number or a longer sentence gets no offer either: create such a Metric in Ziffr. The offer is a button on a **Kept message**, so it works once and only for you, for as long as the message is kept. Typing "yes" does nothing. Email and the **Send a value** page make no such offer.
 
 **The Send a value page** (`/send`; a button on the **Schedule**, a shortcut of the installed app) has one field. **Your Metrics** lists those you send by web form.
 
 A message that records nothing, because no Metric fits or a choice is missing, is kept for you alone for 7 days (at most 50), whichever way you sent it. It waits on that page under **Kept messages**, until you **Finish** or **Discard** it. Once part of it was sent, write only the rest. Under **Remembered choices**, **Remove** makes Ziffr ask again.
-
 
 ## The personal form link
 

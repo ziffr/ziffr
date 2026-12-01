@@ -28,8 +28,8 @@ import { sendingHeldBack } from "./user-block";
 export const TEAMS_PER_RECIPIENT_PER_HOUR = 20;
 /** Teams messages one person may cause in 24 hours (as the sender of Prompts, questions, notices). */
 export const TEAMS_PER_SENDER_PER_DAY = 300;
-/** Messages to one organisation in a minute: 10 a second, well below the 50 requests a second Microsoft allows an app
- * there, which also count the questions about who someone is. */
+/** Messages to one organisation in a minute: 10 a second. Only messages are counted, not the questions about who
+ * someone is, which share the 50 requests a second Microsoft allows an app there; the room left covers them. */
 export const TEAMS_PER_ORGANISATION_PER_MINUTE = 600;
 // How long a send is kept: longer than any limit counts.
 const SENDS_KEPT_DAYS = 31;
@@ -40,8 +40,9 @@ export async function teamsSends(workspaceId: string): Promise<boolean> {
 }
 
 /** What the card offers beside its words: the field to answer in, and whether it can approve or stop. */
-async function cardParts(d: { workspace_id: string; kind: string; action_id: number | null }) {
-  const field = d.kind === "prompt" ? "number" as const : ["question", "task", "reply"].includes(d.kind) ? "text" as const : null;
+async function cardParts(d: { workspace_id: string; kind: string; action_id: number | null; combined?: unknown }) {
+  // A message that asks for several figures is answered in lines, each with its number in front.
+  const field = d.kind === "prompt" ? (d.combined ? "text" as const : "number" as const) : ["question", "task", "reply"].includes(d.kind) ? "text" as const : null;
   let approve = false;
   if (d.action_id && d.kind === "task") {
     const { data: a } = await db().from("actions").select("purpose, status").eq("id", d.action_id).eq("workspace_id", d.workspace_id).maybeSingle();
@@ -101,16 +102,29 @@ export async function sendTeamsDelivery(id: number): Promise<SendResult> {
   const site = String(process.env.ZIFFR_SITE_URL);
   const text = await withApprovalNote(await withFormLink(String(d.body), d, site), d, "teams");
   const card = teamsCardActivity({ deliveryId: id, text, own: [site], ...(await cardParts(d)) });
+  let went: { activity: string | null };
   try {
     const posted = await sendTeamsActivity(app, { serviceUrl: account.serviceUrl, conversationId: account.conversationId }, card);
     // The activity's id, to change the card later. A message that went is "sent" with or without a usable one.
     const activity = posted.id && /^[\x21-\x7e]{1,200}$/.test(posted.id) ? posted.id : null;
-    await db().from("deliveries").update({ mail_state: "sent", attempts: Number(d.attempts) + 1, sent_at: new Date().toISOString(), provider_id: activity, last_error: null }).eq("id", id);
-    await tellIfAnswered(d.workspace_id, id);
-    return "sent";
+    went = { activity };
   } catch (e) {
     return trouble(e, id, Number(d.attempts), true);
   }
+  await markSent(id, Number(d.attempts) + 1, went.activity);
+  await tellIfAnswered(d.workspace_id, id);
+  return "sent";
+}
+
+/** Records that a card went, trying three times. When it cannot be recorded the Delivery stays "sending", which the job
+ * later marks failed: a card that went is never sent again. */
+async function markSent(id: number, attempts: number, activity: string | null): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    const { error } = await db().from("deliveries").update({ mail_state: "sent", attempts, sent_at: new Date().toISOString(), provider_id: activity, last_error: null }).eq("id", id);
+    if (!error) return;
+    await new Promise((r) => setTimeout(r, 200 * (i + 1)));
+  }
+  throw new Error("That the Teams message went could not be recorded.");
 }
 
 /** A call to Microsoft that did not work: a `429` waits as long as asked without using an attempt, anything else counts
@@ -135,7 +149,8 @@ async function trouble(e: unknown, id: number, attempts: number, claimed: boolea
 export async function sendWaitingTeams(limit = 50): Promise<{ sent: number; failed: number }> {
   await db().from("teams_sends").delete().lt("sent_at", new Date(Date.now() - SENDS_KEPT_DAYS * 86_400_000).toISOString());
   const tenMinutesAgo = new Date(Date.now() - 600_000).toISOString();
-  await db().from("deliveries").update({ mail_state: "queued" }).eq("connector", "teams").eq("mail_state", "sending").lt("last_attempt_at", tenMinutesAgo);
+  // A card left "sending" may have gone, so it is never sent a second time.
+  await db().from("deliveries").update({ mail_state: "failed", last_error: "It may have been sent already." }).eq("connector", "teams").eq("mail_state", "sending").lt("last_attempt_at", tenMinutesAgo);
   const maxAttempts = await sendingLimit("sendAttempts");
   await giveUpAfter(maxAttempts, "teams");
   const { data: ids, error } = await db().rpc("due_deliveries_via", { p_connector: "teams", p_limit: limit, p_max_attempts: maxAttempts });
