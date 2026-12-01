@@ -17,8 +17,8 @@ import { clean, esc, partLinks, XML } from "./xml";
  * fonts: see `FONT_SET`. A plain file's drawing is also made without the Theme's logo and words: `plainTheme`. */
 export type DeckFileKind = "powerpoint" | "google" | "plain";
 
-/** The fonts the drawing of each kind is made in: any computer's for PowerPoint, Keynote and the plain file, the
- * Theme's for Google. */
+/** The fonts the drawing of each kind is made in: any computer's for PowerPoint, Keynote and the plain file; for
+ * Google Slides the Theme's, with the font a cut of Ziffr's own is made from in its place. */
 export const FONT_SET = { powerpoint: "office", google: "google", plain: "office" } as const;
 
 /** How a file is to be written. */
