@@ -34,7 +34,7 @@ export function ShareProposalButtons({ id, seen = "", showConfirm = true, closed
         {showConfirm && <Button disabled={pending} onClick={() => run(() => confirmProposal(id, seen))}><Check aria-hidden /> Confirm</Button>}
         <Button variant="outline" disabled={pending} onClick={() => run(() => declineProposal(id))}><X aria-hidden /> Decline</Button>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-[var(--color-danger,#b00020)]">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     </div>
   );
 }

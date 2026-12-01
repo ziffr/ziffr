@@ -1,11 +1,15 @@
 "use client";
 // Saving as a team template (GLOSSARY: Widget Template, Deck Template): a widget, a whole slide as a layout, or a deck. Its metrics
 // become slots; notes tied to one period or row can follow a rule instead, or are left out. Drawn in the side panel (spec 0050).
-import { useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { saveSlideLayout, saveTemplate } from "@/app/template-actions";
 import { saveAsDeckTemplate } from "@/app/deck-workflow-template-actions";
 import { deckSpecifics, RULES_FOR, slideRowNames, slideSpecifics, specifics, toDeckTemplate, toSlideLayout, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
@@ -118,6 +122,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
   const [pending, start] = useTransition();
   const noun = NOUN[kind];
   const Noun = `${noun[0].toUpperCase()}${noun.slice(1)}`;
+  const id = useId();
 
   return (
         <form
@@ -135,55 +140,55 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
             });
           }}
         >
-          {note && <p role="note" className="rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs">{note}</p>}
+          {note && <Alert role="note" className="text-xs">{note}</Alert>}
           {mine.length > 0 && (
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium">Save as</span>
-              <select value={replaceId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setReplaceId(id); const t = mine.find((x) => x.id === id); if (t) { setName(t.name); setDescription(t.description); if (t.slots.length === preview.slots.length) setLabels(t.slots.map((x) => x.label)); } }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
+            <Field>
+              <FieldLabel htmlFor={`${id}-as`}>Save as</FieldLabel>
+              <NativeSelect id={`${id}-as`} className="w-full" value={replaceId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setReplaceId(id); const t = mine.find((x) => x.id === id); if (t) { setName(t.name); setDescription(t.description); if (t.slots.length === preview.slots.length) setLabels(t.slots.map((x) => x.label)); } }}>
                 <option value="">A new {noun}</option>
                 {mine.map((t) => <option key={t.id} value={t.id}>Replace “{t.name}” (keeps its versions)</option>)}
-              </select>
-            </label>
+              </NativeSelect>
+            </Field>
           )}
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium">Name</span>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder={kind === "slide" ? "e.g. Monthly KPI slide" : kind === "deck" ? "e.g. Quarterly board meeting" : "e.g. Year-on-year Finding"} />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium">What it is for</span>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="One line, shown when someone uses it" />
-          </label>
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required placeholder={kind === "slide" ? "e.g. Monthly KPI slide" : kind === "deck" ? "e.g. Quarterly board meeting" : "e.g. Year-on-year Finding"} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-for`}>What it is for</FieldLabel>
+            <Input id={`${id}-for`} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="One line, shown when someone uses it" />
+          </Field>
 
-          <div>
-            <div className="mb-1 text-xs font-medium">Slots</div>
-            <p className="mb-2 text-xs text-muted-foreground">Each metric becomes a slot that is filled in when the {noun} is used. Its name in the text becomes {"{metric}"}.</p>
-              {preview.slots.length === 0 && <p className="text-xs text-muted-foreground">No metrics on it: it is used as it is.</p>}
+          <FieldSet className="min-w-0 gap-2">
+            <FieldLegend variant="label" className="mb-1">Slots</FieldLegend>
+            <FieldDescription className="text-xs nth-last-2:mt-0">Each metric becomes a slot that is filled in when the {noun} is used. Its name in the text becomes {"{metric}"}.</FieldDescription>
+            {preview.slots.length === 0 && <p className="text-xs text-muted-foreground">No metrics on it: it is used as it is.</p>}
             <ul className="space-y-1.5">
               {preview.slots.map((s, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-2">
-                  <Input aria-label={`Slot ${i + 1} name`} value={labels[i] ?? ""} onChange={(e) => setLabels(labels.map((l, j) => (j === i ? e.target.value : l)))} className="w-full" />
+                  <Input aria-label={`Slot ${i + 1} name`} value={labels[i] ?? ""} onChange={(e) => setLabels(labels.map((l, j) => (j === i ? e.target.value : l)))} />
                   <span className="text-xs text-muted-foreground">{s.multiple ? "one or more" : "one metric"}, now {(s.exampleIds ?? []).map((id) => data.metrics.find((m) => m.id === id)?.name).filter(Boolean).join(", ")}</span>
                 </li>
               ))}
             </ul>
-          </div>
+          </FieldSet>
 
           {items.length > 0 && (
-            <div>
-              <div className="mb-1 text-xs font-medium">Notes tied to one period or row</div>
-              <p className="mb-2 text-xs text-muted-foreground">Another metric will not have the same period or row. Let each note follow a rule, or leave it out.</p>
+            <FieldSet className="min-w-0 gap-2">
+              <FieldLegend variant="label" className="mb-1">Notes tied to one period or row</FieldLegend>
+              <FieldDescription className="text-xs nth-last-2:mt-0">Another metric will not have the same period or row. Let each note follow a rule, or leave it out.</FieldDescription>
               <ul className="space-y-1.5">
                 {items.map((x) => (
-                  <li key={x.key} className="space-y-1">
+                  <li key={x.key} className="grid gap-1">
                     <span className="truncate" title={x.text}>“{x.text}” <span className="text-xs text-muted-foreground">at {x.kind === "period" ? periodLabel(x.at, grain, data.yearStart, true) : x.at}</span></span>
-                    <select aria-label={`Rule for ${x.text}`} value={choices[x.key]} onChange={(e) => setChoices({ ...choices, [x.key]: e.target.value as Choices[string] })} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
+                    <NativeSelect className="w-full" aria-label={`Rule for ${x.text}`} value={choices[x.key]} onChange={(e) => setChoices({ ...choices, [x.key]: e.target.value as Choices[string] })}>
                       {RULES_FOR[x.kind].map((r) => <option key={r.rule} value={r.rule}>{r.label}</option>)}
                       <option value="drop">Leave out</option>
-                    </select>
+                    </NativeSelect>
                   </li>
                 ))}
               </ul>
-            </div>
+            </FieldSet>
           )}
 
           {preview.notices.length > 0 && (
@@ -192,8 +197,8 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
             </ul>
           )}
           {Boolean(preview.typed?.length) && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={keepTyped} onChange={(e) => setKeepTyped(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
+            <label className="flex items-start gap-2 text-sm max-md:min-h-11">
+              <Checkbox checked={keepTyped} onCheckedChange={(on) => setKeepTyped(on === true)} className="mt-0.5" />
               Keep the numbers and row names typed into text boxes
             </label>
           )}

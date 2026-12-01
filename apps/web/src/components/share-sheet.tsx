@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Share2, UserPlus } from "lucide-react";
 import { setGroupShare, setShare } from "@/app/canvas-actions";
 import { inviteMember } from "@/app/team-actions";
@@ -8,8 +8,13 @@ import { told } from "@/lib/action-toast";
 import { useSlideOver } from "@/components/slide-over-host";
 import { usePanel } from "@/lib/panel-param";
 import { LeftOut, LeftOutNote, useDeckGaps } from "@/components/left-out";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Avatar } from "@/components/avatar";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Item, ItemActions, ItemContent, ItemMedia } from "@/components/ui/item";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import type { Group, Profile, Share } from "@ziffr/core/types";
 
@@ -47,9 +52,9 @@ export function ShareSheet({ objectType, objectId, name, ownerId, people, shares
     wasOpen.current = panel.isOpen;
   }, [panel.isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- only when it closes
   return (
-    <button type="button" onClick={show} className={buttonVariants({ variant: primary ? "default" : "outline" })}>
+    <Button type="button" onClick={show} variant={primary ? "default" : "outline"}>
       <Share2 aria-hidden /> Share{n ? <span className={cn("fig", primary ? "opacity-80" : "text-muted-foreground")}>{n}</span> : null}
-    </button>
+    </Button>
   );
 }
 
@@ -62,19 +67,20 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
   const [roles, setRoles] = useState<Record<string, string>>(() => Object.fromEntries(people.map((p) => [p.id, initial(p.id)])));
   const roleOf = (id: string) => roles[id] ?? "";
   const [groupRoles, setGroupRoles] = useState<Record<number, string>>(() => Object.fromEntries(groups.map((g) => [g.id, shares.find((s) => s.object_type === objectType && s.object_id === objectId && s.group_id === g.id)?.role ?? ""])));
-  const select = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
   // Said beside each name before anything is shared (spec 0061).
   const gaps = useDeckGaps(objectType === "deck" ? objectId : null);
   return (
     <div className="flex min-h-full flex-col gap-3">
-        {warning && <p role="note" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">{warning}</p>}
+        {warning && <Alert role="note">{warning}</Alert>}
         <LeftOutNote gaps={gaps} />
         <ul className="space-y-2">
           {others.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 text-sm">
-              <span className="flex size-7 items-center justify-center rounded-full text-xs font-medium text-white" style={{ background: p.color }}>{p.name[0]}</span>
-              <span className="flex-1">{p.name}<span className="block text-xs text-muted-foreground">{p.role}</span><Reveals names={reveals[p.id]} /><LeftOut gaps={gaps?.who[p.id]} /></span>
-              <select
+            <Item key={p.id} render={<li />} size="xs" className="flex-nowrap gap-3 p-0 text-sm">
+              <ItemMedia><Avatar p={p} /></ItemMedia>
+              <ItemContent className="min-w-0"><span>{p.name}<span className="block text-xs text-muted-foreground">{p.role}</span><Reveals names={reveals[p.id]} /><LeftOut gaps={gaps?.who[p.id]} /></span></ItemContent>
+              <ItemActions>
+              <NativeSelect
+                aria-label={`Access for ${p.name}`}
                 disabled={pending}
                 value={roleOf(p.id)}
                 onChange={(e) => {
@@ -82,13 +88,13 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
                   setRoles((r) => ({ ...r, [p.id]: v }));
                   start(async () => { told(await setShare(objectType, objectId, p.id, (v || null) as never), "Not shared"); });
                 }}
-                className="h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
               >
                 <option value="">No access</option>
                 <option value="viewer">Viewer</option>
                 <option value="editor">Editor</option>
-              </select>
-            </li>
+              </NativeSelect>
+              </ItemActions>
+            </Item>
           ))}
         </ul>
         {groups.length > 0 && (
@@ -96,10 +102,11 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
             <div className="mt-2 text-xs font-medium text-muted-foreground">Groups, including whoever joins later</div>
             <ul className="space-y-2">
               {groups.map((g) => (
-                <li key={g.id} className="flex items-center gap-3 text-sm">
-                  <span className="flex size-7 items-center justify-center rounded-full border border-border text-xs font-medium">{g.name[0]}</span>
-                  <span className="flex-1">{g.name}<span className="block text-xs text-muted-foreground">{g.members.map((id) => people.find((p) => p.id === id)?.name.split(" ")[0]).filter(Boolean).join(", ")}</span><Reveals names={reveals[`g${g.id}`]} /><LeftOut gaps={gaps?.who[`g${g.id}`]} /></span>
-                  <select
+                <Item key={g.id} render={<li />} size="xs" className="flex-nowrap gap-3 p-0 text-sm">
+                  <ItemMedia><span aria-hidden className="flex size-8 items-center justify-center rounded-full border border-border text-sm font-semibold">{g.name[0]}</span></ItemMedia>
+                  <ItemContent className="min-w-0"><span>{g.name}<span className="block text-xs text-muted-foreground">{g.members.map((id) => people.find((p) => p.id === id)?.name.split(" ")[0]).filter(Boolean).join(", ")}</span><Reveals names={reveals[`g${g.id}`]} /><LeftOut gaps={gaps?.who[`g${g.id}`]} /></span></ItemContent>
+                  <ItemActions>
+                  <NativeSelect
                     disabled={pending}
                     aria-label={`Access for ${g.name}`}
                     value={groupRoles[g.id] ?? ""}
@@ -108,13 +115,13 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
                       setGroupRoles((r) => ({ ...r, [g.id]: v }));
                       start(async () => { told(await setGroupShare(objectType, objectId, g.id, (v || null) as never), "Not shared"); });
                     }}
-                    className={select}
                   >
                     <option value="">No access</option>
                     <option value="viewer">Viewer</option>
                     <option value="editor">Editor</option>
-                  </select>
-                </li>
+                  </NativeSelect>
+                  </ItemActions>
+                </Item>
               ))}
             </ul>
           </>
@@ -149,6 +156,7 @@ function InviteSomeone({ alone, canInvite, objectType }: { alone: boolean; canIn
   const invites = useInviteGate(undefined, canInvite && open);
   const { closed } = invites;
   const why = closed ? "share-invite-why" : undefined;
+  const id = useId();
   if (!canInvite) {
     return alone ? <p className="text-sm text-muted-foreground">Nobody else is in this workspace yet. Ask an Owner or Admin to invite them{objectType === "metric" ? "." : ", or make a View link to show this to someone outside."}</p> : null;
   }
@@ -160,7 +168,7 @@ function InviteSomeone({ alone, canInvite, objectType }: { alone: boolean; canIn
       {made ? (
         <>
           <p>{made.emailed ? "Invited by email. You can also send this link yourself:" : "Not emailed. Send this link yourself:"}</p>
-          <input readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="Invitation link" className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-xs" />
+          <Input readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="Invitation link" className="font-mono text-xs md:text-xs" />
           <p className="text-xs text-muted-foreground">Once they have joined, they appear in the list above: share it with them there.</p>
         </>
       ) : (
@@ -170,8 +178,17 @@ function InviteSomeone({ alone, canInvite, objectType }: { alone: boolean; canIn
           e.preventDefault();
           start(async () => { const r = await inviteMember({ email, role }); if (!told(r, "Not invited")) setMade(r as { link: string; emailed: boolean }); invites.look(); });
         }}>
-          <label className="text-xs text-muted-foreground">Email address<Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" disabled={closed} aria-describedby={why} className="mt-1 w-56" /></label>
-          <label className="text-xs text-muted-foreground">as<select value={role} disabled={closed} onChange={(e) => setRole(e.target.value as "member" | "guest")} className="mt-1 block h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm disabled:opacity-50"><option value="member">Member</option><option value="guest">Guest (sees only what is shared)</option></select></label>
+          <Field className="w-56 gap-1">
+            <FieldLabel htmlFor={`${id}-email`} className="text-xs text-muted-foreground">Email address</FieldLabel>
+            <Input id={`${id}-email`} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" disabled={closed} aria-describedby={why} />
+          </Field>
+          <Field className="w-auto max-w-full gap-1">
+            <FieldLabel htmlFor={`${id}-role`} className="text-xs text-muted-foreground">as</FieldLabel>
+            <NativeSelect id={`${id}-role`} value={role} disabled={closed} onChange={(e) => setRole(e.target.value as "member" | "guest")}>
+              <option value="member">Member</option>
+              <option value="guest">Guest (sees only what is shared)</option>
+            </NativeSelect>
+          </Field>
           <Button type="submit" disabled={pending || closed}>Invite</Button>
         </form>
         </>

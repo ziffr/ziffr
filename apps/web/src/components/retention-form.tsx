@@ -3,19 +3,23 @@
 // Workspace's default, the preview of what it would do in counts, and the confirmation before anything is turned on.
 // Nothing here changes a value: a confirmed Retention waits 7 days that can be used to cancel it. The core checks who
 // may set it and the counts again on the server.
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { isActionError, UNEXPECTED, type ActionError } from "@/lib/action-error";
 import { applyRetentionToAll, cancelMetricRetention, previewRetention, previewRetentionForAll, setMetricRetention, setWorkspaceRetention } from "@/app/retention-actions";
+import { PageCard } from "@/components/page-templates";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { CANNOT_CONDENSE, MIN_KEEP_MONTHS, canCondense, condensesInto, type CondenseInto, type Retention } from "@ziffr/core/retention-rules";
 import { DELETE_WORD, dayWords, needsConfirmation, retentionWords } from "@ziffr/core/retention-words";
 import type { RetentionPreview, WorkspaceRetentionPreview } from "@ziffr/core/retention-setting";
 import type { Aggregation, Period } from "@ziffr/core/types";
 
-const field = "mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 const YEARS = [2, 3, 5, 7, 10];
 const ALL_SPANS: CondenseInto[] = ["week", "month", "quarter", "year"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -40,33 +44,37 @@ function settingOf(d: Draft): Retention | null {
 
 /** The fields: keep for how long, then keep as it is, condense or delete. A Metric that cannot be condensed says why. */
 function Fields({ draft, set, spans, condensable, disabled }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean }) {
+  const id = useId();
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm font-medium">Keep values for
-        <select value={draft.keep} disabled={disabled || draft.then === "none"} onChange={(e) => set({ ...draft, keep: e.target.value })} className={field}>
+    <div className="grid items-start gap-3 sm:grid-cols-2">
+      <Field>
+        <FieldLabel htmlFor={`${id}-keep`}>Keep values for</FieldLabel>
+        <NativeSelect id={`${id}-keep`} className="w-full" value={draft.keep} disabled={disabled || draft.then === "none"} onChange={(e) => set({ ...draft, keep: e.target.value })}>
           {YEARS.map((y) => <option key={y} value={y * 12}>{y} years</option>)}
           <option value="other">Other, in months</option>
-        </select>
-        {draft.keep === "other" && <input type="number" min={MIN_KEEP_MONTHS} step={1} value={draft.other} disabled={disabled} onChange={(e) => set({ ...draft, other: e.target.value })} aria-label="Months to keep values" className={field} />}
-      </label>
-      <label className="text-sm font-medium">Then
-        <select value={draft.then} disabled={disabled} onChange={(e) => set({ ...draft, then: e.target.value as Draft["then"] })} className={field}>
+        </NativeSelect>
+        {draft.keep === "other" && <Input type="number" min={MIN_KEEP_MONTHS} step={1} value={draft.other} disabled={disabled} onChange={(e) => set({ ...draft, other: e.target.value })} aria-label="Months to keep values" />}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-then`}>Then</FieldLabel>
+        <NativeSelect id={`${id}-then`} className="w-full" value={draft.then} disabled={disabled} onChange={(e) => set({ ...draft, then: e.target.value as Draft["then"] })}>
           <option value="none">Nothing: keep every value</option>
           <option value="condense" disabled={!condensable}>Condense into longer periods</option>
           <option value="delete">Delete</option>
-        </select>
-      </label>
+        </NativeSelect>
+      </Field>
       {draft.then === "condense" && (
-        <label className="text-sm font-medium">Condense into
-          <select value={draft.into} disabled={disabled} onChange={(e) => set({ ...draft, into: e.target.value as CondenseInto })} className={field}>
+        <Field>
+          <FieldLabel htmlFor={`${id}-into`}>Condense into</FieldLabel>
+          <NativeSelect id={`${id}-into`} className="w-full" value={draft.into} disabled={disabled} onChange={(e) => set({ ...draft, into: e.target.value as CondenseInto })}>
             {spans.map((s) => <option key={s} value={s}>{s}s</option>)}
-          </select>
-        </label>
+          </NativeSelect>
+        </Field>
       )}
-      <p className="text-xs text-muted-foreground sm:col-span-2">
+      <FieldDescription className="text-xs sm:col-span-2">
         At least {MIN_KEEP_MONTHS} months, so a comparison with last year always has its whole span.
         {!condensable && <> {CANNOT_CONDENSE}</>}
-      </p>
+      </FieldDescription>
     </div>
   );
 }
@@ -158,6 +166,7 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
   const [preview, setPreview] = useState<{ for: string; counts: RetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const typedId = useId();
   const { busy, run } = useRunner();
   const setting = settingOf(draft);
   const key = JSON.stringify(setting);
@@ -187,20 +196,19 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
 
   const needsName = setting?.then === "delete";
   return (
-    <section id="retention" aria-labelledby="retention-heading" className="stock rounded-[var(--radius-card)] p-5 text-sm">
-      <h2 id="retention-heading" className="mb-1 font-medium">Retention</h2>
+    <PageCard id="retention" title="Retention" className="text-sm">
       <p className="mb-3 text-xs text-muted-foreground">How long values are kept, and what then happens to older ones. Nothing is condensed or deleted unless someone turns it on here, after seeing what it would do.</p>
       <p>Now: {retentionWords(retention)}.</p>
       {retention && <p className="text-xs text-muted-foreground">A daily job does it, in small steps, so a first run over many years of values takes several days.{status?.lastRunOn && <> It last looked on {dayWords(status.lastRunOn)}.</>}</p>}
       {status?.note && (
-        <p role="status" className="mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--muted)] p-3">{status.stopped ? <strong>Stopped. </strong> : null}{status.note}</p>
+        <Alert role="status" className="mt-2"><p>{status.stopped ? <strong>Stopped. </strong> : null}{status.note}</p></Alert>
       )}
       {pending && (
-        <div role="status" className="mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--muted)] p-3">
+        <Alert role="status" className="mt-2">
           <p className="font-medium">{retentionWords(pending.retention)}</p>
           <p>{pending.note}</p>
-          {canSet && pending.cancellable && <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={cancel}>Cancel</Button>}
-        </div>
+          {canSet && pending.cancellable && <Button size="sm" variant="outline" className="mt-2 justify-self-start" disabled={busy} onClick={cancel}>Cancel</Button>}
+        </Alert>
       )}
       {canSet ? (
         <div className="mt-4 space-y-3">
@@ -221,21 +229,22 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
-          <DialogTitle>{setting?.then === "delete" ? "Delete old values" : "Condense old values"} of {name}?</DialogTitle>
+          <DialogTitle className="pr-8">{setting?.then === "delete" ? "Delete old values" : "Condense old values"} of {name}?</DialogTitle>
           {shown && <Counts p={shown} />}
           {setting?.then === "delete" && setting && (
             <p className="text-sm"><a className="underline" href={`/retention-values?metric=${metricId}&keep=${encodeURIComponent(String(setting.keep_months))}&then=delete`} download>Download these values</a> as a CSV before you confirm: what it would delete, with earlier values, Breakdown rows and Targets. Ziffr writes the download in the Audit Log.</p>
           )}
           <p className="text-sm text-muted-foreground">It starts on the 8th day. Until then you, the Metric&rsquo;s owner and anyone who may set it can cancel it, and nothing is changed. The owner and you get a message now and one the day before.</p>
           {needsName && (
-            <label className="text-sm font-medium">Type the Metric&rsquo;s name to confirm
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} className={field} autoComplete="off" />
-            </label>
+            <Field>
+              <FieldLabel htmlFor={typedId}>Type the Metric&rsquo;s name to confirm</FieldLabel>
+              <Input id={typedId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            </Field>
           )}
           <Button disabled={busy || !shown || (needsName && typed.trim() !== name)} onClick={() => save(shown?.fingerprint)}>{busy ? "Saving…" : "Confirm"}</Button>
         </DialogContent>
       </Dialog>
-    </section>
+    </PageCard>
   );
 }
 
@@ -247,6 +256,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
   const [preview, setPreview] = useState<{ for: string; counts: WorkspaceRetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const typedId = useId();
   const { busy, run } = useRunner();
   const setting = settingOf(draft);
   const key = JSON.stringify(setting);
@@ -289,13 +299,14 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
-          <DialogTitle>Apply to {shown ? plural(shown.applies, "Metric") : "existing Metrics"}?</DialogTitle>
+          <DialogTitle className="pr-8">Apply to {shown ? plural(shown.applies, "Metric") : "existing Metrics"}?</DialogTitle>
           {shown && <AllCounts p={shown} />}
           <p className="text-sm text-muted-foreground">Each Metric starts on the 8th day. Until then it can be cancelled on its own page, and nothing is changed. The owner of each Metric gets a message now and one the day before.</p>
           {deleting && (
-            <label className="text-sm font-medium">Type &ldquo;{DELETE_WORD}&rdquo; to confirm
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} className={field} autoComplete="off" />
-            </label>
+            <Field>
+              <FieldLabel htmlFor={typedId}>Type &ldquo;{DELETE_WORD}&rdquo; to confirm</FieldLabel>
+              <Input id={typedId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            </Field>
           )}
           <Button disabled={busy || !shown || (deleting && typed.trim() !== DELETE_WORD)} onClick={apply}>{busy ? "Applying…" : "Confirm"}</Button>
         </DialogContent>

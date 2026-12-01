@@ -102,8 +102,10 @@ describe("the Period Timeline line of a sent item", () => {
     const gus = await lines(s.gus, "guest");
     expect(gus.map((e) => e.text)).toEqual(["A checklist item was sent", "A checklist item was sent"]);
     expect(gus.flatMap((e) => e.items)).toEqual([]);
-    // Nothing of the Metric they may not see reaches Dan's timeline.
-    const all = JSON.stringify((await periodTimeline(as(s, s.dan, "member"), s.flow, "2026-03-01")).events);
+    // Nothing of the Metric they may not see reaches Dan's timeline. A line's `at` is left out of the search: the
+    // database clock's instant can end in .777Z by chance, and an instant carries neither a name nor a value.
+    const { events } = await periodTimeline(as(s, s.dan, "member"), s.flow, "2026-03-01");
+    const all = JSON.stringify(events, (key, v) => (key === "at" ? undefined : v));
     expect(all).not.toMatch(/Secret revenue|777/);
   });
 });

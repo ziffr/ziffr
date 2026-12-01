@@ -12,7 +12,10 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { searchEverything, searchStart, type SearchRow } from "@/app/search-actions";
 import { switchWorkspace } from "@/app/auth-actions";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { Account } from "@/components/nav-parts";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
@@ -35,6 +38,9 @@ type Group = (typeof GROUPS)[number];
 type Item = { key: string; group: Group; label: string; hint?: string; archived?: boolean; href?: string; run?: () => void };
 
 const KIND_GROUP: Record<SearchRow["kind"], Group> = { command: "Commands", record: "Commands", page: "Pages", metric: "Metrics", period: "Metrics", tag: "Tags", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", person: "People", group: "Groups" };
+
+/** One line of the list: a ghost button's look, laid out as a row of words with the hint at its end. */
+const ROW = "flex h-auto w-full items-baseline justify-start gap-2 px-2 py-2 text-left font-normal max-sm:min-h-11 max-sm:items-center";
 
 /** A row from the server as a line of the list. */
 function itemOf(r: SearchRow): Item {
@@ -177,23 +183,25 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
 
   return (
     <>
-      {!hideButton && <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" className={cn("flex h-9 shrink-0 items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring", className)}>
-        <Search aria-hidden className="size-4" />
+      {!hideButton && <Button type="button" variant="ghost" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" className={cn("gap-2 px-2 font-normal text-muted-foreground", className)}>
+        <Search aria-hidden />
         <span className="sr-only md:not-sr-only md:hidden xl:inline">Search</span>
         <kbd aria-hidden className="hidden rounded border border-border px-1.5 text-xs md:inline">⌘K</kbd>
-      </button>}
+      </Button>}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent showCloseButton={false} className="top-[15%] -translate-y-0 gap-0 p-0 sm:max-w-xl">
           <DialogTitle className="sr-only">Search</DialogTitle>
           <DialogDescription className="sr-only">Find a Metric, dashboard, deck, Workflow, person or page by name, the value of a Metric for a period, or a command. Use the arrow keys to choose and Enter to open.</DialogDescription>
-          <div className="flex items-center gap-2 border-b border-border px-3">
-            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              autoFocus role="combobox" aria-expanded={items.length > 0} aria-controls={listId} aria-autocomplete="list" aria-label="Search"
-              aria-activedescendant={items.length ? optionId(at) : undefined}
-              value={words} onChange={(e) => setWords(e.target.value)} onKeyDown={onKeyDown} maxLength={100} autoComplete="off" spellCheck={false}
-              placeholder="Search or type a command…" className="h-12 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground"
-            />
+          <div className="border-b border-border p-2">
+            <InputGroup className="min-h-11">
+              <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
+              <InputGroupInput
+                autoFocus role="combobox" aria-expanded={items.length > 0} aria-controls={listId} aria-autocomplete="list" aria-label="Search"
+                aria-activedescendant={items.length ? optionId(at) : undefined}
+                value={words} onChange={(e) => setWords(e.target.value)} onKeyDown={onKeyDown} maxLength={100} autoComplete="off" spellCheck={false}
+                placeholder="Search or type a command…" className="md:text-base"
+              />
+            </InputGroup>
           </div>
           <ul id={listId} role="listbox" aria-label="Results" className="max-h-[min(24rem,60vh)] overflow-y-auto p-1 empty:hidden">
             {GROUPS.map((g) => {
@@ -206,14 +214,14 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
                     {inGroup.map(({ item, i }) => (
                       <li key={item.key} id={optionId(i)} role="option" aria-selected={i === at}>
                         {item.run ? (
-                          <button type="button" tabIndex={-1} onClick={() => go(item)} onMouseMove={() => setActive(i)} className={cn("flex w-full items-baseline gap-2 rounded-[var(--radius-control)] px-2 py-2 text-left text-sm max-sm:min-h-11 max-sm:items-center", i === at && "bg-muted")}>
+                          <Button type="button" variant="ghost" tabIndex={-1} onClick={() => go(item)} onMouseMove={() => setActive(i)} className={cn(ROW, i === at && "bg-muted dark:hover:bg-muted")}>
                             <span className="min-w-0 flex-1 truncate">{item.label}</span>
                             {item.hint && <span className="shrink-0 text-xs text-muted-foreground">{item.hint}</span>}
-                          </button>
+                          </Button>
                         ) : (
-                          <Link href={item.href ?? "/"} tabIndex={-1} onClick={() => { remember(start?.key ?? "", item); setOpen(false); }} onMouseMove={() => setActive(i)} className={cn("flex items-baseline gap-2 rounded-[var(--radius-control)] px-2 py-2 text-sm max-sm:min-h-11 max-sm:items-center", i === at && "bg-muted")}>
+                          <Link href={item.href ?? "/"} tabIndex={-1} onClick={() => { remember(start?.key ?? "", item); setOpen(false); }} onMouseMove={() => setActive(i)} className={cn(buttonVariants({ variant: "ghost" }), ROW, i === at && "bg-muted dark:hover:bg-muted")}>
                             <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                            {item.archived && <span className="shrink-0 rounded border border-border px-1.5 text-xs text-muted-foreground">Archived</span>}
+                            {item.archived && <Badge variant="outline" className="text-muted-foreground">Archived</Badge>}
                             {item.hint && <span className="shrink-0 text-xs text-muted-foreground">{item.hint}</span>}
                           </Link>
                         )}
