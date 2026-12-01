@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { FONT_IDS } from "@ziffr/pack/kinds";
 import { FONT_WIDTHS } from "./deck-drawing/font-widths.generated";
-import { FONT_SETS, fontSet, themeDrawn, themeFontNames, withFontSet } from "./font-sets";
+import { FONT_SETS, fontSet, inFontSet, themeDrawn, themeFontNames, withFontSet } from "./font-sets";
 import { fontHrefs, FONTS } from "./themes";
 import type { Theme, ThemeTokens } from "./types";
 
@@ -52,6 +52,16 @@ describe("the fonts drawn", () => {
     expect(themeDrawn({ themes: [] }, { theme_id: 1, font_set: "plex" })).toBeUndefined();
     // The stylesheets loaded are those of the fonts drawn.
     expect(fontHrefs(themeDrawn({ themes }, { theme_id: 1, font_set: "office" })!.tokens)).toEqual([]);
+  });
+
+  it("replace those of every Theme sent outside, and name no pick", () => {
+    const data = { themes: [{ id: 1, tokens: theme }, { id: 2, tokens: { ...theme, fontHeading: "playfair" } }] as Theme[] };
+    expect(inFontSet(data, null, "gone")).toBe(data);
+    const drawn = inFontSet(data, "gone", "office");
+    expect(drawn.themes.map((t) => fonts(t.tokens))).toEqual([["arial", "arial", "arial"], ["arial", "arial", "arial"]]);
+    expect(Object.keys(drawn)).toEqual(["themes"]);
+    expect(inFontSet(data, "classic", "office").themes[0].tokens).toMatchObject({ fontHeading: "georgia", accent: "#112233" });
+    expect(data.themes[0].tokens).toBe(theme);
   });
 
   it("are named for the picker's first entry, each font once", () => {
