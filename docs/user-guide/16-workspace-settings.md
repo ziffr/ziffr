@@ -143,7 +143,7 @@ If you were a **Contact** before, accepting the Invitation keeps your history: t
 
 ## General
 
-**Workspace → General** holds the Workspace's name, **About your business** (its Workspace Profile) right after it, its time, its fiscal year, its Number Style, its Answer Languages and its limits. Owners and Admins change them. Everyone else sees them, with the note "Only Owners and Admins change these."
+**Workspace → General** holds the Workspace's name, **About your business** (its Workspace Profile) right after it, its time, its fiscal year, its Number Style, its Answer Languages, **Quick add** and its limits. Owners and Admins change them. Everyone else sees them, with the note "Only Owners and Admins change these."
 
 ### Size and usage
 
@@ -205,11 +205,15 @@ Until an Owner or Admin picks languages, the Workspace reads English plus the la
 
 A word in a language that is not ticked is simply not understood. The rules still hold: if exactly one number is left, it counts for the Prompt's period. If there are several, Ziffr asks back.
 
+### Quick add
+
+**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, email or the home page; replies to requests and the API work as before.
+
 ### Attainment
 
 **Attainment is computed** sets how the percentage of target is worked out for every Metric that has no method of its own. **By ratio** divides the value by the target, or the target by the value when lower is better. **By distance** counts the distance to the target in steps of the target's size. They agree for "higher is better" with a target above 0, and differ for "lower is better" and around 0: 5 against a target of at most 10 is 200 % by ratio and 150 % by distance. [Metrics](10-metrics.md#comparisons) explains both.
 
-Every Workspace computes by ratio until an Owner or Admin changes it, as Ziffr did up to version 0.9.0. A Metric can still choose its own method under **Edit details…**. Snapshots and frozen View Links keep the method they were made with, so their numbers do not change. Choose **Save** after picking one. The change shows in the Audit Log. Members and Guests see a single line, such as "Attainment is computed by ratio".
+Every Workspace computes by ratio until an Owner or Admin changes it. A Metric can still choose its own method under **Edit details…**. Snapshots and frozen View Links keep the method they were made with, so their numbers do not change. Choose **Save** after picking one. The change shows in the Audit Log. Members and Guests see a single line, such as "Attainment is computed by ratio".
 
 ### Retention
 
@@ -547,7 +551,7 @@ Everyone who sends in a Metric has a personal form link for it. The link itself 
 
 In the demo, a **Demo controls** box shows two pretend inboxes, one for Slack and one for email, both marked "simulated". They go through the same checks as real ones, but save nothing: each message you send shows what would happen, and stays on the page, marked "not saved", until you leave it.
 
-- Pick who sends the message, including an unknown sender, type a message such as "closed 2 deals", and send it.
+- Pick who sends the message, including an unknown sender, type a message such as "Deals closed 2", and send it. A sender with several Metrics names one in full, or by an Other Name.
 - Under a Prompt from Ziffr, choose **Reply** to answer it as its recipient.
 - Each message shows what happened, or for one you sent, what would happen ("Would be: Recorded"), such as **Recorded**, **Overwritten**, **Added up**, **Kept both**, or why it was rejected: a duplicate, a sender who may not submit this Metric, an unknown sender, no number, an unclear Metric, the wrong Source, a Derived Metric, an Archived Metric, or a period that was condensed ("Rejected: period condensed": "This period was condensed on 3 December 2026."). When the message holds several numbers, or names a period that is not the Prompt's or not one the Metric counts in, it says **Asked back** and what it asked.
 

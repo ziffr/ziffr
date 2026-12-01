@@ -1,7 +1,7 @@
 // The reading of a value nobody asked for (spec 0077): names in several languages and scripts, short names, and every
 // message that must be asked about instead of recorded.
 import { describe, expect, it } from "vitest";
-import { chosenWords, CAPTURE_CHARS, CAPTURE_VALUES, figuresNamed, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
+import { chosenWords, CAPTURE_CHARS, CAPTURE_VALUES, figuresMentioned, figuresNamed, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
 
 const ctx: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de", "es", "fr", "it", "nl"], yearStartOf: () => 1 };
 
@@ -399,5 +399,34 @@ describe("a Metric by a person's words", () => {
 
   it.each(["", "!", "cal", "my calories", "calories today", "calories 1233", "calories, arr", "recurring revenue", "kcal ".repeat(60)])("%s names nothing", (words) => {
     expect(names(words)).toEqual([]);
+  });
+});
+
+describe("the Metrics a reply mentions", () => {
+  const burned = figure("Calories burned", { otherNames: ["burn"] });
+  const energy = figure("Energy", { otherNames: ["calories"] });
+  const mentions = (message: string, figures: CaptureFigure[] = [...all, burned]) => figuresMentioned(message, figures).map((f) => f.name);
+
+  it.each([
+    ["we had 1233 calories today, thanks", ["Calories"]],
+    ["Heute 1233 Kalorien!", ["Calories"]],
+    ["our ARR is now 12000", ["Annual recurring revenue"]],
+    ["今天体重是81公斤", ["Gewicht"]],
+    ["мой вес сегодня 81", ["Gewicht"]],
+    ["الوزن اليوم 81", ["Gewicht"]],
+    ["the churn rate was 5.4 %", ["Churn rate"]],
+    ["calories burned: 500", ["Calories burned"]],
+    ["900 calories eaten, 500 calories burned", ["Calories", "Calories burned"]],
+    ["arr 5 and churn rate 2", ["Annual recurring revenue", "Churn rate"]],
+  ])("%s", (message, found) => {
+    expect(mentions(message)).toEqual(found);
+  });
+
+  it("names every Metric that shares a word, so that the person is asked", () => {
+    expect(mentions("calories 5", [calories, energy])).toEqual(["Calories", "Energy"]);
+  });
+
+  it.each(["", "42", "the churn was 5", "our revenue grew by 5", "carried 5 parcels", "calorie 5", `${"x ".repeat(CAPTURE_CHARS)}calories 5`])("%s mentions none", (message) => {
+    expect(mentions(message)).toEqual([]);
   });
 });
