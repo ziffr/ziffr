@@ -8,7 +8,7 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { db } from "./db";
 import { heldBack } from "./practice";
-import { teamsEventOf } from "./teams-activity";
+import { of, teamsEventOf } from "./teams-activity";
 import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
 import { redeemTeamsCode } from "./teams-connection";
 import { forgetTeamsInstall, keepTeamsInstall } from "./teams-installs";
@@ -74,9 +74,6 @@ export async function teamsRequestToken(authorization: string | null, now = Date
 /** What became of an activity: `refused` is not for this request's token, `invalid` has no ids to claim it by,
  * `duplicate` was received before, `handled` was claimed and acted on, `ignored` was claimed and needs nothing done. */
 export type TeamsOutcome = "refused" | "invalid" | "duplicate" | "handled" | "ignored";
-
-/** A property of a value from outside, when the value is an object. */
-const of = (value: unknown, name: string): unknown => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[name] : undefined);
 
 /** An id from outside: a short, non-empty string. */
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 500;

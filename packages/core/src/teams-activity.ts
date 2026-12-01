@@ -23,7 +23,7 @@ export type TeamsEvent =
 export type TeamsVerb = keyof typeof TEAMS_VERBS;
 
 /** A property of a value from outside, when the value is an object. */
-const of = (value: unknown, name: string): unknown => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[name] : undefined);
+export const of = (value: unknown, name: string): unknown => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[name] : undefined);
 
 /** An id from Teams: printable ASCII without spaces, and no longer than the most given. */
 const id = (value: unknown, most: number): string | null => (typeof value === "string" && value.length <= most && /^[\x21-\x7e]+$/.test(value) ? value : null);
