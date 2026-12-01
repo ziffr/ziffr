@@ -28,7 +28,6 @@ export function teamsCardActivity(i: TeamsCardInput): Record<string, unknown> {
   const end = i.text.trimEnd();
   const words = link ? end.slice(0, Math.max(end.lastIndexOf("\n"), 0)) : end;
   const shown = words.length > TEAMS_CARD_ROOM ? `${words.slice(0, TEAMS_CARD_ROOM)}…` : words;
-  const line = (text: string) => ({ type: "RichTextBlock", inlines: [{ type: "TextRun", text }] });
   const field = i.field === null ? []
     : i.field === "number" ? [{ type: "Input.Number", id: "value", label: "Number" }]
     : [{ type: "Input.Text", id: "text", label: "Your answer", isMultiline: true, maxLength: 2000 }];
@@ -40,19 +39,28 @@ export function teamsCardActivity(i: TeamsCardInput): Record<string, unknown> {
     ...(i.stop ? [button("Stop these in Teams", TEAMS_VERBS.stop, { associatedInputs: "none" })] : []),
     ...(link ? [{ type: "Action.OpenUrl", title: "Open in Ziffr", url: link }] : []),
   ];
+  return card([...lines(shown), ...field], actions);
+}
+
+/** A card as it is shown once it was answered: words only, with no field and no button left. */
+export function teamsAnsweredCard(text: string): Record<string, unknown> {
+  return card(lines(text.length > TEAMS_CARD_ROOM ? `${text.slice(0, TEAMS_CARD_ROOM)}…` : text), []);
+}
+
+/** Words as a card shows them: a block of plain text for each line, never read as formatting. */
+function lines(text: string) {
+  return text.split("\n").filter((l) => l.trim()).map((l) => ({ type: "RichTextBlock", inlines: [{ type: "TextRun", text: l }] }));
+}
+
+/** The message that carries one card. */
+function card(body: unknown[], actions: unknown[]): Record<string, unknown> {
   return {
     type: "message",
     // What the notification says: fixed words, so nothing of the Workspace's shows on a locked screen.
     summary: "A message from Ziffr",
     attachments: [{
       contentType: "application/vnd.microsoft.card.adaptive",
-      content: {
-        $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
-        type: "AdaptiveCard",
-        version: "1.4",
-        body: [...shown.split("\n").filter((l) => l.trim()).map(line), ...field],
-        actions,
-      },
+      content: { $schema: "http://adaptivecards.io/schemas/adaptive-card.json", type: "AdaptiveCard", version: "1.4", body, actions },
     }],
   };
 }

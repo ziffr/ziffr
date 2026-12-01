@@ -20,7 +20,7 @@ export type RepliedDelivery = { id: number; workspace_id: string; recipient_id: 
 
 /** Where a reply came from: its Source, the sender as that Source knows them, and how to answer them there. */
 export type ReplyChannel = {
-  source: "mail" | "slack" | "telegram";
+  source: "mail" | "slack" | "teams" | "telegram";
   sender: string;
   /** The recipient, when the Connector proved who wrote (Slack signs it, Telegram sends it with the webhook's
    * secret); else they are recognised by `sender`. */
@@ -71,7 +71,7 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     return "refused";
   }
   if (asksForValues(d)) {
-    const done = await takePromptReply(d, text, via, { submission, offers, ask: !via.onPage, typed: via.notes });
+    const done = await takePromptReply(d, text, via, { submission, offers, ask: !via.onPage && via.source !== "teams", typed: via.notes });
     // A message with several figures counts as answered once each is in, which closing its Prompts sees to.
     if (done.outcome === "recorded" && !d.combined) await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
     // The person learns what became of their reply. A saved note with nothing else to say sends no email back.
