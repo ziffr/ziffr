@@ -335,7 +335,7 @@ A canvas of widgets that a user arranges and can share, to watch numbers as they
 _Avoid_: Board, report, page, story
 
 **Home**:
-The screen Ziffr will open on: what waits for the person (the one thing Ziffr counts), their key numbers, things worth a look and, while getting started, the next step. Since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) it shows the next step and "Waiting for you" (the Schedule's open items, counted as items, not rows); Key numbers and things worth a look follow.
+The screen Ziffr will open on: what waits for the person (the one thing Ziffr counts), their key numbers, things worth a look and, while getting started, the next step. Since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) it shows the next step and "Waiting for you" (the Schedule's open items, counted as items, not rows), where values due together are given in one form under their row and an Approval is approved in place after it says what is approved (no Undo from Home); Key numbers and things worth a look follow.
 _Avoid_: Inbox, start page
 
 **Main dashboard**:

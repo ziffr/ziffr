@@ -28,8 +28,8 @@ export type WaitingRow = {
   kind: WaitingKind;
   /** The words of the row: a Metric and period, or a Task's or Question's own words. */
   title: string;
-  /** The numbers of a values row, by name, each with where it is entered; empty for every other kind. */
-  numbers: { name: string; path: string }[];
+  /** The numbers of a values row, by name, each with where it is entered, its slug and the first day of its period (the Metric's own address, which the combined form sends back); empty for every other kind. */
+  numbers: { name: string; path: string; slug: string; period: string }[];
   /** The day it is due (YYYY-MM-DD), or null when it has none. */
   date: string | null;
   overdue: boolean;
@@ -52,7 +52,7 @@ const words = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").t
 function rowOf(e: ScheduleEntry): WaitingRow {
   const about = `${e.metric?.name ?? e.workflow?.name ?? "A Workflow"}, ${e.period.label}`;
   const common = { date: e.date, overdue: e.overdue, overdueWorkingDays: e.overdueWorkingDays, standingInFor: e.standingInFor?.name ?? null, items: 1, path: e.path };
-  if (e.kind === "value_due") return { ...common, kind: "values", title: about, numbers: [{ name: e.metric?.name ?? "A number", path: e.path }], button: "Give it" };
+  if (e.kind === "value_due") return { ...common, kind: "values", title: about, numbers: e.metric ? [{ name: e.metric.name, path: e.path, slug: e.metric.slug, period: e.period.start }] : [], button: "Give it" };
   if (e.kind === "approval") return { ...common, kind: "approval", title: about, numbers: [], button: "Review" };
   return { ...common, kind: e.kind, title: words(e.text) || about, numbers: [], button: e.kind === "question" ? "Reply" : "Open" };
 }
