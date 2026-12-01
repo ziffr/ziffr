@@ -382,6 +382,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setNumberStyle": { blocked: () => ["1.234,5"] },
   "settings-actions:setAnswerLanguages": { blocked: () => [["en", "de"]] },
   "settings-actions:setAttainmentMethod": { blocked: () => ["distance"] },
+  "settings-actions:setQuickAdd": { blocked: () => [false] },
   "settings-actions:setWorkspaceSettableLimit": { blocked: () => ["viewLinkDays", 30] },
   "settings-actions:createWorkspaceAnnouncement": { blocked: () => [{ text: "Hello" }] },
   "settings-actions:updateWorkspaceAnnouncement": { blocked: () => ["00000000-0000-4000-8000-000000000000", { text: "Hello" }] },

@@ -9,6 +9,8 @@ import { db } from "./db";
 import { insertSealed, openNames, openOne, openRows, reserveIds, sealRow } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
+import { figuresMentioned } from "./capture-reading";
+import { otherNamesFrom } from "./other-names";
 import { isArchived, normalizeMetric } from "./metric-row";
 import { readAnswer, type AnswerReading } from "./numbers";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
@@ -186,7 +188,10 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     db().from("tokens").select("*").eq("workspace_id", workspaceId),
     db().from("metrics").select("*").eq("workspace_id", workspaceId),
   ]);
-  const metrics = (await openRows("metrics", workspaceId, metricRows)).map(normalizeMetric) as Metric[];
+  const opened = await openRows("metrics", workspaceId, metricRows);
+  const metrics = opened.map(normalizeMetric) as Metric[];
+  // Other Names stay in the core: they only decide which of the sender's own Metrics a message names.
+  const otherNames = new Map(opened.map((r) => [Number(r.id), otherNamesFrom(r.other_names)]));
   const live = (tokens ?? []).filter((t) => tokenValid(t, tokens ?? []));
   const metricById = Object.fromEntries(metrics.map((m) => [m.id, m]));
   const found = await findSender(input, workspaceId, provenSenderId, profiles, live);
@@ -198,7 +203,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (candidates.length === 0) return log({ ok: false, senderId, outcome: "rejected_no_token", detail: `${sender?.name} has no Token for any metric, so nothing can be recorded.` });
 
   // 2. Which metric? Prompt reply > metric named in the message (among the sender's own Tokens) > the only Token.
-  const chosen = await tokenFor(captured, input, workspaceId, sender, candidates, metricById, pasted !== null, feed !== null);
+  const chosen = await tokenFor(captured, input, workspaceId, sender, candidates, metricById, pasted !== null, feed !== null, otherNames);
   if ("refused" in chosen) return log({ ok: false, senderId: sender.id, ...chosen.refused });
   const { token, prompt, how } = chosen;
   const metric = metricById[token.metric_id];
@@ -349,7 +354,7 @@ type AnsweredPrompt = { id: number; metric_id: number; period_start: string; sub
 
 /** Which of the sender's Tokens, and so which Metric, a submission is for: a reply to a Prompt, else the Metric named in the
  * message among the sender's own, else their only Token. Or why it records nothing. */
-async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, candidates: Token[], metricById: Record<number, Metric>, pasted: boolean, isFeed: boolean): Promise<{ token: Token; prompt: AnsweredPrompt | null; how: string } | { refused: { metricId?: number; outcome: string; detail: string } }> {
+async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, candidates: Token[], metricById: Record<number, Metric>, pasted: boolean, isFeed: boolean, otherNames: ReadonlyMap<number, string[]>): Promise<{ token: Token; prompt: AnsweredPrompt | null; how: string } | { refused: { metricId?: number; outcome: string; detail: string } }> {
   if (input.promptId) {
     const { data } = await db().from("prompts").select("*").eq("id", input.promptId).eq("workspace_id", ws).maybeSingle();
     const prompt = data as AnsweredPrompt | null;
@@ -363,12 +368,10 @@ async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, 
     if (!token) return { refused: { metricId: prompt.metric_id, outcome: "rejected_no_token", detail: `${sender.name} has no Token for ${metricById[prompt.metric_id]?.name ?? "that metric"}.` } };
     return { token, prompt, how: "reply to a Prompt" };
   }
-  // Only among the sender's own Tokens: a metric matches if a distinctive word of its name appears ("2 more deals" → Deals closed).
-  const words = new Set(input.text.toLowerCase().match(/[a-z]+/g) ?? []);
-  const stem = (w: string) => w.replace(/s$/, "");
-  const named = candidates.filter((t) =>
-    (metricById[t.metric_id]?.name.toLowerCase().match(/[a-z]+/g) ?? []).some((w) => w.length >= 4 && [...words].some((x) => stem(x) === stem(w))),
-  );
+  // Only among the sender's own Tokens: a Metric counts when the message holds its name or one of its Other Names, as a
+  // value sent unasked is matched (capture-reading.ts). Part of a name is no match: with several Tokens it is asked about.
+  const mine = candidates.map((token) => ({ token, name: metricById[token.metric_id]?.name ?? "", otherNames: otherNames.get(token.metric_id) ?? [] }));
+  const named = figuresMentioned(input.text, mine).map((f) => f.token);
   if (named.length === 1) return { token: named[0], prompt: null, how: "metric named in the message" };
   if (candidates.length === 1) return { token: candidates[0], prompt: null, how: viaWords(input.source, pasted, isFeed) };
   const names = candidates.map((t) => metricById[t.metric_id]?.name).join(", ");
