@@ -5,6 +5,7 @@ import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
+import { inFontSet } from "./font-sets";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
 import type { CanvasData } from "./types";
@@ -17,7 +18,8 @@ export const NOT_A_MADE_DECK = "Ziffr cannot read this deck's slides as slides i
 /** A made deck as one person gets it: the slides they are sent, the data of those slides' Metrics, and how many slides
  * are left out because they list a Metric the person does not see. */
 export type ReadDeck = {
-  deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; footer: string | null; description: DeckDescription };
+  /** `fontSet` is the deck's own pick, for the picker of whoever may change the deck: a Viewer is never told it. */
+  deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; footer: string | null; description: DeckDescription };
   data: CanvasData;
   leftOut: number;
 };
@@ -70,7 +72,7 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
   if (!role) throw new Forbidden();
-  const { data: row } = await db().from("decks").select("name, theme_id, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
@@ -81,9 +83,11 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   const slides = sent.filter((s) => s.metrics.every((m) => seen.has(m)));
   const kept = { ...description, slides };
   const themeId = (row.theme_id as number | null) ?? null;
+  const fontPick = (row.font_set as string | null) ?? null;
   return {
-    deck: { id, name: String(row.name), role, themeId, footer: (row.footer as string | null) ?? null, description: kept },
-    data: cutTo(full, new Set(describedMetricIds(kept)), themeId),
+    deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
+    // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
+    data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
     leftOut: sent.length - slides.length,
   };
 }

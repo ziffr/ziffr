@@ -2,7 +2,7 @@
 <!-- screens: apps/web/src/app/decks/**, apps/web/src/app/themes/**, apps/web/src/decks/**, apps/web/src/canvas/**, apps/web/src/components/theme-picker.tsx, apps/web/src/components/theme-scope.tsx -->
 # Decks and Themes
 
-A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a weekly review. Ziffr **makes** it from your Metrics: you pick a Deck Template or a dashboard, choose which slides show, and write headlines and answers where you want your own words. You present it in Ziffr, share it, and download it for PowerPoint, Keynote or Google Slides, or print it as a PDF. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows.
+A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a weekly review. Ziffr **makes** it from your Metrics: you pick a Deck Template or a dashboard, choose which slides show, and write headlines and answers where you want your own words. You present it in Ziffr, share it, and download it for PowerPoint, Keynote or Google Slides, or print it as a PDF. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows. A **Font Set**, picked under **Fonts**, can take the place of the Theme's fonts.
 
 There are also decks **drawn in the slide editor** from Widgets, text, arrows and shapes. Older decks are of this kind and keep [their editor](#the-deck-editor): Ziffr never converts them.
 
@@ -74,6 +74,7 @@ The deck's page is a form beside the slides.
 | **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: small headlines, the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
 | **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. Applies at once. |
+| **Fonts** | **From the Theme (…)**, or **Team default (…)** where the team has one, picks no fonts of the deck's own. Any other choice is a [Font Set](#fonts-of-a-deck). Applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
 | **Own headline** (on a slide) | Your headline, up to 140 characters. Empty means Ziffr writes it. |
@@ -82,6 +83,12 @@ The deck's page is a form beside the slides.
 Choose **Save changes**. **Present** and **Print or PDF** show the saved deck: with unsaved changes Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
 
 The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
+
+### Fonts of a deck
+
+A deck, made or drawn, has its fonts picked apart from its colours: **Fonts** stands beside its **Theme**. Whoever may change the Theme may change them. The deck is drawn in the first of its own pick, the team default **Fonts** and the Theme's fonts: on its page, when presenting, in print, in downloads and on View Links. A frozen View Link keeps the fonts it was made with. Versions keep the deck's own pick; going back to a Version without one clears it.
+
+The **PowerPoint or Keynote** file of a deck that Ziffr makes uses Arial and Georgia, which any computer has, so there the fonts change only serif or sans: **Editorial** is Georgia throughout, **Classic** has Georgia headlines, every other Font Set is Arial.
 
 A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
 
@@ -114,7 +121,7 @@ On a Snapshot that has been shown, **Add to a deck…** puts its slides at the e
 
 Each of these slides holds a **Snapshot Part**: one part of the Snapshot. A line says whose numbers it shows, such as "Numbers as of 5 Oct 2026 · Sales, Q3 2026" (the day the Snapshot was taken). It is shown in the editor, when presenting, and in PDF and PowerPoint.
 
-- **The numbers stay.** Values, Targets, comparisons, Breakdowns, Projections and figures computed from them are what the Snapshot kept. A value corrected or recorded later, a changed target or a new start of the Fiscal Year changes nothing on the slide. How numbers are written follows the Workspace's Number Style, and colours and fonts follow the deck's Theme. If a value was corrected since, the line adds "Corrected since: see the Snapshot".
+- **The numbers stay.** Values, Targets, comparisons, Breakdowns, Projections and figures computed from them are what the Snapshot kept. A value corrected or recorded later, a changed target or a new start of the Fiscal Year changes nothing on the slide. How numbers are written follows the Workspace's Number Style, colours follow the deck's Theme, and fonts the deck's [Fonts](#fonts-of-a-deck). If a value was corrected since, the line adds "Corrected since: see the Snapshot".
 - **The words follow the Snapshot.** Titles, headlines and the introduction are the Snapshot's words as they are now. Change them on the Snapshot, not on the deck; you can move, resize and delete a part.
 - **Everything on such a slide keeps numbers.** A Widget or Slide Element you add to it, and the [live values of a text box](#live-values-in-text-boxes), draw the Snapshot's numbers too, never live ones; a text box whose Snapshot does not give you all its Metrics leaves its values empty. For a live number, use another slide. Moving a Widget or text box off the slide, or deleting what keeps it there, makes it live again; you can only save that when you see its Metrics.
 - **Each person sees only what the Snapshot would show them.** Sharing the deck opens none of it: someone sees a part only if they may open that dashboard, the Snapshot is shown, and they may see every Metric the part draws. Otherwise the slide says "This part is not available to you." (or, for a Widget or element beside a part, "These numbers are not shown to you: this slide keeps a Snapshot's numbers."). To let an audience see the parts, ask each dashboard's owner to share it with them.
@@ -154,7 +161,7 @@ The **⋯** menu holds:
 
 | Entry | What it does |
 |---|---|
-| **Theme…** | Chooses the deck's Theme. **(team default)** follows whatever theme the team uses by default. |
+| **Theme…** | Chooses the deck's Theme. **(team default)** follows whatever theme the team uses by default. Under **Fonts**, the deck's [fonts](#fonts-of-a-deck). |
 | **Who can see this** | Opens a panel on the right that lists everyone who can open the deck, and why. |
 | **View links…** | Opens a panel on the right to make a link for someone outside the team. Only the deck's owner sees this entry. |
 | **Versions** | Opens a panel on the right with earlier states of the deck, and lets you go back to one. |
@@ -201,7 +208,7 @@ Only a drawn deck takes a Widget this way. From a dashboard or a story, without 
 
 ### Slide Elements
 
-A **Slide Element** is a part of a slide that draws itself in the deck's Theme: change the Theme and its colours and fonts change with it. Choose **Element** at the top and pick one:
+A **Slide Element** is a part of a slide that draws itself in the deck's Theme and fonts: change the Theme or the **Fonts** and it changes with them. Choose **Element** at the top and pick one:
 
 | Element | What it shows |
 |---|---|
@@ -322,8 +329,8 @@ Whoever may open the deck, Viewers included, can download and print it. The file
 
 | Choice | The file |
 |---|---|
-| **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
-| **Google Slides** | A .pptx file in the Theme's fonts (Geologica for Geologica Sharp, Bricolage Grotesque for the Condensed one), with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
+| **PowerPoint or Keynote** | A .pptx file in fonts that any computer has: Arial and Georgia. |
+| **Google Slides** | A .pptx file in the deck's [fonts](#fonts-of-a-deck) (Geologica for Geologica Sharp, Bricolage Grotesque for the Condensed one), with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
 | **Plain, for your own template** | The same slides in white, Office's colours and Arial, without the Theme's logo and footer words, to apply your own theme to. |
 
 Charts are shapes, not editable chart data: change numbers in Ziffr and download again. Changes to the file do not come back to Ziffr.
@@ -355,7 +362,7 @@ Choose **Export PowerPoint**. Your browser downloads a file named after the deck
 - A Widget shown by quarter or year (**Show by**, see the Dashboards chapter) exports the same quarters or years, with the one still running labelled "to date", and a past one that lacks some of its values labelled "only 2 of 3 months" (shown without a change against it).
 - Gauges, analyses, a bridge and a range, and everything else go in as pictures, with the numbers the Widget shows. Ziffr decides this from what the Widget's View Design draws, so a View Design your Workspace added becomes an editable chart, text or table by the same rules: a single line or bars of the values, the latest value with its period, or a list of values.
 - The Theme's background, logo, footer and slide number are set up once for the whole file, so changing them in PowerPoint changes every slide.
-- The Theme's fonts are named so PowerPoint can find them. If a computer does not have a font, PowerPoint uses a similar one.
+- The deck's fonts (its own pick, the team default or the Theme's) are named so PowerPoint can find them. If a computer does not have a font, PowerPoint uses a similar one.
 
 ### PDF
 
@@ -367,7 +374,7 @@ If an export fails, Ziffr says "Export failed". Try again, or remove the last th
 
 Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dashboards.md) explains Shares, View Links and Versions in full. In short:
 
-- **Share** gives people or Groups a role on the deck. A **Viewer** can present it. An **Editor** can also change it: the slides of a drawn deck, or the form of a made deck, with name, footer and Theme. Only the owner shares the deck and makes View Links. Sharing a deck lets the person see the Metrics its slides show.
+- **Share** gives people or Groups a role on the deck. A **Viewer** can present it. An **Editor** can also change it: the slides of a drawn deck, or the form of a made deck, with name, footer, Theme and Fonts. Only the owner shares the deck and makes View Links. Sharing a deck lets the person see the Metrics its slides show.
 - **Who will not see what.** On a deck with [slides that keep numbers](#slides-that-keep-numbers), the Share panel says under each person and Group, before and after you share, such as "Cannot see 3 Snapshot Parts (Sales, Q3 2026). Ask the dashboard's owner to share it." A Group is listed when any member cannot. The panel names only what you may see yourself, and counts other parts without saying what they are.
 - **Invite someone…** at the bottom of the Share panel invites a person who is not in the Workspace yet, by email, as **Member** or **Guest**; only Owners and Admins see it, others are told "Ask an Owner or Admin to invite them".
 - **View link** lets someone outside the team watch the deck slide by slide, without signing in. Under **For**, say who it is for; under **Works until**, choose when it ends (at most 90 days ahead). Tick **Freeze today's numbers** to keep the values as they are now; otherwise the link shows live numbers until it ends. A View Link shows no Snapshot Part and nothing of a slide that keeps numbers; the panel says how many are left out. You can copy or revoke each link.
@@ -382,7 +389,7 @@ Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Zif
 
 On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
 
-At the top, Owners and Admins pick the team default **Fonts**. It saves at once. Any choice but **From the Theme** replaces every Theme's fonts in emails, on the form link and on dashboards with no fonts of their own (their **Theme…** window then says **Team default (…)**). The slide and Widgets of the preview keep the Theme's.
+At the top, Owners and Admins pick the team default **Fonts**. It saves at once. Any choice but **From the Theme** replaces every Theme's fonts in emails, on the form link and on dashboards and decks with no fonts of their own (their **Fonts** field then says **Team default (…)**). The slide and Widgets of the preview keep the Theme's.
 
 If you are not an Owner or Admin, the page says "Only owners and admins of the workspace change themes. You can pick one for your dashboards and decks." You can still look at every theme and its Versions.
 
@@ -436,7 +443,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes are drawn in the Theme's headline and text fonts. A Theme that names General Sans shows Inter.
+The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes are drawn in the headline and text fonts of the Theme, or of the [Fonts](#fonts-of-a-deck) that apply. A Theme that names General Sans shows Inter.
 
 ### Slides
 
@@ -476,7 +483,7 @@ Ziffr's own screens, such as menus, settings and this guide, keep their look wha
 
 Every dashboard and deck has a theme picker, shown with a palette icon. The first choice is the team default, shown with its name and "(team default)". A dashboard or deck on that choice follows the team default, even when the default changes later. Any other choice sticks to that one theme.
 
-Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **Themes** link next to the picker opens the Themes page.
+Whoever may change the dashboard or deck may pick its theme: its owner and its Editors. Viewers see it in the theme that was picked. The **Themes** link next to the picker opens the Themes page. The **Fonts** field beside the picker changes the fonts alone, for a [dashboard](12-dashboards.md) as for a [deck](#fonts-of-a-deck).
 
 Owners and Admins also see the group **Standard Themes** in the picker, with those the Workspace does not have yet. Choosing one adds it to the Workspace and applies it at once.
 

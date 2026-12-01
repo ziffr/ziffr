@@ -50,6 +50,13 @@ export function inFontSet<D extends { themes: Theme[] }>(data: D, own: string | 
   return { ...data, themes: data.themes.map((t) => ({ ...t, tokens: withFontSet(t.tokens, own, team) })) };
 }
 
+/** The data of someone who only reads a deck (GLOSSARY: Font Set, Share): drawn as `inFontSet` draws it, and without
+ * the team default's key, so that no pick is named to them (rule 3). */
+export function inFontSetAlone<D extends { themes: Theme[]; teamFontSet?: string }>(data: D, own: string | null | undefined): D {
+  const { teamFontSet, ...rest } = data;
+  return inFontSet(rest as D, own, teamFontSet);
+}
+
 /** The names of a Theme's headline and text fonts, each once, as the picker says what "From the Theme" is. */
 export function themeFontNames(tokens: Pick<ThemeTokens, "fontHeading" | "fontBody">): string {
   return [...new Set([tokens.fontHeading, tokens.fontBody].map((f) => (fontOf(f) ?? FONTS.inter).label))].join(" and ");

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { deckMetricIds, getCanvasData } from "@/lib/access";
 import { deckView } from "@ziffr/core/page-data";
+import { inFontSetAlone } from "@ziffr/core/font-sets";
 import { SlideshowLoader } from "./loader";
 import { countView } from "@/lib/count-view";
 import { followDemoSuccessor } from "@/lib/demo-follow";
@@ -34,5 +35,6 @@ export default async function DeckPresentPage({ params, searchParams }: { params
   // Someone who may only present has no deck page to go back to (it sends them here again): they go to the list.
   const back = view.role === "viewer" ? "/decks" : `/decks/${id}`;
   const keep = view.role === "owner" || view.role === "editor";
-  return <SlideshowLoader back={back} deck={{ id: deck.id, name: deck.name, document: waiting ? null : deck.document, theme_id: deck.theme_id, footer: deck.footer }} data={data} kept={kept} templateSeed={templateSeed} keep={keep} start={Number((await searchParams).at) || 0} />;
+  // Drawn in the Font Set picked now. Whoever only presents is told no pick: their Themes just carry the fonts (rule 3).
+  return <SlideshowLoader back={back} deck={{ id: deck.id, name: deck.name, document: waiting ? null : deck.document, theme_id: deck.theme_id, footer: deck.footer }} data={inFontSetAlone(data, deck.font_set)} kept={kept} templateSeed={templateSeed} keep={keep} start={Number((await searchParams).at) || 0} />;
 }

@@ -1,9 +1,11 @@
 // Picking a Font Set through the core, against the real database (GLOSSARY: Font Set; spec 0078).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { setDashboardFontSet, createDashboard, placeWidget } from "./dashboards";
-import { createDeck, setDeckFontSet } from "./decks";
 import { db } from "./db";
+import { readDeck } from "./deck-read";
+import { makeDeckFromDashboard } from "./deck-write";
+import { createDeck, setDeckFontSet } from "./decks";
 import { getCanvasData } from "./access";
 import { withFontSet } from "./font-sets";
 import { share } from "./sharing";
@@ -15,6 +17,8 @@ import { createViewLink, openViewLink, previewViewLink } from "./view-links";
 import type { CanvasData } from "./types";
 import { workspaceLook } from "./workspace-look";
 import { setDefaultFontSet } from "./workspace-themes";
+
+vi.mock("./made-decks-on", () => ({ MADE_DECKS_ON: true }));
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -109,22 +113,22 @@ describe("the look outside the app", () => {
   });
 });
 
-describe("the Versions of a dashboard", () => {
+describe.each(KINDS)("the Versions of a $kind", ({ kind, table, create, set }) => {
   it("keep its Font Set, and restoring one from before the pick clears it", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const actor = w.actor(sara);
-    const id = await createDashboard(actor, "Board");
-    await saveNamedVersion(actor, "dashboard", id, "No pick");
-    await setDashboardFontSet(actor, id, "editorial");
-    await saveNamedVersion(actor, "dashboard", id, "Picked");
-    const version = async (name: string) => (await listVersions(actor, "dashboard", id)).versions.find((v) => v.name === name)!;
+    const id = await create(actor, "Board");
+    await saveNamedVersion(actor, kind, id, "No pick");
+    await set(actor, id, "editorial");
+    await saveNamedVersion(actor, kind, id, "Picked");
+    const version = async (name: string) => (await listVersions(actor, kind, id)).versions.find((v) => v.name === name)!;
     // The pick records a Version of its own, which says "fonts"; naming the state straight after changes nothing more.
-    const history = (await listVersions(actor, "dashboard", id)).versions.map((v) => [v.name, v.changes]);
+    const history = (await listVersions(actor, kind, id)).versions.map((v) => [v.name, v.changes]);
     expect(history).toEqual([["Picked", []], [null, ["fonts"]], ["No pick", ["Created"]]]);
     await restoreVersion(actor, (await version("No pick")).id);
-    expect(await stored("dashboards", id)).toBeNull();
+    expect(await stored(table, id)).toBeNull();
     await restoreVersion(actor, (await version("Picked")).id);
-    expect(await stored("dashboards", id)).toBe("editorial");
+    expect(await stored(table, id)).toBe("editorial");
   });
 });
 
@@ -170,12 +174,38 @@ describe("the fonts of a View Link to a dashboard", () => {
     expect(sent(await openViewLink(frozen))).toEqual(["arial"]);
   });
 
-  it("are not yet drawn on a deck's link", async () => {
+});
+
+describe("the fonts of a deck", () => {
+  it("on its View Link are those picked now, and a frozen link keeps them", async () => {
     const { w, owner, link } = await shown();
-    await setDefaultFontSet(owner, "classic");
     const deck = await createDeck(owner, "Deck");
-    await db().from("decks").update({ document: { store: {} }, font_set: "editorial" }).eq("id", deck).eq("workspace_id", w.id).throwOnError();
-    expect(sent(await openViewLink(await link({}, "deck", deck)))).toEqual(["inter"]);
+    await db().from("decks").update({ document: { store: {} } }).eq("id", deck).eq("workspace_id", w.id).throwOnError();
+    const live = await link({}, "deck", deck);
+    expect(sent(await openViewLink(live))).toEqual(["inter"]);
+    await setDefaultFontSet(owner, "classic");
+    expect(sent(await openViewLink(live))).toEqual(["georgia"]);
+    await setDeckFontSet(owner, deck, "office");
+    const frozen = await link({ frozen: true }, "deck", deck);
+    await setDeckFontSet(owner, deck, "editorial");
+    expect(sent(await openViewLink(live))).toEqual(["playfair"]);
+    expect(sent(await openViewLink(frozen))).toEqual(["arial"]);
+  });
+
+  it("are drawn on a made deck and its View Link, and only whoever may change it is told the pick", async () => {
+    const { w, owner, dash, link } = await shown();
+    const deck = await makeDeckFromDashboard(owner, dash);
+    const ben = await w.person("member");
+    await share(owner, "deck", deck, ben, "viewer");
+    await setDefaultFontSet(owner, "classic");
+    expect(sent({ data: (await readDeck(w.actor(ben, "member"), deck)).data })).toEqual(["georgia"]);
+    await setDeckFontSet(owner, deck, "editorial");
+    const viewed = await readDeck(w.actor(ben, "member"), deck);
+    expect(sent(viewed)).toEqual(["playfair"]);
+    const mine = await readDeck(owner, deck);
+    expect(mine.deck.fontSet).toBe("editorial");
+    expect(mine.data.themes.map((t) => t.tokens.fontHeading)).toEqual(["playfair"]);
+    expect(sent(await openViewLink(await link({}, "deck", deck)))).toEqual(["playfair"]);
   });
 });
 

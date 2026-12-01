@@ -443,6 +443,7 @@ const CASES: Record<string, Case> = {
   "theme-actions:setDefaultFontSet": { blocked: () => ["editorial"] },
   "theme-actions:setDashboardFontSet": { open: (i) => [i.dashboard, "editorial"] },
   "theme-actions:setDashboardTheme": { open: (i) => [i.dashboard, i.theme] },
+  "theme-actions:setDeckFontSet": { open: (i) => [i.deck, "editorial"] },
   "theme-actions:setDeckTheme": { open: (i) => [i.deck, i.theme] },
   "setup/actions:saveAboutYou": { blocked: () => [{ profile: { industry: "retail" }, clock: { timeZone: "Europe/Berlin", runHour: 7, weekStart: 0 }, yearStart: 4 }] },
   "setup/actions:skipStep": { blocked: () => ["about"] },
@@ -654,6 +655,7 @@ describe("with the setting in effect, a visit", () => {
     await ok("deck-actions:setDeckFooter", deck, "A footer");
     await ok("deck-actions:saveDeck", deck, slideWith("Revenue against cost"));
     await ok("theme-actions:setDeckTheme", deck, null);
+    await ok("theme-actions:setDeckFontSet", deck, "editorial");
     await ok("version-actions:saveNamedVersion", "deck", deck, "A deck version");
     await ok("version-actions:restoreVersion", await demoLatestId("versions", { object_type: "deck", object_id: deck }));
     await ok("convert-actions:addToDeck", ids.widget, deck, null);
