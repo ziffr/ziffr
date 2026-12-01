@@ -192,8 +192,9 @@ function figureColumn(pen: Pen, measure: Measure, box: Box, big: BigFigure | und
   const value = fits(size) ? figure : measure.fit(figure, w / 2, set(size), 1);
   const runs = [{ t: value }, ...(big.after ? [{ t: after(size), size: small(size) }] : [])];
   // What follows the figure stands close under it, whatever size the figure took.
-  const tall = Math.round(size * 1.3);
-  const under = y + 42 + tall + 8;
+  // The box is a little taller than the line, for fonts that reach further than their size says.
+  const tall = Math.ceil(size * 1.3) + 8;
+  const under = y + 42 + tall;
   const out: Obj[] = [
     ...(big.label ? [pen.text({ x, y, w, h: 40 }, [measure.fit(big.label, w, { size: 14, bold: true }, 2)], { size: 14, bold: true, line: 1.35 })] : []),
     pen.text({ x, y: y + 42, w, h: tall }, [{ runs }], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle", wrap: false }),

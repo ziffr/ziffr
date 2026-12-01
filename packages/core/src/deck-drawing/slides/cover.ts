@@ -139,9 +139,9 @@ function bigNumber(content: CoverContent, region: Region): Obj[] {
     const setting = (size: number) => ({ size, face: "head" as const, bold: true });
     const size = PERIOD_SIZES.find((s) => measure.width(lead, setting(s)) <= w * 0.92) ?? 40;
     const set = measure.fit(lead, w, setting(size), size === 40 ? 3 : 1);
-    const tall = Math.ceil(set.split("\n").length * size * 1.3);
+    const tall = Math.ceil(set.split("\n").length * size * 1.3) + 8;
     objects.push(pen.text({ x: left, y: below, w, h: tall }, [set], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle" }));
-    below += tall + 4;
+    below += tall;
   }
   if (year) objects.push(pen.text({ x: left, y: below, w, h: 80 }, [year], { size: 56, face: "head", bold: true, line: 1.3, wrap: false }));
   objects.push(title(region, content.title, x, 136, 720, "ink"));
