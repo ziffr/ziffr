@@ -142,7 +142,7 @@ export function SendScreen({ on, metrics, kept, choices }: { on: boolean; metric
                 <p className="break-words">{k.message}</p>
                 <p className="text-xs text-muted-foreground">
                   From {k.from}, kept until {k.until}.
-                  {k.partly && (shown?.keptId === k.id ? " Part of it was sent. Choose above what is still to be sent." : " Part of it was sent. To send the rest, write it again above, then discard this one.")}
+                  {k.partly && (shown?.keptId === k.id ? " Part of it was sent. Choose above what is still to be sent." : " Part of it was sent. To send the rest, write only the rest above, then discard this one.")}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {on && !k.partly && <Button type="button" variant="outline" className={BUTTON} disabled={pending} onClick={() => finish(k)} aria-label={`Finish: ${k.message}`}>Finish</Button>}

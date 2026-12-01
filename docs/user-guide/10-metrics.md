@@ -876,7 +876,7 @@ Replies are taken for 30 days, only from the person the message went to, and onl
 
 **Send a value** (`/send`; a button on the **Schedule**, a shortcut of the installed app) takes a value at any time (**Quick add**). Write a Metric's name and the number, such as “Calories 1233”; **Your Metrics** lists those you send by web form. Ziffr says what it recorded, with **Undo**, or asks which you mean. Slack, Telegram and email do not take such values yet.
 
-A message that records nothing, because no Metric fits or a choice is missing, waits under **Kept messages** for 7 days (at most 50), for you alone, until you **Finish** or **Discard** it. Under **Remembered choices**, **Remove** makes Ziffr ask again.
+A message that records nothing, because no Metric fits or a choice is missing, waits under **Kept messages** for 7 days (at most 50), for you alone, until you **Finish** or **Discard** it. Once part of it was sent, write only the rest. Under **Remembered choices**, **Remove** makes Ziffr ask again.
 
 ## The personal form link
 
