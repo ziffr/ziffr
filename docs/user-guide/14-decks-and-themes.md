@@ -71,8 +71,8 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right. Applies at once. |
-| **Emphasis** | **Strong** fills that area with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
+| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath. Applies at once. |
+| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. Applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |

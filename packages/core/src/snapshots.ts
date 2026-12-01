@@ -16,6 +16,7 @@ import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { getCanvasData, peopleFor, visibleDashboards } from "./access";
+import { fontSet, inFontSet } from "./font-sets";
 import { assertSeesKeptMetrics, DELETED_MARK, seenInSnapshots } from "./deleted-metrics";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -59,8 +60,9 @@ export type SnapshotWords = { intro?: string; widgets?: Record<string, WidgetWor
 /** The frozen part of a Snapshot: the dashboard's name, theme and widgets, and the data drawn, cut at the period. `data`
  * is sealed as a whole where the Workspace seals (spec 0028); `metricIds` is the plain list of the Metrics it kept (ids
  * only, no names), so who may open a draft can be asked without opening it. Snapshots frozen before have neither a
- * sealed `data` nor `metricIds`: their Metrics are read from `data.metrics`. */
-type Frozen = { name: string; themeId: number | null; widgets: Widget[]; data: CanvasData; metricIds?: number[] };
+ * sealed `data` nor `metricIds`: their Metrics are read from `data.metrics`. `fontSet` is the dashboard's own Font Set,
+ * by name, only where it had one; the Themes in `data` keep their own fonts. */
+type Frozen = { name: string; themeId: number | null; fontSet?: string; widgets: Widget[]; data: CanvasData; metricIds?: number[] };
 
 /** The Metric ids a Snapshot kept, from what SQL reads of its frozen part (`ids`, and the older `legacy` data.metrics).
  * Null when it says neither: a Snapshot that does not say what it kept is not opened by anyone who has not seen it, never
@@ -227,7 +229,9 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // The words are kept apart (and sealed, spec 0028) and every reader puts them back on the widgets: the frozen part
   // never holds them, so it is not a second, readable copy.
   const words: SnapshotWords = { intro: String(dash.intro ?? ""), widgets: Object.fromEntries(kept.map((w) => [String(w.id), wordsOf(w)])) };
-  const frozen: Frozen = { name: dash.name, themeId: dash.theme_id ?? null, widgets: kept.map((w) => ({ ...w, title: null, settings: mapSettingsWords(w.settings, () => undefined) as WidgetSettings })), data };
+  // A key Ziffr does not know is not kept.
+  const font = fontSet(dash.font_set)?.key;
+  const frozen: Frozen = { name: dash.name, themeId: dash.theme_id ?? null, ...(font ? { fontSet: font } : {}), widgets: kept.map((w) => ({ ...w, title: null, settings: mapSettingsWords(w.settings, () => undefined) as WidgetSettings })), data };
   // The words are bound to their Snapshot, so its id is taken first.
   const [snapshotId] = await reserveIds("dashboard_snapshots", 1);
   // The Breakdown labels it froze are words too: sealed for this Snapshot, at their place in its data.
@@ -336,6 +340,13 @@ async function openedFrozen(ws: string, snapshotId: number, frozen: Frozen): Pro
   return opened && { ...opened, data: mapBreakdownLabels(opened.data, opening(cipher, "dashboard_snapshots", snapshotId), "frozen.data.") };
 }
 
+/** What a Snapshot kept, in the fonts it is drawn in (spec 0078): the dashboard's own Font Set as it kept it, else the
+ * team default of today, else its Theme's own. Never written back. */
+async function inKeptFonts(ws: string, data: CanvasData, own: string | undefined): Promise<CanvasData> {
+  const { data: team } = await db().from("workspaces").select("font_set").eq("id", ws).maybeSingle();
+  return inFontSet(data, own, team?.font_set as string | null | undefined);
+}
+
 /** A Snapshot's words sealed for it, as they are stored (spec 0028): bound to the Workspace and the Snapshot. */
 export async function sealedWords(ws: string, snapshotId: number, words: SnapshotWords): Promise<Record<string, unknown>> {
   return sealObject(await workspaceCipher(ws), { table: "dashboard_snapshots", column: "words", row: snapshotId }, words);
@@ -362,7 +373,8 @@ export async function openSnapshot(actor: Actor, snapshotId: number): Promise<Op
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
-  const seen = await forReader(actor, withWords(frozen.widgets, words), keptDay(frozen.data, row), frozen.themeId);
+  const data = await inKeptFonts(actor.workspaceId, keptDay(frozen.data, row), frozen.fontSet);
+  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId);
   const ids = seen.data.metrics.map((m) => m.id);
   const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
   return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
@@ -407,7 +419,8 @@ export async function snapshotForLink(snapshotId: number, dashboardId: number, k
   // A link shows the words as they were when its owner made it, if it kept them; changed since, they stay in Ziffr.
   const words = keptWords ?? await readWords(String(row.workspace_id), row);
   const widgets = withWords(row.frozen.widgets, words);
-  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: keptDay(row.frozen.data, row), label: row.label, takenAt: row.taken_at, words };
+  const drawn = await inKeptFonts(String(row.workspace_id), keptDay(row.frozen.data, row), frozen.fontSet);
+  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, words };
 }
 
 /** A shown Snapshot as one reader gets it on a deck's slide (spec 0061): what opening it shows them. */
