@@ -175,6 +175,24 @@ describe("drawing a deck", () => {
   });
 });
 
+describe("the open design", () => {
+  it("has no panel but a rule, keeps the so-what in columns under the content and draws round badges", () => {
+    const told = saying("told", "Summary", {
+      fill: () => ({ headline: "It rose", source: "Ziffr", aside: { points: [{ lead: "Why", words: "Large accounts" }] }, content: "told" }),
+    });
+    const slides = drawDeck(input({ design: "open", slides: [slide("cover"), slide("told")] }), { ...types, told }).slides;
+    // The only thing in the panel's colour is the thin rule above the foot.
+    for (const s of slides) expect(s.layout.objects.find((o) => o.id === "Design panel")).toMatchObject({ y: 657, h: 3 });
+    const badges = slides[0]!.objects.filter((o) => o.role === "badge");
+    expect(badges.length).toBeGreaterThan(0);
+    expect(badges.every((o) => o.type === "shape" && o.shape === "ellipse")).toBe(true);
+    const content = slides[1]!;
+    expect(content.objects.some((o) => o.role === "badge")).toBe(false);
+    expect(content.regions).toEqual([expect.objectContaining({ y: 140, h: 396 }), expect.objectContaining({ y: 546, h: 104 })]);
+    expect(words(content.objects)).toEqual(expect.arrayContaining(["So what", "Why\nLarge accounts"]));
+  });
+});
+
 describe("the drawing's objects", () => {
   it("join two shapes with a connector and group them, with the rectangle each covers", () => {
     const pen = createPen();

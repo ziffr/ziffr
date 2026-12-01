@@ -1,15 +1,18 @@
 // Picking a Font Set through the core, against the real database (GLOSSARY: Font Set; spec 0078).
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { setDashboardFontSet, createDashboard } from "./dashboards";
+import { setDashboardFontSet, createDashboard, placeWidget } from "./dashboards";
 import { createDeck, setDeckFontSet } from "./decks";
 import { db } from "./db";
 import { getCanvasData } from "./access";
 import { withFontSet } from "./font-sets";
 import { share } from "./sharing";
+import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
 import { STARTER_THEME } from "./themes";
 import { workspace } from "./test/db-fixtures";
 import { listVersions, restoreVersion, saveNamedVersion } from "./version-history";
+import { createViewLink, openViewLink, previewViewLink } from "./view-links";
+import type { CanvasData } from "./types";
 import { setDefaultFontSet } from "./workspace-themes";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -110,5 +113,94 @@ describe("the Versions of a dashboard", () => {
     expect(await stored("dashboards", id)).toBeNull();
     await restoreVersion(actor, (await version("Picked")).id);
     expect(await stored("dashboards", id)).toBe("editorial");
+  });
+});
+
+/** A dashboard with one value, drawn in the team default Theme of its Workspace, which has the Coral fonts. */
+async function shown() {
+  const w = await ws(); const sara = await w.person("owner");
+  const owner = w.actor(sara);
+  await db().from("themes").insert({ workspace_id: w.id, owner_id: sara, name: STARTER_THEME.name, tokens: STARTER_THEME.tokens, slides: STARTER_THEME.slides, is_default: true }).throwOnError();
+  const revenue = await w.metric(sara, { name: "Revenue" });
+  await w.value(revenue.id, "2026-10-01", 100);
+  const dash = await createDashboard(owner, "Board");
+  await placeWidget(owner, dash, { type: "metric", id: revenue.id });
+  const link = (input: { frozen?: boolean; snapshotId?: number } = {}, type: "dashboard" | "deck" = "dashboard", id = dash) =>
+    createViewLink(owner, type, id, { label: "", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false, ...input });
+  return { w, owner, dash, link };
+}
+
+/** The headline fonts of the Themes sent, each once; and that no pick is named beside them. */
+function sent(view: { data: CanvasData } | null) {
+  expect(JSON.stringify(view)).not.toMatch(/teamFontSet|font_set|fontSet/);
+  return [...new Set(view!.data.themes.map((t) => t.tokens.fontHeading))];
+}
+
+describe("the fonts of a View Link to a dashboard", () => {
+  it("are those picked now: the dashboard's own, else the team default, else the Theme's", async () => {
+    const { owner, dash, link } = await shown();
+    const live = await link();
+    expect(sent(await openViewLink(live))).toEqual(["inter"]);
+    await setDefaultFontSet(owner, "classic");
+    expect(sent(await openViewLink(live))).toEqual(["georgia"]);
+    await setDashboardFontSet(owner, dash, "editorial");
+    expect(sent(await openViewLink(live))).toEqual(["playfair"]);
+    expect(sent(await previewViewLink(owner, dash, null))).toEqual(["playfair"]);
+    await db().from("dashboards").update({ font_set: "retired" }).eq("id", dash);
+    expect(sent(await openViewLink(live))).toEqual(["georgia"]);
+  });
+
+  it("stay as they were on a frozen link, like its colours", async () => {
+    const { owner, dash, link } = await shown();
+    await setDashboardFontSet(owner, dash, "office");
+    const frozen = await link({ frozen: true });
+    await setDashboardFontSet(owner, dash, "editorial");
+    expect(sent(await openViewLink(frozen))).toEqual(["arial"]);
+  });
+
+  it("are not yet drawn on a deck's link", async () => {
+    const { w, owner, link } = await shown();
+    await setDefaultFontSet(owner, "classic");
+    const deck = await createDeck(owner, "Deck");
+    await db().from("decks").update({ document: { store: {} }, font_set: "editorial" }).eq("id", deck).eq("workspace_id", w.id).throwOnError();
+    expect(sent(await openViewLink(await link({}, "deck", deck)))).toEqual(["inter"]);
+  });
+});
+
+describe("the fonts of a Snapshot", () => {
+  const month = { kind: "month", start: "2026-10-01" } as const;
+  const kept = async (id: number) => (await db().from("dashboard_snapshots").select("frozen").eq("id", id).single()).data!.frozen as { fontSet?: string };
+
+  it("keep the dashboard's own pick by name, in the app and on a View Link, whatever is picked later", async () => {
+    const { owner, dash, link } = await shown();
+    await setDashboardFontSet(owner, dash, "editorial");
+    const id = await takeSnapshot(owner, dash, month);
+    expect((await kept(id)).fontSet).toBe("editorial");
+    await showSnapshot(owner, id);
+    await setDashboardFontSet(owner, dash, "office");
+    await setDefaultFontSet(owner, "classic");
+    expect(sent(await openSnapshot(owner, id))).toEqual(["playfair"]);
+    expect(sent(await openViewLink(await link({ snapshotId: id })))).toEqual(["playfair"]);
+    expect(sent(await previewViewLink(owner, dash, id))).toEqual(["playfair"]);
+  });
+
+  it("keep none where the dashboard had none, as older ones do: the team default of today shows, else the Theme's", async () => {
+    const { owner, dash, link } = await shown();
+    await setDefaultFontSet(owner, "office");
+    // A key Ziffr does not know is not kept either.
+    await db().from("dashboards").update({ font_set: "retired" }).eq("id", dash);
+    const id = await takeSnapshot(owner, dash, month);
+    expect("fontSet" in (await kept(id))).toBe(false);
+    await showSnapshot(owner, id);
+    const token = await link({ snapshotId: id });
+    // A pick made after it was taken is not the Snapshot's.
+    await setDashboardFontSet(owner, dash, "editorial");
+    expect(sent(await openSnapshot(owner, id))).toEqual(["arial"]);
+    await setDefaultFontSet(owner, "classic");
+    expect(sent(await openSnapshot(owner, id))).toEqual(["georgia"]);
+    expect(sent(await openViewLink(token))).toEqual(["georgia"]);
+    await setDefaultFontSet(owner, null);
+    expect(sent(await openSnapshot(owner, id))).toEqual(["inter"]);
+    expect(sent(await openViewLink(token))).toEqual(["inter"]);
   });
 });

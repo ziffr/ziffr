@@ -68,7 +68,7 @@ export const questions: SlideType<QuestionsContent> = {
   },
   /** Each question with its number, one under the other. */
   draw(content, region) {
-    const { x, y, w, pen } = region;
+    const { x, y, w, pen, design } = region;
     let top = y;
     return content.asked.flatMap((asked): Obj[] => {
       const { question, answer, heights, height } = set(region, asked);
@@ -76,7 +76,7 @@ export const questions: SlideType<QuestionsContent> = {
       const body = top + 12 + heights.question + 6;
       const objects: Obj[] = [
         pen.rect({ x, y: top, w, h: 1 }, "rule"),
-        badge(pen, x + 16, top + 26, asked.number),
+        badge(pen, x + 16, top + 26, asked.number, 16, "accent", "onaccent", design.badge),
         pen.text({ ...at, y: top + 12, h: heights.question }, [question], { size: QUESTION, face: "head", bold: true }),
         pen.text({ ...at, y: body, h: heights.answer }, [answer], { size: ANSWER }),
         ...(asked.written ? [pen.text({ ...at, y: body + heights.answer + 2, h: 18 }, [asked.written], { size: 12, color: "muted" })] : []),
