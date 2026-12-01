@@ -14,7 +14,9 @@ const FITS: Record<string, ReturnType<typeof choice>[]> = {
   energy: [choice("calories-eaten", "Calories eaten"), choice("calories-burned", "Calories burned")],
 };
 
-/** A client of a server whose Ziffr knows FITS, or answers the lookup with this status. */
+const OFFER = { text: "Create a new Metric “Weight”?", metric: { name: "Weight", unit: "", format: "number", period: "day", submission_rule: "overwrite", submit: true } };
+
+/** A client of a server whose Ziffr knows FITS, offers a new Metric for "weight", or answers the lookup with this status. */
 async function connected(lookup = 200) {
   const sent: { path: string; body: unknown }[] = [];
   const fetcher = (async (input: URL | string, init?: RequestInit) => {
@@ -23,7 +25,7 @@ async function connected(lookup = 200) {
     if (init?.method === "POST") sent.push({ path: url.pathname, body });
     if (url.pathname === "/api/v1/metric-matches") {
       if (lookup !== 200) return Response.json({ error: { code: lookup === 404 ? "not_found" : "forbidden", message: lookup === 404 ? "No such endpoint." : "This key may not do that: it lacks the scope metrics:read." } }, { status: lookup });
-      return Response.json({ matches: (body.words as string[]).map((words) => ({ words, metrics: FITS[words] ?? [] })) });
+      return Response.json({ matches: (body.words as string[]).map((words) => ({ words, metrics: FITS[words] ?? [], ...(words === "weight" ? { offer: OFFER } : {}) })) });
     }
     if (url.pathname === "/api/v1/observations") return Response.json({ results: (body.items as { metric: string; value: number }[]).map((i) => ({ metric: i.metric, status: "recorded", period: "2026-11-30", value: i.value, detail: "Recorded." })), replayed: false });
     if (url.pathname.endsWith("/observations")) return Response.json({ status: "recorded", period: "2026-11-30", value: body.value, replayed: false }, { status: 201 });
@@ -33,7 +35,7 @@ async function connected(lookup = 200) {
   await createServer(new Ziffr({ url: "http://ziffr.test", accessKey: "key", fetch: fetcher, maxRetries: 0 })).connect(a);
   const client = new Client({ name: "test", version: "1" });
   await client.connect(b);
-  const call = async (name: "submit_value" | "submit_values", args: Record<string, unknown>) => {
+  const call = async (name: "submit_value" | "submit_values" | "create_metric", args: Record<string, unknown>) => {
     const r = await client.callTool({ name, arguments: args });
     return { isError: Boolean(r.isError), text: (r.content as { text: string }[])[0]!.text, data: r.structuredContent as Record<string, unknown> | undefined };
   };
@@ -116,5 +118,36 @@ describe("submit_values with the user's words", () => {
     const r = await t.call("submit_values", { values: [values[0], values[2]] });
     expect(paths(t.sent)).toEqual(["/api/v1/metric-matches"]);
     expect(r.data?.results).toMatchObject([{ status: "which_metric" }, { status: "no_metric" }]);
+  });
+});
+
+describe("words that fit no Metric but may become one", () => {
+  it("carries the offer, which create_metric takes after a yes", async () => {
+    const t = await connected();
+    const r = await t.call("submit_value", { metric_words: "weight", value: 74.5 });
+    expect(r.data).toMatchObject({ status: "no_metric", offer: { ask: OFFER.text, create_metric: { ...OFFER.metric, decimals: 1, first_value: { value: 74.5, period: "today" } } } });
+    expect(r.data?.note).toContain("Only after a clear yes");
+    expect(paths(t.sent)).toEqual(["/api/v1/metric-matches"]);
+    await t.call("create_metric", (r.data!.offer as { create_metric: Record<string, unknown> }).create_metric);
+    expect(t.sent.at(-1)).toMatchObject({ path: "/api/v1/metrics", body: { name: "Weight", unit: "", decimals: 1, submit: true } });
+  });
+
+  it("carries it for a row of several values", async () => {
+    const t = await connected();
+    const r = await t.call("submit_values", { values: [{ metric_words: "weight", value: 75 }] });
+    expect(r.text).toContain("\"first_value\"");
+    expect(r.text).toContain("Only after a clear yes");
+    expect(paths(t.sent)).toEqual(["/api/v1/metric-matches"]);
+  });
+
+  it("offers nothing for a value with a period or a note", async () => {
+    const t = await connected();
+    const one = await t.call("submit_value", { metric_words: "weight", value: 75, period: "yesterday" });
+    expect(one.data).toMatchObject({ status: "no_metric" });
+    expect(one.data).not.toHaveProperty("offer");
+    expect(one.data?.note).not.toContain("create_metric once");
+    const row = await t.call("submit_values", { values: [{ metric_words: "weight", value: 75, note: "after breakfast" }] });
+    expect(row.text).toContain("no_metric");
+    expect(row.text).not.toContain("first_value");
   });
 });

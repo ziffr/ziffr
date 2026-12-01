@@ -370,6 +370,7 @@ const CASES: Record<string, Case> = {
   // The demo takes no value this way and keeps no message or choice, so there is nothing to refuse.
   "send/actions:sendQuickValue": { nothing: "Quick add is off in the demo", blocked: () => ["Revenue 42"] },
   "send/actions:finishKept": { nothing: "the demo keeps no message", blocked: () => ["00000000-0000-4000-8000-000000000000"] },
+  "send/actions:createOffered": { nothing: "the demo keeps no message and offers no Metric", blocked: () => ["00000000-0000-4000-8000-000000000000", { part: 0, words: "Weight 75" }] },
   "send/actions:discardKept": { nothing: "the demo keeps no message", blocked: () => ["00000000-0000-4000-8000-000000000000"] },
   "send/actions:forgetChoice": { nothing: "the demo remembers no choice", blocked: () => ["00000000-0000-4000-8000-000000000000"] },
   "series-actions:setMetricSources": { open: (i) => [i.ownMetric, ["web_form", "slack"]] },
