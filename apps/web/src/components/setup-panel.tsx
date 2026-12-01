@@ -122,5 +122,5 @@ export function SetupGuideButton({ className, children, onOpen }: { className?: 
   const { applies } = useSetupState();
   const props = useMemo(() => ({ onClick: () => { onOpen?.(); open(true); } }), [open, onOpen]);
   if (!applies) return null;
-  return <button type="button" className={className} aria-haspopup="dialog" {...props}>{children ?? "Setup Guide"}</button>;
+  return <Button type="button" variant="link" size="text" className={className} aria-haspopup="dialog" {...props}>{children ?? "Setup Guide"}</Button>;
 }
