@@ -1,15 +1,17 @@
 // Receiving from Microsoft Teams (spec 0076, ticket #1507; GLOSSARY: Connector). The Bot Connector signs every
 // request with a token; it is checked as Microsoft documents it before anything of the request is read. Each activity
 // is then claimed once, before anything else, so a repeated one changes nothing; only a hash of its ids is kept for
-// that, for 31 days. Acted on so far (tickets #1508, #1509): installing and removing the app, `connect <code>` and
-// `link <code>`. The token
-// covers the sender, the bot and the service address, not the body, so what an activity says is only as trustworthy
-// as the connection it came over: no identity in it proves anything, and answers go only to the token's address.
+// that, for 31 days. Acted on: installing and removing the app, `connect <code>`, `link <code>`, answers to a request
+// (teams-replies.ts) and values sent unasked with their buttons (teams-capture.ts). The token covers the sender, the
+// bot and the service address, not the body, so what an activity says is only as trustworthy as the connection it
+// came over: no identity in it proves anything, and answers go only to the token's address.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { db } from "./db";
 import { heldBack } from "./practice";
+import { submissionEffects } from "./submissions";
 import { of, teamsEventOf } from "./teams-activity";
 import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
+import { pressedTeamsCapture } from "./teams-capture";
 import { redeemTeamsCode } from "./teams-connection";
 import { forgetTeamsInstall, keepTeamsInstall } from "./teams-installs";
 import { linkTeamsByCode, TEAMS_LINK_REFUSED, teamsLinkWords } from "./teams-people";
@@ -131,10 +133,12 @@ export async function receiveTeamsActivity(request: TeamsRequest, activity: unkn
   if (error) throw new Error("The Teams activity could not be recorded.");
   const event = teamsEventOf(activity);
   if (!event) return { outcome: "ignored" };
-  if (event.kind === "card" || event.kind === "typed") {
+  if (event.kind === "card" || event.kind === "typed" || event.kind === "capture") {
     // The claim is kept whatever happens: part of an answer may have been recorded, so it is never taken twice.
-    await (event.kind === "card" ? takeTeamsCard(request, event, key) : takeTeamsTyped(request, event, key))
-      .catch((e: unknown) => console.error(`Teams: a ${event.kind === "card" ? "card answer" : "typed message"} could not be taken (${e instanceof TeamsError ? e.code : "error"})`));
+    const taking = event.kind === "card" ? takeTeamsCard(request, event, key)
+      : event.kind === "typed" ? takeTeamsTyped(request, event, key)
+      : pressedTeamsCapture(request, event, key, submissionEffects);
+    await taking.catch((e: unknown) => console.error(`Teams: a ${event.kind === "typed" ? "typed message" : "card answer"} could not be taken (${e instanceof TeamsError ? e.code : "error"})`));
     return { outcome: "handled" };
   }
   if (event.kind === "connect" || event.kind === "link") {

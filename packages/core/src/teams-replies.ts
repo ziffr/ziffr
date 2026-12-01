@@ -1,9 +1,9 @@
 // What comes back from Microsoft Teams to a message Ziffr sent (spec 0076 "Receiving", ticket #1511; GLOSSARY:
-// Delivery, Connector): a card's button, and a typed number. The Bot Connector's token does not sign the body, so who
+// Delivery, Connector): a card's button, and a typed number. Any other typed message may be a value sent unasked
+// (spec 0077; teams-capture.ts). The Bot Connector's token does not sign the body, so who
 // the body names proves nothing about a person. An answer counts only from the account the Delivery was sent to and
 // that is the person's now; every message goes to the service address the token names, and only after asking whether
 // the Workspace holds it back. Nothing here goes into the HTTP answer.
-import { createHash } from "node:crypto";
 import { combinedAsItStands } from "./internal/combined-delivery";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
@@ -17,11 +17,12 @@ import { routeReply, type RepliedDelivery, type RouteOutcome } from "./reply-rou
 import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
-import { sendTeamsActivity, teamsAppNow } from "./teams-api";
+import { takeUnaskedTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import type { TeamsRequest } from "./teams-inbound";
 import { teamsAccountFor } from "./teams-people";
 import { replaceTeamsCard } from "./teams-replace";
+import { sendTeams, teamsToldEnough, teamsWords, type TeamsFrom } from "./teams-say";
 import { trialEnded } from "./trials";
 import type { Period } from "./types";
 import { personBlocked, sendingHeldBack } from "./user-block";
@@ -33,9 +34,6 @@ export const TEAMS_REPLY_DAYS = 30;
 
 /** Card answers taken for one Delivery; a Combined Prompt takes more (repliesAllowed). */
 export const TEAMS_REPLIES_PER_DELIVERY = 20;
-
-/** How often a minute one account is told to use the card. */
-export const TEAMS_HINTS_PER_MINUTE = 10;
 
 /** What the bot says to a button on a message older than 30 days, or of an ended trial. */
 export const TEAMS_TOO_OLD = "This message is too old to act on.";
@@ -58,17 +56,12 @@ export const TEAMS_NOT_TAKEN = "That could not be completed. Open Ziffr to see w
 /** A number typed by itself, with the marks people group digits with. */
 const PLAIN_NUMBER = /^[-+−]?(?:\d|\d[\d.,'’   ]{0,30}\d)(?:\s?[kKM])?$/u;
 
-/** Who wrote, as the body names them: checked against what Ziffr sent before anything is made of it. */
-type Account = { tenantId: string; conversationId: string; userId: string };
-
 type Delivery = RepliedDelivery & { provider_id: string | null; created_at: string };
-
-type Link = { workspace_id: string; person_id: string };
 
 const COLUMNS = "id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, created_at, provider_id";
 
 /** Whether a Delivery was sent to this account, and the account is still the person's in this private chat. */
-async function itsOwn(d: Delivery, from: Account): Promise<boolean> {
+async function itsOwn(d: Delivery, from: TeamsFrom): Promise<boolean> {
   const { data: sent, error } = await db().from("teams_sends").select("recipient_key").eq("delivery_id", d.id).eq("workspace_id", d.workspace_id).order("id", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("The Teams message could not be read.");
   if (sent?.recipient_key !== `${from.tenantId}:${from.userId}`) return false;
@@ -90,21 +83,15 @@ async function turn(activityKey: string, deliveryId: number): Promise<boolean> {
   return count <= (await repliesAllowed(deliveryId, TEAMS_REPLIES_PER_DELIVERY));
 }
 
-/** One line of plain text to a conversation, at the token's service address; nothing while Teams is off. */
-async function send(request: TeamsRequest, conversationId: string, text: string): Promise<void> {
-  const app = await teamsAppNow();
-  if (app) await sendTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId }, { type: "message", textFormat: "plain", text });
-}
-
 /** One message about a Workspace to the account that wrote; nothing where the Workspace holds messages back. */
-async function say(request: TeamsRequest, d: Delivery, from: Account, text: string): Promise<void> {
+async function say(request: TeamsRequest, d: Delivery, from: TeamsFrom, text: string): Promise<void> {
   const destination = `${from.tenantId}:${from.userId}`;
   if ((await heldBack(d.workspace_id, "teams", { recipientId: d.recipient_id, destination })) || (await sendingHeldBack(d.workspace_id, d.recipient_id))) return;
-  await send(request, from.conversationId, text);
+  await sendTeams(request, from.conversationId, teamsWords(text));
 }
 
 /** Shows what came of an answer: the card is replaced by it, or, where that does not work, it is sent as a message. */
-async function close(request: TeamsRequest, d: Delivery, from: Account, text: string): Promise<void> {
+async function close(request: TeamsRequest, d: Delivery, from: TeamsFrom, text: string): Promise<void> {
   if (!(await replaceTeamsCard(d.workspace_id, d, text, request.serviceUrl))) await say(request, d, from, text);
 }
 
@@ -116,7 +103,7 @@ async function openApproval(d: Delivery): Promise<boolean> {
 }
 
 /** Routes one answer as every Source's reply is, and says what came of it and in which words. */
-async function route(d: Delivery, from: Account, reply: string, effects: SubmissionEffects): Promise<{ outcome: RouteOutcome; words: string }> {
+async function route(d: Delivery, from: TeamsFrom, reply: string, effects: SubmissionEffects): Promise<{ outcome: RouteOutcome; words: string }> {
   const answers: string[] = [];
   const outcome = await routeReply(d, reply, {
     source: "teams", sender: `teams:${from.tenantId}:${from.userId}`, provenPersonId: d.recipient_id,
@@ -191,7 +178,7 @@ export async function takeTeamsCard(request: TeamsRequest, event: Extract<TeamsE
 
 /** The Prompt a typed number answers: the only one open for the people this account is linked to, across their
  * Workspaces, with its sent Teams Delivery. Null when there is none, several, or no such Delivery. */
-async function onlyOpen(links: Link[]): Promise<{ delivery: Delivery; metricId: number; period: string } | null> {
+async function onlyOpen(links: TeamsLink[]): Promise<{ delivery: Delivery; metricId: number; period: string } | null> {
   const people = [...new Set(links.map((l) => l.person_id))];
   const { data: open, error } = await db().from("prompts").select("id, workspace_id, submitter_id, metric_id, period_start").in("submitter_id", people).is("answered_at", null).limit(2);
   if (error) throw new Error("The open requests could not be read.");
@@ -214,17 +201,18 @@ async function about(ws: string, metricId: number, period: string): Promise<stri
   return [w?.name, metric?.name, when].filter(Boolean).join(", ");
 }
 
-/** Anything typed to the bot that is no command. A plain number is taken when exactly one request is open for the
- * person, and the answer names the Workspace, Metric and period; otherwise a linked account is asked to use the card. */
+/** Anything typed to the bot that is no command. A plain number is taken as the answer when exactly one request is
+ * open for the person, and the answer names the Workspace, Metric and period. Anything else from a linked account is a
+ * value sent unasked where a Workspace takes one; otherwise the account is asked to use the card. */
 export async function takeTeamsTyped(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, activityKey: string, effects: SubmissionEffects = submissionEffects): Promise<void> {
-  const { data, error } = await db().from("teams_links").select("workspace_id, person_id")
-    .eq("tenant_id", event.tenantId).eq("teams_user_id", event.userId).eq("conversation_id", event.conversationId).limit(100);
-  if (error) throw new Error("The Teams links could not be read.");
-  const links = (data ?? []) as Link[];
+  const links = await teamsLinksOf(event);
   // An account nobody is linked to is told nothing.
   if (!links.length) return;
   const found = PLAIN_NUMBER.test(event.text) ? await onlyOpen(links) : null;
-  if (!found || !(await itsOwn(found.delivery, event)) || (await personBlocked(found.delivery.recipient_id))) return hint(request, event, activityKey, links);
+  if (!found || !(await itsOwn(found.delivery, event)) || (await personBlocked(found.delivery.recipient_id))) {
+    if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;
+    return hint(request, event, activityKey, links);
+  }
   const d = found.delivery;
   if (!(await turn(activityKey, d.id))) return;
   if (await tooOld(d)) return say(request, d, event, TEAMS_TOO_OLD);
@@ -237,16 +225,11 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
 }
 
 /** Asks a linked account to use the card, at most ten times a minute, and only while one of its Workspaces sends. */
-async function hint(request: TeamsRequest, from: Account, activityKey: string, links: Link[]): Promise<void> {
-  const account = createHash("sha256").update(JSON.stringify([from.tenantId, from.userId])).digest("hex");
-  const { error } = await db().from("teams_activities").update({ account_key: account }).eq("activity_key", activityKey);
-  if (error) throw new Error("The Teams activity could not be counted.");
-  const { count, error: unread } = await db().from("teams_activities").select("activity_key", { count: "exact", head: true })
-    .eq("account_key", account).gt("received_at", new Date(Date.now() - 60_000).toISOString());
-  if (unread || count === null || count > TEAMS_HINTS_PER_MINUTE) return;
+async function hint(request: TeamsRequest, from: TeamsFrom, activityKey: string, links: TeamsLink[]): Promise<void> {
+  if (await teamsToldEnough(activityKey, from)) return;
   for (const l of links) {
     if ((await teamsTenantOf(l.workspace_id)) !== from.tenantId) continue;
     if ((await heldBack(l.workspace_id, "teams", { recipientId: l.person_id })) || (await sendingHeldBack(l.workspace_id, l.person_id))) continue;
-    return send(request, from.conversationId, TEAMS_TYPED_HINT);
+    return sendTeams(request, from.conversationId, teamsWords(TEAMS_TYPED_HINT));
   }
 }

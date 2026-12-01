@@ -1,9 +1,11 @@
-// What a Teams activity asks of Ziffr (spec 0076, tickets #1508 and #1511; GLOSSARY: Connector): the app was installed
-// or removed, somebody sent the bot `connect <code>`, `link <code>` or something else, or pressed a card's button. The
+// What a Teams activity asks of Ziffr (spec 0076, tickets #1508 and #1511, and spec 0077, ticket #1553; GLOSSARY:
+// Connector, Quick add): the app was installed or removed, somebody sent the bot `connect <code>`, `link <code>` or
+// something else, or pressed a card's button. The
 // body of a request is not signed, so every part is checked for shape and size here, and only these parts are taken from
 // it. Pure: nothing is read or written.
+import { CAPTURE_CHARS } from "./capture-reading";
 import { teamsId } from "./teams-api";
-import { TEAMS_VERBS } from "./teams-card";
+import { TEAMS_CAPTURE_VERB, TEAMS_VERBS } from "./teams-card";
 
 /** What an activity means, with the only parts of it Ziffr uses. Every event is of a private conversation. */
 export type TeamsEvent =
@@ -16,8 +18,11 @@ export type TeamsEvent =
   /** A button on a card Ziffr sent. It names the Delivery and the action; `value` and `text` are what the card's fields
    * held, empty when it had none. Whether this account may press it is checked later. */
   | { kind: "card"; tenantId: string; conversationId: string; userId: string; verb: TeamsVerb; deliveryId: number; value: string; text: string }
-  /** Any other message. `text` is empty when it is too long to be a number. */
-  | { kind: "typed"; tenantId: string; conversationId: string; userId: string; text: string };
+  /** A button under the answer to a value sent unasked. `data` is what it carries, unread. */
+  | { kind: "capture"; tenantId: string; conversationId: string; userId: string; data: string }
+  /** Any other message, cut just past the longest a value sent unasked may be. `own` says it holds the sender's own
+   * words and nothing else: no file, card, quote, forwarded message or command. */
+  | { kind: "typed"; tenantId: string; conversationId: string; userId: string; text: string; own: boolean };
 
 /** What a card's button asks for. */
 export type TeamsVerb = keyof typeof TEAMS_VERBS;
@@ -43,6 +48,17 @@ const names = (members: unknown, account: string): boolean => Array.isArray(memb
 /** What a card's field held, as text: a number field sends its value as text, and one sent as a number counts too. */
 const field = (value: unknown, most: number): string => (typeof value === "string" ? value.slice(0, most) : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 
+/** Whether a message holds only what its sender typed. Teams sends formatted words a second time as an HTML
+ * attachment; every other attachment is a file, a card, or a quoted or forwarded message. */
+function ownWords(activity: unknown, text: string): boolean {
+  const attachments = of(activity, "attachments") ?? [];
+  if (!Array.isArray(attachments) || text.startsWith("/")) return false;
+  return attachments.every((a) => {
+    const content = of(a, "content");
+    return of(a, "contentType") === "text/html" && (typeof content !== "string" || !/<blockquote/i.test(content));
+  });
+}
+
 /** A card's button press (`adaptiveCard/action`), or null when it is not one Ziffr's cards make. */
 function pressed(activity: unknown, ids: { tenantId: string; conversationId: string }): TeamsEvent | null {
   if (of(activity, "name") !== "adaptiveCard/action") return null;
@@ -51,6 +67,11 @@ function pressed(activity: unknown, ids: { tenantId: string; conversationId: str
   const data = of(action, "data");
   const deliveryId = of(data, "delivery");
   const userId = id(of(of(activity, "from"), "id"), 200);
+  if (of(action, "verb") === TEAMS_CAPTURE_VERB) {
+    // No longer than Telegram lets a button carry; what it says is read strictly where it is taken (capture-chat.ts).
+    const capture = of(data, "capture");
+    return userId && typeof capture === "string" && capture.length <= 64 ? { kind: "capture", ...ids, userId, data: capture } : null;
+  }
   if (!verb || !userId || typeof deliveryId !== "number" || !Number.isSafeInteger(deliveryId) || deliveryId <= 0) return null;
   return { kind: "card", ...ids, userId, verb, deliveryId, value: field(of(data, "value"), 100).trim(), text: field(of(data, "text"), 5000) };
 }
@@ -76,7 +97,8 @@ export function teamsEventOf(activity: unknown): TeamsEvent | null {
     if (found) return userId ? { kind: "link", tenantId, conversationId, userId, code } : null;
     // Words that begin like a code are not a number, and are not answered: a misspelt command stays silent.
     if (!userId || /^\s*(connect|link)\b/i.test(text)) return null;
-    return { kind: "typed", tenantId, conversationId, userId, text: text.length <= 100 ? text.trim() : "" };
+    const said = text.trim().slice(0, CAPTURE_CHARS + 1);
+    return { kind: "typed", tenantId, conversationId, userId, text: said, own: said !== "" && ownWords(activity, said) };
   }
   const bot = id(of(of(activity, "recipient"), "id"), 200);
   if (!bot) return null;

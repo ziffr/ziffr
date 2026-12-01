@@ -14,7 +14,7 @@ export const CAPTURE_TURNS_PER_DAY = 200;
 
 /** Takes one of the acting person's turns on this way, and says whether there was one left. Where it cannot be
  * counted, there is none: nothing is recorded without a limit. */
-export async function takeCaptureTurn(actor: Actor, way: CaptureWay | "teams"): Promise<boolean> {
+export async function takeCaptureTurn(actor: Actor, way: CaptureWay): Promise<boolean> {
   if (actor.key || !actor.personId) throw new Forbidden();
   const { data, error } = await db().rpc("claim_capture_turn", {
     p_workspace: actor.workspaceId, p_person: actor.personId, p_way: way,
