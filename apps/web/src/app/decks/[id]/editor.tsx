@@ -58,6 +58,8 @@ import { ShareSheet } from "@/components/share-sheet";
 import { useShowWhoCanSee } from "@/components/who-can-see";
 import { useShowViewLinks } from "@/components/view-links";
 import { SlideCanvas } from "@/decks/slide-canvas";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const shapeUtils = [WidgetShapeUtil, SnapshotPartShapeUtil, SlideFrameUtil, ...textShapeUtils];
 // Decks favour charts over bare numbers: a dropped metric lands as a line chart.
@@ -327,11 +329,11 @@ function DeckCanvas({ deck, data, saved, sharing, seed, templateSeed, deckTempla
         {/* At least room for a name of a few words: the buttons wrap to the next line before the name is cut. */}
         <label className="min-w-[min(100%,20rem)] flex-1">
           <span className="sr-only">Deck name</span>
-          <input
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => start(async () => { const r = await renameDeck(deck.id, name); if (isActionError(r)) toast.error("Not renamed", { description: r.error }); })}
-            className="w-full max-w-xl rounded-[var(--radius-control)] bg-transparent px-1 text-[length:var(--text-xl)] font-semibold tracking-[-0.03em] outline-none hover:bg-muted focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-auto w-full max-w-xl border-transparent bg-transparent dark:bg-transparent px-1 py-0 text-[length:var(--text-xl)] font-semibold tracking-[-0.03em] shadow-none hover:bg-muted focus-visible:bg-card md:text-[length:var(--text-xl)]"
           />
         </label>
         <span className="text-xs text-muted-foreground" aria-live="polite">{status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Unsaved changes"}</span>
@@ -525,22 +527,12 @@ function SelectionPanel({ editor, data, onSaveLayout }: { editor: Editor; data: 
     return (
       <div className="stock rounded-[var(--radius-card)] p-3">
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={Boolean(slide.meta?.hideMaster)}
-            onChange={(e) => editor.updateShape({ id: slide.id, type: "frame", meta: { ...slide.meta, hideMaster: e.target.checked } })}
-            className="size-4 accent-[var(--foreground)]"
-          />
+          <Checkbox checked={Boolean(slide.meta?.hideMaster)} onCheckedChange={(on) => editor.updateShape({ id: slide.id, type: "frame", meta: { ...slide.meta, hideMaster: on } })} />
           Hide logo, footer and number on this slide
         </label>
         <p className="mt-1.5 text-xs text-muted-foreground">For full-bleed title or image slides.</p>
         <label className="mt-3 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={Boolean(slide.meta?.cover)}
-            onChange={(e) => editor.updateShape({ id: slide.id, type: "frame", meta: { ...slide.meta, cover: e.target.checked } })}
-            className="size-4 accent-[var(--foreground)]"
-          />
+          <Checkbox checked={Boolean(slide.meta?.cover)} onCheckedChange={(on) => editor.updateShape({ id: slide.id, type: "frame", meta: { ...slide.meta, cover: on } })} />
           Cover slide
         </label>
         <p className="mt-1.5 text-xs text-muted-foreground">A cover shows no logo, footer or number and is not counted in page numbers.</p>
@@ -561,17 +553,17 @@ function SelectionPanel({ editor, data, onSaveLayout }: { editor: Editor; data: 
   return (
     <div className="stock rounded-[var(--radius-card)] p-3">
       <label className="text-sm font-medium" htmlFor="deck-template">Visualization</label>
-      <select
+      <NativeSelect
         id="deck-template"
         value={shape.props.template}
         onChange={(e) => {
           const t = TEMPLATES[e.target.value as TemplateId] ?? TEMPLATES[DEFAULT_TEMPLATE];
           editor.updateShape<WidgetShape>({ id: shape.id, type: WIDGET_SHAPE, props: { template: t.id, settings: JSON.stringify(t.settings) } });
         }}
-        className="mt-1.5 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
+        className="mt-1.5 w-full"
       >
         {templatesFor(hasBreakdown).filter((t) => freeLayouts || t.kind !== "layout").map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-      </select>
+      </NativeSelect>
       <p className="mt-1.5 text-xs text-muted-foreground">Line, bars and ranked-bar Findings export as native, editable charts.</p>
       {kind === "story" && metric && (
         <div className="-mx-3 mt-3 border-t border-border">

@@ -28,6 +28,7 @@ import { EmailPreview } from "./email-preview";
 import type { CanvasData, FontId, Theme, ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/confirm-dialog";
+import { NativeSelect } from "@/components/ui/native-select";
 
 // The colours only Slide Elements use (spec 0057), each with the tone it stands for while a Theme names none.
 const SLIDE_COLOURS = [
@@ -141,7 +142,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
                       <input type="color" value={t[c.key] ?? slideTones(t)[c.tone]} onChange={(e) => set(c.key, e.target.value.toUpperCase())} className="h-8 w-9 shrink-0 cursor-pointer rounded border border-input bg-card p-0.5" />
                       <span className="text-xs leading-tight">{c.label}</span>
                     </label>
-                    {t[c.key] && <button type="button" onClick={() => setT((x) => { const rest = { ...x }; delete rest[c.key]; return rest; })} aria-label={`${c.label}: back to automatic`} className="text-xs text-muted-foreground underline">Auto</button>}
+                    {t[c.key] && <Button type="button" variant="link" size="text" onClick={() => setT((x) => { const rest = { ...x }; delete rest[c.key]; return rest; })} aria-label={`${c.label}: back to automatic`} className="text-xs text-muted-foreground">Auto</Button>}
                   </li>
                 ))}
               </ul>
@@ -160,9 +161,9 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
               {(["fontHeading", "fontBody", "fontFigures"] as const).map((k) => (
                 <label key={k} className="block">
                   <span className="mb-1 block text-xs font-medium">{k === "fontHeading" ? "Headlines" : k === "fontBody" ? "Text" : "Figures"}</span>
-                  <select value={t[k]} onChange={(e) => set(k, e.target.value as FontId)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5 text-xs">
+                  <NativeSelect value={t[k]} onChange={(e) => set(k, e.target.value as FontId)} className="w-full">
                     {Object.entries(FONTS).map(([id, f]) => <option key={id} value={id}>{f.label}</option>)}
-                  </select>
+                  </NativeSelect>
                 </label>
               ))}
               {teamFonts && <p className="text-xs text-muted-foreground">Dashboards, emails and the form link use the team default fonts ({teamFonts.name}) in place of these.</p>}
@@ -174,19 +175,19 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Cards</span>
-                <select value={t.cards === "plain" ? "plain" : "flat"} onChange={(e) => set("cards", e.target.value as ThemeTokens["cards"])} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5">
+                <NativeSelect value={t.cards === "plain" ? "plain" : "flat"} onChange={(e) => set("cards", e.target.value as ThemeTokens["cards"])} className="w-full">
                   <option value="flat">Hairline and soft shadow</option>
                   <option value="plain">Plain, no edge</option>
-                </select>
+                </NativeSelect>
               </label>
             </div>
             <div className="border-t border-border pt-4">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">In a dark Appearance</span>
-                <select value={t.appearance === "fixed" ? "fixed" : "follow"} onChange={(e) => setT((x) => { const rest = { ...x }; delete rest.appearance; return e.target.value === "fixed" ? { ...rest, appearance: "fixed" } : rest; })} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5">
+                <NativeSelect value={t.appearance === "fixed" ? "fixed" : "follow"} onChange={(e) => setT((x) => { const rest = { ...x }; delete rest.appearance; return e.target.value === "fixed" ? { ...rest, appearance: "fixed" } : rest; })} className="w-full">
                   <option value="follow">Follows the viewer&rsquo;s Appearance</option>
                   <option value="fixed">Always as designed</option>
-                </select>
+                </NativeSelect>
               </label>
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {!darkVariant ? "This Theme is dark already, so it looks the same in every Appearance."
@@ -232,8 +233,8 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
         <div className="min-w-0 space-y-2">
         {darkVariant && (
           <div role="group" aria-label="Preview as" className="flex w-fit gap-0.5 rounded-[var(--radius-control)] border border-border p-0.5 text-xs">
-            <button type="button" aria-pressed={!previewDark} onClick={() => setPreviewDark(false)} className={cn("rounded px-2.5 py-1", !previewDark && "bg-muted font-medium")}>As designed</button>
-            <button type="button" aria-pressed={previewDark} onClick={() => setPreviewDark(true)} className={cn("rounded px-2.5 py-1", previewDark && "bg-muted font-medium")}>In a dark Appearance</button>
+            <Button type="button" size="sm" variant={previewDark ? "ghost" : "secondary"} aria-pressed={!previewDark} onClick={() => setPreviewDark(false)} className="text-xs">As designed</Button>
+            <Button type="button" size="sm" variant={previewDark ? "secondary" : "ghost"} aria-pressed={previewDark} onClick={() => setPreviewDark(true)} className="text-xs">In a dark Appearance</Button>
           </div>
         )}
         <ThemeScope theme={draft} scheme={previewDark ? "dark" : "designed"} className="desk min-w-0 space-y-4 rounded-[var(--radius-card)] p-4" aria-label="Preview">

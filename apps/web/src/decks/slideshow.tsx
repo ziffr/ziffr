@@ -23,6 +23,7 @@ import { useViewerDark } from "@/lib/use-viewer-dark";
 import { useFullscreen, usePinchZoomed, useStepper } from "@/lib/use-stepper";
 import { SlideCanvas } from "@/decks/slide-canvas";
 import type { CanvasData, SlideBody } from "@ziffr/core/types";
+import { Button } from "@/components/ui/button";
 
 const shapeUtils = [WidgetShapeUtil, SnapshotPartShapeUtil, SlideFrameUtil, ...textShapeUtils];
 
@@ -114,11 +115,11 @@ export function Slideshow({ deck, data, kept = null, start, publicNote, back = `
           <nav aria-label="Slides" className="flex items-center gap-2 px-3 py-1.5 text-sm text-[var(--muted-foreground)]">
             {/* Hidden but still taking its room on an upright phone, where the name stands above the slide. */}
             <span className="min-w-0 flex-1 truncate max-sm:portrait:invisible">{deck.name}</span>
-            <button type="button" onClick={step.prev} disabled={step.i === 0} className={btn} aria-label="Previous slide"><ChevronLeft aria-hidden className="size-5" /></button>
+            <Button type="button" variant="ghost" size="icon" onClick={step.prev} disabled={step.i === 0} className={btn} aria-label="Previous slide"><ChevronLeft aria-hidden className="size-5" /></Button>
             <span className="fig min-w-14 text-center" aria-live="polite">{count ? `${step.i + 1} / ${count}` : ""}</span>
-            <button type="button" onClick={step.next} disabled={step.i >= count - 1} className={btn} aria-label="Next slide"><ChevronRight aria-hidden className="size-5" /></button>
+            <Button type="button" variant="ghost" size="icon" onClick={step.next} disabled={step.i >= count - 1} className={btn} aria-label="Next slide"><ChevronRight aria-hidden className="size-5" /></Button>
             <span className="flex flex-1 justify-end gap-1">
-              {full.supported && <button type="button" onClick={full.toggle} className={btn} aria-label={full.on ? "Leave full screen" : "Full screen"}>{full.on ? <Minimize aria-hidden className="size-4" /> : <Maximize aria-hidden className="size-4" />}</button>}
+              {full.supported && <Button type="button" variant="ghost" size="icon" onClick={full.toggle} className={btn} aria-label={full.on ? "Leave full screen" : "Full screen"}>{full.on ? <Minimize aria-hidden className="size-4" /> : <Maximize aria-hidden className="size-4" />}</Button>}
               {pub ? <span className="self-center text-xs max-sm:portrait:hidden">{publicNote}</span> : <Link href={back} className={btn} aria-label="Stop presenting"><X aria-hidden className="size-4" /></Link>}
             </span>
           </nav>

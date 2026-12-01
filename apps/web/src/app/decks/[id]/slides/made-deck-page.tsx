@@ -28,6 +28,8 @@ import type { Theme } from "@ziffr/core/types";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import type { ComponentProps } from "react";
 import { DeleteDeckDialog } from "../delete-deck";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
 
@@ -36,7 +38,7 @@ type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "s
 
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-input px-4 text-sm font-medium no-underline";
 
-const SELECT = "mt-1 h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
+const SELECT = "mt-1 w-full";
 
 /** The deck as an owner or Editor sees it. */
 export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, sharing = null }: Props) {
@@ -130,7 +132,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">
           <span className="text-muted-foreground">Design</span>
-          <select value={design} disabled={pending} onChange={(e) => chooseDesign(e.target.value as typeof design)} className={SELECT}>
+          <NativeSelect value={design} disabled={pending} onChange={(e) => chooseDesign(e.target.value as typeof design)} className={SELECT}>
             <option value="band">Band</option>
             <option value="column">Column left</option>
             <option value="column-right">Column right</option>
@@ -139,14 +141,14 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             <option value="open">Open</option>
             <option value="big-number">Big number</option>
             <option value="compact">Compact</option>
-          </select>
+          </NativeSelect>
         </label>
         <label className="text-sm">
           <span className="text-muted-foreground">Emphasis</span>
-          <select value={emphasis} disabled={pending} onChange={(e) => chooseEmphasis(e.target.value as typeof emphasis)} className={SELECT}>
+          <NativeSelect value={emphasis} disabled={pending} onChange={(e) => chooseEmphasis(e.target.value as typeof emphasis)} className={SELECT}>
             <option value="strong">Strong</option>
             <option value="quiet">Quiet</option>
-          </select>
+          </NativeSelect>
         </label>
         <div className="min-w-0 text-sm">
           <span className="text-muted-foreground">Theme</span>
@@ -175,7 +177,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
                   <h2 className="text-base">{i + 1}. {TYPE_WORDS[s.type] ?? s.type}</h2>
                   {s.type !== "about" && s.type !== "cover" && (
                     <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-                      <input type="checkbox" checked={!e.hidden} onChange={(ev) => set(s.id, { hidden: !ev.target.checked })} className="size-5" />
+                      <Checkbox checked={!e.hidden} onCheckedChange={(on) => set(s.id, { hidden: !on })} />
                       Show
                     </label>
                   )}

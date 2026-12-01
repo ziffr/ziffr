@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { SlideOverWindow } from "@/components/slide-over-window";
 import { spotInView } from "../layouts";
 import { filledWords } from "./live-text";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** The size of a text box made for a value: wide enough for a name or a sentence. */
 const NEW_BOX = { w: 480, h: 60 };
@@ -57,7 +58,7 @@ export function insertValue(editor: Editor, target: TLShapeId | null, key: TextV
   return true;
 }
 
-const select = "mt-1 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
+const select = "mt-1 w-full";
 
 type Choice = Pick<CanvasData["metrics"][number], "id" | "name">;
 
@@ -65,10 +66,10 @@ function MetricSelect({ label, value, metrics, onChange }: { label: string; valu
   return (
     <label className="block">
       <span className="text-xs font-medium">{label}</span>
-      <select required value={value} onChange={(e) => onChange(e.target.value)} className={select}>
+      <NativeSelect required value={value} onChange={(e) => onChange(e.target.value)} className={select}>
         <option value="">Pick a Metric</option>
         {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -91,9 +92,9 @@ export function InsertValueForm({ metrics, onInsert, onClose }: { metrics: Choic
       <MetricSelect label="Metric" value={metric} metrics={metrics} onChange={setMetric} />
       <label className="block">
         <span className="text-xs font-medium">What to show</span>
-        <select value={what} onChange={(e) => setWhat(e.target.value as TextValueKey)} className={select}>
+        <NativeSelect value={what} onChange={(e) => setWhat(e.target.value as TextValueKey)} className={select}>
           {TEXT_VALUES.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
-        </select>
+        </NativeSelect>
         <span className="mt-1 block text-xs text-muted-foreground">Shows {TEXT_VALUES.find((v) => v.key === what)!.hint}.</span>
       </label>
       {pair && <MetricSelect label="Compared with" value={other} metrics={metrics.filter((m) => String(m.id) !== metric)} onChange={setOther} />}

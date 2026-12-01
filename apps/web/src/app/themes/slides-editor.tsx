@@ -10,6 +10,8 @@ import { SLIDE_H, SLIDE_W } from "@/decks/layouts";
 import { Input } from "@/components/ui/input";
 import type { LogoPosition, SlideDesign, ThemeSlides } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const POSITIONS: { id: LogoPosition; label: string }[] = [
   { id: "top-left", label: "Top left" }, { id: "top-right", label: "Top right" },
@@ -78,9 +80,9 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
         <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-3">
           <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] bg-muted p-1" role="radiogroup" aria-label="Logo position">
             {POSITIONS.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={s.logo_position === p.id} onClick={() => set("logo_position", p.id)} className={cn("min-h-8 rounded-[var(--radius-control)] text-xs", s.logo_position === p.id ? "bg-card font-medium shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}>
+              <Button key={p.id} type="button" role="radio" aria-checked={s.logo_position === p.id} variant={s.logo_position === p.id ? "outline" : "ghost"} size="sm" onClick={() => set("logo_position", p.id)} className={cn("min-h-8 text-xs", s.logo_position !== p.id && "text-muted-foreground")}>
                 {p.label}
-              </button>
+              </Button>
             ))}
           </div>
           <label className="block text-xs text-muted-foreground">
@@ -96,7 +98,7 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
       </label>
       <div className="grid grid-cols-3 items-end gap-2 text-xs">
         <label className="flex min-h-9 items-center gap-2 text-sm">
-          <input type="checkbox" checked={s.show_slide_number} onChange={(e) => set("show_slide_number", e.target.checked)} className="size-4 accent-[var(--foreground)]" />
+          <Checkbox checked={s.show_slide_number} onCheckedChange={(on) => set("show_slide_number", on)} />
           Numbers
         </label>
         <label className="block text-muted-foreground">Title px<Input type="number" min={24} max={96} value={s.title_size} onChange={(e) => set("title_size", Number(e.target.value))} className="mt-1" /></label>
@@ -117,8 +119,8 @@ function ImageButton({ label, onChange }: { label: string; onChange: (e: React.C
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-9 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground">
+    <Button type="button" variant="ghost" size="icon" aria-label={label} title={label} onClick={onClick} className="text-muted-foreground">
       <Trash2 className="size-4" />
-    </button>
+    </Button>
   );
 }
