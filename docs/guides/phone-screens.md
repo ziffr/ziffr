@@ -1,6 +1,6 @@
 # Screens on a phone
 
-Read this before you add or change a page, or anything that opens over one. Ziffr is **one app** for phone and desktop: one core, one permission model, the same words and the same addresses. A link opened on a phone shows the same page as on a laptop. A phone is for looking and for quick actions, a desktop for building.
+Read this before you add or change a page, or anything that opens over one. Which component to take is in [the component guide](components.md). Ziffr is **one app** for phone and desktop: one core, one permission model, the same words and the same addresses. A link opened on a phone shows the same page as on a laptop. A phone is for looking and for quick actions, a desktop for building.
 
 These rules come from [spec 0055](../specs/0055-one-app-for-phone-and-desktop.md), which also names what is still planned. This page describes what the code does today. A change to a shared part, a breakpoint or the check changes this page in the same pull request.
 
