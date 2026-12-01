@@ -33,7 +33,7 @@ export function CompareTable({ metric, resolve, targets, full, compact, figures 
         <TableBody>
           {s.comparisons.map((c) => (
             <TableRow key={c.key} className="align-top max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:gap-x-3 max-sm:py-2">
-              <TableCell className="font-medium max-sm:p-0">{c.label}</TableCell>
+              <TableCell className="font-medium max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-words max-sm:p-0">{c.label}</TableCell>
               <TableCell className="whitespace-normal text-muted-foreground max-sm:order-last max-sm:col-span-3 max-sm:p-0">
                 {c.available ? <><span className="mr-2 inline-block">{c.currentSpan} <span className="fig whitespace-nowrap text-foreground">{formatValue(metric, c.current, style)}</span></span><span className="inline-block">vs {c.previousSpan} <span className="fig whitespace-nowrap text-foreground">{formatValue(metric, c.previous, style)}</span></span></> : c.reason}
               </TableCell>

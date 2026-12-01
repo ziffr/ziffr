@@ -21,7 +21,7 @@ describe("From a Pack", () => {
     await show(<PackOffers may>{all}</PackOffers>);
     const links = [...host.querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/settings/packs", "/settings/packs", "/metrics/new/from-pack"]);
-    expect(links.map((a) => a.textContent!.trim().replace(/Ready-made.*/, ""))).toEqual(["Start from a Pack", "From a Pack", "From a Pack"]);
+    expect(links.map((a) => a.textContent!.trim().replace(/Ready-made.*/, ""))).toEqual(["Start from a Pack", "From a Pack", "From a Pack…"]);
   });
 
   it("is not there for someone who may not add a Pack", async () => {
