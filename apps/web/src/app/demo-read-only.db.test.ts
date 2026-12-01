@@ -146,6 +146,7 @@ const CASES: Record<string, Case> = {
   "connector-actions:teamsLinkCode": { blocked: () => [] },
   "connector-actions:teamsFormLinkStart": { nothing: "Teams is not connected in the demo", blocked: (i) => [i.formCode] },
   "connector-actions:unlinkTeams": { blocked: () => [] },
+  "connector-actions:teamsOptBackIn": { nothing: "nobody in the demo stopped Teams reminders", blocked: () => [] },
   "connector-actions:telegramLinkStart": { blocked: () => [] },
   "connector-actions:telegramFormLinkStart": { nothing: "Telegram is off in the demo", blocked: (i) => [i.formCode] },
   "connector-actions:telegramRemindersAgain": { nothing: "nobody in the demo stopped Telegram reminders", blocked: () => [] },

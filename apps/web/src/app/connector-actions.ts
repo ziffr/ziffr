@@ -72,6 +72,15 @@ export async function teamsFormLinkStart(formCode: string) {
   });
 }
 
+/** Turns requests for numbers and reminders in Teams on again for the signed-in person, who stopped them (spec 0076;
+ * the core checks). */
+export async function teamsOptBackIn() {
+  return attempt(async () => {
+    await teamsPeople.teamsOptBackIn(await currentActor());
+    done();
+  });
+}
+
 /** Turns Telegram on or off for the workspace (spec 0016; Owners and Admins, the core checks). */
 export async function setTelegram(on: boolean) {
   return attempt(async () => {

@@ -41,6 +41,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/teams-confirm.ts": "no confirmation starts for a Practice Workspace (teamsConfirmationAddress asks heldBack); tellChat asks heldBack before it sends",
   "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace; every caller of sendTeamsActivity below is kept out",
   "packages/core/src/teams-inbound.ts": "the answer to a connect code asks heldBack with the Workspace the code was made in; a code that names none is answered with fixed words",
+  "packages/core/src/teams-replies.ts": "say() and hint() ask heldBack, and whether sending is held back, in the Workspace they answer about, before they send",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",

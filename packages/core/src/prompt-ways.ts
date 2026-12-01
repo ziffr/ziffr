@@ -14,6 +14,7 @@ import type { SourceId } from "./types";
 import { isPracticeWorkspace } from "./practice";
 import { combinedAsItStands, combinedListing, withCombinedLink } from "./internal/combined-delivery";
 import { enterAllButton } from "./slack-buttons";
+import { replaceTeamsCard, type SentTeamsCard } from "./teams-replace";
 
 /** What a reply on this Delivery may answer: the Source it was offered on, or `web_form` when only a form link answers.
  * Deliveries made before several ways existed hold none and answer where their Prompt does. */
@@ -29,7 +30,7 @@ export async function answerSourceOf(d: { id: number; workspace_id: string }, pr
 export async function closePrompt(ws: string, promptId: number, source: SourceId, said: string): Promise<boolean> {
   const { data: claimed } = await db().from("prompts").update({ answered_at: new Date().toISOString(), answered_source: source }).eq("id", promptId).eq("workspace_id", ws).is("answered_at", null).select("id");
   if (!claimed?.length) return false;
-  const { data: siblings } = await db().from("deliveries").select("id, connector, mail_state, status, slack_channel, slack_ts, telegram_chat_id, telegram_message_id")
+  const { data: siblings } = await db().from("deliveries").select("id, connector, mail_state, status, recipient_id, provider_id, slack_channel, slack_ts, telegram_chat_id, telegram_message_id")
     .eq("workspace_id", ws).eq("prompt_id", promptId).eq("kind", "prompt");
   const text = `Answered on ${SOURCE_LABEL[source]}: ${said}`;
   for (const d of siblings ?? []) {
@@ -40,6 +41,7 @@ export async function closePrompt(ws: string, promptId: number, source: SourceId
     try {
       if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
       else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
+      else if (d.connector === "teams") await replaceTeamsCard(ws, d as SentTeamsCard, text);
     } catch {
       // Nothing more to do here.
     }
@@ -52,7 +54,7 @@ export async function closePrompt(ws: string, promptId: number, source: SourceId
  * and a sent chat message is edited, where `tell` says so, to mark each figure that needs nothing more. The message is
  * never replaced as a whole, and no value is put in it. */
 async function markCombined(ws: string, deliveryId: number, tell: (answeredOn: (string | null)[], own: string | undefined) => boolean): Promise<void> {
-  const { data: d } = await db().from("deliveries").select("id, connector, mail_state, sent_at, slack_channel, slack_ts, telegram_chat_id, telegram_message_id").eq("id", deliveryId).eq("workspace_id", ws).maybeSingle();
+  const { data: d } = await db().from("deliveries").select("id, connector, mail_state, sent_at, recipient_id, provider_id, slack_channel, slack_ts, telegram_chat_id, telegram_message_id").eq("id", deliveryId).eq("workspace_id", ws).maybeSingle();
   if (!d) return;
   // An edit that fails changes nothing about the answer: the old message stays, and the form says what is answered.
   try {
@@ -65,6 +67,8 @@ async function markCombined(ws: string, deliveryId: number, tell: (answeredOn: (
     // **Enter all** stays while a figure is still open.
     if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, await linked(), now.allAnswered ? undefined : d.id as number);
     else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), await linked());
+    // A card cannot keep its fields with other words, so it changes only once nothing in it is left to answer.
+    else if (d.connector === "teams" && now.allAnswered) await replaceTeamsCard(ws, d as SentTeamsCard, await linked());
   } catch {
     // Nothing more to do here.
   }
@@ -113,7 +117,7 @@ export async function settlePrompts(i: { ws: string; prompt: { id: number; answe
 /** A message sent after its Prompt was answered on another way (it waited for quiet hours or a retry, and the answer came
  * in between the check before sending and the send) is edited at once, as the others were. Best effort, like closePrompt. */
 export async function tellIfAnswered(ws: string, deliveryId: number): Promise<void> {
-  const { data: d } = await db().from("deliveries").select("id, connector, kind, prompt_id, slack_channel, slack_ts, telegram_chat_id, telegram_message_id").eq("id", deliveryId).eq("workspace_id", ws).maybeSingle();
+  const { data: d } = await db().from("deliveries").select("id, connector, kind, prompt_id, recipient_id, provider_id, slack_channel, slack_ts, telegram_chat_id, telegram_message_id").eq("id", deliveryId).eq("workspace_id", ws).maybeSingle();
   if (!d || d.kind !== "prompt") return;
   // A Combined Prompt names no single Prompt.
   if (!d.prompt_id) return markCombined(ws, deliveryId, (answeredOn, own) => answeredOn.some((s) => s !== own));
@@ -123,6 +127,7 @@ export async function tellIfAnswered(ws: string, deliveryId: number): Promise<vo
   try {
     if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
     else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
+    else if (d.connector === "teams") await replaceTeamsCard(ws, d as SentTeamsCard, text);
   } catch {
     // The message stays as it was.
   }

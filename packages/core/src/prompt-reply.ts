@@ -42,7 +42,7 @@ type PromptDelivery = { id: number; workspace_id: string; recipient_id: string; 
 
 /** Where the reply came from: its Source, the sender as that Source knows them, and the person the Connector proved.
  * `about` names the Prompts of the question the reply answers, where the way says which message it replies to. */
-type ReplyFrom = { source: "mail" | "slack" | "telegram"; sender: string; provenPersonId?: string; about?: number[] };
+type ReplyFrom = { source: "mail" | "slack" | "teams" | "telegram"; sender: string; provenPersonId?: string; about?: number[] };
 
 /** What is done with an offer the reply's note makes: kept for a "yes" in the same place, taken at once because the
  * person pressed it on a Held Reply's page (`take` is what that page showed), or neither. */
@@ -357,7 +357,7 @@ async function unplacedReport(r: Run): Promise<PromptReplyReport> {
   const asked = r.figures.filter((f) => f.closedWhy === null);
   const names = await Promise.all(asked.map(async (f) => `${f.position}. ${await labelOf(r, f)}${f.held ? " (in already)" : ""}`));
   const first = (asked.find((f) => !f.held) ?? asked[0]).position;
-  return { outcome: "refused", subject: "Which numbers?", text: `Nothing was recorded: which figure is each number for? ${r.from.source === "telegram" ? "Reply to the request with" : "Send"} a line for each with its number in front, such as "${first}: 45". ${names.join("; ")}.`, invites: true, changes: false };
+  return { outcome: "refused", subject: "Which numbers?", text: `Nothing was recorded: which figure is each number for? ${r.from.source === "telegram" ? "Reply to the request with" : r.from.source === "teams" ? "On the request’s card, send" : "Send"} a line for each with its number in front, such as "${first}: 45". ${names.join("; ")}.`, invites: true, changes: false };
 }
 
 /** Values, and in a Combined Prompt also notes, lines that could not be read and what is still open. */
@@ -459,7 +459,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
     case "note": return noteReport(r, reading.figure, reading);
     case "which_figure": {
       const names = await Promise.all(reading.figures.map(async (i) => `${r.figures[i].position}. ${await labelOf(r, r.figures[i])}`));
-      const how = r.from.source === "telegram" ? "Reply to the request with" : "Reply with";
+      const how = r.from.source === "telegram" ? "Reply to the request with" : r.from.source === "teams" ? "On the request’s card, send" : "Reply with";
       return { outcome: "refused", subject: "Which number?", text: `Nothing was saved: which number are your words about? ${how} "${r.figures[reading.figures[0]].position}: your words". ${names.join("; ")}.`, invites: true, changes: false };
     }
     case "accept_offer": {
@@ -559,7 +559,7 @@ export async function takePromptReply(d: PromptDelivery, text: string, from: Rep
       // The Metric does not take values from here: the answer is not recorded, and the person gets their form link.
       const { data: token } = await db().from("tokens").select("code").eq("workspace_id", d.workspace_id).eq("metric_id", prompt.metric_id).eq("submitter_id", d.recipient_id).is("stands_in_for", null).limit(1).maybeSingle();
       const form = token ? linkTo(`/submit/${token.code}`) : undefined;
-      const why = form ? `This Metric takes values only through your form:\n${form}` : `This Metric does not take values ${from.source === "mail" ? "by email" : from.source === "telegram" ? "by Telegram" : "on Slack"}.`;
+      const why = form ? `This Metric takes values only through your form:\n${form}` : `This Metric does not take values ${from.source === "mail" ? "by email" : from.source === "telegram" ? "by Telegram" : from.source === "teams" ? "in Teams" : "on Slack"}.`;
       return { outcome: "form_link", subject: "Your value was not recorded", text: why, link: form, changes: false };
     }
   }

@@ -36,6 +36,7 @@ import { peopleFor, visibleMetricIds } from "./access";
 import type { Metric, SourceId } from "./types";
 import { workspaceToday } from "./workspace-clock";
 import { cleanOtherNames } from "./other-names";
+import { teamsPreview } from "./teams-api";
 
 /** Metrics one key may create in any 24 hours; the database enforces it (migration 20261116090000). */
 export const METRICS_PER_DAY = 50;
@@ -391,7 +392,12 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     name: p.name, description: p.description, calculationNote: p.calculation_note, otherNames: p.other_names, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
     polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note,
   };
-  const sources = p.sources === undefined ? undefined : sourcesFrom(p.sources);
+  const named = p.sources === undefined ? undefined : sourcesFrom(p.sources);
+  // While the Teams preview is off, a refusal that lists a Metric's Sources leaves a stored `teams` out. A list that
+  // keeps every other stored Source therefore keeps it too; one that narrows the Sources is taken as written.
+  const stored = (metric.sources ?? []) as SourceId[];
+  const unseen = named && !teamsPreview() && stored.includes("teams") && stored.every((s) => s === "teams" || named.includes(s));
+  const sources = unseen ? [...new Set<SourceId>([...named, "teams"])] : named;
   if (sources && metric.formula) throw new MetricChangeRefused("A Derived Metric is computed; values do not arrive for it.");
   const workflow = p.workflow === undefined ? undefined : await checkWorkflowChoice(actor, creator, metric, p.workflow);
   // Tag words are untrusted: checked before the first change.

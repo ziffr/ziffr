@@ -279,6 +279,10 @@ describe("Sources and Submitters with a key", () => {
     await expect(setSubmittersWithKey({ ...key, role: "guest" }, mine.slug, { add: [ann] }, effects)).rejects.toThrow(/may not change Metrics/);
     // Sources through the same Metric patch as targets.
     expect((await updateMetricWithKey(key, mine.slug, { sources: ["mail"] })).sources).toEqual(["mail"]);
+    // With the Teams preview off, naming every other stored Source keeps a stored `teams`.
+    await db().from("metrics").update({ sources: ["mail", "teams"] }).eq("id", mine.id);
+    expect((await updateMetricWithKey(key, mine.slug, { sources: ["mail"] })).sources).toEqual(["mail", "teams"]);
+    expect((await updateMetricWithKey(key, mine.slug, { sources: ["slack"] })).sources).toEqual(["slack"]);
     await expect(updateMetricWithKey(key, mine.slug, { sources: [] })).rejects.toBeInstanceOf(MetricChangeRefused);
   });
 
