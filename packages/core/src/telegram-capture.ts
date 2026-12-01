@@ -9,19 +9,14 @@
 // this person may be told. A button gives no right: what a press carries is untrusted and is checked again against the
 // acting person.
 import type { Actor, WorkspaceRoleName } from "./actor";
-import { captureValue } from "./capture";
-import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
-import { takeCaptureTurn } from "./capture-limit";
+import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
 import { db } from "./db";
-import { listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { callTelegram } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { personOfTelegramUser } from "./telegram-people";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { getMetrics } from "./workspace-data";
-import { quickAddOf } from "./workspace-settings";
 
 /** What became of a message or press taken here. */
 export type TelegramCaptureOutcome = "captured" | "asked" | "undone" | "limited" | "hint" | "refused" | "expired" | "wrong_user" | "ignored";
@@ -66,6 +61,9 @@ async function sendersOf(userId: number, chatId: number): Promise<Actor[]> {
   return found.filter((a): a is Actor => a !== null);
 }
 
+/** How this account and chat are named to the shared answers. */
+const named = (userId: number, chatId: number): CaptureFrom => ({ chat: "telegram", destination: String(chatId), sender: `telegram:${userId}` });
+
 /** Sends each answer as a message of its own, its buttons one below another. */
 async function answer(actor: Actor, chatId: number, replyTo: number | undefined, replies: CaptureReply[]) {
   for (const reply of replies) {
@@ -77,33 +75,12 @@ async function answer(actor: Actor, chatId: number, replyTo: number | undefined,
  * takes it, so the bot answers as to any other message. */
 export async function takeUnaskedTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured | null> {
   const { userId, chatId, messageId, text, quiet } = input;
-  const senders = await sendersOf(userId, chatId);
-  const on = await Promise.all(senders.map((a) => quickAddOf(a.workspaceId)));
-  const open = senders.filter((_, i) => on[i]);
-  if (!open.length) return null;
-  if (open.length > 1) {
-    if (await quiet()) return done("limited");
-    for (const a of open) if (!(await mayAnswer(a.workspaceId, "telegram", String(chatId)))) return done("ignored");
-    await say(open[0], chatId, "Nothing was recorded: this account is connected in more than one workspace, so Ziffr cannot tell which one this is for. Send the value in Ziffr, or reply to a request.", messageId);
-    return done("hint");
-  }
-  const [actor] = open;
-  const at = (outcome: TelegramCaptureOutcome) => done(outcome, actor.workspaceId);
-  const no = await captureBarred(actor, "telegram", String(chatId));
-  if (no) return at(no);
-  if (!(await takeCaptureTurn(actor, "telegram"))) {
-    if (!(await quiet())) await say(actor, chatId, CAPTURE_LIMITED, messageId);
-    return at("limited");
-  }
-  try {
-    const { parts } = await captureValue(actor, { message: text, source: "telegram", sender: `telegram:${userId}` }, effects);
-    await answer(actor, chatId, messageId, await captureReplies(actor, text, parts));
-    return at(captureWent(parts) ? "captured" : "asked");
-  } catch (error) {
-    console.error("Telegram capture:", error);
-    await say(actor, chatId, CAPTURE_FAILED, messageId);
-    return at("refused");
-  }
+  const taken = await takeAmong(await sendersOf(userId, chatId), {
+    ...named(userId, chatId), text, quiet,
+    several: "Nothing was recorded: this account is connected in more than one workspace, so Ziffr cannot tell which one this is for. Send the value in Ziffr, or reply to a request.",
+    say: (actor, replies) => answer(actor, chatId, messageId, replies),
+  }, effects);
+  return taken && done(taken.outcome, taken.workspaceId);
 }
 
 /** A press of a choice, Yes or Undo button, taken only in the private chat the pressing account is connected with. */
@@ -120,35 +97,9 @@ export async function pressedCapture(cq: { pressId: string; data: string; userId
 
   const press = readCapturePress(data);
   if (!press) return end("ignored");
-  const senders = await sendersOf(userId, chatId);
-  if (!senders.length) return end("wrong_user");
-
-  if (press.kind === "undo") {
-    // The button names a Metric by its id, which belongs to one Workspace.
-    for (const actor of senders) {
-      if (!(await getMetrics(actor.workspaceId)).some((m) => m.id === press.metricId)) continue;
-      const no = await captureBarred(actor, "telegram", String(chatId));
-      if (no) return end(no, actor);
-      const undone = await pressUndo(actor, "telegram", press);
-      if (undone.outcome === "refused") return end("refused", actor, undone.notice);
-      await clear();
-      await say(actor, chatId, undone.said, messageId);
-      return end("undone", actor, "Undone.");
-    }
-    return end("wrong_user");
-  }
-
-  for (const actor of senders) {
-    // Only the person's own Kept Messages are looked at.
-    const kept = (await listKeptMessages(actor)).find((k) => k.id === press.keptId);
-    if (!kept) continue;
-    const no = await captureBarred(actor, "telegram", String(chatId));
-    if (no) return end(no, actor);
-    const taken = await pressKept(actor, "telegram", press, kept, `telegram:${userId}`, effects);
-    if (!("replies" in taken)) return end(taken.outcome, actor, taken.notice);
-    await clear();
-    await answer(actor, chatId, messageId, taken.replies);
-    return end(taken.outcome, actor);
-  }
-  return end("refused", senders[0], "That message is no longer kept.");
+  const { outcome, actor, replies, notice } = await pressAmong(await sendersOf(userId, chatId), press, named(userId, chatId), effects);
+  if (!replies || !actor) return end(outcome, actor, notice);
+  await clear();
+  await answer(actor, chatId, messageId, replies);
+  return end(outcome, actor, outcome === "undone" ? "Undone." : undefined);
 }
