@@ -5,7 +5,7 @@ import type { ConnectorId } from "./connectors/types";
 import { ASK_NOW_EVERY_MINUTES } from "./ask-now";
 
 /** How a value that arrived is named in "by email reply", from the Source it came through. */
-export const SOURCE_WORDS: Record<string, string> = { mail: "email reply", slack: "Slack answer", telegram: "Telegram answer", web_form: "the form", api: "a program" };
+export const SOURCE_WORDS: Record<string, string> = { mail: "email reply", slack: "Slack answer", teams: "Teams answer", telegram: "Telegram answer", web_form: "the form", api: "a program" };
 
 /** A Source in words, or "a Source" for one the step does not name. */
 export function sourceWords(source: string): string {

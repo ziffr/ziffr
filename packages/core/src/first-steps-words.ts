@@ -5,7 +5,7 @@
 import type { SourceId } from "./types";
 
 /** The Sources a person answers by. A Metric with none of them takes values from programs only. */
-export const PEOPLE_SOURCES: readonly SourceId[] = ["web_form", "mail", "slack", "telegram"];
+export const PEOPLE_SOURCES: readonly SourceId[] = ["web_form", "mail", "slack", "teams", "telegram"];
 
 /** What became of a reply, as the database records it, in the fixed words shown to the person whose request it answered;
  * null when there is nothing to say (it was taken). `address` is that person's own, never anyone else's. */
