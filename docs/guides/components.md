@@ -39,7 +39,7 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 | Nothing there yet | `ui/empty` `Empty` | What will be here and one next action |
 | A short state word | `ui/badge` `Badge` | `good` and `bad` for outcomes. A Task or Question: `status` `StatusBadge` |
 | Words that stay on the page | `ui/alert` `Alert` | `role="note"` if they were there from the start |
-| The result of an action | A toast: `told()` from `lib/action-toast.ts`, or `toast` from `sonner` | |
+| The result of an action | A toast: `told()` from `apps/web/src/lib/action-toast.ts`, or `toast` from `sonner` | |
 | Loading | `skeleton` `Loading`, `Bone` | |
 | A person | `avatar` `Avatar` | |
 | Progress of a running job | `ui/progress` `Progress` | Not for a Metric's value |
