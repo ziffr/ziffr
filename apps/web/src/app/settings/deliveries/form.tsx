@@ -3,6 +3,10 @@
 import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { SettingsSection } from "@/components/page-templates";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 import { setPreference } from "@/app/connector-actions";
 import { setEmailReminders, setUsageDigestOn } from "@/app/settings-actions";
 import { AwayDates } from "@/app/team/screen";
@@ -24,51 +28,45 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
   const [stopped, setStopped] = useState(optedOut);
   const [digestOn, setDigestOn] = useState(usageDigest?.on ?? false);
   const teamFor = (k: PreferenceKind) => (team.find((p) => p.kind === k)?.connector ?? "email") as ConnectorId;
+  const failed = (err: unknown) => toast.error("Not saved", { description: shown(err) });
   return (
-    <div className="max-w-xl space-y-8">
-      <section aria-labelledby="where-heading" className="space-y-3">
-        <div>
-          <h2 id="where-heading" className="font-medium">Where you get what</h2>
-          <p className="text-sm text-muted-foreground">The team default covers what you leave open. Whoever asks can pick another way for one message.</p>
-        </div>
+    <>
+      <SettingsSection title="Where you get what" description="The team default covers what you leave open. Whoever asks can pick another way for one message.">
         <div className="grid gap-3 sm:grid-cols-2">
           {KINDS.map((k) => k.id === "reminder" ? (
-            <div key={k.id} className="block text-sm font-medium">
-              {k.label}
-              <div className="mt-1">
-                <PromptWays
-                  offerTeams={offerTeams} label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
-                  onChange={(next) => start(async () => { try { unwrap(await setPreference(viewer, k.id, next)); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } })}
-                />
-              </div>
-            </div>
+            <Field key={k.id}>
+              <FieldLabel>{k.label}</FieldLabel>
+              <PromptWays
+                offerTeams={offerTeams} label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
+                onChange={(next) => start(async () => { try { unwrap(await setPreference(viewer, k.id, next)); toast.success("Saved"); } catch (err) { failed(err); } })}
+              />
+            </Field>
           ) : (
-            <label key={k.id} className="block text-sm font-medium">
-              {k.label}
-              <select
+            <Field key={k.id}>
+              <FieldLabel htmlFor={`where-${k.id}`}>{k.label}</FieldLabel>
+              <NativeSelect
+                id={`where-${k.id}`}
                 defaultValue={mine.find((p) => p.kind === k.id)?.connector ?? ""}
                 disabled={pending}
-                onChange={(e) => start(async () => { try { unwrap(await setPreference(viewer, k.id, (e.target.value || null) as ConnectorId | null)); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } })}
-                className="mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 font-normal"
+                onChange={(e) => start(async () => { try { unwrap(await setPreference(viewer, k.id, (e.target.value || null) as ConnectorId | null)); toast.success("Saved"); } catch (err) { failed(err); } })}
+                className="w-full"
               >
                 <option value="">Team default ({CONNECTORS[teamFor(k.id)].label})</option>
                 {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || mine.some((p) => p.kind === k.id && p.connector === c)).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
-              </select>
-            </label>
+              </NativeSelect>
+            </Field>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">A Prompt can go by up to three ways at once. The first answer counts; the other messages say where it was answered, and reminders go by the first way only.</p>
-      </section>
+        <FieldDescription>A Prompt can go by up to three ways at once. The first answer counts; the other messages say where it was answered, and reminders go by the first way only.</FieldDescription>
+      </SettingsSection>
 
-      <section aria-labelledby="email-heading" className="space-y-2 border-t border-border pt-6">
-        <h2 id="email-heading" className="font-medium">Requests for numbers by email</h2>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
+      <SettingsSection title="Requests for numbers by email">
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <Checkbox
+            className="mt-0.5"
             checked={!stopped}
             disabled={pending || (!email && !stopped)}
-            onChange={(e) => { const on = e.target.checked; start(async () => { try { unwrap(await setEmailReminders(on)); setStopped(!on); toast.success(on ? "You get them by email again" : "Stopped by email"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } }); }}
-            className="mt-0.5 size-4 accent-[var(--foreground)]"
+            onCheckedChange={(on) => start(async () => { try { unwrap(await setEmailReminders(on)); setStopped(!on); toast.success(on ? "You get them by email again" : "Stopped by email"); } catch (err) { failed(err); } })}
           />
           <span>
             Send me Prompts and reminders by email in this workspace
@@ -77,18 +75,16 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
         </label>
         {stopped && <p role="status" className="text-sm font-medium">You are not asked for numbers by email in this workspace. Tick the box to get the requests again.</p>}
         {!email && <p className="text-sm text-muted-foreground">This Ziffr sends no email{stopped ? "; you stopped it before." : "."}</p>}
-      </section>
+      </SettingsSection>
 
       {usageDigest && (
-        <section aria-labelledby="digest-heading" className="space-y-2 border-t border-border pt-6">
-          <h2 id="digest-heading" className="font-medium">Unused Metrics by email</h2>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
+        <SettingsSection title="Unused Metrics by email">
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <Checkbox
+              className="mt-0.5"
               checked={digestOn}
               disabled={pending}
-              onChange={(e) => { const on = e.target.checked; start(async () => { try { unwrap(await setUsageDigestOn(on)); setDigestOn(on); toast.success(on ? "You get the monthly email again" : "Stopped"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } }); }}
-              className="mt-0.5 size-4 accent-[var(--foreground)]"
+              onCheckedChange={(on) => start(async () => { try { unwrap(await setUsageDigestOn(on)); setDigestOn(on); toast.success(on ? "You get the monthly email again" : "Stopped"); } catch (err) { failed(err); } })}
             />
             <span>
               Email me when Metrics, dashboards or decks go unused
@@ -96,14 +92,12 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
             </span>
           </label>
           {!email && <p className="text-sm text-muted-foreground">This Ziffr sends no email.</p>}
-        </section>
+        </SettingsSection>
       )}
 
-      <section aria-labelledby="away-heading" className="space-y-2 border-t border-border pt-6">
-        <h2 id="away-heading" className="font-medium">Away</h2>
-        <p className="text-sm text-muted-foreground">While you are away, Prompts meant for you go to your Stand-in.</p>
+      <SettingsSection title="Away" description="While you are away, Prompts meant for you go to your Stand-in.">
         <AwayDates userId={viewer} current={away ?? undefined} can />
-      </section>
-    </div>
+      </SettingsSection>
+    </>
   );
 }

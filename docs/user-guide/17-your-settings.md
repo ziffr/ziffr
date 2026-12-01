@@ -220,7 +220,7 @@ Your changes show in the Workspace's Audit Log, which Owners and Admins read. Th
 
 ## Appearance
 
-Open it from your own menu at the bottom of the sidebar. It decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four, each shown as a small preview; the page changes at once.
+Open it from your own menu at the bottom of the sidebar. It decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four in the **Look** card, each shown as a small preview; the page changes at once.
 
 | Choice | What it does |
 | --- | --- |
@@ -421,7 +421,7 @@ When you give several numbers at once ("3 coffees today, 12 signups this week, t
 
 **You → Your Webhooks** lists the **Personal Webhooks** you added for yourself in this Workspace: an address outside Ziffr, such as your own n8n flow, that gets a signed message when something happens. Yours hears only what you may see here, checked at the moment it is sent, and acts as you: ticking a task off in your own list marks it done in Ziffr as you. Without the Workspace's switch the page says "Your Workspace does not allow personal Webhooks; ask an Owner or Admin" and shows none; an Owner or Admin switches it on under **Workspace → Webhooks** ([Workspace settings](16-workspace-settings.md#personal-webhooks)). Owners, Admins and Members have it; Guests and the demo do not.
 
-You can have three, up to 1,000 messages a day (a trial has fewer, and only public addresses). Type a **name**, the **address**, which must start with `https://`, and tick what it hears, none by default:
+You can have three, up to 1,000 messages a day (a trial has fewer, and only public addresses). Type a **name** in the **Add a Webhook** card, the **address**, which must start with `https://`, and tick what it hears, none by default:
 
 - the tasks and questions **given to you or asked by you**: given, changed, answered, done;
 - **values** recorded or unusual, for the **Metrics you pick**, up to 50, from those you see. A value waiting for approval is carried only if you may see it;
@@ -435,7 +435,7 @@ You can have three, up to 1,000 messages a day (a trial has fewer, and only publ
 | **Send test event** | Sends a `ping` now, at most once a minute |
 | **Replace secret** | Makes a new secret, shown once; the old one still signs for 24 hours, so the receiver can switch without a gap |
 | **Switch off** / **Switch on** | A switched-off Webhook gets nothing; switching on again resends nothing |
-| The bin icon | Deletes it after asking, also while the Workspace's switch is off |
+| The bin icon | Deletes it after asking in a small dialog, also while the Workspace's switch is off |
 
 Under each, **Log** lists its sends of the last 14 days: when, the event, what it is about, the state and the answer. A Webhook that keeps failing is switched off by Ziffr and you are told. An Owner or Admin sees that you have a Webhook, whose it is, the address masked and when it last sent, never what it sent, and can remove it; you are then told who did. It ends when you leave the Workspace. Messages leave Ziffr in clear text over TLS and the receiving system keeps them as it sees fit.
 
