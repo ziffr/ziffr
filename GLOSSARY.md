@@ -578,8 +578,24 @@ The most Metrics a Workspace may hold, Archived Metrics not counted, set for it 
 _Avoid_: Quota, cap, allowance, plan
 
 **Size**:
-What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: whoever wants Ziffr for free runs it themselves. Every Size has every feature and any number of members. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
+What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: whoever wants Ziffr for free runs it themselves. Every Size has any number of members and every feature, except those Feature Access names. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
 _Avoid_: Plan, tier, package, edition, subscription
+
+**Feature Access**:
+What an account may use of a feature that is not in every Size, kept as keys that are either on or off, or a number (such as the Recipients it may tell). Ziffr Cloud sets it for each Size and, with a reason and an end date, for one account, and pushes it to every Installation; where an account has an override, the override replaces the Size's value. It is checked for the account that owns the Workspace, so every Workspace of that account shares it. When access is missing or has lapsed, what already exists keeps working and only what adds reach or updates something waits. Not a Workspace Limit, which counts Metrics, nor a Trial Limit, nor a Role, which says what a person may do inside a Workspace.
+_Avoid_: Entitlement, plan, tier, licence, permission
+
+**Release List**:
+A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access.
+_Avoid_: Subscription, mailing list, channel, feed
+
+**Release**:
+The Owner's act of telling a Release List's Recipients that a number is new or changed, with a reason. Only the Owner makes one: a value that is submitted, imported or changed never reaches a Recipient until then. Each Release stays in the record and cannot be edited. Not a Ziffr release, which is a new version of the software.
+_Avoid_: Publication, update, broadcast, notice
+
+**Recipient**:
+A person invited by email to a Release List, who is not a Member of the Workspace. A Recipient signs in with a link sent to that address, sees only the lists they were invited to, may press a button to confirm a Release, and can never change anything. One Recipient never sees another. When their access ends they keep the view they had up to that moment, unless the Owner chose to hide everything. Pays nothing.
+_Avoid_: Subscriber, follower, guest, customer, reader
 
 **Ziffr Cloud**:
 The private service that runs hosted Ziffr's billing: Sizes, prices, payments, invoices and the Marketplace. It sets Workspace Limits and Trial Limits through an API of its own, which can read a Workspace's count of Metrics and nothing of its data.
