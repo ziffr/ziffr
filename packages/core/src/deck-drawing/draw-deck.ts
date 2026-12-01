@@ -6,7 +6,7 @@ import { cleanLogo } from "../theme-look";
 import type { CanvasData, ThemeSlides, ThemeTokens } from "../types";
 import { DECK_DESIGNS, type DeckDesignId } from "./designs";
 import { deckFonts, type DeckFonts, type DrawingFonts } from "./fonts";
-import { cannotObjects, contentLayout, editorialCoverRules, frame, logoObjects, panelObject, soWhat, type Logo, type SlideForm, type SlideLayout } from "./frame";
+import { cannotObjects, contentLayout, editorialCoverRules, footerRule, frame, logoObjects, panelObject, soWhat, type Logo, type SlideForm, type SlideLayout } from "./frame";
 import { createMeasure } from "./measure";
 import { createPen, SLIDE, type Box, type Obj, type Pen } from "./objects";
 import type { AgendaEntry, DeckFacts, SlideSource, SlideType } from "./slide-type";
@@ -130,10 +130,12 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
       const filled = type.fill(source, input.data, { ...facts, agenda });
       const whole: Box = { x: 0, y: 0, w: SLIDE.w, h: SLIDE.h };
       const objects = "cannot" in filled ? cannotObjects(pen, measure, whole, filled.cannot) : type.draw(filled.content, { ...whole, design, pen, measure });
-      // A cover's logo stands on its panel, except where the panel is a bar at the bottom or a rule at the top.
-      const ruled = design.id === "editorial";
-      const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !ruled && design.full.aside !== "bar" }, ruled ? "right" : "left", input.emphasis);
-      const under = ruled ? editorialCoverRules(design.cover.panel) : [];
+      // A cover's logo stands on its panel, except where the panel is a bar at the bottom or only a rule.
+      const editorial = design.id === "editorial";
+      const open = design.id === "open";
+      const { panel } = design.cover;
+      const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !editorial && !open && design.full.aside !== "bar" }, editorial ? "right" : "left", input.emphasis);
+      const under = editorial ? editorialCoverRules(panel) : open ? [footerRule(panel.x, panel.w)] : [];
       const layout = { name: `${design.id}, cover`, objects: [panelObject(design.cover.panel), ...under, ...mark] };
       return [{ ...base, form: "cover", layout, objects, regions: [whole], headline: filled.headline }];
     }

@@ -64,7 +64,8 @@
         "column",
         "column-right",
         "takeaway-bar",
-        "editorial"
+        "editorial",
+        "open"
       ],
       "description": "The Deck Design the deck starts with; left out, “band”."
     },
