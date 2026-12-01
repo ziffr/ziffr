@@ -251,8 +251,12 @@ export type Submission = { status: "recorded" | "awaiting_approval"; period: str
   /** When no period was named: the period that ended last and still has no value although it is asked for. */
   missing_period?: string };
 
-/** What `matchMetrics` answers for one set of words: the Metrics they fit, with what is needed to ask which is meant. */
-export type MetricMatch = { words: string; metrics: { slug: string; name: string; unit: string; period: Period }[] };
+/** The new Metric offered for words that fit none: put `text` to the person and, only after a yes, create `metric` with
+ * `metrics.create`. */
+export type NewMetricOffer = { text: string; metric: { name: string; unit: ""; format: "number"; period: "day"; submission_rule: "overwrite"; submit: true } };
+/** What `matchMetrics` answers for one set of words: the Metrics they fit, with what is needed to ask which is meant.
+ * `offer` is there only where none fits and the key and its creator may create one. */
+export type MetricMatch = { words: string; metrics: { slug: string; name: string; unit: string; period: Period }[]; offer?: NewMetricOffer };
 
 /** Most values one `observations.submitMany` call sends. */
 export const VALUES_PER_CALL_MAX = 50;

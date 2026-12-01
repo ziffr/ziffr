@@ -1,16 +1,17 @@
 "use client";
 // The working part of "Send a value" (spec 0077 part 2; GLOSSARY: Quick add, Undo, Kept Message, Remembered Choice):
-// the field, what came of the message with its choices and Undo, the kept messages and the remembered choices. The core
+// the field, what came of the message with its choices, an offered new Metric and Undo, the kept messages and the
+// remembered choices. The core
 // decides everything; this screen passes the words and the pressed choice on, and holds each button while one request
 // runs, so that two presses never send a value twice.
 import { useRef, useState, useTransition } from "react";
-import type { QuickChoice, QuickMetric } from "@ziffr/core/quick-add-home";
+import type { QuickAnswer, QuickChoice, QuickMetric } from "@ziffr/core/quick-add-home";
 import type { RememberedChoice } from "@ziffr/core/remembered-choices";
 import { UndoValue } from "@/app/metrics/[slug]/undo-value-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UNEXPECTED, isActionError, type ActionError } from "@/lib/action-error";
-import { discardKept, finishKept, forgetChoice, sendQuickValue, type Sent } from "./actions";
+import { createOffered, discardKept, finishKept, forgetChoice, sendQuickValue, type Sent } from "./actions";
 
 /** One Kept Message as the page shows it. `partly`: some of its values were sent since it was kept. */
 export type KeptLine = { id: string; message: string; from: string; until: string; partly: boolean };
@@ -52,12 +53,17 @@ export function SendScreen({ on, metrics, kept, choices }: { on: boolean; metric
       if (r.keptId || r.answers.some((a) => a.tone === "done")) setText("");
     });
 
+  /** After a choice or a yes only that value's answer comes back; the others stand. It takes the place of the question. */
+  const replace = (current: Shown, part: number | undefined, r: Sent) => {
+    const next = r.answers.find((n) => n.part === part) ?? r.answers[0];
+    setShown({ message: current.message, keptId: r.keptId, answers: current.answers.map((a) => (a.part === part && next ? { ...next, part: a.part } : a)) });
+  };
+
   const choose = (current: Shown, choice: QuickChoice) =>
-    run(() => (current.keptId ? finishKept(current.keptId, choice.pick) : sendQuickValue(current.message, choice.pick)), (r) => {
-      // After a choice only that value's answer comes back; the others stand. It takes the place of the question.
-      const next = r.answers.find((n) => n.part === choice.pick.part) ?? r.answers[0];
-      setShown({ message: current.message, keptId: r.keptId, answers: current.answers.map((a) => (a.part === choice.pick.part && next ? { ...next, part: a.part } : a)) });
-    });
+    run(() => (current.keptId ? finishKept(current.keptId, choice.pick) : sendQuickValue(current.message, choice.pick)), (r) => replace(current, choice.pick.part, r));
+
+  const create = (current: Shown, keptId: string, a: QuickAnswer) =>
+    run(() => createOffered(keptId, { part: a.part, words: a.offer }), (r) => replace(current, a.part, r));
 
   const finish = (line: KeptLine) =>
     run(() => finishKept(line.id), (r) => {
@@ -121,6 +127,11 @@ export function SendScreen({ on, metrics, kept, choices }: { on: boolean; metric
                       {a.choices.map((c, n) => (
                         <Button key={n} type="button" variant="outline" className={BUTTON} disabled={pending} onClick={() => choose(shown, c)}>{c.label}</Button>
                       ))}
+                    </div>
+                  )}
+                  {a.offer && shown.keptId && (
+                    <div>
+                      <Button type="button" variant="outline" className={BUTTON} disabled={pending} onClick={() => create(shown, shown.keptId!, a)}>Yes, create it</Button>
                     </div>
                   )}
                   {a.undo && <UndoValue key={a.undo.recording} offer={a.undo} onDone={(words) => undone(a.part, words)} />}

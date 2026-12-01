@@ -4,6 +4,7 @@
 // Security: every header and every word here is written by whoever sends. The secret of the address is compared by its
 // hash only, never logged, and cut out of the words before they go anywhere.
 import { createHash } from "node:crypto";
+import { oneSender } from "./mail-sender";
 import { isGreeting, isSignature, newText, stripHtml } from "./reply-cleaning";
 
 /** What stands before the secret in a Quick add address, as "reply+" stands before a reply's token. */
@@ -44,7 +45,7 @@ export type UnaskedMail = {
   secret: string;
   /** What the sender wrote: no quoted history, no address; greetings and signature go later (wordsOf). */
   text: string;
-  /** Sent to this address and to nobody else, as its one To header says, with one From address. */
+  /** Sent to this address and to nobody else, as its one To header says, with one sender (oneSender). */
   addressed: boolean;
   /** Written by a machine: an auto-reply, a bounce, a mailing list, a calendar notice. Never answered. */
   automatic: boolean;
@@ -85,16 +86,13 @@ export function readUnaskedMail(email: ParsedMail, domain: string, now: Date = n
   const secret = [...to, ...flat(email.cc), (email.deliveredTo ?? "").trim().toLowerCase()].map(secretIn).find((s) => s !== null);
   if (!secret) return null;
 
-  // The parser keeps the space of "From :" in the name, and a provider may read that as a From header: trimmed, so that
-  // it counts as one here too.
+  // Names trimmed as oneSender reads them: "To :" counts as a To header.
   const headers = email.headers.map((h) => ({ key: h.key.trim(), value: h.value }));
   const count = (key: string) => headers.filter((h) => h.key === key).length;
   const header = (key: string) => (headers.find((h) => h.key === key)?.value ?? "").trim().toLowerCase();
-  // A quoted name or a comment may hold an "@" of its own; without them, one address has one.
-  const fromAts = header("from").replace(/"(?:[^"\\]|\\[\s\S])*"/g, "").replace(/\([^()]*\)/g, "").split("@").length - 1;
   // The To header is what a signature of the sender's domain covers: an address that only the envelope names could be
   // put on any message the person ever signed.
-  const addressed = count("to") === 1 && count("cc") === 0 && count("from") === 1 && fromAts === 1 && to.length === 1 && secretIn(to[0]!) === secret;
+  const addressed = count("to") === 1 && count("cc") === 0 && oneSender(headers) && to.length === 1 && secretIn(to[0]!) === secret;
 
   const automatic = (header("auto-submitted") !== "" && header("auto-submitted") !== "no")
     || /^(?:auto_reply|bulk|junk|list)$/.test(header("precedence"))

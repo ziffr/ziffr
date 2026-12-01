@@ -107,13 +107,20 @@ async function matchWords(ziffr: Ziffr, words: string[]): Promise<MetricMatch[]>
 }
 
 // Words that settle on no single Metric (spec 0077): the choices, or that there is none. No other Metric is named.
-function unsettled({ words, metrics }: MetricMatch) {
-  return metrics.length
-    ? { status: "which_metric" as const, metric_words: words, choices: metrics, detail: "Nothing was recorded: several Metrics fit these words." }
-    : { status: "no_metric" as const, metric_words: words, detail: "Nothing was recorded: no Metric the user sends values to has these words as its name or Other Name." };
+// Where Ziffr offers a new Metric and the value is a plain one (no period, note or breakdown, as in a chat), the answer
+// carries what create_metric takes once the user said yes. Nothing is created here.
+function unsettled({ words, metrics, offer }: MetricMatch, sent: { value: number; period?: unknown; note?: unknown; breakdown?: unknown }) {
+  if (metrics.length) return { status: "which_metric" as const, metric_words: words, choices: metrics, detail: "Nothing was recorded: several Metrics fit these words." };
+  const none = { status: "no_metric" as const, metric_words: words, detail: "Nothing was recorded: no Metric the user sends values to has these words as its name or Other Name." };
+  if (!offer || sent.period !== undefined || sent.note !== undefined || sent.breakdown !== undefined) return none;
+  const decimals = Math.min(6, String(sent.value).split(".")[1]?.length ?? 0);
+  return { ...none, offer: { ask: offer.text, create_metric: { ...offer.metric, decimals, first_value: { value: sent.value, period: "today" as const } } } };
 }
 const ASK_WHICH_METRIC = "Ask the user which of the choices they mean, with each one's unit and period; do not choose for them.";
 const NO_METRIC = "Where no Metric fits: if you sent more than its name, send the name alone once; otherwise tell the user. Send the value only to a Metric they then name or confirm, by its slug; a new Metric needs their yes.";
+const OFFER = "Where `offer` is given, you may put offer.ask to the user, saying it records their value for today and that they may get a first message about it. Only after a clear yes to that, call create_metric once with offer.create_metric. Without that yes, create nothing.";
+/** What to do about words that fit no Metric. */
+const noMetric = (offered: boolean) => (offered ? `${NO_METRIC} ${OFFER}` : NO_METRIC);
 
 // What an Undo did, in words to pass on. A connection that may not read values is told nothing about what is left.
 function undoneWords({ period, empty, value }: Undone): string {
@@ -132,7 +139,7 @@ function batchWords(results: SubmittedItem[], open: ReturnType<typeof unsettled>
   return [
     "Tell the user about each value on its own: recorded (with its Metric and period), waiting for Approval, or not recorded with Ziffr's reason. Never send a recorded value again.",
     open.some((r) => r.status === "which_metric") && `For each marked which_metric: ${ASK_WHICH_METRIC}`,
-    open.some((r) => r.status === "no_metric") && NO_METRIC,
+    open.some((r) => r.status === "no_metric") && noMetric(open.some((r) => "offer" in r)),
     open.length > 0 && "Send only those again, by slug and with a new idempotency_key.",
     some((r) => r.status === "which_period") && `For each marked which_period nothing was recorded. ${ASK_WHICH} Then send only those again, with the period and a new idempotency_key.`,
     some((r) => r.status === "awaiting_approval") && "A value waiting for approval is not final until it is approved in Ziffr: an assistant cannot approve it. Tell the user in those words.",
@@ -884,7 +891,10 @@ function registerSending(server: McpServer, ziffr: Ziffr): void {
     let found: MetricMatch["metrics"][number] | undefined;
     if (metric_words !== undefined) {
       const [match] = await matchWords(ziffr, [metric_words]);
-      if (match!.metrics.length !== 1) return answer({ ...unsettled(match!), note: match!.metrics.length ? `${ASK_WHICH_METRIC} Then send it by slug.` : NO_METRIC });
+      if (match!.metrics.length !== 1) {
+        const open = unsettled(match!, { value, period, breakdown });
+        return answer({ ...open, note: open.status === "which_metric" ? `${ASK_WHICH_METRIC} Then send it by slug.` : noMetric("offer" in open) });
+      }
       found = match!.metrics[0];
     }
     const target = found?.slug ?? slug!;
@@ -931,7 +941,7 @@ function registerSending(server: McpServer, ziffr: Ziffr): void {
       if (metric_words === undefined) return { send: { metric: slug!, ...value } };
       const match = matches[at++]!;
       const [only, ...more] = match.metrics;
-      return only && !more.length ? { send: { metric: only.slug, ...value }, name: only.name } : { open: unsettled(match) };
+      return only && !more.length ? { send: { metric: only.slug, ...value }, name: only.name } : { open: unsettled(match, value) };
     });
     const items = rows.flatMap((r) => r.send ?? []);
     let sent: Awaited<ReturnType<Ziffr["observations"]["submitMany"]>> = { results: [], replayed: false };

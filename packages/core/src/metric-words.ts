@@ -1,13 +1,16 @@
 // A Metric found by a person's words, for a program that sends values for them, as an assistant does (spec 0077, #1548;
 // GLOSSARY: Metric, Other Name, Access Key, Submitter). The words are matched by the one matcher that reads messages
 // (capture-reading.ts), and only against the Metrics the key's creator sends values to with a Token of their own.
-// Nothing is guessed and nothing is recorded here.
+// Nothing is guessed and nothing is recorded here. Words that fit none may carry the offer of a new Metric
+// (metric-offer.ts), only to a key that may create one.
 
 import { visibleMetricIds } from "./access";
 import { assertScope, Refused, type Actor, type KeyActor } from "./actor";
 import { creatorOf } from "./api";
+import { admitMetric } from "./api-metrics";
 import { VALUES_PER_CALL } from "./api-submissions";
 import { figuresNamed, METRIC_WORDS_CHARS } from "./capture-reading";
+import { offersByName, type NewMetricOffer } from "./metric-offer";
 import { namesOfSubmittedMetrics } from "./submitted-names";
 import type { Period } from "./types";
 import { getMetrics } from "./workspace-data";
@@ -17,8 +20,9 @@ export const WORDS_PER_CALL = VALUES_PER_CALL;
 
 /** A Metric the words fit, with what is needed to ask the person which one is meant and to send the value. */
 export type MetricChoice = { slug: string; name: string; unit: string; period: Period };
-/** What one set of words fits: no Metric, one, or several to choose from. */
-export type WordsMatch = { words: string; metrics: MetricChoice[] };
+/** What one set of words fits: no Metric, one, or several to choose from. `offer`: the new Metric that may be offered
+ * where they fit none. */
+export type WordsMatch = { words: string; metrics: MetricChoice[]; offer?: NewMetricOffer };
 
 /** For each set of words, every Metric whose name or Other Name they are, among those the actor sends values to, those
  * that take values from the API first. One that does not is answered too: two fits are the person's to settle, and a
@@ -40,8 +44,24 @@ export async function metricsForWords(actor: Actor | KeyActor, words: string[]):
   });
   const takesApi = (c: (typeof mine)[number]) => Number(c.metric.sources.includes("api"));
   const ordered = [...mine].sort((a, b) => takesApi(b) - takesApi(a));
-  return words.map((said) => {
+  const matches: WordsMatch[] = words.map((said) => {
     const fits = figuresNamed(said, ordered);
     return { words: said, metrics: fits.map(({ metric: m }) => ({ slug: m.slug, name: m.name, unit: m.unit, period: m.period })) };
   });
+  const none = matches.filter((m) => !m.metrics.length);
+  // The offer is extra: where it cannot be worked out, the matches stand as they are.
+  const offers = actor.key && none.length ? await offersFor(actor as KeyActor, none.map((m) => m.words)).catch(() => []) : [];
+  none.forEach((match, n) => {
+    const offer = offers[n];
+    if (offer) match.offer = offer;
+  });
+  return matches;
+}
+
+/** The offers for a key, which gets one only where it could create the Metric itself: the scope metrics:write, room in
+ * its day, and a creator who may create a Metric here, as creating through the key checks. */
+async function offersFor(actor: KeyActor, words: string[]): Promise<(NewMetricOffer | null)[]> {
+  // Visibility: only a key that may create is told that it could.
+  if (!actor.key.scopes.includes("metrics:write") || !(await admitMetric(actor)).ok) return [];
+  return offersByName(creatorOf(actor), words);
 }

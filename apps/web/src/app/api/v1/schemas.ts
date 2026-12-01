@@ -714,11 +714,25 @@ const MetricChoiceShape = z.object({
   period: z.enum(["day", "week", "month", "quarter", "year"]).describe("How often it has a value."),
 });
 
+/** The new Metric offered for words that fit none. */
+const NewMetricOfferShape = z.object({
+  text: z.string().describe("The question to put to the person: what would be made."),
+  metric: z.object({
+    name: z.string(),
+    unit: z.literal(""),
+    format: z.literal("number"),
+    period: z.literal("day"),
+    submission_rule: z.literal("overwrite"),
+    submit: z.literal(true),
+  }).describe("The body to send to POST /metrics, only after the person said yes to the question; then send their value for today. The new Metric's Submitter normally gets a first message, as for any Metric made through the API."),
+});
+
 /** POST /api/v1/metric-matches answers this. */
 export const MetricMatchAnswer = z.object({
   matches: z.array(z.object({
     words: z.string().describe("The words as sent."),
     metrics: z.array(MetricChoiceShape).describe("No Metric, one, or several: with several, ask the person which one they mean."),
+    offer: NewMetricOfferShape.optional().describe("Only where `metrics` is empty, the words are a short name that names no Metric the key's creator sends values to or sees, and the key (scope metrics:write) and its creator may create a Metric now. This call makes nothing."),
   })).describe("One per set of words, in the order sent."),
 });
 

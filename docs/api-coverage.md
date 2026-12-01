@@ -199,6 +199,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
 - `metricOffer` (metric-offer.ts): what a way in offers a person for a value that fits no Metric (spec 0077); it changes nothing, and a program creates a Metric with its Access Key
 - `acceptMetricOffer` (metric-offer.ts): a person's yes to a new Metric offered for a value they sent unasked (spec 0077), which only a way that proves who said it can take; a program creates a Metric with its Access Key
+- `offersByName` (metric-offer.ts): which of a way in’s unmatched words may become a new Metric; the API reaches it only through `metricsForWords`, which carries the offer in `POST /api/v1/metric-matches` for a key that may create Metrics
 - `rememberChoice` (remembered-choices.ts): the capture operation keeps which Metric a person's words meant (spec 0077); a program names the Metric itself
 - `createCaptureAddress` (capture-address.ts): a person makes their own Quick add address, signed in, and sees it once; a program submits its own values with its Access Key
 - `removeCaptureAddress` (capture-address.ts): a person removes their own Quick add address, signed in

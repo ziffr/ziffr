@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
 import { workspace } from "@ziffr/core/test/db-fixtures";
+import { POST as createMetric } from "../metrics/route";
 import { POST } from "./route";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -12,7 +13,7 @@ const call = (body: unknown, key?: string) => POST(new Request("http://ziffr.tes
   method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
 }), undefined);
 
-async function setup(scopes: ("metrics:read" | "values:submit")[] = ["metrics:read", "values:submit"]) {
+async function setup(scopes: ("metrics:read" | "values:submit" | "metrics:write")[] = ["metrics:read", "values:submit"]) {
   const w = await workspace(); cleanups.push(w.cleanup);
   const ben = await w.person("member");
   const calories = await w.metric(ben, { name: "Calories", unit: "kcal", period: "day" });
@@ -40,6 +41,19 @@ describe("POST /api/v1/metric-matches", () => {
       { words: "calories", metrics: [{ slug: calories.slug, name: "Calories", unit: "kcal", period: "day" }] },
       { words: "nothing", metrics: [] },
     ] });
+  });
+  it("carries the offer of a new Metric, which the call that creates Metrics takes as it is", async () => {
+    const { key } = await setup(["metrics:read", "values:submit", "metrics:write"]);
+    const { matches: [match] } = await (await call({ words: ["Weight"] }, key)).json();
+    expect(match.offer.text).toContain("Create a new Metric “Weight”?");
+    const made = await createMetric(new Request("http://ziffr.test/api/v1/metrics", {
+      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({ ...match.offer.metric, decimals: 1 }),
+    }), undefined);
+    expect(made.status, await made.clone().text()).toBe(201);
+    const { matches: [after] } = await (await call({ words: ["Weight"] }, key)).json();
+    expect(after).not.toHaveProperty("offer");
+    expect(after.metrics.map((m: { name: string }) => m.name)).toEqual(["Weight"]);
   });
   it("answers 400 for a body of another shape", async () => {
     const { key } = await setup();
