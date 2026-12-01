@@ -87,7 +87,7 @@ The tour reads first, because a demo is mostly for looking:
 
 A Guest gets a shorter tour of three steps, since they create nothing: **Look at what is shared**, **Submit a value** and **Answer a question**.
 
-The circle in front of a step marks it done. The header shows how many are done and which comes next. The **−** button folds the tour down to a small round button that shows your progress; choose it to open the tour again. Your browser remembers where you are.
+The circle in front of a step marks it done; choose it again to take the mark off. The header shows how many are done and which comes next. The **−** button folds the tour down to a small round button that shows your progress; choose it to open the tour again. Your browser remembers where you are.
 
 ## The sidebar
 

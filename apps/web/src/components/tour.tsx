@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, ChevronDown, ChevronUp, Compass, Minus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { OPEN_TOUR } from "@/lib/open-tour";
 
 /** The demo changes nothing, so the tour reads first and only then tries what the demo will refuse (#528). Where visitors may change
@@ -80,33 +82,33 @@ export function Tour({ guest = false, changes = false }: { guest?: boolean; /** 
   if (small && phone) return null;
   if (small) {
     return (
-      <button onClick={() => save(done, true, false)} aria-label={`Open the guided tour, ${count} of ${STEPS.length} done`} title="Guided tour" className="stock fixed right-4 bottom-4 z-40 flex h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium">
-        <Compass aria-hidden className="size-4 text-primary" />
+      <Button variant="outline" onClick={() => save(done, true, false)} aria-label={`Open the guided tour, ${count} of ${STEPS.length} done`} title="Guided tour" className="fixed right-4 bottom-4 z-40 h-11 rounded-full text-xs shadow-md">
+        <Compass aria-hidden className="text-primary" />
         <span className="fig text-muted-foreground max-md:sr-only">{count}/{STEPS.length}</span>
-      </button>
+      </Button>
     );
   }
   return (
-    <div role={phone ? "dialog" : undefined} aria-label={phone ? "Guided tour" : undefined} className="fixed right-4 bottom-4 z-40 w-[min(26rem,calc(100vw-2rem))] stock rounded-[var(--radius-card)] max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:w-auto max-md:rounded-b-none">
+    <Card role={phone ? "dialog" : undefined} aria-label={phone ? "Guided tour" : undefined} className="fixed right-4 bottom-4 z-40 w-[min(26rem,calc(100vw-2rem))] gap-0 py-0 popup-edge max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:w-auto max-md:rounded-b-none">
       <div className="flex items-center">
-        <button onClick={() => save(done, !open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-4 text-left text-sm font-medium">
-          <Compass className="size-4 shrink-0 text-primary" />
+        <Button variant="ghost" onClick={() => save(done, !open)} aria-expanded={open} className="h-auto min-w-0 flex-1 shrink justify-start gap-2 rounded-none py-3 pr-0 pl-4 text-left aria-expanded:bg-transparent">
+          <Compass className="text-primary" />
           <span className="shrink-0">Guided tour</span>
           {!open && count < STEPS.length && <span className="truncate font-normal text-muted-foreground">Next: {STEPS[done.findIndex((d) => !d)].title}</span>}
           <span className="ml-auto shrink-0 text-xs text-muted-foreground">{count}/{STEPS.length}</span>
-          {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronUp className="size-4 shrink-0" />}
-        </button>
-        <button onClick={() => save(done, false, true)} aria-label={phone ? "Close the guided tour" : "Fold the guided tour away"} title={phone ? "Close" : "Fold away"} className="mr-2 ml-1 flex size-8 max-md:size-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground">
-          {phone ? <X aria-hidden className="size-4" /> : <Minus aria-hidden className="size-4" />}
-        </button>
+          {open ? <ChevronDown /> : <ChevronUp />}
+        </Button>
+        <Button onClick={() => save(done, false, true)} aria-label={phone ? "Close the guided tour" : "Fold the guided tour away"} title={phone ? "Close" : "Fold away"} variant="ghost" size="icon" className="mr-2 ml-1 self-center text-muted-foreground max-md:size-11">
+          {phone ? <X aria-hidden /> : <Minus aria-hidden />}
+        </Button>
       </div>
       {open && (
         <ol className="max-h-[40dvh] space-y-1 overflow-y-auto border-t px-2 py-2">
           {STEPS.map((s, i) => (
             <li key={i} className="flex gap-2 rounded-lg p-2 hover:bg-muted/60">
-              <button aria-label="Mark done" onClick={() => save(done.map((d, j) => (j === i ? !d : d)), open)} className="mt-0.5 shrink-0">
-                {done[i] ? <CheckCircle2 className="size-4 text-[var(--good)]" /> : <Circle className="size-4 text-muted-foreground" />}
-              </button>
+              <Button variant="ghost" size="icon-xs" aria-label="Mark done" onClick={() => save(done.map((d, j) => (j === i ? !d : d)), open)} className="mt-0.5">
+                {done[i] ? <CheckCircle2 className="size-4 text-good" /> : <Circle className="size-4 text-muted-foreground" />}
+              </Button>
               <Link href={s.href} className="text-sm">
                 <span className={done[i] ? "text-muted-foreground line-through" : "font-medium"}>
                   {i + 1}. {s.title}
@@ -117,6 +119,6 @@ export function Tour({ guest = false, changes = false }: { guest?: boolean; /** 
           ))}
         </ol>
       )}
-    </div>
+    </Card>
   );
 }
