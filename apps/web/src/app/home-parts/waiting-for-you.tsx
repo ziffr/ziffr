@@ -51,7 +51,7 @@ export function WaitingSection({ waiting }: { waiting: WaitingForYou }) {
   return (
     <section aria-labelledby="waiting-heading" className="space-y-2">
       <h2 id="waiting-heading" className="text-base font-semibold">Waiting for you <span className="fig font-normal text-muted-foreground">{waiting.count}</span></h2>
-      <Card className="gap-0 py-0"><ul>{waiting.rows.map((r) => <Row key={r.key} r={r} today={waiting.today} />)}</ul></Card>
+      <Card className="gap-0 py-0"><ul>{waiting.rows.map((r, i) => <Row key={i} r={r} today={waiting.today} />)}</ul></Card>
     </section>
   );
 }

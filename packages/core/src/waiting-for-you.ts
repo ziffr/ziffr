@@ -3,7 +3,7 @@
 // (`schedule` and `actionsAskedByMe`), so it adds no rule of its own about who may see what: only the person's own
 // duties, only about Metrics they may see (an Approval assigned to them shows as the Schedule shows it), and while
 // someone is Away the item is on their Stand-in's Home. What leaves here is only what Home draws: words, a day, a path
-// that needs a sign-in. No Metric id, Token or code, and no other person's data besides the name of someone the person
+// that needs a sign-in. No Metric or Workflow id (a row has no key; the page numbers its rows), no Token or code, and no other person's data besides the name of someone the person
 // stands in for, which the Schedule shows too.
 import { addDays, format, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
@@ -25,7 +25,6 @@ export type WaitingKind = "values" | "approval" | "task" | "question" | "answere
 
 /** One row of Waiting for you: one thing, or the values due together as one row. */
 export type WaitingRow = {
-  key: string;
   kind: WaitingKind;
   /** The words of the row: a Metric and period, or a Task's or Question's own words. */
   title: string;
@@ -53,10 +52,9 @@ const words = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").t
 function rowOf(e: ScheduleEntry): WaitingRow {
   const about = `${e.metric?.name ?? e.workflow?.name ?? "A Workflow"}, ${e.period.label}`;
   const common = { date: e.date, overdue: e.overdue, overdueWorkingDays: e.overdueWorkingDays, standingInFor: e.standingInFor?.name ?? null, items: 1, path: e.path };
-  const key = `${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}`;
-  if (e.kind === "value_due") return { ...common, key, kind: "values", title: about, numbers: [{ name: e.metric?.name ?? "A number", path: e.path }], button: "Give it" };
-  if (e.kind === "approval") return { ...common, key, kind: "approval", title: about, numbers: [], button: "Review" };
-  return { ...common, key, kind: e.kind, title: words(e.text) || about, numbers: [], button: e.kind === "question" ? "Reply" : "Open" };
+  if (e.kind === "value_due") return { ...common, kind: "values", title: about, numbers: [{ name: e.metric?.name ?? "A number", path: e.path }], button: "Give it" };
+  if (e.kind === "approval") return { ...common, kind: "approval", title: about, numbers: [], button: "Review" };
+  return { ...common, kind: e.kind, title: words(e.text) || about, numbers: [], button: e.kind === "question" ? "Reply" : "Open" };
 }
 
 /** Values due the same day for the same period are one row: "2 numbers for November". */
@@ -72,7 +70,6 @@ function together(entries: ScheduleEntry[]): WaitingRow[] {
     if (!held) { groups.set(id, row); period.set(row, e.period.label); rows.push(row); continue; }
     held.items += 1;
     if (held.numbers.length < MOST_NAMED) held.numbers.push(...row.numbers);
-    held.key = `${held.key}+${row.key}`;
   }
   for (const r of rows) {
     if (r.kind !== "values" || r.items < 2) continue;
@@ -97,7 +94,7 @@ export async function waitingForYou(actor: Actor, now = new Date()): Promise<Wai
   const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries), ...s.undated];
   const taken = new Set(entries.map((e) => e.actionId).filter((id): id is number => id !== null));
   const answered: WaitingRow[] = asked.filter((a) => a.group === "answered" && !taken.has(a.id)).map((a) => ({
-    key: `answered-${a.id}`, kind: "answered", numbers: [], date: null, overdue: false, overdueWorkingDays: 0, standingInFor: null, items: 1,
+    kind: "answered", numbers: [], date: null, overdue: false, overdueWorkingDays: 0, standingInFor: null, items: 1,
     title: words(a.isApproval ? approvalQuestionForWeb(a.question) : a.question) || `${a.metricName}, ${a.periodLabel}`,
     button: "Close or reply", path: `/actions/${a.id}`,
   }));

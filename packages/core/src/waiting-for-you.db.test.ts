@@ -1,7 +1,7 @@
 // Home's Waiting for you against the real database (spec 0080, ticket #1670): the same open items as the Schedule's To do
 // view, the count of things and not of rows, values due together as one row, the person's own duties only, only about
 // Metrics they may see, an Away person's items on their Stand-in's Home, answered Questions to close, and what a Guest
-// and a person who lost access get.
+// gets.
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -101,6 +101,11 @@ describe("Waiting for you", () => {
     expect(home.rows.map((r) => [r.kind, r.path])).toEqual([["approval", `/actions/${approval}`]]);
     // Nothing that identifies a Metric, a Token or a code is sent besides the row's words and paths.
     expect(JSON.stringify(home)).not.toMatch(/tk-test|metric_id|"id"/);
+    // No row carries a key built from an internal id, and no string of a row is the held-back Metric's id.
+    for (const r of home.rows) {
+      expect(Object.keys(r)).not.toContain("key");
+      expect(Object.values(r).filter((v) => typeof v === "string")).not.toContain(String(m.id));
+    }
   });
 
   it("moves an item to the Stand-in's Home while the submitter is Away", async () => {
@@ -121,16 +126,24 @@ describe("Waiting for you", () => {
     expect((await waitingForYou(w.actor(ben, "member"), NOW)).rows).toEqual([]);
   });
 
-  it("gives a Guest only what is theirs, refuses a Feed Key, and nothing to a person who lost access", async () => {
+  it("gives a Guest only what is theirs, refuses a Feed Key, ", async () => {
     const w = await ws(); const sara = await w.person("owner"); const gus = await w.person("guest");
     const m = await w.metric(sara, { name: "Cost", created_at: LONG_AGO });
     await share(w, m.id, gus);
     const task = await action(w, { metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: gus, kind: "question", question: "Is this right?" });
     expect((await waitingForYou(w.actor(gus, "guest"), NOW)).rows.map((r) => r.path)).toEqual([`/actions/${task}`]);
     await expect(waitingForYou({ ...w.actor(sara), feed: true } as never, NOW)).rejects.toBeInstanceOf(Forbidden);
-    // Removed from the Workspace: the Actor no longer holds a membership, so nothing of the Workspace comes back.
-    await w.dropMember(gus);
-    const left = await waitingForYou(w.actor(gus, "guest"), NOW).catch(() => null);
-    expect(left === null || left.rows.length === 0).toBe(true);
+    // A person who lost access is refused by the membership check in currentActor, not here: no case for it.
+  });
+
+  it("names whom a Guest stands in for \"a colleague\"", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ana = await w.person("member"); const gus = await w.person("guest");
+    const m = await w.metric(sara, { name: "Revenue", created_at: LONG_AGO, workflow_id: await workflow(w, sara) });
+    await token(m.id, ana, { stand_in_id: gus });
+    await token(m.id, gus, { stands_in_for: ana, expires_at: STILL_VALID });
+    await w.value(m.id, "2026-08-01", 1, ana); await w.value(m.id, "2026-09-01", 1, ana);
+    await db().from("away").insert({ user_id: ana, starts: "2026-11-01", ends: "2026-11-10" });
+    const rows = (await waitingForYou(w.actor(gus, "guest"), NOW)).rows;
+    expect(rows.map((r) => r.standingInFor)).toEqual(["a colleague"]);
   });
 });
