@@ -29,7 +29,7 @@ import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-cl
 import { setYearStart } from "./fiscal-year";
 import { setAttainmentMethod } from "./workspace-settings";
 import { STARTER_THEME } from "./themes";
-import { addThemeFromFile, MAX_WORKSPACE_THEMES } from "./workspace-themes";
+import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
 import { addSubmitters, createMetric, saveSeriesRows, type MetricEffects } from "./metrics";
 import { setMetricTags } from "./tags";
@@ -39,7 +39,7 @@ import { dashboardTemplateFromFile, templateSlots } from "./dashboard-template-f
 import { deckTemplateFromFile } from "./deck-template-file";
 import { workflowTemplateFromFile } from "./workflow-template-file";
 import { fromWorkflowTemplate } from "./team-templates";
-import { createDeck, setDeckTheme } from "./decks";
+import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { writeFormula } from "./pack-setup";
 import { withSlugs } from "./pack-setup-build";
@@ -50,6 +50,7 @@ import { restoreTotal } from "./total-changes";
 import type { WorkspaceExportReaderLimits, WorkspaceExportRecord, HeaderRecord, MetricRecord, ValueRecord } from "@ziffr/pack/workspace-export";
 import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
+import { fontSet } from "./font-sets";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
 export const MAX_RUNNING_IMPORTS = 2;
@@ -453,6 +454,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   if (w.yearStart !== undefined && w.yearStart !== 1) await setYearStart(actor, w.yearStart);
   if (w.timeZone !== undefined) await setWorkspaceClock(actor, { timeZone: w.timeZone, runHour: (await workspaceClock(actor)).runHour });
   if (w.attainmentMethod !== undefined) await setAttainmentMethod(actor, w.attainmentMethod);
+  // A Font Set's key comes from the file: only one this Ziffr lists is kept, any other is left out.
+  const teamFonts = fontSet(w.fontSet)?.key;
+  if (teamFonts) await setDefaultFontSet(actor, teamFonts);
 
   const writeFormulas = async () => {
     for (const f of formulas.splice(0)) await writeFormula(actor, { id: f.id, name: f.name }, withSlugs(f.formula, (k) => keys.get(k) ?? "-"));
@@ -487,7 +491,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         await writeFormulas();
         const t = dashboardTemplateFromFile(r.dashboard);
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
-        dashboards.set(r.id, await createDashboardFromBody(actor, { name: r.dashboard.name, slots: t.slots, body: t.body }, r.dashboard.name, fills, "Imported from a Workspace Export"));
+        dashboards.set(r.id, await createDashboardFromBody(actor, { name: r.dashboard.name, slots: t.slots, body: { ...t.body, fontSet: r.fontSet } }, r.dashboard.name, fills, "Imported from a Workspace Export"));
         return bump("dashboards");
       }
       case "deck": {
@@ -495,11 +499,13 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         // empty with the template and its fills beside it, and its first opening lays it out.
         const themeId = r.theme === undefined ? null : themes.need(r.theme);
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
-        const body = deckTemplateFromFile(r.deck, new Map(), themeId);
+        const fonts = fontSet(r.fontSet)?.key;
+        const body = { ...deckTemplateFromFile(r.deck, new Map(), themeId), ...(fonts ? { fontSet: fonts } : {}) };
         const { data: tpl, error } = await db().from("team_templates").insert({ name: r.deck.name.slice(0, 80), description: "", kind: "deck", view: "deck", slots: templateSlots(r.deck.slots), body, w: 0, h: 0, owner_id: personId, workspace_id: workspaceId }).select("id").single();
         if (error || !tpl) throw new Error("A deck could not be kept.");
         const deckId = await createDeck(actor, r.deck.name);
         if (themeId !== null) await setDeckTheme(actor, deckId, themeId);
+        if (fonts) await setDeckFontSet(actor, deckId, fonts);
         await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
         decks.set(r.id, deckId);
         return bump("decks");
