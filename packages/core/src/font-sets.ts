@@ -1,8 +1,7 @@
 // The Font Sets Ziffr ships (GLOSSARY: Font Set; spec 0078): one named choice of fonts for headlines, text and figures,
 // picked apart from the colours of a Theme. A dashboard, a deck and the team each may name one by its key; this module
 // is the list and the one place that says which fonts are drawn. A key is only ever looked up here, never written into a
-// style. Only sets whose headline and text fonts a made deck can measure are listed: `survey` and `front-page` join once
-// their width tables exist (#1537). Pure.
+// style. Only sets whose headline and text fonts a made deck can measure are listed. Pure.
 import type { FontId, ThemeTokens } from "./types";
 
 type FontSetRow = { key: string; name: string; heading: FontId; body: FontId; figures: FontId };
@@ -15,6 +14,8 @@ export const FONT_SETS = [
   { key: "editorial", name: "Editorial", heading: "playfair", body: "source-serif", figures: "source-serif" },
   { key: "office", name: "Office", heading: "arial", body: "arial", figures: "arial" },
   { key: "classic", name: "Classic", heading: "georgia", body: "arial", figures: "arial" },
+  { key: "survey", name: "Survey", heading: "geologica-sharp", body: "geologica", figures: "geologica-sharp" },
+  { key: "front-page", name: "Front page", heading: "bricolage-condensed", body: "newsreader", figures: "bricolage-grotesque" },
 ] as const satisfies readonly FontSetRow[];
 
 /** The Font Set with this key, or undefined: for none picked, and for a stored key Ziffr does not know (any more). */

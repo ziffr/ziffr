@@ -45,7 +45,7 @@ describe.each(KINDS)("the Font Set of a $kind", ({ kind, table, create, set }) =
     const w = await ws(); const sara = await w.person("owner");
     const id = await create(w.actor(sara), "Board");
     await set(w.actor(sara), id, "classic");
-    for (const key of ["survey", "", "Plex", "plex; }", 3, {}, undefined]) {
+    for (const key of ["surveys", "", "Plex", "plex; }", 3, {}, undefined]) {
       await expect(set(w.actor(sara), id, key as string), String(key)).rejects.toBeInstanceOf(Refused);
     }
     expect(await stored(table, id)).toBe("classic");
@@ -61,7 +61,7 @@ describe("the team default Font Set", () => {
     await setDefaultFontSet(w.actor(ada, "admin"), "office");
     await expect(setDefaultFontSet(w.actor(ben, "member"), "plex")).rejects.toEqual(forbidden);
     await expect(setDefaultFontSet(w.actor(gus, "guest"), null)).rejects.toEqual(forbidden);
-    await expect(setDefaultFontSet(w.actor(sara), "survey")).rejects.toBeInstanceOf(Refused);
+    await expect(setDefaultFontSet(w.actor(sara), "surveys")).rejects.toBeInstanceOf(Refused);
     expect(await stored("workspaces", w.id)).toBe("office");
     expect(await stored("workspaces", other.id)).toBeNull();
     await setDefaultFontSet(w.actor(sara), null);

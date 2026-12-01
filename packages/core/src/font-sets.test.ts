@@ -26,7 +26,7 @@ describe("the Font Sets", () => {
 
   it("are found by their key only", () => {
     expect(fontSet("editorial")?.heading).toBe("playfair");
-    for (const key of ["survey", "Editorial", "", "toString", "__proto__", null, undefined, 1, ["plex"]]) expect(fontSet(key), String(key)).toBeUndefined();
+    for (const key of ["surveys", "Editorial", "", "toString", "__proto__", null, undefined, 1, ["plex"]]) expect(fontSet(key), String(key)).toBeUndefined();
   });
 });
 

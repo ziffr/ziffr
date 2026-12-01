@@ -7,7 +7,7 @@ import { drawDeck, type SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck"
 import { createPen } from "@ziffr/core/deck-drawing/objects";
 
 import { DECK, slideOf, THEMES } from "./check/samples";
-import { slideFontsHref, slideFontStack } from "./fonts";
+import { slideFontsHrefs, slideFontStack } from "./fonts";
 import { SlideView } from "./slide-view";
 
 const typed = '<img src=x onerror=alert(1)> "quoted" & more';
@@ -57,6 +57,12 @@ describe("a slide's fonts", () => {
     expect(slideFontStack("arial")).toBe('"Arimo", "Arial", sans-serif');
     expect(slideFontStack("source-serif")).toBe('"Source Serif 4", serif');
     expect(slideFontStack("geist-mono")).toBe('"Geist Mono", monospace');
-    expect(slideFontsHref({ head: "georgia", body: "ibm-plex-sans" })).toBe("https://fonts.googleapis.com/css2?family=Gelasio:wght@400;700&family=IBM+Plex+Sans:wght@400;700&display=swap");
+    expect(slideFontsHrefs({ head: "georgia", body: "ibm-plex-sans" })).toEqual(["https://fonts.googleapis.com/css2?family=Gelasio:wght@400;700&family=IBM+Plex+Sans:wght@400;700&display=swap"]);
+  });
+
+  it("load a font Ziffr serves from Ziffr, and nothing from elsewhere for it", () => {
+    expect(slideFontStack("bricolage-condensed")).toBe('"Bricolage Grotesque Condensed", sans-serif');
+    expect(slideFontsHrefs({ head: "bricolage-condensed", body: "newsreader" })).toEqual(["/fonts/bricolage-condensed/font.css", "/fonts/newsreader/font.css"]);
+    expect(slideFontsHrefs({ head: "geologica", body: "inter" })).toEqual(["https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap", "/fonts/geologica/font.css"]);
   });
 });

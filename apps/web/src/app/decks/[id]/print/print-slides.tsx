@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { noteDeckExport } from "@/app/deck-actions";
 import { Button } from "@/components/ui/button";
-import { slideFontsHref } from "@/decks/slides/fonts";
+import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 
@@ -37,7 +37,7 @@ export function PrintSlides({ id, name, drawing, back }: { id: number; name: str
   const print = () => void document.fonts.ready.then(() => window.print());
   return (
     <div data-deck-print>
-      <link rel="stylesheet" href={slideFontsHref(drawing.look.fonts)} />
+      {slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
       <style>{PRINT_CSS}</style>
       <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-border pb-4">
         <h1 className="min-w-0 flex-1 basis-60 truncate text-xl">{name}</h1>
