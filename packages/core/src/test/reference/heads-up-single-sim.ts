@@ -67,3 +67,20 @@ export const headsUpsFor = (series: Map<number, number[]>, n: number, planted: M
   return singleHeadsUpsFrom(looks, { ...ctx, today: month(n + 1) });
 };
 
+/** The runs of 150 Metrics of these families, where nothing happens, that gave a Heads-up: how many, and what each said. */
+export function nothingHappens(families: string[]) {
+  let withAny = 0;
+  const seen: string[] = [];
+  for (let run = 0; run < RUNS; run++) {
+    const z = normalsOf(13000 + run);
+    const n = 36 + (run % 4) * 12;
+    const family = (id: number) => families[(id + run) % families.length];
+    const series = new Map(Array.from({ length: 150 }, (_, i) => [i + 1, FAMILIES[family(i + 1)](n, z)] as const));
+    const ups = headsUpsFor(series, n, new Map(), (id) => STEADY.has(family(id)));
+    if (ups.length > 0) {
+      withAny++;
+      seen.push(`run ${run}: ${ups.map((u) => `${u.kind} ${u.metrics}: ${u.takeaway.sentence}`).join("; ")}`);
+    }
+  }
+  return { withAny, seen };
+}

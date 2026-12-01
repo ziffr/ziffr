@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { shardByTime } from "./src/test/shard-by-time";
 
 // Unit tests of the pure rules; tests against the database (*.db.test.ts) run with vitest.db.config.ts.
 // Coverage (spec 0022): every line and branch of the calculation modules runs in a test. Coverage only shows that code
@@ -12,6 +13,9 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.ts"],
     exclude: ["src/**/*.db.test.ts", "node_modules/**"],
+    // CI's shards are made by time, not by file count, and start their slowest files first (src/test/shard-by-time.ts).
+    // The `numbers` job's full size has times of its own: there the simulations dominate.
+    sequence: { sequencer: shardByTime(Number(process.env.NUMBERS_RUNS) >= 1000 ? "full" : "unit", { slowFirst: true }) },
     // The tests against the reference walk many series: more than the default five seconds on a busy machine.
     testTimeout: 300_000,
     coverage: {

@@ -34,9 +34,12 @@ sed -e "s/554/$prefix/g" -e "s/^project_id = \"[^\"]*\"/project_id = \"$project\
 
 # A runner sometimes has one of Supabase's ports taken for a moment: try again (as the core-db jobs do).
 started=false
-for _ in 1 2 3; do
+for try in 1 2 3 4 5; do
   if stack start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta; then started=true; break; fi
-  stack stop --no-backup || true; sleep 10
+  # What a failed start leaves of this stack is removed, so the next try finds its ports free.
+  stack stop --no-backup || true
+  docker ps -aq --filter "name=_$project" | xargs -r docker rm -f >/dev/null || true
+  sleep $((try * 10))
 done
 $started || { echo "The local Supabase did not start."; exit 1; }
 
