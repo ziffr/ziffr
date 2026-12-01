@@ -493,6 +493,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `confirmShareProposal` (share-proposals.ts): never through a key, by design: only the person confirms a Share Proposal, signed in (ticket #538)
 - `declineShareProposal` (share-proposals.ts): never through a key, by design: only the person decides a Share Proposal, signed in (ticket #538)
 - `actionsAskedByMe` (actions-overview.ts): the Schedule's Asked by me view; the API lists a key's Actions through its own endpoint (ticket #784)
+- `waitingForYou` (waiting-for-you.ts): Home's "Waiting for you", the Schedule's open items counted as items; the API and MCP offer the Schedule itself (spec 0080)
 - `actionsTimeline` (actions-overview.ts): the Schedule's Timeline view, made of period timelines the API already offers per Workflow as `period-status` (ticket #784)
 - `toCloseCount` (actions-overview.ts): a number for the sidebar badge of a signed-in person (ticket #784)
 - `timelineContext` (period-timeline.ts): shared facts for building many timelines at once; internal to the pages (ticket #784)
