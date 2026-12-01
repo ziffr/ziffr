@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
+import { Button } from "@/components/ui/button";
 
 /** What the block says: how many Heads-ups there are, or why there is no count. */
 export type HintState = { kind: "count"; count: number } | { kind: "off" } | { kind: "unread" };
@@ -37,7 +38,7 @@ export function HeadsUpsHint({ state, children }: { state: HintState; children?:
       </h2>
       {state.kind === "unread" && <p role="status" className="text-muted-foreground">Heads-ups could not be read just now.</p>}
       {state.kind === "off" && <p className="py-2 text-muted-foreground">You turned Heads-ups off for yourself. Turn them on under <Link href="/settings/deliveries" className="underline underline-offset-4">Your Deliveries</Link>.</p>}
-      {look && <button type="button" onClick={show} aria-haspopup="dialog" className="ml-auto min-h-11 min-w-11 font-medium underline underline-offset-4 hover:no-underline sm:min-h-10">Look</button>}
+      {look && <Button type="button" variant="outline" size="sm" onClick={show} aria-haspopup="dialog" className="ml-auto">Look</Button>}
     </section>
   );
 }

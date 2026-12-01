@@ -14,8 +14,7 @@ import { LayoutTemplate } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-
-const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** How many Approvers a template asks for. */
 const approversWanted = (t: WorkflowTemplateSummary) => t.body.steps.reduce((n, s) => (s.type === "approve" ? n + s.approvers : n), 0);
@@ -49,10 +48,10 @@ export function SaveWorkflowTemplate({ workflow, mine }: { workflow: Workflow; m
             {mine.length > 0 && (
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Save as</span>
-                <select value={replaceId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setReplaceId(id); const t = mine.find((x) => x.id === id); if (t) { setName(t.name); setDescription(t.description); } }} className={field}>
+                <NativeSelect className="w-full" value={replaceId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setReplaceId(id); const t = mine.find((x) => x.id === id); if (t) { setName(t.name); setDescription(t.description); } }}>
                   <option value="">A new Workflow Template</option>
                   {mine.map((t) => <option key={t.id} value={t.id}>Replace “{t.name}” (keeps its versions)</option>)}
-                </select>
+                </NativeSelect>
               </label>
             )}
             <label className="block"><span className="mb-1 block text-xs font-medium">Name</span><Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} /></label>
@@ -98,10 +97,10 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
           <form className="space-y-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Template</span>
-              <select value={picked ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setPicked(id); const next = templates.find((x) => x.id === id); setApprovers(next ? Array(approversWanted(next)).fill("") : []); }} className={field}>
+              <NativeSelect className="w-full" value={picked ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setPicked(id); const next = templates.find((x) => x.id === id); setApprovers(next ? Array(approversWanted(next)).fill("") : []); }}>
                 <option value="">Choose a Workflow Template</option>
                 {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
+              </NativeSelect>
             </label>
             <FromAPack />
             {t && (
@@ -114,10 +113,10 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
                 {approvers.map((a, i) => (
                   <label key={i} className="block">
                     <span className="mb-1 block text-xs font-medium">Approver {wanted > 1 ? i + 1 : ""}</span>
-                    <select value={a} onChange={(e) => setApprovers(approvers.map((x, j) => (j === i ? e.target.value : x)))} className={field}>
+                    <NativeSelect className="w-full" value={a} onChange={(e) => setApprovers(approvers.map((x, j) => (j === i ? e.target.value : x)))}>
                       <option value="">Choose a person</option>
                       {people.map((p) => <option key={p.id} value={p.id} disabled={approvers.includes(p.id) && a !== p.id}>{p.name}</option>)}
-                    </select>
+                    </NativeSelect>
                   </label>
                 ))}
               </>

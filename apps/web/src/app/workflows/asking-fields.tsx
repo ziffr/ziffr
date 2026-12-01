@@ -5,9 +5,9 @@
 import { askingWarnings, describeAsking, EVERY_N_MAX, EVERY_N_MIN, nextAskingRun } from "@ziffr/core/asking-schedule";
 import { formatDate } from "@ziffr/core/format";
 import type { AskingDays, AskingSchedule, Period } from "@ziffr/core/types";
-import { cn } from "@/lib/utils";
-
-const FIELD = "h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-xs";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
@@ -42,25 +42,25 @@ export function AskingFields({ asking, onChange, disabled, clock, periods, dueWo
     <fieldset className="mt-3 space-y-2 text-xs" disabled={disabled}>
       <legend className="mb-1 font-medium">Runs</legend>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="When this workflow runs" value={asking ? "own" : "workspace"} className={FIELD} onChange={(e) => onChange(e.target.value === "own" ? { hour: null, days: { kind: "every_day" } } : undefined)}>
+        <NativeSelect size="sm" aria-label="When this workflow runs" value={asking ? "own" : "workspace"} onChange={(e) => onChange(e.target.value === "own" ? { hour: null, days: { kind: "every_day" } } : undefined)}>
           <option value="workspace">With the workspace&rsquo;s daily run{clock ? `, at ${hh(clock.runHour)}` : ""}</option>
           <option value="own">On its own schedule</option>
-        </select>
+        </NativeSelect>
         {asking && days && (
           <>
             <label className="flex items-center gap-1.5">at
-              <select aria-label="Hour" value={asking.hour ?? ""} className={FIELD} onChange={(e) => onChange({ ...asking, hour: e.target.value === "" ? null : Number(e.target.value) })}>
+              <NativeSelect size="sm" aria-label="Hour" value={asking.hour ?? ""} onChange={(e) => onChange({ ...asking, hour: e.target.value === "" ? null : Number(e.target.value) })}>
                 <option value="">{clock ? `the workspace's hour (${hh(clock.runHour)})` : "the workspace's hour"}</option>
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}
-              </select>
+              </NativeSelect>
             </label>
-            <select aria-label="Days" value={days.kind} className={FIELD} onChange={(e) => set(starting(e.target.value as AskingDays["kind"], today))}>
+            <NativeSelect size="sm" aria-label="Days" value={days.kind} onChange={(e) => set(starting(e.target.value as AskingDays["kind"], today))}>
               <option value="every_day">every day</option>
               <option value="weekdays">every weekday</option>
               <option value="chosen_weekdays">on chosen weekdays</option>
               <option value="every_n_days">every few days</option>
               <option value="month_day">on a day of the month</option>
-            </select>
+            </NativeSelect>
           </>
         )}
       </div>
@@ -70,7 +70,7 @@ export function AskingFields({ asking, onChange, disabled, clock, periods, dueWo
             const n = i + 1;
             return (
               <label key={n} className="flex items-center gap-1 max-sm:min-h-11">
-                <input type="checkbox" checked={days.days.includes(n)} className="size-4 accent-[var(--foreground)]"
+                <NativeCheckbox checked={days.days.includes(n)}
                   onChange={(e) => { const next = e.target.checked ? [...days.days, n] : days.days.filter((d) => d !== n); if (next.length) set({ kind: "chosen_weekdays", days: [...new Set(next)].sort((a, b) => a - b) }); }} />
                 {name}
               </label>
@@ -81,19 +81,19 @@ export function AskingFields({ asking, onChange, disabled, clock, periods, dueWo
       {asking && days?.kind === "every_n_days" && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5">every
-            <input type="number" min={EVERY_N_MIN} max={EVERY_N_MAX} value={days.n} aria-label="Every how many days" className={cn(FIELD, "w-16")} onChange={(e) => set({ ...days, n: Math.min(EVERY_N_MAX, Math.max(EVERY_N_MIN, Math.round(Number(e.target.value) || EVERY_N_MIN))) })} /> days
+            <Input type="number" min={EVERY_N_MIN} max={EVERY_N_MAX} value={days.n} aria-label="Every how many days" className="w-16" onChange={(e) => set({ ...days, n: Math.min(EVERY_N_MAX, Math.max(EVERY_N_MIN, Math.round(Number(e.target.value) || EVERY_N_MIN))) })} /> days
           </label>
           <label className="flex items-center gap-1.5">starting
-            <input type="date" value={days.from} aria-label="Starting day" className={FIELD} onChange={(e) => e.target.value && set({ ...days, from: e.target.value })} />
+            <Input type="date" value={days.from} aria-label="Starting day" onChange={(e) => e.target.value && set({ ...days, from: e.target.value })} />
           </label>
         </div>
       )}
       {asking && days?.kind === "month_day" && (
         <label className="flex items-center gap-1.5">on
-          <select aria-label="Day of the month" value={String(days.day)} className={FIELD} onChange={(e) => set({ kind: "month_day", day: e.target.value === "last" ? "last" : Number(e.target.value) })}>
+          <NativeSelect size="sm" aria-label="Day of the month" value={String(days.day)} onChange={(e) => set({ kind: "month_day", day: e.target.value === "last" ? "last" : Number(e.target.value) })}>
             {Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>day {i + 1}</option>)}
             <option value="last">the last day</option>
-          </select>
+          </NativeSelect>
           of the month; a month without that day runs on its last day
         </label>
       )}
