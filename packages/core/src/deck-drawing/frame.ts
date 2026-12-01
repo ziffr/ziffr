@@ -3,8 +3,8 @@
 // the same on every slide of one form is its layout (a PowerPoint slide layout); the rest is the slide's own. Pure.
 import type { Design, Form } from "./designs";
 import type { Measure } from "./measure";
-import { createPen, para, SLIDE, textBody, type Box, type Obj, type Para, type Pen, type ShapeObj } from "./objects";
-import type { Aside } from "./slide-type";
+import { createPen, keep, para, SLIDE, textBody, type Box, type Obj, type Para, type Pen, type ShapeObj } from "./objects";
+import type { Aside, BigFigure } from "./slide-type";
 import type { Emphasis, Role } from "./theme";
 
 /** The Theme's logo: its picture as a data address, and its width over its height. */
@@ -172,6 +172,44 @@ function asideBar(pen: Pen, measure: Measure, bar: Box, aside: Aside): Obj[] {
   ];
 }
 
+/** The sizes the large figure of a slide takes: the largest at which it stands on one line. */
+const BIG_SIZES = [144, 96, 56, 40, 26] as const;
+
+/** The big number design's column: what the figure is, the figure, what it means, and any so-what under them. Without a
+ * figure the so-what has the whole column. */
+function figureColumn(pen: Pen, measure: Measure, box: Box, big: BigFigure | undefined, aside: Aside | undefined): Obj[] {
+  const tone: Tone = { words: "ink", mark: "accent" };
+  const { x, y, w } = box;
+  if (!big) return aside ? asideColumn(pen, measure, box, aside, tone) : [];
+  const set = (size: number) => ({ size, face: "head" as const, bold: true });
+  // The word after the figure is set small beside it, and cut where it would take more than half the line.
+  const small = (size: number) => (size > 56 ? 40 : 18);
+  const after = (size: number) => (big.after ? `\u00a0${measure.fit(big.after, w / 2, set(small(size)), 1)}` : "");
+  // The figure never parts from a unit written in it.
+  const figure = keep(big.value);
+  const fits = (size: number) => measure.width(figure, set(size)) + measure.width(after(size), set(small(size))) <= w * 0.92;
+  const size = BIG_SIZES.find(fits) ?? 26;
+  const value = fits(size) ? figure : measure.fit(figure, w / 2, set(size), 1);
+  const runs = [{ t: value }, ...(big.after ? [{ t: after(size), size: small(size) }] : [])];
+  // What follows the figure stands close under it, whatever size the figure took.
+  // The box is a little taller than the line, for fonts that reach further than their size says.
+  const tall = Math.ceil(size * 1.3) + 8;
+  const under = y + 42 + tall;
+  const out: Obj[] = [
+    ...(big.label ? [pen.text({ x, y, w, h: 40 }, [measure.fit(big.label, w, { size: 14, bold: true }, 2)], { size: 14, bold: true, line: 1.35 })] : []),
+    pen.text({ x, y: y + 42, w, h: tall }, [{ runs }], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle", wrap: false }),
+  ];
+  if (big.words) out.push(pen.text({ x, y: under, w, h: 52 }, [measure.fit(big.words, w, { size: 18 }, 2)], { size: 18, line: 1.35 }));
+  if (aside?.points?.length) {
+    const top = under + (big.words ? 68 : 16);
+    const heading = { size: SMALL, bold: true, caps: true, track: 0.1 };
+    out.push(pen.line([x, top - 6], [x + w, top - 6], { color: "ink" }));
+    out.push(pen.text({ x, y: top, w, h: 18 }, [measure.fit(aside.heading ?? "So what", w, heading, 1)], { ...heading, color: "accent" }));
+    out.push(...points(pen, measure, { x, y: top + 22, w, h: y + box.h - top - 22 }, aside.points, tone));
+  }
+  return out;
+}
+
 /** The section line as a progress strip: a bar and a name for each section, the current one marked. */
 function progress(pen: Pen, measure: Measure, at: Form["tracker"], sections: string[], section: string): Obj[] {
   const gap = 8;
@@ -226,6 +264,8 @@ export type FrameInput = {
   page: number | null;
   logo: Logo;
   aside?: Aside;
+  /** The large figure, for a design with a column for it. */
+  big?: BigFigure;
 };
 
 /** The frame of a content slide: its own shared objects, the box left for its content and the places content may stand. */
@@ -260,6 +300,11 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
     if (aside) {
       objects.push(...asideBar(pen, measure, g.panel, aside));
       regions.push(g.panel);
+    }
+  } else if (g.aside === "figure") {
+    if (g.lead && (o.big || aside)) {
+      objects.push(...figureColumn(pen, measure, g.lead, o.big, aside));
+      regions.push(g.lead);
     }
   } else if (g.aside === "panel") {
     // The side column: which section this is, and the so-what below.

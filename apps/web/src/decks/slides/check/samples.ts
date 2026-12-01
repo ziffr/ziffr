@@ -4,7 +4,7 @@
 import { chartTitle, drawChart, type ChartSpec } from "@ziffr/core/deck-drawing/chart";
 import type { DeckDrawingInput } from "@ziffr/core/deck-drawing/draw-deck";
 import { textBody, type Cell, type Row } from "@ziffr/core/deck-drawing/objects";
-import type { Aside, Region, SlideSource, SlideType } from "@ziffr/core/deck-drawing/slide-type";
+import type { Aside, BigFigure, Region, SlideSource, SlideType } from "@ziffr/core/deck-drawing/slide-type";
 import type { Role } from "@ziffr/core/deck-drawing/theme";
 import { STANDARD_THEMES } from "@ziffr/core/standard-themes";
 import { STARTER_THEME } from "@ziffr/core/themes";
@@ -279,12 +279,12 @@ const table: SlideType<Figures> = {
   },
 };
 
-type Said = { headline: string; source: string; content: unknown; type: SlideType<never> | SlideType; aside?: Aside; note?: string; section?: string };
+type Said = { headline: string; source: string; content: unknown; type: SlideType<never> | SlideType; aside?: Aside; big?: BigFigure; note?: string; section?: string };
 
 /** A slide type that says exactly this. */
 function saying(id: string, said: Said): SlideType {
   const type = said.type as SlideType;
-  return { ...type, id, section: said.section ?? type.section, fill: () => ({ headline: said.headline, source: said.source, aside: said.aside, note: said.note, content: said.content }) };
+  return { ...type, id, section: said.section ?? type.section, fill: () => ({ headline: said.headline, source: said.source, aside: said.aside, big: said.big, note: said.note, content: said.content }) };
 }
 
 const scorecard: Figures = {
@@ -312,8 +312,8 @@ const aside = {
 export const CONTENT_TYPES: Record<string, SlideType> = Object.fromEntries(
   [
     saying("summary-sample", { type: charts, section: "Summary", headline: "Revenue reached 12.4 M€ in the third quarter, 3 % above its target", source: "Ziffr; Revenue, entered by Finance", aside, content: { charts: [["Revenue by quarter", "M€", revenue]] } }),
-    saying("lines-sample", { type: charts, headline: "Gross margin fell to 61.2 % and has been under its target for eight quarters", source: "Ziffr; Gross margin, calculated from Revenue and Cost of sales", content: { charts: [["Gross margin by quarter", "%", retention]] } }),
-    saying("two-charts-sample", { type: charts, headline: "Enterprise grew while mid-market held and small business slipped", source: "Ziffr; Revenue by segment; Net change in customers", note: "Net change counts customers won less customers lost.", content: { charts: [["Revenue by segment", "M€", mix], ["Net change in customers", "customers", net]] } }),
+    saying("lines-sample", { type: charts, big: { label: "Gross margin, third quarter 2026", value: "61.2 %", words: "−0.4 points since the second quarter" }, headline: "Gross margin fell to 61.2 % and has been under its target for eight quarters", source: "Ziffr; Gross margin, calculated from Revenue and Cost of sales", content: { charts: [["Gross margin by quarter", "%", retention]] } }),
+    saying("two-charts-sample", { type: charts, big: { label: "Customer acquisition cost of the enterprise segment in German-speaking countries", value: "−1,234,567.89", after: "subscribers", words: "−12,345.67 subscribers since the second quarter of 2026" }, headline: "Enterprise grew while mid-market held and small business slipped", source: "Ziffr; Revenue by segment; Net change in customers", note: "Net change counts customers won less customers lost.", content: { charts: [["Revenue by segment", "M€", mix], ["Net change in customers", "customers", net]] } }),
     saying("table-sample", { type: table, headline: "Three of six figures are off target, led by gross margin and retention", source: "Ziffr; six Metrics, latest complete quarter", content: scorecard }),
     saying("row-sample", { type: { ...table, id: "row" }, headline: "Every figure with its change since the quarter before", source: "Ziffr; six Metrics, latest complete quarter", aside, content: { head: scorecard.head, rows: scorecard.rows.slice(0, 3) } }),
     saying("empty-sample", { type: charts, headline: "No value has been entered for this period yet", source: "Ziffr; Revenue", content: { charts: [["Revenue by quarter", "M€", empty]] } }),
