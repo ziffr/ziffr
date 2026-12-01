@@ -33,7 +33,7 @@ export function LargerScreenNote({ path, send, look }: { path: string; send: boo
       setResult({ words: shown(err), gone: false });
     }
   });
-  const lookClass = buttonVariants({ variant: send ? "outline" : "default", className: BUTTON });
+  const lookVariant = send ? "outline" : "default";
   return (
     <div role="note" className="stock mb-5 rounded-[var(--radius-card)] p-4 text-sm sm:hidden">
       <p className="flex items-center gap-2 font-medium"><MonitorSmartphone aria-hidden className="size-4 shrink-0" /> This is easier on a larger screen.</p>
@@ -42,8 +42,8 @@ export function LargerScreenNote({ path, send, look }: { path: string; send: boo
         <div className="mt-3 flex flex-wrap gap-2">
           {send && <Button className={BUTTON} disabled={pending || result?.gone} onClick={press}><Send aria-hidden /> Send me the link</Button>}
           {look && ("href" in look
-            ? <Link href={look.href} className={lookClass}><Eye aria-hidden /> Look at it</Link>
-            : <button type="button" className={lookClass} onClick={look.onLook}><Eye aria-hidden /> Look at it</button>)}
+            ? <Link href={look.href} className={buttonVariants({ variant: lookVariant, className: BUTTON })}><Eye aria-hidden /> Look at it</Link>
+            : <Button type="button" variant={lookVariant} className={BUTTON} onClick={look.onLook}><Eye aria-hidden /> Look at it</Button>)}
         </div>
       )}
       <p role="status" className="mt-2 empty:mt-0">{result?.words}</p>

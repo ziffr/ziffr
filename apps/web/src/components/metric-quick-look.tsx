@@ -10,8 +10,9 @@ import type { QuickLook } from "@ziffr/core/quick-look";
 import { isActionError } from "@/lib/action-error";
 import { lookPanel, useOpenPanel, writePanel } from "@/lib/panel-param";
 import { RecordValue } from "@/app/metrics/[slug]/record-value";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { Change, TargetChip } from "@/components/target-chip";
 import { ValueNoteText } from "@/components/value-note";
 import { periodRecordUrl } from "@/lib/period-record-url";
@@ -78,14 +79,14 @@ function Panel({ slug }: { slug: string }) {
       </dl>
       <CalculationDisclosure note={m.calculation_note} derived={m.derived} formula={m.formula} />
       {pts.length > 0 && (
-        <table className="w-full text-sm">
-          <caption className="pb-1 text-left text-xs text-muted-foreground">Latest values</caption>
-          <tbody>
+        <Table className="caption-top">
+          <TableCaption className="mt-0 pb-1 text-left text-xs">Latest values</TableCaption>
+          <TableBody>
             {pts.slice(-6).reverse().map((p) => (
-              <tr key={p.period} className="border-t border-border"><th scope="row" className="py-1 text-left font-normal text-muted-foreground">{periodLabel(p.period, m.period, yearStart, true)}</th><td className="fig py-1 text-right">{formatValue(m, p.value, numberStyle)}</td></tr>
+              <TableRow key={p.period}><TableHead scope="row" className="h-auto px-0 py-1 font-normal">{periodLabel(p.period, m.period, yearStart, true)}</TableHead><TableCell className="fig px-0 py-1 text-right">{formatValue(m, p.value, numberStyle)}</TableCell></TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </>
   );
@@ -117,8 +118,8 @@ export function QuickLookHost() {
 /** The small "Quick look" button beside a Metric's name. */
 export function QuickLookButton({ slug, name, className }: { slug: string; name: string; className?: string }) {
   return (
-    <button type="button" aria-label={`Quick look at ${name}`} title="Quick look" onClick={(e) => { e.stopPropagation(); openQuickLook(slug); }} className={className ?? "relative z-10 ml-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 max-md:opacity-100 max-sm:size-11"}>
+    <Button type="button" variant="ghost" size="icon-xs" aria-label={`Quick look at ${name}`} title="Quick look" onClick={(e) => { e.stopPropagation(); openQuickLook(slug); }} className={className ?? "relative z-10 ml-1 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100 max-sm:size-11"}>
       <PanelRightOpen aria-hidden className="size-3.5" />
-    </button>
+    </Button>
   );
 }

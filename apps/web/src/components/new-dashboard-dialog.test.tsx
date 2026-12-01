@@ -75,7 +75,7 @@ describe("the New dashboard window", () => {
     await click(host.querySelector("button")!);
     expect(radios("way").find((r) => r.checked)!.value).toBe(way);
     expect(radios("template")).toHaveLength(way === "template" ? 1 : 0);
-    expect(document.activeElement).toBe(way === "template" ? radios("way")[1] : nameField());
+    expect(document.activeElement).toBe(way === "template" ? box().querySelectorAll("[role=radio]")[1] : nameField());
     expect(calls.offer).not.toHaveBeenCalled();
   });
 
@@ -139,7 +139,7 @@ describe("the New dashboard window", () => {
     calls.draw.mockImplementation(async (some: { packId: string }[]) => some.map((p) => drawing(true, !p.packId.endsWith("-1"))));
     await show();
     await choose("pack");
-    expect([...box().querySelectorAll("ul .font-medium")].map((e) => e.textContent)).toEqual(names);
+    expect([...box().querySelectorAll("ul [data-slot=field-content] > [data-slot=field-label]")].map((e) => e.textContent)).toEqual(names);
   });
 
   it("says so where the Marketplace cannot be reached, keeps the other ways, and asks again next time", async () => {

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { AskNoteMetrics } from "@/components/ask-note-metrics";
 import { DeleteMetrics } from "@/components/delete-metrics";
 import { Button } from "@/components/ui/button";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { ASK_NOTE_MANY } from "@ziffr/core/ask-note";
 
 /** The id the checkboxes name in their `form` attribute. */
@@ -44,7 +45,7 @@ function useTicks(list: string) {
 export function MetricTick({ id, slug, name, derived }: { id: number; slug: string; name: string; derived: boolean }) {
   return (
     <label className="flex size-11 cursor-pointer items-center justify-center">
-      <input type="checkbox" name="metric" value={slug} form={FORM} data-id={id} data-derived={derived ? name : undefined} aria-label={`Select ${name}`} className="size-4" />
+      <NativeCheckbox name="metric" value={slug} form={FORM} data-id={id} data-derived={derived ? name : undefined} aria-label={`Select ${name}`} />
     </label>
   );
 }
@@ -54,7 +55,7 @@ export function SelectAllMetrics({ list }: { list: string }) {
   const { picked, shown } = useTicks(list);
   return (
     <label className="flex size-11 cursor-pointer items-center justify-center">
-      <input type="checkbox" aria-label="Select all" className="size-4" checked={shown > 0 && picked === shown} ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < shown; }} onChange={(e) => tickAll(e.target.checked)} />
+      <NativeCheckbox aria-label="Select all" checked={shown > 0 && picked === shown} ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < shown; }} onChange={(e) => tickAll(e.target.checked)} />
     </label>
   );
 }
@@ -78,7 +79,6 @@ export function MetricExportBar({ max, list, canDelete }: { max: number; list: s
   const [deleting, setDeleting] = useState<number[] | null>(null);
   const [asking, setAsking] = useState<number[] | null>(null);
   const { count, note } = words(picked, derived, max);
-  const link = "min-h-11 min-w-11 px-1 text-sm underline";
   return (
     <>
     <form id={FORM} method="get" action="/metric-values" className={picked === 0 ? "sr-only" : "stock sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-card)] p-3 text-sm shadow-lg md:bottom-3"}>
@@ -89,8 +89,8 @@ export function MetricExportBar({ max, list, canDelete }: { max: number; list: s
       <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3">
         {/* Nothing out of sight can be reached by keyboard: these two exist only while the bar shows, and the button
             below is disabled until then. On a phone the table head, and its "Select all" box, are not shown. */}
-        {picked > 0 && picked < shown && <button type="button" onClick={() => tickAll(true)} className={`${link} sm:hidden`}>Select all</button>}
-        {picked > 0 && <button type="button" onClick={() => { tickAll(false); boxes()[0]?.focus(); }} className={link}>Clear</button>}
+        {picked > 0 && picked < shown && <Button type="button" variant="ghost" className="min-h-11 sm:hidden" onClick={() => tickAll(true)}>Select all</Button>}
+        {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 sm:min-h-9" onClick={() => { tickAll(false); boxes()[0]?.focus(); }}>Clear</Button>}
         {picked > 0 && canDelete && (
           <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={picked > ASK_NOTE_MANY} onClick={() => setAsking(ids)}>
             <MessageSquarePlus aria-hidden /> Ask for a note…

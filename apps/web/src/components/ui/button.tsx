@@ -30,6 +30,8 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7",
         "icon-lg": "size-9",
+        // A button that reads as a link among words (with variant="link"): the size of the text around it, and it wraps.
+        text: "h-auto justify-start gap-1 p-0 text-left text-[length:inherit] whitespace-normal",
       },
     },
     defaultVariants: {

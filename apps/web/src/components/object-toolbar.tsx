@@ -90,7 +90,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
                   ...(viewLinks ? [{ label: "View links…", icon: <Link2 aria-hidden />, go: () => { setSheet(false); setTimeout(() => showLinks("dashboard", id), 0); } }] : []),
                   ...(theme ? [{ label: "Theme…", icon: <Palette aria-hidden />, go: () => { setSheet(false); setOpen("theme"); } }] : []),
                   { label: "Versions", icon: <History aria-hidden />, go: () => { setSheet(false); setTimeout(() => openVersions(true), 0); } }] as SheetRow[]).map((r) => (
-                  <li key={r.label}><button type="button" onClick={r.go} aria-pressed={r.checked} className="flex h-11 w-full items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:text-muted-foreground">{r.icon}{r.label}{r.checked && <Check aria-hidden className="ml-auto" />}</button></li>
+                  <li key={r.label}><Button type="button" variant="ghost" onClick={r.go} aria-pressed={r.checked} className="h-11 w-full justify-start gap-3 px-2 text-left font-normal whitespace-normal [&_svg]:text-muted-foreground">{r.icon}{r.label}{r.checked && <Check aria-hidden className="ml-auto" />}</Button></li>
                 ))}
               </ul>
             </SheetContent>

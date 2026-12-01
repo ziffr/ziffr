@@ -12,6 +12,7 @@ import type { MetricActionRow } from "@ziffr/core/metric-actions";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { isActionError } from "@/lib/action-error";
 import { actionsPanel, useOpenPanel, writePanel } from "@/lib/panel-param";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 const PREFIX = actionsPanel([]);
@@ -90,8 +91,8 @@ export function MetricActionsHost() {
 /** The "N open" mark in a Widget's header, as a button that opens the panel. */
 export function OpenActionsButton({ slugs, count, label }: { slugs: string[]; count: number; label: string }) {
   return (
-    <button type="button" title={label} aria-label={label} onClick={(e) => { e.stopPropagation(); openMetricActions(slugs); }} onMouseDown={(e) => e.stopPropagation()} className="widget-text-xs flex shrink-0 items-center gap-1 rounded-md px-1 text-muted-foreground max-md:min-h-11 max-md:min-w-11 max-md:justify-center max-md:-my-2.5 max-[420px]:order-3 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+    <Button type="button" variant="ghost" size="xs" title={label} aria-label={label} onClick={(e) => { e.stopPropagation(); openMetricActions(slugs); }} onMouseDown={(e) => e.stopPropagation()} className="widget-text-xs h-auto px-1 font-normal text-muted-foreground max-md:min-h-11 max-md:min-w-11 max-md:-my-2.5 max-[420px]:order-3">
       <MessageSquare aria-hidden className="size-[1.15em]" /><span className="fig">{count}</span>
-    </button>
+    </Button>
   );
 }

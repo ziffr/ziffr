@@ -17,7 +17,7 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 
 | You need | Take | Note |
 | --- | --- | --- |
-| To do something | `ui/button` `Button` | One `default` button per screen, dialog or [Settings section](#a-settings-form) for the main action; `outline` for the others, `ghost` in toolbars and rows, `destructive` to delete |
+| To do something | `ui/button` `Button` | One `default` button per screen, dialog or [Settings section](#a-settings-form) for the main action; `outline` for the others, `ghost` in toolbars and rows, `destructive` to delete. A button that reads as a link among words: `variant="link" size="text"` |
 | To go somewhere | `Link` with `buttonVariants()`, or a plain link | A link goes to an address, a button acts |
 | One line of words or a number | `ui/input` `Input` | `type` says which: `email`, `number`, `search`, `date`. A phone then shows the right keyboard or picker |
 | Several lines | `ui/textarea` `Textarea` | |
@@ -26,6 +26,7 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 | One choice of two to five, all in sight | `ui/radio-group` `RadioGroup` | Each in a labelled row |
 | A switch between two to four views or measures | `ui/toggle-group` `ToggleGroup` | `ui/toggle` for a single one. For parts of a page, use tabs |
 | Yes or no, saved with the form | `ui/checkbox` `Checkbox` | |
+| A checkbox in a plain form, ticked or read through the page | `ui/native-checkbox` `NativeCheckbox` | Only where the page reads the boxes itself, such as a list sent as a `GET`. Else `Checkbox` |
 | On or off, in effect at once | `ui/switch` `Switch` | |
 | A field with a unit, icon or button inside | `ui/input-group` `InputGroup` | |
 | Label, help and error around a control | `ui/field` `Field`, in `FieldGroup`; `FieldSet` for a group | Replaces hand-spaced `div`s. `FieldError` sits under its field |

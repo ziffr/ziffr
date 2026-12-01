@@ -21,12 +21,12 @@ describe("where a Pack's numbers come from", () => {
 
   it("lists every number with where it comes from, what is included and what is still needed", () => {
     for (const words of ["Where the numbers come from", "Another system sends it: CRM", "Fill it from Google Sheets (template included); you connect it.", "Ziffr calculates it from Closed this quarter", "Ask a person, or another system sends them", "Included", "Dashboard: Forecast", "What you still need", "Someone to ask, or a system that sends the values, for Hours and Tickets", "An Approver for the Workflow Weekly"]) expect(html, words).toContain(words);
-    expect(html).toContain("<th scope=\"row\"");
+    expect(html).toMatch(/<th [^>]*scope="row"/);
     expect(html).not.toContain("does not say");
   });
 
   it("names numbers with the same answer on one row", () => {
-    expect(html).toContain(">Hours, Tickets</th>");
+    expect(html).toMatch(/<th [^>]*scope="row"[^>]*>Hours, Tickets<\/th>/);
     expect(html.match(/Ask a person, or another system sends them/g)).toHaveLength(1);
   });
 

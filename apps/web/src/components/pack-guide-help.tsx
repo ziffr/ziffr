@@ -34,9 +34,9 @@ export function PackGuideList({ entries, onOpen }: { entries: InstalledGuideEntr
       <ul className="mt-1 flex flex-col">
         {entries.map((e) => (
           <li key={e.installId}>
-            <button type="button" className="flex min-h-9 w-full items-center gap-2 text-left font-medium underline-offset-4 hover:underline" onClick={() => onOpen(e.installId)}>
+            <Button type="button" variant="link" size="text" className="min-h-9 w-full gap-2" onClick={() => onOpen(e.installId)}>
               <BookOpen aria-hidden className="size-4 shrink-0" />{e.name}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

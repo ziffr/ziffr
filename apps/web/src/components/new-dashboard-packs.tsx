@@ -13,6 +13,8 @@ import { drawMarketplacePacks, offerDashboardPacks } from "@/app/pack-actions";
 import { marketplaceSetUpPath, packSetUpPath, PACKS_PAGE } from "@/app/use-pack/paths";
 import { PackCardPicture } from "@/app/settings/packs/marketplace-card";
 import { buttonVariants } from "@/components/ui/button";
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 
@@ -94,24 +96,26 @@ export function DashboardPackChoices({ offer, picked, onPick, viewer, numberStyl
               : "No Pack with a dashboard can be shown here just now."}
       </p>
       {packs.length > 0 && (
-        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Packs with a dashboard">
-          {packs.map((p) => (
-            <li key={p.id} className="min-w-0">
-              <label className={cn("flex h-full cursor-pointer flex-col overflow-hidden rounded-[var(--radius-card)] border text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === p.id ? "border-[var(--foreground)] bg-muted" : "border-input")}>
-                <PackCardPicture name={`${p.id}@${p.version}`} drawing={p.drawing} viewer={viewer} numberStyle={numberStyle} />
-                <span className="flex min-h-11 items-start gap-2 p-2.5">
-                  <input type="radio" name="pack" checked={picked === p.id} onChange={() => onPick(p.id)} className="mt-0.5 accent-[var(--foreground)]" />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="font-medium">{p.name}</span>
-                    <span className="block text-xs text-muted-foreground">{p.description ?? p.drawing.line ?? p.summary}</span>
-                    {p.author && <span className="mt-1 block text-xs text-muted-foreground">By {p.author}{p.newCreator ? ", New creator" : ""}</span>}
-                    {p.installed && <span className="mt-1 flex items-center gap-1 text-xs"><Check aria-hidden className="size-3" /> Installed</span>}
-                  </span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <RadioGroup name="pack" aria-label="Packs with a dashboard" value={picked} onValueChange={(v) => onPick(v as string)}>
+          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Packs with a dashboard">
+            {packs.map((p) => (
+              <li key={p.id} className="min-w-0">
+                <FieldLabel className="h-full items-stretch gap-0 overflow-hidden">
+                  <PackCardPicture name={`${p.id}@${p.version}`} drawing={p.drawing} viewer={viewer} numberStyle={numberStyle} />
+                  <Field orientation="horizontal">
+                    <RadioGroupItem value={p.id} />
+                    <FieldContent className="min-w-0 [overflow-wrap:anywhere]">
+                      <FieldTitle>{p.name}</FieldTitle>
+                      <FieldDescription>{p.description ?? p.drawing.line ?? p.summary}</FieldDescription>
+                      {p.author && <FieldDescription>By {p.author}{p.newCreator ? ", New creator" : ""}</FieldDescription>}
+                      {p.installed && <span className="mt-1 flex items-center gap-1 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>}
+                    </FieldContent>
+                  </Field>
+                </FieldLabel>
+              </li>
+            ))}
+          </ul>
+        </RadioGroup>
       )}
       <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline" })}><Package aria-hidden /> All Packs</Link>
     </div>
