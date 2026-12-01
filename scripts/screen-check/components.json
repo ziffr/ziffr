@@ -17,7 +17,6 @@
     "apps/web/src/components/front-page.tsx": { "<table>": 1 },
     "apps/web/src/components/help-panel.tsx": { "<button>": 3 },
     "apps/web/src/components/larger-screen-note.tsx": { "<button>": 1 },
-    "apps/web/src/components/limits-form.tsx": { "<input>": 1 },
     "apps/web/src/components/make-deck-dialog.tsx": { "<input>": 2, "<select>": 1 },
     "apps/web/src/components/metric-actions-panel.tsx": { "<button>": 1 },
     "apps/web/src/components/metric-export-bar.tsx": { "<button>": 2, "<input>": 2 },

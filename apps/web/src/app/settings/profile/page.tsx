@@ -1,8 +1,9 @@
-// Your profile (spec 0006, ticket #94): your name and colour, the address you signed in with, and signing out.
+// Your profile (spec 0006, ticket #94): your name and colour, the address you signed in with, and signing out. The
+// reference screen for a settings form (spec 0079): one card per matter, each with its own Save.
 import { currentActor } from "@/lib/viewer";
 import { isDemo, signedIn } from "@/lib/auth";
 import { myProfile, PERSON_COLORS } from "@ziffr/core/profile";
-import { PageHeader } from "@/components/page-header";
+import { FormPage } from "@/components/page-templates";
 import { ProfileForm } from "./form";
 import { myBusinessFunction } from "@ziffr/core/business-function";
 import { BusinessFunctionForm } from "./business-function-form";
@@ -20,11 +21,10 @@ export default async function ProfilePage() {
   const fn = demo || actor.role === "guest" ? undefined : await myBusinessFunction(actor);
   const email = demo ? me.email : ((await signedIn())?.verifiedEmail ?? null);
   return (
-    <>
-      <PageHeader title="Your profile" sub="How others see you in every workspace you belong to." />
+    <FormPage title="Your profile" sub="How others see you in every workspace you belong to.">
       <ProfileForm name={me.name} color={me.color} colors={[...PERSON_COLORS]} email={email} demo={demo} />
       {fn !== undefined && <BusinessFunctionForm value={fn} />}
-      {limits && <div className="mt-8 max-w-xl"><LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} /></div>}
-    </>
+      {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
+    </FormPage>
   );
 }
