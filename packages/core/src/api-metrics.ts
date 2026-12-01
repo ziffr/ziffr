@@ -393,8 +393,11 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note,
   };
   const named = p.sources === undefined ? undefined : sourcesFrom(p.sources);
-  // While the Teams preview is off a program is not told of a stored `teams`, so leaving it out does not remove it.
-  const sources = named && !teamsPreview() && (metric.sources as SourceId[] | null)?.includes("teams") && !named.includes("teams") ? [...named, "teams" as const] : named;
+  // While the Teams preview is off, a refusal that lists a Metric's Sources leaves a stored `teams` out. A list that
+  // keeps every other stored Source therefore keeps it too; one that narrows the Sources is taken as written.
+  const stored = (metric.sources ?? []) as SourceId[];
+  const unseen = named && !teamsPreview() && stored.includes("teams") && stored.every((s) => s === "teams" || named.includes(s));
+  const sources = unseen ? [...new Set<SourceId>([...named, "teams"])] : named;
   if (sources && metric.formula) throw new MetricChangeRefused("A Derived Metric is computed; values do not arrive for it.");
   const workflow = p.workflow === undefined ? undefined : await checkWorkflowChoice(actor, creator, metric, p.workflow);
   // Tag words are untrusted: checked before the first change.
