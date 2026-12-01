@@ -81,6 +81,9 @@
 /* A card's edge: a hairline and a soft shadow. A Theme with plain cards, and High contrast, set `--card-edge` instead.
  * The fallback is written here, not on :root, so that it takes the hairline colour of the themed area it is drawn in. */
 @utility card-edge { box-shadow: var(--card-edge, 0 0 0 1px var(--border), var(--shadow-card)); }
+/* The edge of what floats (menus, dialogs, panels): the same hairline and soft shadow. It does not follow
+ * `--card-edge`, because a popup needs its edge in a Theme with plain cards too. */
+@utility popup-edge { box-shadow: 0 0 0 1px var(--border), var(--shadow-card); }
 .stock {
   background-color: var(--card);
   color: var(--card-foreground);
