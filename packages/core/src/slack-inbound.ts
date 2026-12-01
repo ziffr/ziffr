@@ -3,7 +3,8 @@
 // is taken only in the thread of a Delivery that was sent, from the Slack user that Delivery's recipient is matched
 // to now, within 30 days, once per event; then it goes the way an email reply goes (reply-routing.ts). The same checks
 // stand before a window opens (**Add a note**, **Enter all**) and before what was typed into it is taken
-// (slack-window.ts).
+// (slack-window.ts). A person's own message in the direct message outside a thread answers no Delivery: it is a link
+// code, or a value sent without being asked (spec 0077, slack-capture.ts).
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
@@ -21,6 +22,7 @@ import { trialEnded } from "./trials";
 import { mayAnswer } from "./practice";
 import { closeQuestions, questionsIn } from "./note-question";
 import { SLACK_ANSWER_BUTTONS } from "./slack-buttons";
+import { isSlackCapturePress, pressedSlackCapture, takeUnaskedSlack } from "./slack-capture";
 import { openEntryWindow, openNotesWindow, SLACK_WINDOWS, slackSay, takeWindow } from "./slack-window";
 import { personBlocked } from "./user-block";
 
@@ -31,7 +33,7 @@ export const MAX_SLACK_BYTES = 64 * 1024;
 export const MAX_SLACK_INTERACTION_BYTES = 640 * 1024;
 /** Replies taken for one Delivery (2 more for each figure of a Combined Prompt, at most 60); more are ignored. */
 export const MAX_SLACK_REPLIES_PER_DELIVERY = 20;
-/** Answers the bot gives in a minute to messages outside a thread (hints, link codes), per workspace. */
+/** Answers the bot gives in a minute to what it does not take (hints, link codes, refusals), per workspace. */
 const MAX_ANSWERS_PER_MINUTE = 10;
 /** How long a Delivery takes replies in its thread. */
 const REPLY_DAYS = 30;
@@ -50,6 +52,7 @@ export function slackSigned(timestamp: string | null, signature: string | null, 
 /** What became of an event or a button press, for Slack's logs and ours; never more than the outcome's name. */
 export type SlackOutcome =
   | "recorded" | "refused" | "form_link" | "replied" | "corrected" | "noted" | "closed" | "approved" | "stopped" | "linked" | "hint"
+  | "captured" | "asked" | "undone" | "limited"
   | "opened" | "taken" | "unknown_team" | "unknown_thread" | "expired" | "wrong_user" | "duplicate" | "too_many" | "empty" | "ignored" | "disconnected";
 
 type Obj = Record<string, unknown>;
@@ -105,18 +108,20 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
   const threadTs = TS.test(str(e.thread_ts)) ? str(e.thread_ts) : null;
   const ts = TS.test(str(e.ts)) ? str(e.ts) : null;
   if (!threadTs || threadTs === ts) {
-    // Outside a thread: a link code, or a hint. Guessing which message it answers could record a number for the
-    // wrong Metric. The bot answers these at most ten times a minute per workspace, so a flood of messages cannot use
-    // up the Slack workspace's budget for real Deliveries.
-    const { count } = await db().from("slack_events").select("id", { count: "exact", head: true }).eq("workspace_id", bot.workspaceId).in("outcome", ["hint", "linked", "refused"]).gt("received_at", new Date(Date.now() - 60_000).toISOString());
-    const quiet = (count ?? 0) >= MAX_ANSWERS_PER_MINUTE;
+    // Outside a thread: a link code, a value sent without being asked, or a hint. Which message it might answer is
+    // never guessed: that could record a number for the wrong Metric.
     if (/\bZIF-[A-Z2-7]{16}\b/i.test(text)) {
+      const quiet = await keepsQuiet(bot);
       // A code still links when the bot keeps quiet: a flood by others must not stop someone linking.
       const name = await linkSlackByCode(bot, user, text);
       if (!quiet) await slackSay(bot, channel, null, user, name ? `Linked: you get Ziffr messages for ${name} here.` : "That code is not known or has run out. Make a new one on the Connectors page in Ziffr.");
       return none(name ? "linked" : "refused");
     }
-    if (quiet) return none("too_many");
+    if (ownWords(e, text)) {
+      const taken = await takeUnaskedSlack(bot, { user, channel, text, quiet: () => keepsQuiet(bot) }, effects.submission);
+      if (taken) return none(taken);
+    }
+    if (await keepsQuiet(bot)) return none("too_many");
     await slackSay(bot, channel, null, user, "To answer, reply in the thread of the message you are answering.");
     return none("hint");
   }
@@ -138,13 +143,27 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
   return at(outcome === "unknown_token" ? "unknown_thread" : outcome);
 }
 
+// Whether the app has answered this workspace often enough this minute, so that a flood of messages cannot use up the
+// Slack workspace's budget for real Deliveries.
+async function keepsQuiet(bot: SlackBot) {
+  const { count } = await db().from("slack_events").select("id", { count: "exact", head: true }).eq("workspace_id", bot.workspaceId).in("outcome", ["hint", "linked", "refused", "limited"]).gt("received_at", new Date(Date.now() - 60_000).toISOString());
+  return (count ?? 0) >= MAX_ANSWERS_PER_MINUTE;
+}
+
+// Only words the sender typed for this message, outside any thread: no command, nothing forwarded or shared (an
+// attachment), no file, nothing edited and nothing an app posted in their name. Anything else may not be theirs.
+function ownWords(e: Obj, text: string) {
+  return Boolean(text) && !text.startsWith("/") && ["thread_ts", "attachments", "files", "edited", "app_id", "bot_profile"].every((key) => e[key] === undefined);
+}
+
 /** What a press or a window sets off. `later` runs work after Slack was answered, which it expects within three
  * seconds; without it the work runs at once and its outcome is answered. */
 export type SlackInteractionEffects = { submission?: SubmissionEffects; later?: (work: () => Promise<void>) => void };
 
 /** Takes one interactivity request, already checked to be signed: a button press or a submitted window. Only a Ziffr
  * button, on a message a Delivery was sent as or on the question answering it, or a window Ziffr opened, from the Slack
- * user that Delivery's recipient is matched to. */
+ * user that Delivery's recipient is matched to; or an Undo, choice or Yes button under a value sent without being
+ * asked, from its sender (slack-capture.ts). */
 export async function receiveSlackInteraction(payload: unknown, effects: SlackInteractionEffects = {}): Promise<SlackOutcome> {
   const p = obj(payload);
   if (p.type === "view_submission") return submitted(p, effects);
@@ -158,19 +177,25 @@ export async function receiveSlackInteraction(payload: unknown, effects: SlackIn
   const { data: claim, error } = await db().from("slack_events").insert({ event_id: pressId, team_id: bot.teamId, workspace_id: bot.workspaceId, outcome: "taken" }).select("id").single();
   if (error?.code === "23505") return "duplicate";
   if (error || !claim) throw new Error("The Slack button press could not be recorded.");
-  const outcome = await pressed(bot, p);
+  const outcome = await pressed(bot, p, effects.submission);
   await db().from("slack_events").update({ outcome }).eq("id", claim.id);
   return outcome;
 }
 
-async function pressed(bot: SlackBot, p: Obj): Promise<SlackOutcome> {
+async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): Promise<SlackOutcome> {
   const action = obj(Array.isArray(p.actions) ? p.actions[0] : null);
   const container = obj(p.container);
   const channel = str(container.channel_id);
   const ts = str(container.message_ts);
+  const presser = str(obj(p.user).id);
+  if (isSlackCapturePress(str(action.action_id))) {
+    if (!isSlackId(channel) || !TS.test(ts) || !isSlackId(presser)) return "ignored";
+    const blocks = obj(p.message).blocks;
+    const said = str(obj(obj(Array.isArray(blocks) ? blocks[0] : null).text).text).slice(0, 3000);
+    return pressedSlackCapture(bot, { user: presser, channel, ts, data: str(action.value).slice(0, 100), said, quiet: () => keepsQuiet(bot) }, submission);
+  }
   const id = Number(str(action.value));
   if (!Number.isSafeInteger(id) || id <= 0 || !isSlackId(channel) || !TS.test(ts)) return "ignored";
-  const presser = str(obj(p.user).id);
   // The buttons under a question stand on Ziffr's answer in the thread, not on the message itself.
   if (action.action_id === SLACK_ANSWER_BUTTONS.addNote || action.action_id === SLACK_ANSWER_BUTTONS.noNote) return questionPressed(bot, p, { id, channel, ts, presser, adds: action.action_id === SLACK_ANSWER_BUTTONS.addNote });
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, created_at")
