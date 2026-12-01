@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARCHIVED_REFUSAL } from "./archived-metrics";
 import { db } from "./db";
-import { JANUARY, periodStart } from "./periods";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
+import { readForReplacing, replaceValue } from "./replace-value";
 import { openRows } from "./sealed-columns";
 import { decideCorrection } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
@@ -87,6 +88,34 @@ const CASES: Case[] = [
   { name: "of a period condensed meanwhile", says: /condensed/i, leaves: [5], happens: async (t) => { await condense(t); } },
   { name: "refused by the database for another reason", says: NOT_SAVED, leaves: [5], happens: async (_t, row) => ({ ...row, value: "not a number" }) },
 ];
+
+describe("the period of a replaced value", () => {
+  const lastMonth = () => shiftPeriod(thisMonth(), "month", -1);
+
+  it("bounds the read and the write", async () => {
+    const t = await team();
+    const observation = await t.w.value(t.m.id, thisMonth(), 5, t.ben);
+    const place = { workspaceId: t.w.id, metricId: t.m.id, period: thisMonth() };
+    const elsewhere = { ...place, period: lastMonth() };
+    expect(await readForReplacing(elsewhere, observation)).toBeNull();
+    const was = await readForReplacing(place, observation);
+    await expect(replaceValue(elsewhere, was!, 8, true)).rejects.toThrow(CHANGED);
+    expect(await valuesOf(t.m.id)).toMatchObject([{ value: 5, original_value: null }]);
+  });
+
+  it("keeps a Correction about another period from writing", async () => {
+    const t = await team();
+    const observation = await t.w.value(t.m.id, thisMonth(), 5, t.ben);
+    const actionId = await t.w.action({ metric_id: t.m.id, period_start: lastMonth(), asker_id: t.sara, assignee_id: t.ben, observation_id: observation });
+    const { data, error } = await db().from("thread_messages").insert({ action_id: actionId, author_id: t.ben, body: "It was 8.", correction_value: 8, correction_status: "proposed", workspace_id: t.w.id }).select("id").single();
+    expect(error).toBeNull();
+    const effects = { notifyDecision: vi.fn(async () => {}), afterValue: vi.fn(async () => [] as string[]) };
+    await expect(decideCorrection(t.w.actor(t.sara), data!.id as number, true, effects)).rejects.toThrow(CHANGED);
+    expect(await valuesOf(t.m.id)).toMatchObject([{ value: 5, original_value: null }]);
+    expect(await messages(actionId)).toEqual(["proposed"]);
+    expect(effects.afterValue).not.toHaveBeenCalled();
+  });
+});
 
 describe("an accepted Correction", () => {
   /** Ben's value of 5 (unless the period is left empty) and his proposal of 8, in a locked period. */
