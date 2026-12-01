@@ -131,7 +131,7 @@ export async function heldBack(workspaceId: string, way: WayOut, reaches: Reache
 
 /** Whether Ziffr may answer a chat that wrote to it: in a Practice Workspace only the account recorded for its person,
  * never whoever else writes to the bot. */
-export async function mayAnswer(workspaceId: string, way: "slack" | "telegram", destination: string): Promise<boolean> {
+export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" | "teams", destination: string): Promise<boolean> {
   const madeFor = await practiceFor(workspaceId);
   return madeFor === null || !(await heldBack(workspaceId, way, { recipientId: madeFor, destination }));
 }

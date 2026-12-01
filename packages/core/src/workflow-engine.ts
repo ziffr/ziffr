@@ -32,6 +32,7 @@ import { startAsking, stepOf, type AskingRun } from "./asking-run";
 import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { releaseRunningTotals, stopWaiting } from "./lock-wait";
+import { readForReplacing, replaceValue } from "./replace-value";
 import { periodsToJudgeAgain, undosOf } from "./undo-recheck";
 
 /** A Metric with its Workflow and the period at hand. `asOf` is the day of the run at work (pretended in the demo);
@@ -741,9 +742,10 @@ async function openSelfCheck(ws: string, actionId: number, by: string) {
 }
 
 // Closed only while still open and still the submitter's own, in one statement: two presses at once decide once, the second is refused.
-/** Closes an Approval or Self-check that is still open and still `by`'s, once (exported for its test); throws when it is not. */
-export async function claimTask(ws: string, actionId: number, by: string, source: ChangeSource): Promise<void> {
-  const { changed } = await changeActionState(ws, actionId, { to: "closed", from: ["open"], reason: "done", guard: { purpose: "approval_or_self_check", assigneeId: by } }, source);
+/** Closes an Approval or Self-check that is still open and still `by`'s, once (exported for its test); throws when it is
+ * not. With `whileHeld` the task stays closed only if that work succeeds. */
+export async function claimTask(ws: string, actionId: number, by: string, source: ChangeSource, whileHeld?: () => Promise<void>): Promise<void> {
+  const { changed } = await changeActionState(ws, actionId, { to: "closed", from: ["open"], reason: "done", guard: { purpose: "approval_or_self_check", assigneeId: by }, whileHeld }, source);
   if (!changed) throw new Error("This check is not yours, or it is done.");
 }
 
@@ -774,29 +776,20 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) >= 1e15) throw new Error("Give the corrected value as a number.");
   const { a } = await openSelfCheck(ws, actionId, by);
   // Only the value this check is about, of this Metric in this workspace.
-  const { data: obs } = a.observation_id
-    ? await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed").eq("id", a.observation_id).eq("workspace_id", ws).eq("metric_id", a.metric_id).maybeSingle()
-    : { data: null };
-  if (!obs) throw new Error("This value is not waiting for this check.");
-  const [was] = await openRows("observations", ws, [obs as Record<string, unknown>]);
-  const original = was.original_value ?? was.value;
-  if (typeof original !== "number") throw new Error("This value could not be read.");
-  await claimTask(ws, actionId, by, source);
-  // The new value and the original are sealed for this value's row (the row keeps its id).
-  const patch = await sealRow("observations", ws, { id: obs.id, value, original_value: original });
-  delete patch.id;
-  // The number is the submitter's own now, typed by them: a value someone else had entered for them is theirs (spec 0046).
-  const target = db().from("observations").update({ ...patch, entered_by: null }).eq("id", obs.id).eq("workspace_id", ws).eq("metric_id", a.metric_id);
-  // Only the value that was read: an Undo or another change in between is not overwritten.
-  const { data: written, error: unwritten } = await (obs.value_sealed ? target.eq("value_sealed", obs.value_sealed) : target.eq("value", obs.value as number)).select("id");
-  if (!unwritten && !written?.length) throw new Error("This value changed meanwhile. Nothing was corrected.");
+  const place = { workspaceId: ws, metricId: a.metric_id as number, period: a.period_start as string };
+  const was = a.observation_id ? await readForReplacing(place, a.observation_id) : null;
+  if (!was) throw new Error("This value is not waiting for this check.");
+  // The task is claimed first, so that a confirmation at the same moment cannot decide too; it stays open when the value
+  // is not written. The number is the submitter's own now, typed by them: a value someone else had entered for them is
+  // theirs (spec 0046).
+  await claimTask(ws, actionId, by, source, () => replaceValue(place, was, value, true));
   // The notes of the value it replaced become history (spec 0064).
-  if (!unwritten) await notesAfterValue(ws, { metricId: a.metric_id, period: a.period_start, observationId: Number(obs.id), before: typeof was.value === "number" ? was.value : null, after: value, replaces: true });
+  await notesAfterValue(ws, { metricId: place.metricId, period: place.period, observationId: was.id, before: was.value, after: value, replaces: true });
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Corrected by the submitter.", correction_value: value, correction_status: "accepted" }]);
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, name").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle()).data);
   await recordAudit(ws, by, { kind: "self_check.corrected", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start, action_id: actionId } });
   await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null });
-  return (await onValue(a.metric_id, a.period_start, by, { selfChecked: obs.id as number, finish: true })).join("; ");
+  return (await onValue(a.metric_id, a.period_start, by, { selfChecked: was.id, finish: true })).join("; ");
 }
 
 /** The approver of an approval task approves; the next approver is asked, or the value is published. */

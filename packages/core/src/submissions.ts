@@ -6,7 +6,7 @@ import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArrivin
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
 import { db } from "./db";
-import { insertSealed, openNames, openOne, openRows, reserveIds, sealRow } from "./sealed-columns";
+import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
@@ -31,6 +31,7 @@ import { ownerFillStage, standInFillStage, standInLateRefusal, type Filled } fro
 import { enteredByWords, settleFilled } from "./fill-in-tell";
 import { personBlocked } from "./user-block";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
+import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED, writeRefusal, type ValuePlace } from "./replace-value";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
 import type { Action, Metric, Profile, SourceId, Token } from "./types";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
@@ -731,6 +732,50 @@ export type CorrectionEffects = {
   afterValue: (metricId: number, period: string, submitterId: string, opts?: { withheld?: boolean }) => Promise<string[]>;
 };
 
+/** The Thread message of a proposed Correction, as stored. */
+type ProposedCorrection = Record<string, unknown> & { author_id: string };
+/** What accepting a Correction wrote: the value, its numbers before and after, and whether it replaced one. */
+type WrittenCorrection = { observationId: number; before: number | null; after: number; replaces: boolean; proposed: number };
+
+/** Writes an accepted Correction's number: onto the value it is about (`target`), as the first value of a period with
+ * none, beside the others, or added the way a late value is (`apply`). Throws when nothing was written. */
+async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: { apply: LateApply | null; target: number | null; beside: boolean }): Promise<WrittenCorrection> {
+  const { workspaceId: ws, metricId, period } = place;
+  // The proposed value is sealed in the message; it is opened here and sealed again for the value's row.
+  const [opened] = await openRows("thread_messages", ws, [msg]);
+  const proposed = opened!.correction_value;
+  if (typeof proposed !== "number") throw new Error("The Correction could not be read.");
+  if (how.apply) {
+    // Added, or kept beside the others, in the one write every value takes (record-value.ts): it works on the value as
+    // it is now and under the period's lock, so two accepted at the same moment both count.
+    const rows = readKeptRows(opened!.correction_rows);
+    const rec = rows
+      ? await recordObservation(ws, { id: metricId, submission_rule: how.apply } as Metric, period, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
+        .catch((e: Error) => ({ data: null, error: { message: e.message, code: undefined } }))
+      : { data: null, error: { message: "The rows of a late value did not open.", code: undefined } };
+    if (rec.data) {
+      const { observation_id, before, after, outcome } = rec.data;
+      return { observationId: Number(observation_id), before: before === null ? null : Number(before), after: Number(after), replaces: outcome === "overwritten", proposed };
+    }
+    const error = rec.error ?? { message: "Nothing was recorded.", code: undefined };
+    const code = error.code ?? "";
+    if (code === BREAKDOWN_REFUSED || code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(code)) {
+      console.error("Accepting a Correction failed:", error.message ?? code);
+      throw new Error(LATE_ROWS_REFUSED);
+    }
+    throw await writeRefusal(place, error);
+  }
+  if (how.target === null) {
+    const observationId = await addCorrectedValue(place, proposed, msg.author_id, !how.beside);
+    return { observationId, before: null, after: proposed, replaces: !how.beside, proposed };
+  }
+  const was = await readForReplacing(place, how.target);
+  if (!was) throw new Error(VALUE_CHANGED);
+  // The submitter's own Correction is their number: it no longer counts as entered by someone else.
+  await replaceValue(place, was, proposed, msg.author_id === was.submitterId);
+  return { observationId: was.id, before: was.value, after: proposed, replaces: true, proposed };
+}
+
 /** The Metric owner accepts or declines a proposed Correction (GLOSSARY: Correction). An accepted one replaces the
  * value (the first value is kept as the original), or, for a late value on a Metric that adds up or keeps all values,
  * is added to the value as it is at that moment or kept beside the others. It goes through the Workflow again, so a
@@ -765,66 +810,20 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
   if (accept) {
-    let written: { error: { code?: string; message?: string } | null };
-    let writtenTo = target;
-    let before: number | null = null;
-    let replaces = !beside;
-    let after: number;
-    // The proposed value is sealed in the message; it is opened here and sealed again for the value's row.
-    const [opened] = await openRows("thread_messages", actor.workspaceId, [msg as Record<string, unknown>]);
-    const proposed = opened.correction_value;
-    if (typeof proposed !== "number") throw new Error("The Correction could not be read.");
-    after = proposed;
-    if (apply) {
-      // Added, or kept beside the others, in the one write every value takes (record-value.ts): it works on the value as
-      // it is now and under the period's lock, so two accepted at the same moment both count.
-      const rows = readKeptRows(opened.correction_rows);
-      const rec = rows
-        ? await recordObservation(actor.workspaceId, { id: act.metric_id, submission_rule: apply } as Metric, act.period_start, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
-          .catch((e: Error) => ({ data: null, error: { message: e.message, code: undefined } }))
-        : { data: null, error: { message: "The rows of a late value did not open.", code: undefined } };
-      written = { error: rec.data ? null : (rec.error ?? { message: "Nothing was recorded." }) };
-      if (rec.data) {
-        writtenTo = Number(rec.data.observation_id);
-        before = rec.data.before === null ? null : Number(rec.data.before);
-        after = Number(rec.data.after);
-        replaces = rec.data.outcome === "overwritten";
-      }
-    } else if (target !== null) {
-      // Only the value of this Metric in this workspace is changed.
-      const { data: obs } = await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed, submitter_id").eq("id", target).eq("workspace_id", actor.workspaceId).eq("metric_id", act.metric_id).maybeSingle();
-      if (!obs) throw new Forbidden();
-      const [was] = await openRows("observations", actor.workspaceId, [obs as Record<string, unknown>]);
-      const original = was.original_value ?? was.value;
-      if (typeof was.value === "number") before = was.value;
-      if (typeof original !== "number") throw new Error("The Correction could not be saved. Try again in a moment.");
-      const sealedNow = await sealRow("observations", actor.workspaceId, { id: target, value: proposed, original_value: original });
-      delete sealedNow.id;
-      // The submitter's own Correction is their number: it no longer counts as entered by someone else.
-      if (msg.author_id === obs.submitter_id) sealedNow.entered_by = null;
-      written = await db().from("observations").update(sealedNow).eq("id", target).eq("workspace_id", actor.workspaceId).eq("metric_id", act.metric_id);
-    } else {
-      // The new value's id is taken first: its number is sealed for that row.
-      const [id] = await reserveIds("observations", 1);
-      writtenTo = id!;
-      const sealedNew = await sealRow("observations", actor.workspaceId, { id, value: proposed });
-      written = await db().from("observations").insert({ ...sealedNew, metric_id: act.metric_id, period_start: act.period_start, submitter_id: msg.author_id, source: "web_form", workspace_id: actor.workspaceId });
+    const place = { workspaceId: actor.workspaceId, metricId: act.metric_id, period: act.period_start };
+    let written: WrittenCorrection;
+    try {
+      written = await writeCorrection(place, msg as ProposedCorrection, { apply, target, beside });
+    } catch (e) {
+      // Nothing was written (it changed, went or was refused in the meantime): the Correction stays proposed.
+      const { error } = await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
+      if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
+      throw e;
     }
-    // The value was not written (archived in the meantime, or the database refused it): the Correction stays proposed.
-    if (written.error) {
-      // The database's own words stay in the server log; the person gets Ziffr's.
-      if (written.error.code === CONDENSED_CODE) {
-        await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
-        throw new Error(await condensedWords(actor.workspaceId, act.metric_id, act.period_start));
-      }
-      if (written.error.code !== ARCHIVED_CODE) console.error("Accepting a Correction failed:", written.error.message ?? written.error.code);
-      await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
-      if (apply && (written.error.code === BREAKDOWN_REFUSED || written.error.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(written.error.code ?? ""))) throw new Error(LATE_ROWS_REFUSED);
-      throw new Error(written.error.code === ARCHIVED_CODE ? ARCHIVED_REFUSAL : "The Correction could not be saved. Try again in a moment.");
-    }
+    const { observationId, before, after, replaces, proposed } = written;
     // The replaced value's notes become history; the note sent with the proposal is now the period's (spec 0064).
-    await notesAfterValue(actor.workspaceId, { metricId: act.metric_id, period: act.period_start, observationId: Number(writtenTo), before, after, replaces });
-    await decideProposedNote(actor.workspaceId, messageId, { metricId: act.metric_id, period: act.period_start, observationId: Number(writtenTo), sameNumber: replaces && before === proposed });
+    await notesAfterValue(actor.workspaceId, { metricId: act.metric_id, period: act.period_start, observationId, before, after, replaces });
+    await decideProposedNote(actor.workspaceId, messageId, { metricId: act.metric_id, period: act.period_start, observationId, sameNumber: replaces && before === proposed });
   }
   // A declined proposal takes its note with it: it never was a Value Note.
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);

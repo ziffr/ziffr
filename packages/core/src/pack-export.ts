@@ -203,10 +203,11 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     used.add(k);
     return k;
   };
-  // Only rows of the actor's Workspace, by the ids picked: an id of another Workspace finds nothing.
+  // Only rows of the actor's Workspace, by the ids picked: an id of another Workspace finds nothing. In the order of
+  // their ids, so the keys and the left-out list come out the same every time.
   const rows = async (table: string, idList: number[], cols: string) => {
     if (!idList.length) return [] as Row[];
-    const { data } = await db().from(table).select(cols).eq("workspace_id", ws).in("id", idList);
+    const { data } = await db().from(table).select(cols).eq("workspace_id", ws).in("id", idList).order("id");
     return (data ?? []) as unknown as Row[];
   };
   const seen = await seenMetrics(actor);

@@ -17,7 +17,7 @@ export function FontsPicker({ value, tokens, teamDefault, help, onChange }: { va
   const helpId = useId();
   const field = (
     <label className="flex min-w-0 items-center gap-1.5 text-sm">
-      {/* One piece, so that where a settings screen puts a label above its field (phone-fields), the icon stays beside the word. */}
+      {/* One span, so the icon stays beside its word where a page stacks a label above its field. */}
       <span className="flex shrink-0 items-center gap-1.5">
         <Type aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         Fonts

@@ -13,6 +13,7 @@ import { TEAMS_APPROVAL_DONE, TEAMS_REPLIES_PER_DELIVERY, TEAMS_STOPPED, TEAMS_T
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { setQuickAdd } from "./workspace-settings";
 
 let teams: Awaited<ReturnType<typeof fakeTeams>>;
 beforeAll(async () => { teams = await fakeTeams(); });
@@ -182,8 +183,9 @@ describe("a number typed to the Teams bot", () => {
     expect(posted(chat).at(-1)).toContain(String(data!.name));
   });
 
-  it("is refused while no request is open", async () => {
-    const { chat, m } = await setup();
+  it("is refused while no request is open, where values are not taken unasked", async () => {
+    const { w, sara, chat, m } = await setup();
+    await setQuickAdd(w.actor(sara), false);
     await send(chat, { text: "14" });
     expect(await values(m.id)).toEqual([]);
     expect(posted(chat).filter((b) => b.includes("Field visits"))).toEqual([]);
@@ -193,6 +195,7 @@ describe("a number typed to the Teams bot", () => {
     const { w, sara, ann, chat, m, prompt } = await setup();
     const other = await w.metric(sara, { name: "Calls" });
     await w.token(other.id, ann);
+    await setQuickAdd(w.actor(sara), false);
     await prompt();
     await prompt(other.id);
     for (let i = 0; i < 12; i++) await send(chat, { text: "14" });
