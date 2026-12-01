@@ -113,11 +113,15 @@ describe("a value sent to the bot without being asked", () => {
 
   it("offers no choice for a value of a message that was partly recorded, as it is not kept", async () => {
     const s = await setup();
-    expect(await send(text(s.user, "Calories 900, 5"))).toBe("captured");
+    const weight = await s.w.metric(s.sara, { name: "Weight", unit: "kg", period: "day", sources: ["web_form", "telegram"] });
+    await s.w.token(weight.id, s.ann);
+    // The unit sets the second value apart: a bare number there might correct the first, and neither would be recorded.
+    expect(await send(text(s.user, "Calories 900; 81 kg"))).toBe("captured");
     const unsure = said(s.user).find((a) => a.text.includes("Which Metric is"))!;
     expect(unsure.buttons).toEqual([]);
     expect(unsure.text).toContain("send this value again on its own");
-    expect(await count(s.m.id)).toBe(1);
+    expect([await count(s.m.id), await count(weight.id)]).toEqual([1, 0]);
+    expect(await listKeptMessages(s.actor)).toEqual([]);
   });
 
   it("holds the kept message for a pick that reaches the capture operation directly", async () => {
