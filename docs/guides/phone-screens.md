@@ -54,7 +54,7 @@ A screen gets its phone form from one of these, not from media queries of its ow
 
 ### App shell and bottom tab bar
 
-`components/app-shell.tsx`. Below 768 px the sidebar gives way to a tab bar: Dashboards, Metrics, Schedule, Search and More. More lists the rest in a bottom sheet. It is the one way around on a phone.
+`components/app-shell.tsx`. Below 768 px the sidebar gives way to a tab bar: Home (with the count of what waits for the person), Dashboards, Metrics, Search and More. More lists the rest in a bottom sheet, with the Schedule first. It is the one way around on a phone.
 
 The bar and the rows of More come from `components/ui/tab-bar.tsx`. The bar is 52 px high, plus the device's safe area. Something that sticks to the bottom of a page stands above it (`bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]` or more).
 

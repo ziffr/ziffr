@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
-import { dueValueCount, getPeopleIn, getProfiles } from "@/lib/data";
+import { getPeopleIn, getProfiles } from "@/lib/data";
+import { waitingCount } from "@ziffr/core/waiting-count";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo-mode";
@@ -161,7 +162,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const offersTrials = demo && Boolean((await whatThisZiffrOffers()).trial);
   // Only the real person behind the session, never a demo visitor.
   const installationAdmin = person ? await isInstallationAdmin({ personId: person }) : false;
-  const due = await dueValueCount();
+  const due = await waitingCount(actor);
   // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
   const pinned = await pinnedDashboards(await currentActor());
   const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: await demoEnabled(), sendFeedback: !practice && hostedByCloud(await settingsInEffect()) };

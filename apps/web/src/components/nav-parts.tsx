@@ -17,6 +17,7 @@ export type NavItem = { href: string; label: string };
 export const MAIN: NavItem[] = [
   // Watch and explain, present (spec 0010, spec 0013), then the numbers themselves.
   { href: "/dashboards", label: "Dashboards" },
+  { href: "/schedule", label: "Schedule" },
   { href: "/decks", label: "Decks" },
   { href: "/metrics", label: "Metrics" },
   { href: "/analyze", label: "Analyze" },

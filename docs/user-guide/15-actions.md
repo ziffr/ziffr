@@ -17,7 +17,7 @@ A Workflow can have **checklist items to tick off** (see [Workflows](11-workflow
 
 ## The Actions row
 
-**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day in its **Days** view; **Asked by me** lists the ones you asked. The old address of the Actions page, `/actions`, opens **Asked by me**.
+**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day in its **Days** view; **Asked by me** lists the ones you asked. The old address of the Actions page, `/actions`, opens **Asked by me**. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
 
 ## Share Proposals: sharing an assistant prepared
 
@@ -79,7 +79,7 @@ On a phone the choices at the top (view, kind, filters) are larger so a thumb ca
 
 The view the Schedule opens on. It shows what falls on each day, as a **List** (the default), a **Week** or a **Month**; the choice is remembered in your browser. Above it, one row of choices narrows it to **All**, **Values**, **Approvals**, **Tasks** or **Questions**; on a phone the row scrolls sideways. The List shows overdue items first, then each of the next 14 days by Due Date, and today's heading says "on Home". With nothing coming, it says "Nothing in the next 14 days." and offers **Show the next 3 months**. Items without a date stay under **No date**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
 
-What is yours to do now, including Questions you asked that were answered and wait for you to close, is on **Home**, under **Waiting for you**; they are also in **Asked by me**. Days adds what Home does not hold. At its top, **Waiting for your confirmation** lists the Share Proposals prepared for you. At its bottom, the folded **Add to your calendar** holds your Calendar Link.
+What is yours to do now, including Questions you asked that were answered and wait for you to close, is on **Home**, under **Waiting for you**; they are also in **Asked by me**. Days adds what Home does not hold. At its top, **Waiting for your confirmation** lists the Share Proposals prepared for you. At its bottom, the folded **Add to your calendar** holds your Calendar Link. The number beside Home in the menu counts them.
 
 ### Asked by me
 
