@@ -4,6 +4,7 @@ import { decideCorrection, submitValue, type SubmissionEffects } from "./submiss
 import { Forbidden, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { submitObservation } from "./api-submissions";
+import { updateMetricWithKey } from "./api-metrics";
 import { db } from "./db";
 import { actionThread } from "./page-data";
 import { openRows } from "./sealed-columns";
@@ -68,10 +69,34 @@ describe("values that arrive", () => {
     const w = await ws(); const ben = await w.person("member", { slack_handle: "@ben-t" });
     const tickets = await w.metric(ben, { name: "Support tickets" }); const returns = await w.metric(ben, { name: "Return rate" });
     await w.token(tickets.id, ben); await w.token(returns.id, ben);
-    expect((await submitValue({ source: "slack", sender: "@ben-t", text: "42", workspaceId: w.id }, effects())).outcome).toBe("rejected_ambiguous");
-    expect((await submitValue({ source: "slack", sender: "@ben-t", text: "tickets 42", workspaceId: w.id }, effects())).ok).toBe(true);
+    const send = (text: string) => submitValue({ source: "slack", sender: "@ben-t", text, workspaceId: w.id }, effects());
+    expect((await send("42")).outcome).toBe("rejected_ambiguous");
+    // Part of a name is no match.
+    expect((await send("tickets 42")).outcome).toBe("rejected_ambiguous");
+    expect((await send("support tickets 42")).ok).toBe(true);
     expect(await valuesOf(tickets.id)).toMatchObject([{ value: 42 }]);
     expect(await valuesOf(returns.id)).toEqual([]);
+  });
+
+  it("matches a Metric by an Other Name in any script, among the sender's own Tokens only", async () => {
+    const w = await ws(); const owner = await w.person("owner"); const ben = await w.person("member", { slack_handle: "@ben-o" });
+    const calories = await w.metric(owner, { name: "Calories" }); const weight = await w.metric(owner, { name: "Weight" }); const secret = await w.metric(owner, { name: "Payroll" });
+    await w.token(calories.id, ben); await w.token(weight.id, ben); await w.token(secret.id, owner);
+    await updateMetricWithKey(w.actor(owner), calories.slug, { other_names: ["kcal", "卡路里"] });
+    await updateMetricWithKey(w.actor(owner), secret.slug, { other_names: ["Lohn"] });
+    const send = (text: string) => submitValue({ source: "slack", sender: "@ben-o", text, workspaceId: w.id }, effects());
+    expect((await send("1200 kcal")).ok).toBe(true);
+    expect((await send("卡路里 1300")).ok).toBe(true);
+    expect(await valuesOf(calories.id)).toMatchObject([{ value: 1300 }]);
+    // A Metric the sender does not send to is neither matched nor named, by its name or its Other Name.
+    for (const text of ["Payroll 5", "Lohn 5"]) {
+      const r = await send(text);
+      expect(r).toMatchObject({ ok: false, outcome: "rejected_ambiguous" });
+      expect(r.detail).toContain("has Tokens for");
+      expect(r.detail).not.toContain("Payroll");
+    }
+    expect(await valuesOf(secret.id)).toEqual([]);
+    expect(await valuesOf(weight.id)).toEqual([]);
   });
 
   it("follows the Submission Rule: reject, overwrite and add", async () => {

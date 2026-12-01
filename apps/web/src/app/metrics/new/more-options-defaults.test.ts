@@ -6,7 +6,7 @@ const blank: MoreOptionValues = { unit: "", unit_position: "after", decimals: 0,
 
 describe("More options defaults", () => {
   it("are the blank form's values", () => {
-    expect(MORE_DEFAULTS).toEqual({ decimals: 0, submission_rule: "overwrite", aggregation: "sum", sources: ["web_form", "mail", "slack", "telegram", "api"], attainment_method: "", ask_note: "always" });
+    expect(MORE_DEFAULTS).toEqual({ decimals: 0, submission_rule: "overwrite", aggregation: "sum", sources: ["web_form", "mail", "slack", "teams", "telegram", "api"], attainment_method: "", ask_note: "always" });
     expect(nonDefaultOptions(blank)).toEqual([]);
   });
   it("count the side a unit's sign suggests as the default", () => {
@@ -21,6 +21,11 @@ describe("More options defaults", () => {
     expect(nonDefaultOptions(v, { api: "API", slack: "Slack" }, "Ratio")).toEqual([
       "Stands before the number", "2 decimals", "Second value: Add up all values", "Aggregation: Average", "Sources: API, Slack", "Attainment: Ratio", "Ask for a note: Never",
     ]);
+  });
+  it("names Teams only where the page offers it", () => {
+    const v: MoreOptionValues = { ...blank, sources: ["api", "teams"] };
+    expect(nonDefaultOptions(v, { api: "API" })).toContain("Sources: API");
+    expect(nonDefaultOptions(v, { api: "API", teams: "Teams" })).toContain("Sources: API, Teams");
   });
   it("ignores the order of Sources", () => {
     expect(nonDefaultOptions({ ...blank, sources: [...MORE_DEFAULTS.sources].reverse() })).toEqual([]);

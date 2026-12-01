@@ -91,6 +91,30 @@ export async function releaseKeptMessage(actor: Actor, id: string): Promise<void
   if (error) throw unsaved();
 }
 
+/** The id of the acting person's Kept Message with exactly these words, or null. */
+export async function keptIdOf(actor: Actor, message: string): Promise<string | null> {
+  return (await rowsOf(actor)).find((r) => r.words === message)?.id ?? null;
+}
+
+/** Runs `send` while the acting person's Kept Message is claimed, handing it the words kept: so that two requests at
+ * once record a value once. Refuses a whole-message resend once a part of it was sent, and a pick for a sent part.
+ * Throws where they have no such message. */
+export async function holdingKeptMessage<T>(actor: Actor, id: string, pick: { part?: number } | null | undefined, send: (message: string) => Promise<T>): Promise<T> {
+  const kept = await claimKeptMessage(actor, id);
+  if (kept === null) throw new Error("That message is no longer kept.");
+  if (kept === "busy") throw new Error("That message is being sent. Try again in a moment.");
+  try {
+    if (kept.done.length) {
+      if (pick === undefined || pick === null) throw new Error("Part of this message was sent. Choose which value is still to be sent.");
+      if (kept.done.includes(pick.part ?? 0)) throw new Error("That value was sent already.");
+    }
+    return await send(kept.message);
+  } finally {
+    // Never turns an answer into a failure: a claim that stays runs out by itself.
+    await releaseKeptMessage(actor, id).catch(() => {});
+  }
+}
+
 /** Whether this outcome leaves the sender's words waiting: nothing fitted them, they cannot be placed, or there is a
  * choice to make. What must be written again, was refused or may be in already is not kept. */
 const waits = (p: CapturedPart) =>

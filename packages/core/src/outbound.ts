@@ -1,12 +1,13 @@
 // The sending queue of every real Connector (spec 0004, spec 0007; GLOSSARY: Delivery, Connector). A Delivery is
 // queued when its Connector really sends it (email once mail is set up, Slack once the workspace is connected,
-// Telegram once the workspace turned it on) and
+// Telegram once the workspace turned it on, Teams once it is connected to its organisation) and
 // stays in the Outbox otherwise. Each Connector sends its own; this only says which one sends which Delivery.
 import { initialMailState, sendDelivery, sendWaiting } from "./mail";
 import { sendSlackDelivery, sendWaitingSlack, slackSends } from "./slack-send";
 import { sendTelegramDelivery, sendWaitingTelegram, telegramSends } from "./telegram-send";
+import { sendTeamsDelivery, sendWaitingTeams, teamsSends } from "./teams-send";
 import { settingsInEffect } from "./settings-in-effect";
-import { mayQueue } from "./practice";
+import { heldBack, mayQueue } from "./practice";
 import { sendingHeldBack } from "./user-block";
 import { sendWaitingWebhooks } from "./webhook-send";
 import { pruneTeamsActivities } from "./teams-inbound";
@@ -17,9 +18,11 @@ import { pruneTeamsInstalls } from "./teams-installs";
  * Blocked User (spec 0066). */
 export async function initialDeliveryState(connector: string, workspaceId: string, recipientId: string): Promise<"queued" | "outbox"> {
   // From a Practice Workspace (spec 0063) only to its own person, by a way they switched on.
-  if (!(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
+  // Teams is no way to oneself, so a Practice Workspace queues nothing for it.
+  if (connector === "teams" ? await heldBack(workspaceId, "teams", { recipientId }) : !(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
   if (await sendingHeldBack(workspaceId, recipientId)) return "outbox";
   if (connector === "slack") return (await slackSends(workspaceId)) ? "queued" : "outbox";
+  if (connector === "teams") return (await teamsSends(workspaceId)) ? "queued" : "outbox";
   if (connector === "telegram") return (await telegramSends(workspaceId)) ? "queued" : "outbox";
   return initialMailState(connector, workspaceId, await settingsInEffect());
 }
@@ -30,6 +33,7 @@ export async function sendQueuedNow(id: number | null | undefined, state: string
   if (!id || state !== "queued") return;
   try {
     if (connector === "slack") await sendSlackDelivery(id);
+    else if (connector === "teams") await sendTeamsDelivery(id);
     else if (connector === "telegram") await sendTelegramDelivery(id);
     else await sendDelivery(id);
   } catch {
@@ -43,6 +47,7 @@ export async function sendAllWaiting(limit = 50): Promise<{ sent: number; failed
   // connected (spec 0076).
   await pruneTeamsActivities();
   await pruneTeamsInstalls();
-  const [mail, slack, telegram, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTelegram(limit), await sendWaitingWebhooks(limit)];
-  return { sent: mail.sent + slack.sent + telegram.sent + webhooks.sent, failed: mail.failed + slack.failed + telegram.failed + webhooks.failed };
+  const [mail, slack, teams, telegram, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTeams(limit), await sendWaitingTelegram(limit), await sendWaitingWebhooks(limit)];
+  const all = [mail, slack, teams, telegram, webhooks];
+  return { sent: all.reduce((n, r) => n + r.sent, 0), failed: all.reduce((n, r) => n + r.failed, 0) };
 }

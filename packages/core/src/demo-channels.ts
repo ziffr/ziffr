@@ -81,7 +81,7 @@ export async function simulateReply(actor: Actor, deliveryId: number, text: stri
 }
 
 /** Where a Delivery's Connector says an answer came from, for the change it makes (webhooks, history). */
-const ANSWERED_FROM: Partial<Record<ConnectorId, ChangeSource>> = { email: { type: "email" }, slack: { type: "slack" }, telegram: { type: "telegram" }, tickets: { type: "ticket_system" } };
+const ANSWERED_FROM: Partial<Record<ConnectorId, ChangeSource>> = { email: { type: "email" }, slack: { type: "slack" }, teams: { type: "teams" }, telegram: { type: "telegram" }, tickets: { type: "ticket_system" } };
 
 /** Records the recipient's answer to a Delivery about an Action, as the real Connector does: a reply in the Thread, "approve" or
  * "send back" on an Approval, "confirm" or a Correction on a Self-check, "done" on a Checklist Task. Says what it did. */

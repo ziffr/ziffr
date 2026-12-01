@@ -137,7 +137,7 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
             </select>
           </label>
           <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(); }}>
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={replyTo ? "e.g. 3" : source === "slack" ? "e.g. closed 2 deals" : "e.g. Return rate was 5.4 %"} className="flex-1" />
+            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={replyTo ? "e.g. 3" : source === "slack" ? "e.g. Deals closed 2" : "e.g. Return rate was 5.4 %"} className="flex-1" />
             <Button type="submit" disabled={pending || !text.trim()} size="icon" aria-label="Send"><Send /></Button>
           </form>
         </div>

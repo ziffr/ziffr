@@ -76,7 +76,7 @@ A Workspace cannot be closed or deleted from this page.
 **Health** shows whether this Ziffr does its own work, from what it records anyway.
 
 - **Release**: which release this server runs. Ziffr does not look for newer releases, so the page links to the list on GitHub.
-- **Messages**: whether mail, Telegram and Slack work, how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
+- **Messages**: whether mail, Telegram and Slack work (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
 - **Background jobs**: when each last recorded a run, how often it is called, and failed runs of Workflows and Retention in the last 7 days. A job with nothing to do records nothing, so an old time is not a fault by itself. Trial clean-up, unused Workspaces and the monthly usage email record no run.
 
 ## An address of its own
@@ -200,9 +200,9 @@ Generated from the code, with the range each may be set to and its normal value 
 | Setting | Safeguard | Range | Normal | What it does, and when to change it |
 | --- | --- | --- | --- | --- |
 | `ZIFFR_LIMIT_EMAILS_PER_WORKSPACE_PER_DAY` | Emails per Workspace per day | 50 to 100,000 | 500 | The emails one Workspace may send in 24 hours; the rest wait in the queue. A small mail provider may allow a few hundred in all. |
-| `ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY` | Telegram and Slack messages per Workspace per day | 50 to 50,000 | 500 | The same cap for each of the two: a Workspace may send this many Telegram messages and this many Slack messages in 24 hours. The providers' own limits stay below it. |
+| `ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY` | Telegram, Slack and Teams messages per Workspace per day | 50 to 50,000 | 500 | A Workspace may send this many messages by each of the three in 24 hours. The providers' own limits stay below it. |
 | `ZIFFR_LIMIT_EMAILS_PER_PERSON_PER_DAY` | Emails per person per day | 20 to 5,000 | 300 | The emails one person may cause in 24 hours as the sender of requests, questions and notices, over all their Workspaces. |
-| `ZIFFR_LIMIT_SEND_ATTEMPTS` | Tries per message | 1 to 10 | 5 | How often a queued email, Telegram or Slack message is tried before it counts as failed. A flaky mail server may need more. |
+| `ZIFFR_LIMIT_SEND_ATTEMPTS` | Tries per message | 1 to 10 | 5 | How often a queued email or chat message is tried before it counts as failed. A flaky mail server may need more. |
 | `ZIFFR_LIMIT_ALERTS_PER_WORKSPACE` | Alerts per Workspace | 50 to 10,000 | 500 | The most Alerts one Workspace may hold in all. Those it holds above a lowered number stay. |
 | `ZIFFR_LIMIT_ALERT_MESSAGES_PER_WORKSPACE_PER_DAY` | Alert messages per Workspace per day | 100 to 100,000 | 2,000 | The messages Alerts may send for one Workspace in a day, over all channels. After it Alerts still fire into the list; only the messages wait for tomorrow. |
 | `ZIFFR_LIMIT_INVITATION_EMAILS_PER_WORKSPACE_PER_DAY` | Invitation emails per Workspace per day | 10 to 2,000 | 50 | The invitation emails one Workspace may send in 24 hours. Each person may still send at most 50 a day. |

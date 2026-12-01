@@ -5,6 +5,8 @@ import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { CONNECTOR_IDS, CONNECTORS, type ConnectorId } from "./connectors/index";
 import { deliverPrompt } from "./deliveries";
+import { TEAMS_NOT_FOUND } from "./teams-people";
+import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { isNotSentReason, STOPPED_REASON, STOPPED_SELF, type PromptWay } from "./prompt-route";
 import { TRIAL_HOLDS_BACK } from "./trials";
 import { ARCHIVED_BEFORE_SENT } from "./archived-metrics";
@@ -35,6 +37,7 @@ const SHOWN_REASONS = new Set<string>([
   "They stopped reminders by email.",
   "Slack is not set up.", "Slack is not connected.", "Slack is not connected any more.", "Slack asked to wait.",
   ...Object.values(NO_WAY_HERE),
+  TEAMS_NOT_CONNECTED, "Teams asked to wait.", TEAMS_NOT_FOUND,
   "Telegram is off in this workspace.", "Not connected to Telegram.", "Telegram asked to wait.", "They blocked Ziffr's bot in Telegram.",
 ]);
 /** The line shown for a reason that is not one of Ziffr's own. */

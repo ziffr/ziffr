@@ -82,6 +82,15 @@ export async function setAnswerLanguages(languages: string[]) {
 }
 
 /** Sets the workspace's Attainment method (Owners and Admins); the core checks it is ratio or distance. */
+/** Switches sending a value without being asked (Quick add) on or off for the Workspace; the core allows Owners and
+ * Admins only. */
+export async function setQuickAdd(on: boolean) {
+  return attempt(async () => {
+    await workspace.setQuickAdd(await currentActor(), on);
+    revalidatePath("/settings/workspace");
+  });
+}
+
 export async function setAttainmentMethod(method: string) {
   return attempt(async () => {
     await workspace.setAttainmentMethod(await currentActor(), method);

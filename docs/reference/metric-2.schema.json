@@ -149,12 +149,13 @@
     },
     "sources": {
       "type": "array",
-      "maxItems": 5,
+      "maxItems": 6,
       "items": {
         "enum": [
           "web_form",
           "mail",
           "slack",
+          "teams",
           "telegram",
           "api"
         ]

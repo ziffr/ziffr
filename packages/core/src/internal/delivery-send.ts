@@ -1,5 +1,5 @@
 // Steps every Connector's send of a Delivery shares (GLOSSARY: Delivery, Connector): email (mail.ts), Slack
-// (slack-send.ts) and Telegram (telegram-send.ts). Internal to the core: these check no Actor and no claim, so only a
+// (slack-send.ts), Teams (teams-send.ts) and Telegram (telegram-send.ts). Internal to the core: these check no Actor and no claim, so only a
 // sender that has read the queued Delivery itself, and claimed it before it adds the link, calls them. The app never
 // imports from core/internal (.github/scripts/app-db-access.mjs).
 import { createHash, randomBytes } from "node:crypto";

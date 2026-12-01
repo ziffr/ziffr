@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { AlertRows } from "@/components/alerts";
 import { listTellSubscriptions } from "@ziffr/core/tell";
 import { TellSwitches } from "@/components/tell-switches";
+import { teamsPreview } from "@ziffr/core/teams-api";
 
 export default async function AlertsPage() {
   const actor = await currentActor();
@@ -24,7 +25,7 @@ export default async function AlertsPage() {
         {alerts.length === 0 ? (
           <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm text-muted-foreground">No Alerts yet. Open a <Link href="/metrics" className="underline">Metric</Link> and choose Alert me….</p>
         ) : (
-          <AlertRows alerts={alerts} showMetric webhooks={webhooks} />
+          <AlertRows alerts={alerts} showMetric webhooks={webhooks} offerTeams={teamsPreview()} />
         )}
         {telling.length > 0 && (
           <section className="space-y-2">
