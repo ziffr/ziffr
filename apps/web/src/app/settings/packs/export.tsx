@@ -20,6 +20,8 @@ import { PACK_LICENSES } from "@ziffr/core/pack";
 import type { ExportChoice, ExportOptions } from "@ziffr/core/pack-export";
 import type { PackExportTry } from "@ziffr/core/pack-export-try";
 import type { NumberStyle } from "@ziffr/core/number-style";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const GROUPS: [keyof ExportOptions, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Packs"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"]];
 
@@ -102,9 +104,9 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
               {field("author", "Author", "Your name or your company")}
               <div className="sm:col-span-2">{field("summary", "Summary", "One line: what it is for")}</div>
               <label className="block text-xs font-medium">License
-                <select value={m.license} onChange={(e) => setM({ ...m, license: e.target.value })} className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+                <NativeSelect value={m.license} onChange={(e) => setM({ ...m, license: e.target.value })} className="mt-1 w-full">
                   {PACK_LICENSES.map((l) => <option key={l} value={l}>{l}</option>)}
-                </select>
+                </NativeSelect>
               </label>
               <div className="sm:col-span-2"><PackTagsField value={m.tags} onChange={(tags) => setM({ ...m, tags })} /></div>
             </div>
@@ -113,14 +115,14 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
                 <legend className="mb-1 text-xs font-medium">{label}</legend>
                 <ul className="grid gap-1 sm:grid-cols-2">
                   {options[k].map((o) => (
-                    <li key={o.id}><label className="flex items-start gap-2"><input type="checkbox" checked={(picked[k] ?? []).includes(o.id)} onChange={() => toggle(k, o.id)} className="mt-0.5 accent-[var(--foreground)]" /><span>{o.name}{o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}</span></label></li>
+                    <li key={o.id}><label className="flex items-start gap-2"><NativeCheckbox checked={(picked[k] ?? []).includes(o.id)} onChange={() => toggle(k, o.id)} className="mt-0.5" /><span>{o.name}{o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}</span></label></li>
                   ))}
                 </ul>
               </fieldset>
             ))}
             <PackLogoField themes={options.themes.filter((t) => t.hasLogo)} value={logo} onChange={setLogo} author={m.author} />
             {options.metrics.length > 0 && (
-              <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
+              <label className="flex items-start gap-2 text-xs"><NativeCheckbox checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
             )}
             </>}
             {leftOut.length > 0 && (

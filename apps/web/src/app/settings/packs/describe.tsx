@@ -14,6 +14,7 @@ import { PACK_GUIDE_SECTIONS, type PackGuideSection } from "@ziffr/pack/pack-gui
 import type { PackGuideDraft } from "@ziffr/core/pack-export-guide";
 import type { GuideProblem, PackGuideText } from "@ziffr/core/pack-guide-text";
 import type { PackSetUpProblem } from "@ziffr/core/pack-export-set-up";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
 /** What each field asks for, in plain words. */
 const ASKS: Record<PackGuideSection, string> = {
@@ -84,7 +85,7 @@ export function GuideFields<S extends GuideState>({ state, setState }: { state: 
         </div>
       ))}
       <label className="flex items-start gap-2">
-        <input type="checkbox" checked={state.include} onChange={(e) => setState((s) => ({ ...s, include: e.target.checked, problems: [] }))} className="mt-0.5 accent-[var(--foreground)]" />
+        <NativeCheckbox checked={state.include} onChange={(e) => setState((s) => ({ ...s, include: e.target.checked, problems: [] }))} className="mt-0.5" />
         <span>Put this guide into the Pack<span className="block text-xs text-muted-foreground">Ticked by itself when you write in a field. Without it, the Pack has no guide.</span></span>
       </label>
       {whole.map((p, i) => <p key={i} role="alert" className="font-medium text-destructive">{p.message}</p>)}

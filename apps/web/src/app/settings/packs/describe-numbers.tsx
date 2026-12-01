@@ -6,6 +6,7 @@ import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { COMES_FROM_BY, COMES_FROM_LIMITS, type PackComesFrom } from "@ziffr/pack/comes-from";
 import type { Description } from "./describe";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** What these fields hold. */
 export type NumberState = Pick<Description, "numbers" | "comesFrom" | "numberProblems">;
@@ -34,9 +35,9 @@ export function PackNumberFields<S extends NumberState>({ state, setState }: { s
         return (
           <fieldset key={n.ref} className="space-y-1.5 border-t border-border pt-2 [overflow-wrap:anywhere]">
             <legend className="float-left w-full text-xs font-medium">{n.name}</legend>
-            <select data-number-field={n.ref} aria-label={`Where ${n.name} comes from`} aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-problem` : undefined} value={said.by} onChange={(e) => answer(n.ref, { by: e.target.value as PackComesFrom["by"] })} className="clear-both block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+            <NativeSelect data-number-field={n.ref} aria-label={`Where ${n.name} comes from`} aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-problem` : undefined} value={said.by} onChange={(e) => answer(n.ref, { by: e.target.value as PackComesFrom["by"] })} className="clear-both w-full">
               {COMES_FROM_BY.map((by) => <option key={by} value={by}>{SAYS[by]}</option>)}
-            </select>
+            </NativeSelect>
             {said.by === "system" && <Input aria-label={`Kind of system that sends ${n.name}`} placeholder="Kind of system, such as CRM" maxLength={COMES_FROM_LIMITS.system} value={said.system ?? ""} onChange={(e) => answer(n.ref, { system: e.target.value })} />}
             <Input aria-label={`Note on where ${n.name} comes from`} placeholder="Note (optional), such as where to find it" maxLength={COMES_FROM_LIMITS.note} value={said.note ?? ""} onChange={(e) => answer(n.ref, { note: e.target.value })} />
             {problem && <p id={`${id}-problem`} role="alert" className="text-xs text-destructive">{problem.message}</p>}

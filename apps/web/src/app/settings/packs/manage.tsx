@@ -14,6 +14,8 @@ import { PACK_LIMITS, UNSIGNED_WARNING } from "@ziffr/core/pack";
 import type { OfferedItem, UninstallPlan, UpdateItem, UpdatePlan } from "@ziffr/core/pack-updates";
 import { LogoChange } from "./pack-logo";
 import type { Problem } from "@ziffr/core/json-check";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
 const OUTCOME: Record<UpdateItem["outcome"], string> = {
@@ -82,22 +84,22 @@ export function PackActions({ installId, name, children }: { installId: number; 
                 <ul className="mt-1 space-y-1 text-xs">{plan.assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>
               </div>
             )}
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Item</th><th className="py-1 font-medium">In the new version</th><th className="py-1 font-medium">Here</th></tr></thead>
-              <tbody>
+            <Table>
+              <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>In the new version</TableHead><TableHead>Here</TableHead></TableRow></TableHeader>
+              <TableBody>
                 {plan.items.map((i) => (
-                  <tr key={i.key} className="border-t border-[var(--border)]">
-                    <td className="py-1.5 pr-2">{i.name}<span className="block text-xs text-muted-foreground">{KIND[i.kind]}</span></td>
-                    <td className="py-1.5 pr-2 capitalize">{i.change}</td>
-                    <td className="py-1.5">{OUTCOME[i.outcome]}</td>
-                  </tr>
+                  <TableRow key={i.key}>
+                    <TableCell className="whitespace-normal">{i.name}<span className="block text-xs text-muted-foreground">{KIND[i.kind]}</span></TableCell>
+                    <TableCell className="whitespace-normal capitalize">{i.change}</TableCell>
+                    <TableCell className="whitespace-normal">{OUTCOME[i.outcome]}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {plan.blocked ? <p role="alert" className="text-sm font-medium">{plan.blocked}</p> : (
               <div className="space-y-2 text-sm">
-                <label className="flex items-start gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I install a file the Marketplace did not check.</label>
-                {plan.assistantTexts.length > 0 && <label className="flex items-start gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I read the words aimed at assistants.</label>}
+                <label className="flex items-start gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I install a file the Marketplace did not check.</label>
+                {plan.assistantTexts.length > 0 && <label className="flex items-start gap-2"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants.</label>}
               </div>
             )}
             <div className="flex justify-end gap-2">
@@ -119,7 +121,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
             </div>
             {leaving.logo && (
               <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-input p-2.5 text-sm">
-                <input type="checkbox" checked={dropLogo} onChange={(e) => setDropLogo(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" />
+                <NativeCheckbox checked={dropLogo} onChange={(e) => setDropLogo(e.target.checked)} className="mt-0.5" />
                 <span>Also remove {leaving.logo.author}&rsquo;s logo from {leaving.logo.themes.length === 1 ? "this Theme" : "these Themes"}: {leaving.logo.themes.join(", ")}. A Theme whose logo is exactly the same picture counts as the Pack&rsquo;s; a different logo you chose stays.</span>
               </label>
             )}

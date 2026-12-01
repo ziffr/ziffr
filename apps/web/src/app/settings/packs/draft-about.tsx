@@ -19,6 +19,7 @@ import { PackNumberFields, type NumberState } from "./describe-numbers";
 import { PackLogoField, type LogoChoice } from "./logo-field";
 import { PackTagsField } from "./tags-field";
 import { LONG_BUTTON, stepPath } from "./draft-steps";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const LICENSES = [
   { id: "CC-BY-4.0", name: "CC BY 4.0", says: "Anyone may use, change and share it, and names you as its author." },
@@ -105,16 +106,14 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
       <fieldset id="field-license">
         <legend className="mb-1 font-medium">License</legend>
         <p className="text-xs text-muted-foreground">It says what others may do with your Pack.</p>
-        <ul>
+        <RadioGroup aria-label="License" name={`${base}-license`} value={words.license} onValueChange={(v) => setWords({ ...words, license: String(v) })} className="gap-0">
           {licenses.map((l) => (
-            <li key={l.id}>
-              <label className="flex min-h-11 items-start gap-2 py-1">
-                <input type="radio" name={`${base}-license`} value={l.id} checked={words.license === l.id} onChange={() => setWords({ ...words, license: l.id })} className="mt-0.5 accent-[var(--foreground)]" />
-                <span>{l.name}<span className="block text-xs text-muted-foreground">{l.says}</span></span>
-              </label>
-            </li>
+            <label key={l.id} className="flex min-h-11 items-start gap-2 py-1">
+              <RadioGroupItem value={l.id} className="mt-0.5" />
+              <span>{l.name}<span className="block text-xs text-muted-foreground">{l.says}</span></span>
+            </label>
           ))}
-        </ul>
+        </RadioGroup>
         {problemsOf("license").map((p, i) => <p key={i} role="alert" className="text-xs text-destructive">{p.message}</p>)}
       </fieldset>
       <div id="field-guide" className="space-y-4"><GuideFields state={guide} setState={setGuide} /></div>

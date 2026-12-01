@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { readMarketplaceUpdatePlan, updateFromTheMarketplace } from "@/app/pack-actions";
 import type { UpdatePlan } from "@ziffr/core/pack-updates";
 import { LogoChange } from "./pack-logo";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
 /** "Version … on the Marketplace" on an installed Pack, and updating to it after seeing what changes. */
 export function MarketplaceUpdate({ installId, name, version }: { installId: number; name: string; version: string }) {
@@ -49,7 +50,7 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
               {plan.items.map((i) => <li key={i.key}>{i.name}: <span className="text-muted-foreground">{i.change}{i.changedHere ? ", changed here" : ""}</span></li>)}
             </ul>
             {plan.assistantTexts.length > 0 && (
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
+              <label className="flex items-start gap-2 text-sm"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
             )}
             {plan.blocked && <p role="alert" className="text-sm font-medium">{plan.blocked}</p>}
             <div className="flex justify-end gap-2">

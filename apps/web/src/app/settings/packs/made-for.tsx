@@ -8,6 +8,8 @@ import { saveDraftMadeFor } from "@/app/pack-draft-actions";
 import { shown, unwrap } from "@/lib/action-error";
 import type { PackDraftMadeFor } from "@ziffr/core/pack-draft-made-for";
 import type { PackSize } from "@ziffr/pack";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const CHOICES: { label: string; sizes: PackSize[] }[] = [
   { label: "Desktop", sizes: ["desktop"] }, { label: "Phone", sizes: ["phone"] }, { label: "Both", sizes: ["desktop", "phone"] },
@@ -31,14 +33,16 @@ export function MadeFor({ id, madeFor }: { id: string; madeFor: PackDraftMadeFor
       <legend className="font-medium">Made for</legend>
       <p className="text-muted-foreground">Whoever installs your Pack reads this as your statement. Changing what is in the Pack, its guide or its set-up clears the tick.</p>
       <div className="flex flex-wrap gap-x-5">
-        {CHOICES.map((c) => (
-          <label key={c.label} className={ROW}>
-            <input type="radio" name={name} checked={madeFor.sizes.join() === c.sizes.join()} onChange={() => save(c.sizes, false)} className="accent-[var(--foreground)]" /> {c.label}
-          </label>
-        ))}
+        <RadioGroup aria-label="Made for" name={name} value={CHOICES.find((c) => madeFor.sizes.join() === c.sizes.join())?.label ?? ""} onValueChange={(v) => save(CHOICES.find((c) => c.label === v)!.sizes, false)} className="flex w-auto flex-wrap gap-x-5 gap-y-0">
+          {CHOICES.map((c) => (
+            <label key={c.label} className={ROW}>
+              <RadioGroupItem value={c.label} /> {c.label}
+            </label>
+          ))}
+        </RadioGroup>
       </div>
       <label className={ROW}>
-        <input type="checkbox" checked={madeFor.looked} disabled={!madeFor.sizes.length} onChange={(e) => save(madeFor.sizes, e.target.checked)} className="accent-[var(--foreground)]" /> I looked at these sizes
+        <NativeCheckbox checked={madeFor.looked} disabled={!madeFor.sizes.length} onChange={(e) => save(madeFor.sizes, e.target.checked)} /> I looked at these sizes
       </label>
     </fieldset>
   );

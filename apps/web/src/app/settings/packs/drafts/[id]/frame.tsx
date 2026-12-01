@@ -3,12 +3,12 @@ import "server-only";
 // refuses said in its words, and the heading with the steps. Its creator's alone: anyone else's draft is not found, as
 // one that does not exist.
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
-import { PageHeader } from "@/components/page-header";
+import { ListPage } from "@/components/page-templates";
+import { PacksTrail } from "../../trail";
 import { DesktopOnly } from "@/components/desktop-only";
 import { DraftSteps, STEP_SAYS, stepPath, type DraftStep, type StepSays } from "../../draft-steps";
 
@@ -30,16 +30,12 @@ export async function readOrSay<T>(read: Promise<T>): Promise<{ read: T; says?: 
   }
 }
 
-const back = <Link href="/settings/packs" className="inline-flex min-h-11 items-center text-sm underline">Back to Packs</Link>;
-
 /** A draft's page that cannot be shown, with the reason. */
 export function DraftRefused({ says }: { says: string }) {
   return (
-    <>
-      {back}
-      <PageHeader title="Pack Draft" />
+    <ListPage title="Pack Draft" trail={<PacksTrail page="Pack Draft" />}>
       <p role="alert" className="text-sm [overflow-wrap:anywhere]">{says}</p>
-    </>
+    </ListPage>
   );
 }
 
@@ -47,9 +43,7 @@ export function DraftRefused({ says }: { says: string }) {
  * itself. `says` replaces the step's own words; `stay` leaves out every way off the page. */
 export function DraftFrame({ id, name, step, says = STEP_SAYS[step], stay, children }: { id: string; name: string; step: DraftStep; says?: StepSays; stay?: boolean; children: React.ReactNode }) {
   return (
-    <>
-      {!stay && back}
-      <PageHeader title={name} sub="A Pack Draft. Only you see it." />
+    <ListPage title={name} sub="A Pack Draft. Only you see it." trail={stay ? undefined : <PacksTrail page={name} />}>
       <DesktopOnly path={stepPath(id, step)} />
       <DraftSteps id={id} step={step} stay={stay} />
       <div className="mb-5 max-w-2xl space-y-1 [overflow-wrap:anywhere]">
@@ -58,6 +52,6 @@ export function DraftFrame({ id, name, step, says = STEP_SAYS[step], stay, child
         <p className="text-sm text-muted-foreground">{says.next}</p>
       </div>
       {children}
-    </>
+    </ListPage>
   );
 }
