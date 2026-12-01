@@ -26,8 +26,8 @@ export const WALK: Record<string, Walk> = {
     press: [
       { role: "link", name: /^Weekly numbers/, to: /^\/dashboards\/\d+$/ },
       { role: "button", name: /^More for this dashboard$/ },
-      { role: "button", name: /Snapshots/ },
-      { role: "menuitem", name: /20\d\d/, to: /^\/dashboards\/\d+\/snapshots\/\d+$/, missing: "This demo has no Snapshot: the demo's reset job takes them, the seed alone does not." },
+      // On a phone the More sheet lists each Snapshot as its own row, "Snapshots: <date>" (object-toolbar.tsx), not as a submenu.
+      { role: "button", name: /^Snapshots: .*20\d\d/, to: /^\/dashboards\/\d+\/snapshots\/\d+$/, missing: "This demo has no Snapshot: the demo's reset job takes them, the seed alone does not." },
     ],
     sees: "Weekly numbers",
   },
