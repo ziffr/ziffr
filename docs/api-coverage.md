@@ -582,6 +582,10 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `rememberedMetric` (remembered-choices.ts): the capture operation looks up the Metric a person chose before for their words; nothing a program asks for
 - `listKeptMessages` (kept-messages.ts): a person's own Kept Messages (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused
 - `capturedWords` (capture.ts): the words of each value in a message, as the capture operation splits it, for a chat to name the one a button is about
+- `captureReplies` (capture-chat.ts): what a chat answers to a value sent unasked, with its buttons (spec 0077); a program reads its own submission's outcome
+- `captureBarred` (capture-chat.ts): why a chat takes nothing from a person now; it changes nothing and no program asks for it
+- `pressUndo` (capture-chat.ts): the Undo button under a chat's answer, pressed by the person; a program submits its own values
+- `pressChoice` (capture-chat.ts): a choice button under a chat's question, pressed by the person who was asked
 - `keptIdOf` (kept-messages.ts): which of a person's Kept Messages holds a message's words; nothing a program asks for
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `tagSight` (tag-sight.ts): the one reading of who sees which Tag that the app and the API both use; it changes nothing itself
