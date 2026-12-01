@@ -7,7 +7,7 @@ import { db } from "./db";
 import { claimAskingDay, runAskingWorkflowsIfDue, runDueWorkspaces, runWorkspaceIfDue, skipPassedAskingDay } from "./scheduled-runs";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
-import { runTodayNow, saveWorkflow, setMetricWorkflow, workflowAskingRun } from "./workflows";
+import { runTodayNow, saveWorkflow, workflowAskingRun } from "./workflows";
 import { Forbidden } from "./actor";
 import type { AskingSchedule, WorkflowConfig } from "./types";
 
@@ -17,10 +17,7 @@ async function ws() { const w = await workspace(); cleanups.push(w.cleanup); ret
 const clock = (w: { id: string }, timeZone = "UTC", runHour = 8) => ({ id: w.id, time_zone: timeZone, run_hour: runHour });
 const at = (day: string, time = "09:00") => new Date(`${day}T${time}:00Z`);
 const asks = async (metricId: number) => (await db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", metricId)).count;
-const allRows = async (workflowId: number) => (await db().from("workflow_asking_runs").select("day, trigger, state, prompts, reminders, escalations").eq("workflow_id", workflowId).order("day")).data ?? [];
-// Saving a schedule whose hour has passed today records the real today as skipped (before every day these tests use),
-// so the runs the tests look at leave those rows out.
-const rows = async (workflowId: number) => (await allRows(workflowId)).filter((r) => r.trigger !== "saved");
+const rows = async (workflowId: number) => (await db().from("workflow_asking_runs").select("day, trigger, state, prompts, reminders, escalations").eq("workflow_id", workflowId).order("day")).data ?? [];
 
 const STEPS: WorkflowConfig["steps"] = [{ type: "remind", daysBefore: 1 }, { type: "escalate", to: "owner", daysAfter: 1 }];
 // Thursdays at 14:00, and Mondays at 14:00.
@@ -28,12 +25,17 @@ const THURSDAY: AskingSchedule = { hour: 14, days: { kind: "chosen_weekdays", da
 const MONDAY: AskingSchedule = { hour: 14, days: { kind: "chosen_weekdays", days: [1] } };
 
 /** A workspace with a monthly Metric on a Workflow that has the given schedule (or none): asking for November closes
- * on Monday 30 November, due Thursday 3 December, reminding the day before and telling the owner the day after. */
+ * on Monday 30 November, due Thursday 3 December, reminding the day before and telling the owner the day after.
+ * Nothing in it carries the real clock, which these tests' fixed days would otherwise run into:
+ * - the Metric was made long before and follows the Workflow from the start (set on the row, so no Audit Log event
+ *   dates the start today): a period whose Due Date is before either day is never asked for;
+ * - no day is claimed: saving a schedule whose hour has passed claims the real today as skipped, and a Workflow's days
+ *   only move forward. */
 async function withWorkflow(asking?: AskingSchedule) {
   const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
-  const m = await w.metric(sara, { name: "Revenue", period: "month" }); await w.token(m.id, ann);
   const id = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 3, steps: STEPS, ...(asking ? { asking } : {}) });
-  await setMetricWorkflow(w.actor(sara), m.id, id);
+  const m = await w.metric(sara, { name: "Revenue", period: "month", workflow_id: id, created_at: "2026-01-01T00:00:00Z" }); await w.token(m.id, ann);
+  await db().from("workflow_asking_runs").delete().eq("workflow_id", id).throwOnError();
   return { w, sara, ann, m, id };
 }
 
@@ -110,11 +112,10 @@ describe("saving a schedule", () => {
   it("does not run for a day that has begun: today is recorded as skipped once its hour has passed", async () => {
     const asking = { hour: 14, days: { kind: "every_day" } } as const;
     const { w, id } = await withWorkflow(asking);
-    await db().from("workflow_asking_runs").delete().eq("workflow_id", id);
     await skipPassedAskingDay(w.id, id, asking, at("2026-12-03", "13:00"));
-    expect(await allRows(id)).toEqual([]);
+    expect(await rows(id)).toEqual([]);
     await skipPassedAskingDay(w.id, id, asking, at("2026-12-03", "15:00"));
-    expect(await allRows(id)).toEqual([{ day: "2026-12-03", trigger: "saved", state: "skipped", prompts: 0, reminders: 0, escalations: 0 }]);
+    expect(await rows(id)).toEqual([{ day: "2026-12-03", trigger: "saved", state: "skipped", prompts: 0, reminders: 0, escalations: 0 }]);
     expect(await runAskingWorkflowsIfDue(clock(w), at("2026-12-03", "16:00"))).toEqual({ ran: 0, failed: 0 });
     expect(await runAskingWorkflowsIfDue(clock(w), at("2026-12-04", "14:00"))).toEqual({ ran: 1, failed: 0 });
   });
@@ -123,11 +124,11 @@ describe("saving a schedule", () => {
     const actor = w.actor(sara);
     const config = { dueWorkingDays: 3, steps: STEPS, asking: { hour: 0, days: { kind: "every_day" } } } as WorkflowConfig;
     await saveWorkflow(actor, id, "Close", config);
-    expect(await allRows(id)).toHaveLength(1);
-    expect((await allRows(id))[0]).toMatchObject({ trigger: "saved", state: "skipped" });
+    expect(await rows(id)).toHaveLength(1);
+    expect((await rows(id))[0]).toMatchObject({ trigger: "saved", state: "skipped" });
     // Saved again unchanged, nothing more is recorded.
     await saveWorkflow(actor, id, "Close again", config);
-    expect(await allRows(id)).toHaveLength(1);
+    expect(await rows(id)).toHaveLength(1);
     expect(await workflowAskingRun(actor, id)).toBeNull();
   });
   it("keeps the schedule in the Workflow, cleaned, and refuses one that is not valid", async () => {
@@ -156,12 +157,12 @@ describe("running a scheduled Workflow now", () => {
   it("claims today, so the clock then leaves it alone, and it runs once", async () => {
     const { w, sara, id } = await withWorkflow({ hour: 0, days: { kind: "every_day" } });
     const actor = w.actor(sara);
-    // The save at hour 0 recorded today as skipped; take the claim away to try the run itself.
-    await db().from("workflow_asking_runs").delete().eq("workflow_id", id);
     const counts = await runTodayNow(actor, id);
     expect(counts).not.toBeNull();
     expect(await runTodayNow(actor, id)).toBeNull();
-    expect(await runAskingWorkflowsIfDue(clock(w), new Date())).toEqual({ ran: 0, failed: 0 });
+    // The clock, called at the end of the day that was claimed (not "now", which may be past midnight by then).
+    const [{ day }] = await rows(id);
+    expect(await runAskingWorkflowsIfDue(clock(w), at(day, "23:59"))).toEqual({ ran: 0, failed: 0 });
     expect(await rows(id)).toHaveLength(1);
     expect((await rows(id))[0]).toMatchObject({ trigger: "manual", state: "done" });
     expect(await workflowAskingRun(actor, id)).toMatchObject({ trigger: "manual", state: "done" });

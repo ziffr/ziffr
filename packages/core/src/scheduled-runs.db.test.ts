@@ -6,7 +6,7 @@ import { db } from "./db";
 import { claimDay, runDueWorkspaces, runWorkspaceIfDue } from "./scheduled-runs";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
-import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { saveWorkflow } from "./workflows";
 import { dueDate } from "./workflow-rules";
 import { onValue } from "./workflow-engine";
 import { shiftPeriod } from "./periods";
@@ -21,9 +21,11 @@ const runs = async (wsId: string) => (await db().from("workflow_runs").select("d
  * day after. */
 async function withWorkflow() {
   const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
-  const m = await w.metric(sara, { name: "Revenue", period: "month" }); await w.token(m.id, ann);
   const config = { dueWorkingDays: 3, steps: [{ type: "remind" as const, daysBefore: 1 }, { type: "escalate" as const, to: "owner" as const, daysAfter: 1 }] };
-  await setMetricWorkflow(w.actor(sara), m.id, await saveWorkflow(w.actor(sara), null, "Close", config));
+  // Made long ago and following the Workflow from the start (set on the row, so no Audit Log event dates the start
+  // today): a period whose Due Date is before either day is never asked for, and these tests' days are fixed.
+  const flow = await saveWorkflow(w.actor(sara), null, "Close", config);
+  const m = await w.metric(sara, { name: "Revenue", period: "month", workflow_id: flow, created_at: "2026-01-01T00:00:00Z" }); await w.token(m.id, ann);
   return { w, sara, ann, m, due: dueDate("2026-11-01", "month", config) };
 }
 
