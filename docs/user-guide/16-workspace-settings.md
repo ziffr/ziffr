@@ -207,7 +207,7 @@ A word in a language that is not ticked is simply not understood. The rules stil
 
 ### Quick add
 
-**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, by email or on the **Send a value** page; replies to requests and the API work as before. A choice or **Yes, create it** button under an earlier answer in Telegram or Slack then records and creates nothing; **Undo** still takes a value back.
+**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, by email or on the **Send a value** page; replies to requests and the API work as before. A choice or **Yes, create it** button under an earlier answer in Telegram, Slack or Teams then records and creates nothing; **Undo** still takes a value back.
 
 ### Attainment
 
@@ -453,7 +453,8 @@ Once connected, Teams is a way to pick for your messages, usually after Slack an
 You answer in your private chat with the Ziffr app. Ziffr takes an answer only from the account it sent the card to, for 30 days, and at most 20 answers for one card.
 
 - **A number.** Type it in the card's field and send it. The card then shows what was recorded. A card that asks for several numbers at once has a text field: write your answer as the card says. It is replaced once every number is in. A card whose number came in another way is changed to say so.
-- **A typed number.** While exactly one request in Teams is waiting for you, in all your workspaces together, you can type the number to the app as a message. The answer names the workspace, the Metric and the period. With none or several waiting, nothing is recorded and the app asks you to use the card (at most ten times a minute).
+- **A typed number.** While exactly one request in Teams is waiting for you, in all your workspaces together, you can type the number to the app as a message. The answer names the workspace, the Metric and the period. With none or several waiting, the number is a value you send unasked (below), where you may send one; otherwise nothing is recorded and the app asks you to use the card (at most ten times a minute).
+- **A value sent unasked.** Any other message in your private chat with the app, such as "Calories 900", goes to [Quick add](10-metrics.md#sending-a-value-unasked): the app says what it recorded, with **Undo**, asks with buttons when unsure, and may offer to create a new Metric. It also answers your own open request for that period. A message with a file, a card or a quoted or forwarded message, or one that starts with "/", is not taken, and neither is anything written in a team or group chat. A button stays under its message after you press it; pressing it again changes nothing.
 - **A reply or a Correction.** On a card about a question or a task, write in its field. Your words go into the Thread. A line such as `Correction: 1,234` proposes a Correction.
 - **An approval.** The approver's card has **Approve**. Pressing it approves, and the card says so. What you write in its field goes into the Thread and decides nothing; to send a value back, open the link.
 - **Stop these in Teams.** On a card asking for a number or reminding you, this stops requests and reminders by Teams from that workspace, for you only. Its Owners are told. To start them again, open **Connectors**, find Microsoft Teams and choose **Turn them on again**.
