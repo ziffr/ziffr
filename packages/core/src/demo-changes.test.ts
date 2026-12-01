@@ -10,7 +10,7 @@ const on = { ZIFFR_DEMO_ONLY: "1", ZIFFR_DEMO_CHANGES: "1" };
 const OPENED_8 = [
   "actions:decideCorrection", "actions:recordSimulatedMessage", "actions:submitWebForm",
   "connector-actions:askForMissingValues", "connector-actions:recordSimulatedPromptAnswer", "connector-actions:recordSimulatedReply", "connector-actions:recordSimulatedTicketClose", "connector-actions:sendDueReminders",
-  "fill-in-actions:fillInForSubmitter", "paste-actions:recordPaste",
+  "fill-in-actions:fillInForSubmitter", "home-waiting-actions:giveAllValues", "paste-actions:recordPaste",
   "series-actions:askMeNow", "series-actions:recordValue",
   "workflow-actions:approveValue", "workflow-actions:closeWorkflowPeriod", "workflow-actions:confirmOwnValue", "workflow-actions:correctOwnValue", "workflow-actions:lockPeriod",
   "workflow-actions:proposeValueCorrection", "workflow-actions:runWorkflowsNow", "workflow-actions:sendValueBack", "workflow-actions:setAway", "workflow-actions:setStandIn",

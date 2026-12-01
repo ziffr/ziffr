@@ -274,6 +274,9 @@ const CASES: Record<string, Case> = {
   "paste-actions:recordPaste": { open: () => [{ text: "Revenue\t42" }] },
   "paste-actions:pasteTemplateFile": { reads: () => [{ kind: "rows" }] },
   "quick-look-actions:metricQuickLook": { reads: () => ["revenue"] },
+  "home-waiting-actions:giveAllValues": { nothing: "no number of the demo's is asked of Sara on Home, so the core refuses before any write", open: () => [[{ slug: "revenue", period: "2026-01-01", value: "1" }]] },
+  "home-waiting-actions:approvalAbout": { reads: () => [1] },
+  "home-waiting-actions:giveAllForm": { reads: () => [[]] },
   "metric-actions-actions:metricActions": { reads: () => [["revenue"]] },
   // Reading or fetching a Pack is refused in the demo like a change: it would make work for an anonymous visitor.
   "pack-actions:readPack": { blocked: () => [PACK] },
@@ -713,7 +716,7 @@ describe("with the setting in effect, a visit", () => {
 
   // Ticket 8: the work around a value. Not refused with the demo's own words, some row changes, and nothing leaves the Outbox.
   it("lets the work around a value through, and sends nothing outside", async () => {
-    const mine = Object.keys(CASES).filter((k) => /^(actions:(submitWebForm|decideCorrection|recordSimulated)|connector-actions:(askForMissing|sendDue|recordSimulated)|fill-in-actions:|paste-actions:recordPaste|series-actions:(askMeNow|recordValue)|workflow-actions:)/.test(k) && "open" in CASES[k]);
+    const mine = Object.keys(CASES).filter((k) => /^(actions:(submitWebForm|decideCorrection|recordSimulated)|connector-actions:(askForMissing|sendDue|recordSimulated)|fill-in-actions:|home-waiting-actions:giveAllValues|paste-actions:recordPaste|series-actions:(askMeNow|recordValue)|workflow-actions:)/.test(k) && "open" in CASES[k]);
     // The walk's rows are the seed's: a Lock changes a seeded period's note, and the first Prompt's Delivery is the showcase's, so those two kinds of
     // refusal ("everyone sees this one as it is") are the protection working. Everything else of the demo's words is a failure.
     const demoWords = [demoReadOnlyWords(), DEMO_STALE, DEMO_BUSY, DEMO_BUDGET_USED, DEMO_GOING_FAST, DEMO_VALUE_WORDS.run];

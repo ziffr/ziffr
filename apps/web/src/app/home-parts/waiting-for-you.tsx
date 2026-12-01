@@ -7,6 +7,7 @@ import type { WaitingForYou, WaitingKind, WaitingRow } from "@ziffr/core/waiting
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { ApproveRow, GiveAllButton } from "./row-actions";
 
 const KIND: Record<WaitingKind, string> = { values: "Values", approval: "Approval", task: "Task", question: "Question", answered: "Answered" };
 const days = (n: number) => `${n} working day${n === 1 ? "" : "s"} late`;
@@ -18,6 +19,19 @@ function dueWords(r: Pick<WaitingRow, "kind" | "date" | "overdue" | "overdueWork
   const day = format(parseISO(r.date), "d MMM");
   const lead = r.kind === "approval" ? `Asked ${day}` : r.date === today ? "Due today" : `Due ${day}`;
   return r.overdue && r.overdueWorkingDays > 0 ? `${lead}, ${days(r.overdueWorkingDays)}` : lead;
+}
+
+/** The row's one main button: two or more numbers due together open the combined form, an Approval is approved in place
+ * once it says what it is, and every other row leads to the screen where it is done. */
+function Action({ r }: { r: WaitingRow }) {
+  const approval = r.kind === "approval" ? /^\/actions\/(\d{1,15})$/.exec(r.path) : null;
+  if (r.kind === "values" && r.numbers.length > 1 && r.numbers.length === r.items) return <GiveAllButton numbers={r.numbers.map((n) => ({ slug: n.slug, period: n.period }))} label={r.button} primary={r.overdue} title={r.title} />;
+  if (approval) return <ApproveRow actionId={Number(approval[1])} path={r.path} title={r.title} />;
+  return (
+    <Link href={r.path} className={cn(buttonVariants({ variant: r.overdue || r.kind !== "values" ? "default" : "outline" }), "max-sm:h-11 max-sm:w-full")}>
+      {r.button}<span className="sr-only">: {r.title}</span>
+    </Link>
+  );
 }
 
 function Row({ r, today }: { r: WaitingRow; today: string }) {
@@ -38,9 +52,7 @@ function Row({ r, today }: { r: WaitingRow; today: string }) {
           </p>
         )}
       </div>
-      <Link href={r.path} className={cn(buttonVariants({ variant: r.overdue || r.kind !== "values" ? "default" : "outline" }), "max-sm:h-11 max-sm:w-full")}>
-        {r.button}<span className="sr-only">: {r.title}</span>
-      </Link>
+      <Action r={r} />
     </li>
   );
 }
