@@ -48,13 +48,13 @@ function SheetContent({
         data-side={side}
         data-short={rises || undefined}
         className={cn(
-          "fixed z-[var(--z-popup)] flex min-w-0 flex-col gap-3 overflow-x-hidden overscroll-contain bg-popover text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none duration-200 ease-out data-open:animate-in data-closed:animate-out motion-reduce:animate-none max-sm:[overflow-wrap:anywhere]",
+          "fixed z-[var(--z-popup)] flex min-w-0 flex-col gap-3 overflow-x-hidden overscroll-contain bg-popover text-sm text-popover-foreground popup-edge outline-none duration-200 ease-out data-open:animate-in data-closed:animate-out motion-reduce:animate-none max-sm:[overflow-wrap:anywhere]",
           side === "right" && "inset-y-0 right-0 h-full w-full max-w-[min(26rem,100vw)]",
           side === "right" && !rises && "data-open:slide-in-from-right data-closed:slide-out-to-right",
           // The two slides sit in media queries that exclude each other, so neither has to undo the other.
-          rises && "sm:data-open:slide-in-from-right sm:data-closed:slide-out-to-right max-sm:top-auto max-sm:left-0 max-sm:h-auto max-sm:max-h-[85dvh] max-sm:max-w-none max-sm:rounded-t-xl max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom",
+          rises && "sm:data-open:slide-in-from-right sm:data-closed:slide-out-to-right max-sm:top-auto max-sm:left-0 max-sm:h-auto max-sm:max-h-[85dvh] max-sm:max-w-none max-sm:rounded-t-[var(--radius-card)] max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom",
           side === "left" && "inset-y-0 left-0 h-full w-full max-w-[min(20rem,100vw)] data-open:slide-in-from-left data-closed:slide-out-to-left",
-          side === "bottom" && "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl pb-[env(safe-area-inset-bottom)] data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
+          side === "bottom" && "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[var(--radius-card)] pb-[env(safe-area-inset-bottom)] data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
           className
         )}
         {...props}

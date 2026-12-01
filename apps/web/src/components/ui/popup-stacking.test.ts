@@ -16,7 +16,7 @@ describe("popup stacking", () => {
     expect(level(css, "popup")).toBeGreaterThan(level(css, "modal"));
     expect(level(css, "popup")).toBeLessThan(level(css, "toast"));
   });
-  it.each(["dropdown-menu", "context-menu", "popover", "select", "dialog", "sheet"])("%s uses the popup level, not a fixed 50", (name) => {
+  it.each(["dropdown-menu", "context-menu", "popover", "select", "dialog", "sheet", "alert-dialog"])("%s uses the popup level, not a fixed 50", (name) => {
     const code = read(`components/ui/${name}.tsx`);
     expect(code).toContain("z-[var(--z-popup)]");
     expect(code).not.toMatch(/\bz-50\b/);
