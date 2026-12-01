@@ -66,6 +66,49 @@ describe("invitations", () => {
   });
 });
 
+describe("who invited, on the invitation's page", () => {
+  it("names the inviter, shortened and as plain text, for a named address, to that address only", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    await db().from("profiles").update({ name: `Sara "Boss" <b>Lind</b> https://evil.example/x ${"y".repeat(100)}` }).eq("id", sara);
+    const t = (await inviteByEmail(w.actor(sara), { email: "Nia@Example.test", role: "member" })).token;
+    const info = await invitationFor(t, "NIA@example.test");
+    expect(info?.usable).toBe(true);
+    expect(info?.invitedBy).toBeTruthy();
+    expect(info!.invitedBy!.length).toBeLessThanOrEqual(80);
+    // named() breaks a link with a space ("https: //"), so the text may still hold "https:" but no working link.
+    expect(info!.invitedBy).not.toMatch(/"|https?:\/\/|[\r\n]/);
+    // Nothing else about the inviter reaches the page.
+    expect(Object.keys(info!).sort()).toEqual(["forEmail", "invitedBy", "role", "trial", "usable", "workspace"]);
+    expect(JSON.stringify(info)).not.toContain(sara);
+    // Another address, no address (signed out) or none given: no name.
+    expect((await invitationFor(t, "someone@else.test"))?.invitedBy).toBeNull();
+    expect((await invitationFor(t, null))?.invitedBy).toBeNull();
+    expect((await invitationFor(t))?.invitedBy).toBeNull();
+    const { data: inv } = await db().from("invitations").select("id").eq("token", t).single();
+    await revokeInvitation(w.actor(sara), inv!.id);
+    expect(await invitationFor(t, "nia@example.test")).toMatchObject({ usable: false, invitedBy: null });
+  });
+  it("names nobody for a link without an address or for a Guest", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const link = await createInviteLink(w.actor(sara), "member");
+    expect((await invitationFor(link, "nia@example.test"))?.invitedBy).toBeNull();
+    const guest = (await inviteByEmail(w.actor(sara), { email: "gia@example.test", role: "guest" })).token;
+    expect(await invitationFor(guest, "gia@example.test")).toMatchObject({ usable: true, invitedBy: null });
+  });
+  it("names nobody for an ended or used invitation, nor for an unknown or malformed token", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const nia = await newcomer(w);
+    const ended = (await inviteByEmail(w.actor(sara), { email: "end@example.test", role: "member" })).token;
+    await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("token", ended);
+    expect(await invitationFor(ended, "end@example.test")).toMatchObject({ usable: false, invitedBy: null });
+    const used = (await inviteByEmail(w.actor(sara), { email: "nia2@example.test", role: "member" })).token;
+    await acceptInvitation({ personId: nia, verifiedEmail: "nia2@example.test" }, used);
+    expect(await invitationFor(used, "nia2@example.test")).toMatchObject({ usable: false, invitedBy: null });
+    expect(await invitationFor("x".repeat(30), "a@example.test")).toBeNull();
+    expect(await invitationFor("short", "a@example.test")).toBeNull();
+    expect(await invitationFor(`a'; drop table invitations;--${"a".repeat(10)}`, "a@example.test")).toBeNull();
+  });
+});
+
 describe("roles", () => {
   it("are changed by Owners and Admins; only Owners touch Owners; the last Owner stays", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ad = await w.person("admin"); const ben = await w.person("member");

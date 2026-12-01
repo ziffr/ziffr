@@ -248,19 +248,22 @@ async function nameOf(workspaceId: string, personId: string): Promise<string | n
   return data ? ((await openNames(workspaceId, [data]))[0]?.name as string | undefined) || null : null;
 }
 
-/** What an invitation offers, for its page: the workspace, the role and whether it still works. Nothing else. */
-export async function invitationFor(t: string) {
+/** What an invitation offers, for its page: the workspace, the role, whether it still works and, only while it does, who invited (shortened as in the email). Nothing else. */
+export async function invitationFor(t: string, viewerEmail?: string | null) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(t))) return null;
   const { data: inv } = await db().from("invitations").select("workspace_id, email, role, expires_at, revoked_at, accepted_at, held_at, workspaces(name), created_by").eq("token", t).maybeSingle();
   if (!inv) return null;
   const usable = !inv.revoked_at && !inv.accepted_at && !inv.held_at && inv.expires_at > new Date().toISOString();
   // A trial says so (spec 0040): who invited, until when and what follows, the words the email has. Only what the email itself told.
   const ends = usable ? await trialEndsAt(inv.workspace_id as string) : null;
-  // The email names the inviter for every role (the invitee should know who is mailing them), but this page is open to
-  // anyone who holds the link, so it names them only for a named address that joins as a Member: a Guest never sees
-  // who else is in the Workspace.
-  const inviter = ends && inv.email && inv.role === "member" && inv.created_by ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
-  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(inviter, ends.toISOString()) } : null };
+  // The email names the inviter for every role; this page names them only for a named address, not for a Guest, and only
+  // to the person signed in with that very address (`viewerEmail`). An email-less link, a Guest, another address or an invitation
+  // that no longer works gets nothing more. The name is `named` (one line, no link, at most 80 characters), read through
+  // openNames so a sealed name is never shown sealed.
+  const forViewer = Boolean(usable && inv.email && inv.role !== "guest" && inv.created_by && viewerEmail && viewerEmail.toLowerCase() === String(inv.email).toLowerCase());
+  const inviter = forViewer ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
+  const invitedBy = inviter ? named(inviter) : null;
+  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString()) } : null };
 }
 
 /** The signed-in person accepts an invitation and becomes a member with its role (one already a member keeps their

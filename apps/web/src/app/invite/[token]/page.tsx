@@ -1,5 +1,5 @@
 // An Invitation's page (GLOSSARY: Invitation): which workspace and role it offers, and joining it. Only for people
-// who have signed in; the middleware sends everyone else to sign in first and back here.
+// who have signed in; the inviter's name is plain text (React escapes it), and only for a working invitation; the middleware sends everyone else to sign in first and back here.
 import { invitationFor } from "@ziffr/core/invitations";
 import { redirect } from "next/navigation";
 import { demoOnly, signedIn } from "@/lib/auth";
@@ -12,7 +12,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   // Nobody joins anything in a demo-only Ziffr; the way in is the demo.
   if (demoOnly()) redirect("/login");
   const { token } = await params;
-  const [info, who] = await Promise.all([invitationFor(token), signedIn()]);
+  const who = await signedIn();
+  // The core names the inviter only for the person signed in with the invited address.
+  const info = await invitationFor(token, who?.verifiedEmail ?? null);
   if (!info || !info.usable) {
     return (
       <AuthShell>
@@ -24,7 +26,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <AuthShell>
       <AuthHeading title={info.trial ? `Join a trial of Ziffr: ${info.workspace}` : `Join ${info.workspace}`}>
-        {info.trial ? `${info.trial.words} You are invited as ${ROLE[info.role]}.` : `You are invited as ${ROLE[info.role]}.`}
+        {info.trial ? `${info.trial.words} You are invited as ${ROLE[info.role]}.` : `${info.invitedBy ? `${info.invitedBy} invited you` : "You are invited"} as ${ROLE[info.role]}.`}
       </AuthHeading>
       {wrongAddress ? (
         <p className="mt-6 text-sm">This invitation is for {info.forEmail}. Sign out and sign in with that address to accept it.</p>

@@ -132,7 +132,7 @@ Addresses at public mail providers, such as Gmail or Outlook, never count as a c
 
 ## Accepting an Invitation
 
-An **Invitation** reaches you as an email or as a link someone sends you. Opening it asks you to sign in first, then shows **Join** followed by the Workspace's name and the role you are invited with, such as "You are invited as Member".
+An **Invitation** reaches you as an email or as a link someone sends you. Opening it asks you to sign in first, then shows **Join** followed by the Workspace's name and the role you are invited with, such as "Sara Lind invited you as Member". The name is the one the invitation email shows. It appears only for an invitation sent to an email address, only for the person signed in with that address, only while the invitation still works, and never for a Guest. An invitation link without an address, or an invitation for a Guest, says "You are invited as Member".
 
 - Choose **Join**. You become part of the Workspace with that role, and Ziffr opens it. A message appears under the button only when you could not join.
 - An Invitation sent to an email address works only for that address. If you are signed in with another one, the page says so: sign out and sign in with the invited address.
