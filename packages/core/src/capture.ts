@@ -8,7 +8,8 @@
 // (capture-reading.ts). The sender's choice comes back as a second call with the same message and a pick for that one
 // part, which is checked from the start like the first. A choice between several Metrics is
 // remembered for those words, for that person (remembered-choices.ts), and counts the next time while the message still
-// fits that Metric among those they send to.
+// fits that Metric among those they send to. A message that records nothing for lack of a match, or that waits for a
+// choice, is kept for its sender (kept-messages.ts).
 // Visibility: an outcome names only Metrics the sender submits to. A replaced value, a total, what became of an earlier
 // value and the intake's own words go only to a sender who holds a Token of their own and sees the Metric. Anyone else
 // is asked which period only about one they were asked for themselves.
@@ -22,6 +23,7 @@ import { missingAskedPeriod, oldestAsked } from "./asked-periods";
 import { CAPTURE_CHARS, chosenWords, periodsNamed, readCapture, splitCapture, type CaptureContext, type CaptureFit, type CaptureFigure, type CapturePart, type CapturePeriodProblem, type CaptureReading, type CaptureValueProblem } from "./capture-reading";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
+import { settleKeptMessage } from "./kept-messages";
 import { periodLabel, periodStart, shiftPeriod, JANUARY, type YearStart } from "./periods";
 import { recordingToken, RECORDABLE_PERIODS } from "./record-own-value";
 import { submitCaptured, peopleIn, submissionEffects, type SubmissionEffects } from "./submissions";
@@ -133,7 +135,13 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
     const metric = metrics.find((m) => m.id === s.metricId);
     return metric ? [{ metric, otherNames: s.otherNames }] : [];
   });
-  if (!mine.length) return all({ kind: "no_match" });
+  /** Keeps the message where it still waits for its sender, or notes what of a kept one went in. Never turns the
+   * answer into a failure. Only reached for a sender who is in a Workspace where Quick add is on. */
+  const settled = async (answer: Captured, values: number): Promise<Captured> => {
+    await settleKeptMessage(actor, { message, way: source, picked: pick !== undefined, values }, answer.parts).catch(() => {});
+    return answer;
+  };
+  if (!mine.length) return settled(all({ kind: "no_match" }), 1);
 
   const [style, workspaceYearStart, answers, today] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
   const yearStartFor = (span: Period): YearStart => (span === "quarter" || span === "year" ? workspaceYearStart : JANUARY);
@@ -281,5 +289,5 @@ export async function captureValue(actor: Actor, input: CaptureInput, effects: S
     }
     parts.push({ part, words, ...outcome });
   }
-  return { parts };
+  return settled({ parts }, split.parts.length);
 }

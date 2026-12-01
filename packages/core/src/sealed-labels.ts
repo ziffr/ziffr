@@ -17,4 +17,5 @@ export const SEALED_LABELS: Record<string, string> = {
   "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",
   "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts",
   "remembered_choices.words": "Words of remembered choices",
+  "kept_messages.words": "Kept messages",
 };
