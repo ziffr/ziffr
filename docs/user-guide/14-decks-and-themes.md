@@ -313,7 +313,7 @@ Whoever may open the deck, Viewers included, can download and print it. The file
 | Choice | The file |
 |---|---|
 | **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
-| **Google Slides** | A .pptx file in the Theme's fonts, with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
+| **Google Slides** | A .pptx file in the Theme's fonts (Geologica for Geologica Sharp, Bricolage Grotesque for the Condensed one), with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
 | **Plain, for your own template** | The same slides in white, Office's colours and Arial, without the Theme's logo and footer words, to apply your own theme to. |
 
 Charts are shapes, not editable chart data: change numbers in Ziffr and download again. Changes to the file do not come back to Ziffr.
@@ -424,7 +424,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes draw Geologica and Geologica Sharp in Inter, and Bricolage Grotesque and Newsreader in Arial. A Theme that names General Sans shows Inter.
+The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes are drawn in the Theme's headline and text fonts. A Theme that names General Sans shows Inter.
 
 ### Slides
 

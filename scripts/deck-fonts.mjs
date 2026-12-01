@@ -1,7 +1,8 @@
 // The font files behind the deck slides (spec 0069; GLOSSARY: Deck, Theme): which openly licensed files the width tables
 // are measured from, and how to get exactly those. The slides break their lines from the tables, so the browser check
-// draws with the same files. They are downloaded when needed and checked against their SHA-256: no font file is in the
-// repository, and none is read while Ziffr runs.
+// draws with the same files. The fonts Ziffr serves itself (spec 0074) are measured from the files it serves, in
+// apps/web/public/fonts. The others are downloaded when needed, checked against their SHA-256 and not kept in the
+// repository. No font file is read while Ziffr runs.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,10 +11,9 @@ import { fileURLToPath } from "node:url";
 const HOST = "https://fonts.gstatic.com/s";
 
 /**
- * One entry per font a Theme can name whose openly licensed file Google serves. All are SIL Open Font License 1.1 (each family's
- * OFL.txt in github.com/google/fonts). `arial` and `georgia` are measured from Arimo and Gelasio, which were made with
- * the same widths. The fonts
- * Ziffr serves itself (spec 0074: Geologica, Bricolage Grotesque, Newsreader) have no entry yet: Geologica is drawn in Inter, the others in Arial.
+ * One entry per font a Theme can name whose openly licensed file is downloaded from Google. All are SIL Open Font
+ * License 1.1 (each family's OFL.txt in github.com/google/fonts). `arial` and `georgia` are measured from Arimo and
+ * Gelasio, which were made with the same widths.
  */
 export const DECK_FONTS = [
   { id: "arial", family: "Arimo", copyright: "Copyright 2020 The Arimo Project Authors", files: {
@@ -45,6 +45,37 @@ export const DECK_FONTS = [
     700: ["ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3pQP8lc.ttf", "e4d9444d1275b26e6ac3d6f7b8c2eaf324b4fc167f7fd0dcdfe7069cfb4665fe"] } },
 ];
 
+/** Where the fonts Ziffr serves are: one folder per font, with its stylesheet `font.css` and its license. */
+export const SERVED_ROOT = fileURLToPath(new URL("../apps/web/public/fonts", import.meta.url));
+
+/** The fonts Ziffr serves itself, every cut of them (SIL Open Font License 1.1, OFL.txt in each folder). */
+export const SERVED_FONTS = [
+  { id: "geologica", family: "Geologica", copyright: "Copyright 2020 The Geologica Project Authors" },
+  { id: "geologica-sharp", family: "Geologica Sharp", copyright: "Copyright 2020 The Geologica Project Authors" },
+  { id: "bricolage-grotesque", family: "Bricolage Grotesque", copyright: "Copyright 2022 The Bricolage Grotesque Project Authors" },
+  { id: "bricolage-condensed", family: "Bricolage Grotesque Condensed", copyright: "Copyright 2022 The Bricolage Grotesque Project Authors" },
+  { id: "newsreader", family: "Newsreader", copyright: "Copyright 2020 The Newsreader Project Authors" },
+];
+
+/**
+ * The upright faces of a served font, in the order its stylesheet declares them: the file, the characters the stylesheet
+ * gives it (`unicode-range`) and the rule itself. A slide sets nothing in italics, so those faces are left out.
+ */
+export function servedFaces(id) {
+  const folder = path.join(SERVED_ROOT, id);
+  const rules = readFileSync(path.join(folder, "font.css"), "utf8").match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  return rules.filter((rule) => /font-style:\s*normal/.test(rule)).map((rule) => {
+    const file = /url\("([\w-]+\.woff2)"\)/.exec(rule)?.[1];
+    const ranges = /unicode-range:\s*([^;]+);/.exec(rule)?.[1].split(",").map((range) => {
+      const found = /^U\+([0-9A-F]+)(?:-([0-9A-F]+))?$/i.exec(range.trim());
+      if (!found) throw new Error(`${id}: a character range this reader does not know: ${range}`);
+      return [parseInt(found[1], 16), parseInt(found[2] ?? found[1], 16)];
+    });
+    if (!file || !ranges) throw new Error(`${id}: a face without a file or its characters`);
+    return { path: path.join(folder, file), file, ranges, rule };
+  });
+}
+
 /** Where downloaded files are kept between runs: inside node_modules, so nothing is ever committed. */
 export const FONT_CACHE = fileURLToPath(new URL("../node_modules/.cache/deck-fonts", import.meta.url));
 
@@ -67,4 +98,15 @@ export async function deckFontFiles(cache = FONT_CACHE) {
     }
     return { id, family, weight, path: file };
   }));
+}
+
+/**
+ * Every face a browser check draws slides in, as CSS with the file inside it: the downloaded files under the family
+ * `familyOf(id)` names, and the served fonts by their own stylesheet's rules, so characters are split as in Ziffr.
+ */
+export async function deckFontFaces(familyOf) {
+  const data = (file, type) => `url(data:font/${type};base64,${readFileSync(file).toString("base64")})`;
+  const downloaded = (await deckFontFiles()).map((f) => `@font-face{font-family:"${familyOf(f.id)}";font-weight:${f.weight};src:${data(f.path, "ttf")} format("truetype")}`);
+  const served = SERVED_FONTS.flatMap((font) => servedFaces(font.id).map((face) => face.rule.replace(`url("${face.file}")`, () => data(face.path, "woff2"))));
+  return [...downloaded, ...served];
 }

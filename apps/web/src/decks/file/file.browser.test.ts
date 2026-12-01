@@ -1,7 +1,6 @@
 // The screen against the file (spec 0069; GLOSSARY: Slide, Deck Design): every object of every slide of the sample
 // deck, in both kinds of .pptx and both Deck Designs, stands in the file within 2 px of where the screen renderer draws
 // it in a headless Chromium. A placeholder with no place of its own takes the layout's or master's, as PowerPoint does.
-import { readFileSync } from "node:fs";
 
 import { chromium, type Browser, type Page } from "@playwright/test";
 import type { DeckDesignId } from "@ziffr/core/deck-drawing/designs";
@@ -12,7 +11,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deckFontFiles } from "../../../../../scripts/deck-fonts.mjs";
+import { deckFontFaces } from "../../../../../scripts/deck-fonts.mjs";
 import { slideFontStack } from "../slides/fonts";
 import { SlideView } from "../slides/slide-view";
 import { sampleDrawing } from "./check/sample-deck";
@@ -27,10 +26,9 @@ let browser: Browser;
 let page: Page;
 
 beforeAll(async () => {
-  const files = await deckFontFiles();
   // The family the renderer asks for first.
   const family = (font: DeckFont) => slideFontStack(font).split(",")[0]!.replaceAll('"', "");
-  const faces = files.map((f) => `@font-face{font-family:"${family(f.id as DeckFont)}";font-weight:${f.weight};src:url(data:font/ttf;base64,${readFileSync(f.path).toString("base64")}) format("truetype")}`);
+  const faces = await deckFontFaces((id: string) => family(id as DeckFont));
   browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${faces.join("")}body{margin:0}</style><div id="root" style="width:1280px"></div>`);

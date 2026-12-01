@@ -14,17 +14,14 @@ export type Setting = { size: number; face?: Face; bold?: boolean; caps?: boolea
 /** Words and how they are set, as a table's cells are measured. */
 export type Words = [words: string, setting: Setting];
 
-type Table = { unitsPerEm: number; widths: Map<number, number> };
+/** A font's widths in one weight: one table, or one per optical size for a font whose characters change with it. */
+type Table = { unitsPerEm: number; sizes: number[]; widths: Map<number, number>[] };
 const tables = new Map<string, Table>();
 
-/** A font's width table, unpacked once (see scripts/generate-deck-font-widths.mjs for the packing). */
-function tableOf(font: DeckFont, bold: boolean): Table {
-  const key = `${font} ${bold}`;
-  let found = tables.get(key);
-  if (found) return found;
-  const source = FONT_WIDTHS[font];
+/** One packed table, unpacked (see scripts/generate-deck-font-widths.mjs for the packing). */
+function unpack(packed: string): Map<number, number> {
   const widths = new Map<number, number>();
-  for (const run of (bold ? source.bold : source.regular).split(";")) {
+  for (const run of packed.split(";")) {
     const [start, list] = run.split(":") as [string, string];
     let code = parseInt(start, 36);
     for (const entry of list.split(",")) {
@@ -32,15 +29,34 @@ function tableOf(font: DeckFont, bold: boolean): Table {
       for (let i = 0; i < times; i++) widths.set(code++, width!);
     }
   }
-  tables.set(key, (found = { unitsPerEm: source.unitsPerEm, widths }));
+  return widths;
+}
+
+/** A font's width table, unpacked once. */
+function tableOf(font: DeckFont, bold: boolean): Table {
+  const key = `${font} ${bold}`;
+  let found = tables.get(key);
+  if (found) return found;
+  const source: { unitsPerEm: number; sizes?: number[]; regular: string | string[]; bold: string | string[] } = FONT_WIDTHS[font];
+  const widths = [bold ? source.bold : source.regular].flat().map(unpack);
+  tables.set(key, (found = { unitsPerEm: source.unitsPerEm, sizes: source.sizes ?? [], widths }));
   return found;
 }
 
-/** A character's width in em. One the font lacks is drawn by another font: an em is room enough, an emoji a little more. */
-function advance(table: Table, code: number): number {
-  const width = table.widths.get(code);
-  if (width !== undefined) return width / table.unitsPerEm;
-  return code >= 0x1f000 ? 1.4 : 1;
+/**
+ * A character's width in em at a font size. A browser sets a font with optical sizes in the one of the font size, and a
+ * width changes evenly from one measured size to the next. A character the font lacks is drawn by another font: an em is
+ * room enough, an emoji a little more.
+ */
+function advance({ unitsPerEm, sizes, widths }: Table, code: number, size: number): number {
+  const above = sizes.findIndex((s) => s >= size);
+  const to = above < 0 ? widths.length - 1 : above;
+  const from = above > 0 ? above - 1 : to;
+  const low = widths[from]!.get(code);
+  const high = widths[to]!.get(code);
+  if (low === undefined || high === undefined) return code >= 0x1f000 ? 1.4 : 1;
+  const part = from === to ? 0 : (size - sizes[from]!) / (sizes[to]! - sizes[from]!);
+  return (low + (high - low) * part) / unitsPerEm;
 }
 
 /** The words of a line, split where a line may break. A number and its unit are held together by a space that never breaks. */
@@ -51,7 +67,7 @@ export function createMeasure(fonts: DeckFonts) {
   const oneLine = (words: string, s: Setting): number => {
     const table = tableOf(fonts[s.face ?? "body"], s.bold === true);
     let em = 0;
-    for (const c of s.caps ? words.toUpperCase() : words) em += advance(table, c.codePointAt(0)!) + (s.track ?? 0);
+    for (const c of s.caps ? words.toUpperCase() : words) em += advance(table, c.codePointAt(0)!, s.size) + (s.track ?? 0);
     return em * s.size;
   };
   /** Width in pixels of the widest line. */

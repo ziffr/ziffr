@@ -18,7 +18,7 @@ import { createMeasure } from "@ziffr/core/deck-drawing/measure";
 import { createPen, TYPE_SCALE } from "@ziffr/core/deck-drawing/objects";
 import { SLIDE_TYPES } from "@ziffr/core/deck-drawing/slides/index";
 
-import { deckFontFiles } from "../../../../../../scripts/deck-fonts.mjs";
+import { deckFontFaces } from "../../../../../../scripts/deck-fonts.mjs";
 import { slideFontStack } from "../fonts";
 import { SlideView } from "../slide-view";
 import type { CheckPlan } from "./quality-check";
@@ -36,8 +36,7 @@ let page: Page;
 const familyOf = (font: DeckFont) => slideFontStack(font).split(",")[0]!.replaceAll('"', "");
 
 beforeAll(async () => {
-  const files = await deckFontFiles();
-  const faces = files.map((f) => `@font-face{font-family:"${familyOf(f.id as DeckFont)}";font-weight:${f.weight};src:url(data:font/ttf;base64,${readFileSync(f.path).toString("base64")}) format("truetype")}`);
+  const faces = await deckFontFaces((id: string) => familyOf(id as DeckFont));
   const check = await build({ entryPoints: [fileURLToPath(new URL("./quality-check.ts", import.meta.url))], bundle: true, write: false, format: "iife", globalName: "slideCheck" });
   // Without hinting, a Linux browser sets words at the widths their fonts give, as the others do.
   browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
@@ -46,7 +45,7 @@ beforeAll(async () => {
   await page.addScriptTag({ content: check.outputFiles[0]!.text });
   // Every face loaded before anything is measured: a slide measured in a stand-in font would prove nothing.
   const loaded = await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())).then((all) => all.length));
-  expect(loaded).toBe(files.length);
+  expect(loaded).toBe(faces.length);
 });
 
 afterAll(() => browser?.close());
@@ -186,26 +185,40 @@ describe("the deck slides in a browser", () => {
 
   it("measures words as the browser sets them", async () => {
     const sentences = ["Revenue reached 12.4 M€, 3 % above its target", "AVATAR Wave: Yo-yo fjord Ljubljana 0123456789", "ÄÖÜäöüß éàçñ Ωλ Привет −1.5 ✓ × → “quoted” …"];
+    // Several sizes of the type scale, as a font with optical sizes is drawn differently in each; and a large one.
+    const sizes = [11, 14, 18, 26, 56, 96, 100];
     for (const font of Object.keys(DECK_FONT_FAMILIES) as DeckFont[]) {
       const measure = createMeasure({ head: font, body: font });
       for (const bold of [false, true]) {
         const inBrowser = await page.evaluate(
-          ([family, weight, list]) => {
-            const context = document.createElement("canvas").getContext("2d")!;
-            context.font = `${weight} 100px "${family}"`;
-            context.fontKerning = "none";
-            context.textRendering = "geometricPrecision";
-            return list.map((sentence) => [...sentence].reduce((sum, c) => sum + context.measureText(c).width, 0));
+          async ([family, weight, list, all]) => {
+            const span = document.body.appendChild(document.createElement("span"));
+            span.style.cssText = "position:absolute;left:0;top:0;white-space:pre;font-kerning:none;font-variant-ligatures:none;text-rendering:geometricPrecision";
+            const widths: number[][] = [];
+            for (const size of all) {
+              span.style.font = `${weight} ${size}px "${family}"`;
+              span.style.fontKerning = "none";
+              const row: number[] = [];
+              for (const sentence of list) {
+                span.textContent = sentence;
+                await document.fonts.ready;
+                row.push(span.getBoundingClientRect().width);
+              }
+              widths.push(row);
+            }
+            span.remove();
+            return widths;
           },
-          [familyOf(font), bold ? 700 : 400, sentences] as const,
+          [familyOf(font), bold ? 700 : 400, sentences, sizes] as const,
         );
-        sentences.forEach((sentence, i) => {
-          const fromTable = measure.width(sentence, { size: 100, bold });
+        sizes.forEach((size, at) => sentences.forEach((sentence, i) => {
+          const fromTable = measure.width(sentence, { size, bold });
+          const found = inBrowser[at]![i]!;
           // A character the font lacks is measured generously (an em), never too narrow.
-          const lacking = [...sentence].some((c) => measure.width(c, { size: 100, bold }) === 100);
-          if (lacking) expect(fromTable, `${font} ${bold}: ${sentence}`).toBeGreaterThanOrEqual(inBrowser[i]! * 0.98);
-          else expect(Math.abs(fromTable - inBrowser[i]!) / fromTable, `${font} ${bold}: ${sentence}`).toBeLessThan(0.002);
-        });
+          const lacking = [...sentence].some((c) => measure.width(c, { size, bold }) === size);
+          if (lacking) expect(fromTable, `${font} ${bold} ${size}: ${sentence}`).toBeGreaterThanOrEqual(found * 0.98);
+          else expect(Math.abs(fromTable - found) / fromTable, `${font} ${bold} ${size}: ${sentence}`).toBeLessThan(0.002);
+        }));
       }
     }
   });
@@ -231,7 +244,7 @@ describe("the deck slides in a browser", () => {
     mkdirSync(PICTURES!, { recursive: true });
     await page.setViewportSize({ width: 1280, height: 720 });
     for (const design of DESIGNS) {
-      for (const theme of ["ziffr-light", "paris", "tokyo", "oslo", "franklin", "print", "faint"]) {
+      for (const theme of ["ziffr-light", "paris", "tokyo", "oslo", "franklin", "print", "faint", "survey", "frontpage", "newsprint"]) {
         const input = realistic(design, theme);
         const drawing = drawDeck(input, TYPES);
         for (const [i, slide] of drawing.slides.entries()) {

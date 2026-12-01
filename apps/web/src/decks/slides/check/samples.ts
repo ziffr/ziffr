@@ -200,6 +200,10 @@ export const THEMES: Record<string, DeckDrawingInput["theme"]> = {
   franklin: look({ ...light, accent: "#B24A38", fontHeading: "libre-franklin", fontBody: "libre-franklin" }, { logo: LOGO, logo_ratio: 4 }),
   georgia: look({ ...standard("paris"), fontHeading: "georgia", fontBody: "arial" }, { show_slide_number: false }),
   mono: look({ ...standard("ziffr-dark"), fontHeading: "ibm-plex-mono", fontBody: "geist-mono" }),
+  // The fonts Ziffr serves that the standard Themes do not set: each as headline font and as text font.
+  frontpage: look({ ...light, fontHeading: "bricolage-condensed", fontBody: "newsreader" }, { footer: "Confidential · Northwind GmbH", logo: LOGO, logo_ratio: 4 }),
+  newsprint: look({ ...standard("ziffr-dark"), fontHeading: "newsreader", fontBody: "bricolage-grotesque" }),
+  geologica: look({ ...light, fontHeading: "geologica", fontBody: "geologica-sharp" }),
   faint: look({ ...light, canvas: "#FFFFFF", muted: "#C4C8CE", accent: "#FFE45C", good: "#7BE0A0", bad: "#FFB3A0", ink: "#8A8F99", cover: "#8C8F94", fontHeading: "playfair", fontBody: "inter" }, { footer: "Pale colours" }),
 };
 
