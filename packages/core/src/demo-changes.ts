@@ -239,6 +239,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "connector-actions:teamsConnectCode",
     "connector-actions:teamsFormLinkStart",
     "connector-actions:teamsLinkCode",
+    "connector-actions:teamsOptBackIn",
     "connector-actions:unlinkTeams",
     "connector-actions:telegramFormLinkStart",
     "connector-actions:telegramLinkStart",

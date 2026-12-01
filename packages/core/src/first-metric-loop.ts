@@ -8,7 +8,7 @@ import { db } from "./db";
 import { combinedListing } from "./internal/combined-delivery";
 
 /** The Sources whose value, entered by the viewer, counts as "in" for the First Metric step. */
-export const IN_SOURCES = ["mail", "slack", "telegram", "web_form", "api"] as const;
+export const IN_SOURCES = ["mail", "slack", "teams", "telegram", "web_form", "api"] as const;
 
 /** How many of the viewer's newest Prompts for the Metric are looked at (a Prompt is made per way and per press). */
 const PROMPTS_LOOKED_AT = 50;

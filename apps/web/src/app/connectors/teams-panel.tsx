@@ -12,11 +12,11 @@ import { formatDate } from "@ziffr/core/format";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
-import { disconnectTeams, teamsConnectCode, teamsLinkCode, unlinkTeams } from "@/app/connector-actions";
+import { disconnectTeams, teamsConnectCode, teamsLinkCode, teamsOptBackIn, unlinkTeams } from "@/app/connector-actions";
 
-/** Connecting the organisation (`connection`, for Owners and Admins) and the viewer's own link (`link`, once one is
- * connected). */
-export function TeamsPanel({ connection, link }: { connection: TeamsConnectionView | null; link: { linked: "email" | "code" | null } | null }) {
+/** Connecting the organisation (`connection`, for Owners and Admins), the viewer's own link (`link`, once one is
+ * connected) and, when they `stopped` these messages, turning them on again. */
+export function TeamsPanel({ connection, link, stopped }: { connection: TeamsConnectionView | null; link: { linked: "email" | "code" | null } | null; stopped: boolean }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const router = useRouter();
@@ -28,7 +28,7 @@ export function TeamsPanel({ connection, link }: { connection: TeamsConnectionVi
     <section aria-labelledby="teams-h" className="stock mb-12 rounded-[var(--radius-card)] p-4 text-sm">
       {dialog}
       <h2 id="teams-h" className="flex items-center gap-2 text-[length:var(--text-lg)]"><UsersRound aria-hidden className="size-4" /> Microsoft Teams</h2>
-      <p className="mt-2 text-muted-foreground">A preview: Ziffr does not send requests for numbers by Teams yet.</p>
+      <p className="mt-2 text-muted-foreground">A preview. Requests for numbers and reminders can come to your private chat with the Ziffr app in Teams, and you answer them there.</p>
       {connection && (<>
         {connected ? (
           <p className="mt-2 text-muted-foreground">
@@ -65,7 +65,9 @@ export function TeamsPanel({ connection, link }: { connection: TeamsConnectionVi
           {mine && (
             <p role="status" className="mt-3">Send the Ziffr app in Teams this message from your own account within {mine.minutes} minutes: <code className="rounded bg-[var(--muted)] px-1.5 py-0.5 break-all select-all">link {mine.code}</code></p>
           )}
+          {stopped && <p className="mt-2">You stopped requests for numbers and reminders in Teams from this workspace.</p>}
           <div className="mt-3 flex flex-wrap gap-2">
+            {stopped && <Button className="max-sm:h-11" disabled={pending} onClick={() => run(() => teamsOptBackIn(), "Requests and reminders in Teams are on again")}>Turn them on again</Button>}
             {mine ? (
               <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={() => { setMine(null); router.refresh(); }}>I have sent my code</Button>
             ) : (

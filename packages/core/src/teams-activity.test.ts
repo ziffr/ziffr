@@ -1,4 +1,4 @@
-// What Ziffr takes from a Teams activity (spec 0076, ticket #1508), and the app file's manifest.
+// What Ziffr takes from a Teams activity (spec 0076, tickets #1508 and #1511), and the app file's manifest.
 import { describe, expect, it } from "vitest";
 import { teamsEventOf } from "./teams-activity";
 import { teamsManifest, TEAMS_APP_VERSION } from "./teams-connection";
@@ -22,12 +22,41 @@ describe("what a Teams activity means", () => {
     expect(teamsEventOf(personal({ text: "link ABC", from: undefined }))).toBeNull();
   });
 
-  it("leaves other messages alone", () => {
-    for (const text of ["12", "connected yesterday: 4", "please connect abc", "connect a b", `connect ${"a".repeat(65)}`, `connect ${" ".repeat(300)}abc`, 12, undefined]) {
+  it("leaves a misshapen command, a value message and what is not words alone", () => {
+    for (const text of ["connect a b", `connect ${"a".repeat(65)}`, `connect ${" ".repeat(300)}abc`, 12, undefined]) {
       expect(teamsEventOf(personal({ text })), String(text)).toBeNull();
     }
-    // A card's answer has a value; its text is never read.
+    // A message with a value is another kind of button; its text is never read.
     expect(teamsEventOf(personal({ value: { code: "x" } }))).toBeNull();
+  });
+
+  it("takes any other message as typed, and keeps its words only while they could be a number", () => {
+    const typed = { kind: "typed", ...ids, userId: "29:someone" };
+    for (const text of ["12", "connected yesterday: 4", "please connect abc"]) expect(teamsEventOf(personal({ text }))).toEqual({ ...typed, text });
+    expect(teamsEventOf(personal({ text: " 1 200,5 \n" }))).toEqual({ ...typed, text: "1 200,5" });
+    expect(teamsEventOf(personal({ text: "9".repeat(101) }))).toEqual({ ...typed, text: "" });
+    expect(teamsEventOf(personal({ text: "12", from: undefined }))).toBeNull();
+  });
+
+  const press = (action: unknown, change: Record<string, unknown> = {}) => teamsEventOf(personal({ type: "invoke", name: "adaptiveCard/action", text: undefined, value: { action }, ...change }));
+  const action = (data: unknown, verb: unknown = "ziffr_send") => ({ type: "Action.Execute", verb, data });
+
+  it("reads a card's button: its action, its Delivery and what its fields held", () => {
+    const card = { kind: "card", ...ids, userId: "29:someone", deliveryId: 7 };
+    expect(press(action({ delivery: 7, value: " 12.5 " }))).toEqual({ ...card, verb: "send", value: "12.5", text: "" });
+    expect(press(action({ delivery: 7, value: 12.5 }))).toMatchObject({ value: "12.5" });
+    expect(press(action({ delivery: 7, text: "Correction: 4" }))).toMatchObject({ value: "", text: "Correction: 4" });
+    expect(press(action({ delivery: 7 }, "ziffr_approve"))).toMatchObject({ verb: "approve" });
+    expect(press(action({ delivery: 7 }, "ziffr_stop"))).toMatchObject({ verb: "stop" });
+    expect(press(action({ delivery: 7, value: "1".repeat(500), text: "a".repeat(9000) }))).toMatchObject({ value: "1".repeat(100), text: "a".repeat(5000) });
+  });
+
+  it("takes no button that Ziffr's cards do not make", () => {
+    for (const data of [undefined, {}, { delivery: "7" }, { delivery: 0 }, { delivery: -1 }, { delivery: 1.5 }, { delivery: 2 ** 60 }]) expect(press(action(data))).toBeNull();
+    expect(press(action({ delivery: 7 }, "ziffr_delete"))).toBeNull();
+    expect(press(action({ delivery: 7 }), { name: "composeExtension/query" })).toBeNull();
+    expect(press(action({ delivery: 7 }), { from: undefined })).toBeNull();
+    expect(press(action({ delivery: 7 }), { conversation: { id: "a:1", tenantId: TENANT, conversationType: "channel" } })).toBeNull();
   });
 
   it("takes nothing from a channel or a group chat", () => {
