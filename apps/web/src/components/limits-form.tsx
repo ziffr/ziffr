@@ -4,11 +4,12 @@
 // a person's own. The core checks every value again, against the level above.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { shown, unwrap, type ActionError } from "@/lib/action-error";
 import type { LimitView } from "@ziffr/core/limit-levels";
 
-const field = "mt-1 block h-9 w-28 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 const UNIT: Record<LimitView["unit"], string> = { alerts: "Alerts", messages: "messages", days: "days", percent: "%" };
 
 function Row({ limit, canEdit, save }: { limit: LimitView; canEdit: boolean; save: (key: string, value: number | null) => Promise<ActionError | void> }) {
@@ -28,7 +29,7 @@ function Row({ limit, canEdit, save }: { limit: LimitView; canEdit: boolean; sav
         {canEdit ? (
           <>
             <label className="text-sm font-medium"><span className="sr-only">{limit.label}, {UNIT[limit.unit]}</span>
-              <input inputMode="numeric" value={text} placeholder={String(limit.ceiling)} disabled={pending} onChange={(e) => setText(e.target.value)} aria-describedby={`${limit.key}-range`} className={field} />
+              <Input inputMode="numeric" value={text} placeholder={String(limit.ceiling)} disabled={pending} onChange={(e) => setText(e.target.value)} aria-describedby={`${limit.key}-range`} className="w-28 font-normal" />
             </label>
             <Button type="submit" variant="outline" disabled={pending || !changed}>Save</Button>
           </>
@@ -43,14 +44,9 @@ function Row({ limit, canEdit, save }: { limit: LimitView; canEdit: boolean; sav
 
 /** A list of settable limits with a field each; `save` is the server action that sets or clears one. */
 export function LimitsForm({ title, intro, limits, canEdit, save }: { title: string; intro: string; limits: LimitView[]; canEdit: boolean; save: (key: string, value: number | null) => Promise<ActionError | void> }) {
-  const id = title.toLowerCase().replace(/\W+/g, "-");
   return (
-    <section aria-labelledby={`${id}-heading`} className="space-y-3 border-t border-border pt-6">
-      <div>
-        <h2 id={`${id}-heading`} className="font-medium">{title}</h2>
-        <p className="text-sm text-muted-foreground">{intro}</p>
-      </div>
+    <SettingsSection title={title} description={intro}>
       <ul className="divide-y divide-border">{limits.map((l) => <Row key={l.key} limit={l} canEdit={canEdit} save={save} />)}</ul>
-    </section>
+    </SettingsSection>
   );
 }

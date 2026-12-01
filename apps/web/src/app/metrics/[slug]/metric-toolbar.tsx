@@ -91,7 +91,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   }
   return (
     <>
-      <ObjectToolbar type="metric" id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <RecordValue offer={p.record} /> : undefined}>
+      <ObjectToolbar type="metric" id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
       {(p.record || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: Boolean(p.record), system: Boolean(p.record) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}

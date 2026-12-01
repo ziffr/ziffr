@@ -58,6 +58,8 @@ A screen gets its phone form from one of these, not from media queries of its ow
 
 The bar and the rows of More come from `components/ui/tab-bar.tsx`. The bar is 52 px high, plus the device's safe area. Something that sticks to the bottom of a page stands above it (`bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]` or more).
 
+A page about one thing gives its main action to `DetailPage`'s `phoneAction` ([Reference screens](components.md#a-page-about-one-thing-the-metric-page)): it stands full width above the bar and stays while the page scrolls. Hide the header's copy with `max-md:hidden`, so the action is there once.
+
 ### Slide-over and bottom sheet
 
 Anything a person looks at or edits while the page stays in view is a **Slide-over**; [the side panel guide](side-panel.md) says how to build one. Below 640 px it takes one of two shapes:

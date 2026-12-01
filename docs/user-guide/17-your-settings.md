@@ -190,11 +190,13 @@ Anyone who has the address sees what it shows, like a View Link. A link ends whe
 
 Open it from your own menu at the bottom of the sidebar. Your profile is how others see you in every Workspace you belong to: a change shows in all of them.
 
+The page has one card for each matter, each with its own **Save** where something can be saved: **Name and colour**, **Email**, **Sign out**, then [In this Workspace](#in-this-workspace) and [Your limits](#your-limits).
+
 | Option | What it does |
 | --- | --- |
 | **Name** | Your name as others see it, up to 80 characters |
 | **Colour** | One of six colours, shown with your initial wherever people are picked, such as when sharing |
-| **Save** | Saves both |
+| **Save** | Saves your name and colour |
 | **Email** | The proven address you signed in with. It cannot be changed here. If you signed in a way that does not prove an address, it says so. |
 | **Sign out** | Signs you out |
 

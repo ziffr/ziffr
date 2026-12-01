@@ -4,7 +4,10 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { setMyBusinessFunction } from "@/app/settings-actions";
 import { BUSINESS_FUNCTIONS, BUSINESS_FUNCTION_LABELS, type BusinessFunction } from "@ziffr/pack/business-functions";
 
@@ -21,19 +24,17 @@ export function BusinessFunctionForm({ value }: { value: BusinessFunction | null
     } catch (err) { toast.error("Not saved", { description: shown(err) }); }
   });
   return (
-    <section aria-labelledby="in-workspace-heading" className="mt-8 max-w-xl space-y-3 border-t border-border pt-6">
-      <h2 id="in-workspace-heading" className="font-medium">In this Workspace</h2>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <label className="block text-sm font-medium">
-          What do you do here?
-          <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={pending} className="mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
-            <option value="">Not said</option>
-            {BUSINESS_FUNCTIONS.map((k) => <option key={k} value={k}>{BUSINESS_FUNCTION_LABELS[k]}</option>)}
-          </select>
-        </label>
-        <p className="text-sm text-muted-foreground">So Ziffr can suggest what fits. Only you and this Workspace&apos;s Owners and Admins see it; it stays in this Workspace.</p>
-        <Button type="submit" disabled={pending || pick === (saved ?? "")}>Save</Button>
-      </form>
-    </section>
+    <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <SettingsSection title="In this Workspace" footer={<Button type="submit" disabled={pending || pick === (saved ?? "")}>Save</Button>}>
+        <Field>
+          <FieldLabel htmlFor="business-function">What do you do here?</FieldLabel>
+          <NativeSelect id="business-function" value={pick} onChange={(e) => setPick(e.target.value)} disabled={pending} className="w-full">
+            <NativeSelectOption value="">Not said</NativeSelectOption>
+            {BUSINESS_FUNCTIONS.map((k) => <NativeSelectOption key={k} value={k}>{BUSINESS_FUNCTION_LABELS[k]}</NativeSelectOption>)}
+          </NativeSelect>
+          <FieldDescription>So Ziffr can suggest what fits. Only you and this Workspace&apos;s Owners and Admins see it; it stays in this Workspace.</FieldDescription>
+        </Field>
+      </SettingsSection>
+    </form>
   );
 }

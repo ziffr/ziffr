@@ -21,6 +21,12 @@ describe("popup stacking", () => {
     expect(code).toContain("z-[var(--z-popup)]");
     expect(code).not.toMatch(/\bz-50\b/);
   });
+  // A backdrop mixed from a colour of the page lightens it in dark mode, where that colour is light.
+  it.each(["dialog", "sheet", "alert-dialog"])("the %s backdrop dims the page in light and dark", (name) => {
+    const code = read(`components/ui/${name}.tsx`);
+    expect(code).toContain("backdrop-brightness-75 dark:backdrop-brightness-50");
+    expect(code).not.toContain("var(--foreground)");
+  });
   it("the modal layers are the ones the popups must clear", () => {
     expect(read("components/present-dashboard.tsx")).toContain("z-[var(--z-modal)]");
     expect(read("decks/slideshow.tsx")).toContain("z-[var(--z-modal)]");

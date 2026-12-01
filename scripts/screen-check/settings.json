@@ -25,7 +25,6 @@
     "apps/web/src/app/settings/packs/setup-positions.tsx": { "<button>": 1, "<input>": 3, "<select>": 1 },
     "apps/web/src/app/settings/packs/setup-templates.tsx": { "<select>": 4 },
     "apps/web/src/app/settings/packs/setup.tsx": { "<input>": 3, "<select>": 1 },
-    "apps/web/src/app/settings/profile/business-function-form.tsx": { "<select>": 1 },
     "apps/web/src/app/settings/profile/form.tsx": { "<button>": 1, "text-white": 1 },
     "apps/web/src/app/settings/quiet-hours-form.tsx": { "<input>": 1, "<select>": 3 },
     "apps/web/src/app/settings/size/make-room/form.tsx": { "<input>": 1 },

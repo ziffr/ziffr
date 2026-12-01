@@ -41,7 +41,7 @@ function SheetContent({
     <SheetPrimitive.Portal {...themed}>
       <SheetPrimitive.Backdrop
         data-slot="sheet-overlay"
-        className="fixed inset-0 isolate z-[var(--z-popup)] bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)] duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+        className="fixed inset-0 isolate z-[var(--z-popup)] backdrop-brightness-75 dark:backdrop-brightness-50 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
       />
       <SheetPrimitive.Popup
         data-slot="sheet-content"

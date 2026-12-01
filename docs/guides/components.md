@@ -17,7 +17,7 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 
 | You need | Take | Note |
 | --- | --- | --- |
-| To do something | `ui/button` `Button` | One `default` button per screen or dialog for the main action; `outline` for the others, `ghost` in toolbars and rows, `destructive` to delete |
+| To do something | `ui/button` `Button` | One `default` button per screen, dialog or [Settings section](#a-settings-form) for the main action; `outline` for the others, `ghost` in toolbars and rows, `destructive` to delete |
 | To go somewhere | `Link` with `buttonVariants()`, or a plain link | A link goes to an address, a button acts |
 | One line of words or a number | `ui/input` `Input` | `type` says which: `email`, `number`, `search`, `date`. A phone then shows the right keyboard or picker |
 | Several lines | `ui/textarea` `Textarea` | |
@@ -69,15 +69,15 @@ Most screens have one of four shapes. `page-templates` lays each out, so a page 
 | Template | For | Beside `title`, `sub`, `actions`, `trail` and `children` |
 | --- | --- | --- |
 | `ListPage` | Many things of one kind: Metrics, Decks | `filters`: search, filters or tabs above the list |
-| `DetailPage` | One thing: a Metric | `aside` with `asideLabel`: facts beside the main column, below it where there is no room |
-| `FormPage` | One form: a new Metric | None. The column is narrow and fields stack on a phone |
+| `DetailPage` | One thing: a Metric | `aside` with `asideLabel`: facts beside the main column, below it where there is no room. `above`, `phoneAction` and `besideTitle`: see [a page about one thing](#a-page-about-one-thing-the-metric-page) |
+| `FormPage` | One form, or the sections of a Settings page | None. The column is narrow and fields stack on a phone |
 | `SettingsSection` | One matter on a Settings page | `title`, `description`, `footer` (the Save button) and `children` (the fields) |
 
 - `actions` holds the page's buttons and links, at most one of them a `default` button. They wrap under the title on a phone.
 - `trail` is a `Breadcrumb`, only two levels or more down.
 - The blocks in `children` are spaced by the template. Give them no margins of their own.
 - A `SettingsSection` is a card, so put no card inside it. A section that saves puts its `<form>` around the whole section.
-- A Settings page is a `PageHeader` followed by its sections, one under the other.
+- A Settings page is a `FormPage` of sections, one under the other.
 - A template never decides who sees something. The page asks the core first and passes only what may be shown.
 
 ```tsx
@@ -94,6 +94,48 @@ Most screens have one of four shapes. `page-templates` lays each out, so a page 
   </SettingsSection>
 </form>
 ```
+
+## Reference screens
+
+Three screens show how a screen is put together. Build a new or reworked screen like the one it is nearest to, and read its code beside this section.
+
+In all of them: what the reader came for stands first, what belongs to it stands beside it, and as much as fits is on the first screen. A rework removes nothing: every figure, action, view and comparison stays reachable, on a phone too.
+
+### A page about one thing: the Metric page
+
+`apps/web/src/app/metrics/[slug]/page.tsx`, on `DetailPage`.
+
+| Part | Pattern |
+| --- | --- |
+| Header | The name, a `Badge` for its kind, one line of description. In `actions`: the main action first as the `default` button, then `outline` buttons, then the ⋯ menu. `besideTitle` when ⋯ is the only one |
+| `above` | Notices about the thing, then its `Tabs` (`variant="line"`). A tab is an address |
+| `phoneAction` | The main action again, full width above the tab bar of a phone. Hide its copy in `actions` with `max-md:hidden`. Pass it only to someone who may do it |
+| The numbers | First in the main column: `Figures` with up to three `Figure`s, each a name, the number and a line that judges it (`Change`, `TargetChip`, Attainment). On a phone the first takes the whole row |
+| Blocks | A `PageCard` each: the heading, what switches the block in `action`, then the content. `CardMore` at its foot leads to where all of it is |
+| `aside` | What waits on someone first, on a tinted ground (`cardClassName="bg-ring/8"`), then how the latest value splits, then the latest values. A card shows only when it has something. On a phone what waits on someone comes right under the chart, above the comparisons: one component placed twice, `md:hidden` in the main column and `max-md:hidden` in the aside, never moved with CSS `order` |
+| Switching a span, period or measure | `segment-links` `SegmentLinks`: the choice is an address, so it can be shared and works before scripts run |
+| Rows in a card | A list with `divide-y divide-border`; a row that is a link is 44 px on a phone |
+| A chart over time | Opens on the recent span, with all of it one click away: 90 days for daily values, 12 months for weekly and monthly ones, everything for quarterly and yearly ones (`app/metrics/[slug]/chart-range.ts`) |
+| A wide comparison | A table where it fits; on a phone each row is a block with the name and its change on top |
+
+### A dashboard
+
+`apps/web/src/app/dashboards/screen.tsx`. A dashboard is a canvas, so it takes no page template.
+
+- The title is the switcher between dashboards. Its actions share one row with it; on a phone only the view switch and **Share** stay, and the rest is in ⋯.
+- The view switch is `SegmentLinks`, each view an icon and its name. On a narrow phone the names are for screen readers only.
+- Where a Theme applies (the dashboard's own or the Workspace's default), the Widgets lie on its ground, drawn as a canvas with an edge (`desk`).
+- Where none applies, Widgets are cards on the page's own ground with no frame, their outer edges in line with the header. While they are arranged, a dashed outline marks the canvas.
+- Nothing to show: `Empty` in a `Card`, with the one next action.
+
+### A settings form
+
+Your profile (`apps/web/src/app/settings/profile`), on `FormPage` and `SettingsSection`.
+
+- One card for each matter, in the order a person looks for them. Read-only facts are a section too, with what cannot be changed said in its `description`.
+- A section that saves has the `<form>` around it and its own **Save** in `footer`, its `default` button, off until something changed. Where nothing may be changed, the footer says why in muted words instead.
+- A field is a `Field` with a `FieldLabel` and, where help is needed, a `FieldDescription`; a group is a `FieldSet` with a `FieldLegend`. A `NativeSelect` fills the row (`className="w-full"`).
+- A list of small settings saved one by one (`limits-form`) keeps an `outline` **Save** on each row.
 
 ## When not to use one
 
