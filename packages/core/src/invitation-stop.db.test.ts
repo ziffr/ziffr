@@ -131,16 +131,19 @@ describe("what the accept page and the bar say", () => {
   it("tells an invited person it is a trial, by whom, until when and what follows", async () => {
     const w = await ws(); const to = address();
     const { token } = await inviteByEmail(w.actor, { email: to, role: "member" }, transport);
-    const info = await invitationFor(token);
+    const info = await invitationFor(token, to);
     expect(info?.trial?.words).toMatch(/invited you to a trial of Ziffr that ends on \d+ \w+\. After that it either becomes a subscription or is closed and its data is deleted\./);
     expect(JSON.stringify(info)).not.toContain(w.owner);
   });
-  it("names the inviter for every role, as the email does", async () => {
+  it("names the inviter for a named address that is not a Guest, to that address only", async () => {
     const w = await ws();
-    const asMember = await inviteByEmail(w.actor, { email: address(), role: "member" }, transport);
-    const asGuest = await inviteByEmail(w.actor, { email: address(), role: "guest" }, transport);
-    expect((await invitationFor(asMember.token))?.trial?.words).toMatch(/^\S.* invited you to a trial of Ziffr/);
-    expect((await invitationFor(asGuest.token))?.trial?.words).toMatch(/^\S.* invited you to a trial of Ziffr/);
+    const a = address(), g = address();
+    const asMember = await inviteByEmail(w.actor, { email: a, role: "member" }, transport);
+    const asGuest = await inviteByEmail(w.actor, { email: g, role: "guest" }, transport);
+    expect((await invitationFor(asMember.token, a))?.trial?.words).toMatch(/^\S.* invited you to a trial of Ziffr/);
+    expect((await invitationFor(asMember.token, address()))?.trial?.words).toMatch(/^You are invited to a trial of Ziffr that ends on /);
+    expect((await invitationFor(asMember.token))?.trial?.words).toMatch(/^You are invited to a trial of Ziffr that ends on /);
+    expect((await invitationFor(asGuest.token, g))?.trial?.words).toMatch(/^You are invited to a trial of Ziffr that ends on /);
   });
   it("says nothing of a trial for an ordinary Workspace, and nothing once the invitation is no longer usable", async () => {
     const w = await ws(false);

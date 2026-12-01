@@ -12,7 +12,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   // Nobody joins anything in a demo-only Ziffr; the way in is the demo.
   if (demoOnly()) redirect("/login");
   const { token } = await params;
-  const [info, who] = await Promise.all([invitationFor(token), signedIn()]);
+  const who = await signedIn();
+  // The core names the inviter only for the person signed in with the invited address.
+  const info = await invitationFor(token, who?.verifiedEmail ?? null);
   if (!info || !info.usable) {
     return (
       <AuthShell>

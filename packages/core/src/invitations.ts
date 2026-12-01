@@ -249,17 +249,19 @@ async function nameOf(workspaceId: string, personId: string): Promise<string | n
 }
 
 /** What an invitation offers, for its page: the workspace, the role, whether it still works and, only while it does, who invited (shortened as in the email). Nothing else. */
-export async function invitationFor(t: string) {
+export async function invitationFor(t: string, viewerEmail?: string | null) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(t))) return null;
   const { data: inv } = await db().from("invitations").select("workspace_id, email, role, expires_at, revoked_at, accepted_at, held_at, workspaces(name), created_by").eq("token", t).maybeSingle();
   if (!inv) return null;
   const usable = !inv.revoked_at && !inv.accepted_at && !inv.held_at && inv.expires_at > new Date().toISOString();
   // A trial says so (spec 0040): who invited, until when and what follows, the words the email has. Only what the email itself told.
   const ends = usable ? await trialEndsAt(inv.workspace_id as string) : null;
-  // The email names the inviter for every role, so the page, which only the holder of this very link reaches, does too:
-  // the same one-line, link-free name of at most 80 characters (`named`), read through openNames so a sealed name is
-  // never shown sealed. Only for a working invitation: an ended, used, revoked, held or unknown one gets nothing more.
-  const inviter = usable && inv.created_by ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
+  // The email names the inviter only for a named address and never for a Guest; the page does the same, and only to the
+  // person signed in with that very address (`viewerEmail`): an email-less link, a Guest, another address or an invitation
+  // that no longer works gets nothing more. The name is `named` (one line, no link, at most 80 characters), read through
+  // openNames so a sealed name is never shown sealed.
+  const forViewer = Boolean(usable && inv.email && inv.role !== "guest" && inv.created_by && viewerEmail && viewerEmail.toLowerCase() === String(inv.email).toLowerCase());
+  const inviter = forViewer ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
   const invitedBy = inviter ? named(inviter) : null;
   return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString()) } : null };
 }
