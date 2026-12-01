@@ -33,6 +33,7 @@ import { visitorSharedStaysSeen } from "./demo-visitor-sharing";
 import { demoData } from "./demo-query";
 import { DEMO_STORE_MAX } from "./demo-limits";
 import { refuseSeeded } from "./demo-seeded-rows";
+import { fontSet } from "./font-sets";
 
 /** How a restored Workflow is saved; tests may pass their own. */
 export type RestoreEffects = {
@@ -223,7 +224,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // Everything that can refuse is asked before anything is written.
       for (const w of widgets) assertSettingsDesigns(w.settings);
       // Versions from before introductions were kept have none: the introduction then stays as it is.
-      await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({
+      // A Version without a Font Set had none picked, so the pick is cleared; only a key Ziffr knows is written back.
+      await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), font_set: fontSet(s.font_set)?.key ?? null, ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({
         template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
         owner_id: d?.owner_id ?? actor.personId, dashboard_id: id, saved: false,
       })));

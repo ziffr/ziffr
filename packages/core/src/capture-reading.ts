@@ -436,3 +436,16 @@ export function figuresNamed<F extends Pick<CaptureFigure, "name" | "otherNames"
     return at.length > 0 && REST.test(place(text, at));
   });
 }
+
+/** The figures a message names beside any other words, by name or Other Name, as a reply is matched to one of its
+ * sender's Metrics. A name lying wholly inside a longer name of another figure is that one's ("Calories" in "calories
+ * burned"). A message longer than `CAPTURE_CHARS` names none. The caller passes only what the sender may send to. */
+export function figuresMentioned<F extends Pick<CaptureFigure, "name" | "otherNames">>(message: string, figures: readonly F[]): F[] {
+  // Counted before anything is done with the text.
+  if (message.length > CAPTURE_CHARS) return [];
+  const folded = fold(prepared(message));
+  const found = figures.map((figure) => ({ figure, at: named(folded, figure) }));
+  const all = found.flatMap((f) => f.at);
+  const inLonger = (s: Stretch) => all.some((o) => o.from <= s.from && s.to <= o.to && o.to - o.from > s.to - s.from);
+  return found.filter((f) => f.at.some((s) => !inLonger(s))).map((f) => f.figure);
+}

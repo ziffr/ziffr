@@ -19,7 +19,7 @@ export type Format = "number" | "currency" | "percent";
 export type UnitPosition = "before" | "after";
 /** Where values can arrive from (GLOSSARY: Source). "api" is a program with an Access Key; a Metric takes it where it
  * takes its personal form link, since both use the Submitter's own Token. */
-export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram";
+export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams";
 
 /** A person in the workspace, with where Connectors reach them. */
 export type Profile = {
@@ -211,6 +211,8 @@ export type ThreadMessage = {
 /** A dashboard, or a story kept as one (kind "story", spec 0010): its widgets are then its Findings, read in order. */
 export type Dashboard = {
   id: number; name: string; owner_id: string; theme_id: number | null; intro: string;
+  /** The key of the dashboard's own Font Set; empty means none is picked (GLOSSARY: Font Set). */
+  font_set?: string | null;
   /** Takes a Snapshot of every week, month, quarter, half-year or year by itself (specs 0013, 0020); null for only by hand. */
   snapshot_every?: "week" | "month" | "quarter" | "half" | "year" | null;
   /** Days after a period ends that an automatic Snapshot waits for its Locks at most. */
@@ -341,6 +343,8 @@ export type CanvasData = {
   series: Record<string, Point[]>;
   people: Profile[];
   openActions: Record<number, number>;
+  /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
+  teamsOffered?: boolean;
   /** Submitters per metric id (from Tokens). */
   submitters: Record<number, string[]>;
   /** Target Series and Projections per metric id (GLOSSARY). */
@@ -362,6 +366,9 @@ export type CanvasData = {
   designs?: { id: number; name: string; body: import("./view-design").ViewDesign }[];
   /** The team's Themes; one is the default (GLOSSARY: Theme). */
   themes: Theme[];
+  /** The key of the team default Font Set, only where one is set. Like `soFar`, it leaves the core for a View Link or a
+   * Snapshot only if named there. */
+  teamFontSet?: string;
   /** May change themes (the workspace owner). */
   canEditThemes: boolean;
   /** GLOSSARY: Group. */

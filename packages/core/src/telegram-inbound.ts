@@ -3,7 +3,8 @@
 // by its update_id before anything else, so a retry changes nothing. Here: linking with /start, /stop, the bot being
 // blocked, and replies: a reply to a sent Delivery, from the Telegram account that Delivery's recipient connected,
 // within 30 days, goes the way an email or Slack reply goes (reply-routing.ts); and the Approve and Stop buttons, taken
-// only from that recipient on that very message.
+// only from that recipient on that very message. A value sent without being asked, and the buttons on its answer, are
+// telegram-capture.ts's (spec 0077).
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
@@ -19,6 +20,7 @@ import { approve } from "./workflow-engine";
 import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramWebhookSecret } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
+import { isCapturePress, pressedCapture, takeUnaskedTelegram } from "./telegram-capture";
 import { forgetTelegramUser, isTelegramId, linkTelegramByCode, personOfTelegramUser, type TelegramLinkOutcome } from "./telegram-people";
 import { isTelegramTestCode, takeTelegramTestAnswer, takeTelegramTestStart } from "./installation-telegram-test";
 import { trialEnded } from "./trials";
@@ -38,7 +40,8 @@ const REPLY_DAYS = 30;
 export type TelegramOutcome =
   | "linked" | "confirm_sent" | "refused" | "unlinked" | "blocked" | "hint" | "duplicate" | "too_many" | "ignored"
   | "recorded" | "form_link" | "replied" | "corrected" | "noted" | "closed" | "empty" | "unknown_message" | "expired" | "wrong_user"
-  | "approved" | "stopped" | "test_started" | "test_refused" | "test_answered" | "test_hint";
+  | "approved" | "stopped" | "test_started" | "test_refused" | "test_answered" | "test_hint"
+  | "captured" | "asked" | "undone" | "limited";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
@@ -76,7 +79,7 @@ const MAX_ANSWERS_PER_SECOND = 5;
 async function quiet(userId: number): Promise<boolean> {
   // Every outcome the bot answers counts, the Installation's test included: a flood of wrong test codes must not
   // make it talk without limit.
-  const answered = ["hint", "linked", "confirm_sent", "refused", "unlinked", "test_started", "test_refused", "test_hint", "test_answered"];
+  const answered = ["hint", "linked", "confirm_sent", "refused", "unlinked", "test_started", "test_refused", "test_hint", "test_answered", "limited"];
   const [{ count: mine }, { count: all }] = await Promise.all([
     db().from("telegram_updates").select("update_id", { count: "exact", head: true }).eq("telegram_user_id", userId).in("outcome", answered).gt("received_at", new Date(Date.now() - 60_000).toISOString()),
     db().from("telegram_updates").select("update_id", { count: "exact", head: true }).in("outcome", answered).gt("received_at", new Date(Date.now() - 1000).toISOString()),
@@ -105,7 +108,7 @@ const none = (outcome: TelegramOutcome): Handled => ({ outcome, workspaceId: nul
 
 async function handle(u: Obj, userId: number | null, effects: { submission?: SubmissionEffects }): Promise<Handled> {
   if (!userId) return none("ignored");
-  if (u.callback_query) return pressed(obj(u.callback_query), userId);
+  if (u.callback_query) return pressed(obj(u.callback_query), userId, effects);
   // Blocked (or unblocked) in a private chat: blocking ends every link of that account.
   if (u.my_chat_member) {
     const m = obj(u.my_chat_member);
@@ -147,7 +150,13 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
   }
   const repliedTo = obj(msg.reply_to_message).message_id;
   if (typeof repliedTo !== "number" || !Number.isSafeInteger(repliedTo) || repliedTo <= 0) {
-    // Not a reply: guessing which message it answers could record a number for the wrong Metric.
+    // The person's own words, replying to nothing, are a value sent without being asked. A forwarded message, one sent
+    // through another bot or a command is not.
+    if (ownWords(msg, text)) {
+      const taken = await takeUnaskedTelegram({ userId, chatId, messageId: Number(msg.message_id) || undefined, text, quiet: () => quiet(userId) }, effects.submission);
+      if (taken) return taken;
+    }
+    // Otherwise it is never taken for an answer: guessing which message it answers could record a number for the wrong Metric.
     if (await quiet(userId)) return none("too_many");
     await telegramSay(chatId, "To answer, reply to the message you are answering: swipe it to the left, or press and hold it and choose Reply.", Number(msg.message_id) || undefined);
     return none("hint");
@@ -224,6 +233,11 @@ async function reply(userId: number, chatId: number, repliedTo: number, messageI
 
 const from = (msg: Obj) => obj(msg.from);
 
+/** Whether a message holds words its sender wrote here themselves, replying to nothing. */
+const ownWords = (msg: Obj, text: string) =>
+  text !== "" && !text.startsWith("/") &&
+  ["reply_to_message", "external_reply", "forward_origin", "forward_date", "forward_from", "forward_from_chat", "forward_sender_name", "via_bot"].every((k) => msg[k] === undefined);
+
 /** Answers a button press, so Telegram stops showing it as pending; the text shows as a short notice. */
 async function answerPress(id: string, text?: string) {
   try {
@@ -236,9 +250,18 @@ async function answerPress(id: string, text?: string) {
 /** A button press: taken only for a Ziffr button, on the very message a Delivery was sent as, pressed by the
  * account that Delivery's recipient connected (still a member or Contact there), while the workspace has Telegram
  * on and within 30 days. Telegram vouches for who pressed it, as Slack does: an Approval is taken here. */
-async function pressed(cq: Obj, userId: number): Promise<Handled> {
+async function pressed(cq: Obj, userId: number, effects: { submission?: SubmissionEffects }): Promise<Handled> {
   const pressId = str(cq.id);
   if (!pressId || pressId.length > 100) return none("ignored");
+  if (isCapturePress(str(cq.data))) {
+    const on = obj(cq.message);
+    const chat = obj(on.chat);
+    if (chat.type !== "private" || !isTelegramId(chat.id) || typeof on.message_id !== "number" || !Number.isSafeInteger(on.message_id)) {
+      await answerPress(pressId);
+      return none("ignored");
+    }
+    return pressedCapture({ pressId, data: str(cq.data), userId, chatId: chat.id, messageId: on.message_id }, effects.submission);
+  }
   const m = /^([as]):(\d{1,15})$/.exec(str(cq.data));
   const message = obj(cq.message);
   const chatId = obj(message.chat).id;

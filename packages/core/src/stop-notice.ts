@@ -18,7 +18,7 @@ export type StoppedMetric = {
   form: boolean;
 };
 
-const WHERE: Record<PromptWay, string> = { email: "by email", slack: "on Slack", telegram: "on Telegram" };
+const WHERE: Record<PromptWay, string> = { email: "by email", slack: "on Slack", teams: "in Teams", telegram: "on Telegram" };
 
 /** The Metrics that share an answer to `of`, as pairs of that answer and their names, leaving out empty answers. */
 function grouped(metrics: StoppedMetric[], of: (m: StoppedMetric) => string[]): { who: string[]; names: string[] }[] {

@@ -1,6 +1,7 @@
 // Answers by Telegram (spec 0016, ticket #27), against the database and a fake Bot API: a reply to a sent Delivery,
 // from the account its recipient connected, records a value, replies in a Thread or proposes a Correction; anyone
-// else, an old or unknown message, a message that replies to nothing and the 21st reply are refused.
+// else, an old or unknown message and the 21st reply are refused. A message that replies to nothing answers none of
+// them: it is a value sent without being asked (telegram-capture.db.test.ts).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -111,8 +112,9 @@ describe("answers by Telegram", () => {
     const d = await latest(w.id, ann);
     expect(await receiveTelegramUpdate(text(id(), "42", d.telegram_message_id))).toBe("unknown_message");
     expect(await receiveTelegramUpdate(text(user, "42", 999_999_999))).toBe("unknown_message");
-    expect(await receiveTelegramUpdate(text(user, "42"))).toBe("hint");
-    expect(lastSaid()).toMatch(/^To answer, reply to the message/);
+    // Replying to nothing, a number answers no message: it is a value sent without being asked, asked about (spec 0077).
+    expect(await receiveTelegramUpdate(text(user, "42"))).toBe("asked");
+    expect(lastSaid()).toMatch(/^Which Metric is/);
     // The same chat after the link moved to someone else answers nothing for Ann.
     const ben = await w.person("member");
     await db().from("telegram_links").delete().eq("workspace_id", w.id).eq("person_id", ann);

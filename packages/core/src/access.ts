@@ -18,6 +18,8 @@ import { condensedFor } from "./condensed-values";
 import { seenLists, unapprovedTotals, withTotalNotes } from "./total-parts";
 import { attainmentMethodOf, numberStyleOf } from "./workspace-settings";
 import { withoutUnseenInputs } from "./formula";
+import { fontSet } from "./font-sets";
+import { teamsPreview } from "./teams-api";
 
 /** The Groups of a workspace with their members, Everyone filled in. */
 export async function getGroups(ws: string): Promise<(Group & { workspace_id: string })[]> {
@@ -249,7 +251,7 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
 /** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
 export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf } = {}): Promise<CanvasData> {
-  const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }] = await Promise.all([
+  const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, { data: look }] = await Promise.all([
     getMetrics(ws), peopleIn(ws),
     // Only the Actions still open, with the columns that decide who may read them: the canvas only counts them.
     allRows<Pick<Action, "id" | "metric_id" | "status" | "asker_id" | "assignee_id" | "read_group_id"> & { workspace_id: string }>((from, to) =>
@@ -268,7 +270,9 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     attainmentMethodOf(ws),
     // The Workspace's View Designs to choose from (spec 0024): names and checked files, no values.
     db().from("view_designs").select("id, name, body").eq("workspace_id", ws).order("id"),
+    db().from("workspaces").select("font_set").eq("id", ws).maybeSingle(),
   ]);
+  const teamFontSet = fontSet(look?.font_set)?.key;
   const ids = await visibleMetricIds(ws, viewer, metrics);
   const visible = metrics.filter((m) => ids.has(m.id));
   const guest = !me || me.role === "guest";
@@ -288,6 +292,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   for (const a of actions) if (a.metric_id !== null && ids.has(a.metric_id) && canRead(a)) openActions[a.metric_id] = (openActions[a.metric_id] ?? 0) + 1;
   return {
     viewer,
+    ...(teamsPreview() ? { teamsOffered: true } : {}),
     // A formula goes to the browser only to someone who sees every Metric it names.
     // A Total that shows this person no number says why.
     metrics: await withTotalNotes(ws, withoutUnseenInputs(visible, new Set(visible.map((m) => m.slug))), (id) => ids.has(id)),
@@ -305,6 +310,8 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // A stored logo that fails today's logo checks is shown as no logo (never deleted): the canvas draws it in an img.
     // Font ids as they are offered today, so the Theme editor shows and saves what is drawn.
     themes: ((themes ?? []) as Theme[]).map((t) => ({ ...t, tokens: withCurrentFonts(t.tokens), ...(t.slides?.logo ? { slides: { ...t.slides, logo: cleanLogo(t.slides.logo) } } : {}) })),
+    // Only a key Ziffr knows, and nothing where none is set (GLOSSARY: Font Set).
+    ...(teamFontSet ? { teamFontSet } : {}),
     // Owners and admins manage themes (GLOSSARY: Workspace Role).
     canEditThemes: me?.role === "owner" || me?.role === "admin",
     // A Guest shares nothing (GLOSSARY: Workspace Role), so of the Groups they get only the ones they are in, and of

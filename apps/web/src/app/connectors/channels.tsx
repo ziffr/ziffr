@@ -1,12 +1,12 @@
 // The Connector cards of Workspace → Connectors → Channels (GLOSSARY: Connector): what each can do and whether it
 // really goes out (spec 0021). Installation Admins get a link to where a missing one is set up (#532).
 import Link from "next/link";
-import { CheckCircle2, Mail, MessageCircle, MessageSquare, Send, Ticket } from "lucide-react";
+import { CheckCircle2, Mail, MessageCircle, MessageSquare, MessagesSquare, Send, Ticket } from "lucide-react";
 import { CAPABILITY_LABEL, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { WayLine } from "@/components/way-state";
 import type { WayState } from "@ziffr/core/what-works-here";
 
-export const ICON: Record<ConnectorId, typeof Mail> = { slack: MessageSquare, email: Mail, telegram: Send, whatsapp: MessageCircle, tickets: Ticket };
+export const ICON: Record<ConnectorId, typeof Mail> = { slack: MessageSquare, email: Mail, teams: MessagesSquare, telegram: Send, whatsapp: MessageCircle, tickets: Ticket };
 
 /** One card per Connector. `email`, `slack` and `telegram` say whether it really sends (spec 0004, 0007);
  * `installationHref`, for Installation Admins only, adds the link to Installation settings on a card whose way is not real. */
@@ -15,7 +15,8 @@ export function ChannelCards({ demo, email, slack, telegram, ways, installationH
     <section aria-labelledby="c-h">
       <h2 id="c-h" className="mb-3 text-[length:var(--text-lg)]">Connected systems</h2>
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {CONNECTOR_IDS.map((id) => {
+      {/* Teams has a card only where the server offers it: whatWorksHere then names it (spec 0076). */}
+      {CONNECTOR_IDS.filter((id) => id !== "teams" || ways.some((w) => w.way === id)).map((id) => {
         const c = CONNECTORS[id];
         const Icon = ICON[id];
         return (

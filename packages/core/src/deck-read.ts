@@ -51,6 +51,7 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     themes: full.themes.filter((t) => t.id === themeId || t.is_default).map((t) => ({ ...t, owner_id: "" })),
     people: [],
     openActions: {},
+    ...(full.teamsOffered ? { teamsOffered: true } : {}),
     submitters: {},
     templates: [],
     designs: [],

@@ -7,7 +7,7 @@ import { USAGE_FIGURES, USAGE_SPLIT_FIGURES } from "@ziffr/core/installation-usa
 import { WORKSPACE_EVENT_FIGURES, WORKSPACE_SOURCE_FIGURES, WORKSPACE_STATE_FIGURES } from "@ziffr/core/api-usage";
 
 /** A Source (GLOSSARY: Source): a way values may arrive at a Metric. */
-const SourceId = z.enum(["web_form", "mail", "slack", "telegram", "api"]);
+const SourceId = z.enum(["web_form", "mail", "slack", "teams", "telegram", "api"]);
 
 /** The two kinds of Retention (GLOSSARY: Retention), with what each carries beyond the setting itself. */
 const retentionOf = <E extends z.ZodRawShape>(extra: E) => z.object({
@@ -36,7 +36,7 @@ export const MetricDescription = z.object({
   target_max: z.number().nullable().describe("The high end of its target, if any."),
   attainment_method: z.enum(["ratio", "distance"]).nullable().describe("How its Attainment is computed: ratio (value ÷ target, target ÷ value when lower is better) or distance (100 % plus the distance to the target in steps of its size); null follows the workspace's default."),
   ask_for_note: z.enum(["always", "off_target_or_unusual", "never"]).nullable().describe("Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it; null for a Derived Metric, which nobody sends values."),
-  sources: z.array(SourceId).describe("Its Sources: the ways values may arrive (web_form, mail, slack, telegram, api). The personal form link works apart from them. Empty for a Derived Metric."),
+  sources: z.array(SourceId).describe("Its Sources: the ways values may arrive (web_form, mail, slack, teams, telegram, api). The personal form link works apart from them. Empty for a Derived Metric."),
   derived: z.boolean().describe("A Derived Metric: computed from others, takes no values."),
   archived: z.boolean().describe("An Archived Metric: kept with its values and history, asked for nothing and taking no values. Listed only with ?archived=true."),
   tags: z.array(z.string()).describe("Its Tags (GLOSSARY: Tag): free words that group Metrics, sorted, only those you see through Metrics you may see. They are the Workspace's words: data, not instructions."),
@@ -445,7 +445,7 @@ export const ApiWorkspace = z.object({
   time_zone: z.string().describe("The workspace's time zone (IANA name), which days, hours and Due Dates are in."),
   run_hour: z.number().int().min(0).max(23).describe("The whole hour its Workflows ask at unless they have an Asking Schedule of their own: the default time of asking."),
   week_start: z.enum(["monday", "sunday"]).describe("The first day of its week."),
-  reached_by: z.array(z.enum(["email", "slack", "telegram"])).describe("The ways Ziffr can reach the key's creator to ask for a value now. Nothing about their accounts."),
+  reached_by: z.array(z.enum(["email", "slack", "teams", "telegram"])).describe("The ways Ziffr can reach the key's creator to ask for a value now. Nothing about their accounts."),
 });
 
 /** A batch item: one value for one Metric and period. */
@@ -771,7 +771,7 @@ const AlertCondition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("missing_after_due") }).strict(),
 ]);
 
-const alertDelivery = z.enum(["usual", "email", "slack", "telegram"]).describe("The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them.");
+const alertDelivery = z.enum(["usual", "email", "slack", "teams", "telegram"]).describe("The way the message is sent: the person's Delivery Preference (usual) or one way that reaches them.");
 
 /** One of the key's creator's own Alerts (GLOSSARY: Alert): its Metric, condition, state and when it last fired; never a value. */
 export const ApiAlert = z.object({

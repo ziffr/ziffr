@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { openOne, openRows, reserveIds } from "./sealed-columns";
 import { mapViewWords, openFrozenData, opening, openObject, sealFrozenData, sealing, sealObject } from "./sealed-words";
+import { inFontSet } from "./font-sets";
 import { workspaceCipher } from "./workspace-keys";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { getCanvasData } from "./access";
@@ -107,6 +108,7 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     series: numbers.series,
     people: peopleShown(full.people, metrics),
     openActions: {},
+    ...(full.teamsOffered ? { teamsOffered: true } : {}),
     submitters: {},
     targets: numbers.targets,
     projections: pick(full.projections, ids),
@@ -182,7 +184,8 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // Read from the deck this link shows, so a widget added since cannot make a Metric go out whole again.
   const cut = shownData(full, ids, obj.theme_id ?? null, totals);
   // A deck's gap table of a Total draws rows only of the Metrics the link shows anyway.
-  const data = type === "deck" ? dataAsOfEach(withLists(cut, full.totalLists, ids), deckAsOf(document)) : cut;
+  // A dashboard goes out in the fonts picked now; a frozen link keeps them with its colours. Decks take no Font Set yet.
+  const data = type === "deck" ? dataAsOfEach(withLists(cut, full.totalLists, ids), deckAsOf(document)) : inFontSet(cut, obj.font_set, full.teamFontSet);
   return { type, id, name: obj.name, themeId: obj.theme_id ?? null, data, widgets, document, footer: type === "deck" ? obj.footer : undefined, intro: type === "dashboard" ? String(obj.intro ?? "") : undefined, asOf: new Date().toISOString() };
 }
 

@@ -37,7 +37,7 @@ export function storyDefaults(widget: W, data: CanvasData, m: Metric) {
   const name = m.name.toLowerCase();
   const b = storyBreakdown(widget, data, m);
   const when = b.period ? periodLabel(b.period, m.period, data.yearStart) : "";
-  const via = m.sources.map((s) => SOURCE_LABEL[s]).join(" and ") || "derived from other metrics";
+  const via = m.sources.filter((s) => s !== "teams" || data.teamsOffered).map((s) => SOURCE_LABEL[s]).join(" and ") || "derived from other metrics";
   const source = `Source: ${m.name} in Ziffr, reported via ${via}${when ? `, ${when}` : ""}`;
   const h = b.highlight;
   switch (widget.template) {

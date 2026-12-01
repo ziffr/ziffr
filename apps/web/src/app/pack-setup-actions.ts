@@ -35,10 +35,10 @@ export async function setUpPack(installId: number, input: PackSetupInput, run: S
 }
 
 /** Makes the Metrics picked from an installed Pack on New metric, with what a calculated one needs and nothing else. */
-export async function pickMetrics(installId: number, keys: string[]) {
+export async function pickMetrics(installId: number, keys: string[], again: string[]) {
   return attempt(async () => {
     // A pick that stops has made Metrics too: the pages are read again either way.
-    try { return await pickPackMetrics(await currentActor(), Number(installId), keys); } finally { revalidatePath("/", "layout"); }
+    try { return await pickPackMetrics(await currentActor(), Number(installId), keys, again); } finally { revalidatePath("/", "layout"); }
   });
 }
 

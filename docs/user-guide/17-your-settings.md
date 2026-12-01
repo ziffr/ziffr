@@ -8,7 +8,7 @@ This chapter covers what is yours rather than the team's: signing in, the demo, 
 
 The page **Sign in to Ziffr** opens whenever you are not signed in. It is one plain column: the Ziffr mark, a card with the form, and below it **Try the demo** where your Ziffr offers the demo. It looks the same on a phone, and follows your Appearance, dark included.
 
-Where the Ziffr has set it up, a short check against bots by Cloudflare sits above the button; the email link and any other way to sign in work once it has passed. If the check fails or Cloudflare cannot be reached, no link is sent, and a new check appears for the next try. If a sign-in link did not work or was used already, the page says so: ask for a new one.
+Where the Ziffr has set it up, a short check against bots by Cloudflare sits above the button; the email link and any other way to sign in work once it has passed. If the check fails or Cloudflare cannot be reached, no link is sent, and a new check appears for the next try.
 
 On a Ziffr that offers **Trial Workspaces**, the page is the same, with one line under the heading: a new address gets an account from the same link, and after signing in you start your trial (see [On a Ziffr that offers trials](16-workspace-settings.md#on-a-ziffr-that-offers-trials)). While all new trials are taken, the page says so instead, and whoever has a trial still signs in to it. A Ziffr without trials has no such line.
 
@@ -21,13 +21,13 @@ On a Ziffr that is only a public demo, the page is called **Try Ziffr**. It has 
 | **Continue with** Google, Microsoft, GitHub or LinkedIn | Shown only for the ways of signing in your Ziffr has set up. Signs you in with that account. |
 | **Try the demo** | Opens the demo without an account, where your Ziffr offers it |
 
-Whether the page offers the demo, Trial Workspaces and the check against bots is up to whoever runs your Ziffr, on its [Installation settings](18-installation-settings.md) page; a change there shows here at once. While a check against bots is set up, the page shows it above the button, and no link is sent until it is passed.
+Whether the page offers the demo, Trial Workspaces and the check against bots is up to whoever runs your Ziffr, on its [Installation settings](18-installation-settings.md) page; a change there shows here at once.
 
 If the link cannot be sent, the page says why under the button, such as **The link could not be sent. Try again.** or that the check against bots did not pass.
 
 If your account is a [Blocked User](18-installation-settings.md#users)'s, you are signed out everywhere and cannot sign in; ask whoever runs your Ziffr. Where the Ziffr has an [Admin Address](18-installation-settings.md#an-address-of-its-own), its Installation Admins sign in there separately; that page offers no demo, and **Installation settings** in their menu leads to it.
 
-After you ask for a link, the page says "Check your inbox". If a link has been used already or does not work, the page says so: ask for a new one. If you ask for many links in a short time, Ziffr asks you to wait a minute.
+After you ask for a link, the page says "Check your inbox". For a link that was used or does not work, it says to ask for a new one. After many requests in a short time, Ziffr asks you to wait a minute.
 
 Your address counts as proven when you signed in with the email link or a provider that proves it, such as Google. A proven address is what an email Invitation and Domain Joining check.
 
@@ -243,14 +243,14 @@ Your **Delivery Preference** for each kind of message:
 | --- | --- |
 | **Questions** | Questions someone assigns to you |
 | **Tasks** | Tasks someone assigns to you |
-| **Prompts and reminders** | Prompts asking you for a value (only by ways the Metric accepts values by, otherwise the first of Slack, Telegram and email that reaches you), and reminders of tasks that are due. This is the one kind you can give up to three ways, see below |
+| **Prompts and reminders** | Prompts asking you for a value (only by ways the Metric accepts values by, otherwise the first of Slack, Teams, Telegram and email that reaches you), and reminders of tasks that are due. This is the one kind you can give up to three ways, see below |
 | **Replies and updates** | Replies in a Thread, proposed Corrections, decisions and tasks that were closed |
 
-For each, pick **Email**, **Slack**, **Telegram**, **WhatsApp** or **Ticket system**, or leave it at **Team default** (which shows what the team default is). Owners and Admins set the team default on the Connectors page. A change is saved at once.
+For each, pick **Email**, **Slack**, **Teams** (a [preview](16-workspace-settings.md#microsoft-teams)), **Telegram**, **WhatsApp** or **Ticket system**, or leave it at **Team default** (which shows what the team default is). Owners and Admins set the team default on the Connectors page. A change is saved at once.
 
 **Prompts and reminders** can go by up to three ways at once, for example Slack, Telegram and email. Pick the first way, then **Also by** a second and a third. The order matters: a Prompt goes by every way in your list at the same time, and the first answer on any of them counts. The other messages are updated where the app allows it ("Answered on Telegram: 3" on Slack and Telegram; an email's form link says **Already answered**), and an answer that comes later on another way follows the Metric's Submission Rule and is never dropped without a word. Reminders of a missing value go by your first way only, so you are not pinged three times. A way the Metric does not accept answers by, or that cannot reach you, is left out of that Prompt, and the rest still go. Quiet Hours hold every way: a message that waits is not sent afterwards if you answered meanwhile.
 
-If you pick nothing and the team has no default for Prompts, the default is **every way you have connected**: Slack, Telegram and email, in that order, each only where the Metric takes values by it. Connecting Slack or Telegram adds it by itself; once you pick a list of your own, only that list counts.
+If you pick nothing and the team has no default for Prompts, the default is **every way you have connected**: Slack, Teams, Telegram and email, in that order, each only where the Metric takes values by it. Connecting Slack or Telegram adds it by itself; once you pick a list of your own, only that list counts.
 
 Whoever asks you a question can still pick another way for that one message. WhatsApp and ticket systems are not live yet: Ziffr only records what it would send there, in the Outbox. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
 

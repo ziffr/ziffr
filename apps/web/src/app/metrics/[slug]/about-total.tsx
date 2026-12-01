@@ -12,6 +12,7 @@ import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { getNumberStyle, getToday } from "@/lib/data";
 import { totalPage, totalsCounting } from "@ziffr/core/total-page";
 import type { Actor } from "@ziffr/core/actor";
+import { offeredWays } from "@ziffr/core/teams-api";
 import type { Metric, Point } from "@ziffr/core/types";
 import { periodChoices } from "../period-choices";
 import type { CountingTotal } from "./archive-metric";
@@ -87,7 +88,7 @@ export function NoValues({ metric, problem, seen, aimed, offer }: { metric: Metr
   if (problem) return <div role="status" className={box}>{problem}</div>;
   if (metric.total || metric.reads_total) return <div role="status" className={box}>{noValuesWords(metric)}</div>;
   if (metric.formula) return <div role="status" className={box}>No values yet. {targetProblem(metric, seen, aimed) ?? "It has one for each period in which every Metric it is calculated from has a value."}</div>;
-  const how = <>They arrive by {metric.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}. <Link href="?tab=settings" className="underline">See who submits</Link>.</>;
+  const how = <>They arrive by {offeredWays(metric.sources).map((s) => SOURCE_LABEL[s]).join(" or ")}. <Link href="?tab=settings" className="underline">See who submits</Link>.</>;
   if (!offer) return <div className={box}>No values yet. {how}</div>;
   return (
     <div className={cn(box, "flex flex-col items-center gap-3 max-sm:p-5")}>

@@ -19,7 +19,7 @@ export default async function FromPackPage() {
   return (
     <>
       <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> New metric</Link>
-      <PageHeader title="Metrics from a Pack" sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. Making one again makes a second Metric." />
+      <PageHeader title="Metrics from a Pack" sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time." />
       <div className="max-w-2xl space-y-6">
         {packs.map((p) => <PackPicker key={p.installId} pack={p} max={PICK_METRICS_MAX} />)}
         {!packs.length && <p className="text-sm text-muted-foreground">No Pack with Metrics is added yet. Add one on the Packs page, then pick from it here.</p>}
