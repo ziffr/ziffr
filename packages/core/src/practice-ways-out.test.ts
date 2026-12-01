@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
 
 /** A call that sends something to somewhere else: mail, a chat, a request, or the sign-in service's mail. */
-const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "node:(https|http2|tls|dgram)"|new WebSocket\(/;
+const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|sendTeams|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "node:(https|http2|tls|dgram)"|new WebSocket\(/;
 
 /** Each file that holds one, and how a Practice Workspace is kept out of it. */
 const KEPT_BY: Record<string, string> = {
@@ -43,6 +43,8 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/teams-api.ts": "the calls themselves: Microsoft's keys and the bot's token are of no Workspace; every caller of sendTeamsActivity below is kept out",
   "packages/core/src/teams-inbound.ts": "the answer to a connect code asks heldBack with the Workspace the code was made in; a code that names none is answered with fixed words",
   "packages/core/src/teams-replies.ts": "say() and hint() ask heldBack, and whether sending is held back, in the Workspace they answer about, before they send",
+  "packages/core/src/teams-say.ts": "the send itself, to the account that wrote: every caller of sendTeams is a way out of its own below and asks first",
+  "packages/core/src/teams-capture.ts": "answer() asks mayAnswer and whether sending is held back before each message; a notice goes only through answer(); nothing is recorded for a sender nothing may be sent to",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",

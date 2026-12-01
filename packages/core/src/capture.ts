@@ -38,7 +38,7 @@ import { getMetrics } from "./workspace-data";
 import { answerReadingOf, numberStyleOf, quickAddOf } from "./workspace-settings";
 
 /** The ways a value may be sent without being asked. What programs and assistants send by the API is not captured. */
-export const CAPTURE_WAYS = ["slack", "telegram", "mail", "web_form"] as const;
+export const CAPTURE_WAYS = ["slack", "telegram", "teams", "mail", "web_form"] as const;
 /** One of them: a chat, email, or the home page (`web_form`). */
 export type CaptureWay = (typeof CAPTURE_WAYS)[number];
 

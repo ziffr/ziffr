@@ -1,5 +1,6 @@
 // What Ziffr takes from a Teams activity (spec 0076, tickets #1508 and #1511), and the app file's manifest.
 import { describe, expect, it } from "vitest";
+import { CAPTURE_CHARS } from "./capture-reading";
 import { teamsEventOf } from "./teams-activity";
 import { teamsManifest, TEAMS_APP_VERSION } from "./teams-connection";
 
@@ -30,12 +31,27 @@ describe("what a Teams activity means", () => {
     expect(teamsEventOf(personal({ value: { code: "x" } }))).toBeNull();
   });
 
-  it("takes any other message as typed, and keeps its words only while they could be a number", () => {
-    const typed = { kind: "typed", ...ids, userId: "29:someone" };
+  it("takes any other message as typed, its words cut just past the longest a value sent unasked may be", () => {
+    const typed = { kind: "typed", ...ids, userId: "29:someone", own: true };
     for (const text of ["12", "connected yesterday: 4", "please connect abc"]) expect(teamsEventOf(personal({ text }))).toEqual({ ...typed, text });
     expect(teamsEventOf(personal({ text: " 1 200,5 \n" }))).toEqual({ ...typed, text: "1 200,5" });
-    expect(teamsEventOf(personal({ text: "9".repeat(101) }))).toEqual({ ...typed, text: "" });
+    expect(teamsEventOf(personal({ text: "9".repeat(CAPTURE_CHARS + 50) }))).toEqual({ ...typed, text: "9".repeat(CAPTURE_CHARS + 1) });
     expect(teamsEventOf(personal({ text: "12", from: undefined }))).toBeNull();
+  });
+
+  it("counts as the sender's own words only a message with no file, card, quote or command", () => {
+    const own = (change: Record<string, unknown>) => teamsEventOf(personal({ text: "Calories 900", ...change }));
+    expect(own({ attachments: [{ contentType: "text/html", content: "<p>Calories <b>900</b></p>" }] })).toMatchObject({ own: true });
+    for (const change of [
+      { text: "" }, { text: "/calories 900" }, { attachments: "x" }, { attachments: [{ contentType: "image/png" }] },
+      { attachments: [{ contentType: "messageReference" }] }, { attachments: [{ contentType: "text/html", content: "<BLOCKQUOTE>1</BLOCKQUOTE>" }] },
+    ]) expect(own(change), JSON.stringify(change)).toMatchObject({ kind: "typed", own: false });
+  });
+
+  it("reads a button under an answer to a value sent unasked, and nothing longer than one can be", () => {
+    const pressed = (data: unknown) => teamsEventOf(personal({ type: "invoke", name: "adaptiveCard/action", text: undefined, value: { action: { verb: "ziffr_capture", data } } }));
+    expect(pressed({ capture: "u:1:abc" })).toEqual({ kind: "capture", ...ids, userId: "29:someone", data: "u:1:abc" });
+    for (const data of [{}, { capture: 7 }, { capture: "u".repeat(65) }, undefined]) expect(pressed(data), JSON.stringify(data)).toBeNull();
   });
 
   const press = (action: unknown, change: Record<string, unknown> = {}) => teamsEventOf(personal({ type: "invoke", name: "adaptiveCard/action", text: undefined, value: { action }, ...change }));
