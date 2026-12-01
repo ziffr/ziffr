@@ -91,7 +91,8 @@ describe("Approve in place", () => {
 
   it("refuses a closed Approval, an id that is not one, and an action that is no Approval", async () => {
     const w = await ws(); const a = await approval(w);
-    await db().from("actions").update({ status: "done" }).eq("id", a.id);
+    // Only change_action_status may change the state (a trigger refuses a plain update), so close it the way the core does.
+    expect(await db().rpc("change_action_status", { p_workspace: w.id, p_id: a.id, p_from: "open", p_to: "closed", p_asker: a.sara, p_assignee: a.sara })).toMatchObject({ error: null, data: true });
     await expect(approvalToConfirm(w.actor(a.sara), a.id)).rejects.toThrow("not yours");
     for (const bad of [0, -1, 1.5, "x", null, 10 ** 12]) await expect(approvalToConfirm(w.actor(a.sara), bad)).rejects.toThrow("not yours");
     const task = await approval(w, { purpose: null });
@@ -106,7 +107,7 @@ describe("Approve in place", () => {
     await w.patchMetric(m.id, { workflow_id: wf!.id });
     const obs = await w.value(m.id, "2026-10-01", 1200, ben);
     if (over.enteredBy) await db().from("observations").update({ entered_by: over.enteredBy }).eq("id", obs);
-    const id = await w.action({ metric_id: m.id, period_start: "2026-10-01", asker_id: ben, assignee_id: sara, kind: "task", purpose: "approval", observation_id: over.observationId === null ? null : obs, question: "Approve Cost for October 2026: 1.200 €, 40 % above the usual. Reply to approve." });
+    const id = await w.action({ metric_id: m.id, period_start: "2026-10-01", asker_id: ben, assignee_id: sara, kind: "task", purpose: "approval", observation_id: over.observationId === null ? null : obs, question: "Approve Cost for October 2026: 1,200 €, 40 % above the usual. Reply to approve." });
     return { sara, ben, m, id, obs, state: (forWhom: string | null) => db().from("period_states").upsert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-10-01", state: "approval", approval_step: 0, approval_action_id: id, approval_for: forWhom }, { onConflict: "metric_id,period_start" }) };
   }
 
@@ -130,7 +131,7 @@ describe("Approve in place", () => {
     await w.value(t.m.id, "2026-09-01", 77, t.ben);
     await t.state(t.ben);
     const sum = await approvalToConfirm(w.actor(t.sara), t.id);
-    expect(sum.value).toContain("1.200");
+    expect(sum.value).toContain("1,200");
     expect(sum.value).not.toContain("77");
   });
 
