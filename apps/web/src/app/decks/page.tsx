@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isDemo } from "@/lib/auth";
 import { SlideEditorOnly } from "@/decks/slide-editor-only";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export default async function DecksPage() {
   const viewer = await viewerId();
@@ -46,9 +47,9 @@ export default async function DecksPage() {
         )}
         {dashboards.length > 0 && (
           <AnsweredForm action={makeDeckFromDashboardForm} className="flex gap-2 max-sm:flex-wrap">
-            <select name="dashboard" aria-label="Dashboard to make a deck from" className="h-11 rounded-[var(--radius-control)] border border-input bg-card px-2 text-base max-sm:min-w-40 max-sm:flex-1 md:h-9 md:text-sm">
+            <NativeSelect name="dashboard" aria-label="Dashboard to make a deck from" className="max-sm:min-w-40 max-sm:flex-1">
               {dashboards.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            </NativeSelect>
             <Button type="submit" variant="outline" className="min-h-11">Make a deck from a dashboard</Button>
           </AnsweredForm>
         )}

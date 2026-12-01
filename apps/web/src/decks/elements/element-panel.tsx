@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import type { WidgetShape } from "../widget-shape";
 import { metricsAfter, pickMetric } from "./element-add";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const TONE_NAMES: Record<SlideTone, string> = { ink: "Ink", muted: "Muted", rule: "Rule", surface: "Surface", canvas: "Canvas", band: "Band", accent: "Accent", soft: "Soft accent", cover: "Cover", "cover-text": "Cover text", "cover-accent": "Cover accent", good: "Good", bad: "Bad", data: "Data" };
 const toneOptions = SLIDE_TONES.map((t) => [t, TONE_NAMES[t]] as const);
@@ -63,14 +65,14 @@ function slotName(e: SlideElement, i: number): string {
   return `Metric ${i + 1}`;
 }
 
-const select = "mt-1 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
+const select = "mt-1 w-full";
 
 function Control({ field, element, set }: { field: Field; element: Record<string, unknown>; set: (key: string, value: unknown) => void }) {
   const value = element[field.key];
   if (field.type === "flag")
     return (
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(field.key, e.target.checked || undefined)} className="size-4 accent-[var(--foreground)]" />
+        <Checkbox checked={Boolean(value)} onCheckedChange={(on) => set(field.key, on || undefined)} />
         {field.label}
       </label>
     );
@@ -78,10 +80,10 @@ function Control({ field, element, set }: { field: Field; element: Record<string
     <label className="block text-sm">
       <span className="font-medium">{field.label}</span>
       {field.type === "choice" ? (
-        <select value={String(value ?? "")} onChange={(e) => set(field.key, field.options.find(([v]) => String(v) === e.target.value)?.[0])} className={select}>
+        <NativeSelect value={String(value ?? "")} onChange={(e) => set(field.key, field.options.find(([v]) => String(v) === e.target.value)?.[0])} className={select}>
           {field.unset !== undefined && <option value="">{field.unset}</option>}
           {field.options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
-        </select>
+        </NativeSelect>
       ) : field.type === "number" ? (
         <Input type="number" min={field.min} max={field.max} value={typeof value === "number" ? value : ""} onChange={(e) => { const n = Number(e.target.value); set(field.key, e.target.value === "" ? undefined : Math.min(field.max, Math.max(field.min, Math.round(n)))); }} className="mt-1" />
       ) : (
@@ -115,18 +117,18 @@ export function ElementMetrics({ element, ids, metrics: all, onChange }: { eleme
         <label key={i} className="block text-xs text-muted-foreground">
           {slotName(element, i)}
           {/* Slots fill in order. */}
-          <select value={ids[i] ?? ""} disabled={i > ids.length} onChange={(e) => pick(i, e.target.value)} className={select}>
+          <NativeSelect value={ids[i] ?? ""} disabled={i > ids.length} onChange={(e) => pick(i, e.target.value)} className={select}>
             {i >= ids.length && <option value="">{PICK_METRIC}</option>}
             {i < ids.length && !metrics.some((m) => m.id === ids[i]) && <option value={ids[i]}>A Metric you cannot see</option>}
             {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       ))}
       {ids.length >= min && ids.length < max && unused.length > 0 && (
-        <select aria-label="Add a Metric" value="" onChange={(e) => pick(ids.length, e.target.value)} className={select}>
+        <NativeSelect aria-label="Add a Metric" value="" onChange={(e) => pick(ids.length, e.target.value)} className={select}>
           <option value="">Add a Metric…</option>
           {unused.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
+        </NativeSelect>
       )}
       {ids.length > min && <Button variant="outline" onClick={() => onChange(ids.slice(0, -1))}>Remove last</Button>}
     </fieldset>

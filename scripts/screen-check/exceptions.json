@@ -53,5 +53,45 @@
     "path": "apps/web/src/app/connectors/sources/simulator.tsx",
     "allow": ["text-white"],
     "reason": "The chat simulator's sender initials sit on each person's own colour, which can be any colour: white is the one text colour that reads on all of them."
+  },
+  {
+    "path": "apps/web/src/app/themes/screen.tsx",
+    "allow": ["<input>"],
+    "reason": "A range slider for the Theme's corner radius: no shared slider exists, and the browser's own range control is the control."
+  },
+  {
+    "path": "apps/web/src/app/themes/slides-editor.tsx",
+    "allow": ["<input>"],
+    "reason": "A range slider for the logo width: no shared slider exists, and the browser's own range control is the control."
+  },
+  {
+    "path": "apps/web/src/decks/slideshow.tsx",
+    "allow": ["<button>"],
+    "reason": "Two invisible click zones over the slide (previous and next): a shared Button's look, height and 44 px rule would break them."
+  },
+  {
+    "path": "apps/web/src/app/decks/[id]/present/presenter.tsx",
+    "allow": ["<button>", "bg-black", "bg-white", "text-white"],
+    "reason": "The full-screen stage is black with white controls by design, in every Appearance and Theme: the slide is the only thing on it, so it takes no tokens."
+  },
+  {
+    "path": "apps/web/src/app/decks/[id]/present/made-present.tsx",
+    "allow": ["bg-white", "text-white"],
+    "reason": "Controls over the black full-screen stage: white on black in every Appearance and Theme."
+  },
+  {
+    "path": "apps/web/src/app/decks/[id]/print/print-slides.tsx",
+    "allow": ["#fff"],
+    "reason": "The printed page is white paper in every Appearance: a PDF takes no tokens."
+  },
+  {
+    "path": "apps/web/src/app/themes/email-preview.tsx",
+    "allow": ["bg-white"],
+    "reason": "The frame of the email preview: mail clients draw an email on white, so the preview does too."
+  },
+  {
+    "path": "apps/web/src/decks/file/plain.ts",
+    "allow": ["colours"],
+    "reason": "Office's own neutral theme colours in the plain PowerPoint download: the file names Office's palette so another template restyles it, not Ziffr's tokens."
   }
 ]
