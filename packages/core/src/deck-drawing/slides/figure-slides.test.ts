@@ -118,6 +118,33 @@ describe("the summary", () => {
   });
 });
 
+describe("a slide's large figure", () => {
+  const none = { target_min: null, target_max: null };
+  const aimed = metric(1, "Revenue", { target_min: 20, target_max: null });
+  const plain = metric(2, "Plan", none);
+  it("is the value of the one Metric a slide is about, with its unit small beside it", () => {
+    const hours = metric(4, "Hours", { unit: "h" });
+    const from = data([hours], { 4: [10, 12] });
+    for (const out of [filled(summary, slide("summary", [4]), from), filled(table, slide("table", [4]), from), filled(chartSlide, slide("chart", [4]), from)]) {
+      expect(out.big).toMatchObject({ label: "Hours, September 2026", value: "12", after: "h" });
+    }
+  });
+  it("is the count on target of the Metrics shown that have a target", () => {
+    const from = data([aimed, plain], { 1: [10, 15], 2: [12, 18] });
+    expect(filled(summary, slide("summary", [1, 2]), from).big).toEqual({ label: "On target, September 2026", value: "0", after: "of 1", words: "Metrics with no target or value are not counted." });
+    expect(filled(table, slide("table", [1, 2]), from).big).toMatchObject({ value: "0", after: "of 1" });
+  });
+  it("counts no Metric the slide does not list", () => {
+    const other = metric(5, "Other", { target_min: 1, target_max: null });
+    const from = data([aimed, plain, other], { 1: [10, 15], 2: [12, 18], 5: [2, 3] });
+    expect(filled(table, slide("table", [1, 2]), from).big).toMatchObject({ after: "of 1" });
+  });
+  it("is none without targets, and none for two charts", () => {
+    expect(filled(table, slide("table", [2, 3]), data([plain, metric(3, "Headcount", none)], { 2: [1, 2], 3: [1, 2] })).big).toBeUndefined();
+    expect(filled(chartSlide, slide("chart", [1, 2]), both).big).toBeUndefined();
+  });
+});
+
 describe("the chart slide", () => {
   it("draws two charts side by side", () => {
     expect(filled(chartSlide, slide("chart", [1, 2]), both).content.charts).toHaveLength(2);

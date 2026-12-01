@@ -9,7 +9,7 @@ import { deckFonts, type DeckFonts, type DrawingFonts } from "./fonts";
 import { cannotObjects, contentLayout, editorialCoverRules, footerRule, frame, logoObjects, panelObject, soWhat, type Logo, type SlideForm, type SlideLayout } from "./frame";
 import { createMeasure } from "./measure";
 import { createPen, SLIDE, type Box, type Obj, type Pen } from "./objects";
-import type { AgendaEntry, DeckFacts, SlideSource, SlideType } from "./slide-type";
+import type { AgendaEntry, Aside, BigFigure, DeckFacts, SlideFill, SlideSource, SlideType } from "./slide-type";
 import { SLIDE_TYPES } from "./slides";
 import { deckSlots, roleColours, type Emphasis, type Role, type Slots } from "./theme";
 
@@ -83,6 +83,16 @@ function agendaOf(slides: { type: SlideType; headline: string }[]): AgendaEntry[
   return [...entries].slice(0, 4).map(([section, headline]) => ({ section, headline }));
 }
 
+/** The large figure of a slide and the so-what that is left beside it: the so-what's own figure where it has one, else
+ * the slide's. Both are the slide's own words, so nothing more is read. */
+function bigOf(filled: SlideFill<unknown>): { big?: BigFigure; aside?: Aside } {
+  if ("cannot" in filled) return {};
+  const { aside } = filled;
+  if (!aside?.figure) return { big: filled.big, aside };
+  const { figure, ...rest } = aside;
+  return { big: { label: aside.heading ?? "", value: figure.value, words: figure.words }, aside: rest };
+}
+
 /** Draws every slide of a deck that is not hidden, with the slide types given (all that Ziffr has, unless a test says). */
 export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideType> = SLIDE_TYPES): DeckDrawing {
   const design = DECK_DESIGNS[input.design];
@@ -133,17 +143,20 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
       // A cover's logo stands on its panel, except where the panel is a bar at the bottom or only a rule.
       const editorial = design.id === "editorial";
       const open = design.id === "open";
+      const figure = design.full.aside === "figure";
       const { panel } = design.cover;
-      const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !editorial && !open && design.full.aside !== "bar" }, editorial ? "right" : "left", input.emphasis);
+      const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !editorial && !open && !figure && design.full.aside !== "bar" }, editorial ? "right" : "left", input.emphasis);
       const under = editorial ? editorialCoverRules(panel) : open ? [footerRule(panel.x, panel.w)] : [];
       const layout = { name: `${design.id}, cover`, objects: [panelObject(design.cover.panel), ...under, ...mark] };
       return [{ ...base, form: "cover", layout, objects, regions: [whole], headline: filled.headline }];
     }
     const { filled, headline } = content.find((s) => s.source === source)!;
-    const aside = "cannot" in filled ? undefined : filled.aside;
+    const { big, aside } = design.full.aside === "figure" ? bigOf(filled) : { big: undefined, aside: "cannot" in filled ? undefined : filled.aside };
     // A design that keeps its so-what in a column of the content's width gives the content that width where there is
-    // none; a design with a bar makes its bar slim.
-    const form = design.full.aside === "bar" ? (soWhat(aside) ? "full" : "wide") : type.wide || (design.full.aside === "lead" && !aside) ? "wide" : "full";
+    // none; a design with a bar makes its bar slim; one with a column for a large figure keeps it only where a figure or
+    // a so-what stands in it.
+    const column = design.full.aside === "bar" ? Boolean(soWhat(aside)) : design.full.aside === "figure" ? Boolean(big || soWhat(aside)) : null;
+    const form = column === null ? (type.wide || (design.full.aside === "lead" && !aside) ? "wide" : "full") : column ? "full" : "wide";
     const framing = (on: Pen, page: number) =>
       frame({
         design,
@@ -159,6 +172,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         page: theme.show_slide_number ? page : null,
         logo,
         aside,
+        big,
       });
     // The room is the same on every slide it goes on over, so it is asked once, with a pen whose objects are not kept.
     const spare = createPen();

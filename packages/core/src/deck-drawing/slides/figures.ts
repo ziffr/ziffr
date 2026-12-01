@@ -9,7 +9,7 @@ import { shiftPeriod, periodLabel } from "../../periods";
 import type { CanvasData, Metric } from "../../types";
 import { chartTitle, drawChart, type ChartSeries, type ChartSpec } from "../chart";
 import type { Box, Obj } from "../objects";
-import type { Region, SlideSource } from "../slide-type";
+import type { BigFigure, Region, SlideSource } from "../slide-type";
 import { afterWord, nameOf, unitWords } from "./listed";
 
 /** How many periods a slide shows where its description does not say. */
@@ -65,6 +65,33 @@ export function figureOf(metric: Metric, data: CanvasData): Figure {
     change,
     since: prev?.abs === undefined || !previous ? "Nothing to compare with yet" : `${change} since ${afterWord(periodLabel(previous, metric.period, data.yearStart))}`,
     onTarget: found.value === undefined ? null : found.onTarget,
+  };
+}
+
+/** A Metric's value as a slide's large figure, under the Metric and the period; a unit that follows it stands small. */
+export function bigValue(metric: Metric, data: CanvasData, value: number, period: string, words?: string): BigFigure {
+  const unit = metric.unit_position === "after" && metric.unit !== "%" ? unitWords(metric.unit) : "";
+  return { label: `${nameOf(metric)}, ${period}`, value: written(unit ? { ...metric, unit: "" } : metric, data, value), after: unit || undefined, words };
+}
+
+/** A Metric's newest value as a slide's large figure, with its change; none without a value. */
+export function bigNewest(metric: Metric, data: CanvasData): BigFigure | undefined {
+  const figure = figureOf(metric, data);
+  const newest = latestOfEach(data.series[metric.slug] ?? []).filter((p) => Number.isFinite(p.value)).at(-1);
+  return newest && figure.period ? bigValue(metric, data, newest.value, periodLabel(newest.period, metric.period, data.yearStart), figure.since) : undefined;
+}
+
+/** How many of the figures a slide shows are on target, of those that have a target and a value; none where no figure
+ * has. It counts only what the slide itself shows. */
+export function onTargetCount(figures: Pick<Figure, "onTarget" | "period">[]): BigFigure | undefined {
+  const aimed = figures.filter((f) => f.onTarget !== null);
+  if (!aimed.length) return undefined;
+  const periods = new Set(aimed.map((f) => f.period));
+  return {
+    label: periods.size === 1 ? `On target, ${aimed[0]!.period}` : "On target, newest values",
+    value: String(aimed.filter((f) => f.onTarget).length),
+    after: `of ${aimed.length}`,
+    words: aimed.length < figures.length ? "Metrics with no target or value are not counted." : undefined,
   };
 }
 

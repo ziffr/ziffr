@@ -121,6 +121,38 @@ function editorial(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
+/** The sizes the cover's period takes at the left of the big number design. */
+const PERIOD_SIZES = [144, 96, 56, 40] as const;
+
+/** The big number cover: the period large in the left third under the thick rule, its year under it; the name, the day
+ * and the agenda in rows at the right. */
+function bigNumber(content: CoverContent, region: Region): Obj[] {
+  const { pen, measure, design } = region;
+  const { panel, x } = design.cover;
+  const [left, w] = [panel.x, panel.w];
+  const objects: Obj[] = [];
+  // "Q3 2026" is written as a large "Q3" over "2026"; words without a year at their end stay together.
+  const [, lead = content.period, year = ""] = /^(.*\S)\s+(\d{4})$/.exec(content.period) ?? [];
+  if (lead) {
+    const setting = (size: number) => ({ size, face: "head" as const, bold: true });
+    const size = PERIOD_SIZES.find((s) => measure.width(lead, setting(s)) <= w * 0.92) ?? 40;
+    const set = measure.fit(lead, w, setting(size), size === 40 ? 3 : 1);
+    objects.push(pen.text({ x: left, y: 164, w, h: 200 }, [set], { size, color: "accent", face: "head", bold: true, line: 1.3, valign: "middle" }));
+  }
+  if (year) objects.push(pen.text({ x: left, y: 372, w, h: 80 }, [year], { size: 56, face: "head", bold: true, line: 1.3, wrap: false }));
+  objects.push(title(region, content.title, x, 136, 720, "ink"));
+  objects.push(pen.text({ x, y: 300, w: 720, h: 24 }, [measure.fit(content.date, 720, { size: 14 }, 1)], { color: "muted" }));
+  content.agenda.slice(0, 4).forEach((entry, i) => {
+    const y = 416 + i * 58;
+    objects.push(pen.line([x, y], [x + 720, y]));
+    objects.push(pen.text({ x, y: y + 10, w: 40, h: 24 }, [number(i)], { size: 16, color: "accent", face: "head", bold: true, wrap: false }));
+    objects.push(pen.text({ x: x + 56, y: y + 11, w: 168, h: 40 }, [measure.fit(entry.section, 168, { size: 14, bold: true }, 2)], { bold: true, line: 1.35 }));
+    objects.push(pen.text({ x: x + 240, y: y + 8, w: 480, h: 48 }, [measure.fit(entry.headline, 480, { size: 12 }, 3)], { size: 12, color: "muted", line: 1.3 }));
+  });
+  if (content.footer) objects.push(pen.text({ x: left, y: 664, w, h: 34 }, [measure.fit(content.footer, w, { size: 11 }, 2)], { size: 11, color: "muted", line: 1.4, role: "footer" }));
+  return objects;
+}
+
 /** How each design's cover is drawn. */
 const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = {
   // The band design's name stands on its panel; the open design's on the slide itself.
@@ -130,6 +162,7 @@ const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Ob
   "takeaway-bar": bar,
   editorial,
   open: stacked(["accent", "ink", "muted"]),
+  "big-number": bigNumber,
 };
 
 /** The cover. */

@@ -193,6 +193,55 @@ describe("the open design", () => {
   });
 });
 
+describe("the big number design", () => {
+  const counted = saying("counted", "Performance", {
+    wide: true,
+    fill: () => ({ headline: "Four are on target", source: "Ziffr", big: { label: "On target, Q3 2026", value: "4", after: "of 7" }, content: "counted" }),
+  });
+  const told = saying("told", "Summary", {
+    fill: () => ({ headline: "It rose", source: "Ziffr", aside: { points: [{ lead: "Why", words: "Large accounts" }], figure: { value: "+6 %", words: "on the quarter" } }, content: "told" }),
+  });
+  const drawn = (slides: SlideSource[], more: Partial<DeckDrawingInput> = {}) =>
+    drawDeck(input({ design: "big-number", slides, ...more }), { ...types, counted, told }).slides;
+  const large = (objects: Obj[]) => flatten(objects).filter((o): o is TextObj => o.type === "text" && o.body.size >= 56);
+
+  it("writes a slide's figure large at the left and gives the content the rest", () => {
+    const [slide_] = drawn([slide("counted")]);
+    expect(slide_!.form).toBe("full");
+    expect(large(slide_!.objects).map(said)).toEqual(["4 of 7"]);
+    expect(large(slide_!.objects)[0]).toMatchObject({ x: 64, w: 384, body: { size: 144, face: "head" } });
+    expect(slide_!.regions[0]).toMatchObject({ x: 496, w: 720 });
+  });
+
+  it("writes a so-what's own figure large, and the so-what under it", () => {
+    const [slide_] = drawn([slide("told")]);
+    expect(large(slide_!.objects).map(said)).toEqual(["+6 %"]);
+    expect(words(slide_!.objects)).toEqual(expect.arrayContaining(["on the quarter", "So what", "Why\nLarge accounts"]));
+  });
+
+  it("writes nothing large on a slide without a figure, and gives its content the width", () => {
+    const slides = drawn([slide("definitions"), slide("empty")]);
+    for (const s of slides) {
+      expect(s.form).toBe("wide");
+      expect(large(s.objects)).toEqual([]);
+      expect(s.regions).toEqual([expect.objectContaining({ x: 64, w: 1152 })]);
+      expect(s.layout.objects.find((o) => o.id === "Design panel")).toMatchObject({ y: 0, h: 8 });
+    }
+  });
+
+  it("writes the period large on the cover, its year under it, and nothing where there is no period", () => {
+    const [cover] = drawn([slide("cover")], { period: "Q3 2026" });
+    const left = (objects: Obj[]) => large(objects).filter((o) => o.x === 64).map(said);
+    expect(left(cover!.objects)).toEqual(["Q3", "2026"]);
+    expect(left(drawn([slide("cover")], { period: "" })[0]!.objects)).toEqual([]);
+  });
+
+  it("shows a figure in no other design", () => {
+    const slides = drawDeck(input({ design: "band", slides: [slide("counted")] }), { ...types, counted }).slides;
+    expect(words(slides[0]!.objects).join(" ")).not.toContain("of 7");
+  });
+});
+
 describe("the drawing's objects", () => {
   it("join two shapes with a connector and group them, with the rectangle each covers", () => {
     const pen = createPen();

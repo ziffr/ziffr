@@ -13,6 +13,7 @@ import { chartTitle } from "../chart";
 import type { Obj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
+import { bigValue } from "./figures";
 import { cannotHeadline, headlineOf } from "./headlines";
 import { afterWord, latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn } from "./listed";
 
@@ -187,6 +188,7 @@ export const bridge: SlideType<BridgeContent> = {
       headline: headlineOf({ show: "change", metric, period: after, parts: found.parts }, listed.data, deck.today),
       source: sourceOf(listed.metrics, `${periodWords(metric, data, before)} to ${midLine(periodWords(metric, data, after))}`),
       note: notes.join(" ") || undefined,
+      big: bigValue(metric, listed.data, is, periodWords(metric, data, after)),
       content: {
         title: `${name}, change since the period before`,
         unit: unitWords(scaleUnit(metric, scale)),
