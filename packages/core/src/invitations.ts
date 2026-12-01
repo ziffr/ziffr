@@ -256,8 +256,8 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
   const usable = !inv.revoked_at && !inv.accepted_at && !inv.held_at && inv.expires_at > new Date().toISOString();
   // A trial says so (spec 0040): who invited, until when and what follows, the words the email has. Only what the email itself told.
   const ends = usable ? await trialEndsAt(inv.workspace_id as string) : null;
-  // The email names the inviter only for a named address and never for a Guest; the page does the same, and only to the
-  // person signed in with that very address (`viewerEmail`): an email-less link, a Guest, another address or an invitation
+  // The email names the inviter for every role; this page names them only for a named address, not for a Guest, and only
+  // to the person signed in with that very address (`viewerEmail`). An email-less link, a Guest, another address or an invitation
   // that no longer works gets nothing more. The name is `named` (one line, no link, at most 80 characters), read through
   // openNames so a sealed name is never shown sealed.
   const forViewer = Boolean(usable && inv.email && inv.role !== "guest" && inv.created_by && viewerEmail && viewerEmail.toLowerCase() === String(inv.email).toLowerCase());
