@@ -1,0 +1,18 @@
+{
+  "ticket": 1645,
+  "files": {
+    "apps/web/src/app/decks/[id]/editor.tsx": { "<input>": 3, "<select>": 1 },
+    "apps/web/src/app/decks/[id]/present/made-present.tsx": { "bg-white": 4, "text-white": 2 },
+    "apps/web/src/app/decks/[id]/present/presenter.tsx": { "<button>": 2, "bg-black": 1, "bg-white": 2, "text-white": 5 },
+    "apps/web/src/app/decks/[id]/print/print-slides.tsx": { "#fff": 1 },
+    "apps/web/src/app/decks/[id]/slides/made-deck-page.tsx": { "<input>": 1, "<select>": 2 },
+    "apps/web/src/app/decks/page.tsx": { "<select>": 1 },
+    "apps/web/src/app/themes/email-preview.tsx": { "bg-white": 1 },
+    "apps/web/src/app/themes/screen.tsx": { "<button>": 3, "<input>": 1, "<select>": 3 },
+    "apps/web/src/app/themes/slides-editor.tsx": { "<button>": 2, "<input>": 2 },
+    "apps/web/src/decks/elements/element-panel.tsx": { "<input>": 1, "<select>": 3 },
+    "apps/web/src/decks/file/plain.ts": { "#000000": 1, "#0e2841": 1, "#0f9ed5": 1, "#156082": 1, "#196b24": 1, "#467886": 1, "#4ea72e": 1, "#96607d": 1, "#a02b93": 1, "#e8e8e8": 1, "#e97132": 1, "#ffffff": 1 },
+    "apps/web/src/decks/slideshow.tsx": { "<button>": 5 },
+    "apps/web/src/decks/text/insert-value.tsx": { "<select>": 2 }
+  }
+}
