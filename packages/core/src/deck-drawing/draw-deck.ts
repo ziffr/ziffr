@@ -117,6 +117,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     listed: [...new Set(shown.flatMap(({ source }) => source.metrics.filter((id) => held.has(id))))],
     address: input.viewLink ? null : ownAddress(input.address),
     viewLink: input.viewLink === true,
+    dense: design.dense === true && input.viewLink !== true,
   };
   // The content slides say what they say first: the cover's agenda is made from their headlines.
   const filling = shown.filter((s) => !s.type.cover).map((s) => {

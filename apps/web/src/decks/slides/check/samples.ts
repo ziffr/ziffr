@@ -119,6 +119,15 @@ const summaries: Sample[] = [
   ),
   listing([{ name: "Gross margin", past: [61, 62, null, 60.5, 61.2], more: { unit: "%", ...targets(63) } }], { form: "line", target: true }),
   listing([{ name: LONG }]),
+  // More than a summary holds, with long names and targets of both ends: the compact design shows seven.
+  listing(
+    Array.from({ length: 8 }, (_, i): Made => ({
+      name: i % 3 ? `${regions[i]}, ${i}` : `${LONG}, ${i}`,
+      past: grows(8_200_000 + i * 900_000, (i % 2 ? -1 : 1) * 310_000),
+      more: i === 3 ? { polarity: "target", target_min: 9_000_000, target_max: 11_000_000 } : targets(11_000_000),
+    })),
+    { periods: 12, target: true },
+  ),
 ];
 
 const chartSamples: Sample[] = [
