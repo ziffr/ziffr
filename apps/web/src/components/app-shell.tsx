@@ -21,6 +21,7 @@ import { FeedbackPanel } from "@/components/feedback-panel";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { HelpButton, useOpenHelp } from "@/components/help-panel";
 import { SetupOpener, SetupProvider, useOpenSetup, useSetupState, type SetupState } from "@/components/setup-panel";
+import { Wordmark } from "@/components/wordmark";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/app/auth-actions";
@@ -85,6 +86,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
         <ShellSearch account={account} />
         <Sidebar aria-label="Sidebar">
           <SidebarHeader>
+            <SidebarBrand />
             <WorkspaceSwitcher account={account} />
             <SidebarItem icon={<Search aria-hidden />} label="Search" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-keyshortcuts="Control+K Meta+K" className="border border-sidebar-border bg-background hover:bg-background" hintOnly badge={<kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>} />
           </SidebarHeader>
@@ -113,7 +115,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
         <SidebarInset>
           <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1 max-md:py-0.5 md:px-4">
             <SidebarTrigger className="hidden md:flex" />
-            <Link href="/" className="inline-flex min-h-11 min-w-11 items-center text-base font-semibold tracking-[-0.03em] md:hidden">Ziffr</Link>
+            <Link href="/" className="inline-flex min-h-11 min-w-11 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"><Wordmark /></Link>
             {/* The demo's controls live in the sidebar footer like the signed-in menu; phones have no sidebar, so they keep this row. */}
             {demo && <div className="ml-auto flex items-center md:hidden">{demo}</div>}
             {/* Help opens in the side panel: for this screen from here, at the list of chapters from the sidebar's Help entry. */}
@@ -175,7 +177,17 @@ function WorkspaceGroup({ workspace, settings, path }: { workspace: TreeLink[]; 
   );
 }
 
-/** The top of the sidebar: which Workspace this is, and the way to switch; in the demo only its name. */
+/** The wordmark above everything in the sidebar, a way Home; with the sidebar shrunk to icons only the mark is left. */
+function SidebarBrand() {
+  const { collapsed } = useSidebar();
+  return (
+    <Link href="/" className={cn("flex h-9 shrink-0 items-center rounded-md px-1.5 text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center px-0")}>
+      <Wordmark ground="sidebar" markOnly={collapsed} />
+    </Link>
+  );
+}
+
+/** Under the wordmark: which Workspace this is, and the way to switch; in the demo only its name. */
 function WorkspaceSwitcher({ account }: { account: Account | null }) {
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();

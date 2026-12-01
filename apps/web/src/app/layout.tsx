@@ -54,6 +54,7 @@ import { QuickLookHost } from "@/components/metric-quick-look";
 import { MetricActionsHost } from "@/components/metric-actions-panel";
 import { ServiceWorker } from "@/components/service-worker";
 import { ThemeColour } from "@/components/theme-colour";
+import { Wordmark } from "@/components/wordmark";
 import { HomeScreenHint } from "@/components/home-screen-hint";
 import { appearanceFor, appearanceForPerson } from "@/lib/appearance";
 import type { Appearance } from "@ziffr/core/appearance";
@@ -245,7 +246,7 @@ function InterfaceFonts() {
 /** A link or button in the header of the plain shell. */
 const PLAIN_LINK = "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
-/** The page without the app around it: Ziffr's name, a few links and the page. `bare` leaves the name, the links and
+/** The page without the app around it: Ziffr's wordmark, a few links and the page. `bare` leaves the wordmark, the links and
  * the page's column to the page itself. */
 function Plain({ appearance, actions, lines, children, bare }: { appearance: Appearance; actions: React.ReactNode; lines?: React.ReactNode; children: React.ReactNode; bare?: boolean }) {
   return (
@@ -257,8 +258,9 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
       <body className="min-h-screen bg-background font-sans antialiased">
         {!bare && (
           <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
-            <span className="text-lg font-semibold tracking-[-0.03em]">Ziffr</span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">{actions}</div>
+            {/* A page in the signed-out frame (AuthShell) shows the wordmark itself, above its card. */}
+            <span className="flex [body:has([data-auth-shell])_&]:hidden"><Wordmark className="h-7" /></span>
+            <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-3">{actions}</div>
           </header>
         )}
         {lines}
