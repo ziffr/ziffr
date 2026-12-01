@@ -35,7 +35,7 @@ export type ObjectToolbarProps = {
   fonts?: React.ComponentProps<typeof FontsPicker> | null;
   /** This page's own entries at the top of the ⋯ menu, such as Make a deck. An entry with `sub` opens a submenu of
    * choices instead (a dashboard to add to); `danger` marks one that cannot be undone; `separated` puts a rule above it;
-   * `checked` makes it a switch that shows whether it is on ("Home dashboard"), and `dimmed` draws it as off while it still answers. */
+   * `checked` makes it a switch that shows whether it is on ("Set as main dashboard"), and `dimmed` draws it as off while it still answers. */
   menu?: MenuEntry[];
   /** The page's one main action (Record a value), shown first; Share then stops being the primary button. */
   lead?: React.ReactNode;

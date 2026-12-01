@@ -154,10 +154,10 @@ describe("the New dashboard window", () => {
     expect(calls.offer).toHaveBeenCalledTimes(2);
   });
 
-  it("points someone who sees no Metrics from the templates to A Pack", async () => {
+  it("points someone who sees no Metrics from the templates to From a Pack", async () => {
     await show({ metrics: [] });
     await choose("template");
-    expect(text()).toContain("You see no Metrics yet to fill a template with. To start with ready-made ones, choose A Pack above.");
+    expect(text()).toContain("You see no Metrics yet to fill a template with. To start with ready-made ones, choose From a Pack above.");
   });
 
   it("offers no Pack to someone who may not add one", async () => {
@@ -166,7 +166,7 @@ describe("the New dashboard window", () => {
     expect(document.activeElement).toBe(nameField());
     await choose("template");
     expect(text()).toContain("You see no Metrics yet to fill a template with.");
-    expect(text()).not.toContain("A Pack");
+    expect(text()).not.toContain("From a Pack");
     expect(calls.offer).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 "use client";
-// The start screen of Home (#1292; GLOSSARY: Home dashboard, Test Metric, Setup Guide): "Where would you like to
+// The start screen of Home (#1292; GLOSSARY: Main dashboard, Test Metric, Setup Guide): "Where would you like to
 // start?", shown while a person has nothing but an untouched example, or nothing at all. The core decides which choices
 // the person may use; this screen only draws them.
 import { useState, useTransition } from "react";
@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Coffee, ListChecks, Package, Plus } from "lucide-react";
 import { tryExample } from "@/app/home-actions";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
+import { Button } from "@/components/ui/button";
 import type { StartChoices } from "@ziffr/core/trial-example";
 
 const CHOICE = "stock flex min-h-11 w-full items-start gap-3 rounded-[var(--radius-card)] p-4 text-left no-underline transition-[transform,box-shadow] hover:-translate-y-px disabled:opacity-60";
@@ -56,9 +57,9 @@ export function StartScreen({ choices }: { choices: StartChoices }) {
         )}
         {choices.example && (
           <li>
-            <button type="button" className={CHOICE} disabled={pending} onClick={example}>
+            <Button type="button" variant="ghost" className={`${CHOICE} h-auto justify-start whitespace-normal font-normal`} disabled={pending} onClick={example}>
               <Words icon={<Coffee />} title="Try the example">Ziffr asks you once a day how many cups of coffee you drank, so you see how it works.</Words>
-            </button>
+            </Button>
           </li>
         )}
         {choices.setup && (

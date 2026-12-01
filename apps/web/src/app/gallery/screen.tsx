@@ -13,6 +13,7 @@ import type { CanvasData, TemplateId } from "@ziffr/core/types";
 import { useCanvasSeries } from "@/canvas/series-store";
 import { createDashboardNamed, placeWidget, type DropSource } from "@/app/canvas-actions";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSlotFill } from "@/components/slot-dialog";
 import { ViewCard, ViewPicture, useViewsWith } from "@/components/view-cards";
@@ -20,7 +21,6 @@ import { TEMPLATE_GROUPS, builtinTemplates } from "@/components/template-groups"
 import { told } from "@/lib/action-toast";
 import { useMedia } from "@/lib/use-media";
 
-const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 type Dashboard = { id: number; name: string };
 
 /** The Gallery: the Metric picker, the grouped cards, and the step that adds a chosen view to a dashboard. */
@@ -65,10 +65,10 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
       {slotFill.dialog}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2"><span className="text-xs font-medium">Show them with</span>
-          <select className={field} value={picked ?? ""} onChange={(e) => setPicked(e.target.value ? Number(e.target.value) : null)} aria-label="Metric to draw the views with">
-            {choices.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            <option value="">Sample data</option>
-          </select>
+          <NativeSelect size="sm" value={picked ?? ""} onChange={(e) => setPicked(e.target.value ? Number(e.target.value) : null)} aria-label="Metric to draw the views with">
+            {choices.map((m) => <NativeSelectOption key={m.id} value={m.id}>{m.name}</NativeSelectOption>)}
+            <NativeSelectOption value="">Sample data</NativeSelectOption>
+          </NativeSelect>
         </label>
         <span className="text-muted-foreground">{metric ? `Every view below is drawn with ${metric.name}.` : "Every view below is drawn with made-up numbers."} Press Use this… to put one on a dashboard.{demo ? " (In the demo nothing is saved.)" : ""}</span>
       </div>

@@ -13,7 +13,7 @@ Choose **Dashboards** in the sidebar to see every dashboard you may open, in two
 - **Mine**: the dashboards you made. Each says "Yours".
 - **Shared with me**: dashboards a colleague shared with you. Each says who it is from and whether you "can edit it" or "can look at it".
 
-Your Home dashboard carries a small **Home** mark. Each card has a **Pin** button at its right: it pins the dashboard to the sidebar (see [Pinning a dashboard](#pinning-a-dashboard)).
+Your Main dashboard carries a small **Main dashboard** mark. Each card has a **Pin** button at its right: it pins the dashboard to the sidebar (see [Pinning a dashboard](#pinning-a-dashboard)).
 
 At the top, if you may create dashboards:
 
@@ -22,13 +22,13 @@ At the top, if you may create dashboards:
 | **Dashboard name** and **New dashboard** | Makes an empty dashboard with that name and opens it, ready to fill. If Ziffr refuses, for example because your role may no longer create, the reason shows below the field. |
 | **From a template…** | Opens the **New dashboard** window with **A template** chosen (see [Creating a dashboard](#creating-a-dashboard)). |
 
-If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Owners and Admins also see **Start from a Pack** on an empty list, which opens [Packs](19-packs.md).
+If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Whoever may use a Pack also sees **From a Pack…** on an empty list and beside **New dashboard**, which opens [Packs](19-packs.md). The **New dashboard** window offers it as **From a Pack…** too.
 
-### Your Home dashboard
+### Your Main dashboard
 
-Ziffr opens on your Home dashboard. You choose it yourself: open the dashboard, open its **⋯** menu and choose **Home dashboard**. The entry then shows a tick until you choose another. If you never chose one, Ziffr opens on the first dashboard you made, or else the first one shared with you. If your Home is no longer shared with you, the same rule picks another. Whoever makes a new Workspace, a trial included, goes through [First Steps](07-getting-started.md#first-steps) first.
+Choosing **Dashboards** in the sidebar opens your Main dashboard, with its name and the link **All dashboards** beside it. You choose it yourself: open the dashboard, open its **⋯** menu and choose **Set as main dashboard**. The entry then shows a tick until you choose another. If you have not chosen one, or it is no longer shared with you, the list of dashboards opens instead; **All dashboards** always leads to it. Whoever makes a new Workspace, a trial included, goes through [First Steps](07-getting-started.md#first-steps) first.
 
-While you have no dashboard (or only a trial's untouched example that you did not choose as Home) and see no other Metric, Home asks [Where would you like to start?](07-getting-started.md#where-would-you-like-to-start) instead.
+While you have no dashboard (or only a trial's untouched example that you did not choose as your Main dashboard) and see no other Metric, Home asks [Where would you like to start?](07-getting-started.md#where-would-you-like-to-start) instead.
 
 A trial's example dashboard, **Your coffee**, has a line above it that says what it is. Its owner can **Remove** it there; see [The example in a trial](16-workspace-settings.md#the-example-in-a-trial).
 
@@ -44,7 +44,7 @@ Every Widget writes its values in the Workspace's **Number Style** with each Met
 
 ### Pinning a dashboard
 
-For the dashboards you open every day, press **Pin** in the row of buttons above a dashboard, or the pin on its card in the list. The button then reads **Pinned**; press it again to unpin. Pinned dashboards appear in the sidebar under **Dashboards**, in the order you pinned them. You can pin up to eight; with eight pinned, Ziffr says so and asks you to unpin one first.
+For the dashboards you open every day, choose **Pin to sidebar** in the ⋯ menu above a dashboard, or press the pin on its card in the list. The entry then shows a tick; choose it again to unpin. Pinned dashboards appear in the sidebar under **Dashboards**, in the order you pinned them. You can pin up to eight; with eight pinned, Ziffr says so and asks you to unpin one first.
 
 - **Order**: drag a pinned dashboard up or down in the sidebar. Without a mouse, open the **⋯** menu on its row and choose **Move up** or **Move down**; **Unpin** is there too.
 - **A shrunk sidebar** shows each pin as a small tile with its first letter; hover or focus it to see the name.
@@ -57,7 +57,7 @@ For the dashboards you open every day, press **Pin** in the row of buttons above
 The dashboard's name is also a button, and a long name wraps onto more lines rather than being cut off. Press it to open the switcher:
 
 - **Find a dashboard**: type part of a name to narrow the list.
-- **Mine** and **Shared with me**: the same two groups as on the list. The Home dashboard has a house mark; shared ones show their owner's name.
+- **Mine** and **Shared with me**: the same two groups as on the list. The Main dashboard has a house mark; shared ones show their owner's name.
 - **New dashboard** (if you may create): opens the New dashboard window.
 - **All dashboards**: goes to the Dashboards list.
 
@@ -67,18 +67,22 @@ If you follow a link to a dashboard that is not shared with you, Ziffr says "Thi
 
 ### The toolbar
 
-The buttons to the right of the name are:
+Next to the name is the link **All dashboards**. The buttons to the right of the name are:
 
 | Button | Who sees it | What it does |
 | --- | --- | --- |
-| **Add widget** | The owner and Editors, in Grid | Opens the panel with everything you can put on the dashboard (see [Adding a widget](#adding-a-widget)). |
-| **Grid** / **Read** | Everyone | Switches between the two ways a dashboard reads (see [Grid and Read](#grid-and-read)). |
-| **Snapshots** | Everyone, once there is a Snapshot; the owner and Editors always | The dashboard as it stood for a past period (see [Snapshots](#snapshots)). |
+| **Share** | The owner | Opens the Share panel beside the dashboard. |
 | **Present** | Everyone | Shows the dashboard on the whole screen (see [Presenting](#presenting)). |
-| **Edit** / **Done** | The owner and Editors, in Grid | Switches edit mode on and off. |
-| **⋯** (More for this dashboard) | Everyone | Home dashboard and Pinned, then the page's other entries (see below). |
+| **Edit** | The owner and Editors, in Grid | Switches edit mode on. In edit mode the buttons are **Add widget**, which opens the panel with everything you can put on the dashboard (see [Adding a widget](#adding-a-widget)), and **Done**. |
+| **⋯** (More for this dashboard) | Everyone | The menu below. |
 
-**Home dashboard** and **Pinned** are in the ⋯ menu, each with a tick while it is on. **Home dashboard** makes this your Home dashboard (it cannot be switched off here: choose another dashboard as your Home instead). **Pinned** puts the dashboard in the sidebar or takes it out. In the demo, **Pinned** shows as off and says "Pinning is off in the demo". The switcher's list shows both marks too.
+The **⋯** menu holds, in this order, what you may use:
+
+- **Grid** and **Read**, each with a tick while it is on (see [Grid and Read](#grid-and-read)), and **Front page** where it is offered.
+- **Snapshots**: the dashboard as it stood for a past period (see [Snapshots](#snapshots)). Everyone sees it once there is a Snapshot; the owner and Editors always.
+- **Set as main dashboard** and **Pin to sidebar**, each with a tick while it is on. **Set as main dashboard** makes this your Main dashboard (it cannot be switched off here: choose another dashboard as your Main dashboard instead). **Pin to sidebar** puts the dashboard in the sidebar or takes it out. In the demo, **Pin to sidebar** shows as off and says "Pinning is off in the demo". The switcher's list shows both marks too.
+- **Make a deck…** and **Save as template**, for those who may create.
+- **Who can see this**, **View links…**, **Theme…** and **Versions**.
 | **Share** | The owner | Opens the Share panel beside the dashboard. The number on it says how many people and Groups have access. |
 | **⋯** (More) | Everyone | The menu below. |
 
@@ -123,7 +127,7 @@ Each **Dashboard Template** shows a **Preview** drawn with **Sample Data**, its 
 
 When you pick a template, it asks below the templates for its **Slots**: one list per Slot, such as "Metric", reading **Choose a metric**. A Slot marked "one or more" shows tick boxes instead, for small multiples. A "one or more" Slot that only a Widget of that kind uses can also be filled by choosing **All Metrics tagged …** instead of ticking Metrics; the new Widget then follows the Tag (see [Metrics by Tag](#metrics-by-tag)). One Slot can fill several Widgets, so you choose each Metric only once. If you can see the Metric the template was made with, it is chosen already.
 
-The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so, and to Owners and Admins also that they can choose **A Pack** instead. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
+The new dashboard is yours and independent of the template: changing the template later does not change it. The lists offer only Metrics you can see. If you see none, the window says so, and to Owners and Admins also that they can choose **From a Pack…** instead. A new deck from a Deck Template asks for its Slots the same way (see [Decks and Themes](14-decks-and-themes.md#the-decks-page)).
 
 ## Viewing and editing
 
@@ -142,7 +146,7 @@ A Widget with no values to draw says so in words in place of an empty chart. If 
 
 Changes are saved for everyone who opens the dashboard. Each one is recorded as a Version.
 
-On a narrow screen, such as a phone, the dashboard becomes one column in reading order, top to bottom and left to right. Widgets cannot be moved there. The toolbar is one row there, also on the smallest phones, where **Grid** and **Read** show only their icons: **Grid** and **Read**, **Share** and **⋯**; **⋯** opens a sheet from the bottom with the rest (**Snapshots**, **Present**, **Edit**, **Add widget**, **Home dashboard**, **Pinned** and the entries of the ⋯ menu). A widget's title may take two lines; its status (such as **Too low**), the quick look and the comments button sit under it, and every button is at least 44 pixels to tap.
+On a narrow screen, such as a phone, the dashboard becomes one column in reading order, top to bottom and left to right. Widgets cannot be moved there. The toolbar is one row there, also on the smallest phones, with **Share** and **⋯**; **⋯** opens a sheet from the bottom with the rest (**Present**, **Edit**, **Add widget** while editing, and the entries of the ⋯ menu). A widget's title may take two lines; its status (such as **Too low**), the quick look and the comments button sit under it, and every button is at least 44 pixels to tap.
 
 On a phone, edit mode shows a note at the top that this is easier on a larger screen, with **Send me the link** and **Look at it**, which leaves editing; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen). Adding a Widget shows no such note.
 
@@ -430,7 +434,7 @@ A Free layout cannot be saved as a Widget Template, and is left out when a dashb
 
 ## Grid and Read
 
-A dashboard reads two ways. Switch with **Grid** and **Read** in the toolbar.
+A dashboard reads two ways. Switch with **Grid** and **Read** in the ⋯ menu.
 
 - **Grid** shows the Widgets as arranged, side by side. This is where you edit.
 - **Read** shows the name, the introduction, and then every Widget one below the other at full width, in reading order (top to bottom, left to right). It suits a phone, or a dashboard written to explain what happened, where Findings read like the sections of an article. Nothing can be changed in Read; switch to Grid and press **Edit**.
@@ -534,7 +538,7 @@ A **Snapshot** keeps what the dashboard showed for one week, month, quarter, hal
 
 ### The Snapshots menu
 
-**Snapshots** in the toolbar lists the dashboard's Snapshots, newest period first (of periods that end on the same day, the longer first: "2026", "H2 2026", "Q4 2026", "December 2026"), under "The dashboard as it stood for a period". A Snapshot still in draft is marked **Draft**. Choose one to open it.
+**Snapshots** in the ⋯ menu lists the dashboard's Snapshots, newest period first (of periods that end on the same day, the longer first: "2026", "H2 2026", "Q4 2026", "December 2026"), under "The dashboard as it stood for a period". A Snapshot still in draft is marked "(draft)". Choose one to open it.
 
 The owner and Editors also see:
 
@@ -624,7 +628,7 @@ Earlier, Ziffr had stories as a screen of their own. They are now dashboards wit
 
 Share, Who can see this, View links, Versions and a Metric's quick look open as panels on the right, over the page. On a phone, Versions and a Metric's quick look fill the screen, while the short panels (Share, Who can see this, View links, **Alert me…** and **Add to deck**) open from the bottom: the top of the page stays in view, a long list scrolls inside the panel, and the **×** at its top right or a tap above it closes it. No panel is wider than the screen: long words and addresses go onto a second line, and the page behind stays where it is. A Widget's History, Versions and question boxes fit the screen too; a wide comparison table scrolls inside its own box. Typing in a field on a phone does not zoom the page. The address of the page then ends in `?panel=share` (Who can see this and View links have no address of their own: they open from Share or the **⋯** menu, and **Back** in the panel returns to Share), `?panel=versions` or `?panel=metric-` and the Metric's short name, so you can send the link and whoever opens it sees the page with the panel open. While a panel is open the keys stay inside it; **Esc** or **Close** closes it and puts you back where you were.
 
-In the demo, where visitors may change it, a dashboard that the demo started fresh without sends you to its new copy, and the pins and the home dashboard you choose are remembered in your own browser, not shared with other visitors.
+In the demo, where visitors may change it, a dashboard that the demo started fresh without sends you to its new copy, and the pins and the main dashboard you choose are remembered in your own browser, not shared with other visitors.
 
 ## Trying dashboards in the demo
 

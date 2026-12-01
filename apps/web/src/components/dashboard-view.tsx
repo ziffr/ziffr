@@ -2,7 +2,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { closedDashboardOwner, dashboardWidgets, savedWidgets } from "@ziffr/core/page-data";
 import { getCanvasData, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
-import { homeDashboard, switchableDashboards } from "@ziffr/core/home";
+import { chosenHomeId, homeDashboard, switchableDashboards } from "@ziffr/core/home";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { pinnedDashboards } from "@ziffr/core/pinned-dashboards";
 import { DashboardScreen } from "@/app/dashboards/screen";
@@ -31,6 +31,10 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   // Home alone may offer where to start instead of a dashboard (#1292).
   const start = id ? null : await startChoices(actor, dashboards);
   const home = start ? null : await homeDashboard(actor, dashboards);
+  // The Main dashboard marked in menus is the one the person chose and may still open, the one Dashboards opens; Home's own
+  // fallback (the oldest they made) is not marked, or the check would promise what entering Dashboards does not do.
+  const chosen = await chosenHomeId(actor);
+  const chosenHome = dashboards.some((d) => d.id === chosen) ? chosen : null;
   const current = id ? dashboards.find((d) => d.id === id) ?? null : home;
   // Opened by a signed-in person who sees it (Home counts as the dashboard it shows): one View Count, no person.
   if (current) void countView(actor, { kind: "dashboard", id: current.id });
@@ -71,6 +75,6 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
-    <DashboardScreen data={data} today={await getToday()} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={home?.id ?? null} pinned={current ? (await pinnedDashboards(actor)).some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} start={start} example={example} />
+    <DashboardScreen data={data} today={await getToday()} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? (await pinnedDashboards(actor)).some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} start={start} example={example} />
   </>;
 }
