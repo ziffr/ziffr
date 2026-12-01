@@ -36,7 +36,7 @@ let page: Page;
 const familyOf = (font: DeckFont) => slideFontStack(font).split(",")[0]!.replaceAll('"', "");
 
 beforeAll(async () => {
-  const faces = await deckFontFaces((id) => familyOf(id as DeckFont));
+  const faces = await deckFontFaces((id: string) => familyOf(id as DeckFont));
   const check = await build({ entryPoints: [fileURLToPath(new URL("./quality-check.ts", import.meta.url))], bundle: true, write: false, format: "iife", globalName: "slideCheck" });
   // Without hinting, a Linux browser sets words at the widths their fonts give, as the others do.
   browser = await chromium.launch({ args: ["--font-render-hinting=none"] });

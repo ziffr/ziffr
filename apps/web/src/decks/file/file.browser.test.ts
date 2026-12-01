@@ -28,7 +28,7 @@ let page: Page;
 beforeAll(async () => {
   // The family the renderer asks for first.
   const family = (font: DeckFont) => slideFontStack(font).split(",")[0]!.replaceAll('"', "");
-  const faces = await deckFontFaces((id) => family(id as DeckFont));
+  const faces = await deckFontFaces((id: string) => family(id as DeckFont));
   browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.setContent(`<!doctype html><meta charset="utf-8"><style>${faces.join("")}body{margin:0}</style><div id="root" style="width:1280px"></div>`);
