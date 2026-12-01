@@ -37,7 +37,7 @@ export default async function ShareProposalPage({ params }: { params: Promise<{ 
           {deleted.length > 0 && <div className="mb-2"><DeletedLeftOut names={deleted} /></div>}
           {preview && preview.type === "dashboard" ? (
             <>
-              <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-4">
+              <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4">
                 <DashboardReader dashboard={{ id: preview.id, name: preview.name, intro: preview.intro ?? "", theme_id: preview.themeId }} widgets={preview.widgets ?? []} data={preview.data} readOnly />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">The same cards and numbers, read from top to bottom here. {preview.snapshot ? "" : "Nothing in it can be changed or asked from the link."}</p>

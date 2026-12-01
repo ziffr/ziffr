@@ -72,7 +72,7 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
   // The room is held while the picture is on its way, so a card does not jump when it arrives.
   if (drawing !== undefined && !drawing?.picture) return null;
   return (
-    <div className="border-b border-border bg-[var(--color-paper-2)] p-2" data-card-picture>
+    <div className="border-b border-border bg-[var(--muted)] p-2" data-card-picture>
       <div ref={box} className="mx-auto flex aspect-[2/1] w-full max-w-[15rem] items-center justify-center overflow-hidden sm:max-w-[18rem]">
         {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} />}
       </div>

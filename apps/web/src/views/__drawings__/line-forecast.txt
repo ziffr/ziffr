@@ -1,113 +1,113 @@
 <svg style=width: 100%; height: 100%; display: block;>
-<line fill=none height=198 stroke=var(--color-rule) width=392 x1=76 x2=468 x=76 y1=210 y2=210 y=12>
-<line fill=none height=198 stroke=var(--color-rule) width=392 x1=76 x2=468 x=76 y1=144.00000000000003 y2=144.00000000000003 y=12>
-<line fill=none height=198 stroke=var(--color-rule) width=392 x1=76 x2=468 x=76 y1=78.00000000000001 y2=78.00000000000001 y=12>
-<line fill=none height=198 stroke=var(--color-rule) width=392 x1=76 x2=468 x=76 y1=12 y2=12 y=12>
+<line fill=none height=198 stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=210 y2=210 y=12>
+<line fill=none height=198 stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=144.00000000000003 y2=144.00000000000003 y=12>
+<line fill=none height=198 stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=78.00000000000001 y2=78.00000000000001 y=12>
+<line fill=none height=198 stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=12 y2=12 y=12>
 <rect height=198 width=392 x=76 y=12>
-<path d=M 76,111 h 392 v 99 h -392 Z fill-opacity=0.6 fill=var(--color-band) height=99 radius=0 stroke-width=1 stroke=none width=392 x=76 y1=100000 y2=130000 y=111>
-<path d=M384,72.2976L412,49.40368465524364L440,37.699266451677715L468,25.354175634643042L468,61.60085076969676L440,67.8014038931315L412,74.64262963003499L384,72.2976Z fill-opacity=0.07 fill=var(--color-data) height=198 stroke-width=1 stroke=none width=392>
-<path d=M384,72.2976L412,62.02315714263932L440,52.75033517240462L468,43.477513202169916 fill=none height=198 stroke-dasharray=5 4 stroke-width=1 stroke=var(--color-muted) width=392>
-<path d=M76,170.53199999999998L104,162.2952L132,166.03080000000003L160,156.2991L188,149.3988L216,128.26559999999998L244,129.93210000000002L272,96.88259999999998L300,100.96140000000001L328,76.6041L356,90.4212L384,72.2976 fill=none height=198 stroke-width=1.75 stroke=var(--color-data) width=392>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=76 x2=468 x=76 y1=210 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=76 x2=76 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=104 x2=104 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=132 x2=132 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=160 x2=160 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=188 x2=188 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=216 x2=216 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=244 x2=244 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=272 x2=272 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=300 x2=300 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=328 x2=328 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=356 x2=356 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=384 x2=384 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=412 x2=412 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=440 x2=440 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=30 orientation=bottom stroke=var(--color-rule-2) width=392 x1=468 x2=468 x=76 y1=216 y2=210 y=210>
-<line angle=0 fill=none height=198 orientation=left stroke=var(--color-rule-2) width=68 x1=76 x2=76 x=8 y1=12 y2=210 y=12>
-<line angle=0 fill=none height=198 orientation=left stroke=var(--color-rule-2) width=68 x1=70 x2=76 x=8 y1=210 y2=210 y=12>
-<line angle=0 fill=none height=198 orientation=left stroke=var(--color-rule-2) width=68 x1=70 x2=76 x=8 y1=144.00000000000003 y2=144.00000000000003 y=12>
-<line angle=0 fill=none height=198 orientation=left stroke=var(--color-rule-2) width=68 x1=70 x2=76 x=8 y1=78.00000000000001 y2=78.00000000000001 y=12>
-<line angle=0 fill=none height=198 orientation=left stroke=var(--color-rule-2) width=68 x1=70 x2=76 x=8 y1=12 y2=12 y=12>
+<path d=M 76,111 h 392 v 99 h -392 Z fill-opacity=0.6 fill=var(--target-band) height=99 radius=0 stroke-width=1 stroke=none width=392 x=76 y1=100000 y2=130000 y=111>
+<path d=M384,72.2976L412,49.40368465524364L440,37.699266451677715L468,25.354175634643042L468,61.60085076969676L440,67.8014038931315L412,74.64262963003499L384,72.2976Z fill-opacity=0.07 fill=var(--chart-1) height=198 stroke-width=1 stroke=none width=392>
+<path d=M384,72.2976L412,62.02315714263932L440,52.75033517240462L468,43.477513202169916 fill=none height=198 stroke-dasharray=5 4 stroke-width=1 stroke=var(--muted-foreground) width=392>
+<path d=M76,170.53199999999998L104,162.2952L132,166.03080000000003L160,156.2991L188,149.3988L216,128.26559999999998L244,129.93210000000002L272,96.88259999999998L300,100.96140000000001L328,76.6041L356,90.4212L384,72.2976 fill=none height=198 stroke-width=1.75 stroke=var(--chart-1) width=392>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=210 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=76 x2=76 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=104 x2=104 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=132 x2=132 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=160 x2=160 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=188 x2=188 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=216 x2=216 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=244 x2=244 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=272 x2=272 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=300 x2=300 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=328 x2=328 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=356 x2=356 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=384 x2=384 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=412 x2=412 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=440 x2=440 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=468 x2=468 x=76 y1=216 y2=210 y=210>
+<line angle=0 fill=none height=198 orientation=left stroke=var(--border) width=68 x1=76 x2=76 x=8 y1=12 y2=210 y=12>
+<line angle=0 fill=none height=198 orientation=left stroke=var(--border) width=68 x1=70 x2=76 x=8 y1=210 y2=210 y=12>
+<line angle=0 fill=none height=198 orientation=left stroke=var(--border) width=68 x1=70 x2=76 x=8 y1=144.00000000000003 y2=144.00000000000003 y=12>
+<line angle=0 fill=none height=198 orientation=left stroke=var(--border) width=68 x1=70 x2=76 x=8 y1=78.00000000000001 y2=78.00000000000001 y=12>
+<line angle=0 fill=none height=198 orientation=left stroke=var(--border) width=68 x1=70 x2=76 x=8 y1=12 y2=12 y=12>
 <g data-period=2025-07-01>
-<circle cx=76 cy=170.53199999999998 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=76 cy=170.53199999999998 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2025-08-01>
-<circle cx=104 cy=162.2952 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=104 cy=162.2952 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2025-09-01>
-<circle cx=132 cy=166.03080000000003 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=132 cy=166.03080000000003 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2025-10-01>
-<circle cx=160 cy=156.2991 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=160 cy=156.2991 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2025-11-01>
-<circle cx=188 cy=149.3988 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=188 cy=149.3988 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2025-12-01>
-<circle cx=216 cy=128.26559999999998 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=216 cy=128.26559999999998 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2026-01-01>
-<circle cx=244 cy=129.93210000000002 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=244 cy=129.93210000000002 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2026-02-01>
-<circle cx=272 cy=96.88259999999998 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=272 cy=96.88259999999998 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2026-03-01>
-<circle cx=300 cy=100.96140000000001 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=300 cy=100.96140000000001 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2026-04-01>
-<circle cx=328 cy=76.6041 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=328 cy=76.6041 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2026-05-01>
-<circle cx=356 cy=90.4212 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
+<circle cx=356 cy=90.4212 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
 <g data-period=2026-06-01>
-<circle cx=384 cy=72.2976 fill=var(--color-cotton) r=3 stroke-width=1.5 stroke=var(--color-data)>
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=76 y=218>
+<circle cx=384 cy=72.2976 fill=var(--card) r=3 stroke-width=1.5 stroke=var(--chart-1)>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=76 y=218>
 <tspan dy=0.71em x=76>
 "Jul 25"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=104 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=104 y=218>
 <tspan dy=0.71em x=104>
 "Aug 25"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=132 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=132 y=218>
 <tspan dy=0.71em x=132>
 "Sep 25"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=160 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=160 y=218>
 <tspan dy=0.71em x=160>
 "Oct 25"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=188 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=188 y=218>
 <tspan dy=0.71em x=188>
 "Nov 25"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=216 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=216 y=218>
 <tspan dy=0.71em x=216>
 "Dec 25"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=244 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=244 y=218>
 <tspan dy=0.71em x=244>
 "Jan 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=272 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=272 y=218>
 <tspan dy=0.71em x=272>
 "Feb 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=300 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=300 y=218>
 <tspan dy=0.71em x=300>
 "Mar 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=328 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=328 y=218>
 <tspan dy=0.71em x=328>
 "Apr 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=356 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=356 y=218>
 <tspan dy=0.71em x=356>
 "May 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=384 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=384 y=218>
 <tspan dy=0.71em x=384>
 "Jun 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=412 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=412 y=218>
 <tspan dy=0.71em x=412>
 "Jul 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=440 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=440 y=218>
 <tspan dy=0.71em x=440>
 "Aug 26"
-<text fill=var(--color-muted) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=468 y=218>
+<text fill=var(--muted-foreground) font-size=12 height=30 orientation=bottom stroke=none text-anchor=middle width=392 x=468 y=218>
 <tspan dy=0.71em x=468>
 "Sep 26"
-<text fill=var(--color-muted) font-family=var(--font-outlier) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=210>
+<text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=210>
 <tspan dy=0.355em x=68>
 "100k €"
-<text fill=var(--color-muted) font-family=var(--font-outlier) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=144.00000000000003>
+<text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=144.00000000000003>
 <tspan dy=0.355em x=68>
 "120k €"
-<text fill=var(--color-muted) font-family=var(--font-outlier) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=78.00000000000001>
+<text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=78.00000000000001>
 <tspan dy=0.355em x=68>
 "140k €"
-<text fill=var(--color-muted) font-family=var(--font-outlier) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=12>
+<text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=12>
 <tspan dy=0.355em x=68>
 "160k €"
 "At this pace Revenue reaches 100,000 € or more in September 2026: at least 19 in 20."

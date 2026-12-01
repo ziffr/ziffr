@@ -81,7 +81,7 @@ export function InstalledRow({ pack: p, manages, card, includedUpdate, marketpla
         <p className="text-xs text-muted-foreground">{counts || "Nothing it added is left as it was installed."}</p>
         {p.source === "upload" && !p.signed && <p className="text-xs text-muted-foreground">{UNSIGNED_WARNING}</p>}
         {withdrawn !== null && (
-          <p className="flex items-start gap-2 rounded-[var(--radius-input)] border border-destructive/40 p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span className="min-w-0 break-words"><span className="font-medium">Withdrawn from the Marketplace:</span> {withdrawn} What you installed stays as it is.</span></p>
+          <p className="flex items-start gap-2 rounded-[var(--radius-control)] border border-destructive/40 p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span className="min-w-0 break-words"><span className="font-medium">Withdrawn from the Marketplace:</span> {withdrawn} What you installed stays as it is.</span></p>
         )}
         {manages && includedUpdate && <div className={WRAPPED}><IncludedUpdate installId={p.id} name={p.name} version={includedUpdate} /></div>}
         {marketplaceUpdates.map((version) => <div key={version} className={WRAPPED}><MarketplaceUpdate installId={p.id} name={p.name} version={version} /></div>)}
@@ -113,7 +113,7 @@ export function InstalledRow({ pack: p, manages, card, includedUpdate, marketpla
         </div>
       )}
       {shows.added && (
-        <div id={ids.added} className="w-full min-w-0 space-y-2 rounded-[var(--radius-input)] bg-muted p-3 [overflow-wrap:anywhere]">
+        <div id={ids.added} className="w-full min-w-0 space-y-2 rounded-[var(--radius-control)] bg-muted p-3 [overflow-wrap:anywhere]">
           <p>{p.summary}</p>
           <p className="text-xs text-muted-foreground">
             {p.source === "included" ? "One of Ziffr’s own Packs. " : p.source === "marketplace" || p.signed ? "From the Marketplace. " : ""}

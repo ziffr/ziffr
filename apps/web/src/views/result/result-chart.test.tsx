@@ -77,8 +77,8 @@ describe("the chart of a result", () => {
     const chart = chartOf("lag", { first: [a], second: [b] })[0] as BarsChart;
     expect(bars.map((r) => r.getAttribute("data-value"))).toEqual(chart.bars.map((x) => String(x.value)));
     const best = chart.bars.find((x) => x.tag === "best")!;
-    expect(bars.find((r) => r.getAttribute("data-label") === best.label)!.getAttribute("fill")).toBe("var(--color-data)");
-    expect(bars.filter((r) => r.getAttribute("fill") === "var(--color-data)")).toHaveLength(1);
+    expect(bars.find((r) => r.getAttribute("data-label") === best.label)!.getAttribute("fill")).toBe("var(--chart-1)");
+    expect(bars.filter((r) => r.getAttribute("fill") === "var(--chart-1)")).toHaveLength(1);
     expect(host.textContent).toContain("best delay");
   });
 
@@ -124,7 +124,7 @@ describe("the chart of a result", () => {
     const f = chart[0] as ForecastChart;
     f.history.splice(10, 1);
     await draw([f]);
-    const solid = [...host.querySelectorAll("path.recharts-line-curve")].filter((p) => p.getAttribute("stroke") === "var(--color-data)" && !p.getAttribute("stroke-dasharray"));
+    const solid = [...host.querySelectorAll("path.recharts-line-curve")].filter((p) => p.getAttribute("stroke") === "var(--chart-1)" && !p.getAttribute("stroke-dasharray"));
     expect(solid).toHaveLength(1);
     expect((solid[0].getAttribute("d")!.match(/M/g) ?? []).length).toBe(2);
   });

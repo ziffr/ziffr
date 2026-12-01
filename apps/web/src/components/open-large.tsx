@@ -12,7 +12,7 @@ export function OpenLarge({ title, onOpen, children, className, style }: { title
       role="group"
       tabIndex={0}
       aria-label={`Open ${title || "widget"} large`}
-      className={cn("cursor-pointer rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-2)]", className)}
+      className={cn("cursor-pointer rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]", className)}
       style={style}
       // A click is only sent when the finger or pointer stayed put, so scrolling on touch opens nothing; a text selection is not a tap either.
       onClick={(e) => {

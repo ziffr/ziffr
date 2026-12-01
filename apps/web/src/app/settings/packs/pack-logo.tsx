@@ -7,7 +7,7 @@ import { packVoucher } from "@ziffr/core/pack-voucher";
 export function PackLogo({ src, author, label }: { src: string | null; author: string; label?: string }) {
   if (!src) return null;
   return (
-    <span className="inline-flex h-12 w-40 max-w-full shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-input)] border border-input bg-white p-1">
+    <span className="inline-flex h-12 w-40 max-w-full shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-input bg-white p-1">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={label ?? `Logo of ${author}`} className="max-h-full max-w-full object-contain" referrerPolicy="no-referrer" decoding="async" />
     </span>
@@ -32,7 +32,7 @@ export function Publisher({ author, logo, id, signed, fromMarketplace, included 
 export function LogoChange({ logo, author }: { logo: { before: string | null; after: string | null; changed: boolean }; author: string }) {
   if (!logo.changed) return null;
   return (
-    <div className="rounded-[var(--radius-input)] border border-input p-2.5 text-sm">
+    <div className="rounded-[var(--radius-control)] border border-input p-2.5 text-sm">
       <p className="font-medium">The logo changed</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span>Now</span>{logo.before ? <PackLogo src={logo.before} author={author} label={`Current logo of ${author}`} /> : <span>none</span>}

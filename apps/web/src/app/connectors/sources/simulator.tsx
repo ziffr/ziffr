@@ -64,7 +64,7 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
   const Icon = source === "slack" ? Hash : Mail;
   return (
     <section className="flex min-h-[28rem] flex-col overflow-hidden stock rounded-[var(--radius-card)]">
-      <div className={cn("flex items-center gap-2 border-b px-4 py-2.5 text-sm font-medium", source === "slack" ? "bg-primary text-primary-foreground" : "bg-[var(--color-paper-3)] text-foreground")}>
+      <div className={cn("flex items-center gap-2 border-b px-4 py-2.5 text-sm font-medium", source === "slack" ? "bg-primary text-primary-foreground" : "bg-[var(--accent)] text-foreground")}>
         <Icon className="size-4" /> {source === "slack" ? "ziffr-reports" : "reports@ziffr.example"}
         <span className="ml-auto text-xs font-normal opacity-80">simulated</span>
       </div>
@@ -74,12 +74,12 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
           {timeline.map((t) =>
             t.kind === "prompt" ? (
               <li key={`p${t.p.id}`} className="flex gap-2.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-input)] bg-primary text-primary-foreground"><Bot aria-hidden className="size-4" /></span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-primary text-primary-foreground"><Bot aria-hidden className="size-4" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs"><span className="font-semibold">Ziffr</span> <span className="text-muted-foreground">to {profiles.find((p) => p.id === t.p.submitter_id)?.name.split(" ")[0]}, {format(new Date(t.at), "d MMM HH:mm")}</span></div>
                   <div className="text-sm">{t.p.text}</div>
                   {t.p.answered_at ? (
-                    <div className="mt-1 text-xs text-[var(--color-success)]">✓ answered</div>
+                    <div className="mt-1 text-xs text-[var(--good)]">✓ answered</div>
                   ) : (
                     <button
                       onClick={() => {
@@ -87,7 +87,7 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
                         const p = profiles.find((x) => x.id === t.p.submitter_id);
                         if (p) setSender(ident(p));
                       }}
-                      className="mt-1 -ml-1.5 inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                      className="mt-1 -ml-1.5 inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       <Reply className="size-3" /> Reply
                     </button>
@@ -96,7 +96,7 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
               </li>
             ) : t.kind === "tried" ? (
               <li key={`t${t.t.id}`} className="flex gap-2.5">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-medium text-white" style={{ background: byIdent[t.t.sender]?.color ?? "var(--color-muted)" }}>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-medium text-white" style={{ background: byIdent[t.t.sender]?.color ?? "var(--muted-foreground)" }}>
                   {(byIdent[t.t.sender]?.name ?? t.t.sender.replace(/^@/, ""))[0].toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -107,7 +107,7 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
               </li>
             ) : (
               <li key={`m${t.l.id}`} className="flex gap-2.5">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-medium text-white" style={{ background: byIdent[t.l.sender]?.color ?? "var(--color-muted)" }}>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-medium text-white" style={{ background: byIdent[t.l.sender]?.color ?? "var(--muted-foreground)" }}>
                   {(byIdent[t.l.sender]?.name ?? t.l.sender.replace(/^@/, ""))[0].toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -128,7 +128,7 @@ export function Simulator({ source, prompts, log, profiles, viewer, metricNames,
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <label className="flex h-9 items-center gap-1 rounded-[var(--radius-input)] border border-input bg-card pl-2.5 text-sm text-muted-foreground focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
+          <label className="flex h-9 items-center gap-1 rounded-[var(--radius-control)] border border-input bg-card pl-2.5 text-sm text-muted-foreground focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
             <AtSign aria-hidden className="size-3.5 shrink-0" />
             <span className="sr-only">Send as</span>
             <select value={sender} onChange={(e) => setSender(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent pr-2 text-foreground outline-none">
@@ -172,9 +172,9 @@ const OUTCOME: Record<string, { label: string; ok: boolean }> = {
 function Outcome({ outcome, detail, token, metricName, would }: { outcome: string; detail: string; token?: string | null; metricName?: string; would?: boolean }) {
   const o = OUTCOME[outcome] ?? { label: outcome, ok: false };
   return (
-    <div className={cn("mt-1 rounded-md border px-2 py-1 text-xs", o.ok ? "border-[var(--color-rule-2)] bg-[var(--color-paper-2)]" : "border-destructive/30 bg-destructive/5")}>
+    <div className={cn("mt-1 rounded-md border px-2 py-1 text-xs", o.ok ? "border-[var(--border)] bg-[var(--muted)]" : "border-destructive/30 bg-destructive/5")}>
       {would && <span className="text-muted-foreground">Would be: </span>}
-      <span className={cn("font-semibold", o.ok ? "text-[var(--color-success)]" : "text-destructive")}>{o.label}</span>
+      <span className={cn("font-semibold", o.ok ? "text-[var(--good)]" : "text-destructive")}>{o.label}</span>
       {metricName && <span className="text-muted-foreground"> for {metricName}</span>}
       {token && <span className="text-muted-foreground"> with token <code className="fig">{token}</code></span>}
       <div className="text-muted-foreground">{detail}</div>

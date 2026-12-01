@@ -94,8 +94,8 @@ function Metrics({ data: sent, ids, onAdd, onQuestions, docked }: PanelState & {
     <SeriesProvider ensure={ensure}>
       <Pool data={data} saved={[]} metricsOnly onAdd={onAdd} inPanel={{ added: ids, drag: docked }} />
       {ids.length > 0 && (
-        <div className={cn("sticky border-t border-[var(--color-rule-2)] py-3", docked ? "-bottom-3 bg-[var(--color-paper-2)]" : "bottom-0 bg-popover")}>
-          <button type="button" onClick={onQuestions} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-stock)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-10"><Wand2 aria-hidden className="size-4" /> Pick a question</button>
+        <div className={cn("sticky border-t border-[var(--border)] py-3", docked ? "-bottom-3 bg-[var(--muted)]" : "bottom-0 bg-popover")}>
+          <button type="button" onClick={onQuestions} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-card)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-10"><Wand2 aria-hidden className="size-4" /> Pick a question</button>
         </div>
       )}
     </SeriesProvider>

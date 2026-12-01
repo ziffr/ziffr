@@ -17,7 +17,7 @@ export function ProposalFacts({ p }: { p: ShareProposal }) {
       <dt className="text-muted-foreground">{p.kind === "view_link" ? "Emailed to" : p.recipient.type === "group" ? "Group" : "Person"}</dt><dd className="break-all font-medium">{p.recipient.label}</dd>
       <dt className="text-muted-foreground">How</dt>
       <dd>{p.kind === "view_link" ? `View Link, no sign-in needed, ${p.snapshot || p.frozen ? "the numbers as they are when you confirm" : "live numbers"}, works until ${formatDate(p.endsOn ?? "")}` : "A Share as Viewer: they can look, not change or ask"}</dd>
-      {p.message && (<><dt className="text-muted-foreground">Message</dt><dd className="whitespace-pre-wrap break-words rounded-[var(--radius-input)] border border-border bg-[var(--color-paper-2)] p-2">{p.message}</dd></>)}
+      {p.message && (<><dt className="text-muted-foreground">Message</dt><dd className="whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-border bg-[var(--muted)] p-2">{p.message}</dd></>)}
       <dt className="text-muted-foreground">Prepared by</dt><dd>{p.proposedBy ?? "an assistant or program that is no longer connected"}</dd>
       <dt className="text-muted-foreground">Can be confirmed until</dt><dd>{formatDate(p.expiresAt)}</dd>
     </dl>

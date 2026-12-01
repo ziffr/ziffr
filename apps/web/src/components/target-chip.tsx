@@ -19,7 +19,7 @@ export function TargetChip({ metric, value, className, note, numberStyle }: { me
       title={`${formatValue(metric, value, numberStyle)} against a target of ${targetText(metric, numberStyle)}${note ? `. ${note}` : ""}`}
       className={cn(
         "widget-text-xs inline-flex items-center rounded-full border px-[0.5em] py-px leading-[1.334] font-medium tracking-normal whitespace-nowrap",
-        s === "on" ? "border-[color-mix(in_oklab,var(--color-success)_40%,transparent)] text-[var(--color-success)]" : "border-[color-mix(in_oklab,var(--destructive)_40%,transparent)] text-destructive",
+        s === "on" ? "border-[color-mix(in_oklab,var(--good)_40%,transparent)] text-[var(--good)]" : "border-[color-mix(in_oklab,var(--destructive)_40%,transparent)] text-destructive",
         className,
       )}
     >

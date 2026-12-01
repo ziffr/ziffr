@@ -13,7 +13,7 @@ export type Answer = { ok: boolean; detail: string; /** The note was not saved, 
 /** What the last try said, in the intake's own words. */
 export function AnswerBox({ answer }: { answer: Answer }) {
   if (!answer) return null;
-  return <div role="status" className={`rounded-lg border px-3 py-2 text-sm ${answer.ok ? "border-[var(--color-rule-2)] bg-[var(--color-paper-2)]" : "border-destructive/30 bg-destructive/5"}`}>{answer.detail}</div>;
+  return <div role="status" className={`rounded-lg border px-3 py-2 text-sm ${answer.ok ? "border-[var(--border)] bg-[var(--muted)]" : "border-destructive/30 bg-destructive/5"}`}>{answer.detail}</div>;
 }
 
 /** The value (or the total), a way to add a Breakdown and, where notes are offered (`note`), the note on the value. */

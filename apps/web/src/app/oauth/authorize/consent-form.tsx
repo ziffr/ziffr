@@ -37,11 +37,11 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
           An assistant that <em>says it is</em> <strong className="break-words">“{clientName}”</strong> asks to work in Ziffr for you. It will see no more than you do, and only what you allow here.
         </p>
         <p className="mt-2 text-sm text-muted-foreground">After you answer, you go back to <strong className="text-foreground">{returnHost}</strong>. Connect only if you started this from that assistant just now.</p>
-        {onThisComputer && <p className="mt-2 rounded-[var(--radius-input)] border border-border p-2 text-sm">This assistant runs on your own computer. Any program there can claim its name: connect only if you started it yourself.</p>}
+        {onThisComputer && <p className="mt-2 rounded-[var(--radius-control)] border border-border p-2 text-sm">This assistant runs on your own computer. Any program there can claim its name: connect only if you started it yourself.</p>}
       </div>
       <label className="block text-sm">
         <span className="text-xs text-muted-foreground">Workspace</span>
-        <select name="workspace" value={workspace} onChange={(e) => setWorkspace(e.target.value)} className="mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+        <select name="workspace" value={workspace} onChange={(e) => setWorkspace(e.target.value)} className="mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
           {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
       </label>
@@ -49,7 +49,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
         <legend className="text-xs text-muted-foreground">It may</legend>
         {shown.map((s) => (
           <label key={s} className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="scope" value={s} checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]" />
+            <input type="checkbox" name="scope" value={s} checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" />
             <span>
               {SCOPE_LABEL[s]}
               {/* On a line of its own, so the label never wraps beside it. */}

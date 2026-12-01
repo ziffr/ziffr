@@ -100,7 +100,7 @@ export function AnnouncementsSection({ rows, kind }: { rows: AnnouncementRow[]; 
                   {kind.installation && <td className="px-3 py-2">{r.audience === "demo" ? "The demo only" : "Everyone"}</td>}
                   {kind.installation && <td className="px-3 py-2">{r.public ? "Yes" : "No"}</td>}
                   <td className="px-3 py-2">{windowWords(r.startsAt, r.endsAt, zone)}</td>
-                  <td className="px-3 py-2"><span className={r.state === "running" ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-1.5 text-xs text-[var(--color-ink-2)]"}>{STATE_WORDS[r.state]}</span></td>
+                  <td className="px-3 py-2"><span className={r.state === "running" ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]"}>{STATE_WORDS[r.state]}</span></td>
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap justify-end gap-1">
                       <Button type="button" size="sm" variant="outline" aria-label={`Change: ${short(r.text)}`} onClick={() => openForm(r)}>Change</Button>
@@ -181,7 +181,7 @@ function AnnouncementForm({ row, kind }: { row?: AnnouncementRow; kind: Announce
       <p className="-mt-2 text-xs text-muted-foreground">The link must start with https://. It is shown with these words and never opens by itself.</p>
       <div className="space-y-1">
         <label htmlFor={`${uid}-level`} className="block font-medium">Level</label>
-        <select id={`${uid}-level`} value={level} onChange={(e) => setLevel(e.target.value as AnnouncementLevel)} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+        <select id={`${uid}-level`} value={level} onChange={(e) => setLevel(e.target.value as AnnouncementLevel)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
           <option value="info">Info</option>
           <option value="warning">Warning (shown first)</option>
         </select>
@@ -199,7 +199,7 @@ function AnnouncementForm({ row, kind }: { row?: AnnouncementRow; kind: Announce
       <p className="-mt-2 text-xs text-muted-foreground">Times are in your browser&apos;s time zone ({zone}). Without a start it shows at once; without an end it stays until you switch it off.</p>
       {kind.installation && <div className="space-y-1">
         <label htmlFor={`${uid}-audience`} className="block font-medium">Shown to</label>
-        <select id={`${uid}-audience`} value={audience} onChange={(e) => { setAudience(e.target.value as AnnouncementAudience); if (e.target.value !== "everyone") setIsPublic(false); }} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+        <select id={`${uid}-audience`} value={audience} onChange={(e) => { setAudience(e.target.value as AnnouncementAudience); if (e.target.value !== "everyone") setIsPublic(false); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
           <option value="everyone">Everyone</option>
           <option value="demo">The demo only</option>
         </select>
@@ -213,7 +213,7 @@ function AnnouncementForm({ row, kind }: { row?: AnnouncementRow; kind: Announce
       </div>
       <div className="space-y-1">
         <p className="font-medium" id={`${uid}-preview`}>Preview</p>
-        <div role="group" aria-labelledby={`${uid}-preview`} className="flex items-start gap-2 rounded-[var(--radius-input)] border border-dashed border-border px-3 py-2 text-xs">
+        <div role="group" aria-labelledby={`${uid}-preview`} className="flex items-start gap-2 rounded-[var(--radius-control)] border border-dashed border-border px-3 py-2 text-xs">
           <AnnouncementWords a={{ id: "preview", text: text.trim() || "Your words show here.", level, dismissible, ...(href.trim() && label.trim() ? { link: { href: href.trim(), label: label.trim() } } : {}) }} />
           <span className="shrink-0 text-muted-foreground">{dismissible ? "Can be dismissed" : "Stays: no dismiss button"}</span>
         </div>

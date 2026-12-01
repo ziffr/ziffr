@@ -22,10 +22,10 @@ export function EffectsView({ chart: c, style }: { chart: EffectsChart; style: N
             <span className="relative mx-2 block h-4" aria-hidden>
               {r.effect !== null && (
                 <>
-                  <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--color-rule-2)]" />
-                  {r.lo !== null && r.hi !== null && <span className="absolute top-1 h-2 rounded-sm bg-[var(--color-band)] outline outline-1 outline-[var(--color-rule-2)]" style={{ left: at(r.lo), width: `${((r.hi - r.lo) / (to - from || 1)) * 100}%` }} />}
-                  <span className="absolute inset-y-0 w-px bg-[var(--color-ink)]" style={{ left: at(0) }} />
-                  <span className="absolute top-0.5 size-3 -translate-x-1/2 rotate-45 border-2 border-[var(--color-data)] bg-[var(--color-cotton)]" style={{ left: at(r.effect) }} />
+                  <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--border)]" />
+                  {r.lo !== null && r.hi !== null && <span className="absolute top-1 h-2 rounded-sm bg-[var(--target-band)] outline outline-1 outline-[var(--border)]" style={{ left: at(r.lo), width: `${((r.hi - r.lo) / (to - from || 1)) * 100}%` }} />}
+                  <span className="absolute inset-y-0 w-px bg-[var(--foreground)]" style={{ left: at(0) }} />
+                  <span className="absolute top-0.5 size-3 -translate-x-1/2 rotate-45 border-2 border-[var(--chart-1)] bg-[var(--card)]" style={{ left: at(r.effect) }} />
                 </>
               )}
             </span>

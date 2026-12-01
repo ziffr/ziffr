@@ -34,7 +34,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
       <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Packs page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
       <div className="flex flex-wrap items-center gap-2">
         {themes.length > 0 && (
-          <select aria-label="Take the logo of a Theme" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)} className="h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm max-md:h-11">
+          <select aria-label="Take the logo of a Theme" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)} className="h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm max-md:h-11">
             <option value="">{"data" in value ? "Uploaded picture" : "keep" in value && kept ? "The logo it has" : "No logo"}</option>
             {themes.map((t) => <option key={t.id} value={t.id}>Logo of Theme {t.name}</option>)}
           </select>
@@ -44,7 +44,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
       </div>
       {problem && <p role="alert" className="mt-1 text-xs text-destructive">{problem}</p>}
       {shown && (
-        <div className="mt-2 flex items-center gap-3 rounded-[var(--radius-input)] border border-border p-2">
+        <div className="mt-2 flex items-center gap-3 rounded-[var(--radius-control)] border border-border p-2">
           {/* A fixed, bordered box, never Ziffr's own chrome. The picture is an <img>, so no script in it runs. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={shown} alt={`Logo of ${author.trim() || "the author"}`} className="h-12 w-24 object-contain" />

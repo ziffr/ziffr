@@ -12,7 +12,7 @@ import { ChartFrame, useChartSize } from "./chart-frame";
 
 // The lightest to the darkest step: the data tone mixed with the card's paper, so the scale follows the Theme.
 const STEP_SHARE = [18, 38, 58, 78, 100];
-const fill = (step: number) => `color-mix(in oklab, var(--color-data) ${STEP_SHARE[step]}%, var(--color-paper))`;
+const fill = (step: number) => `color-mix(in oklab, var(--chart-1) ${STEP_SHARE[step]}%, var(--card))`;
 
 /** A Metric's periods as a grid of squares shaded by value. */
 export function HeatmapMark({ v }: { v: DesignValues }) {
@@ -71,7 +71,7 @@ function HeatmapGrid({ model }: { model: Extract<ReturnType<typeof heatmapModel>
       }
     >
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
-          <g fontSize={fs * 0.9} fill="var(--color-muted)">
+          <g fontSize={fs * 0.9} fill="var(--muted-foreground)">
             {model.columns.map((c, i) => (heading(c, i) ? <text key={i} x={left + i * pitch} y={top - 4}>{heading(c, i)}</text> : null))}
             {model.rows.map((r, i) => (rowName(r.label, i) ? <text key={i} x={left - 4} y={top + i * pitch + cell * 0.5 + fs * 0.3} textAnchor="end">{rowName(r.label, i)}</text> : null))}
           </g>
@@ -80,7 +80,7 @@ function HeatmapGrid({ model }: { model: Extract<ReturnType<typeof heatmapModel>
               c ? (
                 <rect key={`${i}-${j}`} x={left + j * pitch} y={top + i * pitch} width={cell} height={cell} rx={Math.min(1.5, cell / 5)}
                   // A period with no value is an empty outline: never the lightest step, never 0.
-                  fill={c.step === null ? "none" : fill(c.step)} stroke={c.step === null ? "var(--color-rule)" : "none"} strokeWidth={0.8}>
+                  fill={c.step === null ? "none" : fill(c.step)} stroke={c.step === null ? "var(--border)" : "none"} strokeWidth={0.8}>
                   <title>{`${c.label}: ${c.text ?? "no value"}`}</title>
                 </rect>
               ) : null,

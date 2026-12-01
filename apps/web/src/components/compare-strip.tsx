@@ -27,13 +27,13 @@ export function CompareStrip({ metric, data, keys = DEFAULT_COMPARE, target = tr
       {!target ? null : attainmentShown(s.attainment) ? (
         // The tooltip names the method, so the same number is never read two ways (spec 0022, #130).
         <span title={`Target ${formatValue(metric, s.target?.value ?? null, style)}${s.target?.fromSeries ? " from the target series" : ""}. ${attainmentMethodNote(s.method)}`}>
-          <span className={cn("fig font-medium", s.onTarget ? "text-[var(--color-success)]" : "text-destructive")}>{attainmentText(s.attainment, style)}</span> of target
+          <span className={cn("fig font-medium", s.onTarget ? "text-[var(--good)]" : "text-destructive")}>{attainmentText(s.attainment, style)}</span> of target
         </span>
       ) : s.gap !== null && (
         // Where the method has no percentage (a target of 0; by ratio also below 0), or it would be below 0 % and say
         // nothing a reader can use (#15), the difference to the target instead: "6.5 pts below target".
         <span title={`Target ${formatValue(metric, s.target?.value ?? null, style)}${s.target?.fromSeries ? " from the target series" : ""}`}>
-          <span className={cn("fig font-medium", s.onTarget ? "text-[var(--color-success)]" : "text-destructive")}>{gapText(metric, s.gap, style)}</span>
+          <span className={cn("fig font-medium", s.onTarget ? "text-[var(--good)]" : "text-destructive")}>{gapText(metric, s.gap, style)}</span>
         </span>
       )}
       {s.comparisons.map((c) =>
@@ -41,7 +41,7 @@ export function CompareStrip({ metric, data, keys = DEFAULT_COMPARE, target = tr
           // Direction is an arrow and a sign in the text colour; colour is kept for the target (see target-chip).
           <span key={c.key} title={`${c.currentSpan}: ${formatValue(metric, c.current, style)} vs ${c.previousSpan}: ${formatValue(metric, c.previous, style)}. ${COLOUR_LEGEND}`}>
             {SHORT[c.key]}{" "}
-            <span className="fig font-medium text-[var(--color-ink-2)]">
+            <span className="fig font-medium text-[var(--foreground)]">
               {arrow(c.pct ?? c.abs ?? 0)}{c.pct === null || c.pct === undefined ? `${sign(c.abs!)}${compactValue(metric, Math.abs(c.abs!), style)}` : formatChange(c.pct, style)}
             </span>
           </span>

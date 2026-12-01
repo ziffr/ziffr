@@ -7,7 +7,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { setWorkspaceClock } from "@/app/team-actions";
 
-const field = "rounded-[var(--radius-input)] border border-border bg-background px-2 py-1.5 text-sm";
+const field = "rounded-[var(--radius-control)] border border-border bg-background px-2 py-1.5 text-sm";
 
 /** The time zone and run hour, with a form for those who may change them. */
 export function WorkspaceClock({ timeZone, runHour, weekStart, canEdit }: { timeZone: string; runHour: number; weekStart: 0 | 1; canEdit: boolean }) {

@@ -57,7 +57,7 @@ export function TelegramPanel({ connection, linked, stopped }: { connection: Tel
           ) : link ? (
             <p className="flex flex-wrap items-center gap-3">
               {/* A link the person opens themselves: a window opened after the round trip would be blocked. */}
-              <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center rounded-[var(--radius-input)] border border-input px-3 text-sm font-medium hover:bg-muted">Open Telegram</a>
+              <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center rounded-[var(--radius-control)] border border-input px-3 text-sm font-medium hover:bg-muted">Open Telegram</a>
               <span className="text-muted-foreground">and tap Start within {link.minutes} minutes. Then reload this page.</span>
             </p>
           ) : (

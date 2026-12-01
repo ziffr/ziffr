@@ -88,7 +88,7 @@ export function AppShell({ workspace, settings, packs = false, pinned: pinnedByS
           <SidebarHeader>
             <SidebarBrand />
             <WorkspaceSwitcher account={account} />
-            <SidebarItem icon={<Search aria-hidden />} label="Search" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-keyshortcuts="Control+K Meta+K" className="border border-sidebar-border bg-background hover:bg-background" hintOnly badge={<kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>} />
+            <SidebarItem icon={<Search aria-hidden />} label="Search" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-keyshortcuts="Control+K Meta+K" className="border border-sidebar-border" hintOnly badge={<kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>} />
           </SidebarHeader>
           <SidebarContent>
             <nav aria-label="Main" className="flex flex-col gap-3">

@@ -60,18 +60,18 @@ function FeedCard({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Recor
         )}
         <span className="text-muted-foreground">{f.last_call ? `last call ${callTime(f.last_call)}` : "no calls yet"}</span>
         <span className="text-muted-foreground">last 24 hours: {f.recorded_today} recorded{f.refused_today ? <>, <span className="text-destructive">{f.refused_today} refused</span></> : null}</span>
-        <button type="button" disabled={pending} onClick={() => { if (confirm(`Delete the Feed “${f.name}”? Its keys stop at once; its values stay.`)) run(() => deleteFeed(f.id), "Feed deleted"); }} aria-label={`Delete ${f.name}`} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+        <button type="button" disabled={pending} onClick={() => { if (confirm(`Delete the Feed “${f.name}”? Its keys stop at once; its values stay.`)) run(() => deleteFeed(f.id), "Feed deleted"); }} aria-label={`Delete ${f.name}`} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
       </div>
       <p className="text-muted-foreground">{f.metrics.length ? <>Submits to {f.metrics.map((m) => m.name).join(", ")}.</> : "Submits to no Metric yet: choose it under a Metric’s Settings."}</p>
       {f.keys.length > 0 && (
-        <ul className="divide-y divide-border rounded-[var(--radius-input)] border border-border">
+        <ul className="divide-y divide-border rounded-[var(--radius-control)] border border-border">
           {f.keys.map((k) => (
             <li key={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
               <span className="font-medium">{k.name}</span>
               <span className="font-mono text-xs text-muted-foreground">zk_{k.prefix}_…</span>
               <span className="text-muted-foreground">{k.revoked ? "revoked" : `until ${formatDate(k.expires_on)}`}</span>
               {!k.revoked && (
-                <button type="button" aria-label={`Revoke ${k.name}`} disabled={pending} onClick={() => run(() => revokeFeedKey(k.id), "Key revoked")} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+                <button type="button" aria-label={`Revoke ${k.name}`} disabled={pending} onClick={() => run(() => revokeFeedKey(k.id), "Key revoked")} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
               )}
               <RecentCalls calls={logs[k.id]} />
             </li>
@@ -84,7 +84,7 @@ function FeedCard({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Recor
         <Button type="submit" variant="outline" disabled={pending}>Create Feed Key</Button>
       </form>
       {secret && (
-        <p>Copy it now; it is not shown again. Set it as <code className="font-mono">ZIFFR_FEED_KEY</code> where the Feed runs: <input readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New Feed Key" className="h-9 w-full max-w-xl rounded-[var(--radius-input)] border border-input bg-card px-2 font-mono text-sm" /></p>
+        <p>Copy it now; it is not shown again. Set it as <code className="font-mono">ZIFFR_FEED_KEY</code> where the Feed runs: <input readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New Feed Key" className="h-9 w-full max-w-xl rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" /></p>
       )}
     </li>
   );

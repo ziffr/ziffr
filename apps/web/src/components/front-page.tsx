@@ -30,9 +30,9 @@ import { Sparkline } from "@/views/sparkline";
 const CLOSING_LINE = "Every sentence on this page follows from the values by fixed rules. It states no cause and no opinion.";
 
 // Labels are set in the Theme's figures font, headlines condensed in its heading font, sentences in its body font.
-const LABEL = "text-xs tracking-wide uppercase text-muted-foreground [font-family:var(--font-outlier)]";
+const LABEL = "text-xs tracking-wide uppercase text-muted-foreground [font-family:var(--font-mono)]";
 const HEADLINE = "text-balance break-words font-semibold [font-family:var(--font-heading)] [font-stretch:condensed]";
-const SECTION = cn(LABEL, "mb-3 border-b border-[var(--color-rule-2)] pb-1 font-semibold text-foreground");
+const SECTION = cn(LABEL, "mb-3 border-b border-[var(--border)] pb-1 font-semibold text-foreground");
 const TAP = "inline-flex min-h-11 min-w-11 items-center md:min-h-0";
 
 const WORD = { day: "day", week: "week", month: "month", quarter: "quarter", year: "year" } as const;
@@ -49,7 +49,7 @@ function Standing({ value }: { value: FrontValue }) {
   if (!value.standing) return <span className="text-muted-foreground">No target</span>;
   const { good, word } = value.standing;
   const Icon = good ? Check : TriangleAlert;
-  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", good ? "text-[var(--color-success)]" : "text-destructive")}><Icon aria-hidden className="size-3.5" />{word}</span>;
+  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", good ? "text-[var(--good)]" : "text-destructive")}><Icon aria-hidden className="size-3.5" />{word}</span>;
 }
 
 /** What a value carries on the Grid: Approval, Lock, archived, open questions and tasks, and warnings. */
@@ -65,7 +65,7 @@ function Marks({ of, value = null, standing = false, children }: { of: FrontMetr
       {value?.locked && <span className="inline-flex items-center gap-1 text-muted-foreground"><Lock aria-hidden className="size-3" />Locked</span>}
       {of.archived && <span title="Its Metric is archived: it takes no new values." className="inline-flex items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-3" />Archived</span>}
       {of.openActions > 0 && <OpenActionsButton slugs={[of.slug]} count={of.openActions} label={open} />}
-      {of.warning && <span className="inline-flex items-start gap-1 text-[var(--color-accent-2)]"><TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0" />{of.warning}</span>}
+      {of.warning && <span className="inline-flex items-start gap-1 text-[var(--ring)]"><TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0" />{of.warning}</span>}
       {children}
     </div>
   );
@@ -75,7 +75,7 @@ const sentBy = (value: FrontValue | null) => [value?.sender, value?.source].filt
 
 function SentBy({ value }: { value: FrontValue | null }) {
   const text = sentBy(value);
-  return text ? <p className="text-xs text-muted-foreground [font-family:var(--font-outlier)]">Sent by {text}</p> : null;
+  return text ? <p className="text-xs text-muted-foreground [font-family:var(--font-mono)]">Sent by {text}</p> : null;
 }
 
 /** A lead's chart or a story's bars: the built-in View, over the approved values the page was sent. */
@@ -101,7 +101,7 @@ function Tally({ entry }: { entry: FrontEntry }) {
     ["Sent by", sentBy(value) || "Not shown"],
   ];
   return (
-    <dl className="divide-y divide-[var(--color-rule)] border-y border-[var(--color-rule)] text-sm">
+    <dl className="divide-y divide-[var(--border)] border-y border-[var(--border)] text-sm">
       {rows.map(([term, text]) => (
         <div key={term} className="flex items-baseline justify-between gap-3 py-1.5">
           <dt className={LABEL}>{term}</dt>
@@ -117,7 +117,7 @@ function Lead({ entry, page }: { entry: FrontEntry; page: FrontPage }) {
   const metric = page.chartData.metrics.find((m) => m.id === entry.metric);
   const at = (period: string) => periodLabel(period, entry.span, page.chartData.yearStart);
   return (
-    <section aria-label="Lead" className="@container space-y-4 border-b border-[var(--color-rule-2)] pb-6">
+    <section aria-label="Lead" className="@container space-y-4 border-b border-[var(--border)] pb-6">
       <div>
         <p className={cn(LABEL, "font-semibold")}><Name of={entry} /></p>
         <h2 className={cn(HEADLINE, "mt-1", page.banner ? "text-[clamp(1.375rem,7cqi,4rem)] leading-[1.05]" : "text-[clamp(1.25rem,5.5cqi,3.25rem)] leading-[1.08]")}>{entry.headline}</h2>
@@ -145,7 +145,7 @@ function Lead({ entry, page }: { entry: FrontEntry; page: FrontPage }) {
 function Stories({ page }: { page: FrontPage }) {
   const n = page.stories.length;
   return (
-    <section aria-label="Stories" className="@container border-b border-[var(--color-rule-2)] pb-6">
+    <section aria-label="Stories" className="@container border-b border-[var(--border)] pb-6">
       <div className={cn("grid gap-x-8 gap-y-6", n > 1 && "@2xl:grid-cols-2", n > 2 && "@4xl:grid-cols-3")}>
         {page.stories.map((e) => (
           <article key={e.metric} className="min-w-0 space-y-2">
@@ -168,7 +168,7 @@ function Briefs({ entries }: { entries: FrontEntry[] }) {
   return (
     <section aria-labelledby="front-briefs">
       <h2 id="front-briefs" className={SECTION}>In brief</h2>
-      <ul className="divide-y divide-[var(--color-rule)]">
+      <ul className="divide-y divide-[var(--border)]">
         {entries.map((e) => (
           <li key={e.metric} className="space-y-1 py-3 first:pt-0">
             <h3 className={cn(HEADLINE, "text-lg leading-snug")}>{e.headline}</h3>
@@ -215,7 +215,7 @@ function Figures({ page }: { page: FrontPage }) {
       <h2 id="front-figures" className={SECTION}>All the figures</h2>
       <table className="w-full text-sm @max-2xl:block">
         <thead className="@max-2xl:sr-only">
-          <tr className="border-b border-[var(--color-rule-2)]">
+          <tr className="border-b border-[var(--border)]">
             {["Metric", page.label ?? "Value", "Status", "Sent by", ...columns.map((c) => COLUMN[c])].map((h, i) => (
               <th key={h} scope="col" className={cn(LABEL, "px-2 pb-1 text-left align-bottom font-medium first:pl-0", i === 1 && "text-right")}>{h}</th>
             ))}
@@ -223,7 +223,7 @@ function Figures({ page }: { page: FrontPage }) {
         </thead>
         <tbody className="@max-2xl:block">
           {page.table.map((e) => (
-            <tr key={e.metric} className="border-b border-[var(--color-rule)] @max-2xl:block @max-2xl:py-2">
+            <tr key={e.metric} className="border-b border-[var(--border)] @max-2xl:block @max-2xl:py-2">
               <th scope="row" className="py-1 text-left align-top font-medium @max-2xl:block @2xl:py-2 @2xl:pr-2"><Name of={e} /></th>
               <td className={cn(cell, "fig @2xl:text-right")}>
                 {inline("Value")}
@@ -276,7 +276,7 @@ function Awaited({ entries }: { entries: FrontAwaited[] }) {
       {entries.length > 0 && (
         <section aria-labelledby="front-awaited">
           <h2 id="front-awaited" className={SECTION}>Still to come</h2>
-          <ul className="divide-y divide-[var(--color-rule)]">
+          <ul className="divide-y divide-[var(--border)]">
             {entries.map((a) => (
               <li key={a.metric} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
                 <div className="min-w-0 space-y-1">
@@ -299,7 +299,7 @@ function Quiet({ page }: { page: FrontPage }) {
   const { quiet } = page;
   if (!quiet) return null;
   return (
-    <section aria-label="Summary" className="@container border-b border-[var(--color-rule-2)] pb-6">
+    <section aria-label="Summary" className="@container border-b border-[var(--border)] pb-6">
       <div className="grid gap-x-8 gap-y-6 @3xl:grid-cols-[5fr_7fr]">
         <div className="@container min-w-0 space-y-3">
           <h2 className={cn(HEADLINE, "text-[clamp(1.5rem,9cqi,3rem)] leading-[1.08]")}>{quiet.headline}</h2>
@@ -308,7 +308,7 @@ function Quiet({ page }: { page: FrontPage }) {
         {quiet.tiles.length > 0 && (
           <ul className="grid min-w-0 grid-cols-2 content-start gap-4 @4xl:grid-cols-3">
             {quiet.tiles.map((e) => (
-              <li key={e.metric} className="min-w-0 space-y-1 border-t border-[var(--color-rule-2)] pt-2">
+              <li key={e.metric} className="min-w-0 space-y-1 border-t border-[var(--border)] pt-2">
                 <p className={LABEL}><Name of={e} /></p>
                 <p className="fig text-lg font-semibold break-words">{e.value?.text}</p>
                 {e.points.length > 1 && <Sparkline points={e.points} height={36} tone={tone(e.value)} />}
@@ -332,7 +332,7 @@ function Step({ dashboard, to, children }: { dashboard: number; to: { period: st
 export function FrontPageReading({ dashboard, page }: { dashboard: ReadDashboard; page: FrontPage }) {
   const side = page.briefs.length > 0 || Boolean(page.also) || page.layouts.length > 0;
   return (
-    <ThemeScope theme={themeDrawn(page.chartData, dashboard)} className="@container mx-auto w-full max-w-6xl rounded-[var(--radius-card)] bg-background px-3 py-4 text-foreground [font-family:var(--font-body)] sm:px-6">
+    <ThemeScope theme={themeDrawn(page.chartData, dashboard)} className="@container mx-auto w-full max-w-6xl rounded-[var(--radius-card)] bg-background px-3 py-4 text-foreground [font-family:var(--font-sans)] sm:px-6">
       <article className="space-y-6">
         <div>
           <header className="grid items-end gap-x-4 gap-y-1 border-b-4 border-double border-foreground pb-2 text-center @2xl:grid-cols-[1fr_minmax(0,3fr)_1fr]">
@@ -341,9 +341,9 @@ export function FrontPageReading({ dashboard, page }: { dashboard: ReadDashboard
             <p className={cn(LABEL, "hidden @2xl:block @2xl:text-right")}>Front page</p>
           </header>
           {page.label && (
-            <nav aria-label="Periods" className="flex flex-wrap items-center justify-between gap-x-2 border-b border-[var(--color-rule-2)]">
+            <nav aria-label="Periods" className="flex flex-wrap items-center justify-between gap-x-2 border-b border-[var(--border)]">
               <Step dashboard={dashboard.id} to={page.older}>{page.older && <><ChevronLeft aria-hidden className="size-4" /><span className="sr-only">Earlier: </span>{page.older.label}</>}</Step>
-              <span aria-current="page" className="order-first w-full pt-2 text-center text-sm font-semibold [font-family:var(--font-outlier)] @md:order-none @md:w-auto @md:pt-0">{page.label}</span>
+              <span aria-current="page" className="order-first w-full pt-2 text-center text-sm font-semibold [font-family:var(--font-mono)] @md:order-none @md:w-auto @md:pt-0">{page.label}</span>
               <Step dashboard={dashboard.id} to={page.newer}>{page.newer && <><span className="sr-only">Later: </span>{page.newer.label}<ChevronRight aria-hidden className="size-4" /></>}</Step>
             </nav>
           )}

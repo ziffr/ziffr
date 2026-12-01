@@ -8,7 +8,7 @@ const STATE_LABEL: Record<WayState["state"], string> = { real: "Real", simulated
 /** The state as a small badge: real in the success colour, simulated and off plain. */
 function WayBadge({ state }: { state: WayState["state"] }) {
   return (
-    <span className={cn("inline-flex items-center rounded-[var(--radius-input)] border px-1.5 text-xs font-medium", state === "real" ? "border-[var(--color-success)] text-[var(--color-success)]" : "border-border text-muted-foreground")}>
+    <span className={cn("inline-flex items-center rounded-[var(--radius-control)] border px-1.5 text-xs font-medium", state === "real" ? "border-[var(--good)] text-[var(--good)]" : "border-border text-muted-foreground")}>
       {STATE_LABEL[state]}
     </span>
   );

@@ -63,14 +63,14 @@ function slotName(e: SlideElement, i: number): string {
   return `Metric ${i + 1}`;
 }
 
-const select = "mt-1 h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+const select = "mt-1 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 function Control({ field, element, set }: { field: Field; element: Record<string, unknown>; set: (key: string, value: unknown) => void }) {
   const value = element[field.key];
   if (field.type === "flag")
     return (
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(field.key, e.target.checked || undefined)} className="size-4 accent-[var(--color-ink)]" />
+        <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(field.key, e.target.checked || undefined)} className="size-4 accent-[var(--foreground)]" />
         {field.label}
       </label>
     );

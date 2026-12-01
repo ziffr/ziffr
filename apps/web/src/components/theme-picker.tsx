@@ -39,7 +39,7 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
           value={value ?? ""}
           disabled={disabled || pending}
           onChange={(e) => { const picked = e.target.value; start(async () => { try { await pick(picked); } catch (err) { toast.error("Theme not changed", { description: shown(err) }); } }); }}
-          className="h-9 min-w-0 rounded-[var(--radius-input)] border border-input bg-card px-2 max-md:h-11 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
+          className="h-9 min-w-0 rounded-[var(--radius-control)] border border-input bg-card px-2 max-md:h-11 max-md:text-base pointer-coarse:h-11 pointer-coarse:text-base"
         >
           <option value="">{def ? `${def.name} (team default)` : "Team default"}</option>
           {themes.filter((t) => !t.is_default).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}

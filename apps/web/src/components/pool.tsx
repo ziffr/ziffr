@@ -171,11 +171,11 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
     );
   };
   return (
-    <aside ref={aside} aria-label="Pool" className={cn("flex flex-col", !inPanel && "max-h-[calc(100vh-7rem)] rounded-[var(--radius-card)] border border-border bg-[var(--color-paper-2)] lg:sticky lg:top-20")}>
+    <aside ref={aside} aria-label="Pool" className={cn("flex flex-col", !inPanel && "max-h-[calc(100vh-7rem)] rounded-[var(--radius-card)] border border-border bg-[var(--muted)] lg:sticky lg:top-20")}>
       <div className={inPanel ? "pb-3" : "border-b p-3"}>
         {!inPanel && <h2 className="text-sm font-semibold tracking-normal">Pool</h2>}
         {!inPanel && <p className="mb-3 text-xs text-muted-foreground">{hint}</p>}
-        <label className="flex items-center gap-1.5 rounded-[var(--radius-input)] border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
+        <label className="flex items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring">
           <Search aria-hidden className="size-4 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter the pool" className={cn("h-9 w-full bg-transparent text-sm outline-none", inPanel && "max-lg:h-11 max-sm:text-base")} />
         </label>
@@ -210,7 +210,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
                     <span className="block truncate">{w.title}</span>
                     <span className="block text-xs text-muted-foreground">{templateOf(w).label}</span>
                   </span>
-                  <button title="Delete saved widget" aria-label={`Delete ${w.title}`} onClick={() => start(async () => { told(await deleteSavedWidget(w.id)); })} className="flex size-7 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground opacity-0 group-hover/item:opacity-100 hover:bg-muted focus-visible:opacity-100"><X className="size-3.5" /></button>
+                  <button title="Delete saved widget" aria-label={`Delete ${w.title}`} onClick={() => start(async () => { told(await deleteSavedWidget(w.id)); })} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-0 group-hover/item:opacity-100 hover:bg-muted focus-visible:opacity-100"><X className="size-3.5" /></button>
                 </Item>
               );
             })}
@@ -220,7 +220,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
         {!metricsOnly && (
           <Section
             title="Templates"
-            action={onAdd && <button onClick={() => { hide(); panel.open({ ...BROWSE_TEMPLATES, content: <TemplateBrowser data={data} onUse={(s) => { panel.close(); onAdd(s); }} /> }); }} className="rounded-[var(--radius-input)] px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:bg-muted hover:text-foreground hover:underline">Browse…</button>}
+            action={onAdd && <button onClick={() => { hide(); panel.open({ ...BROWSE_TEMPLATES, content: <TemplateBrowser data={data} onUse={(s) => { panel.close(); onAdd(s); }} /> }); }} className="rounded-[var(--radius-control)] px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:bg-muted hover:text-foreground hover:underline">Browse…</button>}
           >
             {TEMPLATE_GROUPS.map((g) => {
               const list = builtins.filter((t) => t.kind === g.kind);
@@ -341,21 +341,21 @@ function Item({ children, onAdd, info, panel, ...rest }: ItemProps) {
           aria-expanded={info.open}
           aria-controls={info.open && !panel ? "pool-preview" : undefined}
           onClick={(e) => { e.stopPropagation(); info.onToggle(e.currentTarget); }}
-          className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground", panel ? "max-lg:size-11" : "lg:hidden lg:group-hover/item:flex lg:group-focus-within/item:flex", info.open && "text-foreground lg:flex")}
+          className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground", panel ? "max-lg:size-11" : "lg:hidden lg:group-hover/item:flex lg:group-focus-within/item:flex", info.open && "text-foreground lg:flex")}
         >
           <Info className="size-3.5" />
         </button>
       )}
       {/* Once added it stays the same button, so the keyboard keeps its place; it only says so. */}
       {onAdd && (panel?.added ? (
-        <button key="add" type="button" aria-disabled="true" aria-label={`${info?.shown.name} is on the canvas`} onClick={(e) => e.stopPropagation()} className="flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs text-muted-foreground max-lg:h-11"><Check aria-hidden className="size-3.5" /> Added</button>
+        <button key="add" type="button" aria-disabled="true" aria-label={`${info?.shown.name} is on the canvas`} onClick={(e) => e.stopPropagation()} className="flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground max-lg:h-11"><Check aria-hidden className="size-3.5" /> Added</button>
       ) : (
-        <button key="add" type="button" title="Add" aria-label={info ? `Add ${info.shown.name}` : "Add"} onClick={(e) => { e.stopPropagation(); onAdd(); }} className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground", panel ? "border border-input max-lg:size-11" : "opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100")}><Plus className="size-4" /></button>
+        <button key="add" type="button" title="Add" aria-label={info ? `Add ${info.shown.name}` : "Add"} onClick={(e) => { e.stopPropagation(); onAdd(); }} className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground", panel ? "border border-input max-lg:size-11" : "opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100")}><Plus className="size-4" /></button>
       ))}
     </>
   );
   return (
-    <li {...rest} tabIndex={panel ? undefined : rest.tabIndex} onClick={tap} className={cn("group/item flex min-h-10 items-center gap-1.5 rounded-[var(--radius-input)] px-2 text-sm transition-colors outline-none hover:bg-[var(--color-cotton)] hover:shadow-[var(--edge-stock)] focus-visible:outline-2 focus-visible:outline-ring", rest.draggable ? "cursor-grab active:cursor-grabbing" : tap && "cursor-pointer", panel && "min-h-11 flex-wrap")}>
+    <li {...rest} tabIndex={panel ? undefined : rest.tabIndex} onClick={tap} className={cn("group/item flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-2 text-sm transition-colors outline-none hover:bg-[var(--card)] hover:card-edge focus-visible:outline-2 focus-visible:outline-ring", rest.draggable ? "cursor-grab active:cursor-grabbing" : tap && "cursor-pointer", panel && "min-h-11 flex-wrap")}>
       {line}
       {panel?.below && <div className="stock mb-2 w-full cursor-default rounded-[var(--radius-card)] p-3" onClick={(e) => e.stopPropagation()}>{panel.below}</div>}
     </li>

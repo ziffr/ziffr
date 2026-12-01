@@ -72,7 +72,7 @@ export function SettingUp({ takeStep, onDone, onChange }: Props) {
     <>
       <ScreenHeading key="running" title="Setting up">Keep this page open. It takes a moment.</ScreenHeading>
       <div className="space-y-3" role="status">
-        <progress className="h-2 w-full accent-[var(--color-ink)]" aria-label="Set-up progress" {...(progress ? { value: progress.made, max: progress.of } : {})} />
+        <progress className="h-2 w-full accent-[var(--foreground)]" aria-label="Set-up progress" {...(progress ? { value: progress.made, max: progress.of } : {})} />
         <p className="text-sm text-muted-foreground">{progress ? `${progress.made} of ${progress.of} Metrics made` : "Starting…"}</p>
       </div>
     </>

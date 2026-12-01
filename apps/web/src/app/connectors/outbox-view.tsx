@@ -71,7 +71,7 @@ export function Outbox({ isOwner, people, deliveries, tokens, demo, changes = fa
       </details>
     )}
     {deliveries.length === 0 ? (
-      <p className="mt-4 rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-6 text-sm text-muted-foreground">Nothing sent yet. On a dashboard, open a widget&rsquo;s ⋯ menu to ask a question or assign a task.</p>
+      <p className="mt-4 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-6 text-sm text-muted-foreground">Nothing sent yet. On a dashboard, open a widget&rsquo;s ⋯ menu to ask a question or assign a task.</p>
     ) : (
       <ol className="mt-4 space-y-3">
         {deliveries.map((d) => <DeliveryCard key={d.id} d={d} demo={demo} changes={changes} ways={d.prompt_id ? deliveries.filter((x) => x.prompt_id === d.prompt_id).length : 1} to={name(d.recipient_id)} formCode={d.prompts ? tokens.find((t) => t.metric_id === d.prompts!.metric_id && t.submitter_id === d.prompts!.submitter_id)?.code : undefined} />)}
@@ -105,17 +105,17 @@ function DeliveryCard({ d, to, formCode, demo, changes, ways }: { d: DeliveryRow
         <span>to {to}</span>
         <RelativeTime at={d.created_at} />
         {/* One request by several ways: each is a Delivery of its own, and the first answer closes them all (#613). */}
-        {d.kind === "test" && <span className="rounded-[var(--radius-input)] border border-border px-1.5">Test</span>}
-        {ways > 1 && <span className="rounded-[var(--radius-input)] border border-border px-1.5">One request, {ways} ways</span>}
-        {d.status !== "sent" && <span className="rounded-[var(--radius-input)] border border-border px-1.5">{d.status === "answered" ? (ways > 1 && d.prompts?.answered_source && d.prompts.answered_source in ANSWERED_ON ? `Answered on ${ANSWERED_ON[d.prompts.answered_source]}` : "Answered") : "Closed"}</span>}
+        {d.kind === "test" && <span className="rounded-[var(--radius-control)] border border-border px-1.5">Test</span>}
+        {ways > 1 && <span className="rounded-[var(--radius-control)] border border-border px-1.5">One request, {ways} ways</span>}
+        {d.status !== "sent" && <span className="rounded-[var(--radius-control)] border border-border px-1.5">{d.status === "answered" ? (ways > 1 && d.prompts?.answered_source && d.prompts.answered_source in ANSWERED_ON ? `Answered on ${ANSWERED_ON[d.prompts.answered_source]}` : "Answered") : "Closed"}</span>}
         {d.mail_state !== "outbox" && <MailState state={d.mail_state} error={d.last_error} connector={d.connector} />}
         {/* What never left Ziffr says so, with the reason a trial kept it back when there is one (spec 0021). */}
-        {d.mail_state === "outbox" && <span title={d.last_error ?? undefined} className="rounded-[var(--radius-input)] border border-border px-1.5">{d.last_error ?? "Simulated, not sent"}</span>}
+        {d.mail_state === "outbox" && <span title={d.last_error ?? undefined} className="rounded-[var(--radius-control)] border border-border px-1.5">{d.last_error ?? "Simulated, not sent"}</span>}
         {d.action_id && <Link href={`/actions/${d.action_id}`} className="ml-auto underline">Open thread</Link>}
       </div>
-      <div className={cn("mt-2 rounded-[var(--radius-input)] p-3", d.connector === "slack" && "border-l-4 border-[var(--color-rule-2)] bg-[var(--muted)]", d.connector === "whatsapp" && "max-w-md rounded-2xl rounded-tl-sm bg-[color-mix(in_oklab,var(--color-success)_10%,var(--card))]", d.connector === "email" && "border border-border", d.connector === "tickets" && "border border-border bg-[var(--muted)]")}>
+      <div className={cn("mt-2 rounded-[var(--radius-control)] p-3", d.connector === "slack" && "border-l-4 border-[var(--border)] bg-[var(--muted)]", d.connector === "whatsapp" && "max-w-md rounded-2xl rounded-tl-sm bg-[color-mix(in_oklab,var(--good)_10%,var(--card))]", d.connector === "email" && "border border-border", d.connector === "tickets" && "border border-border bg-[var(--muted)]")}>
         <div className="font-medium">{d.subject}</div>
-        <pre className="mt-1 font-[family-name:var(--font-body)] text-sm whitespace-pre-wrap text-muted-foreground">{shown(d)}</pre>
+        <pre className="mt-1 font-[family-name:var(--font-sans)] text-sm whitespace-pre-wrap text-muted-foreground">{shown(d)}</pre>
       </div>
       {isPrompt && !answerHere && !d.prompts!.answered_at && formCode && (
         <Link href={`/submit/${formCode}`} className="mt-2 inline-flex min-h-8 items-center px-3 text-sm underline">Open the form as {to}</Link>
@@ -159,7 +159,7 @@ const MAIL_STATE: Record<Exclude<DeliveryRow["mail_state"], "outbox">, string> =
 /** Whether an email, Slack, Teams or Telegram Delivery really went out, and why not when it failed. */
 function MailState({ state, error, connector }: { state: Exclude<DeliveryRow["mail_state"], "outbox">; error: string | null; connector: string }) {
   return (
-    <span title={state === "failed" && error ? error : undefined} className={cn("rounded-[var(--radius-input)] border px-1.5", state === "failed" ? "border-destructive text-destructive" : "border-border")}>
+    <span title={state === "failed" && error ? error : undefined} className={cn("rounded-[var(--radius-control)] border px-1.5", state === "failed" ? "border-destructive text-destructive" : "border-border")}>
       {state === "sent" && connector === "slack" ? "Sent on Slack" : state === "sent" && connector === "teams" ? "Sent in Teams" : state === "sent" && connector === "telegram" ? "Sent on Telegram" : MAIL_STATE[state]}{state === "failed" && error ? `: ${error}` : ""}
     </span>
   );

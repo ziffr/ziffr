@@ -31,7 +31,7 @@ export function RecordPeriod({ choice, choices, selectable, rule, form, onPick, 
           {/* On a phone the list takes the whole width, so the period's name is not cut off. */}
           <label className="flex gap-2 max-sm:flex-col max-sm:gap-1 sm:items-center">
             <span>For</span>
-            <select ref={select} name="period" form={form} value={choice.start} onChange={(e) => onPick(e.target.value)} className="h-9 min-w-0 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-medium sm:flex-1">
+            <select ref={select} name="period" form={form} value={choice.start} onChange={(e) => onPick(e.target.value)} className="h-9 min-w-0 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-medium sm:flex-1">
               {choices.map((c) => <option key={c.start} value={c.start}>{[c.label, ...c.notes].join(" · ")}</option>)}
             </select>
           </label>

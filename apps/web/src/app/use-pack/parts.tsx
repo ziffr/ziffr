@@ -12,7 +12,7 @@ import type { PersonDraft } from "./answers";
 /** A text field: 44 px and 16 px text on a phone. */
 export const TEXT_FIELD = "mt-1 h-11 text-base md:h-9 md:text-sm";
 /** A line of words that stands on its own: a note, or what is wrong. */
-export const NOTE = "rounded-[var(--radius-input)] bg-muted p-2.5 text-sm break-words";
+export const NOTE = "rounded-[var(--radius-control)] bg-muted p-2.5 text-sm break-words";
 /** A text button that is a comfortable target. */
 export const TEXT_BUTTON = "h-11 md:h-9";
 
@@ -66,7 +66,7 @@ export function Lines({ title, items }: { title: string; items: string[] }) {
 export function Tick({ checked, onChange, title, hint }: { checked: boolean; onChange: (checked: boolean) => void; title: string; hint?: string }) {
   return (
     <label className="flex min-h-11 w-full cursor-pointer items-start gap-3 py-2.5 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" />
       <span className="min-w-0 break-words">
         <span className="font-medium">{title}</span>
         {hint && <span className="block text-muted-foreground">{hint}</span>}

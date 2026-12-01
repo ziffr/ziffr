@@ -97,10 +97,10 @@ export function DashboardPackChoices({ offer, picked, onPick, viewer, numberStyl
         <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Packs with a dashboard">
           {packs.map((p) => (
             <li key={p.id} className="min-w-0">
-              <label className={cn("flex h-full cursor-pointer flex-col overflow-hidden rounded-[var(--radius-stock)] border text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === p.id ? "border-[var(--color-ink)] bg-muted" : "border-input")}>
+              <label className={cn("flex h-full cursor-pointer flex-col overflow-hidden rounded-[var(--radius-card)] border text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === p.id ? "border-[var(--foreground)] bg-muted" : "border-input")}>
                 <PackCardPicture name={`${p.id}@${p.version}`} drawing={p.drawing} viewer={viewer} numberStyle={numberStyle} />
                 <span className="flex min-h-11 items-start gap-2 p-2.5">
-                  <input type="radio" name="pack" checked={picked === p.id} onChange={() => onPick(p.id)} className="mt-0.5 accent-[var(--color-ink)]" />
+                  <input type="radio" name="pack" checked={picked === p.id} onChange={() => onPick(p.id)} className="mt-0.5 accent-[var(--foreground)]" />
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     <span className="font-medium">{p.name}</span>
                     <span className="block text-xs text-muted-foreground">{p.description ?? p.drawing.line ?? p.summary}</span>

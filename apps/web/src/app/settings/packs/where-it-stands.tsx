@@ -39,7 +39,7 @@ export function WhereItStands({ id, status, ask }: { id: string; status: PackDra
   }, [live, check, router]);
   if (!status) return null;
   return (
-    <section aria-labelledby="stands" className="space-y-2 rounded-[var(--radius-input)] border border-border p-3">
+    <section aria-labelledby="stands" className="space-y-2 rounded-[var(--radius-control)] border border-border p-3">
       <h3 id="stands" className="font-medium">Your last try: {publishStateName(status)}</h3>
       <p>{WHAT_NOW[status.state]}</p>
       <PublishDetails status={status} />

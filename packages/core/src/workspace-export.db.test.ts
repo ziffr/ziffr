@@ -32,7 +32,7 @@ import { readWorkspaceExportAll } from "./workspace-export-file";
 import { importStatus, startWorkspaceImport } from "./workspace-import";
 import { getMetrics } from "./workspace-data";
 import { saveSeriesRows } from "./metrics";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { forgetWorkspaceKey, workspaceCipher } from "./workspace-keys";
 import type { Actor } from "./actor";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";

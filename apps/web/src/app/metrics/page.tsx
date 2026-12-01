@@ -27,7 +27,7 @@ import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays } from "@ziffr/core/teams-api";
 
 // A filter chip of the row above the list: 44 px tall to tap on a phone, small beside a pointer.
-const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--color-ink-2)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
+const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--foreground)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
 
 // One filter above the list: its word and its choices, each a link to the list with that choice made or taken back.
 function FilterRow({ label, name = label, choices }: { label: string; name?: string; choices: { key: string; label: string; n: number; on: boolean; href: string }[] }) {
@@ -86,7 +86,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind);
   // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
   const listed = metrics.map((m) => m.slug).join(" ");
-  const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
+  const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
   return (
     <>
       <PageHeader title="Metrics" sub="Each metric is described once. Its values then arrive by chat, mail, a form link or the API.">
@@ -119,11 +119,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       )}
 
       {filtered && metrics.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">{origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></p>
+        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground">{origin || kind ? "No Metric matches these filters." : `No Metric carries ${picked.length > 1 ? "all of these Tags" : "this Tag"}.`} <Link href={none} className="underline">Show all Metrics</Link></p>
       ) : showArchived && metrics.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center text-sm text-muted-foreground">No Archived Metrics. Archiving a Metric keeps its values and history and stops asking for it.</p>
+        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground">No Archived Metrics. Archiving a Metric keeps its values and history and stops asking for it.</p>
       ) : metrics.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center">
+        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <p className="font-medium">{creates ? "No metrics yet" : "Nothing has been shared with you yet"}</p>
           <p className="mt-1 text-sm text-muted-foreground">{creates ? "Describe your first one, or ask a colleague to share theirs." : "Ask whoever invited you."}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2 empty:hidden">
@@ -159,7 +159,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 const tone = health(against, last?.value);
                 const change = last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
                 return (
-                  <tr key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--color-paper-2)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:px-4 max-sm:py-3">
+                  <tr key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:px-4 max-sm:py-3">
                     {/* Above the row's stretched link; part of the download form below the list (spec 0056). */}
                     {!demo && <td className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></td>}
                     <td className={cn("px-4 py-3 max-sm:w-full max-sm:p-0", !demo && "max-sm:pr-12 sm:pl-2")}>
@@ -179,7 +179,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>
-                      <div className="fig mt-0.5 text-sm text-[var(--color-ink-2)] sm:hidden">Target {target.words}</div>
+                      <div className="fig mt-0.5 text-sm text-[var(--foreground)] sm:hidden">Target {target.words}</div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1" />
                     </td>
                     <td className="px-4 py-3 text-right max-sm:mt-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left">
@@ -189,9 +189,9 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right text-xs text-[var(--color-ink-2)] max-sm:mt-2 max-sm:p-0"><Change numberStyle={numberStyle} pct={change} /></td>
+                    <td className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:mt-2 max-sm:p-0"><Change numberStyle={numberStyle} pct={change} /></td>
                     <td className="hidden w-32 px-4 py-3 md:table-cell">{pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</td>
-                    <td className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--color-ink-2)] sm:table-cell">{target.words}</td>
+                    <td className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</td>
                     <td className="hidden px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></td>
                   </tr>
                 );

@@ -19,7 +19,7 @@ const STEPS = [
 function NoNames({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 accent-[var(--foreground)]" />
       <span><span className="font-medium">No names</span>: entries say only what and how many, such as “Ziffr: 2 values due”. Choose this if others can see your calendar.</span>
     </label>
   );
@@ -46,7 +46,7 @@ export function CalendarLink({ link, demo }: { link: CalendarLinkInfo | null; de
             <div className="space-y-3 rounded-[var(--radius-card)] border border-border p-4">
               <p className="text-sm font-medium">Copy the address now; it is not shown again.</p>
               <div className="flex flex-wrap gap-2">
-                <input readOnly value={address} onFocus={(e) => e.target.select()} aria-label="Calendar address" className="h-9 min-w-0 flex-1 rounded-[var(--radius-input)] border border-input bg-card px-2 font-mono text-sm" />
+                <input readOnly value={address} onFocus={(e) => e.target.select()} aria-label="Calendar address" className="h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" />
                 <Button type="button" variant="outline" onClick={copy}>Copy</Button>
               </div>
               <ul className="space-y-1 text-sm">

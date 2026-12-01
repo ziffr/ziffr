@@ -24,7 +24,7 @@ export function NameField({ id, defaultValue, exceptMetricId, placeholder }: { i
     <>
       <Input id={id} name="name" required maxLength={120} defaultValue={defaultValue} placeholder={placeholder} onBlur={(e) => void check(e.target.value)} onChange={() => same.length && setSame([])} aria-describedby={same.length ? `${id ?? "name"}-same` : undefined} />
       {same.length > 0 && (
-        <p id={`${id ?? "name"}-same`} role="status" className="mt-1 text-xs text-[var(--color-accent-2)]">
+        <p id={`${id ?? "name"}-same`} role="status" className="mt-1 text-xs text-[var(--ring)]">
           There is already a Metric called {same[0].name}, owned by {same[0].mine ? "you" : same[0].owner}
           {same.length > 1 ? ` (and ${same.length - 1} more)` : ""}:{" "}
           <Link href={`/metrics/${same[0].slug}`} className="underline" target="_blank">open it</Link>, or use another name.

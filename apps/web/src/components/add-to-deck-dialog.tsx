@@ -13,7 +13,7 @@ import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { SlideOverWindow } from "./slide-over-window";
 
 const NEW = "new";
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** What is added: a copy of one widget, or a Snapshot's slides. */
 type Source = { widgetId: number } | { snapshotId: number };

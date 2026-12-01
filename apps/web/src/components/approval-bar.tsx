@@ -24,7 +24,7 @@ export function ApprovalBar({ actionId, children, current }: { actionId: number;
     try { const r = unwrap(await f()); toast.success(ok(r)); router.refresh(); } catch (err) { toast.error("Not done", { description: shown(err) }); }
   });
   return (
-    <section aria-label="Approval" className="mt-4 rounded-[var(--radius-input)] border border-[var(--color-rule-2)] bg-muted/40 p-4 text-sm">
+    <section aria-label="Approval" className="mt-4 rounded-[var(--radius-control)] border border-[var(--border)] bg-muted/40 p-4 text-sm">
       {children}
       {mode === "choose" && (
         <div className="mt-3 flex flex-wrap gap-2">

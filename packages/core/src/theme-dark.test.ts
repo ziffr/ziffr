@@ -95,14 +95,14 @@ describe("the Appearance setting", () => {
   });
   it("draws every colour as light-dark(designed, dark) when given the dark variant, and plainly without", () => {
     const v = themeVars(base, base.dark!);
-    expect(v["--color-desk"]).toBe(`light-dark(${base.canvas}, ${base.dark!.canvas})`);
-    expect(v["--color-data"]).toBe(`light-dark(${base.data[0]}, ${base.dark!.data[0]})`);
+    expect(v["--background"]).toBe(`light-dark(${base.canvas}, ${base.dark!.canvas})`);
+    expect(v["--chart-1"]).toBe(`light-dark(${base.data[0]}, ${base.dark!.data[0]})`);
     expect(v.color).toContain("light-dark(");
     expect(JSON.stringify(themeVars(base))).not.toContain("light-dark");
   });
   it("copes with a dark variant that has fewer data colours than the Theme", () => {
     const v = themeVars(base, { ...base.dark!, data: ["#FFFFFF"] });
-    expect(v["--color-data-4"]).toContain("#FFFFFF");
+    expect(v["--chart-4"]).toContain("#FFFFFF");
   });
 });
 
@@ -139,8 +139,10 @@ describe("a Theme file's dark colours (ziffr.theme/3, spec 0074)", () => {
   it("are absent from a Theme of a /1 file, an empty block and a Theme that went dark", () => {
     expect(themeFromFile(plain).tokens).not.toHaveProperty("dark");
     expect(themeFromFile(file({})).tokens).not.toHaveProperty("dark");
-    expect(themeToFile("A", without(base), null).format).toBe("ziffr.theme/1");
-    const turned = themeToFile("A", { ...base, surface: "#101010" }, null);
+    // Ziffr Light names slide colours, which /1 does not hold.
+    const bare: ThemeTokens = { ...base, cover: undefined, coverText: undefined, coverAccent: undefined, soft: undefined };
+    expect(themeToFile("A", without(bare), null).format).toBe("ziffr.theme/1");
+    const turned = themeToFile("A", { ...bare, surface: "#101010" }, null);
     expect(turned.format).toBe("ziffr.theme/1");
     expect(turned).not.toHaveProperty("dark");
   });

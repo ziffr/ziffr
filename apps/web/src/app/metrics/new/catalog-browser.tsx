@@ -53,7 +53,7 @@ export function CatalogBrowser({ items, fit, money, numberStyle }: { items: Cata
       </div>
       <p aria-live="polite" className="sr-only">{shown.length} metrics shown</p>
       {shown.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm text-muted-foreground">
           No catalog metric matches. Try another word, or start from scratch.
         </div>
       ) : (
@@ -63,14 +63,14 @@ export function CatalogBrowser({ items, fit, money, numberStyle }: { items: Cata
               <h3 className="mb-2 text-sm font-medium tracking-normal text-muted-foreground">{cat}</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {list!.map((c) => (
-                  <Link key={c.id} href={`/metrics/new?catalog=${c.id}`} className="stock rounded-[var(--radius-card)] p-4 transition-[transform,box-shadow] hover:-translate-y-px hover:[box-shadow:var(--edge-stock),var(--cast-stock-lift)]">
+                  <Link key={c.id} href={`/metrics/new?catalog=${c.id}`} className="stock rounded-[var(--radius-card)] p-4 transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
                     <div className="font-medium">{c.name}</div>
                     <p className="mt-1 line-clamp-3 text-sm text-muted-foreground sm:text-xs">{c.description}</p>
-                    <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-[var(--color-ink-2)] max-sm:text-sm">
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-[var(--foreground)] max-sm:text-sm">
                       <span className="rounded bg-muted px-1.5 py-0.5">{PERIOD_LABEL[c.period]}</span>
                       <span className="rounded bg-muted px-1.5 py-0.5">{POLARITY_LABEL[c.polarity]}</span>
                       <span className="rounded bg-muted px-1.5 py-0.5">Target {targetText({ ...c, ...(c.format === "currency" ? money : {}), target_min: c.target_min === null ? null : Number(c.target_min), target_max: c.target_max === null ? null : Number(c.target_max) }, numberStyle)}</span>
-                      {(c.tags ?? []).map((t) => <span key={t} className="rounded-full border border-[var(--color-rule-2)] px-1.5 py-0.5">{t}</span>)}
+                      {(c.tags ?? []).map((t) => <span key={t} className="rounded-full border border-[var(--border)] px-1.5 py-0.5">{t}</span>)}
                     </div>
                   </Link>
                 ))}

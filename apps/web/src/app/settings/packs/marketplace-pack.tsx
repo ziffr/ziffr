@@ -99,10 +99,10 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
         {listing.newCreator && <p><span className="rounded-full border border-input px-2 py-0.5 text-xs">New creator</span></p>}
         {preview.unsigned
-          ? <p className="flex items-start gap-2 rounded-[var(--radius-input)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
-          : <p className="rounded-[var(--radius-input)] bg-muted p-2.5">From the Marketplace: its signature holds. Ziffr checked the whole file as well.</p>}
+          ? <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
+          : <p className="rounded-[var(--radius-control)] bg-muted p-2.5">From the Marketplace: its signature holds. Ziffr checked the whole file as well.</p>}
         {preview.assistantTexts.length > 0 && (
-          <div className="rounded-[var(--radius-input)] border border-input p-2.5">
+          <div className="rounded-[var(--radius-control)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>
             <p className="text-xs text-muted-foreground">These texts read like instructions to an assistant. Assistants connected to this Workspace read Metric descriptions; they can do only what their key allows, but read these before you add it.</p>
             <ul className="mt-1 space-y-1 text-xs">{preview.assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>
@@ -110,8 +110,8 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         )}
         {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : asks && (
           <div className="space-y-2">
-            {preview.unsigned && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="accent-[var(--color-ink)]" /> I add a file the Marketplace did not check.</label>}
-            {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="accent-[var(--color-ink)]" /> I read the words aimed at assistants.</label>}
+            {preview.unsigned && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="accent-[var(--foreground)]" /> I add a file the Marketplace did not check.</label>}
+            {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="accent-[var(--foreground)]" /> I read the words aimed at assistants.</label>}
           </div>
         )}
         <SlidesNote items={preview.items} />
@@ -127,7 +127,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         </div>
       )}
       {dashboard && drawn && (
-        <figure className="space-y-3 rounded-[var(--radius-card)] border border-border bg-[var(--color-paper-2)] p-3 sm:p-4">
+        <figure className="space-y-3 rounded-[var(--radius-card)] border border-border bg-[var(--muted)] p-3 sm:p-4">
           <figcaption className="text-xs text-muted-foreground">The dashboard &ldquo;{dashboard.name}&rdquo;, drawn with Sample Data. These are not your numbers.</figcaption>
           {/* The frame's own padding is taken off the width the drawing is given. */}
           {w > 0 && <DashboardTemplatePreview template={drawn} viewer={viewer} numberStyle={numberStyle} width={w - ITEM_FRAME} pack={own} stacked={stacked ? (whole ? widgets.length : STACKED_WIDGETS) : undefined} className="mx-auto" unmarked />}

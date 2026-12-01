@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { periodChoices } from "../period-choices";
 
-const field = "min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm";
+const field = "min-h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm";
 const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** The form: a name, the Metrics to add up, from when they count and what the Total aims at. */
@@ -69,7 +69,7 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
           <h2 className="mb-1 font-medium">Which Metrics does it add up?</h2>
           <p className="mb-4 text-xs text-muted-foreground">Metrics you own or edit that share a period, unit, number format and Aggregation. You can add and end them later.</p>
           {choices.length === 0 ? (
-            <p role="status" className="rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-4 text-sm">
+            <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
               You have no Metric to add up yet. <Link href="/metrics/new?scratch=1" className="underline">Make one first</Link>.
             </p>
           ) : (

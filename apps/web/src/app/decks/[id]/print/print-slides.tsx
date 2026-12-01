@@ -46,7 +46,7 @@ export function PrintSlides({ id, name, drawing, back }: { id: number; name: str
         <p className="basis-full text-sm text-muted-foreground">Choose Save as PDF where your browser asks for a printer. If the paper is not set for you, choose landscape.</p>
       </div>
       {drawing.slides.map((slide) => (
-        <div key={`${slide.id}.${slide.part ?? 0}`} data-print-page className="mx-auto mb-4 max-w-4xl border border-[var(--color-rule-2)]">
+        <div key={`${slide.id}.${slide.part ?? 0}`} data-print-page className="mx-auto mb-4 max-w-4xl border border-[var(--border)]">
           <SlideView slide={slide} look={drawing.look} />
         </div>
       ))}

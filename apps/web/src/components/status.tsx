@@ -13,9 +13,9 @@ export function StatusBadge({ status, kind = "question", size = "md" }: { status
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-[var(--radius-input)] border px-1.5 font-medium",
+        "inline-flex shrink-0 items-center rounded-[var(--radius-control)] border px-1.5 font-medium",
         size === "sm" ? "text-xs" : "py-0.5 text-xs",
-        status === "open" ? "border-foreground text-foreground" : "border-[var(--color-rule-2)] text-[var(--color-ink-2)]",
+        status === "open" ? "border-foreground text-foreground" : "border-[var(--border)] text-[var(--foreground)]",
       )}
     >
       {label(status, kind)}

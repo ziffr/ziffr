@@ -30,7 +30,7 @@ export default async function MakeRoomPage({ searchParams }: { searchParams: Pro
         ) : (
           <>
             <p>Archive {n(plan.need)} Metric{plan.need === 1 ? "" : "s"} to fit. An Archived Metric keeps its values and history, is asked for nothing and can be brought back later. The ones whose latest value is oldest are ticked first; change the ticks as you like.</p>
-            {plan.hidden > 0 && <p className="text-[var(--color-ink-2)]">{n(plan.hidden)} more Metric{plan.hidden === 1 ? " is" : "s are"} not shared with you; only their owners can archive them.</p>}
+            {plan.hidden > 0 && <p className="text-[var(--foreground)]">{n(plan.hidden)} more Metric{plan.hidden === 1 ? " is" : "s are"} not shared with you; only their owners can archive them.</p>}
             <MakeRoomForm offered={plan.offered} ticked={plan.ticked} need={plan.need} />
           </>
         )}

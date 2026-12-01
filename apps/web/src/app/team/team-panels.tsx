@@ -21,7 +21,7 @@ import { useTeamData } from "./team-store";
 
 // The role names come from the one place that words them, which the Setup Guide's Team step uses as well.
 export const ROLES: { id: WorkspaceRoleName; label: string }[] = WORKSPACE_ROLE_ORDER.map((id) => ({ id, label: WORKSPACE_ROLE_WORDS[id].label }));
-const field = "h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+const field = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** Runs a server action, says so in a toast and reports a refusal in words. */
 function useRun() {
@@ -75,7 +75,7 @@ export function PersonPanel({ id }: { id: string }) {
             {data.groups.map((g) => (
               <li key={g.id}>
                 <label className="flex items-center gap-2 max-sm:min-h-11">
-                  <input type="checkbox" aria-label={`${person.name} in ${g.name}`} checked={g.members.includes(person.id)} disabled={pending} onChange={(e) => run(() => setMember(g.id, person.id, e.target.checked))} className="size-4 accent-[var(--color-ink)]" />
+                  <input type="checkbox" aria-label={`${person.name} in ${g.name}`} checked={g.members.includes(person.id)} disabled={pending} onChange={(e) => run(() => setMember(g.id, person.id, e.target.checked))} className="size-4 accent-[var(--foreground)]" />
                   {g.name}
                 </label>
               </li>
@@ -178,7 +178,7 @@ export function GroupPanel({ id }: { id: number }) {
             {inGroup.map((p) => (
               <li key={p.id} className="flex items-center gap-2 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                {canEdit && <button type="button" disabled={pending} aria-label={`Remove ${p.name} from ${group.name}`} title="Remove from group" onClick={() => run(() => setMember(group.id, p.id, false))} className="flex size-7 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><X aria-hidden className="size-3.5" /></button>}
+                {canEdit && <button type="button" disabled={pending} aria-label={`Remove ${p.name} from ${group.name}`} title="Remove from group" onClick={() => run(() => setMember(group.id, p.id, false))} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><X aria-hidden className="size-3.5" /></button>}
               </li>
             ))}
           </ul>
@@ -231,7 +231,7 @@ export function InvitePanel() {
       )}
       {data.isOwner && !data.trial && (
         <label className="flex items-start gap-2 max-sm:min-h-11">
-          <input type="checkbox" checked={Boolean(data.joinDomain)} disabled={pending || (!data.joinDomain && !data.myDomain)} onChange={(e) => run(() => setDomainJoining(e.target.checked))} className="mt-0.5 size-4 accent-[var(--color-ink)]" />
+          <input type="checkbox" checked={Boolean(data.joinDomain)} disabled={pending || (!data.joinDomain && !data.myDomain)} onChange={(e) => run(() => setDomainJoining(e.target.checked))} className="mt-0.5 size-4 accent-[var(--foreground)]" />
           {data.joinDomain ? `People with an address at ${data.joinDomain} may ask to join` : data.myDomain ? `Let people with an address at ${data.myDomain} ask to join` : "Domain joining needs a verified company address"}
         </label>
       )}

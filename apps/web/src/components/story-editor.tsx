@@ -54,13 +54,13 @@ export function StoryEditor({ widget, data, m, onSave, saveLabel = "Apply" }: { 
       {!isLine && !composed && b.periods.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           <Labelled label="Breakdown of">
-            <select value={s.period ?? ""} onChange={(e) => set("period", e.target.value || null)} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+            <select value={s.period ?? ""} onChange={(e) => set("period", e.target.value || null)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
               <option value="">Latest ({periodLabel(b.periods[b.periods.length - 1], m.period, data.yearStart, true)})</option>
               {[...b.periods].reverse().map((p) => <option key={p} value={p}>{periodLabel(p, m.period, data.yearStart, true)}</option>)}
             </select>
           </Labelled>
           <Labelled label="Highlight">
-            <select value={s.highlight ?? ""} onChange={(e) => set("highlight", e.target.value || null)} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+            <select value={s.highlight ?? ""} onChange={(e) => set("highlight", e.target.value || null)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
               <option value="">Largest ({b.rows[0]?.label ?? "none"})</option>
               {b.rows.map((r) => <option key={r.label} value={r.label}>{r.label}</option>)}
             </select>
@@ -80,7 +80,7 @@ export function StoryEditor({ widget, data, m, onSave, saveLabel = "Apply" }: { 
                     const v = e.target.value;
                     set("callouts", callouts.map((x, j) => (j !== i ? x : v.startsWith("rule:") ? { ...x, period: "", rule: v.slice(5) as AnchorRule } : { text: x.text, period: v })));
                   }}
-                  className="h-9 w-28 shrink-0 rounded-[var(--radius-input)] border border-input bg-card px-1.5 text-xs"
+                  className="h-9 w-28 shrink-0 rounded-[var(--radius-control)] border border-input bg-card px-1.5 text-xs"
                 >
                   <optgroup label="Follows the data">
                     {RULES_FOR.period.map((r) => <option key={r.rule} value={`rule:${r.rule}`}>{r.label}</option>)}
@@ -90,14 +90,14 @@ export function StoryEditor({ widget, data, m, onSave, saveLabel = "Apply" }: { 
                   </optgroup>
                 </select>
                 <Input aria-label="Callout text" value={c.text} onChange={(e) => set("callouts", callouts.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-                <button type="button" aria-label="Remove callout" onClick={() => set("callouts", callouts.filter((_, j) => j !== i))} className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                <button type="button" aria-label="Remove callout" onClick={() => set("callouts", callouts.filter((_, j) => j !== i))} className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
               </li>
             ))}
           </ul>
           <button
             type="button"
             onClick={() => set("callouts", [...callouts, { period: series[series.length - 1]?.period ?? "", text: "" } as Callout])}
-            className="mt-1.5 inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-input)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="mt-1.5 inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-control)] px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <Plus aria-hidden className="size-3.5" /> Add callout
           </button>

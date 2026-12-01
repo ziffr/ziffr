@@ -45,9 +45,9 @@ function ResultActions({ item, pending, save }: { item: ResultItem; pending: boo
   return (
     <div className="space-y-1.5 text-xs text-muted-foreground">
       <div className="flex flex-wrap gap-2">
-        {done.widget && <button type="button" disabled={pending} onClick={save} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-stock)] px-3 text-sm text-foreground disabled:opacity-50"><BookmarkPlus className="size-3.5" /> Save as widget</button>}
+        {done.widget && <button type="button" disabled={pending} onClick={save} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground disabled:opacity-50"><BookmarkPlus className="size-3.5" /> Save as widget</button>}
         {done.recipe && (
-          <button type="button" onClick={() => download(`${entry.id}.analysis.json`, `${JSON.stringify(done.recipe, null, 2)}\n`)} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-stock)] px-3 text-sm text-foreground"><FileDown className="size-3.5" /> Download as Analysis Recipe</button>
+          <button type="button" onClick={() => download(`${entry.id}.analysis.json`, `${JSON.stringify(done.recipe, null, 2)}\n`)} className="stock flex min-h-9 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground"><FileDown className="size-3.5" /> Download as Analysis Recipe</button>
         )}
       </div>
       {!done.widget && <p>You can&rsquo;t save this one as a widget yet.</p>}
@@ -83,7 +83,7 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   };
   const body = `result-${item.key}`;
   return (
-    <section className="rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-card" aria-label={`Result: ${item.title}`}>
+    <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-card" aria-label={`Result: ${item.title}`}>
       <h3 ref={head} tabIndex={-1} className="m-0 text-sm font-medium outline-none">
         <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="flex w-full min-w-0 items-start gap-2 p-3 text-left">
           <ChevronDown aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />

@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-const field = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+const field = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** How many Approvers a template asks for. */
 const approversWanted = (t: WorkflowTemplateSummary) => t.body.steps.reduce((n, s) => (s.type === "approve" ? n + s.approvers : n), 0);

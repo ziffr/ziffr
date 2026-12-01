@@ -29,7 +29,7 @@ export default async function DashboardsPage() {
   const shared = dashboards.filter((d) => d.role !== "owner");
   const card = (d: DashboardAccess) => (
     <li key={d.id} className="relative">
-      <Link href={`/dashboards/${d.id}`} className="stock flex items-start gap-3 rounded-[var(--radius-card)] p-4 pr-12 no-underline transition-[transform,box-shadow] hover:-translate-y-px hover:[box-shadow:var(--edge-stock),var(--cast-stock-lift)]">
+      <Link href={`/dashboards/${d.id}`} className="stock flex items-start gap-3 rounded-[var(--radius-card)] p-4 pr-12 no-underline transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
         <LayoutDashboard aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 font-medium">{d.name}{d.id === home?.id && <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground"><Home aria-hidden className="size-3.5" /> Home</span>}</div>
@@ -54,7 +54,7 @@ export default async function DashboardsPage() {
         <Link href="/gallery" className={buttonVariants({ variant: "outline" })}>Gallery</Link>
       </PageHeader>
       {!dashboards.length ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-10 text-center">
+        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <LayoutDashboard aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No dashboards yet" : "Nothing has been shared with you yet"}</p>
           <p className="mt-1 text-sm text-muted-foreground">{can(actor, "create") ? "Name one above, or ask a colleague to share theirs with you." : "Ask whoever invited you."}</p>

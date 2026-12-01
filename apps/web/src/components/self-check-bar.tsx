@@ -22,7 +22,7 @@ export function SelfCheckBar({ actionId, value }: { actionId: number; value: num
   });
   const corrected = Number(text.replace(",", "."));
   return (
-    <div className="mt-4 rounded-[var(--radius-input)] border border-[var(--color-accent-2)] p-3 text-sm">
+    <div className="mt-4 rounded-[var(--radius-control)] border border-[var(--ring)] p-3 text-sm">
       <p className="font-medium">Check your value</p>
       <p className="text-xs text-muted-foreground">Nobody else can approve it, so you check it yourself. It is recorded as confirmed by you, not as approved.</p>
       {!correcting ? (

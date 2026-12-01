@@ -164,7 +164,7 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
     <div className="space-y-6">
       {!result && (
         <section
-          className={cn("stock space-y-3 rounded-[var(--radius-card)] p-5", dragging && "outline-2 outline-dashed outline-[var(--color-ink-2)]")}
+          className={cn("stock space-y-3 rounded-[var(--radius-card)] p-5", dragging && "outline-2 outline-dashed outline-[var(--foreground)]")}
           onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); setDragging(false); void takeFile(f); }}
@@ -289,7 +289,7 @@ function Rows({ report, done, pending, onToggle }: { report: PasteReport; done: 
           const name = g.metric?.name ?? "Not a Metric you can see here";
           return (
             <tbody key={g.metric?.id ?? "none"}>
-              <tr className="border-b bg-[var(--color-paper-2)]">
+              <tr className="border-b bg-[var(--muted)]">
                 {!done && (
                   <td className="px-3 py-2">
                     {places.length > 0 && <input type="checkbox" className="size-4" aria-label={`Record ${name}`} checked={!allOut} disabled={pending} onChange={(e) => onToggle(places, !e.target.checked)} />}

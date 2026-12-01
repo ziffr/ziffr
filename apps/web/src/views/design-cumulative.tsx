@@ -46,9 +46,9 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
   const x = (at: number) => L + (model.slots > 1 ? (at / (model.slots - 1)) * (W - L - R) : 0);
   const y = (n: number) => H - B - (n / top) * (H - B - T);
   const stroke: Record<string, { color: string; width: number; dash?: string; opacity?: number }> = {
-    now: { color: model.status === "off" ? "var(--color-error)" : model.status === "on" ? "var(--color-success)" : "var(--color-data)", width: 2.4 },
-    plan: { color: "var(--color-ink)", width: 1.4, dash: "5 3" },
-    last: { color: "var(--color-muted)", width: 1.4, opacity: 0.7 },
+    now: { color: model.status === "off" ? "var(--bad)" : model.status === "on" ? "var(--good)" : "var(--chart-1)", width: 2.4 },
+    plan: { color: "var(--foreground)", width: 1.4, dash: "5 3" },
+    last: { color: "var(--muted-foreground)", width: 1.4, opacity: 0.7 },
   };
   // The labels at the line ends, pushed apart so that none is written over another and kept inside the chart.
   const spread = (tags: Tag[]): Tag[] => {
@@ -72,11 +72,11 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
           {[0, 0.5, 1].map((f) => (
             <g key={f}>
-              <line x1={L} x2={W - R} y1={y(top * f)} y2={y(top * f)} stroke="var(--color-rule)" strokeWidth={0.8} />
-              <text x={L - 4} y={y(top * f) + 3} textAnchor="end" fontSize={fs * 0.9} fill="var(--color-muted)" fontFamily="var(--font-outlier)">{formatValue(m, top * f, data.numberStyle)}</text>
+              <line x1={L} x2={W - R} y1={y(top * f)} y2={y(top * f)} stroke="var(--border)" strokeWidth={0.8} />
+              <text x={L - 4} y={y(top * f) + 3} textAnchor="end" fontSize={fs * 0.9} fill="var(--muted-foreground)" fontFamily="var(--font-mono)">{formatValue(m, top * f, data.numberStyle)}</text>
             </g>
           ))}
-          {model.ticks.filter((t, i, all) => detail !== "narrow" || i % Math.ceil(all.length / 4) === 0).map((t) => <text key={t.at} x={x(t.at)} y={H - fs * 0.7} textAnchor={t.at === 0 ? "start" : "middle"} fontSize={fs * 0.9} fill="var(--color-muted)">{t.label}</text>)}
+          {model.ticks.filter((t, i, all) => detail !== "narrow" || i % Math.ceil(all.length / 4) === 0).map((t) => <text key={t.at} x={x(t.at)} y={H - fs * 0.7} textAnchor={t.at === 0 ? "start" : "middle"} fontSize={fs * 0.9} fill="var(--muted-foreground)">{t.label}</text>)}
           {[...model.lines].reverse().map((l) => {
             const s = stroke[l.key];
             const last = l.points.at(-1)!;
@@ -88,8 +88,8 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
             );
           })}
           {tags.map((t) => (
-            <text key={t.key} x={W - R + 8} y={t.y + fs * 0.8} fontSize={fs} fill="var(--color-ink)">
-              {t.lines.map((s, i) => <tspan key={i} x={W - R + 8} dy={i === 0 ? 0 : line} fontWeight={i === 0 ? 600 : 400} fill={i === 0 ? t.color : "var(--color-muted)"}>{s}</tspan>)}
+            <text key={t.key} x={W - R + 8} y={t.y + fs * 0.8} fontSize={fs} fill="var(--foreground)">
+              {t.lines.map((s, i) => <tspan key={i} x={W - R + 8} dy={i === 0 ? 0 : line} fontWeight={i === 0 ? 600 : 400} fill={i === 0 ? t.color : "var(--muted-foreground)"}>{s}</tspan>)}
             </text>
           ))}
         </svg>

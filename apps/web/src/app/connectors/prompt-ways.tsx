@@ -5,7 +5,7 @@
 import { CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { MAX_PROMPT_WAYS, PROMPT_WAYS } from "@ziffr/core/prompt-route";
 
-const SELECT = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 font-normal disabled:opacity-70";
+const SELECT = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 font-normal disabled:opacity-70";
 
 /** The ways chosen for Prompts in order, with a select for each; `list` is empty when the person leaves it to the team.
  * `onChange` gets the whole new list, or null to go back to the team default. */

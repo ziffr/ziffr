@@ -28,7 +28,7 @@ import { readWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } fr
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
 import { setAttainmentMethod } from "./workspace-settings";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
 import { addSubmitters, createMetric, saveSeriesRows, type MetricEffects } from "./metrics";

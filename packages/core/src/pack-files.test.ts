@@ -5,9 +5,9 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { checkMetricFile, checkMetricFileValue, METRIC_FILE_SCHEMA, type MetricFile } from "./metric-file";
 import { checkDashboardTemplateFile, checkDashboardTemplateFileValue, DASHBOARD_TEMPLATE_SCHEMA, type DashboardTemplateFile } from "./dashboard-template-file";
-import { checkThemeFile, checkThemeFileValue, themeFromFile, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file";
+import { checkThemeFile, checkThemeFileValue, themeFromFile, themeToFile, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file";
 import { BUILT_IN_DASHBOARD_TEMPLATES } from "./built-in-dashboard-templates";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { EXAMPLE as VIEW } from "./view-design.test";
 import { checkDeckTemplateFile, checkDeckTemplateFileValue, deckTemplateFromFile, DECK_TEMPLATE_SCHEMA, type DeckTemplateFile } from "./deck-template-file";
@@ -299,11 +299,7 @@ describe("what Ziffr has today, as files", () => {
 
   it("holds the starter Theme", () => {
     const t = STARTER_THEME.tokens;
-    const file: ThemeFile = {
-      format: "ziffr.theme/1", name: STARTER_THEME.name,
-      colors: { canvas: t.canvas, surface: t.surface, ink: t.ink, muted: t.muted, rule: t.rule, accent: t.accent, good: t.good, bad: t.bad, band: t.band, data: t.data },
-      fonts: { heading: t.fontHeading, body: t.fontBody, figures: t.fontFigures }, radius: t.radius, cards: t.cards,
-    };
+    const file = themeToFile(STARTER_THEME.name, t, STARTER_THEME.slides);
     expect(checkThemeFile(text(file)).ok).toBe(true);
     expect(themeFromFile(file).tokens).toEqual(cleanTokens(t));
   });

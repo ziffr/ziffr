@@ -7,7 +7,7 @@ import { Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** The look of what a row's menu holds: full width under the row. */
-export const MENU_PANEL = "flex w-full min-w-0 flex-wrap items-start justify-end gap-2 border-t border-dashed border-[var(--color-rule)] pt-3";
+export const MENU_PANEL = "flex w-full min-w-0 flex-wrap items-start justify-end gap-2 border-t border-dashed border-[var(--border)] pt-3";
 
 /** The menu of the row called `name`: the button that opens it and what its panel takes. Escape closes it. */
 export function useRowMenu(name: string) {

@@ -2,7 +2,7 @@
 // Widgets, stories and slides only use tokens, so one wrapper repaints all of them. Pure.
 import type { SlideTone } from "@ziffr/pack/slide-element";
 import { mixHex } from "@ziffr/pack/theme-dark";
-import type { FontId, SlideDesign, Theme, ThemeDarkColours, ThemeSlides, ThemeTokens } from "./types";
+import type { FontId, SlideDesign, Theme, ThemeDarkColours, ThemeTokens } from "./types";
 
 type Font = { label: string; stack: string; href?: string; /** The name PowerPoint looks for. */ office: string; kind: "sans" | "serif" | "mono" };
 const G = (family: string) => `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
@@ -81,11 +81,11 @@ export function slideTones(t: ThemeTokens): Record<SlideTone | "bad-soft", strin
   };
 }
 
-/** Every token the content uses, including the UI kit's aliases (they resolve where they are declared). */
-/** CSS custom properties and the two direct styles a theme sets on the element that holds content. With `dark` (the
- * Theme's dark variant, #583) every colour is `light-dark(designed, dark)`: the browser picks by the colour scheme the
- * page inherits from the viewer's Appearance (appearance.css), so the first paint is right with no script. Without it
- * the Theme is always as designed. */
+/** CSS custom properties and the two direct styles a theme sets on the element that holds content: every shadcn colour
+ * name of @ziffr/design-tokens, Ziffr's own beside them, the fonts and the radii (spec 0079). With `dark` (the Theme's
+ * dark variant, #583) every colour is `light-dark(designed, dark)`: the browser picks by the colour scheme the page
+ * inherits from the viewer's Appearance, so the first paint is right with no script. Without it the Theme is always as
+ * designed. */
 export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Record<string, string | number | undefined> {
   // The colours Slide Elements name. In the dark variant the cover stays as designed (it is a dark panel already) unless
   // the dark colours name it; the rest follows the dark colours.
@@ -98,25 +98,29 @@ export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Recor
   const heading = fontOf(t.fontHeading)?.stack ?? FONTS.inter.stack;
   const body = fontOf(t.fontBody)?.stack ?? FONTS.inter.stack;
   const figures = fontOf(t.fontFigures)?.stack ?? body;
-  const paper2 = mix(t.ink, t.surface, 5);
-  const paper3 = mix(t.ink, t.surface, 9);
-  const rule2 = mix(t.ink, t.rule, 12);
-  const edge = { paper: undefined, flat: `0 0 0 1px ${t.rule}`, plain: "none" }[t.cards];
+  const quiet = mix(t.ink, t.surface, 5);
+  const hover = mix(t.ink, t.surface, 9);
+  // A Theme may name fewer than five data colours: the rest come from its other colours.
+  const chart = [t.ink, t.muted, t.rule, t.muted, t.accent].map((fallback, i) => [`--chart-${i + 1}`, t.data[i] ?? fallback]);
   const vars: Record<string, string | number | undefined> = {
-    "--color-desk": t.canvas, "--color-cotton": t.surface, "--color-paper": t.surface, "--color-paper-2": paper2, "--color-paper-3": paper3,
-    "--color-ink": t.ink, "--color-ink-2": t.ink, "--color-print": t.ink, "--color-muted": t.muted,
-    "--color-rule": t.rule, "--color-rule-2": rule2, "--color-accent-2": t.accent,
-    "--color-error": t.bad, "--color-success": t.good, "--color-band": t.band,
-    "--color-data": t.data[0] ?? t.ink, "--color-data-2": t.data[1] ?? t.muted, "--color-data-3": t.data[2] ?? t.rule, "--color-data-4": t.data[3] ?? t.muted,
     "--background": t.canvas, "--foreground": t.ink, "--card": t.surface, "--card-foreground": t.ink,
-    "--muted": paper2, "--muted-foreground": t.muted, "--secondary": paper3, "--secondary-foreground": t.ink, "--accent": paper3, "--accent-foreground": t.ink,
-    "--border": t.rule, "--input": t.muted, "--destructive": t.bad,
-    "--chart-1": t.data[0], "--chart-2": t.data[1], "--chart-3": t.data[2], "--chart-4": t.data[3], "--chart-5": t.accent,
-    "--font-display": heading, "--font-heading": heading, "--font-body": body, "--font-sans": body, "--font-outlier": figures, "--font-deck": body,
+    // Popups opened from a themed area take these with them (apps/web components/ui/themed-portal.tsx).
+    "--popover": t.surface, "--popover-foreground": t.ink, "--primary": t.ink, "--primary-foreground": t.surface,
+    "--secondary": hover, "--secondary-foreground": t.ink, "--muted": quiet, "--muted-foreground": t.muted,
+    "--accent": hover, "--accent-foreground": t.ink, "--destructive": t.bad, "--destructive-foreground": t.surface,
+    "--border": t.rule, "--input": t.muted, "--ring": t.accent,
+    ...Object.fromEntries(chart),
+    "--sidebar": t.surface, "--sidebar-foreground": t.ink, "--sidebar-primary": t.ink, "--sidebar-primary-foreground": t.surface,
+    "--sidebar-accent": hover, "--sidebar-accent-foreground": t.ink, "--sidebar-border": t.rule, "--sidebar-ring": t.accent,
+    "--good": t.good, "--good-ground": mix(t.good, t.surface, 10), "--bad": t.bad, "--bad-ground": mix(t.bad, t.surface, 8),
+    "--target-band": t.band, "--slide-soft": tones["--tone-soft"],
+    "--font-heading": heading, "--font-sans": body, "--font-mono": figures, "--font-deck": body,
     "--tl-font-sans": body, "--tl-font-serif": heading,
     ...tones, "--slide-heading": heading, "--slide-body": body,
-    "--radius-card": `${t.radius}px`, "--radius-input": `${Math.round(t.radius * 0.75)}px`, "--radius-stock": `${t.radius}px`, "--radius": `${t.radius}px`,
-    ...(t.cards === "paper" ? {} : { "--tex-cotton": "none", "--tex-desk": "none", "--edge-stock": edge, "--cast-stock": "none", "--cast-stock-lift": "none" }),
+    // The Theme's radius is a card's; controls take two thirds of it, as in Ziffr's own tokens.
+    "--radius-card": `${t.radius}px`, "--radius-control": `${Math.round((t.radius * 2) / 3)}px`, "--radius": `${Math.round((t.radius * 2) / 3)}px`,
+    // A hairline and a soft shadow are what `.stock` draws by itself (globals.css); only plain cards take the edge away.
+    ...(t.cards === "plain" ? { "--card-edge": "none" } : {}),
   };
   return { ...vars, color: t.ink, fontFamily: body };
 }
@@ -130,15 +134,3 @@ export function isDark(t: ThemeTokens) {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
 }
-
-/** The Theme every new Workspace starts with: Coral, with nothing of any other workspace (no logo, no footer). */
-export const STARTER_THEME: { name: string; tokens: ThemeTokens; slides: ThemeSlides } = {
-  name: "Coral",
-  tokens: {
-    canvas: "#F0EBE7", surface: "#FDFBF8", ink: "#221B19", muted: "#615955", rule: "#D9D3CF", accent: "#BB3D31",
-    data: ["#312926", "#8C7B6E", "#C7BFBA", "#5E7C6B"], good: "#21763C", bad: "#BE2323", band: "#E8E1DD",
-    // Figures in the body font (with tabular digits): monospaced numbers read like code.
-    fontHeading: "inter", fontBody: "inter", fontFigures: "inter", radius: 8, cards: "paper",
-  },
-  slides: { background_image: null, logo: null, logo_ratio: 3, logo_position: "top-right", logo_width: 140, footer: "", show_slide_number: true, title_size: 56, body_size: 24 },
-};

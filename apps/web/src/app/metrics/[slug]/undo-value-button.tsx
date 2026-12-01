@@ -54,7 +54,7 @@ export function UndoNotes({ offers }: { offers: UndoOffer[] }) {
   return (
     <ul className="mb-4 flex flex-col gap-2">
       {offers.map((offer) => (
-        <li key={offer.recording} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] px-3 py-2 text-sm">
+        <li key={offer.recording} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-sm">
           <span className="min-w-0 break-words">You sent {offer.value === null ? "an addition" : <span className="fig">{offer.value}</span>} for {offer.periodLabel}. You can undo it for 24 hours after sending.</span>
           <UndoValue offer={offer} />
         </li>

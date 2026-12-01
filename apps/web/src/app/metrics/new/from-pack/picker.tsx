@@ -51,11 +51,11 @@ export function PackPicker({ pack, max }: { pack: PickPack; max: number }) {
   return (
     <section aria-label={pack.name} className="stock rounded-[var(--radius-card)] p-4 sm:p-5">
       <h2 className="font-medium break-words">{pack.name}</h2>
-      <ul className="mt-2 divide-y divide-[var(--color-rule-2)]">
+      <ul className="mt-2 divide-y divide-[var(--border)]">
         {pack.entries.map((e) => (
           <li key={e.key}>
             <label className="flex min-h-11 items-start gap-3 py-2 text-sm">
-              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]" checked={all.has(e.key)} disabled={busy || needed.has(e.key) || e.onePer !== null} onChange={(ev) => toggle(e.key, ev.target.checked)} />
+              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" checked={all.has(e.key)} disabled={busy || needed.has(e.key) || e.onePer !== null} onChange={(ev) => toggle(e.key, ev.target.checked)} />
               <span className="min-w-0 break-words">
                 <span className="block font-medium">{e.name}</span>
                 <span className="block text-xs text-muted-foreground">
@@ -74,7 +74,7 @@ export function PackPicker({ pack, max }: { pack: PickPack; max: number }) {
       {all.size > max && <p role="alert" className="mt-2 text-sm">Pick fewer: at most {max} Metrics are made at once, needed ones included.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
       {asking ? (
-        <div role="group" aria-label="Make a second time?" className="mt-3 rounded-[var(--radius-input)] border border-input p-3 text-sm">
+        <div role="group" aria-label="Make a second time?" className="mt-3 rounded-[var(--radius-control)] border border-input p-3 text-sm">
           <p role="alert" className="break-words">Already made: <strong>{second.map((e) => e.name).join(", ")}</strong>. Going on makes a second one of {second.length === 1 ? "it" : "each"}; a calculated Metric you make here reads the new ones.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button className="max-sm:min-h-11 max-sm:w-full" onClick={() => make(second.map((e) => e.key))}>{count} anyway</Button>
@@ -105,7 +105,7 @@ function Already({ made }: { made: PickEntry["made"] }) {
 /** What was made, with what to do next. */
 function Made({ made }: { made: PickResult }) {
   return (
-    <div role="status" className="mt-3 rounded-[var(--radius-input)] border border-input p-3 text-sm">
+    <div role="status" className="mt-3 rounded-[var(--radius-control)] border border-input p-3 text-sm">
       <p className="font-medium">Made. You own them; nobody is asked for a value yet.</p>
       <ul className="flex flex-wrap gap-x-4">
         {made.metrics.map((m) => <li key={m.slug}><Link href={`/metrics/${m.slug}`} className={link}>{m.name}</Link></li>)}

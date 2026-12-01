@@ -19,7 +19,7 @@ export function Choices({ label, options, current, make }: { label: string; opti
   return (
     <nav aria-label={label} className="flex flex-wrap items-center gap-1 text-sm">
       {options.map((o) => (
-        <Link key={o.id} href={make(o.id)} aria-current={o.id === current ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] border px-3 sm:min-h-0 sm:px-2 sm:py-0.5", o.id === current ? "border-foreground font-semibold" : "border-[var(--color-rule-2)] text-muted-foreground hover:text-foreground")}>{o.label}</Link>
+        <Link key={o.id} href={make(o.id)} aria-current={o.id === current ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 sm:min-h-0 sm:px-2 sm:py-0.5", o.id === current ? "border-foreground font-semibold" : "border-[var(--border)] text-muted-foreground hover:text-foreground")}>{o.label}</Link>
       ))}
     </nav>
   );
@@ -31,11 +31,11 @@ export function Pick({ name, label, value, options, sp }: { name: keyof Params; 
     <form action="/schedule" className="flex items-center gap-1 text-sm max-sm:w-full">
       {Object.entries(sp).filter(([k, v]) => k !== name && v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <label className="text-muted-foreground max-sm:w-20 max-sm:shrink-0" htmlFor={`pick-${name}`}>{label}</label>
-      <select id={`pick-${name}`} name={name} defaultValue={value} className="rounded-[var(--radius-input)] border border-[var(--color-rule-2)] bg-card px-1.5 py-0.5 max-sm:min-w-0 max-sm:flex-1">
+      <select id={`pick-${name}`} name={name} defaultValue={value} className="rounded-[var(--radius-control)] border border-[var(--border)] bg-card px-1.5 py-0.5 max-sm:min-w-0 max-sm:flex-1">
         <option value="">All</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
-      <button type="submit" className="rounded-[var(--radius-input)] border border-[var(--color-rule-2)] px-2 py-0.5 text-muted-foreground hover:text-foreground max-sm:shrink-0 max-sm:px-3">Show</button>
+      <button type="submit" className="rounded-[var(--radius-control)] border border-[var(--border)] px-2 py-0.5 text-muted-foreground hover:text-foreground max-sm:shrink-0 max-sm:px-3">Show</button>
     </form>
   );
 }

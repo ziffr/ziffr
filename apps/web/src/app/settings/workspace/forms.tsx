@@ -13,7 +13,7 @@ import {
   type WorkspaceProfile,
 } from "@ziffr/core/workspace-profile";
 
-const field = "mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
+const field = "mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 const save = async (f: () => Promise<unknown>) => {
   try { unwrap(await f()); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); }
 };

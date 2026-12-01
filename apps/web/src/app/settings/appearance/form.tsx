@@ -9,9 +9,9 @@ import { cn } from "@/lib/utils";
 
 /** A miniature page in the look a choice stands for; System shows half light, half dark. Drawn with fixed colours on purpose: it shows the other looks whatever the page is drawn in. */
 const PREVIEWS: Record<Appearance, { bg: string; card: string; ink: string; line: string }> = {
-  system: { bg: "#f5f1ee", card: "#fdfbf8", ink: "#2a2420", line: "#d9d2cb" },
-  light: { bg: "#f5f1ee", card: "#fdfbf8", ink: "#2a2420", line: "#d9d2cb" },
-  dark: { bg: "#1c1917", card: "#262220", ink: "#ece8e4", line: "#4a423d" },
+  system: { bg: "#f4f3ef", card: "#ffffff", ink: "#1c1b18", line: "#e3e1d9" },
+  light: { bg: "#f4f3ef", card: "#ffffff", ink: "#1c1b18", line: "#e3e1d9" },
+  dark: { bg: "#131210", card: "#1c1b18", ink: "#f0eee8", line: "#34322b" },
   contrast: { bg: "#ffffff", card: "#ffffff", ink: "#000000", line: "#000000" },
 };
 
@@ -26,7 +26,7 @@ function Preview({ choice }: { choice: Appearance }) {
     </g>
   );
   return (
-    <svg viewBox="0 0 120 72" aria-hidden className="h-auto w-full rounded-[var(--radius-input)]">
+    <svg viewBox="0 0 120 72" aria-hidden className="h-auto w-full rounded-[var(--radius-control)]">
       {choice === "system" ? (
         <>
           <defs><clipPath id="left"><rect width="60" height="72" /></clipPath><clipPath id="right"><rect x="60" width="60" height="72" /></clipPath></defs>

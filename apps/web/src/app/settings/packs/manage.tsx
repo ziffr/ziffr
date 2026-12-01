@@ -25,7 +25,7 @@ const OUTCOME: Record<UpdateItem["outcome"], string> = {
 function Problems({ problems }: { problems: Problem[] }) {
   if (!problems.length) return null;
   return (
-    <div role="alert" className="w-full min-w-0 rounded-[var(--radius-input)] border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
+    <div role="alert" className="w-full min-w-0 rounded-[var(--radius-control)] border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
       <p className="font-medium">This file is not a version Ziffr can install:</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">{problems.map((p, i) => <li key={i}>{p.line ? `Line ${p.line}: ` : ""}{p.path ? <code>{p.path}</code> : null} {p.message}</li>)}</ul>
     </div>
@@ -74,10 +74,10 @@ export function PackActions({ installId, name, children }: { installId: number; 
             <DialogTitle>Update {plan.name} from {plan.from} to {plan.to}</DialogTitle>
             <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Pack, such as Metrics or dashboards, changes.</DialogDescription>
             <LogoChange logo={plan.logo} author={plan.author} />
-            {plan.major && <p className="flex gap-2 rounded-[var(--radius-input)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> A new major version: it may change how things look or work.</p>}
-            <p className="flex gap-2 rounded-[var(--radius-input)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
+            {plan.major && <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> A new major version: it may change how things look or work.</p>}
+            <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
             {plan.assistantTexts.length > 0 && (
-              <div className="rounded-[var(--radius-input)] border border-input p-2.5 text-sm">
+              <div className="rounded-[var(--radius-control)] border border-input p-2.5 text-sm">
                 <p className="font-medium">Words aimed at AI assistants</p>
                 <ul className="mt-1 space-y-1 text-xs">{plan.assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>
               </div>
@@ -86,7 +86,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1 font-medium">Item</th><th className="py-1 font-medium">In the new version</th><th className="py-1 font-medium">Here</th></tr></thead>
               <tbody>
                 {plan.items.map((i) => (
-                  <tr key={i.key} className="border-t border-[var(--color-rule)]">
+                  <tr key={i.key} className="border-t border-[var(--border)]">
                     <td className="py-1.5 pr-2">{i.name}<span className="block text-xs text-muted-foreground">{KIND[i.kind]}</span></td>
                     <td className="py-1.5 pr-2 capitalize">{i.change}</td>
                     <td className="py-1.5">{OUTCOME[i.outcome]}</td>
@@ -96,8 +96,8 @@ export function PackActions({ installId, name, children }: { installId: number; 
             </table>
             {plan.blocked ? <p role="alert" className="text-sm font-medium">{plan.blocked}</p> : (
               <div className="space-y-2 text-sm">
-                <label className="flex items-start gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> I install a file the Marketplace did not check.</label>
-                {plan.assistantTexts.length > 0 && <label className="flex items-start gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> I read the words aimed at assistants.</label>}
+                <label className="flex items-start gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I install a file the Marketplace did not check.</label>
+                {plan.assistantTexts.length > 0 && <label className="flex items-start gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I read the words aimed at assistants.</label>}
               </div>
             )}
             <div className="flex justify-end gap-2">
@@ -118,8 +118,8 @@ export function PackActions({ installId, name, children }: { installId: number; 
               <div><p className="font-medium">Kept, no longer from the Pack</p>{leaving.keep.length ? <ul className="list-disc pl-5">{leaving.keep.map((k, i) => <li key={i}>{k.name} <span className="text-muted-foreground">({KIND[k.kind]}, {k.why === "changed" ? "changed here" : "in use"})</span></li>)}</ul> : <p className="text-muted-foreground">Nothing.</p>}</div>
             </div>
             {leaving.logo && (
-              <label className="flex items-start gap-2 rounded-[var(--radius-input)] border border-input p-2.5 text-sm">
-                <input type="checkbox" checked={dropLogo} onChange={(e) => setDropLogo(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" />
+              <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-input p-2.5 text-sm">
+                <input type="checkbox" checked={dropLogo} onChange={(e) => setDropLogo(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" />
                 <span>Also remove {leaving.logo.author}&rsquo;s logo from {leaving.logo.themes.length === 1 ? "this Theme" : "these Themes"}: {leaving.logo.themes.join(", ")}. A Theme whose logo is exactly the same picture counts as the Pack&rsquo;s; a different logo you chose stays.</span>
               </label>
             )}

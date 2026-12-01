@@ -19,7 +19,7 @@ export type FillPastWays = { paste: boolean; assistant: boolean; system: boolean
 /** One way: what it is, in a sentence, and its one button. */
 function Way({ icon, title, children, action }: { icon: React.ReactNode; title: string; children: React.ReactNode; action: React.ReactNode }) {
   return (
-    <li className="flex items-start gap-3 rounded-[var(--radius-input)] border border-input p-3 max-sm:flex-wrap">
+    <li className="flex items-start gap-3 rounded-[var(--radius-control)] border border-input p-3 max-sm:flex-wrap">
       <span className="mt-0.5 text-muted-foreground" aria-hidden>{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>

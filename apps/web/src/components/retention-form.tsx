@@ -15,7 +15,7 @@ import { DELETE_WORD, dayWords, needsConfirmation, retentionWords } from "@ziffr
 import type { RetentionPreview, WorkspaceRetentionPreview } from "@ziffr/core/retention-setting";
 import type { Aggregation, Period } from "@ziffr/core/types";
 
-const field = "mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
+const field = "mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 const YEARS = [2, 3, 5, 7, 10];
 const ALL_SPANS: CondenseInto[] = ["week", "month", "quarter", "year"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -193,10 +193,10 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
       <p>Now: {retentionWords(retention)}.</p>
       {retention && <p className="text-xs text-muted-foreground">A daily job does it, in small steps, so a first run over many years of values takes several days.{status?.lastRunOn && <> It last looked on {dayWords(status.lastRunOn)}.</>}</p>}
       {status?.note && (
-        <p role="status" className="mt-2 rounded-[var(--radius-input)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-3">{status.stopped ? <strong>Stopped. </strong> : null}{status.note}</p>
+        <p role="status" className="mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--muted)] p-3">{status.stopped ? <strong>Stopped. </strong> : null}{status.note}</p>
       )}
       {pending && (
-        <div role="status" className="mt-2 rounded-[var(--radius-input)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-3">
+        <div role="status" className="mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--muted)] p-3">
           <p className="font-medium">{retentionWords(pending.retention)}</p>
           <p>{pending.note}</p>
           {canSet && pending.cancellable && <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={cancel}>Cancel</Button>}
@@ -278,7 +278,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
             {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Apply to existing Metrics…</Button>}
           </div>
           {shown && (
-            <div className="space-y-3 rounded-[var(--radius-input)] border border-[var(--color-rule-2)] p-3">
+            <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3">
               <AllCounts p={shown} />
               <Button size="sm" disabled={busy || shown.applies === 0} onClick={() => setOpen(true)}>Turn on for {plural(shown.applies, "Metric")}…</Button>
             </div>

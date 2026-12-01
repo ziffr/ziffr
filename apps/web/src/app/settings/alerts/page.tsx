@@ -23,7 +23,7 @@ export default async function AlertsPage() {
           You can hold {perPerson} Alerts in a Workspace, at most {ALERTS_PER_METRIC} on one Metric, and are sent at most {perDay} Alert messages a day (you can lower it under <Link href="/settings/profile" className="underline">Your limits</Link>). You hold {alerts.length} you can see now. Set one with <strong>Alert me…</strong> on a Metric&rsquo;s page.
         </p>
         {alerts.length === 0 ? (
-          <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm text-muted-foreground">No Alerts yet. Open a <Link href="/metrics" className="underline">Metric</Link> and choose Alert me….</p>
+          <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm text-muted-foreground">No Alerts yet. Open a <Link href="/metrics" className="underline">Metric</Link> and choose Alert me….</p>
         ) : (
           <AlertRows alerts={alerts} showMetric webhooks={webhooks} offerTeams={teamsPreview()} />
         )}

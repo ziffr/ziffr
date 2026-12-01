@@ -62,7 +62,7 @@ function SlopeChart({ model }: { model: Extract<ReturnType<typeof slopeModel>, {
   const right = W * (detail === "full" ? 0.6 : detail === "mid" ? 0.68 : 0.72);
   const maxLeft = left - 8;
   const maxRight = W - right - 8;
-  const tone = (r: SlopeRow) => (r.mark ? "var(--color-accent)" : "var(--color-data)");
+  const tone = (r: SlopeRow) => (r.mark ? "var(--ring)" : "var(--chart-1)");
   const rows = model.rows;
   // Labels spaced apart in pixels: a line of type each, two for a highlighted row's right label (its value and its words).
   const line = fs * 1.3;
@@ -78,13 +78,13 @@ function SlopeChart({ model }: { model: Extract<ReturnType<typeof slopeModel>, {
       <div ref={box} className="relative min-h-[5rem] w-full flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
           {headings && (
-            <g fontSize={fs} fill="var(--color-muted)" fontWeight={600}>
+            <g fontSize={fs} fill="var(--muted-foreground)" fontWeight={600}>
               <text x={left} y={fs * 1.1} textAnchor="middle">{model.beforeLabel}</text>
               <text x={right} y={fs * 1.1} textAnchor="middle">{model.afterLabel}</text>
             </g>
           )}
-          <line x1={left} x2={left} y1={top - 4} y2={top + plotH + 4} stroke="var(--color-rule)" strokeWidth={1} />
-          <line x1={right} x2={right} y1={top - 4} y2={top + plotH + 4} stroke="var(--color-rule)" strokeWidth={1} />
+          <line x1={left} x2={left} y1={top - 4} y2={top + plotH + 4} stroke="var(--border)" strokeWidth={1} />
+          <line x1={right} x2={right} y1={top - 4} y2={top + plotH + 4} stroke="var(--border)" strokeWidth={1} />
           {rows.map((r, i) => (
             <g key={r.key}>
               {r.yBefore !== null && r.yAfter !== null && (
@@ -94,23 +94,23 @@ function SlopeChart({ model }: { model: Extract<ReturnType<typeof slopeModel>, {
               {r.yAfter !== null && <circle cx={right} cy={y(r.yAfter)} r={r.mark ? 3.6 : 2.8} fill={tone(r)} />}
               {beforeOf.has(i) && r.beforeText !== null && (
                 // Each label is its own text, isolated, so a name written right to left and its value never run together.
-                <text x={left - 8} y={beforeOf.get(i)! + fs / 3} textAnchor="end" fontSize={fs} fill="var(--color-ink)" style={{ unicodeBidi: "plaintext" }}>
+                <text x={left - 8} y={beforeOf.get(i)! + fs / 3} textAnchor="end" fontSize={fs} fill="var(--foreground)" style={{ unicodeBidi: "plaintext" }}>
                   <title>{r.name}</title>
                   {fit(r.name, maxLeft - (detail === "narrow" ? 0 : widthOf(r.beforeText, fs)) - (r.kind === "gone" && detail === "full" ? widthOf(`  ${r.change}`, fs) : 0) - 6, fs)}
                   {detail !== "narrow" && <>{" "}<tspan fontWeight={600}>{r.beforeText}</tspan></>}
-                  {r.kind === "gone" && detail === "full" && <tspan fill="var(--color-muted)">{`  ${r.change}`}</tspan>}
+                  {r.kind === "gone" && detail === "full" && <tspan fill="var(--muted-foreground)">{`  ${r.change}`}</tspan>}
                 </text>
               )}
               {afterOf.has(i) && (
                 <>
-                  <text x={right + 8} y={afterOf.get(i)! + fs / 3 - (r.mark && detail === "full" ? line / 2 : 0)} fontSize={fs} fill="var(--color-ink)" style={{ unicodeBidi: "plaintext" }}>
+                  <text x={right + 8} y={afterOf.get(i)! + fs / 3 - (r.mark && detail === "full" ? line / 2 : 0)} fontSize={fs} fill="var(--foreground)" style={{ unicodeBidi: "plaintext" }}>
                     <title>{`${r.name}: ${r.afterText ?? ""} ${r.change}`}</title>
                     {detail !== "narrow" && r.afterText !== null && <tspan fontWeight={600}>{fit(r.afterText, maxRight, fs)}</tspan>}
                     {/* The change follows the value when it fits beside it; a middle card keeps the percent and drops the amount. */}
-                    {changeWords(r, detail, maxRight, fs) && <tspan fill="var(--color-muted)" fontWeight={detail === "narrow" ? 600 : undefined}>{`${detail !== "narrow" && r.afterText ? "  " : ""}${changeWords(r, detail, maxRight, fs)}`}</tspan>}
+                    {changeWords(r, detail, maxRight, fs) && <tspan fill="var(--muted-foreground)" fontWeight={detail === "narrow" ? 600 : undefined}>{`${detail !== "narrow" && r.afterText ? "  " : ""}${changeWords(r, detail, maxRight, fs)}`}</tspan>}
                   </text>
                   {r.mark && detail === "full" && (
-                    <text x={right + 8} y={afterOf.get(i)! + fs / 3 + line / 2} fontSize={fs} fontWeight={600} fill="var(--color-ink)">{r.mark === "largest rise" ? "Largest rise" : "Largest fall"}</text>
+                    <text x={right + 8} y={afterOf.get(i)! + fs / 3 + line / 2} fontSize={fs} fontWeight={600} fill="var(--foreground)">{r.mark === "largest rise" ? "Largest rise" : "Largest fall"}</text>
                   )}
                 </>
               )}

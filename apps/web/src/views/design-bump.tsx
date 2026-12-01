@@ -57,7 +57,7 @@ function BumpChart({ v, model }: { v: DesignValues; model: Extract<ReturnType<ty
   // With many periods the names would touch: they are written on as many as have the room, and the newest always.
   const every = Math.max(1, Math.ceil((5.4 * fs * 0.85) / Math.max(1, (W - left - right) / Math.max(n - 1, 1))));
   const mover = rows.some((r) => r.up !== null);
-  const tone = (up: number | null) => (up !== null ? "var(--color-accent)" : mover ? "var(--color-muted)" : "var(--color-data)");
+  const tone = (up: number | null) => (up !== null ? "var(--ring)" : mover ? "var(--muted-foreground)" : "var(--chart-1)");
   // The mover is drawn last, so nothing covers it.
   const drawOrder = [...rows].sort((a, b) => Number(a.up !== null) - Number(b.up !== null));
   const nameMax = Math.max(4, Math.floor((right - 14) / (0.6 * fs * 0.9)) - (detail === "mid" ? 4 : 0));
@@ -75,12 +75,12 @@ function BumpChart({ v, model }: { v: DesignValues; model: Extract<ReturnType<ty
       }
     >
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
-          <line x1={left} x2={W - right} y1={bottom} y2={bottom} stroke="var(--color-rule)" strokeWidth={0.8} />
+          <line x1={left} x2={W - right} y1={bottom} y2={bottom} stroke="var(--border)" strokeWidth={0.8} />
           {Array.from({ length: lowest }, (_, k) => k + 1).map((rank) => (
-            <text key={rank} x={left - 5} y={y(rank) + fs * 0.3} textAnchor="end" fontSize={fs * 0.8} fill="var(--color-muted)">{rank}</text>
+            <text key={rank} x={left - 5} y={y(rank) + fs * 0.3} textAnchor="end" fontSize={fs * 0.8} fill="var(--muted-foreground)">{rank}</text>
           ))}
           {periods.map((p, i) => (n - 1 - i) % every === 0 && (
-            <text key={p.period} x={Math.min(W - fs * 2, Math.max(fs * 2, x(i)))} y={H - fs * 0.4} textAnchor="middle" fontSize={fs * 0.85} fill="var(--color-muted)">{p.label}</text>
+            <text key={p.period} x={Math.min(W - fs * 2, Math.max(fs * 2, x(i)))} y={H - fs * 0.4} textAnchor="middle" fontSize={fs * 0.85} fill="var(--muted-foreground)">{p.label}</text>
           ))}
           {drawOrder.map((r) => {
             const color = tone(r.up);
@@ -92,7 +92,7 @@ function BumpChart({ v, model }: { v: DesignValues; model: Extract<ReturnType<ty
                   <line key={i} x1={x(i - 1)} y1={y(r.ranks[i - 1]!)} x2={x(i)} y2={y(rank)} stroke={color} strokeWidth={width} strokeLinecap="round" />
                 ))}
                 {r.ranks.map((rank, i) => rank !== null && (
-                  <circle key={i} cx={x(i)} cy={y(rank)} r={r.up !== null ? 3 : 2.3} fill={color} stroke="var(--color-paper)" strokeWidth={0.8}>
+                  <circle key={i} cx={x(i)} cy={y(rank)} r={r.up !== null ? 3 : 2.3} fill={color} stroke="var(--card)" strokeWidth={0.8}>
                     <title>{`${r.label}, ${periods[i].label}: rank ${rank}, ${formatValue(m, r.values[i]!, data.numberStyle)}`}</title>
                   </circle>
                 ))}
@@ -106,14 +106,14 @@ function BumpChart({ v, model }: { v: DesignValues; model: Extract<ReturnType<ty
             return (
               <g key={r.label}>
                 {/* A short leader from the end of the line to its label when the label had to move to keep clear of another. */}
-                <line x1={x(lastAt) + 4} y1={y(r.end.rank)} x2={x(n - 1) + 8} y2={ly - 2} stroke="var(--color-rule)" strokeWidth={0.6} />
-                <text x={x(n - 1) + 10} y={ly + fs * 0.3} fontSize={fs * 0.95} fill="var(--color-ink)" fontWeight={r.up !== null ? 700 : 500}>
+                <line x1={x(lastAt) + 4} y1={y(r.end.rank)} x2={x(n - 1) + 8} y2={ly - 2} stroke="var(--border)" strokeWidth={0.6} />
+                <text x={x(n - 1) + 10} y={ly + fs * 0.3} fontSize={fs * 0.95} fill="var(--foreground)" fontWeight={r.up !== null ? 700 : 500}>
                   {`${name} · ${r.end.rank}`}
                   <title>{r.label}</title>
                 </text>
                 {detail === "full" && (
-                  <text x={x(n - 1) + 10} y={ly + fs * 1.3} fontSize={fs * 0.85} fill="var(--color-muted)">
-                    {r.up !== null ? <tspan fill="var(--color-ink)" fontWeight={700}>{`${upWords(r.up)} · `}</tspan> : null}
+                  <text x={x(n - 1) + 10} y={ly + fs * 1.3} fontSize={fs * 0.85} fill="var(--muted-foreground)">
+                    {r.up !== null ? <tspan fill="var(--foreground)" fontWeight={700}>{`${upWords(r.up)} · `}</tspan> : null}
                     {r.end.seen ? `last ${r.end.seen} · ` : ""}
                     {r.end.value}
                   </text>

@@ -20,7 +20,7 @@ const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "
 const NOUN: Record<string, string> = { metric: "Metric", dashboard: "dashboard", deck: "deck", group: "Group", person: "person", invitation: "invitation", access_key: "Access Key", workflow: "Workflow", workspace: "workspace", audit_log: "Audit Log" };
 /** A link in a row: 44 px tall to tap on a phone. */
 const TAP = "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
-const field = "h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+const field = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** The query string of a filter, with one part changed. */
 function query(f: AuditFilter, change: Record<string, string | number | null | undefined> = {}) {
@@ -161,7 +161,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </p>
       )}
       {events.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-6 text-sm text-muted-foreground">
+        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-6 text-sm text-muted-foreground">
           {filtered ? "Nothing matches this filter." : "Nothing recorded yet. Role changes, invitations, Shares, Groups, View Links, Access Keys, Locks, Approvals, Corrections, settings, exports and sign-ins show up here."}
         </p>
       ) : (

@@ -50,7 +50,7 @@ export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExpor
         </div>
       )}
       <div className="mt-6 flex flex-wrap gap-3">
-        {isOwner && <a href="/try/download" className="inline-flex h-9 items-center rounded-[var(--radius-input)] border border-input px-3 font-medium hover:bg-muted">Download your values</a>}
+        {isOwner && <a href="/try/download" className="inline-flex h-9 items-center rounded-[var(--radius-control)] border border-input px-3 font-medium hover:bg-muted">Download your values</a>}
         {isOwner && <EndTrialButton only={only} label="Delete it now" />}
       </div>
     </div>

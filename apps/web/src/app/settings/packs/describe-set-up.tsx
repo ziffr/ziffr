@@ -90,7 +90,7 @@ function Ask({ number, state, edit }: { number: SetUpState["numbers"][number]; s
     <li className="border-t border-border pt-1">
       <label className="flex min-h-11 cursor-pointer items-start gap-2 py-2 sm:min-h-0">
         <input type="checkbox" data-set-up-field={field} checked={Boolean(asked)} aria-describedby={own.length ? `${id}-problems` : undefined}
-          onChange={(e) => put(e.target.checked ? { question: "", name: "", every: spans.includes("quarter") ? "quarter" : spans[spans.length - 1] } : null)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]" />
+          onChange={(e) => put(e.target.checked ? { question: "", name: "", every: spans.includes("quarter") ? "quarter" : spans[spans.length - 1] } : null)} className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" />
         <span className="min-w-0 break-words">Ask for a target for &ldquo;{number.name}&rdquo;</span>
       </label>
       <Refused id={`${id}-problems`} problems={own} />
@@ -102,7 +102,7 @@ function Ask({ number, state, edit }: { number: SetUpState["numbers"][number]; s
             onChange={(name) => put({ ...asked, name })} />
           <label className="block text-xs font-medium">
             One answer for {number.name} holds for
-            <select data-set-up-field={`${field}.every`} value={asked.every} onChange={(e) => put({ ...asked, every: e.target.value as PackAskEvery })} className={cn(TEXT_FIELD, "block w-full rounded-[var(--radius-input)] border border-input bg-card px-2 sm:w-auto")}>
+            <select data-set-up-field={`${field}.every`} value={asked.every} onChange={(e) => put({ ...asked, every: e.target.value as PackAskEvery })} className={cn(TEXT_FIELD, "block w-full rounded-[var(--radius-control)] border border-input bg-card px-2 sm:w-auto")}>
               {spans.map((every) => <option key={every} value={every}>{EVERY[every]}</option>)}
             </select>
           </label>
@@ -125,7 +125,7 @@ export function PackSetUpFields<S extends SetUpState>({ state, setState }: Props
         <p className="text-xs text-muted-foreground">Whoever gets your Pack answers a few questions, one on each screen, before anything is made. Write as you would ask a colleague. All of it is optional: where you write nothing, Ziffr uses its own words. Anyone who gets the file reads what you write, so leave out names and email addresses. A Pack with any of this needs a newer Ziffr.</p>
       </div>
       {state.setUps.map((o) => (
-        <div key={o.installId} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-input)] bg-muted p-2.5 text-xs">
+        <div key={o.installId} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-xs">
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.name} {o.version}, installed here, has set-up questions. Take them over only if you may use its words. They replace what you wrote here.</span>
           <Button type="button" size="sm" variant="outline" className={TEXT_BUTTON} onClick={() => setState((s) => ({ ...s, setUp: o.setUp, setUpProblems: [] }))}>Use its set-up questions<span className="sr-only">: {o.name}</span></Button>
         </div>

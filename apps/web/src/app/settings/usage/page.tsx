@@ -47,10 +47,10 @@ export default async function UsagePage() {
       <PageHeader title="Usage" sub={sub} />
       <div className="max-w-3xl space-y-8">
         {u.countingSince ? (
-          <p className="text-sm text-[var(--color-ink-2)]">
+          <p className="text-sm text-[var(--foreground)]">
             Counting since {day(u.countingSince)}.{u.fillsInOn ? ` Ziffr suggests nothing before ${u.unusedDays} days of counting: the lists of what is not opened fill in on ${day(u.fillsInOn)}.` : ""}
           </p>
-        ) : <p className="text-sm text-[var(--color-ink-2)]">Ziffr has not counted anything yet. The lists of what is not opened fill in {u.unusedDays} days after it starts.</p>}
+        ) : <p className="text-sm text-[var(--foreground)]">Ziffr has not counted anything yet. The lists of what is not opened fill in {u.unusedDays} days after it starts.</p>}
 
         <List title={`Dashboards not opened for ${u.unusedDays} days`} empty={u.fillsInOn || !u.countingSince ? `Nothing is listed until ${u.unusedDays} days have been counted.` : "Every dashboard was opened."} items={u.notOpened.dashboards} href={(i) => `/dashboards/${i.id}`} />
         <List title={`Decks not opened for ${u.unusedDays} days`} empty={u.fillsInOn || !u.countingSince ? `Nothing is listed until ${u.unusedDays} days have been counted.` : "Every deck was opened."} items={u.notOpened.decks} href={(i) => `/decks/${i.id}`} />

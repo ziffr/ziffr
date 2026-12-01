@@ -23,7 +23,7 @@ export function TemplateMenu({ t, mine, people, shown = false, onDeleted }: { t:
     <>
       {dialog}
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`More for ${t.name}`} className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted", shown ? "max-lg:size-11" : "opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100")}>
+        <DropdownMenuTrigger aria-label={`More for ${t.name}`} className={cn("flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted", shown ? "max-lg:size-11" : "opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100")}>
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-48">

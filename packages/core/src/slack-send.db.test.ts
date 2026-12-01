@@ -8,7 +8,7 @@ import { MAX_ATTEMPTS } from "./mail";
 import { ask } from "./questions";
 import { finishSlackInstall, slackBot, startSlackInstall } from "./slack-connection";
 import { sendSlackDelivery, sendWaitingSlack, slackSends, SLACK_PER_RECIPIENT_PER_HOUR } from "./slack-send";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { DEMO_WORKSPACE_ID } from "./team";
 import type { Actor } from "./actor";
 import { fakeSlack } from "./test/fake-slack";

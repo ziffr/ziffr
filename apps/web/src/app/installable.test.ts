@@ -1,6 +1,7 @@
 // The installable web app (#143): the manifest's icons and colours, and the service worker's rule that it keeps
 // nothing but the offline page and stays out of sign-in, the API, MCP and server actions (public/sw.js).
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
@@ -39,16 +40,15 @@ describe("the manifest", () => {
   });
 
   it("takes its colours from the design tokens", () => {
-    const tokens = readFileSync(join(import.meta.dirname, "tokens.css"), "utf8");
-    const paper = /--color-paper:\s*oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)/.exec(tokens);
-    expect(paper).not.toBeNull();
-    const [, L, C, h] = paper!.map(Number);
-    expect(APP_COLOURS.background).toBe(oklchToHex(L / 100, C, h));
+    const tokens = readFileSync(createRequire(import.meta.url).resolve("@ziffr/design-tokens/tokens.css"), "utf8");
+    /** The page background of the first rule that starts with `selector`: the package's sRGB value. */
+    const ground = (selector: string) => tokens.slice(tokens.indexOf(selector)).match(/--background:\s*(#[0-9a-f]{6});/)?.[1];
+    expect(APP_COLOURS.background).toBe(ground(":root {\n  color-scheme: light;"));
+    expect(APP_COLOURS.backgroundDark).toBe(ground(':root[data-appearance="dark"]'));
     const appearance = readFileSync(join(import.meta.dirname, "appearance.css"), "utf8");
     /** The page backgrounds of an Appearance's blocks, in file order: for High contrast the light one, then the dark one. */
-    const papers = (name: string) => [...appearance.matchAll(new RegExp(`data-appearance="${name}"\\][^}]*?--color-paper:\\s*oklch\\(([\\d.]+)%\\s+([\\d.]+)\\s+([\\d.]+)\\)`, "g"))]
+    const papers = (name: string) => [...appearance.matchAll(new RegExp(`data-appearance="${name}"\\][^}]*?--background:\\s*oklch\\(([\\d.]+)%\\s+([\\d.]+)\\s+([\\d.]+)\\)`, "g"))]
       .map((m) => oklchToHex(Number(m[1]) / 100, Number(m[2]), Number(m[3])));
-    expect(papers("dark")[0]).toBe(APP_COLOURS.backgroundDark);
     expect(papers("contrast")).toEqual([APP_COLOURS.backgroundContrast, APP_COLOURS.backgroundContrastDark]);
   });
 

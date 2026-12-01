@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { setNumberStyle } from "@/app/settings-actions";
 import { NUMBER_STYLES, numberStyleExample, type NumberStyle } from "@ziffr/core/number-style";
 
-const field = "mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
+const field = "mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 
 /** "Numbers look like", with a form for Owners and Admins; while nothing is chosen it says where the style comes from. */
 export function NumberStyleForm({ style, chosen, country, canEdit }: { style: NumberStyle; chosen: boolean; country: string | null; canEdit: boolean }) {

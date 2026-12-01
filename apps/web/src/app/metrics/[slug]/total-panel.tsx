@@ -20,7 +20,7 @@ import type { Metric, Point } from "@ziffr/core/types";
 import type { PeriodChoice } from "../period-choices";
 import { TotalOpening } from "./total-opening";
 
-const select = "min-h-11 max-w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm";
+const select = "min-h-11 max-w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm";
 
 /** What the owner of an open Total confirms before changing what it adds up. */
 const CONFIRM = "I know that people who see this open Total learn the changed sums, and through them a single Metric’s numbers.";

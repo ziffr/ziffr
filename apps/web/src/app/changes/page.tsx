@@ -49,13 +49,13 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Changes" sub="Every change people made, and every number that was replaced. It cannot be edited." />
       <nav aria-label="Filter by person" className="mb-4 flex flex-wrap gap-1 text-sm">
-        <Link href="/changes" aria-current={!sp.who ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", !sp.who ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>Everyone</Link>
+        <Link href="/changes" aria-current={!sp.who ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", !sp.who ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>Everyone</Link>
         {people.filter((p) => authors.has(p.id)).map((p) => (
-          <Link key={p.id} href={`/changes?who=${p.id}`} aria-current={sp.who === p.id ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-input)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", sp.who === p.id ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>{p.name.split(" ")[0]}</Link>
+          <Link key={p.id} href={`/changes?who=${p.id}`} aria-current={sp.who === p.id ? "true" : undefined} className={cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", sp.who === p.id ? "stock font-medium" : "text-muted-foreground hover:bg-muted")}>{p.name.split(" ")[0]}</Link>
         ))}
       </nav>
       {items.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-6 text-sm text-muted-foreground">No changes yet. Edits to widgets, dashboards, decks, templates, themes and metric descriptions show up here, and so do replaced values.</p>
+        <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-6 text-sm text-muted-foreground">No changes yet. Edits to widgets, dashboards, decks, templates, themes and metric descriptions show up here, and so do replaced values.</p>
       ) : (
         <ol className="stock divide-y divide-border rounded-[var(--radius-card)]">
           {items.map((i, n) => (

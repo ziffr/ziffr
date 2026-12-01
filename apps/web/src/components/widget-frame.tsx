@@ -341,7 +341,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
             {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
             <DropdownMenu onOpenChange={(o) => { if (o) { setMenuOpened(true); } }}>
-              <DropdownMenuTrigger aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
+              <DropdownMenuTrigger aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">{items(DM)}</DropdownMenuContent>
@@ -540,22 +540,22 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         });
       }}
     >
-      <div className="flex rounded-[12px] bg-muted p-1 text-sm shadow-[var(--press-groove)]">
+      <div className="flex rounded-[12px] bg-muted p-1 text-sm">
         {(["question", "task"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={cn("min-h-8 flex-1 rounded-[var(--radius-input)] capitalize transition-colors", kind === k ? "stock font-medium" : "text-muted-foreground hover:text-foreground")}>{k}</button>
+          <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={cn("min-h-8 flex-1 rounded-[var(--radius-control)] capitalize transition-colors", kind === k ? "stock font-medium" : "text-muted-foreground hover:text-foreground")}>{k}</button>
         ))}
       </div>
       {row && <p className="text-xs text-muted-foreground">About <span className="font-medium text-foreground">{row}</span> in the breakdown</p>}
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label className="space-y-1">
           <span className="text-muted-foreground">About</span>
-          <select value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+          <select value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
             {pts.slice(0, 36).map((p) => <option key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</option>)}
           </select>
         </label>
         <label className="space-y-1">
           <span className="text-muted-foreground">{kind === "task" ? "Assign to" : "Ask"}</span>
-          <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2">
+          <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
             {others.map((p) => <option key={p.id} value={p.id}>{p.name.split(" ")[0]}</option>)}
           </select>
         </label>
@@ -566,14 +566,14 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
       )}
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         Who can read
-        <select value={readers} onChange={(e) => setReaders(e.target.value)} className="h-8 min-w-0 flex-1 rounded-[var(--radius-input)] border border-input bg-card px-2">
+        <select value={readers} onChange={(e) => setReaders(e.target.value)} className="h-8 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2">
           <option value="">Everyone</option>
           {data.groups.map((g) => <option key={g.id} value={g.id}>{g.name} only</option>)}
         </select>
       </label>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         Send via
-        <select value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="h-8 min-w-0 flex-1 rounded-[var(--radius-input)] border border-input bg-card px-2">
+        <select value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="h-8 min-w-0 flex-1 rounded-[var(--radius-control)] border border-input bg-card px-2">
           <option value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</option>
           {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
           {CONNECTOR_IDS.filter((c) => c !== "teams").map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}

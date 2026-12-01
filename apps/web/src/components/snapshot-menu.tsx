@@ -40,7 +40,7 @@ export function SnapshotMenu({ dashboardId, snapshots, canTake, auto, yearStart,
             {snapshots.map((s) => (
               <DropdownMenuItem key={s.id} onClick={() => router.push(`/dashboards/${dashboardId}/snapshots/${s.id}`)}>
                 <span className="flex-1">{s.label}</span>
-                {!s.shownAt && <span className="rounded-[var(--radius-input)] bg-[var(--muted)] px-1.5 text-xs text-muted-foreground">Draft</span>}
+                {!s.shownAt && <span className="rounded-[var(--radius-control)] bg-[var(--muted)] px-1.5 text-xs text-muted-foreground">Draft</span>}
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
@@ -78,7 +78,7 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
   const none = choices ? noValuesWords(choices, kind, today) : null;
   const [pending, run] = useTransition();
   const pick = (k: SnapshotPeriodKind) => { setKind(k); setStart(null); };
-  const select = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+  const select = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-md">
@@ -122,7 +122,7 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
   const [kind, setKind] = useState<string>(auto.every ?? "");
   const [wait, setWait] = useState(String(auto.waitDays));
   const [pending, run] = useTransition();
-  const select = "h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm";
+  const select = "h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm";
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-md">

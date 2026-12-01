@@ -101,7 +101,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
       {dialog}
       <nav aria-label="Workflows" className={cn("space-y-1", picked && "max-md:hidden")}>
         {workflows.map((w) => (
-          <Link key={w.id} href={`/workflows?id=${w.id}`} aria-current={w.id === current?.id ? "page" : undefined} className={cn("block rounded-[var(--radius-input)] px-2.5 py-2 text-sm hover:bg-muted", w.id === current?.id && "stock font-medium")}>
+          <Link key={w.id} href={`/workflows?id=${w.id}`} aria-current={w.id === current?.id ? "page" : undefined} className={cn("block rounded-[var(--radius-control)] px-2.5 py-2 text-sm hover:bg-muted", w.id === current?.id && "stock font-medium")}>
             {w.name}
             <span className="block text-xs font-normal text-muted-foreground">by {first(w.owner_id)}, {metrics.filter((m) => m.workflow_id === w.id).length} metrics</span>
           </Link>
@@ -129,14 +129,14 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
             </div>
 
             <label className="mt-3 flex items-center gap-2 text-xs max-sm:min-h-11">
-              <input type="checkbox" checked={cfg.lockSummary === true} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, lockSummary: e.target.checked })} className="size-4 accent-[var(--color-ink)]" />
+              <input type="checkbox" checked={cfg.lockSummary === true} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, lockSummary: e.target.checked })} className="size-4 accent-[var(--foreground)]" />
               Tell the owner when a period locks
             </label>
 
             <AskingFields asking={cfg.asking} disabled={!canEdit} clock={clock} periods={onIt.map((m) => m.period)} dueWorkingDays={cfg.dueWorkingDays}
               onChange={(a) => { const next = { ...cfg, asking: a }; if (!a) delete next.asking; setCfg(next); }} />
 
-            <ol id="workflow-steps" className="relative mt-6 scroll-mt-4 space-y-3 before:absolute before:top-4 before:bottom-4 before:left-[19px] before:w-px before:bg-[var(--color-rule-2)]">
+            <ol id="workflow-steps" className="relative mt-6 scroll-mt-4 space-y-3 before:absolute before:top-4 before:bottom-4 before:left-[19px] before:w-px before:bg-[var(--border)]">
               <Node icon={Send} title="Ask" text="When the period ends, ask each submitter through their connector. While someone is away, their stand-in is asked.">
                 {cfg.asking && <p className="mt-1 text-xs text-muted-foreground"><AskingSentence asking={cfg.asking} clock={clock} /></p>}
               </Node>
@@ -155,12 +155,12 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
               ))}
             </ol>
 
-            {checklistPaused && canEdit && <p role="note" className="mt-3 pl-12 text-xs text-[var(--color-ink)]">The checklist items and the Send Snapshot step wait: {checklistPaused === "none" ? "this Workflow asks for no Metric" : "its Metrics do not all have the same period"}, and they belong to one period. They go on when its Metrics agree on a period.</p>}
-            {canEdit && steps.some((x) => x.type === "send_snapshot") && onIt.length > 0 && onIt.every((m) => m.period === "day") && <p role="note" className="mt-3 pl-12 text-xs text-[var(--color-ink)]">The Send Snapshot step waits: a Snapshot covers a week or longer, and this Workflow&apos;s Metrics have a period of a day.</p>}
+            {checklistPaused && canEdit && <p role="note" className="mt-3 pl-12 text-xs text-[var(--foreground)]">The checklist items and the Send Snapshot step wait: {checklistPaused === "none" ? "this Workflow asks for no Metric" : "its Metrics do not all have the same period"}, and they belong to one period. They go on when its Metrics agree on a period.</p>}
+            {canEdit && steps.some((x) => x.type === "send_snapshot") && onIt.length > 0 && onIt.every((m) => m.period === "day") && <p role="note" className="mt-3 pl-12 text-xs text-[var(--foreground)]">The Send Snapshot step waits: a Snapshot covers a week or longer, and this Workflow&apos;s Metrics have a period of a day.</p>}
             {canEdit && (
               <div className="mt-4 flex flex-wrap gap-2 pl-12">
                 <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-input)] border border-input bg-card px-3 text-sm"><Plus aria-hidden className="size-4" /> Add step</DropdownMenuTrigger>
+                  <DropdownMenuTrigger className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm"><Plus aria-hidden className="size-4" /> Add step</DropdownMenuTrigger>
                   <DropdownMenuContent className="max-sm:min-w-48">
                     {(["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot"] as const).filter((t) => t === "tell" ? steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW : t === "checklist" ? steps.filter((x) => x.type === "checklist").length < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t)).map((t) => {
                       const Icon = ICON[t];
@@ -194,7 +194,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                       </div>
                       <div className="text-xs text-muted-foreground">{periodLabel(period, m.period, yearStart)}, due {formatDate(dueDate(period, m.period, cfg))}</div>
                       <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                        <span className={cn("rounded-[var(--radius-input)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--color-ink)]" : st?.state === "approval" ? "border-[var(--color-accent-2)] text-[var(--color-accent-2)]" : "border-border")}>{st ? (st.state === "submitted" && st.so_far ? "So far, not final yet" : STATE_LABEL[st.state]) : "Not started"}</span>
+                        <span className={cn("rounded-[var(--radius-control)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--foreground)]" : st?.state === "approval" ? "border-[var(--ring)] text-[var(--ring)]" : "border-border")}>{st ? (st.state === "submitted" && st.so_far ? "So far, not final yet" : STATE_LABEL[st.state]) : "Not started"}</span>
                       </div>
                       {st?.note && <p className="mt-1 text-xs text-muted-foreground">{st.note}</p>}
                       {(() => { const offer = fillIns.find((f) => f.metricId === m.id && f.period === period); return offer ? <div className="mt-2"><FillIn offer={offer} metricName={m.name} periodLabel={periodLabel(period, m.period, yearStart)} placeholder={m.unit || "Value"} numberStyle={numberStyle} /></div> : null; })()}
@@ -224,7 +224,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                   </div>
                 </DemoControls>
               )}
-              {log && log.length > 0 && <ul className="space-y-0.5 rounded-[var(--radius-input)] bg-muted p-2 text-xs">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+              {log && log.length > 0 && <ul className="space-y-0.5 rounded-[var(--radius-control)] bg-muted p-2 text-xs">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>}
               {current.owner_id === viewer && onIt.length > 0 && (
                 <Button variant="outline" className="w-full" disabled={pending} onClick={async () => { if (await confirm({ title: `Close the period on ${current.name}?`, description: "Every metric on it that has a value for the last period is locked. Late values and corrections then need approval, and only a metric's owner can unlock it.", confirmLabel: "Lock the period" })) run(async () => { const n = unwrap(await closeWorkflowPeriod(current.id, day)); toast.success(`${n} metric${n === 1 ? "" : "s"} locked`); router.refresh(); }); }}><Lock aria-hidden /> Close the period</Button>
               )}
@@ -239,7 +239,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
 function Node({ icon: Icon, title, text, controls, children }: { icon: typeof Send; title: string; text: string; controls?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <li className="relative flex gap-3">
-      <span className="z-[1] flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--color-rule-2)] bg-card"><Icon aria-hidden className="size-4" /></span>
+      <span className="z-[1] flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-card"><Icon aria-hidden className="size-4" /></span>
       <div className="stock min-w-0 flex-1 rounded-[var(--radius-card)] p-3 text-sm">
         <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-0">
           <div className="min-w-0 flex-1"><span className="font-semibold">{title}</span><p className="text-muted-foreground">{text}</p></div>
@@ -252,11 +252,11 @@ function Node({ icon: Icon, title, text, controls, children }: { icon: typeof Se
 }
 
 function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground">{children}</button>;
+  return <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground">{children}</button>;
 }
 
 function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, onChange }: { s: WorkflowStep; people: Profile[]; submitters: Set<string>; tellFacts: TellEditorFacts; dashboards: { id: number; name: string; pick: boolean }[]; lockHeld: boolean; onChange: (s: WorkflowStep) => void }) {
-  const field = "h-8 rounded-[var(--radius-input)] border border-input bg-card px-2 text-xs";
+  const field = "h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-xs";
   const num = (v: number, set: (n: number) => void, max = 30) => <input type="number" min={0} max={max} value={v} onChange={(e) => set(Number(e.target.value))} className={cn(field, "w-16")} />;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -270,7 +270,7 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
       {s.type === "check" && (
         <>
           <label className="flex items-center gap-1.5">changes more than {num(s.changePct, (n) => onChange({ ...s, changePct: n }), 1000)} %</label>
-          <label className="flex items-center gap-1.5 max-sm:min-h-11"><input type="checkbox" checked={s.outsideTarget} onChange={(e) => onChange({ ...s, outsideTarget: e.target.checked })} className="size-4 accent-[var(--color-ink)]" /> or outside the target</label>
+          <label className="flex items-center gap-1.5 max-sm:min-h-11"><input type="checkbox" checked={s.outsideTarget} onChange={(e) => onChange({ ...s, outsideTarget: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> or outside the target</label>
         </>
       )}
       {s.type === "approve" && (
@@ -300,7 +300,7 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
             <span className="text-xs text-muted-foreground">{s.nobodyElse === "count" ? "Such a value counts at once, with a note that nobody else could approve it." : "The submitter gets a task to confirm or correct it, recorded as confirmed by the submitter, not as approved."}</span>
           </label>
           {s.approvers.length > 0 && s.approvers.every((a) => submitters.has(a)) && (
-            <span role="note" className="basis-full text-[var(--color-ink)]">
+            <span role="note" className="basis-full text-[var(--foreground)]">
               {s.approvers.length === 1 ? "The only Approver" : "Every Approver"} also submits a Metric on this Workflow: their own values go to the Metric Owner, or the Workflow&apos;s owner, for Approval instead. If that is them too, {s.nobodyElse === "count" ? "the value counts without approval" : "they check it themselves"}. Add another Approver for four eyes.
             </span>
           )}
@@ -309,7 +309,7 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
       {s.type === "tell" && <TellFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} field={field} />}
       {s.type === "checklist" && <ChecklistFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} field={field} />}
       {s.type === "send_snapshot" && <SnapshotFields s={s} people={people} dashboards={dashboards} tellFacts={tellFacts} onChange={onChange} field={field} />}
-      {s.type === "publish" && <label className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:flex-wrap"><input type="checkbox" checked={s.lock} disabled={lockHeld} onChange={(e) => onChange({ ...s, lock: e.target.checked })} className="size-4 accent-[var(--color-ink)]" /> lock the period once published{lockHeld && <span className="max-sm:basis-full">(kept on: the Send Snapshot step waits for the lock)</span>}</label>}
+      {s.type === "publish" && <label className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:flex-wrap"><input type="checkbox" checked={s.lock} disabled={lockHeld} onChange={(e) => onChange({ ...s, lock: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> lock the period once published{lockHeld && <span className="max-sm:basis-full">(kept on: the Send Snapshot step waits for the lock)</span>}</label>}
     </div>
   );
 }
@@ -317,7 +317,7 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
 /** The people and Groups a Tell step or a Checklist Item names: each as a chip with its remove button, and the lists to add more from (never Contacts). */
 function Recipients({ named, people, groups, field, onChange }: { named: { people: string[]; groups: number[] }; people: Profile[]; groups: TellEditorFacts["groups"]; field: string; onChange: (r: { people: string[]; groups: number[] }) => void }) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
-  const chip = "flex items-center gap-1 rounded-[var(--radius-input)] border border-border px-1.5 py-0.5";
+  const chip = "flex items-center gap-1 rounded-[var(--radius-control)] border border-border px-1.5 py-0.5";
   const pickable = people.filter((p) => !p.contact && !named.people.includes(p.id));
   const more = groups.filter((g) => !named.groups.includes(g.id));
   return (
@@ -355,7 +355,7 @@ function ChecklistFields({ s, people, tellFacts, onChange, field }: { s: Extract
   const text = (
     <label className="block basis-full">
       <span className="mb-1 block">Its words ({[...s.text].length} of {CHECKLIST_TEXT_MAX} characters; plain words, no line breaks or web addresses)</span>
-      <textarea aria-label="Checklist item words" value={s.text} maxLength={CHECKLIST_TEXT_MAX} rows={2} onChange={(e) => onChange({ ...s, text: e.target.value })} className="w-full rounded-[var(--radius-input)] border border-input bg-card p-2 text-xs text-foreground" />
+      <textarea aria-label="Checklist item words" value={s.text} maxLength={CHECKLIST_TEXT_MAX} rows={2} onChange={(e) => onChange({ ...s, text: e.target.value })} className="w-full rounded-[var(--radius-control)] border border-input bg-card p-2 text-xs text-foreground" />
     </label>
   );
   if (s.kind === "tick") {
@@ -367,7 +367,7 @@ function ChecklistFields({ s, people, tellFacts, onChange, field }: { s: Extract
       <label className="flex items-center gap-1.5"><input type="number" aria-label="Working days after the period" min={1} max={CHECKLIST_DAYS_MAX} value={s.day} onChange={(e) => onChange({ ...s, day: Number(e.target.value) })} className={cn(field, "w-16")} /> working days after the period ends (1 is the first working day after it)</label>
       <span className="basis-full">Tell</span>
       <Recipients named={s} people={people} groups={tellFacts.groups} field={field} onChange={(r) => onChange({ ...s, ...r })} />
-      {s.people.length === 0 && s.groups.length === 0 && <span role="note" className="basis-full text-[var(--color-ink)]">Nobody is chosen yet, so nothing is sent.</span>}
+      {s.people.length === 0 && s.groups.length === 0 && <span role="note" className="basis-full text-[var(--foreground)]">Nobody is chosen yet, so nothing is sent.</span>}
       <span className="basis-full">Sent once for each period, by each person&apos;s Delivery Preference, after their Quiet Hours, and never more than {TELL_PEOPLE_PER_STEP} people. It holds your words and a link, no value. Only members with a sign-in get it, and each can stop it in Your settings.</span>
       {readers}
     </>
@@ -388,7 +388,7 @@ function SnapshotFields({ s, people, dashboards, tellFacts, onChange, field }: {
       </label>
       <span className="basis-full">Send to</span>
       <Recipients named={s} people={people} groups={tellFacts.groups} field={field} onChange={(r) => onChange({ ...s, ...r })} />
-      {(!s.dashboardId || (s.people.length === 0 && s.groups.length === 0)) && <span role="note" className="basis-full text-[var(--color-ink)]">{!s.dashboardId ? "No dashboard is picked yet" : "Nobody is chosen yet"}, so nothing is sent.</span>}
+      {(!s.dashboardId || (s.people.length === 0 && s.groups.length === 0)) && <span role="note" className="basis-full text-[var(--foreground)]">{!s.dashboardId ? "No dashboard is picked yet" : "Nobody is chosen yet"}, so nothing is sent.</span>}
       <span className="basis-full">Once the period is finished (every value locked and every checklist task done) it takes the period&apos;s Snapshot in your name, shows it, and sends each person who may open the dashboard a link to it, once for each period. The message holds no value and no Metric name; each person sees only the Metrics they may see. People who may not open the dashboard are skipped and you are told who: share it with them and they get the next one. Only members with a sign-in get it, and each can stop it in Your settings.</span>
     </>
   );
@@ -462,17 +462,17 @@ function TellFields({ s, people, tellFacts, onChange, field }: { s: Extract<Work
       </label>
       <span className="basis-full">Tell</span>
       <Recipients named={s} people={people} groups={tellFacts.groups} field={field} onChange={(r) => onChange({ ...s, ...r })} />
-      {hooks.map((id) => <span key={id} className="flex items-center gap-1 rounded-[var(--radius-input)] border border-border px-1.5 py-0.5">Webhook {hook(id)?.name ?? "(not shown to you)"}{tellFacts.webhooks.length > 0 && <IconBtn label={`Do not tell Webhook ${hook(id)?.name ?? ""}`} onClick={() => onChange({ ...s, webhooks: hooks.filter((x) => x !== id) })}><Trash2 className="size-3.5" /></IconBtn>}</span>)}
+      {hooks.map((id) => <span key={id} className="flex items-center gap-1 rounded-[var(--radius-control)] border border-border px-1.5 py-0.5">Webhook {hook(id)?.name ?? "(not shown to you)"}{tellFacts.webhooks.length > 0 && <IconBtn label={`Do not tell Webhook ${hook(id)?.name ?? ""}`} onClick={() => onChange({ ...s, webhooks: hooks.filter((x) => x !== id) })}><Trash2 className="size-3.5" /></IconBtn>}</span>)}
       {pickableHooks.length > 0 && hooks.length < TELL_WEBHOOKS_PER_STEP && (
         <select aria-label="Add a Webhook to tell" value="" onChange={(e) => e.target.value && onChange({ ...s, webhooks: [...hooks, e.target.value] })} className={field}>
           <option value="">Add a Webhook…</option>
           {pickableHooks.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
       )}
-      {hooks.some((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)) && <span role="note" className="basis-full text-[var(--color-ink)]">{hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).map((id) => hook(id)!.name).join(", ")} {hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).length === 1 ? "is" : "are"} switched off or did not choose the event “A Tell step fires” on the Webhooks page, and will get nothing until then.</span>}
+      {hooks.some((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)) && <span role="note" className="basis-full text-[var(--foreground)]">{hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).map((id) => hook(id)!.name).join(", ")} {hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).length === 1 ? "is" : "are"} switched off or did not choose the event “A Tell step fires” on the Webhooks page, and will get nothing until then.</span>}
       <span className="basis-full">A Webhook gets the Metric, period, value, target and condition, and only for a Metric shared with Everyone. Only an Owner or Admin names one.</span>
       <span className="basis-full">Once per crossing, for approved values only, and never more than {TELL_PEOPLE_PER_STEP} people. Each person is told by their Delivery Preference, only about Metrics they can see, and can stop it in Your settings.</span>
-      {[...byPerson].map(([person, metrics]) => <span key={person} role="note" className="basis-full text-[var(--color-ink)]">{name(person)} cannot see {metrics.join(", ")} and will not be told about {metrics.length === 1 ? "it" : "them"}.</span>)}
+      {[...byPerson].map(([person, metrics]) => <span key={person} role="note" className="basis-full text-[var(--foreground)]">{name(person)} cannot see {metrics.join(", ")} and will not be told about {metrics.length === 1 ? "it" : "them"}.</span>)}
     </>
   );
 }

@@ -38,7 +38,7 @@ export function DesignBridge({ figures, caption }: { figures: BridgeFigures | un
               <div key={i} className="flex min-h-0 flex-col" data-step={s.kind} data-direction={s.direction}>
                 <span className="fig widget-text-xs break-words text-center" title={s.text}>{s.text}</span>
                 <div className="relative min-h-0 flex-1">
-                  <span className="absolute inset-x-0 border-t border-[var(--color-rule-2)]" style={{ bottom: `${zero}%` }} />
+                  <span className="absolute inset-x-0 border-t border-[var(--border)]" style={{ bottom: `${zero}%` }} />
                   <span
                     className="absolute inset-x-[12%] rounded-[2px]"
                     style={{
@@ -46,10 +46,10 @@ export function DesignBridge({ figures, caption }: { figures: BridgeFigures | un
                       height: `${b - a}%`,
                       minHeight: s.kind === "rest" ? "6px" : "2px",
                       // Levels are solid; a rise is solid in the data colour; a fall is hatched, so it reads without the colour; what the parts leave out is an outline.
-                      ...(level ? { background: "var(--color-ink)", opacity: 0.8 }
-                        : s.kind === "rest" ? { background: "var(--color-muted)", opacity: 0.35, border: "1.5px dashed var(--color-ink)" }
-                        : s.direction === "down" ? { background: "repeating-linear-gradient(135deg, var(--color-data) 0 2px, transparent 2px 5px)", border: "1px solid var(--color-data)" }
-                        : { background: "var(--color-data)", opacity: 0.85 }),
+                      ...(level ? { background: "var(--foreground)", opacity: 0.8 }
+                        : s.kind === "rest" ? { background: "var(--muted-foreground)", opacity: 0.35, border: "1.5px dashed var(--foreground)" }
+                        : s.direction === "down" ? { background: "repeating-linear-gradient(135deg, var(--chart-1) 0 2px, transparent 2px 5px)", border: "1px solid var(--chart-1)" }
+                        : { background: "var(--chart-1)", opacity: 0.85 }),
                     }}
                   />
                 </div>

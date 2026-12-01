@@ -331,7 +331,7 @@ function DeckCanvas({ deck, data, saved, sharing, seed, templateSeed, deckTempla
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => start(async () => { const r = await renameDeck(deck.id, name); if (isActionError(r)) toast.error("Not renamed", { description: r.error }); })}
-            className="w-full max-w-xl rounded-[var(--radius-input)] bg-transparent px-1 text-[length:var(--text-xl)] font-semibold tracking-[-0.03em] outline-none hover:bg-muted focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+            className="w-full max-w-xl rounded-[var(--radius-control)] bg-transparent px-1 text-[length:var(--text-xl)] font-semibold tracking-[-0.03em] outline-none hover:bg-muted focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-ring"
           />
         </label>
         <span className="text-xs text-muted-foreground" aria-live="polite">{status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Unsaved changes"}</span>
@@ -529,7 +529,7 @@ function SelectionPanel({ editor, data, onSaveLayout }: { editor: Editor; data: 
             type="checkbox"
             checked={Boolean(slide.meta?.hideMaster)}
             onChange={(e) => editor.updateShape({ id: slide.id, type: "frame", meta: { ...slide.meta, hideMaster: e.target.checked } })}
-            className="size-4 accent-[var(--color-ink)]"
+            className="size-4 accent-[var(--foreground)]"
           />
           Hide logo, footer and number on this slide
         </label>
@@ -539,7 +539,7 @@ function SelectionPanel({ editor, data, onSaveLayout }: { editor: Editor; data: 
             type="checkbox"
             checked={Boolean(slide.meta?.cover)}
             onChange={(e) => editor.updateShape({ id: slide.id, type: "frame", meta: { ...slide.meta, cover: e.target.checked } })}
-            className="size-4 accent-[var(--color-ink)]"
+            className="size-4 accent-[var(--foreground)]"
           />
           Cover slide
         </label>
@@ -568,7 +568,7 @@ function SelectionPanel({ editor, data, onSaveLayout }: { editor: Editor; data: 
           const t = TEMPLATES[e.target.value as TemplateId] ?? TEMPLATES[DEFAULT_TEMPLATE];
           editor.updateShape<WidgetShape>({ id: shape.id, type: WIDGET_SHAPE, props: { template: t.id, settings: JSON.stringify(t.settings) } });
         }}
-        className="mt-1.5 h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm"
+        className="mt-1.5 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
       >
         {templatesFor(hasBreakdown).filter((t) => freeLayouts || t.kind !== "layout").map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>

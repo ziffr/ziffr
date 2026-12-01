@@ -29,7 +29,7 @@ export function usePackGuides(): InstalledGuideEntry[] {
 export function PackGuideList({ entries, onOpen }: { entries: InstalledGuideEntry[]; onOpen: (installId: number) => void }) {
   if (!entries.length) return null;
   return (
-    <section aria-label="Guides from your Packs" className="rounded-[var(--radius-input)] border border-input p-3 [overflow-wrap:anywhere]">
+    <section aria-label="Guides from your Packs" className="rounded-[var(--radius-control)] border border-input p-3 [overflow-wrap:anywhere]">
       <h3 className="font-semibold">Guides from your Packs</h3>
       <ul className="mt-1 flex flex-col">
         {entries.map((e) => (

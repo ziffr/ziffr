@@ -21,7 +21,7 @@ export function SettingsNav({ groups }: { groups: { label: string; links: Settin
       <label className="block md:hidden">
         <span className="mb-1 block text-xs font-medium text-muted-foreground">Section</span>
         {/* Uncontrolled, so the choice shows at once while the page loads; a new page makes a new menu. */}
-        <select key={path} defaultValue={current?.href ?? ""} onChange={(e) => router.push(e.target.value)} className="h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base">
+        <select key={path} defaultValue={current?.href ?? ""} onChange={(e) => router.push(e.target.value)} className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base">
           {!current && <option value="" disabled>Choose a section</option>}
           {groups.map((g) => (
             <optgroup key={g.label} label={g.label}>
@@ -40,7 +40,7 @@ export function SettingsNav({ groups }: { groups: { label: string; links: Settin
                   const active = isActive(l.href);
                   return (
                     <li key={l.href}>
-                      <Link href={l.href} aria-current={active ? "page" : undefined} className={cn("flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius-input)] px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring", active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                      <Link href={l.href} aria-current={active ? "page" : undefined} className={cn("flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius-control)] px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring", active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
                         {l.label}
                       </Link>
                     </li>

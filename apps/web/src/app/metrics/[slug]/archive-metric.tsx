@@ -30,7 +30,7 @@ export function ArchiveMetric({ metricId, name, totals = [], open, onOpenChange 
         {totals.map((t) => (
           <label key={t.id} className="mt-1 block text-sm">
             <span className="mb-1.5 block [overflow-wrap:anywhere]">The Total {t.name} adds it up. Count it up to</span>
-            <select className="min-h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm" value={until[t.id] ?? ""} onChange={(e) => setUntil((u) => ({ ...u, [t.id]: e.target.value }))}>
+            <select className="min-h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-base sm:min-h-9 sm:text-sm" value={until[t.id] ?? ""} onChange={(e) => setUntil((u) => ({ ...u, [t.id]: e.target.value }))}>
               {t.periods.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               <option value="">Keep counting it: later periods then wait for a value that does not come</option>
             </select>

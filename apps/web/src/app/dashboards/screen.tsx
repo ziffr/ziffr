@@ -182,7 +182,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   // Three names do not fit beside Share on a narrow phone, so there the symbols stand alone.
   const viewName = frontOffered ? "max-[420px]:sr-only" : "max-[360px]:sr-only";
   const viewToggle = current && (
-    <div role="group" aria-label="View" className={cn("flex gap-0.5 rounded-[var(--radius-input)] border border-[var(--border)] p-0.5", frontOffered && "max-[360px]:gap-0 max-[360px]:p-0")}>
+    <div role="group" aria-label="View" className={cn("flex gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] p-0.5", frontOffered && "max-[360px]:gap-0 max-[360px]:p-0")}>
       <Link href={`/dashboards/${current.id}`} aria-current={!onlyReads ? "page" : undefined} className={viewLook(!onlyReads)}><LayoutGrid aria-hidden /> <span className={viewName}>Grid</span></Link>
       <Link href={`/dashboards/${current.id}?view=read`} aria-current={reading ? "page" : undefined} className={viewLook(reading)}><BookOpen aria-hidden /> <span className={viewName}>Read</span></Link>
       {frontOffered && <Link href={`/dashboards/${current.id}?view=front`} aria-current={front ? "page" : undefined} className={viewLook(!!front)}><Newspaper aria-hidden /> <span className={viewName}>Front page</span></Link>}
@@ -207,7 +207,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       <div className="min-w-0">
 
         {closed ? (
-          <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm">
+          <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm">
             <p className="font-medium">This dashboard isn&rsquo;t shared with you</p>
             <RequestAccess type="dashboard" id={closed.id} owner={closed.owner} />
           </div>

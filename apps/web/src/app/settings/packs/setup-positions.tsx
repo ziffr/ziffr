@@ -10,8 +10,8 @@ import { SendFirstRequests } from "@/components/first-requests";
 import type { PackSetupInput } from "@ziffr/core/pack-setup";
 import type { PackSetupPlan } from "@ziffr/core/pack-setup-plan";
 
-const field = "h-8 max-w-full rounded-[var(--radius-input)] border border-input bg-transparent px-2 text-sm";
-const check = "mt-0.5 shrink-0 accent-[var(--color-ink)]";
+const field = "h-8 max-w-full rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
+const check = "mt-0.5 shrink-0 accent-[var(--foreground)]";
 
 /** The plan of what `build` asks for, asked again a moment after anything changes. `build` reads the last plan, so a
  * choice that follows from it (the only person there is) is made by itself. A proposed Share is ticked as the person
@@ -124,7 +124,7 @@ function Offers({ offers, offerTicks, onOffer, offerFrom, onOfferFrom }: { offer
 export function PlanCheck({ plan, ticks, onTick, askNow, onAskNow, ...offers }: { plan: PackSetupPlan; ticks: Record<string, boolean>; onTick: (changes: Record<string, boolean>) => void; askNow: boolean; onAskNow: (v: boolean) => void } & OfferState) {
   const byPerson = [...new Set(plan.shares.map((s) => s.person))];
   return (
-    <section aria-label="Check before you set up" className="space-y-3 rounded-[var(--radius-input)] bg-muted p-3 [overflow-wrap:anywhere]">
+    <section aria-label="Check before you set up" className="space-y-3 rounded-[var(--radius-control)] bg-muted p-3 [overflow-wrap:anywhere]">
       <h4 className="font-medium">Check before you set up</h4>
       <details className="text-xs">
         <summary className="cursor-pointer">Makes {many(plan.makes.metrics.length, "Metric")}, {many(plan.makes.dashboards.length, "dashboard")} and {many(plan.makes.workflows.length, "Workflow")}.</summary>

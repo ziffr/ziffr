@@ -96,7 +96,7 @@ export function Tour({ guest = false, changes = false }: { guest?: boolean; /** 
           <span className="ml-auto shrink-0 text-xs text-muted-foreground">{count}/{STEPS.length}</span>
           {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronUp className="size-4 shrink-0" />}
         </button>
-        <button onClick={() => save(done, false, true)} aria-label={phone ? "Close the guided tour" : "Fold the guided tour away"} title={phone ? "Close" : "Fold away"} className="mr-2 ml-1 flex size-8 max-md:size-11 shrink-0 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground">
+        <button onClick={() => save(done, false, true)} aria-label={phone ? "Close the guided tour" : "Fold the guided tour away"} title={phone ? "Close" : "Fold away"} className="mr-2 ml-1 flex size-8 max-md:size-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground">
           {phone ? <X aria-hidden className="size-4" /> : <Minus aria-hidden className="size-4" />}
         </button>
       </div>
@@ -105,7 +105,7 @@ export function Tour({ guest = false, changes = false }: { guest?: boolean; /** 
           {STEPS.map((s, i) => (
             <li key={i} className="flex gap-2 rounded-lg p-2 hover:bg-muted/60">
               <button aria-label="Mark done" onClick={() => save(done.map((d, j) => (j === i ? !d : d)), open)} className="mt-0.5 shrink-0">
-                {done[i] ? <CheckCircle2 className="size-4 text-[var(--color-success)]" /> : <Circle className="size-4 text-muted-foreground" />}
+                {done[i] ? <CheckCircle2 className="size-4 text-[var(--good)]" /> : <Circle className="size-4 text-muted-foreground" />}
               </button>
               <Link href={s.href} className="text-sm">
                 <span className={done[i] ? "text-muted-foreground line-through" : "font-medium"}>

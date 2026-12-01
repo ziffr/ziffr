@@ -160,7 +160,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
               {(["fontHeading", "fontBody", "fontFigures"] as const).map((k) => (
                 <label key={k} className="block">
                   <span className="mb-1 block text-xs font-medium">{k === "fontHeading" ? "Headlines" : k === "fontBody" ? "Text" : "Figures"}</span>
-                  <select value={t[k]} onChange={(e) => set(k, e.target.value as FontId)} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-1.5 text-xs">
+                  <select value={t[k]} onChange={(e) => set(k, e.target.value as FontId)} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5 text-xs">
                     {Object.entries(FONTS).map(([id, f]) => <option key={id} value={id}>{f.label}</option>)}
                   </select>
                 </label>
@@ -170,13 +170,12 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Corners, <span className="fig">{t.radius}</span> px</span>
-                <input type="range" min={0} max={16} value={t.radius} onChange={(e) => set("radius", Number(e.target.value))} className="w-full accent-[var(--color-ink)]" />
+                <input type="range" min={0} max={16} value={t.radius} onChange={(e) => set("radius", Number(e.target.value))} className="w-full accent-[var(--foreground)]" />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Cards</span>
-                <select value={t.cards} onChange={(e) => set("cards", e.target.value as ThemeTokens["cards"])} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-1.5">
-                  <option value="paper">Paper, soft shadow</option>
-                  <option value="flat">Flat, hairline edge</option>
+                <select value={t.cards === "plain" ? "plain" : "flat"} onChange={(e) => set("cards", e.target.value as ThemeTokens["cards"])} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5">
+                  <option value="flat">Hairline and soft shadow</option>
                   <option value="plain">Plain, no edge</option>
                 </select>
               </label>
@@ -184,7 +183,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
             <div className="border-t border-border pt-4">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">In a dark Appearance</span>
-                <select value={t.appearance === "fixed" ? "fixed" : "follow"} onChange={(e) => setT((x) => { const rest = { ...x }; delete rest.appearance; return e.target.value === "fixed" ? { ...rest, appearance: "fixed" } : rest; })} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-1.5">
+                <select value={t.appearance === "fixed" ? "fixed" : "follow"} onChange={(e) => setT((x) => { const rest = { ...x }; delete rest.appearance; return e.target.value === "fixed" ? { ...rest, appearance: "fixed" } : rest; })} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5">
                   <option value="follow">Follows the viewer&rsquo;s Appearance</option>
                   <option value="fixed">Always as designed</option>
                 </select>
@@ -203,7 +202,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
             </div>
           </fieldset>
           {standardKey && (
-            <div className="space-y-2 rounded-[var(--radius-input)] border border-border p-3 text-xs">
+            <div className="space-y-2 rounded-[var(--radius-control)] border border-border p-3 text-xs">
               <p>{STANDARD_THEMES.find((x) => x.key === standardKey)?.about}</p>
               <p className="text-muted-foreground">A standard Theme comes with Ziffr. Add it to this Workspace to pick it for dashboards and decks, and to change it.</p>
               {manages && <Button type="button" size="sm" disabled={pending} onClick={() => act(async () => { const id = unwrap(await addStandardTheme(standardKey)); router.push(`/themes?id=${id}`); }, `${current.name} added to this Workspace`)}><Plus aria-hidden /> Add to this Workspace</Button>}
@@ -232,7 +231,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
 
         <div className="min-w-0 space-y-2">
         {darkVariant && (
-          <div role="group" aria-label="Preview as" className="flex w-fit gap-0.5 rounded-[var(--radius-input)] border border-border p-0.5 text-xs">
+          <div role="group" aria-label="Preview as" className="flex w-fit gap-0.5 rounded-[var(--radius-control)] border border-border p-0.5 text-xs">
             <button type="button" aria-pressed={!previewDark} onClick={() => setPreviewDark(false)} className={cn("rounded px-2.5 py-1", !previewDark && "bg-muted font-medium")}>As designed</button>
             <button type="button" aria-pressed={previewDark} onClick={() => setPreviewDark(true)} className={cn("rounded px-2.5 py-1", previewDark && "bg-muted font-medium")}>In a dark Appearance</button>
           </div>
@@ -310,8 +309,8 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
 /** One Theme in the list: its four colours, its name and what else is worth saying about it. */
 function ThemeLink({ href, on, name, tokens, children }: { href: string; on: boolean; name: string; tokens: ThemeTokens; children?: React.ReactNode }) {
   return (
-    <Link href={href} aria-current={on ? "page" : undefined} className={cn("flex min-h-12 items-center gap-2.5 rounded-[var(--radius-input)] px-2.5 text-sm hover:bg-muted", on && "stock font-medium")}>
-      <span aria-hidden className="flex overflow-hidden rounded-[3px] shadow-[0_0_0_1px_var(--color-rule)]">
+    <Link href={href} aria-current={on ? "page" : undefined} className={cn("flex min-h-12 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 text-sm hover:bg-muted", on && "stock font-medium")}>
+      <span aria-hidden className="flex overflow-hidden rounded-[3px] shadow-[0_0_0_1px_var(--border)]">
         {[tokens.surface, tokens.ink, tokens.accent, tokens.data[0]].map((c, i) => <span key={i} className="block size-3.5" style={{ background: c }} />)}
       </span>
       <span className="flex-1">{name}</span>

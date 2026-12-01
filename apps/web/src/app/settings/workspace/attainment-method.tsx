@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { setAttainmentMethod } from "@/app/settings-actions";
 import { ATTAINMENT_METHODS, ATTAINMENT_METHOD_LABEL, ATTAINMENT_METHOD_RULE, type AttainmentMethod } from "@ziffr/core/attainment-method";
 
-const field = "mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
+const field = "mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm font-normal disabled:opacity-70";
 
 /** "Attainment", with a form for Owners and Admins and the method in words for everyone else. */
 export function AttainmentMethodForm({ method, canEdit }: { method: AttainmentMethod; canEdit: boolean }) {

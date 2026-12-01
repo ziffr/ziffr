@@ -3,12 +3,11 @@
 import { describe, expect, it } from "vitest";
 import { FONT_IDS, THEME_FILE_FONT_IDS } from "@ziffr/pack/kinds";
 import { exportDocumentProblem } from "@ziffr/pack/workspace-export";
-import { STANDARD_THEMES } from "./standard-themes";
+import { STANDARD_THEMES, addedStandardTheme, STARTER_THEME } from "./standard-themes";
 import { checkThemeFile, themeFromFile, themeToFile } from "./theme-file";
 import { cleanTokens } from "./theme-tokens";
-import { addedStandardTheme } from "./standard-themes";
 import { themeLook } from "./theme-look";
-import { FONTS, fontHrefs, STARTER_THEME, themeVars } from "./themes";
+import { FONTS, fontHrefs, themeVars } from "./themes";
 
 const NEWER = ["geologica", "geologica-sharp", "bricolage-grotesque", "bricolage-condensed", "newsreader"] as const;
 const base = STANDARD_THEMES[0];
@@ -45,13 +44,13 @@ describe("a Theme that names General Sans", () => {
   it("is drawn in Inter and loads only Inter's stylesheet", () => {
     expect(fontHrefs(old)).toEqual([FONTS.inter.href]);
     const vars = themeVars(old);
-    for (const k of ["--font-display", "--font-body", "--font-outlier"]) expect(vars[k], k).toBe(FONTS.inter.stack);
+    for (const k of ["--font-heading", "--font-sans", "--font-mono"]) expect(vars[k], k).toBe(FONTS.inter.stack);
     expect(themeLook({ tokens: old, slides: base.slides }, "Northwind")).toMatchObject({ fontHeading: "inter", fontBody: "inter" });
   });
 
   it("is read from a file of each format, and stored and written as Inter", () => {
     for (const format of ["ziffr.theme/1", "ziffr.theme/2", "ziffr.theme/3"]) {
-      const file = { ...themeToFile(base.name, { ...base.tokens, dark: undefined }, base.slides), format, fonts: { heading: "general-sans", body: "general-sans", figures: "general-sans" } };
+      const file = { ...themeToFile(base.name, { ...base.tokens, dark: undefined, cover: undefined, coverText: undefined, coverAccent: undefined, soft: undefined }, base.slides), format, fonts: { heading: "general-sans", body: "general-sans", figures: "general-sans" } };
       const res = checkThemeFile(JSON.stringify(file));
       expect(res.ok, format).toBe(true);
       if (res.ok) expect(cleanTokens(themeFromFile(res.value).tokens), format).toMatchObject(inter);

@@ -17,8 +17,6 @@ Third-party software and assets
 - Inter and Geist Mono, the fonts of Ziffr's screens, are loaded from Google
   Fonts and are not bundled; each is under the SIL Open Font License 1.1.
 - flag-icons (apps/web/public/flags) is MIT licensed.
-- Paper and felt textures (apps/web/src/app/cotton.svg, felt.svg) are SVG noise
-  filters made for Ziffr and part of the Licensed Work.
 - The deck slides' font width tables
   (packages/core/src/deck-drawing/font-widths.generated.ts) hold the character
   widths of these fonts, each under the SIL Open Font License 1.1

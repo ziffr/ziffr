@@ -11,7 +11,7 @@ export function TagChips({ names, max = 3, className }: { names: readonly string
     <ul aria-label="Tags" className={`relative z-10 flex flex-wrap items-center gap-1 ${className ?? ""}`}>
       {shown.map((n) => (
         <li key={n}>
-          <Link href={tagFilterHref([n])} className="inline-block max-w-[12rem] truncate rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-[var(--color-ink-2)] no-underline hover:bg-[var(--color-paper-2)]">{n}</Link>
+          <Link href={tagFilterHref([n])} className="inline-block max-w-[12rem] truncate rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-[var(--foreground)] no-underline hover:bg-[var(--muted)]">{n}</Link>
         </li>
       ))}
       {names.length > max && <li className="text-xs text-muted-foreground">+{names.length - max}</li>}

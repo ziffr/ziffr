@@ -49,7 +49,7 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
                 defaultValue={mine.find((p) => p.kind === k.id)?.connector ?? ""}
                 disabled={pending}
                 onChange={(e) => start(async () => { try { unwrap(await setPreference(viewer, k.id, (e.target.value || null) as ConnectorId | null)); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } })}
-                className="mt-1 block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 font-normal"
+                className="mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 font-normal"
               >
                 <option value="">Team default ({CONNECTORS[teamFor(k.id)].label})</option>
                 {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || mine.some((p) => p.kind === k.id && p.connector === c)).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
@@ -68,7 +68,7 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
             checked={!stopped}
             disabled={pending || (!email && !stopped)}
             onChange={(e) => { const on = e.target.checked; start(async () => { try { unwrap(await setEmailReminders(on)); setStopped(!on); toast.success(on ? "You get them by email again" : "Stopped by email"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } }); }}
-            className="mt-0.5 size-4 accent-[var(--color-ink)]"
+            className="mt-0.5 size-4 accent-[var(--foreground)]"
           />
           <span>
             Send me Prompts and reminders by email in this workspace
@@ -88,7 +88,7 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
               checked={digestOn}
               disabled={pending}
               onChange={(e) => { const on = e.target.checked; start(async () => { try { unwrap(await setUsageDigestOn(on)); setDigestOn(on); toast.success(on ? "You get the monthly email again" : "Stopped"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } }); }}
-              className="mt-0.5 size-4 accent-[var(--color-ink)]"
+              className="mt-0.5 size-4 accent-[var(--foreground)]"
             />
             <span>
               Email me when Metrics, dashboards or decks go unused

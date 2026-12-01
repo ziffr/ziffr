@@ -50,7 +50,7 @@ export function useInviteGate(given?: InviteGate, wanted = true): SeenGate & { c
   return { ...seen, closed: seen.gate !== null && seen.gate.state !== "open", look };
 }
 
-const box = "space-y-2 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-3 text-sm text-foreground";
+const box = "space-y-2 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm text-foreground";
 const tall = "max-sm:min-h-11";
 /** Why a trial holds invitations back until a value came in (ADR 0015). */
 const WHY = "An invitation is an email to an address nobody has confirmed yet. So that automated sign-ups cannot use a trial to send mail, a trial invites only after its Owner has sent in a value.";

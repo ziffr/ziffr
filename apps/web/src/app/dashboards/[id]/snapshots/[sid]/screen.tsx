@@ -63,11 +63,11 @@ export function SnapshotScreen({ snapshot: s, people, takenBy, canCreate = false
   return (
     <div className="mx-auto max-w-3xl">
       {dialog}
-      <div role="note" className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--muted)] px-4 py-3 text-sm">
+      <div role="note" className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-sm">
         <Camera aria-hidden className="size-4 text-muted-foreground" />
         <span className="font-medium">{s.label}</span>
         <span className="text-muted-foreground">taken {formatDate(s.takenAt)} by {s.automatic ? "Ziffr for " : ""}{takenBy}</span>
-        {!s.shownAt && <span className="rounded-[var(--radius-input)] bg-card px-1.5 text-xs">Draft: only the dashboard&rsquo;s owner and Editors see it</span>}
+        {!s.shownAt && <span className="rounded-[var(--radius-control)] bg-card px-1.5 text-xs">Draft: only the dashboard&rsquo;s owner and Editors see it</span>}
         {s.shownAt && s.wordsChangedAt && <span className="text-xs text-muted-foreground">Words changed after it was shown, last on {formatDate(s.wordsChangedAt)}</span>}
         <Link href={`/dashboards/${s.dashboardId}`} className="ml-auto flex items-center gap-1 max-md:min-h-11">See it live <ArrowRight aria-hidden className="size-3.5" /></Link>
         {s.hiddenParts > 0 && <p className="w-full text-xs text-muted-foreground">{s.hiddenParts === 1 ? "One part is" : `${s.hiddenParts} parts are`} not shown: {s.hiddenParts === 1 ? "it draws" : "they draw"} Metrics you may not see.</p>}
@@ -114,7 +114,7 @@ export function SnapshotScreen({ snapshot: s, people, takenBy, canCreate = false
 function Corrections({ snapshot: s }: { snapshot: OpenSnapshot }) {
   const metric = (id: number) => s.data.metrics.find((m) => m.id === id);
   return (
-    <div className="w-full border-t border-[var(--color-rule-2)] pt-2">
+    <div className="w-full border-t border-[var(--border)] pt-2">
       <p className="text-xs font-medium">Corrected since this Snapshot was taken; it keeps the values it had:</p>
       <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
         {s.corrections.map((c) => {
@@ -149,7 +149,7 @@ function Words({ snapshot: s, pending, onSave }: { snapshot: OpenSnapshot; pendi
         const note = w.template === "note";
         const own = words[String(w.id)] ?? {};
         return (
-          <fieldset key={w.id} className="space-y-2 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] p-4">
+          <fieldset key={w.id} className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border)] p-4">
             <legend className="px-1 text-sm font-medium">Part {i + 1}{finding ? ": a Finding" : note ? ": a note" : ""}</legend>
             {!finding && <Input aria-label={`${note ? "Heading" : "Title"} of part ${i + 1}`} value={own.title ?? ""} onChange={(e) => set(w.id, "title", e.target.value)} maxLength={note ? NOTE_HEADING_MAX : 600} placeholder={note ? "Heading (optional)" : "Title"} />}
             {note && <Textarea aria-label={`Words of part ${i + 1}`} value={own.note ?? ""} onChange={(e) => set(w.id, "note", e.target.value)} maxLength={NOTE_TEXT_MAX} rows={5} />}

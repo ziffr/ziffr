@@ -33,12 +33,12 @@ export function MadeFor({ id, madeFor }: { id: string; madeFor: PackDraftMadeFor
       <div className="flex flex-wrap gap-x-5">
         {CHOICES.map((c) => (
           <label key={c.label} className={ROW}>
-            <input type="radio" name={name} checked={madeFor.sizes.join() === c.sizes.join()} onChange={() => save(c.sizes, false)} className="accent-[var(--color-ink)]" /> {c.label}
+            <input type="radio" name={name} checked={madeFor.sizes.join() === c.sizes.join()} onChange={() => save(c.sizes, false)} className="accent-[var(--foreground)]" /> {c.label}
           </label>
         ))}
       </div>
       <label className={ROW}>
-        <input type="checkbox" checked={madeFor.looked} disabled={!madeFor.sizes.length} onChange={(e) => save(madeFor.sizes, e.target.checked)} className="accent-[var(--color-ink)]" /> I looked at these sizes
+        <input type="checkbox" checked={madeFor.looked} disabled={!madeFor.sizes.length} onChange={(e) => save(madeFor.sizes, e.target.checked)} className="accent-[var(--foreground)]" /> I looked at these sizes
       </label>
     </fieldset>
   );

@@ -50,7 +50,7 @@ export function TagsEditor({ metricId, tags, suggestions, guest }: { metricId: n
           {tags.map((t) => (
             <li key={t} className="flex items-center gap-1 rounded-full border border-border bg-muted py-0.5 pl-2.5 pr-1 text-xs">
               <span className="max-w-[12rem] truncate">{t}</span>
-              <button type="button" aria-label={`Remove the Tag ${t}`} disabled={pending} onClick={() => remove(t)} className="rounded-full p-0.5 text-muted-foreground hover:bg-[var(--color-paper-2)]"><X className="size-3" aria-hidden /></button>
+              <button type="button" aria-label={`Remove the Tag ${t}`} disabled={pending} onClick={() => remove(t)} className="rounded-full p-0.5 text-muted-foreground hover:bg-[var(--muted)]"><X className="size-3" aria-hidden /></button>
             </li>
           ))}
         </ul>
@@ -60,7 +60,7 @@ export function TagsEditor({ metricId, tags, suggestions, guest }: { metricId: n
         <input
           id={`tag-input-${metricId}`} value={text} onChange={(e) => setText(e.target.value)} list={`tag-offers-${metricId}`} maxLength={200} disabled={full}
           placeholder={full ? `At most ${TAGS_PER_METRIC} Tags` : guest ? "Pick one of the Tags you can see" : "Type a word, then Enter"}
-          className="h-8 w-32 sm:w-56 rounded-[var(--radius-input)] border border-input bg-card px-2.5 text-sm"
+          className="h-8 w-32 sm:w-56 rounded-[var(--radius-control)] border border-input bg-card px-2.5 text-sm"
         />
         <datalist id={`tag-offers-${metricId}`}>{offered.map((s) => <option key={s} value={s} />)}</datalist>
         <Button type="submit" size="sm" variant="outline" disabled={pending || !text.trim() || full}>Add</Button>

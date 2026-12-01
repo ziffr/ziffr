@@ -42,7 +42,7 @@ function LimitRow({ row: r, pinned }: { row: WorkspaceLimitRow; pinned: boolean 
         <span className="font-medium">{r.name}</span>
         <span className="fig">{n(r.metrics)} Metric{r.metrics === 1 ? "" : "s"}</span>
         <span className="text-muted-foreground">Limit: {limitWords(r)}</span>
-        {r.overSince && <span className="text-[var(--color-ink-2)]">Over its limit since <RelativeTime at={r.overSince} /></span>}
+        {r.overSince && <span className="text-[var(--foreground)]">Over its limit since <RelativeTime at={r.overSince} /></span>}
         {pinned ? <span className="ml-auto text-xs text-muted-foreground">Set by Ziffr Cloud</span> : <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setOpen(!open)} aria-expanded={open}>Change</Button>}
       </div>
       <LimitSetBy row={r} />

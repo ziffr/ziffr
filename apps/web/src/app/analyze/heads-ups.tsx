@@ -32,7 +32,7 @@ export async function HeadsUpsSection({ actor, demo }: { actor: Actor; demo: boo
   const items = heads?.on ? heads.items : [];
   return (
     <HeadsUpsHint state={stateOf(heads)}>
-      <ul aria-label="Heads-ups" className="divide-y divide-[var(--color-rule-2)] rounded-[var(--radius-card)] border border-[var(--color-rule-2)]">
+      <ul aria-label="Heads-ups" className="divide-y divide-[var(--border)] rounded-[var(--radius-card)] border border-[var(--border)]">
         {items.map((h) => (
           <HeadsUpItem key={h.key} headsUpKey={h.key} named={h.named.map((m) => ({ id: m.id, name: m.name }))} readOnly={demo}>
             <TakeawayView takeaway={h.takeaway} />

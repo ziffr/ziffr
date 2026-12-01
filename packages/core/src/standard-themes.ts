@@ -3,6 +3,9 @@
 // one (addStandardTheme), so dashboards never change under anyone when Ziffr improves a standard Theme. Every one
 // has a designed dark variant (#583; the two dark ones are dark already) and, in both variants, passes WCAG AA for text and values on cards and keeps Good and Bad apart for people with red-green colour blindness
 // (standard-themes.test.ts computes both). Pure.
+import ziffrDark from "@ziffr/design-tokens/themes/ziffr-dark.json";
+import ziffrLight from "@ziffr/design-tokens/themes/ziffr-light.json";
+import { themeFromFile, type ThemeFile } from "./theme-file";
 import { withCurrentFonts } from "./themes";
 import type { ThemeSlides, ThemeTokens } from "./types";
 
@@ -11,18 +14,14 @@ export type StandardTheme = { key: string; name: string; about: string; tokens: 
 
 const slides = (o: Partial<ThemeSlides> = {}): ThemeSlides => ({ background_image: null, logo: null, logo_ratio: 3, logo_position: "top-right", logo_width: 140, footer: "", show_slide_number: true, title_size: 56, body_size: 24, ...o });
 
+/** A standard Theme read from a Theme file that @ziffr/design-tokens generates (spec 0079), so it says what the app's
+ * own stylesheet says. */
+const generated = (key: string, about: string, file: unknown): StandardTheme => ({ key, about, ...themeFromFile(file as ThemeFile) });
+
 /** The standard Themes Ziffr delivers, in the order they are shown. */
 export const STANDARD_THEMES: StandardTheme[] = [
-  {
-    key: "ziffr-light", name: "Ziffr Light", about: "Clean and neutral, with a blue accent. The safe choice for most dashboards.",
-    tokens: { canvas: "#F3F4F6", surface: "#FFFFFF", ink: "#14161A", muted: "#565C66", rule: "#D8DBE0", accent: "#2F5BEA", data: ["#2F5BEA", "#6B7488", "#7C849A", "#B9690A"], good: "#0B7A55", bad: "#C8401E", band: "#E4E8F0", fontHeading: "inter", fontBody: "inter", fontFigures: "inter", radius: 10, cards: "flat", dark: { canvas: "#0E1014", surface: "#171A21", ink: "#ECEEF2", muted: "#9AA1AD", rule: "#2B303A", accent: "#6C8CFF", data: ["#6C8CFF", "#9AA1AD", "#6F7888", "#F2B84B"], good: "#3CCB8A", bad: "#FF7A5C", band: "#222733" } },
-    slides: slides(),
-  },
-  {
-    key: "ziffr-dark", name: "Ziffr Dark", about: "The same look on a dark ground, for screens in dim rooms.",
-    tokens: { canvas: "#0E1014", surface: "#171A21", ink: "#ECEEF2", muted: "#9AA1AD", rule: "#2B303A", accent: "#6C8CFF", data: ["#6C8CFF", "#9AA1AD", "#6F7888", "#F2B84B"], good: "#3CCB8A", bad: "#FF7A5C", band: "#222733", fontHeading: "inter", fontBody: "inter", fontFigures: "inter", radius: 10, cards: "flat" },
-    slides: slides(),
-  },
+  generated("ziffr-light", "Ziffr's own look: white cards on a warm stone ground, with a blue accent. The safe choice for most dashboards.", ziffrLight),
+  generated("ziffr-dark", "The same look on a dark ground, for screens in dim rooms.", ziffrDark),
   {
     key: "tokyo", name: "Tokyo", about: "Dark, with vivid pink, sky and yellow, and figures in a monospaced face. Made for a wall display.",
     tokens: { canvas: "#0B0A1A", surface: "#14122B", ink: "#F1EEFF", muted: "#A39FCC", rule: "#2E2A5A", accent: "#FF3EA5", data: ["#FF3EA5", "#38BDF8", "#FACC15", "#A78BFA"], good: "#2EE6A6", bad: "#FF4D6D", band: "#211E45", fontHeading: "inter", fontBody: "inter", fontFigures: "geist-mono", radius: 6, cards: "flat" },
@@ -30,7 +29,7 @@ export const STANDARD_THEMES: StandardTheme[] = [
   },
   {
     key: "paris", name: "Paris", about: "Warm paper tones, a bordeaux accent and serif headlines. For reports that are read, not glanced at.",
-    tokens: { canvas: "#EFE6DA", surface: "#FBF6EE", ink: "#2B1F1A", muted: "#6B5A4E", rule: "#DACBB8", accent: "#9B2C3B", data: ["#9B2C3B", "#A06A12", "#6B7F5E", "#3F4A6B"], good: "#2F6B3A", bad: "#B3261E", band: "#EADFCF", fontHeading: "playfair", fontBody: "source-serif", fontFigures: "source-serif", radius: 4, cards: "paper", dark: { canvas: "#17110E", surface: "#211914", ink: "#F1E7DA", muted: "#B5A596", rule: "#3A2D25", accent: "#E0707F", data: ["#E0707F", "#D9A441", "#8FAE80", "#8E9BD0"], good: "#8CDB9B", bad: "#EB5545", band: "#2D221B" } },
+    tokens: { canvas: "#EFE6DA", surface: "#FBF6EE", ink: "#2B1F1A", muted: "#6B5A4E", rule: "#DACBB8", accent: "#9B2C3B", data: ["#9B2C3B", "#A06A12", "#6B7F5E", "#3F4A6B"], good: "#2F6B3A", bad: "#B3261E", band: "#EADFCF", fontHeading: "playfair", fontBody: "source-serif", fontFigures: "source-serif", radius: 4, cards: "flat", dark: { canvas: "#17110E", surface: "#211914", ink: "#F1E7DA", muted: "#B5A596", rule: "#3A2D25", accent: "#E0707F", data: ["#E0707F", "#D9A441", "#8FAE80", "#8E9BD0"], good: "#8CDB9B", bad: "#EB5545", band: "#2D221B" } },
     slides: slides({ title_size: 52 }),
   },
   {
@@ -66,3 +65,6 @@ export function addedStandardTheme<T extends { name: string; tokens: ThemeTokens
 
 /** A standard Theme by its key, or undefined. */
 export const standardTheme = (key: unknown): StandardTheme | undefined => STANDARD_THEMES.find((t) => t.key === key);
+
+/** The Theme every new Workspace starts with: Ziffr Light, with nothing of any other workspace (no logo, no footer). */
+export const STARTER_THEME: { name: string; tokens: ThemeTokens; slides: ThemeSlides } = (({ name, tokens, slides }) => ({ name, tokens, slides }))(STANDARD_THEMES[0]!);

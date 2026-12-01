@@ -385,7 +385,7 @@ Sharing a deck works like sharing a dashboard. [Dashboards and Findings](12-dash
 
 The page shows every Theme of the Workspace on the left. The one marked **team default** is used everywhere a dashboard or deck has not picked another. Choose a theme to see and change it.
 
-Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained), Print (black on white, for PDF and PowerPoint) and Survey (calm greys with one signal colour, light and dark). Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes a Theme of your own, which you can pick for dashboards and decks and change like any other. Every standard Theme keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. A standard Theme you added never changes when Ziffr improves the original.
+Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained), Print (black on white, for PDF and PowerPoint) and Survey (calm greys with one signal colour, light and dark). Ziffr Light is the look of Ziffr itself, with a blue accent, and the Theme a new Workspace starts with. Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes a Theme of your own, which you can pick for dashboards and decks and change like any other. Every standard Theme keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. A standard Theme you added never changes when Ziffr improves the original.
 
 On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
 
@@ -441,7 +441,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Text** | The font for ordinary text. |
 | **Figures** | The font for numbers. |
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
-| **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
+| **Cards** | How cards are drawn: **Hairline and soft shadow** or **Plain, no edge**. |
 
 The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes are drawn in the headline and text fonts of the Theme, or of the [Fonts](#fonts-of-a-deck) that apply. A Theme that names General Sans shows Inter.
 

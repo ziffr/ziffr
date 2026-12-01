@@ -6,8 +6,7 @@ import type { DeckDrawingInput } from "@ziffr/core/deck-drawing/draw-deck";
 import { textBody, type Cell, type Row } from "@ziffr/core/deck-drawing/objects";
 import type { Aside, BigFigure, Region, SlideSource, SlideType } from "@ziffr/core/deck-drawing/slide-type";
 import type { Role } from "@ziffr/core/deck-drawing/theme";
-import { STANDARD_THEMES } from "@ziffr/core/standard-themes";
-import { STARTER_THEME } from "@ziffr/core/themes";
+import { STANDARD_THEMES, STARTER_THEME } from "@ziffr/core/standard-themes";
 import type { BreakdownRow, CanvasData, Metric, ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 
 /** One sample of a slide type: what its description says, and the data it reads. */

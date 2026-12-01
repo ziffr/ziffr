@@ -63,7 +63,7 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
           <h2 id="pg-file" className="mr-auto text-sm font-medium">The design&rsquo;s file, with its Analysis Recipe under “analysis”</h2>
           <label className="text-xs text-muted-foreground">
             Start from{" "}
-            <select aria-label="Start from a built-in View Design" className="rounded-[var(--radius-input)] border border-input bg-transparent px-1.5 py-1 text-xs" value="" onChange={(e) => { const v = e.target.value; if (!v) return; setServer(null); setText(writeViewDesign(v.startsWith("recipe:") ? designWithRecipe(BUILT_IN_RECIPES[v.slice(7) as BuiltInRecipe]) : BUILT_IN_DESIGNS[v as (typeof DESIGNED_VIEWS)[number]])); }}>
+            <select aria-label="Start from a built-in View Design" className="rounded-[var(--radius-control)] border border-input bg-transparent px-1.5 py-1 text-xs" value="" onChange={(e) => { const v = e.target.value; if (!v) return; setServer(null); setText(writeViewDesign(v.startsWith("recipe:") ? designWithRecipe(BUILT_IN_RECIPES[v.slice(7) as BuiltInRecipe]) : BUILT_IN_DESIGNS[v as (typeof DESIGNED_VIEWS)[number]])); }}>
               <option value="">a built-in View or Analysis Recipe…</option>
               <optgroup label="Views">
                 {DESIGNED_VIEWS.map((id) => <option key={id} value={id}>{BUILT_IN_DESIGNS[id].name}</option>)}
@@ -113,7 +113,7 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
                 <select
                   multiple={s.multiple}
                   aria-label={s.label}
-                  className="rounded-[var(--radius-input)] border border-input bg-transparent px-1.5 py-1 text-xs"
+                  className="rounded-[var(--radius-control)] border border-input bg-transparent px-1.5 py-1 text-xs"
                   value={s.multiple ? (fills[i] ?? []).map(String) : String(fills[i]?.[0] ?? "")}
                   onChange={(e) => {
                     const ids = [...e.target.selectedOptions].map((o) => Number(o.value)).filter((n) => n);

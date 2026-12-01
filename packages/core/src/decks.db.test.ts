@@ -8,7 +8,7 @@ import { share } from "./sharing";
 import { deleteTheme, duplicateTheme, saveTheme, setDefaultTheme } from "./workspace-themes";
 import { deleteTemplate, renameTemplate, saveTemplate } from "./templates";
 import { listVersions, restoreVersion } from "./version-history";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { workspace } from "./test/db-fixtures";
 import { dashboardWidgets, deckDocuments, deckView } from "./page-data";
 

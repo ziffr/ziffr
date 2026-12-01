@@ -20,7 +20,7 @@ export function SlidesNote({ items }: { items: readonly SlidesNoteItem[] }) {
   // The answer comes only in a browser, so the address can be read here.
   if (!allDrawn || !license || license.failed || license.key || !needsLicenseKey(window.location, process.env.NODE_ENV === "production")) return null;
   return (
-    <p className="flex items-start gap-2 rounded-[var(--radius-input)] bg-muted p-2.5">
+    <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5">
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> Slides cannot be shown on this Ziffr yet. The rest of this Pack works.
     </p>
   );

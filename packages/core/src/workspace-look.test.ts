@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emailHtml } from "./branded-email";
 import { FONT_SETS } from "./font-sets";
 import { lookTheme, themeLook } from "./theme-look";
-import { fontHrefs, FONTS, STARTER_THEME } from "./themes";
+import { fontHrefs, FONTS } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { workspaceLook } from "./workspace-look";
 
 const stored = vi.hoisted(() => ({ workspace: {} as Record<string, unknown>, themes: [] as unknown[] }));

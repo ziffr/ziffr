@@ -122,7 +122,7 @@ export function previewWidth(w: number) {
 function PreviewBox(props: Omit<React.ComponentProps<typeof Preview>, "width">) {
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   return (
-    <div ref={box} className="flex min-w-0 justify-center overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-paper-2)] p-2">
+    <div ref={box} className="flex min-w-0 justify-center overflow-hidden rounded-[var(--radius-card)] bg-[var(--muted)] p-2">
       <Preview {...props} width={previewWidth(w)} />
     </div>
   );

@@ -33,7 +33,7 @@ export function SendFirstRequests({ to, checked, onChange, followed }: { to: Rec
   const otherwise = followed === undefined ? "" : followed ? " The Workflow asks at its next run." : " No Workflow is picked, so nothing asks by itself.";
   return (
     <label className="flex items-start gap-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 shrink-0 accent-[var(--color-ink)]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 shrink-0 accent-[var(--foreground)]" />
       <span className="[overflow-wrap:anywhere]">Send the first requests now: {toWhom(to)}<span className="block text-xs text-muted-foreground">{checked ? "One message for each Metric and person, for the period that ended last." : `Unticked, setting up sends no request.${otherwise}`}</span></span>
     </label>
   );

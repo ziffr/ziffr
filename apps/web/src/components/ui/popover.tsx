@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
+import { useThemedPortal } from "@/components/ui/themed-portal"
 import { cn } from "@/lib/utils"
 
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
@@ -25,8 +26,9 @@ function PopoverContent({
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "anchor"
   >) {
+  const themed = useThemedPortal()
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal {...themed}>
       <PopoverPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}

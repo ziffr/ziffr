@@ -62,12 +62,12 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
   const [roles, setRoles] = useState<Record<string, string>>(() => Object.fromEntries(people.map((p) => [p.id, initial(p.id)])));
   const roleOf = (id: string) => roles[id] ?? "";
   const [groupRoles, setGroupRoles] = useState<Record<number, string>>(() => Object.fromEntries(groups.map((g) => [g.id, shares.find((s) => s.object_type === objectType && s.object_id === objectId && s.group_id === g.id)?.role ?? ""])));
-  const select = "h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+  const select = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
   // Said beside each name before anything is shared (spec 0061).
   const gaps = useDeckGaps(objectType === "deck" ? objectId : null);
   return (
     <div className="flex min-h-full flex-col gap-3">
-        {warning && <p role="note" className="rounded-[var(--radius-card)] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-3 text-sm">{warning}</p>}
+        {warning && <p role="note" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">{warning}</p>}
         <LeftOutNote gaps={gaps} />
         <ul className="space-y-2">
           {others.map((p) => (
@@ -82,7 +82,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
                   setRoles((r) => ({ ...r, [p.id]: v }));
                   start(async () => { told(await setShare(objectType, objectId, p.id, (v || null) as never), "Not shared"); });
                 }}
-                className="h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm"
+                className="h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
               >
                 <option value="">No access</option>
                 <option value="viewer">Viewer</option>
@@ -134,7 +134,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
 /** Says what a share shows that was not shared on its own (GLOSSARY: Share). */
 function Reveals({ names }: { names?: string[] }) {
   if (!names?.length) return null;
-  return <span className="block text-xs text-[var(--color-accent-2)]">Also shows {names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")}</span>;
+  return <span className="block text-xs text-[var(--ring)]">Also shows {names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")}</span>;
 }
 
 /** For a Workspace with nobody to share with, or anyone not in it yet (GLOSSARY: Invitation, Share): Owners and Admins
@@ -160,7 +160,7 @@ function InviteSomeone({ alone, canInvite, objectType }: { alone: boolean; canIn
       {made ? (
         <>
           <p>{made.emailed ? "Invited by email. You can also send this link yourself:" : "Not emailed. Send this link yourself:"}</p>
-          <input readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="Invitation link" className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 font-mono text-xs" />
+          <input readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="Invitation link" className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-xs" />
           <p className="text-xs text-muted-foreground">Once they have joined, they appear in the list above: share it with them there.</p>
         </>
       ) : (
@@ -171,7 +171,7 @@ function InviteSomeone({ alone, canInvite, objectType }: { alone: boolean; canIn
           start(async () => { const r = await inviteMember({ email, role }); if (!told(r, "Not invited")) setMade(r as { link: string; emailed: boolean }); invites.look(); });
         }}>
           <label className="text-xs text-muted-foreground">Email address<Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" disabled={closed} aria-describedby={why} className="mt-1 w-56" /></label>
-          <label className="text-xs text-muted-foreground">as<select value={role} disabled={closed} onChange={(e) => setRole(e.target.value as "member" | "guest")} className="mt-1 block h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm disabled:opacity-50"><option value="member">Member</option><option value="guest">Guest (sees only what is shared)</option></select></label>
+          <label className="text-xs text-muted-foreground">as<select value={role} disabled={closed} onChange={(e) => setRole(e.target.value as "member" | "guest")} className="mt-1 block h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm disabled:opacity-50"><option value="member">Member</option><option value="guest">Guest (sees only what is shared)</option></select></label>
           <Button type="submit" disabled={pending || closed}>Invite</Button>
         </form>
         </>

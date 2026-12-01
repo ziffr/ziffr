@@ -22,7 +22,7 @@ export function McpPanel({ siteUrl, remote }: { siteUrl: string; remote: string 
           <ol className="mt-2 list-decimal space-y-2 pl-5">
             <li>
               <span>In Claude, open Settings, Connectors, and add a custom connector with this address:</span>
-              <pre className="mt-1 overflow-x-auto rounded-[var(--radius-input)] bg-muted p-2 text-xs"><code>{remote}</code></pre>
+              <pre className="mt-1 overflow-x-auto rounded-[var(--radius-control)] bg-muted p-2 text-xs"><code>{remote}</code></pre>
             </li>
             <li>Press Connect. Ziffr opens: sign in, pick the workspace and what the assistant may do, and confirm.</li>
             <li>It then shows in the list above, where you can disconnect it.</li>
@@ -34,11 +34,11 @@ export function McpPanel({ siteUrl, remote }: { siteUrl: string; remote: string 
         <li>Make an Access Key on the <Link href="/settings/keys" className="underline">Access Keys</Link> page. Give it only what the assistant should do.</li>
         <li>
           <span>Claude Code: run this, with your key in place of <code>zk_...</code>.</span>
-          <pre className="mt-1 overflow-x-auto rounded-[var(--radius-input)] bg-muted p-2 text-xs"><code>{claudeCode}</code></pre>
+          <pre className="mt-1 overflow-x-auto rounded-[var(--radius-control)] bg-muted p-2 text-xs"><code>{claudeCode}</code></pre>
         </li>
         <li>
           <span>Claude Desktop: Settings, Developer, Edit Config, and add this to <code>claude_desktop_config.json</code>.</span>
-          <pre className="mt-1 overflow-x-auto rounded-[var(--radius-input)] bg-muted p-2 text-xs"><code>{desktop}</code></pre>
+          <pre className="mt-1 overflow-x-auto rounded-[var(--radius-control)] bg-muted p-2 text-xs"><code>{desktop}</code></pre>
         </li>
       </ol>
       <p className="mt-3 text-muted-foreground">Then ask it, for example, “What were sign-ups last week?” or “Record 42 orders for this month.”</p>

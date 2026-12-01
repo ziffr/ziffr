@@ -45,7 +45,7 @@ export function AnalysisTab({ metric, ready, points, forecast, numberStyle, year
             <h2 className="text-base font-medium">What moves with {metric.name}</h2>
             {partner ? (
               <>
-                <ul className="mt-3 divide-y divide-[var(--color-rule-2)]">
+                <ul className="mt-3 divide-y divide-[var(--border)]">
                   {correlations.slice(0, 5).map((c) => {
                     const t = correlationTakeaway(metric, c.metric, c.result, ctx);
                     return (
@@ -80,7 +80,7 @@ export function AnalysisTab({ metric, ready, points, forecast, numberStyle, year
           <section aria-label={`Ask about ${metric.name}`} className="stock rounded-[var(--radius-card)] p-5">
             <h2 className="text-base font-medium">Ask about {metric.name}</h2>
             <p className="mt-1 text-sm text-muted-foreground">Pick what you want to know, such as what moves it, whether it changed or what it would take to reach a value. The list starts with what fits {metric.name}.</p>
-            <Link href={`/analyze?metric=${encodeURIComponent(metric.slug)}`} className="mt-3 inline-flex min-h-11 items-center sm:min-h-10 rounded-[var(--radius-stock)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Pick a question for {metric.name}</Link>
+            <Link href={`/analyze?metric=${encodeURIComponent(metric.slug)}`} className="mt-3 inline-flex min-h-11 items-center sm:min-h-10 rounded-[var(--radius-card)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Pick a question for {metric.name}</Link>
           </section>
         </div>
   );

@@ -6,6 +6,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useThemedPortal } from "@/components/ui/themed-portal"
 import { cn } from "@/lib/utils"
 
 /** The slide-over's state; same props as Dialog. */
@@ -35,11 +36,12 @@ function SheetContent({
 }: SheetPrimitive.Popup.Props & { side?: "right" | "left" | "bottom"; showCloseButton?: boolean; short?: boolean }) {
   // Decided by CSS alone, so a window that is resized or turned changes shape without losing what is typed in it.
   const rises = short && side === "right"
+  const themed = useThemedPortal()
   return (
-    <SheetPrimitive.Portal>
+    <SheetPrimitive.Portal {...themed}>
       <SheetPrimitive.Backdrop
         data-slot="sheet-overlay"
-        className="fixed inset-0 isolate z-[var(--z-popup)] bg-[color-mix(in_oklab,var(--color-ink)_22%,transparent)] duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+        className="fixed inset-0 isolate z-[var(--z-popup)] bg-[color-mix(in_oklab,var(--foreground)_22%,transparent)] duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
       />
       <SheetPrimitive.Popup
         data-slot="sheet-content"

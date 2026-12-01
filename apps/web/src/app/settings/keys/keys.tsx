@@ -47,7 +47,7 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
               <span className="text-muted-foreground">{k.revoked ? "revoked" : `until ${formatDate(k.expires_on)}`}</span>
               {k.created_by !== viewer && <span className="text-muted-foreground">by {people[k.created_by] ?? "someone"}</span>}
               {!k.revoked && (isOwner || k.created_by === viewer) && (
-                <button type="button" aria-label={`Revoke ${k.name}`} disabled={pending} onClick={() => run(() => revokeKey(k.id), k.kind === "assistant" ? "Assistant disconnected" : "Key revoked")} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-input)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+                <button type="button" aria-label={`Revoke ${k.name}`} disabled={pending} onClick={() => run(() => revokeKey(k.id), k.kind === "assistant" ? "Assistant disconnected" : "Key revoked")} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
               )}
               <RecentCalls calls={logs[k.id]} />
             </li>
@@ -59,7 +59,7 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
         {/* A key may create Metrics or build dashboards only if its creator may (Guests may not); the core refuses it too. */}
         {(Object.keys(SCOPE_LABEL) as Scope[]).filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canReadUsage || s !== "usage:read") && (!ROLE_SCOPE[s] || can({ personId: "", workspaceId: "", role }, ROLE_SCOPE[s]!))).map((s) => (
           <label key={s} className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="size-4 accent-[var(--color-ink)]" />
+            <input type="checkbox" checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="size-4 accent-[var(--foreground)]" />
             {SCOPE_LABEL[s]}
           </label>
         ))}
@@ -73,7 +73,7 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
       {canReadUsage && <p className="text-xs text-muted-foreground">{SCOPE_LABEL["usage:read"]}: {SCOPE_HINT["usage:read"]}.</p>}
       {canCreate && <p className="text-xs text-muted-foreground">{SCOPE_LABEL["workflows:people"]}: {SCOPE_HINT["workflows:people"]}.</p>}
       {secret && (
-        <p className="text-sm">Copy it now; it is not shown again: <input readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New access key" className="h-9 w-full max-w-xl rounded-[var(--radius-input)] border border-input bg-card px-2 font-mono text-sm" /></p>
+        <p className="text-sm">Copy it now; it is not shown again: <input readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New access key" className="h-9 w-full max-w-xl rounded-[var(--radius-control)] border border-input bg-card px-2 font-mono text-sm" /></p>
       )}
     </section>
   );

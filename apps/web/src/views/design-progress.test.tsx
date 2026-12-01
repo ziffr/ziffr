@@ -41,12 +41,12 @@ describe("progress", () => {
 
   it("colours a bar red only where the value is off target, and says so in words as well", () => {
     const off = draw([ids[0]]);
-    expect(off).toContain("var(--color-error)");
+    expect(off).toContain("var(--bad)");
     expect(words(off)).toMatch(/of target, too low/);
     // Without a target nothing is coloured as good or bad.
     const plain = draw([ids[1]]);
-    expect(plain).not.toContain("var(--color-error)");
-    expect(plain).not.toContain("var(--color-success)");
+    expect(plain).not.toContain("var(--bad)");
+    expect(plain).not.toContain("var(--good)");
   });
 
   it("holds ten Metrics in one widget, a row each, and draws through WidgetBody as the other Views do", () => {

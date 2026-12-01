@@ -18,7 +18,7 @@ export default async function TagsPage() {
       <PageHeader title="Tags" sub={`Free words on Metrics, to find and group them. A Workspace has at most ${TAGS_PER_WORKSPACE}. ${keeper ? "Rename, merge or delete them here." : "Owners and Admins rename, merge and delete them."}`} />
       <div className="max-w-3xl">
         {tags.length === 0 ? (
-          <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm text-muted-foreground">No Tags yet. Add one to a Metric on its Settings tab.</p>
+          <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm text-muted-foreground">No Tags yet. Add one to a Metric on its Settings tab.</p>
         ) : (
           <TagsList tags={tags.map((t) => ({ id: t.id, name: t.name, metrics: t.metrics }))} keeper={keeper} />
         )}

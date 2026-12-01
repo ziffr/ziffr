@@ -34,7 +34,7 @@ export function PackNumberFields<S extends NumberState>({ state, setState }: { s
         return (
           <fieldset key={n.ref} className="space-y-1.5 border-t border-border pt-2 [overflow-wrap:anywhere]">
             <legend className="float-left w-full text-xs font-medium">{n.name}</legend>
-            <select data-number-field={n.ref} aria-label={`Where ${n.name} comes from`} aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-problem` : undefined} value={said.by} onChange={(e) => answer(n.ref, { by: e.target.value as PackComesFrom["by"] })} className="clear-both block h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+            <select data-number-field={n.ref} aria-label={`Where ${n.name} comes from`} aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-problem` : undefined} value={said.by} onChange={(e) => answer(n.ref, { by: e.target.value as PackComesFrom["by"] })} className="clear-both block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
               {COMES_FROM_BY.map((by) => <option key={by} value={by}>{SAYS[by]}</option>)}
             </select>
             {said.by === "system" && <Input aria-label={`Kind of system that sends ${n.name}`} placeholder="Kind of system, such as CRM" maxLength={COMES_FROM_LIMITS.system} value={said.system ?? ""} onChange={(e) => answer(n.ref, { system: e.target.value })} />}

@@ -78,13 +78,13 @@ export function GuideFields<S extends GuideState>({ state, setState }: { state: 
       <h3 className="font-medium">The guide</h3>
       <p className="text-xs text-muted-foreground">One paragraph per line. Start a line with <code>-</code> for a list, <code>1.</code> for numbered steps or <code>#</code> for a heading; an empty line starts a new list. Put <code>**</code> before and after words to show them bold. A guide holds no link, web or email address, or markup. Leave a field empty to leave its section out.</p>
       {state.offers.map((o) => (
-        <div key={o.installId} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-input)] bg-muted p-2.5 text-xs">
+        <div key={o.installId} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-xs">
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.name} {o.version}, installed here, has a guide. Take it over only if you may use its words.</span>
           <Button size="sm" variant="outline" onClick={() => setState((s) => ({ ...s, include: true, text: o.text, problems: [] }))}>Use its guide<span className="sr-only">: {o.name}</span></Button>
         </div>
       ))}
       <label className="flex items-start gap-2">
-        <input type="checkbox" checked={state.include} onChange={(e) => setState((s) => ({ ...s, include: e.target.checked, problems: [] }))} className="mt-0.5 accent-[var(--color-ink)]" />
+        <input type="checkbox" checked={state.include} onChange={(e) => setState((s) => ({ ...s, include: e.target.checked, problems: [] }))} className="mt-0.5 accent-[var(--foreground)]" />
         <span>Put this guide into the Pack<span className="block text-xs text-muted-foreground">Ticked by itself when you write in a field. Without it, the Pack has no guide.</span></span>
       </label>
       {whole.map((p, i) => <p key={i} role="alert" className="font-medium text-destructive">{p.message}</p>)}

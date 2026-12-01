@@ -124,11 +124,11 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
       {use?.actions}
       <div className="space-y-3 break-words">
         {draft ? null : preview.unsigned
-          ? <p className="flex items-start gap-2 rounded-[var(--radius-input)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>
+          ? <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>
           // A guided set-up has said above who publishes it; a warning is the one thing it repeats.
-          : !use && <p className="rounded-[var(--radius-input)] bg-muted p-2.5">{preview.source === "included" ? "One of Ziffr’s own Packs: it comes with this version of Ziffr. Ziffr checked the whole file as well." : "From the Marketplace: its signature holds. Ziffr checked the whole file as well."}</p>}
+          : !use && <p className="rounded-[var(--radius-control)] bg-muted p-2.5">{preview.source === "included" ? "One of Ziffr’s own Packs: it comes with this version of Ziffr. Ziffr checked the whole file as well." : "From the Marketplace: its signature holds. Ziffr checked the whole file as well."}</p>}
         {(!use || draft) && preview.assistantTexts.length > 0 && (
-          <div className="rounded-[var(--radius-input)] border border-input p-2.5">
+          <div className="rounded-[var(--radius-control)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>
             <p className="text-xs text-muted-foreground">These texts read like instructions to an assistant. Assistants connected to this Workspace read Metric descriptions; they can do only what their key allows, but read these before you add it.</p>
             <ul className="mt-1 space-y-1 text-xs">{preview.assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>
@@ -138,8 +138,8 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
           <>
             {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : (
               <div className="space-y-2">
-                {preview.unsigned && <label className="flex items-start gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> I add a file the Marketplace did not check.</label>}
-                {preview.assistantTexts.length > 0 && <label className="flex items-start gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--color-ink)]" /> I read the words aimed at assistants.</label>}
+                {preview.unsigned && <label className="flex items-start gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I add a file the Marketplace did not check.</label>}
+                {preview.assistantTexts.length > 0 && <label className="flex items-start gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I read the words aimed at assistants.</label>}
               </div>
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -228,9 +228,9 @@ export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { 
             <h4 className="mb-1.5 text-xs font-medium">{KIND_LABEL[kind]} <span className="fig text-muted-foreground">{of.length}</span></h4>
             <ul className="grid gap-3 @2xl:grid-cols-2">
               {of.map((i) => (
-                <li key={i.key} className="min-w-0 rounded-[var(--radius-input)] border border-input p-2.5">
-                  {i.kind === "dashboard" && i.key !== drawn && <div className="mb-2 overflow-hidden rounded bg-[var(--color-paper-2)] p-1.5"><DashboardTemplatePreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
-                  {i.kind === "widget" && <div className="mb-2 overflow-hidden rounded bg-[var(--color-paper-2)] p-1.5"><PackWidgetPreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
+                <li key={i.key} className="min-w-0 rounded-[var(--radius-control)] border border-input p-2.5">
+                  {i.kind === "dashboard" && i.key !== drawn && <div className="mb-2 overflow-hidden rounded bg-[var(--muted)] p-1.5"><DashboardTemplatePreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
+                  {i.kind === "widget" && <div className="mb-2 overflow-hidden rounded bg-[var(--muted)] p-1.5"><PackWidgetPreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
                   {i.kind === "view" && <div className="mb-2"><Preview widget={sampleDesignWidget(i.body)} data={data} size={i.body.size} width={width} sample /></div>}
                   {i.kind === "theme" && <div className="mb-2 flex gap-1" aria-hidden>{[i.tokens.canvas, i.tokens.surface, i.tokens.ink, i.tokens.accent, ...i.tokens.data].map((c, k) => <span key={k} className="size-5 rounded-sm border border-input" style={{ background: /^#[0-9a-fA-F]{6}$/.test(c) ? c : "transparent" }} />)}</div>}
                   <div className="break-words">

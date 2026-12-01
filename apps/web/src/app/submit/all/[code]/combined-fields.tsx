@@ -65,7 +65,7 @@ export function CombinedFields({ code, rows, numberStyle, notes, intro }: Props)
               const ask = result.rows[row.position]?.ask;
               return (
                 <li key={row.position}>
-                  <div role="status" className="rounded-lg border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] px-3 py-2">
+                  <div role="status" className="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
                     <p>{r.detail}</p>
                     {words && <NoteSaid words={words} />}
                   </div>
@@ -137,7 +137,7 @@ function Summary({ result }: { result: CombinedResult }) {
 /** What became of one row. Colour is never the only sign: a refusal starts with its own words. */
 function Said({ result, id }: { result: CombinedRowResult; id?: string }) {
   return (
-    <p id={id} role="status" className={cn("mt-2 rounded-lg border px-3 py-2 text-sm", result.ok ? "border-[var(--color-rule-2)] bg-[var(--color-paper-2)]" : "border-destructive/30 bg-destructive/5")}>
+    <p id={id} role="status" className={cn("mt-2 rounded-lg border px-3 py-2 text-sm", result.ok ? "border-[var(--border)] bg-[var(--muted)]" : "border-destructive/30 bg-destructive/5")}>
       {result.detail}
     </p>
   );

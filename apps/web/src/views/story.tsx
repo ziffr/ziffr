@@ -104,7 +104,7 @@ export function StoryBody({ widget, data, m, onRowContext }: { widget: W; data: 
   if (widget.template === "story") return <ComposedStory widget={widget} data={data} headline={headline} subline={subline} source={source} />;
   return (
     <div className="flex h-full flex-col">
-      <div className="text-[length:clamp(var(--text-lg),3.4cqw,calc(2.8rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--color-print)] font-[family-name:var(--font-heading)]">{headline}</div>
+      <div className="text-[length:clamp(var(--text-lg),3.4cqw,calc(2.8rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--card-foreground)] font-[family-name:var(--font-heading)]">{headline}</div>
       {subline && <div className="mt-1 text-[length:clamp(0.75rem,1.5cqw,calc(1.2rem*var(--widget-scale,1)))] text-muted-foreground">{subline}</div>}
       <div className="mt-3 min-h-0 flex-1">
         {empty ? (
@@ -130,7 +130,7 @@ function Flag({ label }: { label: string }) {
   const code = countryCode(label);
   if (!code) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_0.5px_var(--color-rule-2)]" />;
+  return <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_0.5px_var(--border)]" />;
 }
 
 function Ranked({ rows, m, highlight, sum, onRowContext, annotations, numberStyle }: { numberStyle: NumberStyle; rows: BreakdownRow[]; m: Metric; highlight?: string; sum: number | null; onRowContext?: (label: string) => void; annotations?: Annotation[] }) {
@@ -146,15 +146,15 @@ function Ranked({ rows, m, highlight, sum, onRowContext, annotations, numberStyl
       {rows.slice(0, 12).map((r) => {
         const on = r.label === highlight;
         return (
-          <li key={r.label} className={cn("grid grid-cols-[minmax(0,9.33em)_minmax(4em,1fr)_auto] items-center gap-[0.67em] rounded-[4px] widget-text-xs", marks.get(r.label)?.some((a) => a.kind === "ring") && "outline-2 outline-offset-2 outline-[var(--color-accent-2)]")} onContextMenu={onRowContext ? () => onRowContext(r.label) : undefined}>
+          <li key={r.label} className={cn("grid grid-cols-[minmax(0,9.33em)_minmax(4em,1fr)_auto] items-center gap-[0.67em] rounded-[4px] widget-text-xs", marks.get(r.label)?.some((a) => a.kind === "ring") && "outline-2 outline-offset-2 outline-[var(--ring)]")} onContextMenu={onRowContext ? () => onRowContext(r.label) : undefined}>
             <span className={cn("flex min-w-0 items-center gap-1.5", on && "font-semibold")}><Flag label={r.label} /><span className="truncate">{r.label}</span></span>
-            <span className="h-[1.33em] rounded-r-[3px]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: on ? "var(--color-data)" : "var(--color-rule-2)" }} />
+            <span className="h-[1.33em] rounded-r-[3px]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: on ? "var(--chart-1)" : "var(--border)" }} />
             <span className={cn("fig text-right", on && "font-semibold")}>
               {compactValue(m, r.value, numberStyle)}
               {sum ? <span className="ml-1.5 text-muted-foreground">{pct(r.value, sum)}%</span> : null}
             </span>
             {marks.get(r.label)?.filter((a) => a.text && a.kind !== "ring").map((a, i) => (
-              <span key={i} className={cn("col-span-3 -mt-1 pl-[10em] widget-text-xs", a.kind === "callout" ? "font-semibold text-[var(--color-accent-2)]" : "text-muted-foreground")}>{a.kind === "callout" && a.arrow !== false ? "↑ " : ""}{a.text}</span>
+              <span key={i} className={cn("col-span-3 -mt-1 pl-[10em] widget-text-xs", a.kind === "callout" ? "font-semibold text-[var(--ring)]" : "text-muted-foreground")}>{a.kind === "callout" && a.arrow !== false ? "↑ " : ""}{a.text}</span>
             ))}
           </li>
         );
@@ -164,7 +164,7 @@ function Ranked({ rows, m, highlight, sum, onRowContext, annotations, numberStyl
 }
 
 function Share({ rows, m, highlight, sum, onRowContext, numberStyle }: { numberStyle: NumberStyle; rows: BreakdownRow[]; m: Metric; highlight?: string; sum: number; onRowContext?: (label: string) => void }) {
-  const tones = ["var(--color-data)", "var(--color-data-2)", "var(--color-data-3)", "var(--color-data-4)", "var(--color-rule)"];
+  const tones = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const ordered = [...rows].sort((a, b) => (a.label === highlight ? -1 : b.label === highlight ? 1 : b.value - a.value));
   return (
     <div className="flex h-full flex-col justify-center gap-4">
@@ -192,7 +192,7 @@ function Pictogram({ rows, highlight, sum }: { rows: BreakdownRow[]; highlight: 
     <div className="flex h-full flex-col items-center justify-center gap-3">
       <div className="grid grid-cols-5 gap-x-2 gap-y-1" role="img" aria-label={`${n} in 10`}>
         {Array.from({ length: 10 }, (_, i) => (
-          <User key={i} aria-hidden className="size-[calc(2rem*var(--widget-scale,1))]" strokeWidth={1.75} style={{ color: i < n ? "var(--color-data)" : "var(--color-rule-2)", fill: i < n ? "var(--color-data)" : "none" }} />
+          <User key={i} aria-hidden className="size-[calc(2rem*var(--widget-scale,1))]" strokeWidth={1.75} style={{ color: i < n ? "var(--chart-1)" : "var(--border)", fill: i < n ? "var(--chart-1)" : "none" }} />
         ))}
       </div>
       <div className="text-center widget-text-xs text-muted-foreground">
@@ -227,17 +227,17 @@ function StoryLine({ widget, data, m }: { widget: W; data: CanvasData; m: Metric
         marginRight: 56 * s,
         marginTop: 24 * s,
         marginBottom: 24 * s,
-        style: { fontFamily: "var(--font-body)", fontSize: "clamp(11px, 1.2cqw, calc(17px * var(--widget-scale, 1)))", color: "var(--color-muted)", background: "transparent" },
+        style: { fontFamily: "var(--font-sans)", fontSize: "clamp(11px, 1.2cqw, calc(17px * var(--widget-scale, 1)))", color: "var(--muted-foreground)", background: "transparent" },
         x: { type: "utc", ticks: 4, tickFormat: (d: Date) => periodLabel(d.toISOString().slice(0, 10), m.period, data.yearStart, true), label: null },
         y: { axis: null, nice: true, zero: false },
         marks: [
-          Plot.ruleY([Math.min(...pts.map((p) => p.value))], { stroke: "var(--color-rule)" }),
-          Plot.lineY(pts, { x: "date", y: "value", stroke: "var(--color-data)", strokeWidth: 2 * s, curve: "monotone-x" }),
-          Plot.dot([last], { x: "date", y: "value", fill: "var(--color-data)", r: 3.5 * s }),
-          Plot.text([last], { x: "date", y: "value", text: (d) => compactValue(m, d.value, data.numberStyle), dx: 8 * s, textAnchor: "start", fill: "var(--color-print)", fontWeight: 600 }),
-          Plot.ruleX(callouts, { x: (c) => c.point!.date, stroke: "var(--color-muted)", strokeDasharray: "2 3" }),
-          Plot.dot(callouts, { x: (c) => c.point!.date, y: (c) => c.point!.value, r: 4 * s, strokeWidth: 1.5 * s, fill: "var(--color-cotton)", stroke: "var(--color-data)" }),
-          Plot.text(callouts, { x: (c) => c.point!.date, frameAnchor: "top", text: "text", dy: -14 * s, lineWidth: 14, fill: "var(--color-print)", fontWeight: 500 }),
+          Plot.ruleY([Math.min(...pts.map((p) => p.value))], { stroke: "var(--border)" }),
+          Plot.lineY(pts, { x: "date", y: "value", stroke: "var(--chart-1)", strokeWidth: 2 * s, curve: "monotone-x" }),
+          Plot.dot([last], { x: "date", y: "value", fill: "var(--chart-1)", r: 3.5 * s }),
+          Plot.text([last], { x: "date", y: "value", text: (d) => compactValue(m, d.value, data.numberStyle), dx: 8 * s, textAnchor: "start", fill: "var(--card-foreground)", fontWeight: 600 }),
+          Plot.ruleX(callouts, { x: (c) => c.point!.date, stroke: "var(--muted-foreground)", strokeDasharray: "2 3" }),
+          Plot.dot(callouts, { x: (c) => c.point!.date, y: (c) => c.point!.value, r: 4 * s, strokeWidth: 1.5 * s, fill: "var(--card)", stroke: "var(--chart-1)" }),
+          Plot.text(callouts, { x: (c) => c.point!.date, frameAnchor: "top", text: "text", dy: -14 * s, lineWidth: 14, fill: "var(--card-foreground)", fontWeight: 500 }),
         ],
       });
       el.replaceChildren(chart);
@@ -262,8 +262,8 @@ function ComposedStory({ widget, data, headline, subline, source }: { widget: W;
   };
   return (
     <div className="flex h-full flex-col">
-      {s.kicker && <div className="mb-1 text-[length:clamp(0.75rem,1.3cqw,calc(1.05rem*var(--widget-scale,1)))] font-medium text-[var(--color-accent-2)]">{s.kicker}</div>}
-      <div className="text-[length:clamp(var(--text-xl),3.6cqw,calc(3.2rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--color-print)] font-[family-name:var(--font-heading)]">{headline}</div>
+      {s.kicker && <div className="mb-1 text-[length:clamp(0.75rem,1.3cqw,calc(1.05rem*var(--widget-scale,1)))] font-medium text-[var(--ring)]">{s.kicker}</div>}
+      <div className="text-[length:clamp(var(--text-xl),3.6cqw,calc(3.2rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--card-foreground)] font-[family-name:var(--font-heading)]">{headline}</div>
       {subline && <div className="mt-1 text-[length:clamp(0.875rem,1.6cqw,calc(1.3rem*var(--widget-scale,1)))] text-muted-foreground">{subline}</div>}
       <div className="mt-3 flex min-h-0 flex-1 flex-col gap-4">
         {panels.length === 0 && <p className="m-auto widget-text-xs text-muted-foreground">Edit the story to add a panel: period bars, a bridge, ranked bars or a line.</p>}

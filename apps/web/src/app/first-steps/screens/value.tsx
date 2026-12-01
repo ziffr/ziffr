@@ -143,7 +143,7 @@ export function SendFirst({ ws, view, reload, go }: SendProps) {
         {view.others.length > 0 && (
           <select
             aria-label="Choose another metric" value="" disabled={busy}
-            className="h-11 max-w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm"
+            className="h-11 max-w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base md:h-9 md:text-sm"
             onChange={(e) => { const id = Number(e.target.value); if (id) void act(async () => { if (await answered(() => pickValueMetric(ws, id), setRefusal)) await reload(); }); }}
           >
             <option value="">Choose another</option>

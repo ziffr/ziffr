@@ -33,14 +33,14 @@ import { BUILT_IN_DESIGNS, isDesignedView } from "@ziffr/core/built-in-designs";
 import { nativeForm } from "@ziffr/core/design-export";
 
 // Hex values for PowerPoint, which cannot read CSS variables. Set from the deck's theme when an export starts
-// (GLOSSARY: Theme); these defaults mirror Coral.
-let INK = "221B19";
-let INK_2 = "312926";
-let MUTED = "615955";
-let PAPER = "F1ECE8";
-let COTTON = "FDFBF8";
-let RULE = "D9D3CF";
-let ERROR = "BE2323";
+// (GLOSSARY: Theme); these defaults mirror Ziffr Light.
+let INK = "1C1B18";
+let INK_2 = "2457C5";
+let MUTED = "625F55";
+let PAPER = "F4F3EF";
+let COTTON = "FFFFFF";
+let RULE = "E3E1D9";
+let ERROR = "B3261E";
 // Exported decks travel: the theme's fonts by the names PowerPoint knows; it substitutes ones it lacks.
 let FONT = "Arial";
 let HEAD_FONT = "Arial";

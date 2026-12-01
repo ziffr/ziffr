@@ -34,9 +34,9 @@ type Props = { id: number; name: string; footer: string | null; themeId: number 
 /** What the owner's Share panel needs; nobody else is sent it. */
 type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "shares" | "groups" | "reveals" | "canInvite">;
 
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-input)] border border-input px-4 text-sm font-medium no-underline";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-input px-4 text-sm font-medium no-underline";
 
-const SELECT = "mt-1 h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
+const SELECT = "mt-1 h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
 
 /** The deck as an owner or Editor sees it. */
 export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, sharing = null }: Props) {
@@ -121,11 +121,11 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
         )}
         {sharing && <Button type="button" variant="outline" className="min-h-11" onClick={() => showLinks("deck", id)}>View links</Button>}
         <Link href={`/decks/${id}/print`} onClick={leave("print")} className={ACTION}>Print or PDF</Link>
-        <DownloadDeck id={id} className="rounded-[var(--radius-input)] border border-input px-4" />
-        <Link href={`/decks/${id}/present`} onClick={leave("present")} className="inline-flex min-h-11 items-center rounded-[var(--radius-input)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
+        <DownloadDeck id={id} className="rounded-[var(--radius-control)] border border-input px-4" />
+        <Link href={`/decks/${id}/present`} onClick={leave("present")} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
       </div>
 
-      {leftOut > 0 && <p className="mb-4 rounded-[var(--radius-input)] border border-dashed border-[var(--color-rule-2)] p-3 text-sm">{leftOut === 1 ? "1 slide is left out" : `${leftOut} slides are left out`}: it shows a Metric you cannot see.</p>}
+      {leftOut > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut === 1 ? "1 slide is left out" : `${leftOut} slides are left out`}: it shows a Metric you cannot see.</p>}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">
@@ -166,9 +166,9 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
           const e = edits[s.id]!;
           const drawn = drawing?.slides.find((d) => d.id === s.id && !d.part);
           return (
-            <li key={s.id} className="grid gap-3 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] p-3 sm:p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <li key={s.id} className="grid gap-3 rounded-[var(--radius-card)] border border-[var(--border)] p-3 sm:p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <div className={e.hidden ? "opacity-50" : undefined}>
-                {drawing && drawn ? <SlideView slide={drawn} look={drawing.look} /> : <div className="grid aspect-video place-items-center rounded-[var(--radius-input)] bg-muted text-sm text-muted-foreground">{e.hidden ? "Hidden: not in the presentation" : "Saved to show"}</div>}
+                {drawing && drawn ? <SlideView slide={drawn} look={drawing.look} /> : <div className="grid aspect-video place-items-center rounded-[var(--radius-control)] bg-muted text-sm text-muted-foreground">{e.hidden ? "Hidden: not in the presentation" : "Saved to show"}</div>}
               </div>
               <div className="grid content-start gap-3">
                 <div className="flex items-center justify-between gap-2">

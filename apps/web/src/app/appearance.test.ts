@@ -1,13 +1,13 @@
-// Appearance (#505): the Dark and High contrast token sets keep WCAG contrast (AA for text and outlines; AAA for text in
-// High contrast), the system copy of the dark set equals the explicit one, and every set defines the same tokens.
+// Appearance (#505): every set the screens are drawn in keeps WCAG contrast (AA for text and outlines in Light and Dark;
+// AAA for text in High contrast), and High contrast defines every name that @ziffr/design-tokens does.
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
-const TOKENS = css("tokens.css");
-const APPEARANCE = css("appearance.css");
-const GLOBALS = css("globals.css");
+const css = (path: string) => readFileSync(path, "utf8");
+const TOKENS = css(createRequire(import.meta.url).resolve("@ziffr/design-tokens/tokens.css"));
+const APPEARANCE = css(join(import.meta.dirname, "appearance.css"));
 
 type Set = Record<string, string>;
 
@@ -30,14 +30,18 @@ function body(source: string, selector: string, from = 0): string {
   throw new Error("unbalanced");
 }
 
-const light: Set = { ...declarations(body(TOKENS, ":root")), ...declarations(body(GLOBALS, ":root {").split("@layer")[0]) };
-const dark = declarations(body(APPEARANCE, ':root[data-appearance="dark"]'));
-const systemDark = declarations(body(body(APPEARANCE, "@media (prefers-color-scheme: dark) {\n  :root[data-appearance=\"system\"]"), ':root[data-appearance="system"]'));
+const light = declarations(body(TOKENS, ":root {\n  color-scheme: light;"));
+const dark = declarations(body(TOKENS, ':root[data-appearance="dark"]'));
 const contrastLight = declarations(body(APPEARANCE, ':root[data-appearance="contrast"]'));
 const contrastDark = declarations(body(body(APPEARANCE, "@media (prefers-color-scheme: dark) {\n  :root[data-appearance=\"contrast\"]"), ':root[data-appearance="contrast"]'));
 
-/** oklch(L% C h) as linear sRGB, clipped to the gamut. */
+/** An sRGB hex colour, or oklch(L% C h), as linear sRGB clipped to the gamut. */
 function linear(value: string): [number, number, number] {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
+  if (hex) {
+    const [r, g, b] = hex.slice(1).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return [r, g, b];
+  }
   const m = /^oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)$/.exec(value);
   if (!m) throw new Error(`not an oklch colour: ${value}`);
   const L = Number(m[1]) / 100, C = Number(m[2]), h = (Number(m[3]) * Math.PI) / 180;
@@ -51,31 +55,23 @@ function luminance(value: string): number {
   const lin = (c: number) => c; // already linear
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
-/** WCAG contrast ratio of two oklch colours. */
+/** WCAG contrast ratio of two colours. */
 export function ratio(a: string, b: string): number {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 }
 
-/** A token's colour, following `var(--other)` references within the set. */
-function resolve(set: Set, name: string): string {
-  const v = set[name];
-  const ref = /^var\((--[\w-]+)\)$/.exec(v);
-  return ref ? resolve(set, ref[1]) : v;
-}
-
 /** What the screens draw text and outlines in, on what: the pairs that must hold. [foreground, background, minimum]. */
-function pairs(set: Set, textMin: number, outlineMin: number): [string, string, number][] {
+function pairs(textMin: number, outlineMin: number): [string, string, number][] {
   const text: [string, string][] = [
-    ["--color-ink", "--color-paper"], ["--color-ink", "--color-paper-2"], ["--color-ink", "--color-paper-3"], ["--color-ink", "--color-cotton"],
-    ["--color-ink-2", "--color-paper"], ["--color-print", "--color-cotton"], ["--color-print", "--color-desk"],
-    ["--color-muted", "--color-paper"], ["--color-muted", "--color-paper-2"], ["--color-muted", "--color-paper-3"], ["--color-muted", "--color-cotton"],
-    ["--color-board-type", "--color-board"], ["--color-accent-ink", "--color-accent"],
-    ["--color-error", "--color-paper"], ["--color-error", "--color-cotton"], ["--color-success", "--color-paper"], ["--color-success", "--color-cotton"],
-    ["--color-accent-2", "--color-paper"], ["--color-accent-2", "--color-cotton"], ["--color-paid", "--color-cotton"],
+    ["--foreground", "--background"], ["--foreground", "--muted"], ["--foreground", "--accent"], ["--card-foreground", "--card"],
+    ["--popover-foreground", "--popover"], ["--secondary-foreground", "--secondary"], ["--accent-foreground", "--accent"],
+    ["--muted-foreground", "--background"], ["--muted-foreground", "--muted"], ["--muted-foreground", "--card"],
+    ["--primary-foreground", "--primary"], ["--destructive-foreground", "--destructive"],
+    ["--bad", "--background"], ["--bad", "--card"], ["--good", "--background"], ["--good", "--card"], ["--good", "--good-ground"], ["--bad", "--bad-ground"],
+    ["--ring", "--card"], ["--sidebar-foreground", "--sidebar"], ["--sidebar-accent-foreground", "--sidebar-accent"], ["--sidebar-primary", "--sidebar"],
   ];
-  const outline: [string, string][] = [["--color-focus", "--color-paper"], ["--color-focus", "--color-cotton"], ["--color-data", "--color-cotton"], ["--color-data-2", "--color-cotton"], ["--color-data-4", "--color-cotton"], ["--color-violet", "--color-cotton"]];
-  void set;
+  const outline: [string, string][] = [["--ring", "--background"], ["--chart-1", "--card"], ["--chart-2", "--card"], ["--chart-3", "--card"], ["--chart-4", "--card"], ["--chart-5", "--card"]];
   return [...text.map(([f, b]): [string, string, number] => [f, b, textMin]), ...outline.map(([f, b]): [string, string, number] => [f, b, outlineMin])];
 }
 
@@ -89,25 +85,23 @@ const SETS: [string, Set, number, number][] = [
 describe("the appearance token sets", () => {
   for (const [name, set, textMin, outlineMin] of SETS) {
     it(`${name}: text, controls and data marks meet WCAG contrast`, () => {
-      const merged = name === "light" ? set : { ...light, ...set };
-      const bad = pairs(merged, textMin, outlineMin)
-        .map(([f, b, min]) => ({ f, b, min, got: ratio(resolve(merged, f), resolve(merged, b)) }))
+      const low = pairs(textMin, outlineMin)
+        .map(([f, b, min]) => ({ f, b, min, got: ratio(set[f], set[b]) }))
         .filter((p) => p.got < p.min)
         .map((p) => `${p.f} on ${p.b}: ${p.got.toFixed(2)} < ${p.min}`);
-      expect(bad).toEqual([]);
+      expect(low).toEqual([]);
     });
   }
-  it("light and dark outlines (rules) stay visible against the page in High contrast", () => {
+  it("outlines stay visible against the page in High contrast", () => {
     for (const set of [{ ...light, ...contrastLight }, { ...light, ...contrastLight, ...contrastDark }]) {
-      expect(ratio(resolve(set, "--color-rule"), resolve(set, "--color-paper"))).toBeGreaterThanOrEqual(3);
-      expect(ratio(resolve(set, "--color-rule-2"), resolve(set, "--color-paper"))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(set["--border"], set["--background"])).toBeGreaterThanOrEqual(3);
+      expect(ratio(set["--input"], set["--background"])).toBeGreaterThanOrEqual(4.5);
     }
   });
-  it("System on a dark device draws exactly the Dark set", () => {
-    expect(systemDark).toEqual(dark);
-  });
-  it("Dark and High contrast define only tokens the light set has, and the dark ones define the same colours", () => {
-    for (const set of [dark, contrastLight, contrastDark]) for (const k of Object.keys(set)) expect(light, k).toHaveProperty(k);
-    for (const k of Object.keys(contrastLight).filter((k) => k.startsWith("--color-") && !k.startsWith("--color-data-3"))) expect(contrastDark, `high contrast dark: ${k}`).toHaveProperty(k);
+  it("High contrast, light and dark, defines every colour the package does", () => {
+    for (const set of [contrastLight, contrastDark]) {
+      for (const k of Object.keys(dark)) expect(set, k).toHaveProperty(k);
+      for (const k of Object.keys(set)) if (k !== "--card-edge") expect(light, k).toHaveProperty(k);
+    }
   });
 });

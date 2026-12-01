@@ -33,12 +33,12 @@ export function ShortExample({ entry, span }: { entry: EntryId; span: Span }) {
   };
   return (
     <>
-      <button type="button" onClick={toggle} disabled={pending} aria-expanded={shown !== null} aria-controls={shown ? body : undefined} className="stock flex min-h-11 items-center gap-1.5 rounded-[var(--radius-stock)] px-3 text-sm text-foreground">
+      <button type="button" onClick={toggle} disabled={pending} aria-expanded={shown !== null} aria-controls={shown ? body : undefined} className="stock flex min-h-11 items-center gap-1.5 rounded-[var(--radius-card)] px-3 text-sm text-foreground">
         <Eye aria-hidden className="size-3.5" /> {shown ? "Hide the example" : pending ? "Working it out…" : "See an example"}
       </button>
       {failed && <p role="alert" className="basis-full text-xs text-foreground">{failed}</p>}
       {shown && (
-        <section id={body} aria-label="Example on Sample Data" className="min-w-0 basis-full space-y-2 rounded-[var(--radius-input)] border border-dashed p-2.5">
+        <section id={body} aria-label="Example on Sample Data" className="min-w-0 basis-full space-y-2 rounded-[var(--radius-control)] border border-dashed p-2.5">
           <p className="text-xs text-foreground"><span className="font-medium">Example on Sample Data.</span> Made-up numbers of {shown.about.join(", ")}, not yours. Nothing is saved.</p>
           <ResultCharts chart={shown.takeaway.chart} describedBy={`${body}-words`} style={shown.style} yearStart={shown.yearStart} />
           <TakeawayView id={`${body}-words`} takeaway={shown.takeaway} />

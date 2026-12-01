@@ -46,7 +46,7 @@ describe("scoreboard", () => {
     const churn = rows(html)[0];
     expect(churn).toContain("−");
     expect(churn).toContain("m7 7 10 10");
-    expect(churn).toContain("text-[var(--color-ink-2)]");
+    expect(churn).toContain("text-[var(--foreground)]");
   });
 
   it("says on or off target in words for a Metric that has a Target Range, and nothing for one that has none", () => {

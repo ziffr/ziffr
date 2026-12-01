@@ -31,5 +31,5 @@ export function AuthHeading({ title, children }: { title: string; children?: Rea
 
 /** A refusal or notice above the form, announced to screen readers. */
 export function AuthNotice({ children }: { children: React.ReactNode }) {
-  return <p role="alert" className="mb-6 rounded-[var(--radius-input)] border border-destructive p-3 text-sm">{children}</p>;
+  return <p role="alert" className="mb-6 rounded-[var(--radius-control)] border border-destructive p-3 text-sm">{children}</p>;
 }

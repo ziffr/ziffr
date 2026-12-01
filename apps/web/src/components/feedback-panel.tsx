@@ -147,7 +147,7 @@ export function FeedbackPanel({ route }: { route: string }) {
             <legend className="mb-1 text-sm font-medium">What is it?</legend>
             {FEEDBACK_KINDS.map((k) => (
               <label key={k} className="flex cursor-pointer items-start gap-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring">
-                <input type="radio" name="feedback-kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="mt-0.5 accent-[var(--color-ink)]" />
+                <input type="radio" name="feedback-kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="mt-0.5 accent-[var(--foreground)]" />
                 <span><span className="font-medium">{KIND_WORDS[k].label}</span> <span className="text-muted-foreground">{KIND_WORDS[k].hint}</span></span>
               </label>
             ))}

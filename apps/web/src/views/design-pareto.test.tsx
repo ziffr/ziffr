@@ -50,7 +50,7 @@ describe("pareto", () => {
     const html = draw(withBreakdown(Array.from({ length: 13 }, (_, i) => ({ label: `Cause ${i + 1}`, value: 100 - i * 5 }))));
     expect(words(html)).toContain("Other");
     expect(words(html)).not.toContain("Cause 11");
-    expect(html).toContain("var(--color-rule-2)");
+    expect(html).toContain("var(--border)");
   });
 
   it("refuses a Breakdown with a negative row in plain words", () => {

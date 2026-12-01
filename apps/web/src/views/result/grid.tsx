@@ -23,11 +23,11 @@ export function GridView({ chart: c, style }: { chart: GridChart; style: NumberS
               {c.labels.slice(1).map((_, k) => {
                 const col = k + 1;
                 const x = col > row ? cell(row, col) : undefined;
-                if (!x) return <td key={col} className="p-0.5"><div className="min-h-12 rounded-sm bg-[var(--color-band)] opacity-40" aria-hidden /></td>;
+                if (!x) return <td key={col} className="p-0.5"><div className="min-h-12 rounded-sm bg-[var(--target-band)] opacity-40" aria-hidden /></td>;
                 const shade = x.r === null ? 0 : Math.min(1, Math.abs(x.r));
                 return (
                   <td key={col} className="p-0.5" data-r={x.r ?? ""}>
-                    <div className="min-h-12 rounded-sm border border-[var(--color-rule-2)] px-1.5 py-1" style={{ background: `color-mix(in oklab, var(--color-data) ${Math.round(shade * 35)}%, var(--color-card))` }}>
+                    <div className="min-h-12 rounded-sm border border-[var(--border)] px-1.5 py-1" style={{ background: `color-mix(in oklab, var(--chart-1) ${Math.round(shade * 35)}%, var(--color-card))` }}>
                       {x.r === null ? <span className="text-muted-foreground">can&rsquo;t be compared</span> : <><span className="fig block text-sm font-medium">{formatNumber(x.r, 2, style)}</span><span className="block text-muted-foreground">{x.word}</span></>}
                     </div>
                   </td>

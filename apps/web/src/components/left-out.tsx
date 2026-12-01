@@ -27,7 +27,7 @@ export function LeftOut({ gaps }: { gaps?: ShareGap[] }) {
 export function LeftOutNote({ gaps }: { gaps: DeckShareGaps | null }) {
   if (!gaps || (!gaps.unnamed && !Object.keys(gaps.who).length)) return null;
   return (
-    <div role="status" className="space-y-1 rounded-[var(--radius-input)] border border-input bg-muted/40 p-2.5 text-xs">
+    <div role="status" className="space-y-1 rounded-[var(--radius-control)] border border-input bg-muted/40 p-2.5 text-xs">
       <p>Sharing this deck does not show anyone the numbers its slides keep from a Snapshot: each person needs the dashboard they came from. The lines below say who will not see them.</p>
       {gaps.unnamed > 0 && <p>{gaps.unnamed === 1 ? "One part shows" : `${gaps.unnamed} parts show`} nothing to you, so Ziffr cannot say who sees {gaps.unnamed === 1 ? "it" : "them"}.</p>}
     </div>

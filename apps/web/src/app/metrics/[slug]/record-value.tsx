@@ -63,7 +63,7 @@ function RecordForm({ offer }: { offer: RecordingOffer }) {
       {answer?.undo && <UndoValue key={answer.undo.recording} offer={answer.undo} onDone={(words) => setAnswer({ ok: true, detail: words })} />}
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Period</span>
-        <select value={period} onChange={(e) => { setPeriod(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm">
+        <select value={period} onChange={(e) => { setPeriod(e.target.value); setAnswer(null); }} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
           {offer.periods.map((p, i) => <option key={p.start} value={p.start}>{p.label}{i === 0 ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
         </select>
         {chosen.has !== null && <span className="mt-1 block text-xs text-muted-foreground">Already has <span className="fig">{chosen.has}</span>.</span>}

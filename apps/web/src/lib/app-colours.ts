@@ -1,14 +1,14 @@
-// The installed app's colours (#143; GLOSSARY: Installed app), from the design tokens in app/tokens.css and
-// app/appearance.css; installable.test.ts keeps them equal. Hex, because not every browser reads oklch() in a manifest.
+// The installed app's colours (#143; GLOSSARY: Installed app), from @ziffr/design-tokens and, for High
+// contrast, app/appearance.css; installable.test.ts keeps them equal. Hex, because not every browser reads oklch() in a manifest.
 import type { Appearance } from "@ziffr/core/appearance";
 
 /** The colours of the installed app: the manifest's, and the browser's around the page. */
 export const APP_COLOURS = {
-  // --color-paper: the page background, shown while Ziffr starts and behind the phone's status bar.
-  background: "#f8f4f1",
-  // --color-paper of the Dark Appearance (app/appearance.css).
-  backgroundDark: "#14100d",
-  // --color-paper of the High contrast Appearance on a device set to light, and on one set to dark.
+  // --background: the page background, shown while Ziffr starts and behind the phone's status bar.
+  background: "#f4f3ef",
+  // --background of the Dark Appearance.
+  backgroundDark: "#131210",
+  // --background of the High contrast Appearance on a device set to light, and on one set to dark.
   backgroundContrast: "#ffffff",
   backgroundContrastDark: "#000000",
 };

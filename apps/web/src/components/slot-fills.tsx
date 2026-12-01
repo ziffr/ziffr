@@ -24,7 +24,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
             aria-label={`${slot.label}: which Metrics`}
             value={tagFills[i] ?? ""}
             onChange={(e) => onTagFills(slots.map((_, j) => (j === i ? e.target.value || null : tagFills[j] ?? null)))}
-            className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm"
+            className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
           >
             <option value="">Pick Metrics by hand</option>
             {tags.map((t) => <option key={t.id} value={t.id}>All Metrics tagged {t.name}</option>)}
@@ -33,7 +33,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
         {tagFills[i] ? (
           <p className="text-sm text-muted-foreground">Shows every Metric with this Tag that the person looking may see. A Metric tagged later appears by itself.</p>
         ) : slot.multiple ? (
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-[var(--radius-input)] border border-input p-1.5">
+          <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-[var(--radius-control)] border border-input p-1.5">
             {metrics.map((m) => {
               const on = fills[i]?.includes(m.id) ?? false;
               return (
@@ -51,7 +51,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
             aria-label={slot.label}
             value={fills[i]?.[0] ?? ""}
             onChange={(e) => setFills(fills.map((f, j) => (j === i ? (e.target.value ? [Number(e.target.value)] : []) : f)))}
-            className="h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm"
+            className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm"
           >
             <option value="">Choose a metric</option>
             {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

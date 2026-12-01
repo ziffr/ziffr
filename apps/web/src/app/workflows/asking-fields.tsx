@@ -7,7 +7,7 @@ import { formatDate } from "@ziffr/core/format";
 import type { AskingDays, AskingSchedule, Period } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 
-const FIELD = "h-8 rounded-[var(--radius-input)] border border-input bg-card px-2 text-xs";
+const FIELD = "h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-xs";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
@@ -70,7 +70,7 @@ export function AskingFields({ asking, onChange, disabled, clock, periods, dueWo
             const n = i + 1;
             return (
               <label key={n} className="flex items-center gap-1 max-sm:min-h-11">
-                <input type="checkbox" checked={days.days.includes(n)} className="size-4 accent-[var(--color-ink)]"
+                <input type="checkbox" checked={days.days.includes(n)} className="size-4 accent-[var(--foreground)]"
                   onChange={(e) => { const next = e.target.checked ? [...days.days, n] : days.days.filter((d) => d !== n); if (next.length) set({ kind: "chosen_weekdays", days: [...new Set(next)].sort((a, b) => a - b) }); }} />
                 {name}
               </label>
@@ -98,7 +98,7 @@ export function AskingFields({ asking, onChange, disabled, clock, periods, dueWo
         </label>
       )}
       {asking && <p className="text-muted-foreground"><AskingSentence asking={asking} clock={clock} /> Due Dates do not move: a reminder or escalation on a day it does not run goes out on the next run day.</p>}
-      {warnings.map((w) => <p key={w} role="note" className="text-[var(--color-ink)]">{w}</p>)}
+      {warnings.map((w) => <p key={w} role="note" className="text-[var(--foreground)]">{w}</p>)}
     </fieldset>
   );
 }

@@ -19,7 +19,7 @@ import { setTeamData, type TeamData } from "./team-store";
 
 const TABS = [{ id: "people", label: "People" }, { id: "groups", label: "Groups" }, { id: "contacts", label: "Contacts" }] as const;
 type TabId = (typeof TABS)[number]["id"];
-const field = "h-9 rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+const field = "h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 /** The page body: the tab bar and the open tab. */
 export function TeamTabs({ data }: { data: TeamData }) {
@@ -89,7 +89,7 @@ function People({ data }: { data: TeamData }) {
         {data.canEdit && <Button className="sm:ml-auto" onClick={() => panel.open({ title: "Invite", description: "Invite people by email or with a link", content: <InvitePanel /> })}><Plus aria-hidden /> Invite</Button>}
       </div>
       {data.canEdit && data.isOwner && held.length > 0 && (
-        <div className="space-y-2 rounded-[var(--radius-card)] border border-[var(--color-rule-2)] p-3 text-sm">
+        <div className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border)] p-3 text-sm">
           <p><strong>{held.length} people from the imported file are not invited yet.</strong> They are listed below with the address and role the file gave. Nothing has been sent: invite them when you are ready.</p>
           <Button size="sm" disabled={pending} onClick={() => run(async () => { const r = unwrap(await inviteEveryone()); toast.success(r.emailed === r.released ? `Invited ${r.released} people` : `Invited ${r.released} people; ${r.emailed} emails went out, send the others their link yourself`); })}>Invite everyone</Button>
         </div>
@@ -127,7 +127,7 @@ function People({ data }: { data: TeamData }) {
               <select aria-label={`Role of ${i.email}`} className={field} value={i.role} disabled={pending} onChange={(e) => run(() => setHeldRole(i.id, e.target.value as WorkspaceRoleName))}>{["admin", "member", "guest"].map((r) => <option key={r} value={r}>{ROLES.find((x) => x.id === r)?.label}</option>)}</select>
             ) : <span className="text-muted-foreground">{ROLES.find((r) => r.id === i.role)?.label}</span>}
             {data.mailOn && i.email && !i.held_at && i.email_sends < 3 && <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => resendInvitation(i.id), "Emailed again")}>Resend</Button>}
-            <button type="button" aria-label={`Revoke invitation ${i.email ?? "link"}`} disabled={pending} onClick={() => run(() => revokeInvitation(i.id), "Revoked")} className="flex size-7 items-center justify-center rounded-[var(--radius-input)] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+            <button type="button" aria-label={`Revoke invitation ${i.email ?? "link"}`} disabled={pending} onClick={() => run(() => revokeInvitation(i.id), "Revoked")} className="flex size-7 items-center justify-center rounded-[var(--radius-control)] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
           </li>
         ))}
         {requests.map((r) => (

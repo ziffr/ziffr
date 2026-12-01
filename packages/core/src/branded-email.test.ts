@@ -5,8 +5,7 @@ import { emailHtml, emailLogo, emailLogoType, LOGO_CID, WORDMARK_CID, WORDMARK_S
 import { EMAIL_WORDMARK_PNG } from "./email-wordmark.generated";
 import { smtpMessage } from "./mail";
 import { themeLook } from "./theme-look";
-import { STANDARD_THEMES } from "./standard-themes";
-import { STARTER_THEME } from "./themes";
+import { STANDARD_THEMES, STARTER_THEME } from "./standard-themes";
 
 const look = themeLook(STARTER_THEME, "Acme <Co>");
 const PNG = "data:image/png;base64," + Buffer.from("png-bytes").toString("base64");

@@ -57,7 +57,7 @@ export function insertValue(editor: Editor, target: TLShapeId | null, key: TextV
   return true;
 }
 
-const select = "mt-1 h-9 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-sm";
+const select = "mt-1 h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm";
 
 type Choice = Pick<CanvasData["metrics"][number], "id" | "name">;
 
