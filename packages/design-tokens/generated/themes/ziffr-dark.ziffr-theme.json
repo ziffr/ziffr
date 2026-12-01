@@ -1,0 +1,40 @@
+{
+  "format": "ziffr.theme/2",
+  "name": "Ziffr Dark",
+  "colors": {
+    "canvas": "#131210",
+    "surface": "#1C1B18",
+    "ink": "#F0EEE8",
+    "muted": "#AAA698",
+    "rule": "#34322B",
+    "accent": "#7FA6F0",
+    "data": [
+      "#7FA6F0",
+      "#9D998B",
+      "#E3AB4F",
+      "#B996DD",
+      "#55BCCB"
+    ],
+    "good": "#9BE5BD",
+    "bad": "#F07A6C",
+    "band": "#2C2A25",
+    "cover": "#0B0B09",
+    "coverText": "#F0EEE8",
+    "coverAccent": "#7FA6F0",
+    "soft": "#223354"
+  },
+  "fonts": {
+    "heading": "inter",
+    "body": "inter",
+    "figures": "inter"
+  },
+  "radius": 12,
+  "cards": "flat",
+  "slides": {
+    "logoPosition": "top-right",
+    "logoWidth": 140,
+    "showSlideNumber": true,
+    "titleSize": 56,
+    "bodySize": 24
+  }
+}
