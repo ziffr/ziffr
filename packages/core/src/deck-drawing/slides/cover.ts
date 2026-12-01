@@ -59,19 +59,22 @@ function column(content: CoverContent, region: Region): Obj[] {
   return objects;
 }
 
-/** The band design: the name on the panel, the agenda in columns under it. */
-function band(content: CoverContent, region: Region): Obj[] {
-  const { pen, measure } = region;
-  const objects: Obj[] = [pen.rect({ x: 64, y: 156, w: 56, h: 4 }, "panelmark"), title(region, content.title, 64, 180, 900, "paneltext")];
-  objects.push(...facts(region, content, 64, 340, 640, ["paneltext", "panelmark"]));
-  content.agenda.slice(0, 4).forEach((entry, i) => {
-    const x = 64 + i * 294;
-    objects.push(pen.line([x, 472], [x + 270, 472], { color: "ink" }), badge(pen, x + 16, 504, number(i)));
-    const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
-    objects.push(pen.text({ x, y: 528, w: 270, h: 126 }, [para(entry.section), para(headline, { size: 12, color: "muted", bold: false })], { bold: true, line: 1.4 }));
-  });
-  return objects;
-}
+/** The name above and the agenda in columns under it. The colours are those of the ground the name stands on: the
+ * short mark, the name and the day. */
+const stacked =
+  ([mark, ink, small]: [Role, Role, Role]) =>
+  (content: CoverContent, region: Region): Obj[] => {
+    const { pen, measure, design } = region;
+    const objects: Obj[] = [pen.rect({ x: 64, y: 156, w: 56, h: 4 }, mark), title(region, content.title, 64, 180, 900, ink)];
+    objects.push(...facts(region, content, 64, 340, 640, [ink, small]));
+    content.agenda.slice(0, 4).forEach((entry, i) => {
+      const x = 64 + i * 294;
+      objects.push(pen.line([x, 472], [x + 270, 472], { color: "ink" }), badge(pen, x + 16, 504, number(i), 16, "accent", "onaccent", design.badge));
+      const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
+      objects.push(pen.text({ x, y: 528, w: 270, h: 126 }, [para(entry.section), para(headline, { size: 12, color: "muted", bold: false })], { bold: true, line: 1.4 }));
+    });
+    return objects;
+  };
 
 /** The takeaway bar: the name above, and the agenda in the bar at the bottom, named on its arrow. */
 function bar(content: CoverContent, region: Region): Obj[] {
@@ -119,7 +122,15 @@ function editorial(content: CoverContent, region: Region): Obj[] {
 }
 
 /** How each design's cover is drawn. */
-const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = { band, column, "column-right": column, "takeaway-bar": bar, editorial };
+const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = {
+  // The band design's name stands on its panel; the open design's on the slide itself.
+  band: stacked(["panelmark", "paneltext", "panelmark"]),
+  column,
+  "column-right": column,
+  "takeaway-bar": bar,
+  editorial,
+  open: stacked(["accent", "ink", "muted"]),
+};
 
 /** The cover. */
 export const cover: SlideType<CoverContent> = {

@@ -57,22 +57,25 @@ function editorialRules(g: Form): Obj[] {
 
 /** The rules of the editorial cover: the second of the double rule, and the rule above the foot. */
 export function editorialCoverRules(panel: Box): Obj[] {
-  return [mastheadRule(panel), { type: "line", id: "Footer rule", x1: panel.x, y1: 660, x2: panel.x + panel.w, y2: 660, color: "rule", width: 1 }];
+  return [mastheadRule(panel), footerRule(panel.x, panel.w)];
 }
+
+/** The thin rule above the foot of a slide. */
+export const footerRule = (x: number, w: number): Obj => ({ type: "line", id: "Footer rule", x1: x, y1: 660, x2: x + w, y2: 660, color: "rule", width: 1 });
 
 /** The layout of the content slides of one form: panel, footer rule and logo. A design with a bar has no footer rule,
  * and an arrow in its tall bar; the editorial design also has rules above and under its headline. */
 export function contentLayout(design: Design, form: "full" | "wide", logo: Logo, emphasis: Emphasis): SlideLayout {
   const g = design[form];
-  const rule: Obj = { type: "line", id: "Footer rule", x1: g.footer.x, y1: 660, x2: g.footer.x + g.footer.w, y2: 660, color: "rule", width: 1 };
+  const rule = footerRule(g.footer.x, g.footer.w);
   const bar = g.aside === "bar";
   const under: Obj[] = bar ? (form === "full" ? [barArrow(createPen(), { ...g.panel, w: ARROW_W })] : []) : [...(design.id === "editorial" ? editorialRules(g) : []), rule];
   return { name: `${design.id}, ${form}`, objects: [panelObject(g.panel), ...under, ...logoObjects(logo, g.logo, g.logo.onPanel && !bar ? "left" : "right", emphasis)] };
 }
 
-/** A numbered badge: a square with its number inside. */
-export function badge(pen: Pen, cx: number, cy: number, label: string | number, r = 16, fill: Role = "accent", ink: Role = "onaccent"): ShapeObj {
-  return pen.shape("rect", { x: cx - r, y: cy - r, w: 2 * r, h: 2 * r }, {
+/** A numbered badge: a square, or the design's own shape, with its number inside. */
+export function badge(pen: Pen, cx: number, cy: number, label: string | number, r = 16, fill: Role = "accent", ink: Role = "onaccent", shape: "rect" | "ellipse" = "rect"): ShapeObj {
+  return pen.shape(shape, { x: cx - r, y: cy - r, w: 2 * r, h: 2 * r }, {
     fill,
     role: "badge",
     body: textBody([String(label)], { size: 14, color: ink, bold: true, line: 1.4, align: "center", valign: "middle", wrap: false }),
@@ -269,7 +272,7 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
       regions.push(place);
     }
   } else {
-    if (!onBand && !editorial) objects.push(badge(pen, g.panel.x + g.panel.w / 2, 44, number, 14, "panelmark", "panel"));
+    if (design.id === "column" || design.id === "column-right") objects.push(badge(pen, g.panel.x + g.panel.w / 2, 44, number, 14, "panelmark", "panel"));
     if (aside && g.aside === "lead") {
       const place = g.lead!;
       objects.push(...asideColumn(pen, measure, place, aside, { words: "ink", mark: "accent" }));
