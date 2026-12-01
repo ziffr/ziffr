@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/metrics/**, apps/web/src/app/paste-values/**, apps/web/src/app/metric-values/**, apps/web/src/components/metric-export-bar.tsx, apps/web/src/app/submit/**, apps/web/src/components/target-chip.tsx, apps/web/src/components/metric-quick-look.tsx, apps/web/src/components/compare-strip.tsx, apps/web/src/components/compare-table.tsx, apps/web/src/components/status.tsx, apps/web/src/components/tag-chips.tsx, apps/web/src/lib/tag-filter.ts -->
+<!-- screens: apps/web/src/app/metrics/**, apps/web/src/app/paste-values/**, apps/web/src/app/send/**, apps/web/src/app/metric-values/**, apps/web/src/components/metric-export-bar.tsx, apps/web/src/app/submit/**, apps/web/src/components/target-chip.tsx, apps/web/src/components/metric-quick-look.tsx, apps/web/src/components/compare-strip.tsx, apps/web/src/components/compare-table.tsx, apps/web/src/components/status.tsx, apps/web/src/components/tag-chips.tsx, apps/web/src/lib/tag-filter.ts -->
 # The Metrics screens
 
 Every number your team tracks is a **Metric**. This chapter walks through every screen about Metrics: the list, describing a new one, a Metric's own page with its tabs, and the small form a Submitter opens to send in a value. Open them with **Metrics** in the sidebar.
@@ -872,7 +872,11 @@ Reply to the email, in the thread of the Slack message, or to the Telegram messa
 
 Replies are taken for 30 days, only from the person the message went to, and only while they are still asked. Ziffr takes up to 20 replies to one message (2 more for each number of a combined one, at most 60). Automatic replies such as out-of-office notes are never read. A reply by email that nobody vouched for is [held until you confirm it](15-actions.md#replying-from-outside-ziffr): the page lists what it would record and the note it would save, and an offered change is a second button.
 
-**Kept Messages.** Slack, Telegram, email and the home page do not yet take values you send unasked (**Quick add**). Once they do, a message that records nothing, because none of your Metrics fits it or a choice is missing, is kept for you alone for 7 days, at most 50. Nobody else sees it in Ziffr. You finish or discard it; finishing follows the usual rules.
+## Sending a value unasked
+
+**Send a value** (`/send`; a button on the **Schedule**, a shortcut of the installed app) takes a value at any time (**Quick add**). Write a Metric's name and the number, such as “Calories 1233”; **Your Metrics** lists those you send by web form. Ziffr says what it recorded, with **Undo**, or asks which you mean. Slack, Telegram and email do not take such values yet.
+
+A message that records nothing, because no Metric fits or a choice is missing, waits under **Kept messages** for 7 days (at most 50), for you alone, until you **Finish** or **Discard** it. Under **Remembered choices**, **Remove** makes Ziffr ask again.
 
 ## The personal form link
 

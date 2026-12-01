@@ -576,9 +576,11 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
-- `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused
+- `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the Send a value page; a program has none, and an Access Key is refused
 - `rememberedMetric` (remembered-choices.ts): the capture operation looks up the Metric a person chose before for their words; nothing a program asks for
-- `listKeptMessages` (kept-messages.ts): a person's own Kept Messages (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused
+- `recentQuickMetrics` (quick-add-home.ts): the names of the Metrics a person can send a value for on the Send a value page (spec 0077, #1555); a program lists its Metrics with its own scopes, and an Access Key is refused
+- `quickAnswers` (quick-add-home.ts): the Send a value page's words for what a capture did; a program reads the outcome of its own submission, and an Access Key is refused
+- `listKeptMessages` (kept-messages.ts): a person's own Kept Messages (spec 0077), for the Send a value page; a program has none, and an Access Key is refused
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `tagSight` (tag-sight.ts): the one reading of who sees which Tag that the app and the API both use; it changes nothing itself
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
