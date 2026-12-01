@@ -151,7 +151,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
               <div className="mb-1.5 text-xs font-medium">Data, first for single series</div>
               <div className="flex gap-2">
                 {t.data.map((c, i) => (
-                  <input key={i} type="color" aria-label={`Data colour ${i + 1}`} value={c} onChange={(e) => set("data", t.data.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)))} className="h-8 w-9 cursor-pointer rounded border border-input bg-card p-0.5" />
+                  <input key={i} type="color" aria-label={`Data colour ${i + 1}`} value={c} onChange={(e) => set("data", t.data.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)))} className="h-8 w-9 cursor-pointer rounded border border-input bg-card p-0.5 max-md:h-11 max-md:w-11 pointer-coarse:h-11 pointer-coarse:w-11" />
                 ))}
               </div>
             </div>

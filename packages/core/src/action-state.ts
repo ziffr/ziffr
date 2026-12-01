@@ -26,6 +26,9 @@ export type StateChange = {
   guard?: { assigneeId?: string; askerId?: string; kind?: "task" | "question"; purpose?: PurposeRule };
   /** The Thread message that came with the change (a reply that answered): its text goes with the event. */
   messageId?: number | null;
+  /** Work the change depends on, done once the row has changed and before anyone is told: when it throws, the Action
+   * goes back to the state it was in, nothing is sent, and the error is thrown on. */
+  whileHeld?: () => Promise<void>;
 };
 
 type Row = { id: number; kind: "task" | "question"; status: ActionStatus; purpose: string | null; asker_id: string; assignee_id: string; metric_id: number | null; period_start: string; workflow_id: number | null };
@@ -65,6 +68,13 @@ export async function changeActionState(workspaceId: string, actionId: number, c
   if (done !== true) {
     const { data: now } = await db().from("actions").select("status").eq("id", row.id).eq("workspace_id", workspaceId).maybeSingle();
     return { changed: false, status: (now?.status as ActionStatus | undefined) ?? null, refused: false };
+  }
+  try {
+    await change.whileHeld?.();
+  } catch (e) {
+    const { data: back } = await db().rpc("change_action_status", { p_workspace: workspaceId, p_id: row.id, p_from: change.to, p_to: row.status, p_asker: row.asker_id, p_assignee: row.assignee_id });
+    if (back !== true) console.error("An Action could not be put back to the state it was in:", row.id);
+    throw e;
   }
   const event = eventForChange(row.kind, row.status, change.to, change.reason);
   // Webhooks hear nothing of a Checklist Task (spec 0045): their events name a Metric (queueWebhookEvent).
