@@ -11,7 +11,7 @@ import { workspaceAnswerLanguages, workspaceAttainmentMethod, workspaceName, wor
 import { ANSWER_LANGUAGES } from "@ziffr/core/numbers";
 import { COUNTRIES, CURRENCIES } from "@ziffr/core/workspace-profile";
 import { workspaceEncrypted } from "@ziffr/core/workspace-keys";
-import { PageHeader } from "@/components/page-header";
+import { FormPage } from "@/components/page-templates";
 import { WorkspaceClock } from "./clock";
 import { quietHours } from "@ziffr/core/quiet-hours";
 import { setWorkspaceQuietHours } from "@/app/settings-actions";
@@ -52,24 +52,19 @@ export default async function WorkspaceSettingsPage() {
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
   return (
-    <>
-      <PageHeader title="Workspace" sub={canEdit ? "The workspace's name, its day, when its year starts, how it writes and reads numbers and computes Attainment, and what kind of business it is." : demo ? "The demo can't be changed." : "Only Owners and Admins change these."} />
-      <div className="max-w-2xl space-y-8">
+    <FormPage title="Workspace" sub={canEdit ? "The workspace's name, its day, when its year starts, how it writes and reads numbers and computes Attainment, and what kind of business it is." : demo ? "The demo can't be changed." : "Only Owners and Admins change these."}>
         <WorkspaceNameForm name={name} canEdit={canEdit} />
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
         {/* Size and usage: Owners and Admins only (spec 0029); the demo has no limit to show. */}
-        {usage && !demo && <div id="size" className="scroll-mt-4"><SizeAndUsage usage={usage} cloud={handoverOffered(actor)} /></div>}
+        {usage && !demo && <SizeAndUsage usage={usage} cloud={handoverOffered(actor)} />}
         {/* The demo is never scheduled: its clock is the pretend date on the Workflows page. */}
         {!demo && <WorkspaceClock timeZone={time.timeZone} runHour={time.runHour} weekStart={time.weekStart} canEdit={canEdit} />}
         {!demo && (
-          <section aria-labelledby="quiet-heading" className="space-y-3 border-t border-border pt-6">
-            <div>
-              <h2 id="quiet-heading" className="font-medium">Quiet hours</h2>
-              <p className="text-sm text-muted-foreground">The default for everyone who has set none of their own: no requests for numbers, reminders or Alerts at night or on the days you pick. They wait and go out when it ends.</p>
-            </div>
-            <QuietHoursForm rule={quiet.workspace} inherited={null} own={false} canEdit={canEdit} workspaceTimeZone={quiet.workspaceTimeZone} save={setWorkspaceQuietHours} />
-          </section>
+          <QuietHoursForm
+            rule={quiet.workspace} inherited={null} own={false} canEdit={canEdit} workspaceTimeZone={quiet.workspaceTimeZone} save={setWorkspaceQuietHours}
+            section={{ title: "Quiet hours", description: "The default for everyone who has set none of their own: no requests for numbers, reminders or Alerts at night or on the days you pick. They wait and go out when it ends." }}
+          />
         )}
         <YearStartForm yearStart={year.yearStart} allowed={year.allowed} why={year.why} canEdit={canEdit} today={localTime(new Date(), time.timeZone).day} />
         <NumberStyleForm style={numbers.style} chosen={numbers.chosen} country={countryName(numbers.fromCountry)} canEdit={canEdit} />
@@ -79,10 +74,9 @@ export default async function WorkspaceSettingsPage() {
         {!demo && <QuickAddForm on={quickAdd} canEdit={canEdit} />}
         {(actor.role === "owner" || actor.role === "admin") && !demo && <WorkspaceRetention retention={retention} canSet={actor.role === "owner"} />}
         {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty follows the Installation." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
-        {announcements && <div className="border-t border-border pt-6"><WorkspaceAnnouncements rows={announcements} /></div>}
+        {announcements && <WorkspaceAnnouncements rows={announcements} />}
         {/* Owners only, in these words (spec 0028): no key, version or progress. */}
         {encrypted && <p className="text-sm text-muted-foreground">Encrypted with a key of its own. Deleting this Workspace destroys it.</p>}
-      </div>
-    </>
+    </FormPage>
   );
 }

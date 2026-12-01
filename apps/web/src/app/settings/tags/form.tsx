@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { deleteTag, mergeTags, renameTag, tagImpact } from "@/app/tag-actions";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
@@ -55,31 +56,31 @@ export function TagsList({ tags, keeper }: { tags: Row[]; keeper: boolean }) {
   });
   return (
     <>
-      <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border text-sm">
+      <ul className="divide-y divide-border text-sm">
         {tags.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+          <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 first:pt-0 last:pb-0">
             <span className="min-w-0 max-w-[16rem] truncate font-medium">{t.name}</span>
-            <Link href={tagFilterHref([t.name])} className="text-xs text-muted-foreground underline-offset-2 hover:underline">{count(t.metrics)}</Link>
+            <Link href={tagFilterHref([t.name])} className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-2 hover:underline md:min-h-0">{count(t.metrics)}</Link>
             {keeper && editing?.id !== t.id && (
-              <span className="ml-auto flex gap-1">
+              <span className="ml-auto flex flex-wrap gap-1">
                 <Button size="sm" variant="ghost" disabled={pending} onClick={() => { setEditing({ id: t.id, mode: "rename" }); setText(t.name); }}>Rename</Button>
                 {tags.length > 1 && <Button size="sm" variant="ghost" disabled={pending} onClick={() => { setEditing({ id: t.id, mode: "merge" }); setInto(""); }}>Merge into…</Button>}
                 <Button size="sm" variant="ghost" disabled={pending} onClick={() => remove(t)}>Delete</Button>
               </span>
             )}
             {keeper && editing?.id === t.id && editing.mode === "rename" && (
-              <form className="ml-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => renameTag(t.id, text), "Tag renamed"); }}>
-                <Input aria-label={`New name for ${t.name}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={64} className="h-8 w-48" />
+              <form className="ml-auto flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => renameTag(t.id, text), "Tag renamed"); }}>
+                <Input aria-label={`New name for ${t.name}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={64} className="w-48" />
                 <Button type="submit" size="sm" disabled={pending || !text.trim()}>Save</Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
               </form>
             )}
             {keeper && editing?.id === t.id && editing.mode === "merge" && (
-              <form className="ml-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => mergeTags(t.id, into), `Merged into the other Tag`); }}>
-                <select aria-label={`Merge ${t.name} into`} value={into} onChange={(e) => setInto(e.target.value)} className="h-8 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm">
+              <form className="ml-auto flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => mergeTags(t.id, into), `Merged into the other Tag`); }}>
+                <NativeSelect aria-label={`Merge ${t.name} into`} value={into} onChange={(e) => setInto(e.target.value)} className="w-48">
                   <option value="">Choose a Tag</option>
                   {tags.filter((o) => o.id !== t.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
+                </NativeSelect>
                 <Button type="submit" size="sm" disabled={pending || !into}>Merge</Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
               </form>

@@ -6,32 +6,31 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { revokeCalendarLink } from "@/app/calendar-link-actions";
+import { SettingsSection } from "@/components/page-templates";
+import { Button } from "@/components/ui/button";
 import type { CalendarLinkListed } from "@ziffr/core/calendar-links";
 import { formatDate } from "@ziffr/core/format";
 
+/** The Calendar Links of the Workspace, each with Revoke. */
 export function CalendarLinks({ links }: { links: CalendarLinkListed[] }) {
   const [pending, start] = useTransition();
   const revoke = (l: CalendarLinkListed) => start(async () => {
     try { unwrap(await revokeCalendarLink(l.personId)); toast.success(`${l.name}'s calendar link revoked`); } catch (err) { toast.error("Not done", { description: shown(err) }); }
   });
   return (
-    <section aria-labelledby="calendar-links-heading" className="mt-8 space-y-3 border-t border-border pt-6">
-      <div>
-        <h2 id="calendar-links-heading" className="font-medium">Calendar Links</h2>
-        <p className="text-sm text-muted-foreground">Who shows their schedule in a calendar app. Anyone with a link&apos;s address sees that person&apos;s schedule, so revoke one that may have reached someone else. Its person can make a new one on My schedule.</p>
-      </div>
+    <SettingsSection title="Calendar Links" description="Who shows their schedule in a calendar app. Anyone with a link's address sees that person's schedule, so revoke one that may have reached someone else. Its person can make a new one on My schedule.">
       {links.length === 0 ? <p className="text-sm text-muted-foreground">Nobody has one.</p> : (
-        <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border text-sm">
+        <ul className="divide-y divide-border text-sm">
           {links.map((l) => (
-            <li key={l.personId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
+            <li key={l.personId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
               <span className="font-medium">{l.name}</span>
               <span className="text-muted-foreground">made {formatDate(l.createdAt)}</span>
               <span className="text-muted-foreground">{l.lastFetchedAt ? `last fetched ${formatDate(l.lastFetchedAt)}` : "never fetched"}</span>
-              <button type="button" aria-label={`Revoke ${l.name}'s calendar link`} disabled={pending} onClick={() => revoke(l)} className="ml-auto flex size-8 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><Trash2 aria-hidden className="size-3.5" /></button>
+              <Button type="button" variant="ghost" size="icon" className="ml-auto text-muted-foreground max-md:size-11" aria-label={`Revoke ${l.name}'s calendar link`} disabled={pending} onClick={() => revoke(l)}><Trash2 aria-hidden /></Button>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </SettingsSection>
   );
 }

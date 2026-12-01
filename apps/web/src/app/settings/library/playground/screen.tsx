@@ -16,6 +16,7 @@ import { checkViewDesign, VIEW_DESIGN_SCHEMA, VIEW_LIMITS, writeViewDesign, type
 import type { Problem } from "@ziffr/core/json-check";
 import type { CanvasData } from "@ziffr/core/types";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { JsonEditor } from "@/components/json-editor";
 import type { EditorHandle } from "@/components/json-editor-cm";
 import { ReadOnlyFrame } from "@/components/read-only-frame";
@@ -63,7 +64,7 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
           <h2 id="pg-file" className="mr-auto text-sm font-medium">The design&rsquo;s file, with its Analysis Recipe under “analysis”</h2>
           <label className="text-xs text-muted-foreground">
             Start from{" "}
-            <select aria-label="Start from a built-in View Design" className="rounded-[var(--radius-control)] border border-input bg-transparent px-1.5 py-1 text-xs" value="" onChange={(e) => { const v = e.target.value; if (!v) return; setServer(null); setText(writeViewDesign(v.startsWith("recipe:") ? designWithRecipe(BUILT_IN_RECIPES[v.slice(7) as BuiltInRecipe]) : BUILT_IN_DESIGNS[v as (typeof DESIGNED_VIEWS)[number]])); }}>
+            <NativeSelect aria-label="Start from a built-in View Design" className="w-64 max-w-full" value="" onChange={(e) => { const v = e.target.value; if (!v) return; setServer(null); setText(writeViewDesign(v.startsWith("recipe:") ? designWithRecipe(BUILT_IN_RECIPES[v.slice(7) as BuiltInRecipe]) : BUILT_IN_DESIGNS[v as (typeof DESIGNED_VIEWS)[number]])); }}>
               <option value="">a built-in View or Analysis Recipe…</option>
               <optgroup label="Views">
                 {DESIGNED_VIEWS.map((id) => <option key={id} value={id}>{BUILT_IN_DESIGNS[id].name}</option>)}
@@ -72,7 +73,7 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
               <optgroup label="Analysis Recipes">
                 {RECIPES.map((id) => <option key={id} value={`recipe:${id}`}>{BUILT_IN_RECIPES[id].name}</option>)}
               </optgroup>
-            </select>
+            </NativeSelect>
           </label>
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
           <Button variant="outline" size="sm" onClick={() => file.current?.click()}><Upload /> Upload</Button>
@@ -85,9 +86,9 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
               {problems.slice(0, 30).map((p, i) => (
                 <li key={i}>
                   {/* Each mistake leads to its line in the file. */}
-                  <button type="button" className="text-left hover:underline" onClick={() => goTo(p.line)}>
+                  <Button type="button" variant="link" size="text" className="h-auto text-left text-destructive" onClick={() => goTo(p.line)}>
                     {p.line ? `Line ${p.line}: ` : ""}{p.path && <code>{p.path}</code>}{p.path ? " " : ""}{p.message}
-                  </button>
+                  </Button>
                 </li>
               ))}
               {problems.length > 30 && <li>…and {problems.length - 30} more.</li>}
@@ -110,10 +111,10 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
             {slots.map((s, i) => (
               <label key={i} className="text-xs text-muted-foreground">
                 {s.label}{" "}
-                <select
+                <NativeSelect
                   multiple={s.multiple}
                   aria-label={s.label}
-                  className="rounded-[var(--radius-control)] border border-input bg-transparent px-1.5 py-1 text-xs"
+                  className="w-56 max-w-full"
                   value={s.multiple ? (fills[i] ?? []).map(String) : String(fills[i]?.[0] ?? "")}
                   onChange={(e) => {
                     const ids = [...e.target.selectedOptions].map((o) => Number(o.value)).filter((n) => n);
@@ -123,7 +124,7 @@ export function PlaygroundScreen({ data: page, manages }: { data: CanvasData; ma
                 >
                   {!s.multiple && <option value="">Choose a metric</option>}
                   {inUse(data.metrics).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </select>
+                </NativeSelect>
               </label>
             ))}
           </div>

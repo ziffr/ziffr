@@ -4,7 +4,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { archiveForRoom } from "@/app/size-actions";
 import type { RoomMetric } from "@ziffr/core/make-room";
@@ -21,7 +23,6 @@ export function MakeRoomForm({ offered, ticked, need }: { offered: RoomMetric[];
   const toggle = (id: number) => setChosen((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   return (
     <form
-      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -36,19 +37,20 @@ export function MakeRoomForm({ offered, ticked, need }: { offered: RoomMetric[];
         });
       }}
     >
-      <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border">
+      <SettingsSection title="Metrics to archive" description="An Archived Metric keeps its values and history, is asked for nothing and can be brought back later." footer={<Button type="submit" disabled={pending || chosen.size === 0}>{pending ? "Archiving…" : `Archive ${chosen.size} Metric${chosen.size === 1 ? "" : "s"}`}</Button>}>
+      <ul className="divide-y divide-border rounded-[var(--radius-control)] border border-border">
         {offered.map((m) => (
           <li key={m.id}>
-            <label className="flex min-h-10 items-center gap-3 px-3 py-2">
-              <input type="checkbox" checked={chosen.has(m.id)} onChange={() => toggle(m.id)} className="size-4 accent-[var(--foreground)]" />
+            <label className="flex min-h-11 items-center gap-3 px-3 py-2 md:min-h-10">
+              <Checkbox checked={chosen.has(m.id)} onCheckedChange={() => toggle(m.id)} />
               <span className="font-medium">{m.name}</span>
               <span className="ml-auto text-xs text-muted-foreground">{latestWords(m.latest)}</span>
             </label>
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className="text-[var(--foreground)]">{chosen.size} ticked{missing > 0 ? `, ${missing} more needed to fit` : ", enough to fit"}.</p>
-      <Button type="submit" disabled={pending || chosen.size === 0}>{pending ? "Archiving…" : `Archive ${chosen.size} Metric${chosen.size === 1 ? "" : "s"}`}</Button>
+      <p aria-live="polite" className="text-sm">{chosen.size} ticked{missing > 0 ? `, ${missing} more needed to fit` : ", enough to fit"}.</p>
+      </SettingsSection>
     </form>
   );
 }

@@ -5,7 +5,10 @@
 import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { setAnswerLanguages } from "@/app/settings-actions";
 
 /** "Answers are read in", with checkboxes for Owners and Admins; while nothing is chosen it says where they come from. */
@@ -18,31 +21,27 @@ export function AnswerLanguagesForm({ languages, options, chosen, country, canEd
   const save = () => start(async () => {
     try { unwrap(await setAnswerLanguages(picked)); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); }
   });
+  const title = "Answer languages";
+  const description = "The languages Ziffr understands in an answer, so that “last week” or “letzte Woche” names the period, not the value. Only these are tried, so words of different languages never mix.";
+  if (!canEdit) return <SettingsSection title={title} description={description}><p className="text-sm">Answers are read in {languages.map(nameOf).join(", ")}</p>{source && <p className="text-sm text-muted-foreground">{source}</p>}</SettingsSection>;
   return (
-    <section aria-labelledby="answer-languages-heading" className="space-y-3 border-t border-border pt-6">
-      <div>
-        <h2 id="answer-languages-heading" className="font-medium">Answer languages</h2>
-        <p className="text-sm text-muted-foreground">The languages Ziffr understands in an answer, so that &ldquo;last week&rdquo; or &ldquo;letzte Woche&rdquo; names the period, not the value. Only these are tried, so words of different languages never mix.</p>
-      </div>
-      {canEdit ? (
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={pending}>
-            <legend className="sr-only">Answers are read in</legend>
+    <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+      {/* Saving the shown languages while they only follow the country fixes them, so the button is on then too. */}
+      <SettingsSection title={title} description={description} footer={<Button type="submit" disabled={pending || picked.length === 0 || same}>Save</Button>}>
+        <FieldSet disabled={pending} className="gap-1">
+          <FieldLegend variant="label">Answers are read in</FieldLegend>
+          <div className="flex flex-wrap gap-x-5">
             {options.map((o) => (
-              <label key={o.code} className="inline-flex min-h-8 items-center gap-2 text-sm">
-                <input type="checkbox" checked={picked.includes(o.code)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, o.code] : p.filter((c) => c !== o.code)))} className="size-4" />
+              <label key={o.code} className="flex min-h-11 items-center gap-2 text-sm">
+                <Checkbox checked={picked.includes(o.code)} onCheckedChange={(v) => setPicked((p) => (v ? [...p, o.code] : p.filter((c) => c !== o.code)))} />
                 {o.name}
               </label>
             ))}
-          </fieldset>
-          {/* Saving the shown languages while they only follow the country fixes them, so the button is on then too. */}
-          <Button type="submit" variant="outline" disabled={pending || picked.length === 0 || same}>Save</Button>
-          {picked.length === 0 && <p className="text-sm text-muted-foreground">Pick at least one language.</p>}
-        </form>
-      ) : (
-        <p className="text-sm">Answers are read in {languages.map(nameOf).join(", ")}</p>
-      )}
-      {source && <p className="text-sm text-muted-foreground">{source}</p>}
-    </section>
+          </div>
+        </FieldSet>
+        {picked.length === 0 && <p className="text-sm text-muted-foreground">Pick at least one language.</p>}
+        {source && <p className="text-sm text-muted-foreground">{source}</p>}
+      </SettingsSection>
+    </form>
   );
 }
