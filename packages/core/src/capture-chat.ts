@@ -1,7 +1,8 @@
 // What the chats that take values unasked share (spec 0077, "Capture" and "Ways in"; GLOSSARY: Quick add, Connector,
 // Kept Message): the answer to each value with its Undo, its choices or the offer of a new Metric (metric-offer.ts) as
 // buttons, and what a press of one does. A Connector proves who wrote or pressed, then sends what is made here
-// (telegram-capture.ts, slack-capture.ts).
+// (telegram-capture.ts, slack-capture.ts, teams-capture.ts). An account that may stand for people in several
+// Workspaces is settled here too: a message that more than one could take records nothing.
 // Visibility: the answer is made from the capture's outcome alone (capture-words.ts) and from the offer, which name
 // only what this person may be told. A button carries ids, a date and a check of the words, never a value, a name or a
 // word of the message, and gives no right: what a press carries is untrusted and is checked again against the acting
@@ -10,7 +11,7 @@
 // anything; Undo still takes a value back.
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
-import { capturedWords, type CapturedPart } from "./capture";
+import { captureValue, capturedWords, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
 import { captureAnswer } from "./capture-words";
 import { formatValue } from "./format";
@@ -27,7 +28,7 @@ import { getMetrics } from "./workspace-data";
 import { numberStyleOf, quickAddOf } from "./workspace-settings";
 
 /** A chat that takes values unasked. */
-export type CaptureChat = "telegram" | "slack";
+export type CaptureChat = "telegram" | "slack" | "teams";
 
 /** A choice: the Kept Message, the part's place, the Metric's id and the period's first day where chosen, and a check
  * of the part's words. At most 64 bytes, as Telegram allows. */
@@ -198,4 +199,88 @@ export async function pressKept(
     if (!known) console.error(`Choice from ${chat}:`, error);
     return refused(known ? (error as Error).message : "Something went wrong. Check in Ziffr before you choose again.");
   }
+}
+
+/** How a chat names an account that may stand for several people, one for each Workspace. */
+export type CaptureFrom = {
+  chat: CaptureChat;
+  /** Where an answer would go, as practice.ts compares it. */
+  destination: string;
+  /** Who a recorded value names as its sender. */
+  sender: string;
+};
+
+/** What became of a message taken among Workspaces, and the Workspace it was about where one was settled. */
+export type CaptureTaken = { outcome: "captured" | "asked" | "limited" | "hint" | "refused" | "expired" | "ignored"; workspaceId: string | null };
+
+/** Takes a person's own message for the one Workspace of `senders` that takes values unasked, and says each answer
+ * through `say`. Null where none does. Where several do, nothing is recorded and `several` says so: which one is meant
+ * would be a guess. `quiet` holds back notices about refusals. */
+export async function takeAmong(
+  senders: Actor[], from: CaptureFrom & { text: string; several: string; say: (actor: Actor, replies: CaptureReply[]) => Promise<void>; quiet: () => Promise<boolean> }, effects: SubmissionEffects,
+): Promise<CaptureTaken | null> {
+  const { chat, destination, sender, text, say, quiet } = from;
+  const on = await Promise.all(senders.map((a) => quickAddOf(a.workspaceId)));
+  const open = senders.filter((_, i) => on[i]);
+  if (!open.length) return null;
+  const plainly = (actor: Actor, said: string) => say(actor, [{ text: said, buttons: [] }]);
+  if (open.length > 1) {
+    if (await quiet()) return { outcome: "limited", workspaceId: null };
+    for (const a of open) if (!(await mayAnswer(a.workspaceId, chat, destination))) return { outcome: "ignored", workspaceId: null };
+    await plainly(open[0], from.several);
+    return { outcome: "hint", workspaceId: null };
+  }
+  const [actor] = open;
+  const at = (outcome: CaptureTaken["outcome"]) => ({ outcome, workspaceId: actor.workspaceId });
+  const no = await captureBarred(actor, chat, destination);
+  if (no) return at(no);
+  if (!(await takeCaptureTurn(actor, chat))) {
+    if (!(await quiet())) await plainly(actor, CAPTURE_LIMITED);
+    return at("limited");
+  }
+  try {
+    const { parts } = await captureValue(actor, { message: text, source: chat, sender }, effects);
+    await say(actor, await captureReplies(actor, text, parts));
+    return at(captureWent(parts) ? "captured" : "asked");
+  } catch (error) {
+    console.error(`Capture from ${chat}:`, error);
+    await plainly(actor, CAPTURE_FAILED);
+    return at("refused");
+  }
+}
+
+/** What a press among Workspaces came to. `replies` are the messages to send where it did its work, so the buttons
+ * pressed are spent; `notice` says why it did not, where the sender may be told. */
+export type CapturePressed = {
+  outcome: "captured" | "asked" | "undone" | "limited" | "refused" | "expired" | "ignored" | "wrong_user";
+  actor?: Actor;
+  replies?: CaptureReply[];
+  notice?: string;
+};
+
+/** Takes a press for whichever of `senders` it is about: the one whose Workspace holds the Metric an Undo names, or
+ * whose own Kept Message a choice or yes is for. */
+export async function pressAmong(senders: Actor[], press: CapturePress, from: CaptureFrom, effects: SubmissionEffects): Promise<CapturePressed> {
+  const { chat, destination, sender } = from;
+  if (!senders.length) return { outcome: "wrong_user" };
+  if (press.kind === "undo") {
+    // The button names a Metric by its id, which belongs to one Workspace.
+    for (const actor of senders) {
+      if (!(await getMetrics(actor.workspaceId)).some((m) => m.id === press.metricId)) continue;
+      const no = await captureBarred(actor, chat, destination);
+      if (no) return { outcome: no, actor };
+      const undone = await pressUndo(actor, chat, press);
+      return undone.outcome === "refused" ? { ...undone, actor } : { outcome: "undone", actor, replies: [{ text: undone.said, buttons: [] }] };
+    }
+    return { outcome: "wrong_user" };
+  }
+  for (const actor of senders) {
+    // Only the person's own Kept Messages are looked at.
+    const kept = (await listKeptMessages(actor)).find((k) => k.id === press.keptId);
+    if (!kept) continue;
+    const no = await captureBarred(actor, chat, destination);
+    if (no) return { outcome: no, actor };
+    return { actor, ...(await pressKept(actor, chat, press, kept, sender, effects)) };
+  }
+  return { outcome: "refused", actor: senders[0], notice: "That message is no longer kept." };
 }

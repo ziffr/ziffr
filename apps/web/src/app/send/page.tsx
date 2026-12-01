@@ -17,7 +17,7 @@ import { SendScreen } from "./send-screen";
 export const metadata = { title: "Send a value" };
 
 /** How a Kept Message came, in words. */
-const WAYS = { slack: "Slack", telegram: "Telegram", mail: "email", web_form: "this page" } as const;
+const WAYS = { slack: "Slack", telegram: "Telegram", teams: "Teams", mail: "email", web_form: "this page" } as const;
 
 export default async function SendPage() {
   const actor = await currentActor();
