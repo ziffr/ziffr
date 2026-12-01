@@ -1,8 +1,7 @@
 // The Theme outside the app (ticket #542): contrast, the look, the plain-SVG check.
 import { describe, expect, it } from "vitest";
 import { contrastRatio, logoOk, lookTheme, onFill, readableOn, svgIsPlain, themeLook, LOGO_MAX_BYTES } from "./theme-look";
-import { STANDARD_THEMES } from "./standard-themes";
-import { STARTER_THEME } from "./themes";
+import { STANDARD_THEMES, STARTER_THEME } from "./standard-themes";
 
 /** A PNG header of this size (not a whole picture: the check reads the header). */
 const png = (w: number, h: number) => {

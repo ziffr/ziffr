@@ -6,7 +6,7 @@ import { db } from "./db";
 import { withFontSet } from "./font-sets";
 import { themeLook, type ThemeLook } from "./theme-look";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import type { Theme } from "./types";
 
 /** The look of a Workspace's default Theme, with its name, its fonts those of the team default Font Set where one is

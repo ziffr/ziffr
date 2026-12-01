@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canCustomize, slackIdentity } from "./slack-identity";
 import { themeLook } from "./theme-look";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 
 // A 1 x 1 PNG: the checks need a picture, not a pretty one.
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";

@@ -11,7 +11,7 @@ import { createDeck } from "./decks";
 import { saveDashboardTemplate, saveDeckTemplate, saveWorkflowTemplate } from "./templates";
 import { saveWorkflow } from "./workflows";
 import { addViewDesign } from "./view-designs";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { writeViewDesign } from "./view-design";
 import { EXAMPLE } from "./view-design.test";
 import { workspace } from "./test/db-fixtures";

@@ -139,8 +139,10 @@ describe("a Theme file's dark colours (ziffr.theme/3, spec 0074)", () => {
   it("are absent from a Theme of a /1 file, an empty block and a Theme that went dark", () => {
     expect(themeFromFile(plain).tokens).not.toHaveProperty("dark");
     expect(themeFromFile(file({})).tokens).not.toHaveProperty("dark");
-    expect(themeToFile("A", without(base), null).format).toBe("ziffr.theme/1");
-    const turned = themeToFile("A", { ...base, surface: "#101010" }, null);
+    // Ziffr Light names slide colours, which /1 does not hold.
+    const bare: ThemeTokens = { ...base, cover: undefined, coverText: undefined, coverAccent: undefined, soft: undefined };
+    expect(themeToFile("A", without(bare), null).format).toBe("ziffr.theme/1");
+    const turned = themeToFile("A", { ...bare, surface: "#101010" }, null);
     expect(turned.format).toBe("ziffr.theme/1");
     expect(turned).not.toHaveProperty("dark");
   });

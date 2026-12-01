@@ -67,7 +67,7 @@ export const THEME_FILE_SCHEMA: Schema = {
     },
     fonts: { type: "object", properties: { heading: FONT, body: FONT, figures: FONT }, required: ["heading", "body", "figures"], additionalProperties: false },
     radius: int(0, 24, "How round the corners of cards are, in pixels."),
-    cards: { enum: ["paper", "flat", "plain"], description: "paper: textured with a soft shadow; flat: a hairline edge; plain: no edge at all." },
+    cards: { enum: ["paper", "flat", "plain"], description: "flat: a hairline edge and a soft shadow; plain: no edge at all; paper: an older name, drawn as flat." },
     slides: {
       type: "object",
       description: "What every slide shows. A background image is set in Ziffr, never in the file; the logo is only “pack”, the logo of the Pack the Theme is in.",

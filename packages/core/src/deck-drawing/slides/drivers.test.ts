@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { STARTER_THEME } from "../../themes";
+import { STARTER_THEME } from "../../standard-themes";
 import type { BreakdownRow, Metric } from "../../types";
 import { drawDeck } from "../draw-deck";
 import { flatten } from "../objects";

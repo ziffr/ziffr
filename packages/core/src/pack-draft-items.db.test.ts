@@ -12,7 +12,7 @@ import { previewPackDraftRemoval, removePackDraftItem } from "./pack-draft-remov
 import { listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { saveWorkflow } from "./workflows";
 

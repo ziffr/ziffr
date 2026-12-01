@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { STARTER_THEME } from "../../themes";
+import { STARTER_THEME } from "../../standard-themes";
 import type { CanvasData } from "../../types";
 import { drawDeck, type DeckDrawingInput } from "../draw-deck";
 import { flatten, type Obj } from "../objects";

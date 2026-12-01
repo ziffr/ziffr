@@ -9,7 +9,7 @@ import { createDashboard, placeWidget } from "./dashboards";
 import { openViewLink, createViewLink } from "./view-links";
 import { submissionForm } from "./page-data";
 import { workspaceLook } from "./workspace-look";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { cleanSlides } from "./theme-tokens";
 import { brandLogo } from "./brand-logo";
 import { inviteByEmail } from "./invitations";

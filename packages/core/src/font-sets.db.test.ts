@@ -10,7 +10,7 @@ import { getCanvasData } from "./access";
 import { withFontSet } from "./font-sets";
 import { share } from "./sharing";
 import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
-import { STARTER_THEME } from "./themes";
+import { STARTER_THEME } from "./standard-themes";
 import { workspace } from "./test/db-fixtures";
 import { listVersions, restoreVersion, saveNamedVersion } from "./version-history";
 import { createViewLink, openViewLink, previewViewLink } from "./view-links";

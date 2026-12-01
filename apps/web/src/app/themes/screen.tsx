@@ -174,9 +174,8 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Cards</span>
-                <select value={t.cards} onChange={(e) => set("cards", e.target.value as ThemeTokens["cards"])} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5">
-                  <option value="paper">Paper, soft shadow</option>
-                  <option value="flat">Flat, hairline edge</option>
+                <select value={t.cards === "plain" ? "plain" : "flat"} onChange={(e) => set("cards", e.target.value as ThemeTokens["cards"])} className="h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-1.5">
+                  <option value="flat">Hairline and soft shadow</option>
                   <option value="plain">Plain, no edge</option>
                 </select>
               </label>

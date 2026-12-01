@@ -2,8 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { emailHtml, emailLogo, emailLogoType, LOGO_CID } from "./branded-email";
 import { themeLook } from "./theme-look";
-import { STANDARD_THEMES } from "./standard-themes";
-import { STARTER_THEME } from "./themes";
+import { STANDARD_THEMES, STARTER_THEME } from "./standard-themes";
 
 const look = themeLook(STARTER_THEME, "Acme <Co>");
 const PNG = "data:image/png;base64," + Buffer.from("png-bytes").toString("base64");
