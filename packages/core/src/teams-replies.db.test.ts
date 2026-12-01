@@ -151,11 +151,13 @@ describe("card answers from Teams", () => {
     await submitValue({ source: "web_form", sender: tok!.code, text: "500" });
     const task = await latest(w.id, ben.id);
     expect(task.kind).toBe("task");
-    const comments = async () => (await rowsOf("comments", { action_id: task.action_id })).length;
-    const before = await comments();
+    const thread = async () => (await db().from("thread_messages").select("author_id, correction_value, correction_value_sealed").eq("action_id", task.action_id!).order("id")).data!;
+    const before = (await thread()).length;
     await press(ben.chat, task.id, "send", { text: "Is that right?" });
     await press(ben.chat, task.id, "send", { text: "Correction: 50" });
-    expect(await comments()).toBeGreaterThanOrEqual(before + 2);
+    const added = (await thread()).slice(before);
+    expect(added).toMatchObject([{ author_id: ben.id }, { author_id: ben.id }]);
+    expect(added[1].correction_value ?? added[1].correction_value_sealed).not.toBeNull();
     // A comment leaves the Approve button in place.
     expect(changed(ben.chat)).toEqual([]);
     const state = async () => (await db().from("actions").select("status").eq("id", task.action_id).single()).data!.status;

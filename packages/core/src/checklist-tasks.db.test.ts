@@ -384,6 +384,7 @@ describe("every reader of actions.metric_id", () => {
       "schedule.ts": "an entry about the Workflow and period, metric: null",
       "scheduled-runs.ts": "remindDueTasks leaves them to the Workflow's Remind steps",
       "slack-send.ts": "reads the purpose and status only",
+      "teams-replies.ts": "reads the purpose and status only",
       "teams-send.ts": "reads the purpose and status only",
       "telegram-send.ts": "reads the purpose and status only",
       "threads.ts": "the Metric's owner is the asker for a Task with no Metric",
