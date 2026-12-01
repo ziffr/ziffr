@@ -435,6 +435,7 @@ const CASES: Record<string, Case> = {
   "theme-actions:themeLogoSource": { reads: (i) => [i.theme] },
   "theme-actions:deleteTheme": { open: (i) => [i.otherTheme] },
   "theme-actions:setDefaultTheme": { blocked: (i) => [i.theme] },
+  "theme-actions:setDefaultFontSet": { blocked: () => ["editorial"] },
   "theme-actions:setDashboardFontSet": { open: (i) => [i.dashboard, "editorial"] },
   "theme-actions:setDashboardTheme": { open: (i) => [i.dashboard, i.theme] },
   "theme-actions:setDeckTheme": { open: (i) => [i.deck, i.theme] },
@@ -821,7 +822,7 @@ describe("with the setting in effect, a visit", () => {
   it("is refused, with the sentence, what the demo keeps blocked, and with the words of the demo what it protects", async () => {
     const sentence = demoReadOnlyWords();
     for (const [key, args] of [
-      ["theme-actions:setDefaultTheme", [ids.otherTheme]], ["theme-actions:importTheme", [JSON.stringify(themeToFile("Our look", STANDARD_THEMES[0].tokens, STANDARD_THEMES[0].slides))]],
+      ["theme-actions:setDefaultTheme", [ids.otherTheme]], ["theme-actions:setDefaultFontSet", ["editorial"]], ["theme-actions:importTheme", [JSON.stringify(themeToFile("Our look", STANDARD_THEMES[0].tokens, STANDARD_THEMES[0].slides))]],
       ["design-actions:addViewDesign", [JSON.stringify(BUILT_IN_DESIGNS.number)]], ["series-actions:handOverMetricTo", [ids.ownMetric, "t-nobody"]], ["team-actions:addContact", [{ name: "Ann Other", email: "ann@contact.test" }]],
       ["view-link-actions:createViewLink", ["dashboard", ids.dashboard, { label: "For the board", expires: day(7), frozen: false }]],
     ] as [string, unknown[]][]) {

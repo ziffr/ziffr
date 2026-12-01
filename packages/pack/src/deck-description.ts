@@ -15,8 +15,9 @@ export const DECK_DESCRIPTION_FORMAT = "ziffr.deck/1";
 /** The Deck Designs (GLOSSARY: Deck Design): `band`, a headline band; `column`, a side column at the left;
  * `column-right`, that column at the right; `takeaway-bar`, a strip naming the sections at the top and a bar at the
  * bottom for the so-what; `editorial`, a large headline over thin rules with the so-what in a narrow column; `open`,
- * no panel, with the so-what in columns under the content. */
-export const DECK_DESIGNS = ["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number"] as const;
+ * no panel, with the so-what in columns under the content; `big-number`, one figure large at the left; `compact`, the
+ * dense one, whose slides write out more of the same figures. */
+export const DECK_DESIGNS = ["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number", "compact"] as const;
 /** One Deck Design. */
 export type DeckDesign = (typeof DECK_DESIGNS)[number];
 

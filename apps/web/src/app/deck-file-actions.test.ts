@@ -37,7 +37,7 @@ beforeEach(() => {
 describe("the download of a made deck", () => {
   it.each([
     ["powerpoint", "office"],
-    ["google", "theme"],
+    ["google", "google"],
     ["plain", "office"],
   ] as const)("draws the %s file from this person's answer and notes it in the Audit Log", async (kind, fonts) => {
     expect(await readDeckForFile(7, kind)).toEqual({ name: "Review", drawing: { slides: [] }, address: "https://ziffr.example.com" });

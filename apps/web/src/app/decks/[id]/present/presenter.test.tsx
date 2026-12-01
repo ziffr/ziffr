@@ -8,7 +8,7 @@ import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 const calls = vi.hoisted(() => ({ push: vi.fn(), left: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest} onClick={(e) => { e.preventDefault(); calls.left(); }}>{children}</a> }));
-vi.mock("@/decks/slides/fonts", () => ({ slideFontsHref: () => "data:text/css," }));
+vi.mock("@/decks/slides/fonts", () => ({ slideFontsHrefs: () => ["data:text/css,"] }));
 vi.mock("@/decks/slides/slide-view", () => ({ SlideView: () => null }));
 
 import { Presenter } from "./presenter";

@@ -28,7 +28,7 @@ The new deck is yours; nobody else sees it until you share it. Guests cannot mak
 
 ### From a Deck Template
 
-Choose **From a Deck Template**, pick a template, and pick a Metric for each of its Slots, once even when several slides show it. A Slot starts filled when you see the Metric the template was saved with, or one with exactly the Slot's name. Choose **Create deck**. The deck takes the template's Theme if the Workspace still has it, and changing the deck never changes the template.
+Choose **From a Deck Template**, pick a template, and pick a Metric for each of its Slots, once even when several slides show it. A Slot starts filled when you see the Metric the template was saved with, or one with exactly the Slot's name. Choose **Create deck**. The deck takes the template's fonts, and its Theme if the Workspace still has it, and changing the deck never changes the template.
 
 The **Sales forecast** and **Board meeting** [Packs](19-packs.md) bring templates that Ziffr makes slides from, **Weekly forecast meeting** and **Quarterly board meeting**. If you added one of these Packs before, an Owner or Admin takes the Pack's update on the Packs page first.
 
@@ -49,7 +49,7 @@ A Widget added to the dashboard later does not appear in the deck: make the deck
 | Slide | What it shows |
 |---|---|
 | **Cover** | The deck's name, the period and an agenda made from the headlines. |
-| **Summary** | Up to four figures and one chart. |
+| **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
 | **Chart** | One or two Metrics as columns or a line, with the target. |
 | **Table** | Every figure: the latest period, the one before, the change, the trend, and whether it is on target. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
@@ -71,8 +71,8 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. Applies at once. |
-| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
+| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: small headlines, the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
+| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. Applies at once. |
 | **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
@@ -84,6 +84,16 @@ Choose **Save changes**. **Present** and **Print or PDF** show the saved deck: w
 The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
 
 A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+
+### Compact
+
+**Compact** writes out more of the figures a slide already shows:
+
+- **Summary**: up to seven of the Metrics the slide lists, each with its newest target.
+- **Chart** with one Metric: up to eight periods in a table below it, with the target and the gap where the chart shows targets, and beside it the change since earlier periods and the highest and lowest value.
+- **Table**: up to four earlier periods (fewer where the slide shows fewer) and the target, where all its Metrics share their periods, and the names of the rows off and on target where there is room.
+
+View Links leave these further figures out and show the slides as the other designs fill them.
 
 ## Live numbers or a Snapshot's
 
@@ -313,7 +323,7 @@ Whoever may open the deck, Viewers included, can download and print it. The file
 | Choice | The file |
 |---|---|
 | **PowerPoint or Keynote** | A .pptx file in fonts that any computer has. |
-| **Google Slides** | A .pptx file in the Theme's fonts, with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
+| **Google Slides** | A .pptx file in the Theme's fonts (Geologica for Geologica Sharp, Bricolage Grotesque for the Condensed one), with spacing and bullets set for Google Slides. Upload it to Google Drive and open it with Google Slides. |
 | **Plain, for your own template** | The same slides in white, Office's colours and Arial, without the Theme's logo and footer words, to apply your own theme to. |
 
 Charts are shapes, not editable chart data: change numbers in Ziffr and download again. Changes to the file do not come back to Ziffr.
@@ -372,13 +382,15 @@ Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Zif
 
 On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
 
+At the top, Owners and Admins pick the team default **Fonts**. It saves at once. Any choice but **From the Theme** replaces every Theme's fonts in emails, on the form link and on dashboards with no fonts of their own (their **Theme…** window then says **Team default (…)**). The slide and Widgets of the preview keep the Theme's.
+
 If you are not an Owner or Admin, the page says "Only owners and admins of the workspace change themes. You can pick one for your dashboards and decks." You can still look at every theme and its Versions.
 
 ### Outside the app
 
 The team default Theme also dresses what Ziffr sends and shows outside the app (it is not the same as a person's **Appearance**, which only changes Ziffr's own screens):
 
-- **Emails** (Prompts, reminders, Alerts, invitations, the usage digest, Share Proposals) get the Theme's logo or the Workspace's name, a bar in its accent, its footer and its fonts, in a layout that stays readable when the reader's mail app is dark. Only a PNG or JPEG logo of up to about 150 KB is attached; for any other, the Workspace's name stands in its place. The plain text is always sent too. Links never show as long addresses: the main one is a button, such as **Open your form** or **Open in Ziffr**, in the Theme's accent; the others are a few words, with the unsubscribe link at the foot of the email. A link in words a person wrote shows where it leads, as the site's name and the start of the rest, and never becomes a button. In the plain-text version every link Ziffr added stands whole on a line of its own, between angle brackets. The brand never replaces Ziffr's own identity: the From name is always "<Workspace> via Ziffr", and the footer always says "Sent by Ziffr for …"; in an invitation or a shared dashboard it names the person who sent it and their email address. Sign-in emails are never branded.
+- **Emails** (Prompts, reminders, Alerts, invitations, the usage digest, Share Proposals) get the Theme's logo or the Workspace's name, a bar in its accent, its footer and its fonts (or the team default **Fonts**), in a layout that stays readable when the reader's mail app is dark. Only a PNG or JPEG logo of up to about 150 KB is attached; for any other, the Workspace's name stands in its place. The plain text is always sent too. Links never show as long addresses: the main one is a button, such as **Open your form** or **Open in Ziffr**, in the Theme's accent; the others are a few words, with the unsubscribe link at the foot of the email. A link in words a person wrote shows where it leads, as the site's name and the start of the rest, and never becomes a button. In the plain-text version every link Ziffr added stands whole on a line of its own, between angle brackets. The brand never replaces Ziffr's own identity: the From name is always "<Workspace> via Ziffr", and the footer always says "Sent by Ziffr for …"; in an invitation or a shared dashboard it names the person who sent it and their email address. Sign-in emails are never branded.
 - **The form link** and **View Link** pages show the logo or name under a bar in the accent (see [The personal form link](10-metrics.md#the-personal-form-link) and [View Links](12-dashboards.md#view-links)).
 - **Slack** messages get a side bar in the accent. Block Kit has no other colours.
 
@@ -424,7 +436,7 @@ Snapshots, View Links and exports (PowerPoint, PDF) keep the look they were made
 | **Corners** | How round the corners of cards are, from 0 to 16 pixels. |
 | **Cards** | How cards are drawn: **Paper, soft shadow**, **Flat, hairline edge** or **Plain, no edge**. |
 
-The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes draw Geologica and Geologica Sharp in Inter, and Bricolage Grotesque and Newsreader in Arial. A Theme that names General Sans shows Inter.
+The fonts to choose from are Inter, IBM Plex Sans, Libre Franklin, Source Serif, Playfair Display, Georgia, Arial, Geist Mono, IBM Plex Mono, Geologica, Geologica Sharp, Bricolage Grotesque, Bricolage Grotesque Condensed and Newsreader. Ziffr serves the last five itself, under the SIL Open Font License. A Theme that uses one of them is written as `ziffr.theme/3`, which Ziffr 0.23 or later reads. The slides of a deck that Ziffr makes are drawn in the Theme's headline and text fonts. A Theme that names General Sans shows Inter.
 
 ### Slides
 

@@ -66,6 +66,12 @@
                 "distance"
               ],
               "description": "How Attainment is computed in the Workspace."
+            },
+            "fontSet": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z][a-z0-9-]{0,39}$",
+              "description": "The team's default Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
             }
           },
           "required": [
@@ -363,6 +369,12 @@
             "description": "The labels of the Metrics that fill one Slot."
           },
           "description": "The Metrics that fill each Slot of the template, in order."
+        },
+        "fontSet": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+          "description": "The dashboard's own Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
         }
       },
       "required": [
@@ -411,6 +423,12 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "the label of the Theme it starts with of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "fontSet": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+          "description": "The deck's own Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
         }
       },
       "required": [

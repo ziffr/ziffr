@@ -4,6 +4,9 @@
 // behaviour is tested in workspace-export-file.test.ts and in @ziffr/pack.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
@@ -11,21 +14,22 @@ import { createAccessKey } from "./access-keys";
 import { changeMetricTags } from "./tags";
 import { mailHostResolver } from "./mail-hosts";
 import { auditLog } from "./audit-log";
-import { createDashboard, placeWidget } from "./dashboards";
+import { createDashboard, placeWidget, setDashboardFontSet } from "./dashboards";
 import { createTotal } from "./total-changes";
 import { db } from "./db";
-import { saveDeck } from "./decks";
+import { createDeck, saveDeck, setDeckFontSet } from "./decks";
 import { createFeed, createFeedKey } from "./feeds";
 import { createMetric, type MetricEffects } from "./metrics";
 import { recordObservation } from "./record-value";
 import { share, shareWithGroup } from "./sharing";
 import { createGroup, DEMO_WORKSPACE_ID, setGroupMember } from "./team";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
-import { saveTheme } from "./workspace-themes";
+import { saveTheme, setDefaultFontSet } from "./workspace-themes";
 import { saveWorkflow } from "./workflows";
 import { createWebhook } from "./webhooks";
 import { exportWorkspace, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOld, WORKSPACE_EXPORTS_PER_HOUR, WorkspaceExportLimit, workspaceExportState } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
+import { importStatus, startWorkspaceImport } from "./workspace-import";
 import { getMetrics } from "./workspace-data";
 import { saveSeriesRows } from "./metrics";
 import { STARTER_THEME } from "./themes";
@@ -233,6 +237,51 @@ describe("a Workspace Export of awkward data", () => {
     const zipped = await download(s.as);
     expect(zipped.bytes[0]).toBe(0x1f);
     expect(zipped.bytes[1]).toBe(0x8b);
+  });
+});
+
+describe("the Font Sets a team picked", () => {
+  it("are in the file only where set, and come back with an import", async () => {
+    const s = await base();
+    const metric = await s.metric(s.owner, { name: "Orders" });
+    const dash = await createDashboard(s.as, "Board");
+    await placeWidget(s.as, dash, { type: "metric", id: metric.id });
+    const deck = await createDeck(s.as, "Review");
+    await saveDeck(s.as, deck, { store: {
+      "shape:f1": { typeName: "shape", id: "shape:f1", type: "frame", parentId: "page:p", index: "a1", x: 0, y: 0, rotation: 0, opacity: 1, props: { w: 1280, h: 720 } },
+      "shape:w1": { typeName: "shape", id: "shape:w1", type: "ziffr-widget", parentId: "shape:f1", index: "a1", x: 20, y: 200, rotation: 0, opacity: 1, props: { template: "number", metricIds: [metric.id], settings: "{}", title: "", w: 400, h: 300 } },
+    } });
+    // Nothing picked, or a stored key that is no longer listed: the file is one every Ziffr reads.
+    await db().from("dashboards").update({ font_set: "surveys" }).eq("id", dash);
+    expect((await download(s.as, { gzip: false })).text).not.toContain("fontSet");
+
+    await setDefaultFontSet(s.as, "franklin");
+    await setDashboardFontSet(s.as, dash, "editorial");
+    await setDeckFontSet(s.as, deck, "classic");
+    const { records, bytes } = await download(s.as);
+    expect(of(records, "header")[0].workspace.fontSet).toBe("franklin");
+    expect(of(records, "dashboard")[0].fontSet).toBe("editorial");
+    expect(of(records, "deck")[0].fontSet).toBe("classic");
+
+    const home = await workspace("Home");
+    cleanups.push(home.cleanup);
+    const person = await home.person("owner", { email: `importer-${randomUUID().slice(0, 8)}@example.test` });
+    const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+    await writeFile(path, bytes);
+    const { id, done } = await startWorkspaceImport(person, path);
+    await done;
+    const status = (await importStatus(person, id))!;
+    expect(status).toMatchObject({ status: "done", problem: null });
+    const made = status.workspaceId!;
+    cleanups.push(async () => {
+      const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", made);
+      await db().from("workspaces").delete().eq("id", made);
+      if (contacts?.length) await db().from("profiles").delete().in("id", contacts.map((c) => c.person_id));
+    });
+    const fontsOf = async (table: string) => ((await db().from(table).select("font_set").eq("workspace_id", made)).data ?? []).map((r) => r.font_set);
+    expect((await db().from("workspaces").select("font_set").eq("id", made).single()).data!.font_set).toBe("franklin");
+    expect(await fontsOf("dashboards")).toEqual(["editorial"]);
+    expect(await fontsOf("decks")).toEqual(["classic"]);
   });
 });
 

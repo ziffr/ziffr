@@ -119,6 +119,15 @@ const summaries: Sample[] = [
   ),
   listing([{ name: "Gross margin", past: [61, 62, null, 60.5, 61.2], more: { unit: "%", ...targets(63) } }], { form: "line", target: true }),
   listing([{ name: LONG }]),
+  // More than a summary holds, with long names and targets of both ends: the compact design shows seven.
+  listing(
+    Array.from({ length: 8 }, (_, i): Made => ({
+      name: i % 3 ? `${regions[i]}, ${i}` : `${LONG}, ${i}`,
+      past: grows(8_200_000 + i * 900_000, (i % 2 ? -1 : 1) * 310_000),
+      more: i === 3 ? { polarity: "target", target_min: 9_000_000, target_max: 11_000_000 } : targets(11_000_000),
+    })),
+    { periods: 12, target: true },
+  ),
 ];
 
 const chartSamples: Sample[] = [
@@ -200,6 +209,10 @@ export const THEMES: Record<string, DeckDrawingInput["theme"]> = {
   franklin: look({ ...light, accent: "#B24A38", fontHeading: "libre-franklin", fontBody: "libre-franklin" }, { logo: LOGO, logo_ratio: 4 }),
   georgia: look({ ...standard("paris"), fontHeading: "georgia", fontBody: "arial" }, { show_slide_number: false }),
   mono: look({ ...standard("ziffr-dark"), fontHeading: "ibm-plex-mono", fontBody: "geist-mono" }),
+  // The fonts Ziffr serves that the standard Themes do not set: each as headline font and as text font.
+  frontpage: look({ ...light, fontHeading: "bricolage-condensed", fontBody: "newsreader" }, { footer: "Confidential · Northwind GmbH", logo: LOGO, logo_ratio: 4 }),
+  newsprint: look({ ...standard("ziffr-dark"), fontHeading: "newsreader", fontBody: "bricolage-grotesque" }),
+  geologica: look({ ...light, fontHeading: "geologica", fontBody: "geologica-sharp" }),
   faint: look({ ...light, canvas: "#FFFFFF", muted: "#C4C8CE", accent: "#FFE45C", good: "#7BE0A0", bad: "#FFB3A0", ink: "#8A8F99", cover: "#8C8F94", fontHeading: "playfair", fontBody: "inter" }, { footer: "Pale colours" }),
 };
 
@@ -260,22 +273,27 @@ const charts: SlideType<Charts> = {
 
 type Figures = { head: string[]; rows: string[][] };
 
-/** A table of figures, the first column the widest. */
+/** A table of figures, the first column the widest and no other narrower than its widest words. */
 const table: SlideType<Figures> = {
   id: "sample-table",
   section: "Drivers",
   wide: true,
   fill: () => ({ headline: "", source: "", cannot: "A sample is filled by the check." }),
-  draw({ head, rows }: Figures, { x, y, w, pen }: Region) {
-    const first = Math.round(w * 0.34);
-    const other = (w - first) / (head.length - 1);
+  draw({ head, rows }: Figures, { x, y, w, pen, measure }: Region) {
+    const even = (w - Math.round(w * 0.34)) / (head.length - 1);
+    // A wide font takes more than an even share; the room is the words' own, the cell's 16 and 4 to spare.
+    const others = head.slice(1).map((words, i) =>
+      Math.max(even, measure.columnFor([[words, { size: 12, bold: true }], ...rows.map((row): [string, { size: number }] => [row[i + 1]!, { size: 13 }])], 20)),
+    );
+    const cols = [w - others.reduce((a, b) => a + b, 0), ...others];
     const cell = (words: string, column: number, header: boolean): Cell => ({
-      body: textBody([words], { size: header ? 12 : 13, bold: header, color: header ? "muted" : "ink", align: column ? "right" : "left", valign: "middle", inset: [8, 4, 8, 4] }),
+      // The line breaks written in, as every slide's table has them.
+      body: textBody([measure.fit(words, cols[column]! - 16, { size: header ? 12 : 13, bold: header }, 2)], { size: header ? 12 : 13, bold: header, color: header ? "muted" : "ink", align: column ? "right" : "left", valign: "middle", inset: [8, 4, 8, 4] }),
       borderBottom: { color: header ? "ink" : "rule", width: 1 },
       fill: !header && words.startsWith("×") ? "badsoft" : undefined,
     });
     const all: Row[] = [{ h: 36, header: true, cells: head.map((words, i) => cell(words, i, true)) }, ...rows.map((row) => ({ h: 44, cells: row.map((words, i) => cell(words, i, false)) }))];
-    return [pen.table(x, y, [first, ...Array<number>(head.length - 1).fill(other)], all, "Every figure")];
+    return [pen.table(x, y, cols, all, "Every figure")];
   },
 };
 

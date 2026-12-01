@@ -319,6 +319,23 @@ describe("hostile files", () => {
   });
 });
 
+describe("the Font Sets a team picked", () => {
+  const withFonts = (key: unknown, kinds = ["header", "dashboard", "deck"]) =>
+    text(RECORDS.map((r) => (!kinds.includes(r.kind as string) ? r : r.kind === "header" ? { ...r, workspace: { ...(r.workspace as object), fontSet: key } } : { ...r, fontSet: key })));
+
+  it("travel on the team's settings, a dashboard and a deck, by key", () => {
+    expect(checkWorkspaceExport(withFonts("editorial")).ok).toBe(true);
+  });
+  it("may name a set this Ziffr does not list: the import leaves it out", () => {
+    expect(checkWorkspaceExport(withFonts("a-later-set")).ok).toBe(true);
+  });
+  it("are refused unless shaped like a key, and on any other record", () => {
+    for (const bad of ["", "Inter", "inter; x", "https://x.example/f.css", "x".repeat(41), 7, null, ["inter"]])
+      for (const kind of ["header", "dashboard", "deck"]) expect(checkWorkspaceExport(withFonts(bad, [kind])).ok, `${kind} ${JSON.stringify(bad)}`).toBe(false);
+    expect(checkWorkspaceExport(withFonts("inter", ["metric"])).ok).toBe(false);
+  });
+});
+
 describe("a Total", () => {
   const sum = { kind: "metric", id: "m4", key: "all-orders", metric: { ...metricDoc, name: "All orders" } };
   const second = { kind: "metric", id: "m5", key: "orders-north", metric: { ...metricDoc, name: "Orders North" } };

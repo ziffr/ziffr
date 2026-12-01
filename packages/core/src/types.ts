@@ -427,6 +427,8 @@ export type TeamTemplate = WidgetTemplate | SlideTemplate;
 export type DeckTemplateBody = {
   slides: SlideBody[];
   themeId?: number | null;
+  /** The saved deck's own Font Set, by its key (spec 0078). A Pack holds none. */
+  fontSet?: string;
   /** The ziffr.deck-template/4 file of a template Ziffr makes a deck from (spec 0069); its `slides` are then empty. */
   made?: DescribedDeckTemplateFile;
 };
@@ -449,7 +451,7 @@ export type WorkflowTemplate = TemplateBase & { kind: "workflow"; view: "workflo
  * it sits on the 12-column grid. */
 export type DashboardTemplateWidget = { view: TemplateId; metricSlots: number[]; settings: WidgetSettings; title: string | null; x: number; y: number; w: number; h: number };
 /** The widgets a Dashboard Template keeps. */
-export type DashboardTemplateBody = { widgets: DashboardTemplateWidget[] };
+export type DashboardTemplateBody = { widgets: DashboardTemplateWidget[]; /** The saved dashboard's own Font Set, by its key (spec 0078). A Pack holds none. */ fontSet?: string };
 /** A whole dashboard saved with its Metrics left open (GLOSSARY: Dashboard Template). Built-in ones have a text id,
  * team ones a number and an owner. Kept apart from TeamTemplate: canvases never load them. */
 export type DashboardTemplate = Omit<TemplateBase, "id" | "owner_id" | "w" | "h" | "updated_at"> & {
