@@ -6,11 +6,11 @@
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
 import { WidgetFrame } from "@/components/widget-frame";
 import { ThemeScope } from "@/components/theme-scope";
-import { themeFor } from "@ziffr/core/themes";
+import { themeDrawn } from "@ziffr/core/font-sets";
 import type { CanvasData, Widget } from "@ziffr/core/types";
 
 /** What the Read view shows of the dashboard itself. */
-export type ReadDashboard = { id: number; name: string; intro: string; theme_id: number | null };
+export type ReadDashboard = { id: number; name: string; intro: string; theme_id: number | null; font_set?: string | null };
 
 /** How tall a widget is drawn: its place's height in rows, as on the grid, but never cramped. A note is as tall as its
  * words. */
@@ -28,7 +28,7 @@ export function DashboardReader({ dashboard, widgets, data, readOnly = false, he
         </header>
       )}
       {/* Read-only means a Snapshot or a View Link: they keep the look they were made or shared with, not the viewer's Appearance (#583). */}
-      <ThemeScope theme={themeFor(data.themes, dashboard.theme_id)} scheme={readOnly ? "designed" : "follow"} className="space-y-8">
+      <ThemeScope theme={themeDrawn(data, dashboard)} scheme={readOnly ? "designed" : "follow"} className="space-y-8">
         {ordered.length === 0 && (
           <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-rule-2)] p-8 text-center text-sm text-muted-foreground">This dashboard has no widgets yet.</p>
         )}

@@ -6,7 +6,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import * as themes from "@ziffr/core/workspace-themes";
-import { setDashboardTheme as coreSetDashboardTheme } from "@ziffr/core/dashboards";
+import { setDashboardFontSet as coreSetDashboardFontSet, setDashboardTheme as coreSetDashboardTheme } from "@ziffr/core/dashboards";
 import { setDeckTheme as coreSetDeckTheme } from "@ziffr/core/decks";
 import type { ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 
@@ -74,6 +74,14 @@ export async function setDefaultTheme(id: number) {
 export async function setDashboardTheme(dashboardId: number, id: number | null) {
   return attemptAsVisitor("theme-actions:setDashboardTheme", async () => {
     await coreSetDashboardTheme(await currentActor(), Number(dashboardId), themeId(id));
+    done();
+  });
+}
+
+/** null: no pick of its own, so the team default Font Set or the Theme's fonts. The core takes only a listed key. */
+export async function setDashboardFontSet(dashboardId: number, key: string | null) {
+  return attemptAsVisitor("theme-actions:setDashboardFontSet", async () => {
+    await coreSetDashboardFontSet(await currentActor(), Number(dashboardId), key);
     done();
   });
 }

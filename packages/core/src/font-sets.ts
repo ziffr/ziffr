@@ -3,7 +3,8 @@
 // is the list and the one place that says which fonts are drawn. A key is only ever looked up here, never written into a
 // style. Only sets whose headline and text fonts a made deck can measure are listed: `survey` and `front-page` join once
 // their width tables exist (#1537). Pure.
-import type { FontId, ThemeTokens } from "./types";
+import { fontOf, FONTS, themeFor } from "./themes";
+import type { FontId, Theme, ThemeTokens } from "./types";
 
 type FontSetRow = { key: string; name: string; heading: FontId; body: FontId; figures: FontId };
 
@@ -28,4 +29,18 @@ export function fontSet(key: unknown) {
 export function withFontSet<T extends Pick<ThemeTokens, "fontHeading" | "fontBody" | "fontFigures">>(tokens: T, own: string | null | undefined, team: string | null | undefined): T {
   const set = fontSet(own) ?? fontSet(team);
   return set ? { ...tokens, fontHeading: set.heading, fontBody: set.body, fontFigures: set.figures } : tokens;
+}
+
+/** The Theme a dashboard is drawn in (its own or the team default), in the Font Set that applies: its own pick, else the
+ * team default. The Theme itself, the same object, where neither names one. */
+export function themeDrawn(data: { themes: Theme[]; teamFontSet?: string }, object: { theme_id: number | null; font_set?: string | null }): Theme | undefined {
+  const theme = themeFor(data.themes, object.theme_id);
+  if (!theme) return theme;
+  const tokens = withFontSet(theme.tokens, object.font_set, data.teamFontSet);
+  return tokens === theme.tokens ? theme : { ...theme, tokens };
+}
+
+/** The names of a Theme's headline and text fonts, each once, as the picker says what "From the Theme" is. */
+export function themeFontNames(tokens: Pick<ThemeTokens, "fontHeading" | "fontBody">): string {
+  return [...new Set([tokens.fontHeading, tokens.fontBody].map((f) => (fontOf(f) ?? FONTS.inter).label))].join(" and ");
 }
