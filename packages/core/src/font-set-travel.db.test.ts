@@ -55,11 +55,11 @@ describe("a saved template and its Font Set", () => {
   });
 
   it("keeps and gives none where nothing was picked, or the key is no longer listed", async () => {
-    const s = await saved(async ({ dashboard }) => { await db().from("dashboards").update({ font_set: "survey" }).eq("id", dashboard); });
+    const s = await saved(async ({ dashboard }) => { await db().from("dashboards").update({ font_set: "surveys" }).eq("id", dashboard); });
     expect(await bodyOf(s.dashboardTemplate)).not.toHaveProperty("fontSet");
     expect(await bodyOf(s.deckTemplate)).not.toHaveProperty("fontSet");
     // A template stored with a key this Ziffr does not list makes a dashboard and a deck with no pick.
-    for (const id of [s.dashboardTemplate, s.deckTemplate]) await db().from("team_templates").update({ body: { ...(await bodyOf(id)), fontSet: "survey" } }).eq("id", id);
+    for (const id of [s.dashboardTemplate, s.deckTemplate]) await db().from("team_templates").update({ body: { ...(await bodyOf(id)), fontSet: "surveys" } }).eq("id", id);
     expect(await stored("dashboards", await createDashboardFromTemplate(s.actor, { template: s.dashboardTemplate, name: "Copy", fills: [[s.m.id]] }))).toBeNull();
     expect(await stored("decks", await createDeckFromTemplate(s.actor, { template: s.deckTemplate, name: "Copy", fills: [[s.m.id]] }))).toBeNull();
   });

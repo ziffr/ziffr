@@ -211,7 +211,7 @@ describe("a sound file", () => {
 describe("a file that names Font Sets", () => {
   it("applies the listed ones and leaves out any other key, without refusing the file", async () => {
     const { person, email } = await importer();
-    const keys: Record<string, string> = { header: "a-later-set", dashboard: "survey", deck: "inter" };
+    const keys: Record<string, string> = { header: "a-later-set", dashboard: "surveys", deck: "inter" };
     const rs = records(email).map((r) => {
       if (r.kind === "header") return { ...r, workspace: { ...r.workspace, fontSet: keys.header } };
       return r.kind === "dashboard" || r.kind === "deck" ? { ...r, fontSet: keys[r.kind] } : r;

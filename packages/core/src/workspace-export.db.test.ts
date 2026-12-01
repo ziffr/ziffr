@@ -252,7 +252,7 @@ describe("the Font Sets a team picked", () => {
       "shape:w1": { typeName: "shape", id: "shape:w1", type: "ziffr-widget", parentId: "shape:f1", index: "a1", x: 20, y: 200, rotation: 0, opacity: 1, props: { template: "number", metricIds: [metric.id], settings: "{}", title: "", w: 400, h: 300 } },
     } });
     // Nothing picked, or a stored key that is no longer listed: the file is one every Ziffr reads.
-    await db().from("dashboards").update({ font_set: "survey" }).eq("id", dash);
+    await db().from("dashboards").update({ font_set: "surveys" }).eq("id", dash);
     expect((await download(s.as, { gzip: false })).text).not.toContain("fontSet");
 
     await setDefaultFontSet(s.as, "franklin");
