@@ -1,0 +1,52 @@
+[
+  {
+    "path": "apps/web/src/views/",
+    "allow": ["controls"],
+    "reason": "Charts and the figures in Widgets draw data, with sizes of their own that grow with the Widget."
+  },
+  {
+    "path": "apps/web/src/canvas/",
+    "allow": ["controls"],
+    "reason": "The free-layout editor: drag and resize handles need exact sizes and pointer events."
+  },
+  {
+    "path": "apps/web/src/decks/slides/slide-view.tsx",
+    "allow": ["<table>"],
+    "reason": "A table drawn on a slide, a fixed canvas that the PowerPoint and PDF files must match."
+  },
+  {
+    "path": "apps/web/src/app/metrics/new/derived-form.tsx",
+    "allow": ["<button>"],
+    "reason": "The formula editor: the chips that put a Metric or a function in at the cursor."
+  },
+  {
+    "path": "apps/web/src/components/wordmark.tsx",
+    "allow": ["#1f1917", "#f8f4f1", "#ef8b7b", "oklch()"],
+    "reason": "The wordmark's fixed colours: the Z mark is the same in every Appearance and Theme."
+  },
+  {
+    "path": "apps/web/src/app/appearance.css",
+    "allow": ["colours"],
+    "reason": "The High contrast Appearance's own values for the colour names: a stylesheet of values, not a screen."
+  },
+  {
+    "path": "apps/web/src/lib/app-colours.ts",
+    "allow": ["colours"],
+    "reason": "The web manifest needs hex values; installable.test.ts keeps them equal to the design tokens."
+  },
+  {
+    "path": "apps/web/src/app/metrics/[slug]/metric-tabs.tsx",
+    "allow": ["#000"],
+    "reason": "A mask: only its alpha counts, the colour is never seen."
+  },
+  {
+    "path": "apps/web/src/decks/layouts.ts",
+    "allow": ["black"],
+    "reason": "tldraw's own name for its ink, not a CSS colour."
+  },
+  {
+    "path": "apps/web/src/decks/text/insert-value.tsx",
+    "allow": ["black"],
+    "reason": "tldraw's own name for its ink, not a CSS colour."
+  }
+]
