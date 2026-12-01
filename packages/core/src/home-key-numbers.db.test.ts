@@ -32,7 +32,7 @@ describe("Home's Key numbers", () => {
     expect(Number(r.target_min)).toBe(100);
     expect(r.trend.map((p) => p.value)).toEqual([100, 150]);
     // Only what the row draws: no id, no owner, no description.
-    expect(Object.keys(r).sort()).toEqual(["change", "decimals", "name", "periodWords", "polarity", "slug", "target_max", "target_min", "targetWords", "trend", "unit", "unit_position", "value", "valueWords"]);
+    expect(Object.keys(r).sort()).toEqual(["change", "decimals", "name", "periodWords", "polarity", "slug", "targetWords", "target_max", "target_min", "trend", "unit", "unit_position", "value", "valueWords"]);
   });
 
   it("shows a person who owns none the Metrics they may see, and never one they may not", async () => {
