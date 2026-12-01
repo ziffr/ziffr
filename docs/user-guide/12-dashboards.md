@@ -26,15 +26,15 @@ If there is no dashboard yet, the list says "No dashboards yet" and suggests nam
 
 ### Your Main dashboard
 
-Choosing **Dashboards** in the sidebar opens your Main dashboard, with its name and the link **All dashboards** beside it. You choose it yourself: open the dashboard, open its **⋯** menu and choose **Set as main dashboard**. The entry then shows a tick until you choose another. If you have not chosen one, or it is no longer shared with you, the list of dashboards opens instead; **All dashboards** always leads to it. Whoever makes a new Workspace, a trial included, goes through [First Steps](07-getting-started.md#first-steps) first.
+The first screen Ziffr opens on is [Home](07-getting-started.md#home), not a dashboard. Choosing **Dashboards** in the sidebar opens your Main dashboard, with its name and the link **All dashboards** beside it. You choose it yourself: open the dashboard, open its **⋯** menu and choose **Set as main dashboard**. The entry then shows a tick until you choose another. If you have not chosen one, or it is no longer shared with you, the list of dashboards opens instead; **All dashboards** always leads to it. Whoever makes a new Workspace, a trial included, goes through [First Steps](07-getting-started.md#first-steps) first.
 
-While you have no dashboard (or only a trial's untouched example that you did not choose as your Main dashboard) and see no other Metric, Home asks [Where would you like to start?](07-getting-started.md#where-would-you-like-to-start) instead.
+While you have no dashboard (or only a trial's untouched example that you did not choose as your Main dashboard) and see no other Metric, **Dashboards** asks [Where would you like to start?](07-getting-started.md#where-would-you-like-to-start) instead.
 
 A trial's example dashboard, **Your coffee**, has a line above it that says what it is. Its owner can **Remove** it there; see [The example in a trial](16-workspace-settings.md#the-example-in-a-trial).
 
 ### A new Workspace
 
-A new Workspace starts with First Steps, not with an empty dashboard list; see [Getting started](07-getting-started.md#first-steps). Until you make or are shown a dashboard, the list says "No dashboards yet", and Home offers [where to start](07-getting-started.md#where-would-you-like-to-start).
+A new Workspace starts with First Steps, not with an empty dashboard list; see [Getting started](07-getting-started.md#first-steps). Until you make or are shown a dashboard, the list says "No dashboards yet", and **Dashboards** offers [where to start](07-getting-started.md#where-would-you-like-to-start).
 
 ## Opening a dashboard
 

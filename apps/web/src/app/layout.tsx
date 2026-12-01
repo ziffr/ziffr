@@ -15,8 +15,6 @@ import { sidebarCollapsed } from "@/lib/sidebar-state";
 import { guideHref } from "@/lib/user-guide";
 import { ViewAs } from "@/components/view-as";
 import { demoRoles } from "@ziffr/core/team";
-import { can } from "@ziffr/core/actor";
-import { Tour } from "@/components/tour";
 import { FeedbackPrompt } from "@/components/feedback-prompt";
 import { feedbackPromptFor } from "@ziffr/core/feedback-prompt";
 import { hostedByCloud } from "@ziffr/core/installation-days";
@@ -220,7 +218,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <LegalFooter className="border-t border-border" />
         {demo && offersTrials && <DemoRefusalLinks />}
         {feedback && <FeedbackPrompt askForStar={feedback.askForStar} />}
-        {demo && <Tour key={can(actor, "create") ? "member" : "guest"} guest={!can(actor, "create")} changes={Boolean(demoChanges)} />}
         <Toaster />
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         <ServiceWorker />
