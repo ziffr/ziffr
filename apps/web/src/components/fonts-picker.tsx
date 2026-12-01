@@ -17,8 +17,11 @@ export function FontsPicker({ value, tokens, teamDefault, help, onChange }: { va
   const helpId = useId();
   const field = (
     <label className="flex min-w-0 items-center gap-1.5 text-sm">
-      <Type aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="shrink-0">Fonts</span>
+      {/* One span, so the icon stays beside its word where a page stacks a label above its field. */}
+      <span className="flex shrink-0 items-center gap-1.5">
+        <Type aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        Fonts
+      </span>
       <select
         // A stored key Ziffr does not know counts as no pick.
         value={fontSet(value)?.key ?? ""}

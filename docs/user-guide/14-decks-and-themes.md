@@ -417,7 +417,7 @@ Every colour is checked for contrast (WCAG AA) when it is used: an accent that i
 | **Good** | Values that are good, according to the Metric's Polarity. |
 | **Bad** | Values that are bad. |
 | **Target band** | The band that shows the Target Range. |
-| **Data, first for single series** | Four colours for the lines and bars of charts. The first is used when a chart shows only one Metric. |
+| **Data, first for single series** | Four colours for the lines and bars of charts. The first is used when a chart shows only one Metric. On a phone or a touch screen the four colour squares are larger, so each is easy to tap. |
 | **Cover**, **Cover text**, **Cover accent**, **Soft accent** (under **On slides**) | Used by [Slide Elements](#slide-elements): a dark panel, the words and accent on it, and a pale accent. Until you set one it is worked out from the colours above; **Auto** goes back to that. |
 
 ### In a dark Appearance
