@@ -1,10 +1,11 @@
 // The Deck Designs (spec 0069; GLOSSARY: Deck Design): where the regions of every slide are. A design names no colour
 // and no font. `band` has a headline band across the top; `column` a side column at the left, and `column-right` is its
-// mirror; `takeaway-bar` has a progress strip at the top and a bar at the bottom that carries the so-what. Pure.
+// mirror; `takeaway-bar` has a progress strip at the top and a bar at the bottom that carries the so-what; `editorial`
+// has a large headline over thin rules and the so-what in a narrow column at the left, with no filled area. Pure.
 import type { Box } from "./objects";
 
 /** The id of a Deck Design. */
-export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar";
+export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial";
 
 /** The places of one form of a content slide. */
 export type Form = {
@@ -60,6 +61,16 @@ const barForm = (panel: Box, bodyH: number, footerY: number, logo: Box, page: Bo
   logo: { ...logo, onPanel: true },
   page,
 });
+
+/** The thick rule across the top of an editorial slide: the design's panel, so that it follows the deck's emphasis. */
+const editorialRule: Box = { x: 72, y: 47, w: 1136, h: 3 };
+const editorialCommon = {
+  panel: editorialRule,
+  tracker: { x: 808, y: 22, w: 400 },
+  title: { x: 72, y: 58, w: 1136, h: 100 },
+  footer: { x: 72, w: 1136 },
+  logo: { x: 1036, y: 673, w: 112, h: 22 },
+};
 
 /** Every design. */
 export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
@@ -118,5 +129,12 @@ export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
     cover: { panel: { x: 0, y: 512, w: 1280, h: 208 }, logo: { x: 64, y: 48, w: 140, h: 30 }, x: 64 },
     full: barForm({ x: 0, y: 596, w: 1280, h: 124 }, 408, 558, { x: 1112, y: 616, w: 104, h: 22 }, { x: 1112, y: 668, w: 104, h: 24 }),
     wide: barForm({ x: 0, y: 672, w: 1280, h: 48 }, 484, 634, { x: 988, y: 685, w: 104, h: 22 }, { x: 1120, y: 684, w: 96, h: 24 }),
+  },
+  editorial: {
+    id: "editorial",
+    cover: { panel: editorialRule, logo: { x: 1068, y: 669, w: 140, h: 30 }, x: 392 },
+    full: { ...editorialCommon, body: { x: 376, y: 178, w: 832, h: 472 }, aside: "lead", lead: { x: 72, y: 178, w: 264, h: 472 } },
+    // As wide as the column design's content: at the rules' full width a space at the end of a line could hang past it.
+    wide: { ...editorialCommon, body: { x: 72, y: 178, w: 1128, h: 472 }, aside: "row" },
   },
 };

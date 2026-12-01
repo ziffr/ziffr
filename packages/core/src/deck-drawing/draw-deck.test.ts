@@ -164,6 +164,15 @@ describe("drawing a deck", () => {
     expect(words(slides[0]!.objects)).toEqual(expect.arrayContaining(["So what", "Why\nLarge accounts"]));
     expect(flatten(slides[1]!.objects).flatMap((o) => (o.type === "text" && o.role === "tracker" ? [said(o)] : []))).toEqual(["Summary", "Performance"]);
   });
+
+  it("sets an editorial headline large and not bold, and names only the slide's own section", () => {
+    const slides = drawDeck(input({ design: "editorial", slides: [slide("summary"), slide("chart")] }), types).slides;
+    expect(slides.map((s) => said(role(s.objects, "tracker")))).toEqual(["1. Summary", "2. Performance"]);
+    for (const s of slides) {
+      expect(role(s.objects, "title")!.body).toMatchObject({ size: 40, face: "head", bold: false });
+      expect(s.objects.some((o) => o.role === "badge")).toBe(false);
+    }
+  });
 });
 
 describe("the drawing's objects", () => {
