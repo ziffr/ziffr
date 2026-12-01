@@ -70,6 +70,14 @@ export async function setDefaultTheme(id: number) {
   });
 }
 
+/** The team default Font Set; null: each Theme's own fonts. The core takes only a listed key. */
+export async function setDefaultFontSet(key: string | null) {
+  return attempt(async () => {
+    await themes.setDefaultFontSet(await currentActor(), key);
+    done();
+  });
+}
+
 /** null: follow the team default. */
 export async function setDashboardTheme(dashboardId: number, id: number | null) {
   return attemptAsVisitor("theme-actions:setDashboardTheme", async () => {

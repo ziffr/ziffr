@@ -87,6 +87,7 @@ describe("demoAllows", () => {
     for (const k of ["feed-actions:createFeed", "key-actions:createKey", "webhook-actions:createWebhook", "team-actions:inviteMember", "pack-actions:installPack"]) expect(demoClassOf(k)?.class, k).toBe("blocked");
     expect(demoClassOf("settings-actions:renameWorkspace")).toEqual({ class: "blocked", reason: "changes-what-everyone-sees" });
     expect(demoClassOf("theme-actions:setDefaultTheme")).toEqual({ class: "blocked", reason: "changes-what-everyone-sees" });
+    expect(demoClassOf("theme-actions:setDefaultFontSet")).toEqual({ class: "blocked", reason: "changes-what-everyone-sees" });
     expect(demoClassOf("pin-actions:pinDashboard")).toEqual({ class: "blocked", reason: "does-nothing" });
     expect(demoClassOf("deck-actions:createDeck")).toEqual({ class: "limited", limit: "decks" });
     expect(demoClassOf("snapshot-actions:takeSnapshot")).toEqual({ class: "limited", limit: "snapshots" });

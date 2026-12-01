@@ -13,7 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { ThemeScope } from "@/components/theme-scope";
 import { WidgetFrame, type FrameWidget } from "@/components/widget-frame";
 import { VersionsPanel } from "@/components/versions-panel";
-import { addStandardTheme, deleteTheme, duplicateTheme, importTheme, saveTheme, setDefaultTheme, themeLogoSource } from "@/app/theme-actions";
+import { addStandardTheme, deleteTheme, duplicateTheme, importTheme, saveTheme, setDefaultFontSet, setDefaultTheme, themeLogoSource } from "@/app/theme-actions";
+import { FontsPicker } from "@/components/fonts-picker";
+import { fontSet } from "@ziffr/core/font-sets";
 import { downloadTheme } from "@/lib/theme-download";
 import { isActionError } from "@/lib/action-error";
 import { checkThemeFile, THEME_FILE_LIMITS } from "@ziffr/core/theme-file";
@@ -63,6 +65,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   // The preview as designed, or in the dark variant (#583): what a viewer in a dark Appearance sees.
   const [previewDark, setPreviewDark] = useState(false);
   const darkVariant = darkOf(t);
+  const teamFonts = fontSet(data.teamFontSet);
   const dirty = name !== current.name || JSON.stringify(t) !== JSON.stringify(current.tokens) || JSON.stringify(slides) !== JSON.stringify(current.slides);
   const set = <K extends keyof ThemeTokens>(k: K, v: ThemeTokens[K]) => setT((x) => ({ ...x, [k]: v }));
   const draft: Theme = { ...current, name, tokens: t, slides };
@@ -85,6 +88,13 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   return (
     <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
       {dialog}
+      {/* The team's, not the shown Theme's, so it stands above both columns. The core checks who may. */}
+      {manages && (
+        <section aria-label="Team default fonts" className="max-w-md space-y-1 lg:col-span-2">
+          <FontsPicker value={data.teamFontSet ?? null} tokens={undefined} onChange={setDefaultFontSet} />
+          <p className="text-xs text-muted-foreground">The team default, whichever Theme is in use: for dashboards with no fonts of their own, emails and the form link.</p>
+        </section>
+      )}
       <nav aria-label="Themes" className="space-y-1">
         {data.themes.map((x) => (
           <ThemeLink key={x.id} href={`/themes?id=${x.id}`} on={x.id === current.id && !standardKey} name={x.name} tokens={x.tokens}>
@@ -155,6 +165,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
                   </select>
                 </label>
               ))}
+              {teamFonts && <p className="text-xs text-muted-foreground">Dashboards, emails and the form link use the team default fonts ({teamFonts.name}) in place of these.</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
@@ -238,7 +249,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
         </ThemeScope>
         </div>
       </div>
-      <EmailPreview theme={draft} workspaceName={workspaceName} />
+      <EmailPreview theme={draft} teamFontSet={data.teamFontSet} workspaceName={workspaceName} />
 
       {importing && <ImportDialog onClose={() => setImporting(false)} onImported={(id) => { setImporting(false); toast.success("Theme imported"); router.push(`/themes?id=${id}`); router.refresh(); }} />}
       {versions && (

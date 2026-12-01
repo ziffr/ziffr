@@ -314,6 +314,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "team-actions:transferOwnership",
     "usage-actions:archiveUnused",
     "theme-actions:setDefaultTheme",
+    "theme-actions:setDefaultFontSet",
   ],
   // Promises what does not happen in the demo (an Alert, a Heads-up, an automatic Snapshot) or records nothing there.
   "does-nothing": [

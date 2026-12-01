@@ -1,6 +1,6 @@
 "use client";
-// Picks the fonts of one dashboard (GLOSSARY: Font Set). The first entry is no pick of its own: the team default Font
-// Set where there is one, else the Theme's fonts.
+// Picks the fonts of one dashboard, or the team default (GLOSSARY: Font Set). The first entry is no pick: the team
+// default Font Set where one is passed, else the Theme's fonts.
 import { useTransition } from "react";
 import { Type } from "lucide-react";
 import { toast } from "sonner";
