@@ -10,19 +10,22 @@ import { FromAPack } from "@/components/from-a-pack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { TYPE_WORDS } from "@/decks/slides/type-words";
 import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { shown, unwrap } from "@/lib/action-error";
-import { cn } from "@/lib/utils";
 import { LayoutTemplate } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { SlotFills } from "./slot-fills";
 
 /** A button that opens the dialog for a new deck from one of the team's Deck Templates. */
 export function NewDeckFromTemplate({ templates, metrics, people }: { templates: DeckTemplateSummary[]; metrics: { id: number; name: string }[]; people: Record<string, { name: string }> }) {
   const router = useRouter();
+  const nameId = useId();
+  const templateId = useId();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<number | null>(null);
@@ -78,24 +81,31 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
             </div>
           ) : (
           <form className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>
-            <label className="block text-sm font-medium">Name<Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={t?.name ?? "Name of the new deck"} className="mt-1 max-md:h-11 max-md:text-base" /></label>
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium">Template</legend>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {offered.map((x) => (
-                  <li key={x.id}>
-                    <label className={cn("flex h-full cursor-pointer items-start gap-2 rounded-[var(--radius-card)] border p-2.5 text-sm hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring", picked === x.id ? "border-[var(--foreground)] bg-muted" : "border-input")}>
-                      <input type="radio" name="deck-template" checked={picked === x.id} onChange={() => pick(x)} className="mt-0.5 accent-[var(--foreground)]" />
-                      <span>
-                        <span className="font-medium">{x.name}</span>
-                        <span className="block text-xs text-muted-foreground">{x.description ? `${x.description} ` : ""}<span className="fig">{x.slides}</span> slide{x.slides === 1 ? "" : "s"}, by {people[x.owner_id]?.name.split(" ")[0] ?? "a former member"}.</span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
+            <Field>
+              <FieldLabel htmlFor={nameId}>Name</FieldLabel>
+              <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={t?.name ?? "Name of the new deck"} className="max-md:h-11 max-md:text-base" />
+            </Field>
+            <FieldSet className="gap-0">
+              <FieldLegend id={templateId} variant="label" className="mb-1">Template</FieldLegend>
+              <RadioGroup name="deck-template" aria-labelledby={templateId} value={picked} onValueChange={(v) => { const x = offered.find((o) => o.id === v); if (x) pick(x); }}>
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {offered.map((x) => (
+                    <li key={x.id}>
+                      <FieldLabel className="h-full">
+                        <Field orientation="horizontal">
+                          <RadioGroupItem value={x.id} />
+                          <FieldContent>
+                            <FieldTitle>{x.name}</FieldTitle>
+                            <FieldDescription>{x.description ? `${x.description} ` : ""}<span className="fig">{x.slides}</span> slide{x.slides === 1 ? "" : "s"}, by {people[x.owner_id]?.name.split(" ")[0] ?? "a former member"}.</FieldDescription>
+                          </FieldContent>
+                        </Field>
+                      </FieldLabel>
+                    </li>
+                  ))}
+                </ul>
+              </RadioGroup>
               <FromAPack className="mt-2" />
-            </fieldset>
+            </FieldSet>
             {t && (
               <div className="space-y-3">
                 <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} />

@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, CircleHelp, ExternalLink } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSlideOver } from "@/components/slide-over-host";
@@ -32,7 +32,8 @@ type Start = "screen" | "contents";
 // Pages kept for "Back"; a person never needs more.
 const MAX_PAGES = 12;
 const anchorCls = "font-medium underline-offset-4 hover:underline";
-const linkCls = `text-left ${anchorCls}`;
+// A button that reads as one of the guide's links; also handed to the Setup Guide's button.
+const linkCls = buttonVariants({ variant: "link", size: "text" });
 
 /** One chapter, already rendered, from the guide route; rejects when there is none. */
 async function fetchChapter(slug: string): Promise<Loaded> {
@@ -56,7 +57,7 @@ function GuideAnchor({ href, children }: { href: string; children: React.ReactNo
 /** A guide page as it is offered: a button that shows it in the panel, or, where the team keeps its guide elsewhere, a link to it. */
 function Entry({ inPanel, guide, slug, id, onOpen, children }: { inPanel: boolean; guide: string; slug: string; id: string; onOpen: (slug: string, hash: string) => void; children: React.ReactNode }) {
   return inPanel
-    ? <button type="button" className={linkCls} onClick={() => onOpen(slug, id)}>{children}</button>
+    ? <Button type="button" variant="link" size="text" onClick={() => onOpen(slug, id)}>{children}</Button>
     : <GuideAnchor href={fullHref(guide, slug, id)}>{children}</GuideAnchor>;
 }
 
@@ -175,7 +176,7 @@ function HelpContent({ path, guide, start, load = loadIndex }: { path: string; g
       {showChapter && (
         <section aria-label={`About this screen: ${chapter.title}`} className="flex flex-col gap-3">
           <h3 className="text-base font-semibold">About this screen: {chapter.title}</h3>
-          <p className="text-xs">{entry(chapter.slug, "", <>Read the whole chapter</>)} · <button type="button" className={linkCls} onClick={() => setContents(true)}>All chapters</button></p>
+          <p className="text-xs">{entry(chapter.slug, "", <>Read the whole chapter</>)} · <Button type="button" variant="link" size="text" onClick={() => setContents(true)}>All chapters</Button></p>
           {chapter.sections.map((s) => (
             <div key={s.id || "top"}>
               {s.id && <h4 className="font-medium">{s.heading}</h4>}
@@ -189,7 +190,7 @@ function HelpContent({ path, guide, start, load = loadIndex }: { path: string; g
         <div>
           <p className="text-muted-foreground">
             {chapter ? "Every chapter of the user guide." : "There is no chapter for this screen. Search above, or pick a chapter."}
-            {chapter && <> <button type="button" className={linkCls} onClick={() => setContents(false)}>About this screen</button></>}
+            {chapter && <> <Button type="button" variant="link" size="text" onClick={() => setContents(false)}>About this screen</Button></>}
           </p>
           <ul aria-label="Chapters" className="mt-2 flex flex-col gap-1">
             {/* The Setup Guide first while its line is up, last once it is finished or hidden (spec 0052); clicking it reopens it. */}
