@@ -8,7 +8,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { clearMadeAnswers, footerOfMadeDeck, renameMadeDeck, saveMadeSlides, themeOfMadeDeck } from "@/app/made-deck-actions";
+import { setDeckFontSet } from "@/app/theme-actions";
 import { useConfirm } from "@/components/confirm-dialog";
+import { FontsPicker } from "@/components/fonts-picker";
 import { ShareSheet } from "@/components/share-sheet";
 import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
@@ -21,12 +23,13 @@ import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
 import { TYPE_WORDS } from "@/decks/slides/type-words";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
+import { themeFor } from "@ziffr/core/themes";
 import type { Theme } from "@ziffr/core/types";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import type { ComponentProps } from "react";
 import { DeleteDeckDialog } from "../delete-deck";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
 
 /** What the owner's Share panel needs; nobody else is sent it. */
 type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "shares" | "groups" | "reveals" | "canInvite">;
@@ -36,7 +39,7 @@ const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--
 const SELECT = "mt-1 h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, description, drawing, leftOut, sharing = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, sharing = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
@@ -97,6 +100,9 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
     run(() => saveMadeSlides(id, { emphasis: next, slides: [] }), "Emphasis changed");
   };
 
+  // The Theme and the fonts are saved as picked, and the slides drawn again.
+  const redrawn = <T,>(saving: Promise<T>) => saving.then((r) => { router.refresh(); return r; });
+
   // The boxes empty with the stored answers, or the next save would write the old words back. Other changes stay.
   const clear = () => run(() => clearMadeAnswers(id), "Answers cleared", () => setEdits((all) => Object.fromEntries(Object.entries(all).map(([slideId, e]) => [slideId, { ...e, answers: e.answers.map(() => "") }]))));
 
@@ -144,7 +150,10 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
         </label>
         <div className="min-w-0 text-sm">
           <span className="text-muted-foreground">Theme</span>
-          <div className="mt-1"><ThemePicker themes={themes} canAdd={canAddThemes} value={themeId} onChange={(v) => themeOfMadeDeck(id, v).then((r) => { router.refresh(); return r; })} /></div>
+          <div className="mt-1 grid gap-2">
+            <ThemePicker themes={themes} canAdd={canAddThemes} value={themeId} onChange={(v) => redrawn(themeOfMadeDeck(id, v))} />
+            <FontsPicker value={fontSet} tokens={themeFor(themes, themeId)?.tokens} teamDefault={teamFontSet} help="A PowerPoint or Keynote file uses Arial and Georgia: there the fonts change only serif or sans." onChange={(key) => redrawn(setDeckFontSet(id, key))} />
+          </div>
         </div>
         <label className="text-sm">
           <span className="text-muted-foreground">Footer</span>

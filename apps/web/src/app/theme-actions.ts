@@ -7,7 +7,7 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import * as themes from "@ziffr/core/workspace-themes";
 import { setDashboardFontSet as coreSetDashboardFontSet, setDashboardTheme as coreSetDashboardTheme } from "@ziffr/core/dashboards";
-import { setDeckTheme as coreSetDeckTheme } from "@ziffr/core/decks";
+import { setDeckFontSet as coreSetDeckFontSet, setDeckTheme as coreSetDeckTheme } from "@ziffr/core/decks";
 import type { ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 
 const done = () => revalidatePath("/", "layout");
@@ -98,6 +98,14 @@ export async function setDashboardFontSet(dashboardId: number, key: string | nul
 export async function setDeckTheme(deckId: number, id: number | null) {
   return attemptAsVisitor("theme-actions:setDeckTheme", async () => {
     await coreSetDeckTheme(await currentActor(), Number(deckId), themeId(id));
+    done();
+  });
+}
+
+/** The deck's own pick of a Font Set, as `setDashboardFontSet`. */
+export async function setDeckFontSet(deckId: number, key: string | null) {
+  return attemptAsVisitor("theme-actions:setDeckFontSet", async () => {
+    await coreSetDeckFontSet(await currentActor(), Number(deckId), key);
     done();
   });
 }

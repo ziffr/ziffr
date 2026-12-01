@@ -74,7 +74,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
     <>
       <DesktopOnly path={`/decks/${deck.id}`} look={`/decks/${deck.id}/present`} />
       <DeckEditorLoader
-        deck={{ id: deck.id, name: deck.name, document: waiting ? null : deck.document, theme_id: deck.theme_id, footer: deck.footer }}
+        deck={{ id: deck.id, name: deck.name, document: waiting ? null : deck.document, theme_id: deck.theme_id, font_set: deck.font_set, footer: deck.footer }}
         data={data}
         saved={saved}
         seed={seed}

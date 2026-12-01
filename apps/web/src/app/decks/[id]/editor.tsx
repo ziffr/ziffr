@@ -3,8 +3,10 @@ import "tldraw/tldraw.css";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ThemeScope } from "@/components/theme-scope";
 import { ThemePicker } from "@/components/theme-picker";
-import { setDeckTheme } from "@/app/theme-actions";
+import { FontsPicker } from "@/components/fonts-picker";
+import { setDeckFontSet, setDeckTheme } from "@/app/theme-actions";
 import { isDark, slideDesign, themeFor } from "@ziffr/core/themes";
+import { themeDrawn } from "@ziffr/core/font-sets";
 import { tokensForViewer } from "@ziffr/core/theme-dark";
 import { useViewerDark } from "@/lib/use-viewer-dark";
 import { toast } from "sonner";
@@ -61,7 +63,7 @@ const shapeUtils = [WidgetShapeUtil, SnapshotPartShapeUtil, SlideFrameUtil, ...t
 // Decks favour charts over bare numbers: a dropped metric lands as a line chart.
 const DECK_TEMPLATE: TemplateId = "line";
 
-type Props = { deck: { id: number; name: string; document: unknown; theme_id: number | null; footer: string | null }; data: CanvasData; saved: Widget[]; sharing: { shares: Share[]; groups: Group[]; ownerId: string; canInvite?: boolean; reveals: Record<string, string[]> } | null; seed?: DeckSeed | null;
+type Props = { deck: { id: number; name: string; document: unknown; theme_id: number | null; font_set?: string | null; footer: string | null }; data: CanvasData; saved: Widget[]; sharing: { shares: Share[]; groups: Group[]; ownerId: string; canInvite?: boolean; reveals: Record<string, string[]> } | null; seed?: DeckSeed | null;
   /** Made from a Deck Template (spec 0030): its slides with Slot numbers, and the Metrics that fill each Slot. */
   templateSeed?: { slides: SlideBody[]; fills: number[][] } | null;
   /** The viewer's own Deck Templates, which saving the deck as one may replace. */
@@ -90,7 +92,9 @@ function DeckCanvas({ deck, data, saved, sharing, seed, templateSeed, deckTempla
   const [name, setName] = useState(deck.name);
   const [footer, setFooter] = useState<string | null>(deck.footer);
   const [themeId, setThemeId] = useState<number | null>(deck.theme_id);
-  const theme = themeFor(data.themes, themeId);
+  const [fontPick, setFontPick] = useState(deck.font_set ?? null);
+  // In the fonts drawn: the deck's own Font Set, else the team default, else the Theme's. Canvas and exports follow.
+  const theme = useMemo(() => themeDrawn({ themes: data.themes, teamFontSet: data.teamFontSet }, { theme_id: themeId, font_set: fontPick }), [data.themes, data.teamFontSet, themeId, fontPick]);
   // What every slide shows comes from the deck's theme; the deck may have its own footer (GLOSSARY: Theme).
   // The slides follow the viewer's dark Appearance unless the Theme says "always as designed" (#583); the PowerPoint and
   // PDF exports below always use the designed colours.
@@ -398,6 +402,7 @@ function DeckCanvas({ deck, data, saved, sharing, seed, templateSeed, deckTempla
               <DialogTitle>Theme</DialogTitle>
               <DialogDescription>The colours and fonts this deck is drawn in. Ziffr&rsquo;s own screens keep their look.</DialogDescription>
               <ThemePicker themes={data.themes} canAdd={data.canEditThemes} value={themeId} onChange={async (id) => { setThemeId(id); return setDeckTheme(deck.id, id); }} />
+              <FontsPicker value={fontPick} tokens={themeFor(data.themes, themeId)?.tokens} teamDefault={data.teamFontSet} onChange={async (key) => { const res = await setDeckFontSet(deck.id, key); if (!isActionError(res)) setFontPick(key); return res; }} />
             </DialogContent>
           </Dialog>
         )}
