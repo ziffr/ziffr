@@ -12,14 +12,13 @@ import { PERSONAL_WEBHOOK_PICKED_METRICS_MAX } from "@ziffr/core/personal-webhoo
 import { webhookRules } from "@ziffr/core/webhook-trial";
 import { daysNow } from "@ziffr/core/keep-days";
 import type { WebhookLogEntry } from "@ziffr/core/webhook-log";
-import { PageHeader } from "@/components/page-header";
+import { FormPage } from "@/components/page-templates";
 import { YourWebhooks } from "./your-webhooks";
 
 const note = (text: string) => (
-  <>
-    <PageHeader title="Your Webhooks" />
-    <p className="max-w-prose text-sm text-muted-foreground">{text}</p>
-  </>
+  <FormPage title="Your Webhooks">
+    <p className="text-sm text-muted-foreground">{text}</p>
+  </FormPage>
 );
 
 export default async function YourWebhooksPage() {
@@ -38,8 +37,7 @@ export default async function YourWebhooksPage() {
   const names = all.filter((m) => visible.has(m.id)).map((m) => ({ id: m.id, name: m.name }));
   const metrics = all.filter((m) => visible.has(m.id) && !m.archived_at && !m.formula).map((m) => ({ id: m.id, name: m.name })).sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <>
-      <PageHeader title="Your Webhooks" sub="Addresses of your own that hear what you may see in this Workspace." />
+    <FormPage title="Your Webhooks" sub="Addresses of your own that hear what you may see in this Workspace.">
       <YourWebhooks
         webhooks={webhooks}
         logs={logs}
@@ -47,6 +45,6 @@ export default async function YourWebhooksPage() {
         names={names}
         limits={{ most: PERSONAL_WEBHOOKS_PER_PERSON, workspaceMost: rules.maxWebhooks, perDay: Math.min(PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, rules.sendsPerDay), metrics: PERSONAL_WEBHOOK_PICKED_METRICS_MAX, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), trial: rules.trial }}
       />
-    </>
+    </FormPage>
   );
 }

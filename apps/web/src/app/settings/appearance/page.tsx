@@ -3,16 +3,15 @@
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { appearanceFor } from "@/lib/appearance";
-import { PageHeader } from "@/components/page-header";
+import { FormPage } from "@/components/page-templates";
 import { AppearanceForm } from "./form";
 
 export default async function AppearancePage() {
   const demo = await isDemo();
   const current = await appearanceFor(await currentActor(), demo);
   return (
-    <>
-      <PageHeader title="Appearance" sub="How Ziffr's own screens look to you." />
+    <FormPage title="Appearance" sub="How Ziffr's own screens look to you.">
       <AppearanceForm current={current} demo={demo} />
-    </>
+    </FormPage>
   );
 }

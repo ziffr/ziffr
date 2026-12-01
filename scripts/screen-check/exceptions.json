@@ -93,5 +93,15 @@
     "path": "apps/web/src/decks/file/plain.ts",
     "allow": ["colours"],
     "reason": "Office's own neutral theme colours in the plain PowerPoint download: the file names Office's palette so another template restyles it, not Ziffr's tokens."
+  },
+  {
+    "path": "apps/web/src/app/settings/appearance/form.tsx",
+    "allow": ["colours"],
+    "reason": "The small previews draw the other looks (light, dark, high contrast) in their own fixed colours, whatever look the page itself has."
+  },
+  {
+    "path": "apps/web/src/app/settings/profile/form.tsx",
+    "allow": ["<button>", "text-white"],
+    "reason": "The colour choices are round swatches on each person colour, which can be any colour: white is the one initial colour that reads on all of them, and a Button would paint its own ground over the swatch."
   }
 ]

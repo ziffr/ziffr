@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { setAppearance } from "@/app/settings-actions";
 import { APPEARANCES, APPEARANCE_WORDS, type Appearance } from "@ziffr/core/appearance";
+import { SettingsSection } from "@/components/page-templates";
+import { Button } from "@/components/ui/button";
+import { FieldSet, FieldLegend } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 /** A miniature page in the look a choice stands for; System shows half light, half dark. Drawn with fixed colours on purpose: it shows the other looks whatever the page is drawn in. */
@@ -56,30 +59,30 @@ export function AppearanceForm({ current, demo }: { current: Appearance; demo: b
     });
   };
   return (
-    <div className="max-w-2xl space-y-4">
-      <fieldset disabled={pending}>
-        <legend className="text-sm font-medium">Look</legend>
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4" role="radiogroup" aria-label="Look">
+    <SettingsSection
+      title="Look"
+      description={`${demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep the look of their Theme.`}
+    >
+      <FieldSet disabled={pending}>
+        <FieldLegend variant="label" className="sr-only">Look</FieldLegend>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" role="radiogroup" aria-label="Look">
           {APPEARANCES.map((a) => (
-            <button
+            <Button
               key={a}
               type="button"
+              variant="outline"
               role="radio"
               aria-checked={chosen === a}
               onClick={() => pick(a)}
-              className={cn("rounded-[var(--radius-card)] border border-border p-2 text-left focus-visible:outline-2 focus-visible:outline-ring", chosen === a && "border-foreground ring-2 ring-foreground")}
+              className={cn("h-auto min-h-11 flex-col items-stretch gap-0 whitespace-normal p-2 text-left", chosen === a && "border-foreground ring-2 ring-foreground")}
             >
               <Preview choice={a} />
               <span className="mt-2 block text-sm font-medium">{APPEARANCE_WORDS[a].label}</span>
-              <span className="block text-xs text-muted-foreground">{APPEARANCE_WORDS[a].hint}</span>
-            </button>
+              <span className="block text-xs font-normal text-muted-foreground">{APPEARANCE_WORDS[a].hint}</span>
+            </Button>
           ))}
         </div>
-      </fieldset>
-      <p className="text-sm text-muted-foreground">
-        {demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."}{" "}
-        Dashboards and Decks keep the look of their Theme.
-      </p>
-    </div>
+      </FieldSet>
+    </SettingsSection>
   );
 }
