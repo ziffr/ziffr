@@ -11,7 +11,7 @@ import { BUILT_IN_DESIGNS } from "@ziffr/core/built-in-designs";
 import type { FrontAwaited, FrontEntry, FrontMetric, FrontPage, FrontValue } from "@ziffr/core/front-page";
 import { periodLabel } from "@ziffr/core/periods";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
-import { themeFor } from "@ziffr/core/themes";
+import { themeDrawn } from "@ziffr/core/font-sets";
 import { observationDetailsAction } from "@/app/observation-actions";
 import { RecordSheet } from "@/app/metrics/[slug]/record-value";
 import { SeriesProvider } from "@/canvas/series-store";
@@ -332,7 +332,7 @@ function Step({ dashboard, to, children }: { dashboard: number; to: { period: st
 export function FrontPageReading({ dashboard, page }: { dashboard: ReadDashboard; page: FrontPage }) {
   const side = page.briefs.length > 0 || Boolean(page.also) || page.layouts.length > 0;
   return (
-    <ThemeScope theme={themeFor(page.chartData.themes, dashboard.theme_id)} className="@container mx-auto w-full max-w-6xl rounded-[var(--radius-card)] bg-background px-3 py-4 text-foreground [font-family:var(--font-body)] sm:px-6">
+    <ThemeScope theme={themeDrawn(page.chartData, dashboard)} className="@container mx-auto w-full max-w-6xl rounded-[var(--radius-card)] bg-background px-3 py-4 text-foreground [font-family:var(--font-body)] sm:px-6">
       <article className="space-y-6">
         <div>
           <header className="grid items-end gap-x-4 gap-y-1 border-b-4 border-double border-foreground pb-2 text-center @2xl:grid-cols-[1fr_minmax(0,3fr)_1fr]">
