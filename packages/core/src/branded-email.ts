@@ -1,21 +1,37 @@
-// The email layout (GLOSSARY: Theme, Delivery; ticket #542): one layout for every email Ziffr sends for a Workspace,
-// drawn from its default Theme: logo (or the Workspace's name), accent, footer. Table layout with inline styles, a
-// web-safe font stack, colours that stay readable when the reader's mail app is dark (a media query for the clients
-// that honour it, and the light colours already checked for contrast for the ones that do not). Everything a person
+// The email layout (GLOSSARY: Theme, Delivery; tickets #542, #1649): one layout for every email Ziffr sends. For a
+// Workspace it is drawn from its default Theme: logo (or the Workspace's name), colours, fonts, footer. An email that
+// carries no Workspace's brand is in Ziffr's own look: the wordmark, and colours and font stack from the generated email
+// values of the Design Tokens, which also give every email its corners and dark colours (spec 0079). Table layout with
+// inline styles, a web-safe font stack, colours that stay readable when the reader's mail app is dark (a media query for
+// the clients that honour it, and light colours already checked for contrast for the ones that do not). Everything a person
 // wrote is escaped, and a link is made only from an https: or http: address. No whole address is shown as text: the
 // action the caller names is a button, and every address in the words shows where it leads, cut short (mail-links.ts).
 // The plain-text part is the caller's own text and is always sent too. Pure.
+import { EMAIL_COLOURS, EMAIL_FONT_STACK, EMAIL_RADIUS } from "@ziffr/design-tokens/email";
 import { aroundAction, shownTarget, unlinked, type MailAction } from "./mail-links";
 import { contrastRatio, onFill, readableOn, type ThemeLook } from "./theme-look";
-import { FONTS, fontOf } from "./themes";
+import { fontOf } from "./themes";
 
 /** The content id the logo is attached under; the layout refers to it as cid:ziffr-logo. */
 export const LOGO_CID = "ziffr-logo";
 
+/** The content ids Ziffr's wordmark is attached under, for light and for dark grounds (email-wordmark.generated.ts). */
+export const WORDMARK_CID = { light: "ziffr-wordmark", dark: "ziffr-wordmark-dark" } as const;
+
+/** The size an email shows either wordmark picture at, its clear space included (scripts/app-icons.mjs). */
+export const WORDMARK_SIZE = { width: 90, height: 48 } as const;
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-// Colours for the reader's dark mode: neutral, and the accent made readable on them.
-const NIGHT = { canvas: "#101216", surface: "#1A1D23", ink: "#ECEEF2", muted: "#A9AFBA", rule: "#2F343E" };
+// The colours the layout draws with.
+type Palette = Pick<ThemeLook, "canvas" | "surface" | "ink" | "muted" | "rule" | "accent">;
+
+// The generated email values under the names the layout uses. The accent is the blue, as in the Theme Ziffr Light.
+const palette = (c: Record<"background" | "card" | "foreground" | "mutedForeground" | "border" | "chart1", string>): Palette =>
+  ({ canvas: c.background, surface: c.card, ink: c.foreground, muted: c.mutedForeground, rule: c.border, accent: c.chart1 });
+const OWN = palette(EMAIL_COLOURS.light);
+// Colours for the reader's dark mode; a Workspace's email keeps its own accent, made readable on them.
+const NIGHT = palette(EMAIL_COLOURS.dark);
 
 /** The type of a logo that an email client can show: a PNG or JPEG of at most `max` bytes. SVG and WebP are not drawn by
  * most email clients, so they give null and the email shows the name instead. */
@@ -65,32 +81,67 @@ function paragraphs(text: string, accent: string, rule: string): string {
   }).join("");
 }
 
-/** The email as HTML for this look. `scheme` forces the light or the dark colours (the preview on the Themes page); a
- * real email leaves it out and the reader's app chooses. The logo is shown as cid:ziffr-logo only when `logo` says
- * it is attached (emailLogo); otherwise the Workspace's name stands in its place. */
-export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?: boolean; scheme?: "light" | "dark" } = {}): string {
-  const lightBase = { canvas: look.canvas, surface: look.surface, ink: look.ink, muted: look.muted, rule: look.rule, accent: look.accent };
-  const nightAccent = readableOn(look.accent, NIGHT.surface);
-  const night = { ...NIGHT, accent: nightAccent };
-  // A Theme that is itself dark keeps its own colours: no override for a reader's dark mode, it already is.
-  const themeIsDark = contrastRatio(look.surface, "#FFFFFF") > contrastRatio(look.surface, "#000000");
-  const base = opts.scheme === "dark" ? night : lightBase;
-  const heading = fontOf(look.fontHeading)?.stack ?? FONTS.arial.stack;
-  const body = fontOf(look.fontBody)?.stack ?? FONTS.arial.stack;
-  // Quoted font names inside a style attribute use single quotes.
-  const stack = (s: string) => s.replace(/"/g, "'");
+/** The email as HTML for a Workspace's look. `scheme` forces the light or the dark colours (the preview on the Themes
+ * page); a real email leaves it out and the reader's app chooses. The logo is shown as cid:ziffr-logo only when `logo`
+ * says it is attached (emailLogo); otherwise the Workspace's name stands in its place. */
+export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?: boolean; scheme?: Scheme } = {}): string {
+  const heading = quoted(fontOf(look.fontHeading)?.stack ?? EMAIL_FONT_STACK);
   const width = Math.min(look.logoWidth, 200);
   const height = Math.max(16, Math.min(56, Math.round(width / look.logoRatio)));
   // A name people chose is never a link in the header or the footer, also not one a mail app would make by itself.
   const name = unlinked(look.name);
-  const header = opts.logo
-    ? `<img src="cid:${LOGO_CID}" alt="${esc(name)}" height="${height}" style="display:block;height:${height}px;width:auto;max-width:200px;border:0;">`
-    : `<span class="ink" style="font:600 20px/1.2 ${stack(heading)};color:${base.ink};">${esc(name)}</span>`;
-  // Ziffr's own identity stays in every email: whatever the Theme's footer says, this line says who sent it and through what.
-  const footer = [unlinked(look.footer), content.sentBy ?? `Sent by Ziffr for ${name}`].filter(Boolean);
+  return layout({
+    name,
+    light: { canvas: look.canvas, surface: look.surface, ink: look.ink, muted: look.muted, rule: look.rule, accent: look.accent },
+    night: { ...NIGHT, accent: readableOn(look.accent, NIGHT.surface) },
+    heading, body: quoted(fontOf(look.fontBody)?.stack ?? EMAIL_FONT_STACK),
+    header: (base) => opts.logo
+      ? `<img src="cid:${LOGO_CID}" alt="${esc(name)}" height="${height}" style="display:block;height:${height}px;width:auto;max-width:200px;border:0;">`
+      : `<span class="ink" style="font:600 20px/1.2 ${heading};color:${base.ink};">${esc(name)}</span>`,
+    headerPadding: "24px 28px 8px",
+    // Ziffr's own identity stays in every email: whatever the Theme's footer says, this line says who sent it and through what.
+    footer: [unlinked(look.footer), content.sentBy ?? `Sent by Ziffr for ${name}`],
+  }, content, opts.scheme);
+}
+
+/** The email as HTML in Ziffr's own look, for one that carries no Workspace's brand: the wordmark (attached under
+ * WORDMARK_CID) and the generated email values. `scheme` forces the light or the dark colours, as in emailHtml. */
+export function ziffrEmailHtml(content: EmailContent, opts: { scheme?: Scheme } = {}): string {
+  const font = quoted(EMAIL_FONT_STACK);
+  const { width, height } = WORDMARK_SIZE;
+  const picture = (base: Palette, ground: Scheme, shown: boolean) =>
+    `<img class="mark-${ground} ink" src="cid:${WORDMARK_CID[ground]}" alt="Ziffr" width="${width}" height="${height}" style="display:${shown ? "block" : "none"};${shown ? "" : "mso-hide:all;"}width:${width}px;height:${height}px;border:0;font:600 20px/${height}px ${font};color:${base.ink};">`;
+  return layout({
+    name: "Ziffr", light: OWN, night: NIGHT, heading: font, body: font,
+    // The light picture has a ground of its own, so it reads also where a mail app darkens an email by itself and
+    // keeps the pictures. Where the dark colours below apply, the dark one takes its place; Outlook never sees it.
+    header: (base) => opts.scheme
+      ? picture(base, opts.scheme, true)
+      : `${picture(base, "light", true)}<!--[if !mso]><!-->${picture(base, "dark", false)}<!--<![endif]-->`,
+    // Less than a Workspace's header by the clear space inside the picture, so the mark lines up with the words.
+    headerPadding: "16px 20px 0",
+    nightCss: ".mark-light { display: none !important; } .mark-dark { display: block !important; }",
+    footer: [content.sentBy ?? "Sent by Ziffr."],
+  }, content, opts.scheme);
+}
+
+type Scheme = "light" | "dark";
+
+// Quoted font names inside a style attribute use single quotes.
+const quoted = (stack: string) => stack.replace(/"/g, "'");
+
+// What differs between a Workspace's email and one in Ziffr's own look. `name` and `footer` are plain words, escaped here.
+type Frame = { name: string; light: Palette; night: Palette; heading: string; body: string; header: (base: Palette) => string; headerPadding: string; nightCss?: string; footer: string[] };
+
+function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined): string {
+  const { name, night, heading, body } = frame;
+  // A Theme that is itself dark keeps its own colours: no override for a reader's dark mode, it already is.
+  const themeIsDark = contrastRatio(frame.light.surface, "#FFFFFF") > contrastRatio(frame.light.surface, "#000000");
+  const base = scheme === "dark" ? night : frame.light;
+  const footer = frame.footer.filter(Boolean);
   const css = `
     :root { color-scheme: light dark; supported-color-schemes: light dark; }
-    ${themeIsDark || opts.scheme ? "" : `@media (prefers-color-scheme: dark) {
+    ${themeIsDark || scheme ? "" : `@media (prefers-color-scheme: dark) {
       .bg { background-color: ${night.canvas} !important; }
       .card { background-color: ${night.surface} !important; }
       .ink { color: ${night.ink} !important; }
@@ -99,28 +150,29 @@ export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?:
       .bar { background-color: ${night.accent} !important; }
       .btn { color: ${onFill(night.accent)} !important; }
       .rule { border-color: ${night.rule} !important; }
+      ${frame.nightCss ?? ""}
     }`}`;
   const { action } = content;
   const prose = (text: string) => paragraphs(text, base.accent, base.rule);
   // A button every mail app draws: the colour is the table cell's, and so is the padding for Outlook, which ignores a
   // link's own; a reader's dark mode changes the colours through the classes.
-  const button = (a: MailAction) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;border-collapse:separate;"><tr><td class="bar" align="center" bgcolor="${base.accent}" style="background-color:${base.accent};border-radius:6px;mso-padding-alt:14px 28px;"><a href="${esc(safeUrl(a.url))}" class="btn" style="display:inline-block;padding:14px 28px;font:600 16px/1.2 ${stack(heading)};color:${onFill(base.accent)};text-decoration:none;border-radius:6px;">${esc(a.label)}</a></td></tr></table>`;
+  const corners = `border-radius:${EMAIL_RADIUS.control}px`;
+  const button = (a: MailAction) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;border-collapse:separate;"><tr><td class="bar" align="center" bgcolor="${base.accent}" style="background-color:${base.accent};${corners};mso-padding-alt:14px 28px;"><a href="${esc(safeUrl(a.url))}" class="btn" style="display:inline-block;padding:14px 28px;font:600 16px/1.2 ${heading};color:${onFill(base.accent)};text-decoration:none;${corners};">${esc(a.label)}</a></td></tr></table>`;
   let words: string;
   if (action) {
     const { before, after } = aroundAction(content.text, action.url);
     words = `${prose(before)}${button(action)}${prose(after)}`;
   } else words = prose(content.text);
   const stop = content.stop ? `<p style="margin:0 0 8px;font-size:13px;"><a href="${esc(safeUrl(content.stop.url))}" class="muted" style="color:${base.muted};text-decoration:underline;">${esc(content.stop.link ?? content.stop.label)}</a></p>` : "";
-  const html = `<!doctype html>
+  return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(name)}</title><style>${css}</style></head>
 <body class="bg" style="margin:0;padding:0;background-color:${base.canvas};">
 ${content.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(content.preheader)}</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background-color:${base.canvas};"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" style="max-width:560px;background-color:${base.surface};border-radius:8px;overflow:hidden;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" style="max-width:560px;background-color:${base.surface};border-radius:${EMAIL_RADIUS.card}px;overflow:hidden;">
 <tr><td class="bar" height="4" style="height:4px;line-height:4px;font-size:4px;background-color:${base.accent};">&nbsp;</td></tr>
-<tr><td style="padding:24px 28px 8px;">${header}</td></tr>
-<tr><td class="ink" style="padding:8px 28px 24px;font:16px/1.55 ${stack(body)};color:${base.ink};">${words}</td></tr>
-<tr><td class="rule muted" style="padding:16px 28px;border-top:1px solid ${base.rule};font:12px/1.5 ${stack(body)};color:${base.muted};">${stop}${footer.map(esc).join("<br>")}</td></tr>
+<tr><td style="padding:${frame.headerPadding};">${frame.header(base)}</td></tr>
+<tr><td class="ink" style="padding:8px 28px 24px;font:16px/1.55 ${body};color:${base.ink};">${words}</td></tr>
+<tr><td class="rule muted" style="padding:16px 28px;border-top:1px solid ${base.rule};font:12px/1.5 ${body};color:${base.muted};">${stop}${footer.map(esc).join("<br>")}</td></tr>
 </table></td></tr></table></body></html>`;
-  return html;
 }

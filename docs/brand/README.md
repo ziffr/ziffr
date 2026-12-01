@@ -24,10 +24,16 @@ The mark beside the name "Ziffr". The name is Inter (optical size 32, weight 600
 
 A running Ziffr serves all four at `/brand/<file>`.
 
+Emails in Ziffr's own look do not load these: the same script writes two smaller pictures into [`email-wordmark.generated.ts`](../../packages/core/src/email-wordmark.generated.ts), which travel inside the message. Both have the clear space built in. The light one also has a light card ground, so it stays readable where a mail app darkens an email by itself.
+
 - **Clear space:** keep free, on every side, at least a quarter of the mark's height: no text, edge or other logo inside it. The files have no margin of their own.
 - **Smallest size:** 20 px high. Where there is less room, use the mark alone.
 - **Grounds:** the light file on light grounds, with no edge; the dark file on dark grounds, with its edge.
 - Do not recolour, redraw, stretch or re-space it, and do not set the name in a font beside the mark instead.
+
+## In the npm package
+
+`@ziffr/design-tokens` carries copies of the mark and the wordmark in [`packages/design-tokens/brand/`](../../packages/design-tokens/brand/TRADEMARK.md); its MIT license does not cover them. After changing a source, run `node scripts/app-icons.mjs`, then `pnpm --filter @ziffr/design-tokens generate`.
 
 ## Colours
 

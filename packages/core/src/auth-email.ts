@@ -5,8 +5,7 @@
 // link goes to Supabase Auth's own verify address and comes back only to this Ziffr's address.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isAddress, mailEnabled, sendMail, type MailTransport } from "./mail";
-import { emailHtml } from "./branded-email";
-import { themeLook } from "./theme-look";
+import { ziffrEmailHtml } from "./branded-email";
 import { settingsInEffect } from "./settings-in-effect";
 import { adminAddress } from "./admin-address";
 
@@ -93,13 +92,12 @@ const WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subject: string; l
 const ENDING = "The link works once, for an hour. If you did not ask for it, ignore this email: nobody signs in without the link.";
 
 /** One email: the plain text (always sent, the whole link on a line of its own) and the same words as HTML in Ziffr's
- * own look. A sign-in email goes out before the person has a Workspace, so it carries the Installation's look (Ziffr's
- * default Theme, its name as the wordmark) and never anything of a Workspace. In the HTML the link is a button. */
+ * own look. A sign-in email goes out before the person has a Workspace, so it carries Ziffr's look with the wordmark
+ * and never anything of a Workspace. In the HTML the link is a button. */
 export function authMail(to: string, subject: string, lead: string, button: string, url: string) {
-  const look = themeLook(undefined, "Ziffr");
   const text = `${lead}\n\n<${url}>\n\n${ENDING}`;
   const action = { label: button, url };
-  const html = emailHtml(look, { text, action, preheader: ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
+  const html = ziffrEmailHtml({ text, action, preheader: ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
   return { to, subject, text, html, action };
 }
 
