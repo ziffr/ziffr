@@ -14,6 +14,7 @@ step() {
 }
 step "Client components import only pure core modules" node .github/scripts/client-imports.mjs
 step "The app reaches the database only through the core" node .github/scripts/app-db-access.mjs
+step "No ignored file is tracked in Git" node .github/scripts/ignored-not-tracked.mjs
 step "Public surface changes come with docs" .github/scripts/docs-touched.sh
 step "Changed screens come with their user guide chapter" node .github/scripts/guide-touched.mjs
 step "Changes people use or run come with a release note" .github/scripts/release-note-present.sh
