@@ -8,11 +8,12 @@ import { useId } from "react";
 import { TEXT_BUTTON, TEXT_FIELD } from "@/app/use-pack/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import type { PackSetUpChoice, PackSetUpProblem } from "@ziffr/core/pack-export-set-up";
 import type { PackGuideDraft } from "@ziffr/core/pack-export-guide";
 import { askFits } from "@ziffr/core/pack-start-steps";
 import { PACK_ASK_EVERY, PACK_SET_UP_LIMITS as L, type PackAskEvery } from "@ziffr/pack/set-up";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** What the section holds: the author's words, what the file has that may be asked about, and what was refused. */
 export type SetUpState = {
@@ -89,7 +90,7 @@ function Ask({ number, state, edit }: { number: SetUpState["numbers"][number]; s
   return (
     <li className="border-t border-border pt-1">
       <label className="flex min-h-11 cursor-pointer items-start gap-2 py-2 sm:min-h-0">
-        <input type="checkbox" data-set-up-field={field} checked={Boolean(asked)} aria-describedby={own.length ? `${id}-problems` : undefined}
+        <NativeCheckbox data-set-up-field={field} checked={Boolean(asked)} aria-describedby={own.length ? `${id}-problems` : undefined}
           onChange={(e) => put(e.target.checked ? { question: "", name: "", every: spans.includes("quarter") ? "quarter" : spans[spans.length - 1] } : null)} className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" />
         <span className="min-w-0 break-words">Ask for a target for &ldquo;{number.name}&rdquo;</span>
       </label>
@@ -102,9 +103,9 @@ function Ask({ number, state, edit }: { number: SetUpState["numbers"][number]; s
             onChange={(name) => put({ ...asked, name })} />
           <label className="block text-xs font-medium">
             One answer for {number.name} holds for
-            <select data-set-up-field={`${field}.every`} value={asked.every} onChange={(e) => put({ ...asked, every: e.target.value as PackAskEvery })} className={cn(TEXT_FIELD, "block w-full rounded-[var(--radius-control)] border border-input bg-card px-2 sm:w-auto")}>
+            <NativeSelect data-set-up-field={`${field}.every`} value={asked.every} onChange={(e) => put({ ...asked, every: e.target.value as PackAskEvery })} className="w-full sm:w-auto">
               {spans.map((every) => <option key={every} value={every}>{EVERY[every]}</option>)}
-            </select>
+            </NativeSelect>
           </label>
         </div>
       )}

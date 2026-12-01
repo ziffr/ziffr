@@ -9,8 +9,10 @@ import { Input } from "@/components/ui/input";
 import { SendFirstRequests } from "@/components/first-requests";
 import type { PackSetupInput } from "@ziffr/core/pack-setup";
 import type { PackSetupPlan } from "@ziffr/core/pack-setup-plan";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 
-const field = "h-8 max-w-full rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 const check = "mt-0.5 shrink-0 accent-[var(--foreground)]";
 
 /** The plan of what `build` asks for, asked again a moment after anything changes. `build` reads the last plan, so a
@@ -55,17 +57,17 @@ export function PositionField({ position, people, chosen, onChange, of }: { posi
           <legend className="text-xs font-medium">{label}</legend>
           <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto">
             {offered.map((p) => (
-              <li key={p.id}><label className="flex items-start gap-2"><input type="checkbox" className={check} checked={chosen.includes(p.id)} onChange={(e) => onChange(e.target.checked ? [...chosen, p.id] : chosen.filter((x) => x !== p.id))} /> {p.name}</label></li>
+              <li key={p.id}><label className="flex items-start gap-2"><NativeCheckbox className={check} checked={chosen.includes(p.id)} onChange={(e) => onChange(e.target.checked ? [...chosen, p.id] : chosen.filter((x) => x !== p.id))} /> {p.name}</label></li>
             ))}
           </ul>
         </fieldset>
       ) : (
         <label className="flex flex-wrap items-center gap-2">
           <span className="w-44 text-xs font-medium">{label}</span>
-          <select className={field} aria-label={label} value={chosen[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}>
+          <NativeSelect size="sm" aria-label={label} value={chosen[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}>
             <option value="">Nobody yet</option>
             {offered.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       )}
       <p className="text-xs text-muted-foreground">Whoever fills it {position.places}.</p>
@@ -106,7 +108,7 @@ function Offers({ offers, offerTicks, onOffer, offerFrom, onOfferFrom }: { offer
         const on = offerTicks[o.id] ?? o.suggested;
         return (
           <div key={o.id} className="space-y-1">
-            <label className="flex items-start gap-2"><input type="checkbox" className={check} checked={on} onChange={(e) => onOffer(o.id, e.target.checked)} /> <span>{o.words}</span></label>
+            <label className="flex items-start gap-2"><NativeCheckbox className={check} checked={on} onChange={(e) => onOffer(o.id, e.target.checked)} /> <span>{o.words}</span></label>
             {o.from && on && (
               <label className="flex flex-wrap items-center gap-2 pl-6">A day in the first period it counts
                 <Input type="date" className="w-auto" value={offerFrom[o.id] ?? o.from} onChange={(e) => onOfferFrom(o.id, e.target.value)} />
@@ -158,15 +160,15 @@ export function PlanCheck({ plan, ticks, onTick, askNow, onAskNow, ...offers }: 
               <fieldset key={person} className="mt-2">
                 <legend className="text-xs font-medium">Share with {person} ({on} of {theirs.length} ticked)</legend>
                 {theirs.length > 1 && (
-                  <button type="button" className="text-xs underline" onClick={() => onTick(Object.fromEntries(theirs.map((s) => [s.id, on < theirs.length])))}>
+                  <Button type="button" variant="link" size="text" className="text-xs underline" onClick={() => onTick(Object.fromEntries(theirs.map((s) => [s.id, on < theirs.length])))}>
                     {on < theirs.length ? `Tick all for ${person}` : `Untick all for ${person}`}
-                  </button>
+                  </Button>
                 )}
                 <ul className="mt-1 space-y-1">
                   {theirs.map((s) => (
                     <li key={s.id}>
                       <label className="flex items-start gap-2 text-xs">
-                        <input type="checkbox" className={check} checked={ticks[s.id] ?? s.suggested} onChange={(e) => onTick({ [s.id]: e.target.checked })} />
+                        <NativeCheckbox className={check} checked={ticks[s.id] ?? s.suggested} onChange={(e) => onTick({ [s.id]: e.target.checked })} />
                         <span>The {s.kind} {s.item}, as {s.role === "editor" ? "Editor" : "Viewer"} <span className="text-muted-foreground">({shows(s)}{s.role === "editor" ? ", and lets them change it" : ""})</span></span>
                       </label>
                     </li>

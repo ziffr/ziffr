@@ -4,8 +4,8 @@
 // still asks for. The core checks every choice again.
 import type { PackSetupOptions } from "@ziffr/core/pack-setup";
 import { openSlots } from "./setup-defaults";
+import { NativeSelect } from "@/components/ui/native-select";
 
-const field = "h-8 max-w-full rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 type Dashboard = PackSetupOptions["dashboards"][number];
 type Flow = PackSetupOptions["workflows"][number];
@@ -24,19 +24,19 @@ export function DashboardPick({ options, of, value, onChange, making, fills, onF
     <div className="space-y-1.5">
       <label className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium">{label}</span>
-        <select value={value} onChange={(e) => onChange(e.target.value)} className={field} aria-label={label}>
+        <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} size="sm" aria-label={label}>
           <option value="">None</option>
           {offered.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       {open.length > 0 && <p className="text-xs text-muted-foreground">These Slots suggest no Metric you make here: fill them with one you have.</p>}
       {open.map(({ slot, index }) => (
         <label key={index} className="flex flex-wrap items-center gap-2">
           <span className="w-44 text-xs">{slot.label}</span>
-          <select value={fills[`${template!.key} ${index}`] ?? ""} onChange={(e) => onFill(`${template!.key} ${index}`, Number(e.target.value))} className={field} aria-label={`Slot ${slot.label}${of ? ` of the dashboard for each ${of.name}` : ""}`}>
+          <NativeSelect value={fills[`${template!.key} ${index}`] ?? ""} onChange={(e) => onFill(`${template!.key} ${index}`, Number(e.target.value))} size="sm" aria-label={`Slot ${slot.label}${of ? ` of the dashboard for each ${of.name}` : ""}`}>
             <option value="">Pick a Metric…</option>
             {options.metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       ))}
     </div>
@@ -57,10 +57,10 @@ export function WorkflowPick({ options, of, value, onChange, approvers, onApprov
     <div className="space-y-1.5">
       <label className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium">{label}</span>
-        <select value={value} onChange={(e) => onChange(e.target.value)} className={field} aria-label={label}>
+        <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} size="sm" aria-label={label}>
           <option value="">None</option>
           {offered.map((w) => <option key={w.key} value={w.key}>{w.name}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       {flow && flow.approvers > 0 && <p className="text-xs text-muted-foreground">Its Approve step asks for {flow.approvers === 1 ? "an Approver" : `${flow.approvers} Approvers, in order`}, members of this Workspace.</p>}
       {picked.map((a, i) => {
@@ -68,10 +68,10 @@ export function WorkflowPick({ options, of, value, onChange, approvers, onApprov
         return (
           <label key={i} className="flex flex-wrap items-center gap-2">
             <span className="w-44 text-xs">Approver {i + 1}</span>
-            <select value={a} onChange={(e) => onApprovers(flow!.key, picked.map((x, k) => (k === i ? e.target.value : x)))} className={field} aria-label={name}>
+            <NativeSelect value={a} onChange={(e) => onApprovers(flow!.key, picked.map((x, k) => (k === i ? e.target.value : x)))} size="sm" aria-label={name}>
               <option value="">Pick a person…</option>
               {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </NativeSelect>
           </label>
         );
       })}

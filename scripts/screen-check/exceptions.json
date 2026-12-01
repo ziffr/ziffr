@@ -103,5 +103,10 @@
     "path": "apps/web/src/app/settings/profile/form.tsx",
     "allow": ["<button>", "text-white"],
     "reason": "The colour choices are round swatches on each person colour, which can be any colour: white is the one initial colour that reads on all of them, and a Button would paint its own ground over the swatch."
+  },
+  {
+    "path": "apps/web/src/app/settings/packs/pack-logo.tsx",
+    "allow": ["bg-white"],
+    "reason": "The frame of a Pack logo: an author draws a logo for a white ground, and it may be dark or transparent, so it is shown on white in every Appearance and Theme."
   }
 ]

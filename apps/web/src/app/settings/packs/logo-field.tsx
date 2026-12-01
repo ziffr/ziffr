@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { themeLogoPreview } from "@/app/pack-actions";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** The logo chosen: the one the Pack has already, none, that of a Theme, or a picture as a data address. */
 export type LogoChoice = { keep: true } | { none: true } | { themeId: number } | { data: string };
@@ -34,10 +35,10 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
       <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Packs page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
       <div className="flex flex-wrap items-center gap-2">
         {themes.length > 0 && (
-          <select aria-label="Take the logo of a Theme" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)} className="h-9 rounded-[var(--radius-control)] border border-input bg-card px-2 text-sm max-md:h-11">
+          <NativeSelect aria-label="Take the logo of a Theme" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)}>
             <option value="">{"data" in value ? "Uploaded picture" : "keep" in value && kept ? "The logo it has" : "No logo"}</option>
             {themes.map((t) => <option key={t.id} value={t.id}>Logo of Theme {t.name}</option>)}
-          </select>
+          </NativeSelect>
         )}
         <label className="max-w-full text-xs font-medium max-md:flex max-md:min-h-11 max-md:flex-wrap max-md:items-center">Upload a picture<input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => pickFile(e.target.files?.[0])} className="ml-2 max-w-full min-w-0 text-xs max-md:ml-0" /></label>
         {shown && <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => onChange({ none: true })}>Remove logo</Button>}

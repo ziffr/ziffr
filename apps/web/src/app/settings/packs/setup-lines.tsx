@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { PositionField } from "./setup-positions";
 import { addedLines, type LineRow } from "./setup-defaults";
 import type { PackSetupPlan } from "@ziffr/core/pack-setup-plan";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
-const field = "h-8 w-full min-w-0 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** The lines of one Repeat, with a way to add one, paste several and take one away; `one` asks for exactly one line,
  * as when adding to what was set up. */
@@ -31,7 +32,7 @@ export function RepeatLines({ repeat, rows, onChange, plan, chosen, one = false 
           return (
             <li key={row.id} className="space-y-1.5 rounded-[var(--radius-control)] border border-input p-2">
               <div className="flex items-center gap-2">
-                <input className={field} value={row.name} maxLength={60} placeholder={`Name of the ${repeat.name}`} aria-label={`Name of ${repeat.name} line ${i + 1}`}
+                <Input value={row.name} maxLength={60} placeholder={`Name of the ${repeat.name}`} aria-label={`Name of ${repeat.name} line ${i + 1}`}
                   onChange={(e) => set(row.id, { name: e.target.value })}
                   onPaste={(e) => {
                     const text = e.clipboardData.getData("text");
@@ -55,7 +56,7 @@ export function RepeatLines({ repeat, rows, onChange, plan, chosen, one = false 
           <details className="text-xs">
             <summary className="cursor-pointer">Paste a list of names</summary>
             <div className="mt-1 space-y-1.5">
-              <textarea className="min-h-24 w-full rounded-[var(--radius-control)] border border-input bg-transparent p-2 text-sm" value={pasted} onChange={(e) => setPasted(e.target.value)} aria-label={`Names of several ${repeat.name} lines, one on each line`} placeholder="One name on each line" />
+              <Textarea className="min-h-24" value={pasted} onChange={(e) => setPasted(e.target.value)} aria-label={`Names of several ${repeat.name} lines, one on each line`} placeholder="One name on each line" />
               <Button type="button" variant="outline" size="sm" disabled={!pasted.trim() || full} onClick={() => { onChange(addedLines(rows.filter((r) => r.name.trim() || Object.values(r.fills).some((x) => x.length)), pasted, repeat.max)); setPasted(""); }}>Add these lines</Button>
             </div>
           </details>

@@ -1,22 +1,4 @@
 {
   "ticket": 1642,
-  "files": {
-    "apps/web/src/app/settings/packs/describe-numbers.tsx": { "<select>": 1 },
-    "apps/web/src/app/settings/packs/describe-set-up.tsx": { "<input>": 1, "<select>": 1 },
-    "apps/web/src/app/settings/packs/describe.tsx": { "<input>": 1 },
-    "apps/web/src/app/settings/packs/draft-about.tsx": { "<input>": 1 },
-    "apps/web/src/app/settings/packs/export.tsx": { "<input>": 2, "<select>": 1 },
-    "apps/web/src/app/settings/packs/logo-field.tsx": { "<select>": 1 },
-    "apps/web/src/app/settings/packs/made-for.tsx": { "<input>": 2 },
-    "apps/web/src/app/settings/packs/manage.tsx": { "<input>": 3, "<table>": 1 },
-    "apps/web/src/app/settings/packs/marketplace-card.tsx": { "<button>": 1 },
-    "apps/web/src/app/settings/packs/marketplace-pack.tsx": { "<button>": 1, "<input>": 2 },
-    "apps/web/src/app/settings/packs/marketplace.tsx": { "<input>": 1 },
-    "apps/web/src/app/settings/packs/pack-logo.tsx": { "bg-white": 1 },
-    "apps/web/src/app/settings/packs/preview-view.tsx": { "<input>": 2 },
-    "apps/web/src/app/settings/packs/setup-lines.tsx": { "<input>": 1, "<textarea>": 1 },
-    "apps/web/src/app/settings/packs/setup-positions.tsx": { "<button>": 1, "<input>": 3, "<select>": 1 },
-    "apps/web/src/app/settings/packs/setup-templates.tsx": { "<select>": 4 },
-    "apps/web/src/app/settings/packs/setup.tsx": { "<input>": 3, "<select>": 1 }
-  }
+  "files": {}
 }

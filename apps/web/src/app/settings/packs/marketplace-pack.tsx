@@ -27,6 +27,7 @@ import { Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 import { SlidesNote } from "./slides-note";
 import { ListingLink, PackItems, ReportLink } from "./preview-view";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
 // Narrower than this, a whole dashboard drawn to scale cannot be read: its widgets are shown one below the other.
 const SCALED_FROM = 640;
@@ -110,8 +111,8 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         )}
         {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : asks && (
           <div className="space-y-2">
-            {preview.unsigned && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="accent-[var(--foreground)]" /> I add a file the Marketplace did not check.</label>}
-            {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="accent-[var(--foreground)]" /> I read the words aimed at assistants.</label>}
+            {preview.unsigned && <label className="flex min-h-11 items-center gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} /> I add a file the Marketplace did not check.</label>}
+            {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} /> I read the words aimed at assistants.</label>}
           </div>
         )}
         <SlidesNote items={preview.items} />
@@ -158,7 +159,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
           {listing.tags!.map((t) => (
             <li key={t} className="min-w-0">
               {onTag
-                ? <button type="button" className="min-h-11 rounded-full border border-input px-3 text-xs [overflow-wrap:anywhere] hover:bg-muted sm:min-h-9" aria-label={`Packs tagged ${t}`} onClick={() => onTag(t)}>{t}</button>
+                ? <Button type="button" variant="outline" size="sm" className="h-11 rounded-full text-xs [overflow-wrap:anywhere] sm:h-9" aria-label={`Packs tagged ${t}`} onClick={() => onTag(t)}>{t}</Button>
                 : <span className="inline-block rounded-full border border-input px-3 py-1 text-xs [overflow-wrap:anywhere]">{t}</span>}
             </li>
           ))}

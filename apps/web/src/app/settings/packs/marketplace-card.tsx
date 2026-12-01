@@ -14,6 +14,7 @@ import { drawMarketplacePacks } from "@/app/pack-actions";
 import { DashboardTemplatePreview } from "@/components/preview";
 import { unwrap } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
+import { Button } from "@/components/ui/button";
 
 /** How many Packs one question names. Server actions run one at a time, so a press waits for at most one question. */
 const BATCH = 4;
@@ -101,7 +102,7 @@ export function MarketplacePackCard({ listing: l, drawing, because, installed, p
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
         <div className="flex flex-wrap items-start justify-between gap-x-2">
           <h4 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]">
-            <button type="button" className="text-left outline-none after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress" aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{l.name}</button>
+            <Button type="button" variant="ghost" size="text" className="font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress" aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{l.name}</Button>
           </h4>
           {installed && <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs"><Check aria-hidden className="size-3" /> Installed</span>}
         </div>

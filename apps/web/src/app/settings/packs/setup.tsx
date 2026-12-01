@@ -23,8 +23,9 @@ import { ByHand, PlanCheck, PositionField, usePlan } from "./setup-positions";
 import type { PackSetupInput, PackSetupOptions, PackSetupResult, PackSetupRoom, PackSetupStep, SetupRun } from "@ziffr/core/pack-setup";
 import type { LineStart } from "@ziffr/core/pack-setup-adding";
 import { FillMadeUp } from "./fill-made-up";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 
-const field = "h-8 rounded-[var(--radius-control)] border border-input bg-transparent px-2 text-sm";
 
 /** The button that opens setting up from one installed Pack, and the form it opens. */
 export function SetUpFromPack({ installId, viewer, practice = false }: { installId: number; viewer: string; practice?: boolean }) {
@@ -263,24 +264,24 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           const needed = !picked.has(e.key) && making.has(e.key);
           return (
             <label key={e.key} className="flex items-start gap-2">
-              <input type="checkbox" checked={making.has(e.key)} disabled={needed} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5 accent-[var(--foreground)]" />
+              <NativeCheckbox checked={making.has(e.key)} disabled={needed} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5" />
               <span>{e.name} <span className="text-xs text-muted-foreground">by {e.period}{e.unit ? `, in ${e.unit}` : ""}{e.repeat ? `, one for each ${options.repeats.find((r) => r.key === e.repeat)?.name ?? e.repeat}` : ""}{e.derived ? madeWith(e, e.inputs.map((i) => byKey.get(i)?.name ?? i), options) : ""}{needed ? ", made for a Derived Metric" : ""}</span>{e.tags.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[11px]">{t}</span>)}</span>}</span>
             </label>
           );
         })}
         {uncovered && (
-          <label className="mt-2 flex items-start gap-2"><input type="checkbox" checked={askMe} onChange={(e) => setAskMe(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> Make me the Submitter of {options.positions ? "the values no Position covers" : "their values"}</label>
+          <label className="mt-2 flex items-start gap-2"><NativeCheckbox checked={askMe} onChange={(e) => setAskMe(e.target.checked)} className="mt-0.5" /> Make me the Submitter of {options.positions ? "the values no Position covers" : "their values"}</label>
         )}
         {alsoAsk.length > 0 && (
-          <label className={`${uncovered ? "pl-6" : "mt-2"} flex items-start gap-2`}><input type="checkbox" checked={askElsewhere} onChange={(e) => setAskElsewhere(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /><span>Ask me also for {alsoAsk.join(", ")}<span className="block text-xs text-muted-foreground">The Pack says another system sends {alsoAsk.length === 1 ? "it" : "them"} or that {alsoAsk.length === 1 ? "it is" : "they are"} set as a target, so nobody is asked unless you tick this{options.positions ? ", and nobody else is asked either way" : ""}.</span></span></label>
+          <label className={`${uncovered ? "pl-6" : "mt-2"} flex items-start gap-2`}><NativeCheckbox checked={askElsewhere} onChange={(e) => setAskElsewhere(e.target.checked)} className="mt-0.5" /><span>Ask me also for {alsoAsk.join(", ")}<span className="block text-xs text-muted-foreground">The Pack says another system sends {alsoAsk.length === 1 ? "it" : "them"} or that {alsoAsk.length === 1 ? "it is" : "they are"} set as a target, so nobody is asked unless you tick this{options.positions ? ", and nobody else is asked either way" : ""}.</span></span></label>
         )}
         {making.size > 0 && options.feeds.length > 0 && (
           <label className="mt-2 flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium">Values come from the Feed</span>
-            <select value={feed} onChange={(e) => setFeed(e.target.value)} className={field} aria-label="Feed that submits their values">
+            <NativeSelect value={feed} onChange={(e) => setFeed(e.target.value)} size="sm" aria-label="Feed that submits their values">
               <option value="">None</option>
               {options.feeds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            </NativeSelect>
             {feed && <span className="text-xs text-muted-foreground">It becomes a Submitter of each Metric that takes values, and their API Source is on.</span>}
           </label>
         )}

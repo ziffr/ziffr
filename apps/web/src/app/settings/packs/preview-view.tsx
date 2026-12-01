@@ -30,6 +30,7 @@ import { checkedByPublisher } from "./made-for-words";
 import { PackLogo, Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 import { SlidesNote } from "./slides-note";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
 /** What each kind of item in a Pack is called. */
 export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", widget: "Widget Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
@@ -138,8 +139,8 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
           <>
             {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : (
               <div className="space-y-2">
-                {preview.unsigned && <label className="flex items-start gap-2"><input type="checkbox" checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I add a file the Marketplace did not check.</label>}
-                {preview.assistantTexts.length > 0 && <label className="flex items-start gap-2"><input type="checkbox" checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5 accent-[var(--foreground)]" /> I read the words aimed at assistants.</label>}
+                {preview.unsigned && <label className="flex items-start gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I add a file the Marketplace did not check.</label>}
+                {preview.assistantTexts.length > 0 && <label className="flex items-start gap-2"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants.</label>}
               </div>
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
