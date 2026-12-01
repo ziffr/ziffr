@@ -334,6 +334,14 @@ _Avoid_: Dummy data, fake data, demo data
 A canvas of widgets that a user arranges and can share, to watch numbers as they come in. It has a name and may have an introduction, and reads two ways: *Grid*, as arranged, and *Read*, the introduction and then its widgets one below the other in reading order, for a phone or to explain what happened. Ziffr opens on a person's Home dashboard, which they choose.
 _Avoid_: Board, report, page, story
 
+**Home**:
+The screen Ziffr will open on: what waits for the person (the one thing Ziffr counts), their key numbers, things worth a look and, while getting started, the next step. Planned for release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)); no screen shows it yet.
+_Avoid_: Inbox, start page
+
+**Main dashboard**:
+The dashboard a person chooses to open when they enter Dashboards: the new name of their Home dashboard, once Home is a screen of its own. Planned for release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)); screens still say Home dashboard.
+_Avoid_: Default dashboard
+
 **Dashboard Design**:
 A way of reading a dashboard besides Grid and Read, which each viewer picks for themselves, written as a file: the rules that score its Metrics, the places they go to, and the charts each place draws. Its words are Ziffr's sentence patterns, never the file's. So far only its rules exist, those of *Front page*; no screen shows one yet.
 _Avoid_: Layout, page template, front page as the general name (*Front page* is one Dashboard Design)
