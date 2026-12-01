@@ -195,7 +195,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packLogo` (brand-logo.ts): Packs
 - `previewValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
 - `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
+- `candidatesOf` (capture.ts): the capture operation's own read of the acting person's Metrics, shared with the Metric offer; a program lists its Metrics with its Access Key
 - `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
+- `metricOffer` (metric-offer.ts): what a way in offers a person for a value that fits no Metric (spec 0077); it changes nothing, and a program creates a Metric with its Access Key
+- `acceptMetricOffer` (metric-offer.ts): a person's yes to a new Metric offered for a value they sent unasked (spec 0077), which only a way that proves who said it can take; a program creates a Metric with its Access Key
 - `rememberChoice` (remembered-choices.ts): the capture operation keeps which Metric a person's words meant (spec 0077); a program names the Metric itself
 - `createCaptureAddress` (capture-address.ts): a person makes their own Quick add address, signed in, and sees it once; a program submits its own values with its Access Key
 - `removeCaptureAddress` (capture-address.ts): a person removes their own Quick add address, signed in
@@ -583,10 +586,16 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
 - `captureAddressState` (capture-address.ts): whether the signed-in person has a Quick add address, for Your Deliveries
-- `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused
+- `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the Send a value page; a program has none, and an Access Key is refused
 - `rememberedMetric` (remembered-choices.ts): the capture operation looks up the Metric a person chose before for their words; nothing a program asks for
-- `listKeptMessages` (kept-messages.ts): a person's own Kept Messages (spec 0077), for the screen that is still to come; a program has none, and an Access Key is refused
+- `recentQuickMetrics` (quick-add-home.ts): the names of the Metrics a person can send a value for on the Send a value page (spec 0077, #1555); a program lists its Metrics with its own scopes, and an Access Key is refused
+- `quickAnswers` (quick-add-home.ts): the Send a value page's words for what a capture did; a program reads the outcome of its own submission, and an Access Key is refused
+- `listKeptMessages` (kept-messages.ts): a person's own Kept Messages (spec 0077), for the Send a value page; a program has none, and an Access Key is refused
 - `capturedWords` (capture.ts): the words of each value in a message, as the capture operation splits it, for a chat to name the one a button is about
+- `captureReplies` (capture-chat.ts): what a chat answers to a value sent unasked, with its buttons (spec 0077); a program reads its own submission's outcome
+- `captureBarred` (capture-chat.ts): why a chat takes nothing from a person now; it changes nothing and no program asks for it
+- `pressUndo` (capture-chat.ts): the Undo button under a chat's answer, pressed by the person; a program submits its own values
+- `pressKept` (capture-chat.ts): a choice or Yes button under a chat's answer, pressed by the person who wrote the message; a program submits its own values and creates a Metric with its Access Key
 - `keptIdOf` (kept-messages.ts): which of a person's Kept Messages holds a message's words; nothing a program asks for
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `tagSight` (tag-sight.ts): the one reading of who sees which Tag that the app and the API both use; it changes nothing itself

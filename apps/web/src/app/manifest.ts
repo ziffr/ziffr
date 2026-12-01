@@ -16,6 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: APP_COLOURS.background,
     theme_color: APP_COLOURS.background,
+    // Offered on a long press of the installed app's icon (spec 0077): the one field for sending a value.
+    shortcuts: [{ name: "Send a value", url: "/send" }],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

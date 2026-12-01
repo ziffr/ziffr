@@ -5,7 +5,7 @@
 // neither unique nor stable, and nobody proved one. A member is emailed when a Slack account becomes theirs, either
 // way, and whoever a code takes one from is emailed too (connection-notices.ts).
 import { randomBytes } from "node:crypto";
-import type { Actor } from "./actor";
+import type { Actor, WorkspaceRoleName } from "./actor";
 import { slackAccountName } from "./connection-notice-words";
 import { tellConnected, tellDisconnected } from "./connection-notices";
 import { db } from "./db";
@@ -109,6 +109,22 @@ export async function personOfSlackUser(workspaceId: string, teamId: string, sla
   if (!isSlackId(slackUserId)) return null;
   const { data } = await db().from("slack_links").select("person_id").eq("workspace_id", workspaceId).eq("team_id", teamId).eq("slack_user_id", slackUserId).maybeSingle();
   return data?.person_id ?? null;
+}
+
+/** The person a Slack user may send a value as, unasked (spec 0077): matched as a reply's sender is, and the match
+ * still holds. They are a member or Contact here now; a link made with a code is a member's own; a match by address
+ * holds only while the workspace still has that address for them. A Contact has the least role there is. */
+export async function slackSenderOf(workspaceId: string, teamId: string, slackUserId: string): Promise<Actor | null> {
+  const personId = await personOfSlackUser(workspaceId, teamId, slackUserId);
+  if (!personId) return null;
+  const [{ data: link }, { data: member }, address] = await Promise.all([
+    db().from("slack_links").select("matched_by, email").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle(),
+    db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle(),
+    // Only a member or Contact of this workspace has one.
+    addressIn(workspaceId, personId),
+  ]);
+  const holds = link?.matched_by === "code" ? Boolean(member) : Boolean(address && link?.email === address.toLowerCase());
+  return holds ? { personId, workspaceId, role: (member?.role as WorkspaceRoleName | undefined) ?? "guest" } : null;
 }
 
 /** A one-time code the actor sends the bot to link their Slack account, valid ten minutes. Members only: a Contact

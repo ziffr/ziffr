@@ -10,6 +10,7 @@ export const HELP_ROUTES: readonly (readonly [string, string])[] = [
   ["/stories", "dashboards"],
   ["/metrics", "metrics"],
   ["/paste-values", "metrics"],
+  ["/send", "metrics"],
   ["/submit", "metrics"],
   ["/workflows", "workflows"],
   ["/analyze", "analyze"],

@@ -144,11 +144,12 @@ describe("answers by Slack", () => {
     await db().from("deliveries").update({ created_at: new Date(Date.now() - 31 * 86_400_000).toISOString() }).eq("id", d.id);
     expect(await receiveSlackEvent(message(bot, annSlack, d.slack_channel, d.slack_ts, "99"))).toEqual({ outcome: "expired" });
     expect(await valuesOf(m.id)).toEqual([]);
-    // Outside a thread: a hint, never a guess.
-    expect(await receiveSlackEvent(message(bot, annSlack, d.slack_channel, null, "99"))).toEqual({ outcome: "hint" });
+    // Outside a thread, from someone who may send nothing so (slack-capture.db.test.ts has those who may): a hint.
+    const unknown = slack.user(mail("unknown"));
+    expect(await receiveSlackEvent(message(bot, unknown, d.slack_channel, null, "99"))).toEqual({ outcome: "hint" });
     // The bot answers such messages at most ten times a minute in a workspace.
-    for (let i = 0; i < 9; i++) await receiveSlackEvent(message(bot, annSlack, d.slack_channel, null, "hello"));
-    expect(await receiveSlackEvent(message(bot, annSlack, d.slack_channel, null, "hello"))).toEqual({ outcome: "too_many" });
+    for (let i = 0; i < 9; i++) await receiveSlackEvent(message(bot, unknown, d.slack_channel, null, "hello"));
+    expect(await receiveSlackEvent(message(bot, unknown, d.slack_channel, null, "hello"))).toEqual({ outcome: "too_many" });
   });
 
   it("puts a reply about a question into its Thread, and a Correction line as a proposed Correction", async () => {

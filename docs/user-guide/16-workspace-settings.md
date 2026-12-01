@@ -207,7 +207,7 @@ A word in a language that is not ticked is simply not understood. The rules stil
 
 ### Quick add
 
-**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, email or the home page; replies to requests and the API work as before.
+**Let people send values without being asked** is ticked until an Owner or Admin unticks it and chooses **Save**. Unticked, nobody sends a value unasked (**Quick add**) by chat, by email or on the **Send a value** page; replies to requests and the API work as before. A choice or **Yes, create it** button under an earlier answer in Telegram or Slack then records and creates nothing; **Undo** still takes a value back.
 
 ### Attainment
 
