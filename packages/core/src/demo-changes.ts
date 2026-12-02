@@ -118,6 +118,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:changeWorkspaceKey",
   "installation-actions:checkTelegram",
   "installation-actions:claimInstallation",
+  "installation-actions:confirmMailServerName",
   "installation-actions:createInstallationAnnouncement",
   "installation-actions:deleteInstallationAnnouncement",
   "installation-actions:makeInboundSecret",

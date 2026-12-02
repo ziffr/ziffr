@@ -103,6 +103,10 @@ describe("repliesJob", () => {
   });
 
   it("holds a vouched reply while no mail server name is confirmed, and takes it at once with the confirmed name (spec 0083, decision 6)", async () => {
+    // Neither the confirmed name nor the signed forward's setting is in effect, from the environment or a page earlier tests saved.
+    delete process.env.ZIFFR_INBOUND_AUTHSERV_ID; delete process.env.ZIFFR_MAILBOX_AUTHSERV_ID;
+    await db().from("installation_settings").delete().in("name", ["ZIFFR_INBOUND_AUTHSERV_ID", "ZIFFR_MAILBOX_AUTHSERV_ID", "ZIFFR_MAILBOX_AUTHSERV_FOR"]);
+    forgetStoredSettings();
     const p = await prompted();
     const held = fakeMailbox([{ uid: 1, raw: p.raw("held"), to: [p.to], from: p.annMail, messageId: "<held@client.test>" }]);
     expect(await repliesJob({ ...deps(), connect: held.connect })).toMatchObject({ state: "ok", taken: 0, held: 1 });

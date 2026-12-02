@@ -46,10 +46,10 @@ export type SaveOutcome = { notice: string | null; warning: string | null };
  * signing secret in effect. */
 export type SlackSetupView = { createAppLink: string | null; eventsCheckedAt: string | null };
 
-/** Everything the Installation Settings page shows, for an Installation Admin. */
 /** The mail server's name for the sender check: what the latest successful Receive a test email found, what was confirmed, and where the confirmed name comes from ("server": the environment, which wins). */
 export type MailServerNameView = { found: string | null; confirmed: string | null; source: "server" | "page" | "none" };
 
+/** Everything the Installation Settings page shows, for an Installation Admin. */
 export type InstallationSettingsView = { mailServerName: MailServerNameView; sections: SectionView[]; canSeal: boolean; siteUrl: string | null; slack: SlackSetupView };
 
 // The longest value any setting takes; the table allows 4096 for the sealed form.

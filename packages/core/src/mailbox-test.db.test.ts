@@ -224,8 +224,11 @@ describe("Confirm this name", () => {
   });
 
   it("is cleared when the mailbox host or address changes, and the old test's name can no longer be confirmed", async () => {
+    // One Installation Admin: only the first claims the Installation. The mailbox is put back between the cases.
+    const a = await ready();
+    const original = { ZIFFR_MAILBOX_HOST: "imap.example.test", ZIFFR_MAILBOX_ADDRESS: "ziffr@example.test" };
     for (const change of [{ ZIFFR_MAILBOX_HOST: "imap2.example.test" }, { ZIFFR_MAILBOX_ADDRESS: "other@example.test" }] as Record<string, string>[]) {
-      const a = await ready();
+      await saveInstallationSettings(a, "mailbox", original);
       await tested(a);
       await confirmMailServerName(a, found);
       await saveInstallationSettings(a, "mailbox", change);
