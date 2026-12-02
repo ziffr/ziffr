@@ -533,14 +533,14 @@ describe("speed", () => {
 });
 
 describe("what the API and the MCP Server offer", () => {
-  it("has no route and no tool that renames, merges or deletes a Tag: a prompt-injected assistant could be asked to tidy one away", () => {
+  it("has no route and no tool that deletes a Tag: a prompt-injected assistant could be asked to tidy one away (rename and merge are for a program's key only, api-tags.ts)", () => {
     const roots = [join(__dirname, "../../../apps/web/src/app/api"), join(__dirname, "../../mcp/src")];
     const hits: string[] = [];
     const walk = (dir: string) => {
       for (const f of readdirSync(dir)) {
         const p = join(dir, f);
         if (statSync(p).isDirectory()) { if (f !== "node_modules") walk(p); continue; }
-        if (/\.(ts|tsx)$/.test(f) && !/\.test\./.test(f) && /(rename|merge|delete)[_-]?tags?\b|\b(rename|merge|delete)Tags?\b/i.test(readFileSync(p, "utf8"))) hits.push(p);
+        if (/\.(ts|tsx)$/.test(f) && !/\.test\./.test(f) && /delete[_-]?tags?\b|\bdeleteTags?\b/i.test(readFileSync(p, "utf8"))) hits.push(p);
       }
     };
     for (const r of roots) { try { walk(r); } catch { /* the folder does not exist here */ } }

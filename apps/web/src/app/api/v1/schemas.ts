@@ -334,6 +334,24 @@ const ApiTag = z.object({
 /** GET /api/v1/tags answers this: every Tag the key's creator sees, by name. */
 export const TagList = z.object({ items: z.array(ApiTag) });
 
+/** POST /api/v1/tags/rename takes this: a Tag by its words, and the words it gets. Both are the Workspace's own words. */
+export const RenameTag = z.object({
+  name: z.string().trim().min(1).max(100).describe("The Tag to rename, by its words as GET /tags lists them (capitals do not matter)."),
+  new_name: z.string().min(1).max(100).describe("The words it gets, at most 32 characters after cleaning, no comma or markup."),
+}).strict();
+
+/** What renaming a Tag answers: the name it has now. */
+export const RenamedTag = z.object({ name: z.string() });
+
+/** POST /api/v1/tags/merge takes this: two Tags by their words. */
+export const MergeTags = z.object({
+  from: z.string().trim().min(1).max(100).describe("The Tag that goes: every Metric that carries it carries `into` instead."),
+  into: z.string().trim().min(1).max(100).describe("The Tag that stays."),
+}).strict();
+
+/** What merging answers: the two Tags and how many Metrics the key's creator saw on the first; nothing about those they do not see. */
+export const MergedTags = z.object({ from: z.string(), into: z.string(), metrics: z.number().int() });
+
 /** A Group (GLOSSARY: Group): id and name. */
 const ApiGroup = z.object({ id: z.number().int().describe("Stable id."), name: z.string(), everyone: z.boolean().describe("The Group of everyone in the workspace except Guests.") });
 

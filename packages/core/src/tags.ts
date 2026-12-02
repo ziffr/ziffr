@@ -4,7 +4,7 @@
 //
 // Who may do what: anyone who may change a Metric's description (its owner, or an Editor of it) puts Tags on it and takes
 // them off, a Guest Editor only Tags they already see; Owners and Admins rename, merge and delete Tags for the whole
-// Workspace. Renaming, merging and deleting are not in the API or the MCP Server: they change many Metrics at once.
+// Workspace. Renaming and merging are in the API and the MCP Server for a program's key of an Owner or Admin (api-tags.ts); deleting is on the Tags page only.
 // A Tag's name is sealed with the Workspace Key and found by its blind index; the counts and limits are kept by the
 // database in one step under a lock of the Workspace, so requests at once cannot pass a limit together.
 import { followMergedTag } from "./tag-lists";

@@ -624,6 +624,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Name who approves and who is told** | On top of Build workflows: it may choose the Approvers of a Workflow and who a Tell step tells. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants. |
 | **Share and answer access requests** | It may share what you own with people and Groups, take Shares away, and answer requests for access to your things. Not offered to Guests. |
 | **Manage groups** | It may create, rename and delete Groups and put people in and out of them. Only for Owners and Admins. |
+| **Rename and merge Tags** | It may rename a Tag and merge one Tag into another, as you. Only Owners and Admins can tick it, and only for a program's key, never for an assistant. |
 | **Invite and remove people** | It may invite people, make invite links, change roles, add and remove Contacts and members, and answer requests to join. Only for Owners and Admins. |
 | **Until** | The last day the key works, through the end of that day in UTC. At most a year ahead. |
 | **Create key** | Makes the key |
