@@ -1178,21 +1178,18 @@ export function createServer(ziffr: Ziffr): McpServer {
     inputSchema: { name: z.string().min(1).max(200).describe("The Feed's name, such as the system it brings values from.") },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ name }) => guarded(async () => answer({ feed: await ziffr.createFeed(name) })));
-
   server.registerTool("rename_feed", {
     title: "Rename a Feed",
     description: "Renames a Feed; its values show the new name. Only when the user asks and said a clear yes to the new name. Use an id list_feeds returned. Only Owners and Admins may, with a program's key that has the scope to manage Feeds (an assistant's connection never does): otherwise say they do it in Ziffr.",
     inputSchema: { id: z.string().min(1).max(100).describe("The Feed's id from list_feeds."), name: z.string().min(1).max(200).describe("The new name.") },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ id, name }) => guarded(async () => answer({ feed: await ziffr.renameFeed(id, name) })));
-
   server.registerTool("delete_feed", {
     title: "Delete a Feed",
     description: "Deletes a Feed: its keys stop at once, it no longer sends values to any Metric and is no longer a Submitter; the values it already sent stay. It cannot be undone from here. Only when the user asks to delete this Feed and said a clear yes after you named it and the Metrics it feeds. Use an id list_feeds returned. Only Owners and Admins may, with a program's key that has the scope to manage Feeds (an assistant's connection never does): otherwise say they do it in Ziffr.",
     inputSchema: { id: z.string().min(1).max(100).describe("The Feed's id from list_feeds.") },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, ({ id }) => guarded(async () => answer({ ...(await ziffr.deleteFeed(id)) })));
-
   server.registerTool("list_target_series", {
     title: "List a Metric's Target Series",
     description: "A Metric's Target Series: target values for single periods, such as a monthly budget, oldest first. Where a period has none, the Metric's Target Range applies (list_metrics).",
