@@ -183,7 +183,8 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   // Only replies that were taken count, so refused ones (from someone else) cannot use up the person's own.
   const { count } = await db().from("inbound_emails").select("id", { count: "exact", head: true }).eq("delivery_id", d.id).not("outcome", "in", "(expired,wrong_sender,unverified,too_many,limited,held)");
   if ((count ?? 0) >= (await repliesAllowed(d.id, MAX_REPLIES_PER_DELIVERY))) return log(d, "too_many");
-  // Claimed by its Message-ID first, so the same message delivered twice is taken once.
+  // Claimed by its Message-ID first, so the same message delivered twice to this Delivery is taken once. The index is per
+  // Delivery: a stranger copying someone else's Message-ID cannot shadow the real reply (#1768).
   const { data: claim, error } = await db().from("inbound_emails").insert({ message_id: email.messageId, delivery_id: d.id, workspace_id: d.workspace_id, outcome: "taken" }).select("id").single();
   if (error?.code === "23505") return "duplicate";
   if (error || !claim) throw new Error("The email could not be recorded.");
