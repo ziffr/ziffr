@@ -6,14 +6,14 @@
 // Installation Admins. Also: the place the run keeps (a window full of mail left alone never hides a new reply, a new
 // UIDVALIDITY starts from the top), a copy deleted before it counts, a limited reply kept up to 24 hours, an unknown token
 // not even downloaded, the lease, and a held reply settled and deleted only by its own id and place.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { MAX_INBOUND_BYTES, receiveEmail, type InboundEmail, type InboundOutcome } from "./inbound-email";
 import { mailboxReplyAddress } from "./mailbox";
 import { type MailboxConnector, type MailboxMessage, type MailboxSession } from "./mailbox-client";
-import { FAILURES_BEFORE_TELLING, HELD_MAILBOX_DAYS, LIMITED_MAILBOX_HOURS, REPLIES_PER_RUN, repliesJob, type RepliesDeps } from "./mailbox-poller";
+import { FAILURES_BEFORE_TELLING, HELD_MAILBOX_DAYS, LIMITED_MAILBOX_HOURS, LIMITED_PER_SENDER, LIMITED_SHARE, PENDING_LIMIT, REPLIES_PER_RUN, repliesJob, type RepliesDeps } from "./mailbox-poller";
 import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
 import { valuesOf, workspace } from "./test/db-fixtures";
 
@@ -66,6 +66,13 @@ function fakeMailbox(messages: Fake[], uidValidity = 7) {
   };
   const connect = vi.fn<MailboxConnector>(async () => session);
   return { removed, held, downloaded, afterCalls, connect, messages, box };
+}
+
+/** Fills the retry room with rows of another numbering and tells the poller its place is known, so the first-run wipe leaves them. */
+async function fillRoom(rows: { kind: string; sender_hash?: string }[]) {
+  const fingerprint = createHash("sha256").update(`${SETTINGS.ZIFFR_MAILBOX_ADDRESS}|${SETTINGS.ZIFFR_MAILBOX_HOST}|993|${SETTINGS.ZIFFR_MAILBOX_USER}`).digest("hex");
+  await db().from("mailbox_state").upsert({ id: 1, uidvalidity: 7, last_uid: 0, fingerprint });
+  await db().from("mailbox_pending").insert(rows.map((r, i) => ({ uidvalidity: 99, uid: 1000 + i, first_at: new Date().toISOString(), ...r })));
 }
 
 const deps = (over: RepliesDeps = {}): RepliesDeps => ({ resolve: async () => ({ address: "203.0.113.7", servername: "imap.example.test" }), tellAdmins: async () => {}, tellPerson: async () => {}, answer: async () => {}, ...over });
@@ -365,7 +372,7 @@ describe("repliesJob", () => {
     expect(answer).not.toHaveBeenCalled();
   });
 
-  it("leaves a message alone when its Message-ID was used by another sender's reply: not deleted, not counted, looked at a day, then left for good", async () => {
+  it("leaves a message alone when its Message-ID was used by another sender's reply: not deleted, not counted, not written down, and the place moves past it", async () => {
     const p = await prompted();
     const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "duplicate");
     const box = fakeMailbox([{ uid: 1, raw: p.raw("taken"), to: [p.to], from: p.annMail, messageId: "<taken@client.test>" }]);
@@ -373,14 +380,63 @@ describe("repliesJob", () => {
     expect(run).toMatchObject({ state: "ok", deleted: 0 });
     expect(box.removed).toEqual([]);
     expect((await db().from("mailbox_seen").select("dedupe_key")).data).toEqual([]);
-    expect((await db().from("mailbox_pending").select("uid, kind")).data).toEqual([{ uid: 1, kind: "copy" }]);
-    // The run's place moved on, and the next run does not hand it to receiveEmail again within the day.
+    expect((await db().from("mailbox_pending").select("uid")).data).toEqual([]);
+    expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(1);
     await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(receive).toHaveBeenCalledOnce();
-    // After a day the row is forgotten and the message is never deleted by us.
-    await repliesJob({ ...deps({ receive }), connect: box.connect, now: () => Date.now() + 25 * 3_600_000 });
-    expect((await db().from("mailbox_pending").select("uid")).data).toEqual([]);
+  });
+
+  it("is not stopped by a flood of copies and limited replies: a real reply behind them is still taken in the same run", async () => {
+    const p = await prompted();
+    // The retry room is already nearly full of forged senders' rows, and copies come first in the mailbox.
+    await fillRoom(Array.from({ length: PENDING_LIMIT }, (_, i) => ({ kind: "limited", sender_hash: `forged-${i}` })));
+    const receive = vi.fn(async (e: InboundEmail): Promise<InboundOutcome> => (e.text?.includes("real") ? "recorded" : e.text?.includes("copy") ? "duplicate" : "limited"));
+    const flood: Fake[] = Array.from({ length: 10 }, (_, i) => ({ uid: i + 1, raw: p.raw(`f${i}`, i % 2 ? "copy" : "limited"), to: [p.to], from: `forged${i}@example.test`, messageId: `<f${i}@client.test>` }));
+    const box = fakeMailbox([...flood, { uid: 20, raw: p.raw("real", "real"), to: [p.to], from: p.annMail, messageId: "<real@client.test>" }]);
+    const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(run.state).toBe("ok");
+    expect(box.removed).toEqual([20]);
+    expect(run.full).toBe(5);
+    expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(20);
+  });
+
+  it("keeps at most 5 limited replies for one sender and leaves the rest untouched, moving past them", async () => {
+    const p = await prompted();
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "limited");
+    const box = fakeMailbox(Array.from({ length: LIMITED_PER_SENDER + 3 }, (_, i) => ({ uid: i + 1, raw: p.raw(`s${i}`), to: [p.to], from: p.annMail, messageId: `<s${i}@client.test>` })));
+    const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect((await db().from("mailbox_pending").select("uid")).data).toHaveLength(LIMITED_PER_SENDER);
+    expect(run.full).toBe(3);
+    expect(run.note).toBe("3 replies were left in the mailbox because too many are waiting.");
     expect(box.removed).toEqual([]);
+    expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(LIMITED_PER_SENDER + 3);
+    expect((await db().from("mailbox_health").select("note, failures_in_row").eq("id", 1).single()).data).toEqual({ note: run.note, failures_in_row: 0 });
+  });
+
+  it("lets limited replies use only 80 percent of the room, so other kinds always find a place", async () => {
+    const p = await prompted();
+    const cap = Math.floor(PENDING_LIMIT * LIMITED_SHARE);
+    await fillRoom(Array.from({ length: cap }, (_, i) => ({ kind: "limited", sender_hash: `forged-${i}` })));
+    const tellAdmins = vi.fn(async () => {});
+    const limited = fakeMailbox([{ uid: 1, raw: p.raw("l"), to: [p.to], from: p.annMail }]);
+    const run = await repliesJob({ ...deps({ receive: async () => "limited", tellAdmins }), connect: limited.connect });
+    expect(run).toMatchObject({ state: "ok", full: 1 });
+    expect((await db().from("mailbox_pending").select("uid", { count: "exact", head: true })).count).toBe(cap);
+    expect(tellAdmins).not.toHaveBeenCalled();
+    // A retry still finds room.
+    const retry = fakeMailbox([{ uid: 2, raw: p.raw("r"), to: [p.to], from: p.annMail }]);
+    await repliesJob({ ...deps({ receive: async () => { throw new Error("The email could not be recorded."); } }), connect: retry.connect });
+    expect((await db().from("mailbox_pending").select("uid, kind").eq("uid", 2)).data).toEqual([{ uid: 2, kind: "retry" }]);
+  });
+
+  it("stops keeping anything at the total limit, leaves the message untouched and moves past it", async () => {
+    const p = await prompted();
+    await fillRoom(Array.from({ length: PENDING_LIMIT }, () => ({ kind: "retry" })));
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("full"), to: [p.to], from: p.annMail }]);
+    const run = await repliesJob({ ...deps({ receive: async () => { throw new Error("The email could not be recorded."); } }), connect: box.connect });
+    expect(run.full).toBe(1);
+    expect(box.removed).toEqual([]);
+    expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(1);
   });
 
   it("deletes a copy of a message only when the poller's own key matched", async () => {
@@ -432,14 +488,28 @@ describe("repliesJob", () => {
     expect((await db().from("mailbox_held").select("id")).data).toEqual([]);
   });
 
-  it("does not move its place past a message it could not keep for a later try", async () => {
+  it("does not move its place past a limited reply whose write failed, yet goes on and takes the reply behind it", async () => {
     const p = await prompted();
-    const box = fakeMailbox([{ uid: 1, raw: p.raw("full"), to: [p.to], from: p.annMail }]);
-    // A full table: 500 other rows.
-    await db().from("mailbox_pending").insert(Array.from({ length: 500 }, (_, i) => ({ uidvalidity: 7, uid: 1000 + i, kind: "retry" })));
-    await repliesJob({ ...deps({ receive: async () => { throw new Error("The email could not be recorded."); } }), connect: box.connect });
+    const receive = vi.fn(async (e: InboundEmail): Promise<InboundOutcome> => (e.text?.includes("real") ? "recorded" : "limited"));
+    const box = fakeMailbox([
+      { uid: 1, raw: p.raw("a", "limited"), to: [p.to], from: p.annMail, messageId: "<a@client.test>" },
+      { uid: 2, raw: p.raw("real", "real"), to: [p.to], from: p.annMail, messageId: "<real@client.test>" },
+    ]);
+    // Writes to the retry room fail; reads work.
+    const client = db();
+    const orig = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((t: string) => {
+      const b = orig(t as never) as unknown as Record<string, unknown>;
+      if (t !== "mailbox_pending") return b as never;
+      return new Proxy(b, { get: (target, prop) => (prop === "upsert" ? () => Promise.resolve({ error: { message: "write failed" } }) : (target[prop as string] as (...a: unknown[]) => unknown).bind(target)) }) as never;
+    }) as never);
+    try {
+      await repliesJob({ ...deps({ receive }), connect: box.connect });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(box.removed).toEqual([2]);
     expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(0);
-    expect(box.removed).toEqual([]);
   });
 
   it("does not overlap with a run that holds the lease, and takes the lease again once its time is up", async () => {

@@ -6,9 +6,9 @@
 // deleted. A message with no valid token for a reply that exists is not read further and not touched. The run keeps its
 // place (the last UID handled, with the UIDVALIDITY it belongs to) and reads only what is above it, so mail that is left
 // alone can never fill a window; a lease stops two runs overlapping. A held reply stays in the mailbox, flagged, until the
-// person confirms it (found by its own reply id) or 14 days pass. A copy of a reply already taken or held is deleted before
+// person confirms it (found by its own reply id) or 14 days pass. A message whose Message-ID another sender used is left untouched and never written down. A copy of a reply already taken or held is deleted before
 // receiveEmail sees it, so it counts against nobody's limit (it is told by sender, token and Message-ID together). A reply
-// answered "limited" is kept for up to 24 hours and tried again, never deleted at once. If the Mailbox cannot be reached nothing is deleted or skipped. Security: a message
+// answered "limited" is kept for up to 24 hours and tried again, never deleted at once, at most 5 per sender and 80 percent of the room; past a cap it is left untouched and the run moves on. If the Mailbox cannot be reached nothing is deleted or skipped. Security: a message
 // is untrusted: it is read only through parseInbound, its words are never logged, and a refusal is answered only to the
 // address the Workspace keeps for the person the token belongs to, so nobody can make Ziffr write to an address of their
 // choosing. Nothing here logs or stores a password, a user, an address or a message's words; failures are kept as plain words.
@@ -38,13 +38,17 @@ export const RETRY_MAILBOX_HOURS = 72;
 export const LEASE_MINUTES = 5;
 /** Most messages kept for a later try; past it a message is left in the Mailbox untouched. */
 export const PENDING_LIMIT = 500;
+/** Share of PENDING_LIMIT that rate-limited replies may use, so held-up and other kinds always have room (a flood of forged senders cannot fill it). */
+export const LIMITED_SHARE = 0.8;
+/** Most rate-limited replies kept for one sender address. */
+export const LIMITED_PER_SENDER = 5;
 /** Messages looked at again in one run, before new ones. */
 const PENDING_PER_RUN = 25;
 /** The Held Reply's own link works this long; a reply that is gone sooner than this was confirmed (held-replies.ts). */
 const HELD_LINK_HOURS = 48;
 
 /** What one run did, as counts. `state` is off where no Mailbox is set up, busy where another run holds the lease. */
-export type RepliesRun = { state: "off" | "busy" | "ok" | "failed"; taken: number; deleted: number; held: number; left: number; errors: number; heldDeleted: number; reason?: string };
+export type RepliesRun = { state: "off" | "busy" | "ok" | "failed"; taken: number; deleted: number; held: number; left: number; errors: number; heldDeleted: number; full: number; reason?: string; note?: string };
 
 /** What a run needs from outside, so tests put in their own. */
 export type RepliesDeps = {
@@ -63,7 +67,7 @@ export type RepliesDeps = {
   seconds?: number;
 };
 
-const none = (state: RepliesRun["state"]): RepliesRun => ({ state, taken: 0, deleted: 0, held: 0, left: 0, errors: 0, heldDeleted: 0 });
+const none = (state: RepliesRun["state"]): RepliesRun => ({ state, taken: 0, deleted: 0, held: 0, left: 0, errors: 0, heldDeleted: 0, full: 0 });
 
 /** Tells every Installation Admin by email, those added on the page and those the server names; a failure to send is not an error of the run. */
 async function tellAdminsByMail(subject: string, text: string): Promise<void> {
@@ -86,17 +90,17 @@ async function answerByMail(workspaceId: string, to: string, subject: string, te
 }
 
 /** Notes how a run went, for Installation Health, and tells the Installation Admins once after three failed runs in a row and once on recovery. */
-async function recordRun(reason: string | null, now: number, tell: NonNullable<RepliesDeps["tellAdmins"]>): Promise<void> {
+async function recordRun(reason: string | null, now: number, tell: NonNullable<RepliesDeps["tellAdmins"]>, note: string | null = null): Promise<void> {
   const at = new Date(now).toISOString();
   const { data: before } = await db().from("mailbox_health").select("failures_in_row, admins_told").eq("id", 1).maybeSingle();
   if (reason === null) {
-    await db().from("mailbox_health").upsert({ id: 1, ok_at: at, failures_in_row: 0, admins_told: false });
+    await db().from("mailbox_health").upsert({ id: 1, ok_at: at, failures_in_row: 0, admins_told: false, note });
     // Only the run that turns the flag off tells, so two runs at once tell once.
     if (before?.admins_told) await tell("Ziffr reads replies from the mailbox again", "The mailbox Ziffr takes replies from can be reached again. Replies sent in the meantime were not lost: they are taken now.");
     return;
   }
   const failures = Number(before?.failures_in_row ?? 0) + 1;
-  await db().from("mailbox_health").upsert({ id: 1, failed_at: at, failure: reason, failures_in_row: failures });
+  await db().from("mailbox_health").upsert({ id: 1, failed_at: at, failure: reason, failures_in_row: failures, note });
   if (failures >= FAILURES_BEFORE_TELLING && !before?.admins_told) {
     const { data: won } = await db().from("mailbox_health").update({ admins_told: true }).eq("id", 1).eq("admins_told", false).select("id");
     if (won?.length) await tell("Ziffr cannot read replies from the mailbox", `Replies by email are waiting: ${reason} Check the mailbox on the Installation settings page. Nothing is lost while it cannot be reached; the replies are taken when it can.`);
@@ -187,24 +191,37 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
       await session!.remove(m.uid);
       run.deleted++;
     };
-    // Whether the message is now kept for a later try. Where it is not (the table is full or the write failed), the caller must
-    // not move the run's place past it, or it would never be looked at again.
-    const keep = async (m: MailboxMessage, kind: "retry" | "limited" | "copy"): Promise<boolean> => {
+    // Whether the message is now kept for a later try: "full" where a cap is reached (the message is then left untouched and the
+    // run moves past it: a flood must never stall the scan), "failed" where a write failed. Rate-limited rows are capped per
+    // sender (hashed, never stored as an address) and in all (a share of the room), so forged senders cannot fill it.
+    const keep = async (m: MailboxMessage, kind: "retry" | "limited"): Promise<"kept" | "full" | "failed"> => {
       try {
         const { data: there, error: e1 } = await db().from("mailbox_pending").select("uid").eq("uidvalidity", uv).eq("uid", m.uid).maybeSingle();
-        if (e1) return false;
-        if (there) return true;
+        if (e1) return "failed";
+        if (there) return "kept";
         const { count, error: e2 } = await db().from("mailbox_pending").select("uid", { count: "exact", head: true });
-        if (e2 || (count ?? 0) >= PENDING_LIMIT) return false;
-        const { error } = await db().from("mailbox_pending").upsert({ uidvalidity: uv, uid: m.uid, kind, first_at: new Date(now()).toISOString() }, { onConflict: "uidvalidity,uid", ignoreDuplicates: true });
-        return !error;
+        if (e2) return "failed";
+        if ((count ?? 0) >= PENDING_LIMIT) return "full";
+        let senderHash: string | null = null;
+        if (kind === "limited") {
+          const { count: limited, error: e3 } = await db().from("mailbox_pending").select("uid", { count: "exact", head: true }).eq("kind", "limited");
+          if (e3) return "failed";
+          if ((limited ?? 0) >= Math.floor(PENDING_LIMIT * LIMITED_SHARE)) return "full";
+          senderHash = createHash("sha256").update(`pending-sender\n${m.from ?? ""}`).digest("hex");
+          const { count: mine, error: e4 } = await db().from("mailbox_pending").select("uid", { count: "exact", head: true }).eq("kind", "limited").eq("sender_hash", senderHash);
+          if (e4) return "failed";
+          if ((mine ?? 0) >= LIMITED_PER_SENDER) return "full";
+        }
+        const { error } = await db().from("mailbox_pending").upsert({ uidvalidity: uv, uid: m.uid, kind, sender_hash: senderHash, first_at: new Date(now()).toISOString() }, { onConflict: "uidvalidity,uid", ignoreDuplicates: true });
+        return error ? "failed" : "kept";
       } catch {
-        return false;
+        return "failed";
       }
     };
 
-    /** Deals with one message that holds a reply token. "again" means it stays, kept for a later try; "stuck" means it stays and could not be kept, so the run's place must not pass it. */
-    const handle = async (m: MailboxMessage): Promise<"done" | "again" | "stuck"> => {
+    /** Deals with one message that holds a reply token. "again" means it stays, kept for a later try; "skipped" means it stays untouched with no room to keep it (the run moves past it);
+     * "stuck" means a rate-limited reply within its caps could not be written down, so only the run's place must not pass it. */
+    const handle = async (m: MailboxMessage): Promise<"done" | "again" | "skipped" | "stuck"> => {
       // Without a valid token for this mailbox: not read further, not kept, not touched.
       const token = mailboxTokens(m.to, mailbox.address)[0];
       if (!token) return "done";
@@ -243,19 +260,25 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
       } catch {
         // The outcome was not committed: the message stays and a later run takes it up by its place.
         run.errors++;
-        return (await keep(m, "retry")) ? "again" : "stuck";
+        const k = await keep(m, "retry");
+        if (k === "kept") return "again";
+        if (k === "full") run.full++;
+        return "skipped";
       }
       if (outcome === "limited") {
         // Over an hourly limit: kept for a later run (a flood of forged mail must not get real replies deleted), up to 24 hours.
         run.left++;
-        return (await keep(m, "limited")) ? "again" : "stuck";
+        const k = await keep(m, "limited");
+        if (k === "kept") return "again";
+        if (k === "full") { run.full++; return "skipped"; }
+        return "stuck";
       }
       if (outcome === "duplicate") {
         // Our own key did not match (that was checked above), so the Message-ID was used by another sender's reply, or a
-        // run's outcome was never saved: the message may be a real reply that lost to a copy. It is not deleted and not counted as
-        // handled; it is left alone, and looked at no more than a day.
+        // run's outcome was never saved: it may be a real reply that lost to a copy. It is not deleted, not counted as handled and
+        // not written down (a flood of copies must not fill the retry room): it is left untouched and the run moves past it.
         run.left++;
-        return (await keep(m, "copy")) ? "again" : "stuck";
+        return "done";
       }
       if (outcome === "held") {
         const d = await deliveryOf(email.tokens[0]);
@@ -306,10 +329,14 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
 
     // 2. New messages: only those above the place the last run reached, oldest first, and the place moves past each one dealt with.
     const fresh = await session.after(mark, MAILBOX_SCAN_LIMIT);
+    let blocked = false;
     for (const m of fresh) {
       if (run.taken >= REPLIES_PER_RUN || now() > deadline) { run.left += fresh.length - fresh.indexOf(m); break; }
       // A message that could not be kept for a later try stops the run: the place stays below it and it is looked at again next run.
-      if ((await handle(m)) === "stuck") { run.left += fresh.length - fresh.indexOf(m); break; }
+      // Nothing but the time stop and the cap ends the scan. Only a rate-limited reply within its caps that could not be written
+      // down keeps the place below it (so it is seen again); the scan goes on past it without moving the place.
+      if ((await handle(m)) === "stuck") blocked = true;
+      if (blocked) continue;
       mark = m.uid;
       place = { uidValidity: uv, mark };
     }
@@ -330,7 +357,9 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
     }
   }
   try {
-    await recordRun(run.state === "failed" ? run.reason ?? "The mailbox could not be read." : null, now(), tellAdmins);
+    // Replies left because a cap was full are said once, in plain words, and are not a failure.
+    if (run.full > 0) run.note = `${run.full} ${run.full === 1 ? "reply was" : "replies were"} left in the mailbox because too many are waiting.`;
+    await recordRun(run.state === "failed" ? run.reason ?? "The mailbox could not be read." : null, now(), tellAdmins, run.note ?? null);
   } catch {
     // Health is not worth failing the run for.
   }
