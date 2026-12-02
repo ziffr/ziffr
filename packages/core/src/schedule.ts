@@ -208,8 +208,24 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
     return { t, m, cfg, candidates: [...early, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))].filter(({ due }) => askedOn(t, due, away) === person) };
   });
   const starts = [...new Set(asked.flatMap((a) => a.candidates.map((c) => c.start)))];
+  // The dates go in as a range, not a list: hundreds of daily starts would pass the address length a hosted database
+  // accepts, and the refused read would look like "no values" (allRows). Exact pairs are matched in memory below. The
+  // Metric ids go in chunks of 100 for the same reason.
+  const sorted = [...starts].sort();
+  const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
   const values = starts.length
-    ? await allRows<{ metric_id: number; period_start: string }>((from, to) => db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).in("period_start", starts).order("id").range(from, to))
+    ? (
+        await Promise.all(
+          idChunks.map((chunk) =>
+            allRows<{ metric_id: number; period_start: string }>(async (from, to) => {
+              const page = await db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", chunk).gte("period_start", sorted[0]).lte("period_start", sorted.at(-1)!).order("id").range(from, to);
+              // Fails closed: a refused read must not pass for "no values", which would show every period as due.
+              if (page.error) throw new Error("The values could not be read. Try again in a moment.");
+              return page;
+            }),
+          ),
+        )
+      ).flat()
     : [];
   const has = new Set(values.map((v) => `${v.metric_id}:${v.period_start}`));
   const nameOf = new Map((await openNames(ws, names)).map((p) => [p.id as string, p.name as string]));

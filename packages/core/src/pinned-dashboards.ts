@@ -33,7 +33,7 @@ async function writeOrder(actor: Actor, ids: number[]): Promise<void> {
 }
 
 /** The person's pinned dashboards in their order, only those they may open now (a dashboard that is no longer shared
- * with them is left out silently). */
+ * with them is left out silently). The optional `switchable` must be this actor's own `switchableDashboards`. */
 export async function pinnedDashboards(actor: Actor, switchable?: DashboardAccess[]): Promise<PinnedDashboard[]> {
   if (actor.key) throw new Forbidden();
   // `switchable` is the actor's own switchableDashboards list when the caller has it already: it saves reading it twice.

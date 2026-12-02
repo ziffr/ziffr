@@ -15,5 +15,5 @@ export const switchableDashboardsOnce = cache((actor: Actor) => switchableDashbo
 export const chosenHomeIdOnce = cache((actor: Actor) => chosenHomeId(actor));
 /** The dashboards the actor pinned and may still open, with only id and name. */
 export const pinnedDashboardsOnce = cache(async (actor: Actor) => pinnedDashboards(actor, await switchableDashboardsOnce(actor)));
-/** What waits for the actor (the menu's count and Home's list are this same read). */
+/** What waits for the actor (the menu's count uses it; Home will use it in a follow-up). */
 export const waitingForYouOnce = cache((actor: Actor) => waitingForYou(actor));

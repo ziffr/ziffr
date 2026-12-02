@@ -12,7 +12,8 @@ export async function switchableDashboards(actor: Actor): Promise<DashboardAcces
 }
 
 /** The dashboard Home opens: the one the person chose, while they may still open it; else the first they made (the
- * oldest they own); else the first shared with them; null when there is none. */
+ * oldest they own); else the first shared with them; null when there is none. The optional `dashboards` and `chosen`
+ * must be this actor's own `switchableDashboards` and `chosenHomeId`. */
 export async function homeDashboard(actor: Actor, dashboards?: DashboardAccess[], chosen?: number | null): Promise<DashboardAccess | null> {
   // `dashboards` and `chosen` are the actor's own switchableDashboards and chosenHomeId when the caller has them already.
   const [list, choice] = await Promise.all([
