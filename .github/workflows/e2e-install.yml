@@ -1,0 +1,74 @@
+# The fresh-install test of the Docker image (ticket #1748, docs/guides/self-hosting.md): builds the image from this
+# checkout the way the release does for its smoke test, starts it with docker/compose.yml, then walks a new operator's
+# path (docker/e2e-test.sh). Nothing is pushed or published, no registry login, no secrets.
+name: e2e-install
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "docker/**"
+      - ".github/workflows/e2e-install.yml"
+
+concurrency:
+  group: e2e-install-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The tags are what the upgrade step counts back from to find the release before this one.
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: The image from this checkout, to try
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: ziffr:candidate
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start it with the compose file and check it from outside
+        working-directory: docker
+        env:
+          ZIFFR_IMAGE: ziffr:candidate
+        run: |
+          docker compose up -d --wait || { docker compose logs; exit 1; }
+          sh smoke-test.sh http://localhost || { docker compose logs; exit 1; }
+          docker compose logs > "$RUNNER_TEMP/smoke-compose.log" 2>&1 || true
+          docker compose down -v
+      - name: Fresh install, email, first use, backup and upgrade
+        env:
+          ZIFFR_IMAGE: ziffr:candidate
+        run: sh docker/e2e-test.sh 2>&1 | tee "$RUNNER_TEMP/e2e-output.log"; exit "${PIPESTATUS[0]:-$?}"
+        shell: bash
+      - name: The logs of what is still running
+        if: failure()
+        run: |
+          docker ps -a > "$RUNNER_TEMP/docker-ps.log" 2>&1 || true
+          for c in $(docker ps -aq); do docker logs --tail 300 "$c" > "$RUNNER_TEMP/container-$c.log" 2>&1 || true; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: e2e-install-logs
+          path: |
+            ${{ runner.temp }}/*.log
+          retention-days: 7
+      - name: Take everything down
+        if: always()
+        run: |
+          (cd docker && docker compose down -v) || true
+          docker compose -p ziffr-e2e down -v || true
