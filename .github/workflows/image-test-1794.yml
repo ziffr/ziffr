@@ -50,6 +50,19 @@ jobs:
           build-args: ZIFFR_VERSION=0.0.0-ci1794
           cache-from: type=gha,scope=release-${{ matrix.arch }}
           cache-to: type=gha,scope=release-${{ matrix.arch }},mode=max
+      # Supabase's images come from public.ecr.aws, which refuses anonymous pulls from a busy address ("Rate exceeded"; seen on
+      # the arm64 runners): asked again a few times, spaced out, before the stack starts. The test's own pulls then find them here.
+      - name: Pull the images the compose file names, asking again when the registry says too many
+        working-directory: docker
+        env:
+          ZIFFR_IMAGE: ziffr:candidate
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            docker compose pull db auth rest mail proxy && exit 0
+            echo "Pull failed (try $attempt of 6); waiting."
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Start it with the compose file and check it from outside
         working-directory: docker
         env:
