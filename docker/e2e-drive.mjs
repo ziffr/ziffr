@@ -7,10 +7,22 @@
 // Key through /api/v1 (as a program or an assistant makes them), a value is given through the form link in the email.
 // Run by docker/e2e-test.sh, never by hand:  node docker/e2e-drive.mjs <command>  (settings in ZIFFR_E2E_* variables).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import net from "node:net";
+import tls from "node:tls";
 
 const SITE = (process.env.ZIFFR_E2E_SITE ?? "http://localhost").replace(/\/$/, "");
 const MAIL = (process.env.ZIFFR_E2E_MAILPIT ?? "http://127.0.0.1:8025").replace(/\/$/, "");
 const MAIL2 = (process.env.ZIFFR_E2E_MAILPIT2 ?? "http://127.0.0.1:8026").replace(/\/$/, "");
+// The IMAP server of the test (GreenMail, docker/e2e-test.sh, spec 0083): the test puts mail into it over SMTP and looks into
+// it over IMAP from the host (ports published on 127.0.0.1); the app reaches it as imap.e2e.test inside the compose network.
+const IMAP_PORT = Number(process.env.ZIFFR_E2E_IMAP_PORT ?? 3993);
+const SMTP_PORT = Number(process.env.ZIFFR_E2E_IMAP_SMTP_PORT ?? 3025);
+const IMAP_CA = process.env.ZIFFR_E2E_IMAP_CA ?? "";
+const IMAP_HOST = "imap.e2e.test";
+const BOX_ADDRESS = "ziffr@e2e.test";
+const BOX_USER = "ziffr";
+const BOX_PASSWORD = "e2e-mailbox-password"; // gitleaks:allow (a made-up value of the test's own IMAP server)
+const VOUCHING_SERVER = "mx.e2e.test";
 const STATE_FILE = process.env.ZIFFR_E2E_STATE ?? "e2e-state.json";
 const state = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, "utf8")) : {};
 const save = () => writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), { mode: 0o600 });
@@ -94,7 +106,7 @@ async function mailTo(box, address, { subject, wait = 60 } = {}) {
     const first = found.messages?.[0];
     if (first) {
       const m = await (await fetch(`${box}/api/v1/message/${first.ID}`)).json();
-      return { subject: m.Subject, text: `${m.Text ?? ""}\n${m.HTML ?? ""}`.replace(/&amp;/g, "&") };
+      return { subject: m.Subject, replyTo: (m.ReplyTo ?? []).map((r) => r.Address), text: `${m.Text ?? ""}\n${m.HTML ?? ""}`.replace(/&amp;/g, "&") };
     }
     await sleep(1000);
   }
@@ -205,8 +217,16 @@ async function firstUse() {
   r = await api("POST", "/metrics", { name: "E2E Api Only", period: "day", sources: ["api"] });
   must(r.status === 201, `making the second Metric failed: ${r.status} ${JSON.stringify(r.json)}`);
   state.slugApi = r.json.slug;
+  // A third Metric for the replies by email (step 4b): its own Contact, so its Prompt email is its own, and "mail" among its
+  // Sources, so a reply by email may record a value.
+  state.replier = `replier-${Date.now()}@example.test`;
+  r = await api("POST", "/people", { name: "Riley Replier", email: state.replier });
+  must(r.status === 201, `adding the second Contact failed: ${r.status} ${JSON.stringify(r.json)}`);
+  r = await api("POST", "/metrics", { name: "E2E Mail Replies", period: "day", sources: ["web_form", "mail"], submitters: [r.json.id], workflow: "Daily ask", unit: "orders" });
+  must(r.status === 201, `making the Metric for replies failed: ${r.status} ${JSON.stringify(r.json)}`);
+  state.slugMail = r.json.slug;
   save();
-  say("made the Workspace, a Workflow and two Metrics");
+  say("made the Workspace, a Workflow and three Metrics");
 }
 
 /** Whether the Prompt email is at the mail server yet, within a few seconds: exit 0 if so, 3 if not (the shell then runs the
@@ -307,7 +327,171 @@ async function seedLight() {
   save();
 }
 
-const commands = { claim: claimAndSignIn, mail: mailSettings, "first-use": firstUse, "prompt-and-value": promptAndValue, "prompt-arrived": promptArrived, "health-jobs": healthJobs, verify, "seed-light": seedLight, "sign-in-again": async () => { await signIn(state.admin); save(); } };
+// --- The mailbox (spec 0083, ticket #1755) ---------------------------------------------------------------------------
+const settingOk = (r, what) => must(r.value && !r.value.error, `${what}: ${JSON.stringify(r.value)}`);
+const saveSmtp = (url) => action("/installation", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
+
+/** Step 3, after the mail: the mailbox on the settings page, a wrong password named in plain words, then the right one; and the
+ * provider name that vouches for senders. GreenMail writes no Authentication-Results of its own, so the test's vouched-for
+ * message carries one by that name (as a real mail server's would) and the page names the same server. */
+async function mailboxSettings() {
+  let r = await action("/installation", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_ADDRESS: BOX_ADDRESS, ZIFFR_MAILBOX_HOST: IMAP_HOST, ZIFFR_MAILBOX_PORT: "3993", ZIFFR_MAILBOX_USER: BOX_USER, ZIFFR_MAILBOX_PASSWORD: "wrong-password" }]);
+  settingOk(r, "saving the mailbox on the settings page was refused");
+  r = await action("/installation", "receiveTestEmail", []);
+  must(r.value?.error === "The mailbox did not accept the user or password.", `with a wrong mailbox password, Receive a test email should say "The mailbox did not accept the user or password." but said ${JSON.stringify(r.value)}`);
+  say('wrong mailbox password: Receive a test email says "The mailbox did not accept the user or password."');
+  r = await action("/installation", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_PASSWORD: BOX_PASSWORD }]);
+  settingOk(r, "putting the right mailbox password back was refused");
+  r = await action("/installation", "saveInstallationSettings", ["replies", { ZIFFR_INBOUND_AUTHSERV_ID: VOUCHING_SERVER }]);
+  settingOk(r, "saving the provider that vouches for senders was refused");
+}
+
+/** Step 4b, first: Receive a test email, sent through the test's own SMTP port into the mailbox; its message is deleted again. */
+async function receiveTest() {
+  let r = await saveSmtp(`smtp://${IMAP_HOST}:3025`);
+  settingOk(r, "pointing the mail server at the test's IMAP server was refused");
+  r = await action("/installation", "receiveTestEmail", []);
+  const had = await boxState();
+  const back = await saveSmtp("smtp://ziffr:right-password@mail2:1025");
+  settingOk(back, "putting the good mail server back was refused");
+  must(typeof r.value === "string" && r.value.startsWith("The test email arrived and was deleted."), `Receive a test email with a good mailbox failed: ${JSON.stringify(r.value)}; the mailbox then held ${JSON.stringify(had)}`);
+  must(had.count === 0, `Receive a test email said it deleted its message, but the mailbox holds ${JSON.stringify(had)}`);
+  say(`Receive a test email worked and left the mailbox empty (it said: ${r.value.slice(0, 160)})`);
+}
+
+/** A tiny IMAP client for looking: the number of messages in the INBOX and each one's flags. Read-only (EXAMINE). */
+async function boxState() {
+  const sock = tls.connect({ host: "127.0.0.1", port: IMAP_PORT, servername: IMAP_HOST, ca: IMAP_CA ? readFileSync(IMAP_CA) : undefined });
+  let buf = "";
+  sock.on("data", (d) => { buf += d.toString("utf8"); });
+  sock.on("error", () => {});
+  await new Promise((res, rej) => { sock.once("secureConnect", res); sock.once("error", rej); });
+  let n = 0;
+  const send = async (cmd) => {
+    const tag = `a${++n}`;
+    sock.write(`${tag} ${cmd}\r\n`);
+    const done = new RegExp(`^${tag} (OK|NO|BAD)`, "m");
+    for (let i = 0; i < 200 && !done.test(buf); i++) await sleep(50);
+    const out = buf;
+    buf = "";
+    must(new RegExp(`^${tag} OK`, "m").test(out), `the test's IMAP server answered "${cmd.split(" ")[0]}" with: ${out.replace(/\s+/g, " ").slice(0, 200)}`);
+    return out;
+  };
+  try {
+    await send(`LOGIN ${BOX_USER} ${BOX_PASSWORD}`);
+    const sel = await send("EXAMINE INBOX");
+    const count = Number(/\* (\d+) EXISTS/.exec(sel)?.[1] ?? 0);
+    const flags = [];
+    if (count > 0) {
+      const f = await send("FETCH 1:* (FLAGS)");
+      for (const m of f.matchAll(/\* \d+ FETCH \(FLAGS \(([^)]*)\)/g)) flags.push(m[1]);
+    }
+    return { count, flags };
+  } finally {
+    sock.destroy();
+  }
+}
+
+/** Puts a message into the test's IMAP server the way a mail server delivers one: SMTP to its port. */
+async function smtpPut(rcpt, raw) {
+  const sock = net.connect(SMTP_PORT, "127.0.0.1");
+  let buf = "";
+  sock.on("data", (d) => { buf += d.toString("utf8"); });
+  sock.on("error", () => {});
+  await new Promise((res, rej) => { sock.once("connect", res); sock.once("error", rej); });
+  const want = async (code) => {
+    for (let i = 0; i < 200; i++) {
+      const lines = buf.split("\r\n").filter(Boolean);
+      const last = lines[lines.length - 1];
+      if (last && /^\d{3} /.test(last)) { buf = ""; must(last.startsWith(String(code)), `the test's SMTP server answered ${last} where ${code} was expected`); return; }
+      await sleep(50);
+    }
+    must(false, `the test's SMTP server did not answer (waiting for ${code}; heard: ${buf.slice(0, 200)})`);
+  };
+  try {
+    await want(220);
+    sock.write("EHLO e2e.test\r\n"); await want(250);
+    sock.write(`MAIL FROM:<${state.replier}>\r\n`); await want(250);
+    sock.write(`RCPT TO:<${rcpt}>\r\n`); await want(250);
+    sock.write("DATA\r\n"); await want(354);
+    sock.write(`${raw.replace(/\r?\n/g, "\r\n")}\r\n.\r\n`); await want(250);
+    sock.write("QUIT\r\n");
+  } finally {
+    sock.destroy();
+  }
+}
+
+/** Step 4b, second: the Prompt email's reply address, kept for the messages that follow. */
+async function replyAddress() {
+  const mail = await mailTo(MAIL2, state.replier, { wait: 90 });
+  must(mail, `no Prompt email for ${state.replier} (the Metric for replies) reached the mail server`);
+  const to = mail.replyTo.find((a) => a && a.toLowerCase().endsWith("@e2e.test") && a.includes("+"));
+  must(to, `the Prompt email for the Metric for replies has no reply address at the mailbox (Reply-To: ${JSON.stringify(mail.replyTo)}; subject "${mail.subject}")`);
+  state.replyTo = to;
+  save();
+  say("the Prompt email's reply address is at the mailbox (name+token@e2e.test)");
+}
+
+const KINDS = {
+  // A reply the mailbox's own server vouches for (it wrote the Authentication-Results above, as a real mail server does).
+  vouched: () => ({ to: state.replyTo, body: "17", vouch: true }),
+  // A message with no token: left alone.
+  notoken: () => ({ to: BOX_ADDRESS, body: "Hello, this is not a reply.", vouch: false, subject: "Not a reply" }),
+  // A reply nobody vouches for: held until the person confirms it.
+  held: () => ({ to: state.replyTo, body: "18", vouch: false }),
+};
+async function repliesPut() {
+  const k = KINDS[process.argv[3]];
+  must(k, `unknown message kind ${process.argv[3]}`);
+  const m = k();
+  const id = `<e2e-${process.argv[3]}-${Date.now()}@example.test>`;
+  const raw = [
+    ...(m.vouch ? [`Authentication-Results: ${VOUCHING_SERVER}; dmarc=pass header.from=example.test`] : []),
+    `From: Riley Replier <${state.replier}>`, `To: ${m.to}`, `Subject: ${m.subject ?? "Re: Your numbers"}`, `Message-ID: ${id}`, `Date: ${new Date().toUTCString()}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "", m.body,
+  ].join("\n");
+  await smtpPut(m.to, raw);
+  say(`put a "${process.argv[3]}" message into the mailbox`);
+}
+
+async function mailValues() {
+  const r = await api("GET", `/metrics/${state.slugMail}/observations`);
+  return (r.json.items ?? []).map((o) => o.value);
+}
+async function dumpReplies(why) {
+  const out = (s) => console.error(`     [dump] ${s}`);
+  out(why);
+  try { out(`mailbox: ${JSON.stringify(await boxState())}`); } catch (e) { out(`mailbox could not be read: ${e instanceof Error ? e.message : e}`); }
+  try { out(`values of the Metric for replies: ${JSON.stringify(await mailValues())}`); } catch (e) { out(`values: ${e instanceof Error ? e.message : e}`); }
+  try { const t = (await page("/installation/health")).text; const i = Math.max(t.search(/mailbox/i), 0); out(`Health (from "mailbox"): ${t.slice(i, i + 700)}`); } catch (e) { out(`Health: ${e instanceof Error ? e.message : e}`); }
+}
+/** Whether the mailbox and the Metric are as the kind says after the replies job ran: exit 3 (not yet), or with "final" 1 and a dump. */
+async function repliesExpect() {
+  const kind = process.argv[3];
+  const box = await boxState();
+  const values = await mailValues();
+  const flagged = box.flags.filter((f) => /\\Flagged/i.test(f)).length;
+  const problems = [];
+  if (kind === "vouched") {
+    if (box.count !== 0) problems.push(`the mailbox still holds ${box.count} message(s) (the vouched-for reply should be deleted once recorded)`);
+    if (!values.includes(17)) problems.push(`the reply's value 17 is not recorded (the Metric has ${JSON.stringify(values)})`);
+  } else if (kind === "notoken") {
+    if (box.count !== 1) problems.push(`expected the message without a token to be left in the mailbox (1 message), found ${box.count}`);
+    if (box.flags.some((f) => /\\(Flagged|Deleted)/i.test(f))) problems.push(`the message without a token was touched (flags ${JSON.stringify(box.flags)})`);
+    if (values.length !== 1) problems.push(`something was recorded from a message without a token (${JSON.stringify(values)})`);
+  } else if (kind === "held") {
+    if (box.count !== 2) problems.push(`expected 2 messages (the one without a token, and the held reply), found ${box.count}`);
+    if (flagged !== 1) problems.push(`expected the held reply to be flagged in the mailbox, flags are ${JSON.stringify(box.flags)}`);
+    if (values.length !== 1 || values.includes(18)) problems.push(`the unconfirmed reply was recorded (${JSON.stringify(values)}); it should wait for the person to confirm`);
+  }
+  if (problems.length) {
+    console.error(`     ${kind}: ${problems.join("; ")}`);
+    if (process.argv[4] === "final") { await dumpReplies(`after the replies job, for "${kind}"`); process.exit(1); }
+    process.exit(3);
+  }
+  say(`${kind}: ${kind === "vouched" ? "recorded, and the mailbox is empty afterwards" : kind === "notoken" ? "left alone in the mailbox" : "kept flagged in the mailbox and not recorded"}`);
+}
+
+const commands = { claim: claimAndSignIn, mail: mailSettings, "mailbox-settings": mailboxSettings, "receive-test": receiveTest, "reply-address": replyAddress, "replies-put": repliesPut, "replies-expect": repliesExpect, "first-use": firstUse, "prompt-and-value": promptAndValue, "prompt-arrived": promptArrived, "health-jobs": healthJobs, verify, "seed-light": seedLight, "sign-in-again": async () => { await signIn(state.admin); save(); } };
 const run = commands[process.argv[2]];
 if (!run) { console.error(`unknown command ${process.argv[2]}`); process.exit(2); }
 try {
