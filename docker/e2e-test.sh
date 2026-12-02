@@ -258,7 +258,13 @@ else
   echo "previous release: $PREV"
   prepare "$WORK/upgrade"
   curl -fsSL "https://github.com/ziffr/ziffr/releases/download/v$PREV/compose.yml" -o "$DIR/compose.yml"
-  ZIFFR_IMAGE="ghcr.io/ziffr/ziffr:$PREV" compose_in up -d --wait > /dev/null
+  # The image comes from ghcr.io over the network; a dropped connection there says nothing about Ziffr, so try three times.
+  for try in 1 2 3; do
+    ZIFFR_IMAGE="ghcr.io/ziffr/ziffr:$PREV" compose_in up -d --wait > /dev/null && break
+    [ "$try" = 3 ] && { echo "release $PREV could not be pulled or started after 3 tries" >&2; exit 1; }
+    echo "pulling release $PREV failed (try $try); trying again in 10 s"
+    sleep 10
+  done
   wait_healthy || { echo "release $PREV does not start" >&2; exit 1; }
   ok "release $PREV runs"
   drive seed-light
