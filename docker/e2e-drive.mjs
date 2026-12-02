@@ -354,9 +354,10 @@ async function receiveTest() {
   const had = await boxState();
   const back = await saveSmtp("smtp://ziffr:right-password@mail2:1025");
   settingOk(back, "putting the good mail server back was refused");
-  must(typeof r.value === "string" && r.value.startsWith("The test email arrived and was deleted."), `Receive a test email with a good mailbox failed: ${JSON.stringify(r.value)}; the mailbox then held ${JSON.stringify(had)}`);
+  const said = typeof r.value === "string" ? r.value : r.value?.ok === true ? String(r.value.message ?? "") : "";
+  must(said.startsWith("The test email arrived and was deleted."), `Receive a test email with a good mailbox failed: ${JSON.stringify(r.value)}; the mailbox then held ${JSON.stringify(had)}`);
   must(had.count === 0, `Receive a test email said it deleted its message, but the mailbox holds ${JSON.stringify(had)}`);
-  say(`Receive a test email worked and left the mailbox empty (it said: ${r.value.slice(0, 160)})`);
+  say(`Receive a test email worked and left the mailbox empty (it said: ${said.slice(0, 160)})`);
 }
 
 /** A tiny IMAP client for looking: the number of messages in the INBOX and each one's flags. Read-only (EXAMINE). */

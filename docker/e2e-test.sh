@@ -86,12 +86,13 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
   imap:
     image: greenmail/standalone:2.1.8
-    # SMTP on 3025 and IMAP over TLS on 3993; one user whose address is ziffr@e2e.test. Authentication stays on, so a wrong
+    # SMTP on 3025 and IMAP over TLS on 3993; one user whose address is ziffr@e2e.test. Mail to ziffr+anything@e2e.test is kept for
+    # that user (sieve.ignore.detail); without it GreenMail makes a new user per plus address. Authentication stays on, so a wrong
     # password is refused.
     environment:
       GREENMAIL_OPTS: >-
         -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imaps -Dgreenmail.hostname=0.0.0.0
-        -Dgreenmail.users=ziffr:e2e-mailbox-password@e2e.test
+        -Dgreenmail.users=ziffr:e2e-mailbox-password@e2e.test -Dgreenmail.sieve.ignore.detail=true
         -Dgreenmail.tls.keystore.file=/greenmail/keystore.p12 -Dgreenmail.tls.keystore.password=e2e-keystore
     volumes: ["./greenmail:/greenmail:ro"]
     ports: ["127.0.0.1:${ZIFFR_E2E_IMAP_SMTP_PORT:-3025}:3025", "127.0.0.1:${ZIFFR_E2E_IMAP_PORT:-3993}:3993"]
@@ -196,6 +197,8 @@ ok "a Prompt email arrived with a working link; the form took the value; the Sou
 step "Step 4b: replies by email through an IMAP server"
 # Receive a test email, with the mail server pointed at the IMAP server's own SMTP port for the moment: it sends itself a
 # message with a plus address, reads it back and deletes it, so the mailbox is empty afterwards.
+# The mail tests share a limit of 3 a minute (#1851) and step 3 used it, so wait for a fresh minute.
+sleep 65
 drive receive-test
 ok "Receive a test email arrived and deleted its own message"
 drive reply-address
