@@ -20,7 +20,8 @@ export interface MailboxSession {
   source(uid: number, maxBytes: number): Promise<Uint8Array | null>;
   /** Marks a message seen and flagged, so it is not taken again and the person can tell it waits. */
   hold(uid: number): Promise<void>;
-  /** Deletes a message: marks it deleted and expunges it. */
+  /** Deletes a message: marks it deleted and expunges just it. Without UIDPLUS it is only marked seen and deleted and left
+   * in the mailbox, because a plain EXPUNGE would also remove other messages someone else had marked deleted. */
   remove(uid: number): Promise<void>;
   /** Ends the connection; never throws. */
   close(): Promise<void>;
@@ -117,7 +118,9 @@ export const imapflowConnector: MailboxConnector = async (t) => {
       await client.messageFlagsAdd(String(uid), ["\\Seen", "\\Flagged"], { uid: true });
     },
     async remove(uid) {
-      await client.messageDelete(String(uid), { uid: true });
+      // imapflow's messageDelete falls back to a plain EXPUNGE without UIDPLUS, which removes every message flagged \Deleted.
+      if (client.capabilities.has("UIDPLUS")) await client.messageDelete(String(uid), { uid: true });
+      else await client.messageFlagsAdd(String(uid), ["\\Seen", "\\Deleted"], { uid: true });
     },
     async close() {
       lock.release();

@@ -178,6 +178,17 @@ describe("Receive a test email", () => {
   });
 });
 
+describe("the minute's limit across both tests", () => {
+  it("counts a send and a receive test together, so a few a minute in all", async () => {
+    const a = await ready();
+    await receiveTestEmail(a, fast(fakeMailbox()));
+    await receiveTestEmail(a, fast(fakeMailbox()));
+    await sendTestEmail(a, async () => ({ messageId: "x" }));
+    await expect(sendTestEmail(a, async () => ({ messageId: "x" }))).rejects.toThrow(/At most 3 tests a minute/);
+    await expect(receiveTestEmail(a, fast(fakeMailbox()))).rejects.toThrow(/At most 3 tests a minute/);
+  });
+});
+
 describe("serverNameIn", () => {
   it("takes the first name of the topmost Authentication-Results, and only a plain host name", () => {
     expect(serverNameIn([{ key: "Authentication-Results", value: "mx.a.test 1; dkim=pass" }, { key: "authentication-results", value: "mx.b.test; spf=pass" }])).toBe("mx.a.test");
