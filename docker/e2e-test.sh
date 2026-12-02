@@ -197,6 +197,8 @@ ok "a Prompt email arrived with a working link; the form took the value; the Sou
 step "Step 4b: replies by email through an IMAP server"
 # Receive a test email, with the mail server pointed at the IMAP server's own SMTP port for the moment: it sends itself a
 # message with a plus address, reads it back and deletes it, so the mailbox is empty afterwards.
+# The mail tests share a limit of 3 a minute (#1851) and step 3 used it, so wait for a fresh minute.
+sleep 65
 drive receive-test
 ok "Receive a test email arrived and deleted its own message"
 drive reply-address
