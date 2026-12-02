@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, type KeyActor } from "./actor";
 import { db } from "./db";
+import { archiveMetric, restoreMetric } from "./archived-metrics";
+import { waitingForYou } from "./waiting-for-you";
 import { insertSealed } from "./sealed-columns";
 import { entryTitle, ownFormCode, schedule, type Schedule } from "./schedule";
 import { opened, workspace } from "./test/db-fixtures";
@@ -360,5 +362,30 @@ describe("opening a value due", () => {
     await action(w, { metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: sara, kind: "task", question: "Renegotiate the shipping rate" });
     const titles = flat(await schedule(w.actor(sara), {}, NOW)).map(entryTitle);
     expect(titles).toEqual(expect.arrayContaining(["Cost for October 2026 due", "Approve: Cost for October 2026", "Task: Renegotiate the shipping rate"]));
+  });
+});
+
+describe("archived Metrics", () => {
+  it("ask for nothing: not in the Schedule of their submitter, Owner or Stand-in, nor in Waiting for you, until restored", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ana = await w.person("member"); const ben = await w.person("member");
+    const m = await w.metric(sara, { name: "Revenue", created_at: "2026-09-01T00:00:00Z", workflow_id: await workflow(w, sara) });
+    await token(m.id, ana, { stand_in_id: ben });
+    await token(m.id, ben, { stands_in_for: ana, expires_at: STILL_VALID });
+    await token(m.id, sara);
+    // Ana is Away on November's Due Date (3 December), so that one goes to Ben; October's overdue one stays hers.
+    await db().from("away").insert({ user_id: ana, starts: "2026-12-01", ends: "2026-12-04" });
+    const span = { from: "2026-11-16", to: "2026-12-06" };
+    const people = [[sara, "owner"], [ana, "member"], [ben, "member"]] as const;
+    const names = async () => Promise.all(people.map(async ([p, role]) => flat(await schedule(w.actor(p, role), span, NOW)).filter((e) => e.metric?.name === "Revenue").length));
+    const waiting = async () => (await waitingForYou(w.actor(ana, "member"), NOW)).count;
+    const before = await waiting();
+    expect((await names()).every((n) => n > 0)).toBe(true);
+    expect(before).toBeGreaterThan(0);
+    await archiveMetric(w.actor(sara), m.id);
+    expect(await names()).toEqual([0, 0, 0]);
+    expect(await waiting()).toBe(0);
+    await restoreMetric(w.actor(sara), m.id);
+    expect((await names()).every((n) => n > 0)).toBe(true);
+    expect(await waiting()).toBe(before);
   });
 });
