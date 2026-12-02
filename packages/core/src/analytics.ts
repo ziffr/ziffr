@@ -9,7 +9,10 @@ import { INCLUDED_PACK_ORDER } from "./included-pack-order";
 import type { TemplateId } from "./types";
 
 /** A property's allowed values: a list of words, or any finite number, or true/false. Anything else is dropped. */
-type Allowed = readonly string[] | "number" | "boolean";
+/** A property is a fixed list of words, a number, yes/no, or fixed words plus one validated public slug (anything else becomes "custom"). */
+type Allowed = readonly string[] | "number" | "boolean" | { words: readonly string[]; slug: true };
+/** What a public Marketplace slug looks like; at most 63 characters. Checked here as well as where it is read (defence in depth). */
+export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 const ROLES = ["owner", "admin", "member", "guest"] as const;
 /** How a value or an answer arrived: the Source's own word (mail is "email", the web form "web"), a Feed or a program. */
@@ -30,8 +33,15 @@ export const MCP_TOOLS = [
 ] as const;
 /** The tool of an MCP call as it may be sent: a name on the fixed list, else "other". */
 export const mcpToolWord = (name: unknown): string => (typeof name === "string" && (MCP_TOOLS as readonly string[]).includes(name) ? name : "other");
-/** The Pack of a set-up as it may be sent: one of Ziffr's own Packs by its id (a public name), else "custom". */
-export const packWord = (packId: unknown, signed: unknown): string => (signed === true && typeof packId === "string" && (INCLUDED_PACK_ORDER as readonly string[]).includes(packId) ? packId : "custom");
+/** The Pack of a set-up as it may be sent: one of Ziffr's own Packs by its id, or a signed Marketplace Pack by its public slug
+ * (the part of its id after the handle, never a title or description); any other Pack (private, uploaded, made here) is "custom". */
+export const packWord = (packId: unknown, signed: unknown, source?: unknown): string => {
+  if (signed !== true || typeof packId !== "string") return "custom";
+  if ((INCLUDED_PACK_ORDER as readonly string[]).includes(packId)) return packId;
+  if (source !== "marketplace") return "custom";
+  const slug = packId.split("/")[1] ?? "";
+  return packId.split("/").length === 2 && SLUG_PATTERN.test(slug) ? slug : "custom";
+};
 /** How long a Prompt waited for its answer, as a word. */
 export const answerWait = (minutes: number): "under_1h" | "under_1d" | "over_1d" => (minutes < 60 ? "under_1h" : minutes < 1440 ? "under_1d" : "over_1d");
 /** A Source's word for the events: a Feed is told apart from other programs. */
@@ -55,7 +65,7 @@ export const EVENTS = {
   first_steps_step_done: { step: ["first_metric", "who_sends", "first_value", "ways_in_and_out"] },
   value_submitted: { channel: CHANNELS, on_time: "boolean" },
   prompt_answered: { channel: CHANNELS, minutes_to_answer: ["under_1h", "under_1d", "over_1d"] },
-  pack_set_up: { pack: ["custom", ...INCLUDED_PACK_ORDER], steps_done: "number" },
+  pack_set_up: { pack: { words: ["custom", ...INCLUDED_PACK_ORDER], slug: true }, steps_done: "number" },
   connector_connected: { kind: ["slack", "telegram", "teams", "feed"] },
   widget_added: { view: WIDGET_VIEWS },
   share_created: { kind: ["person", "group", "view_link"], on: SHARED },
@@ -87,6 +97,8 @@ export function allowedProps(event: string, props: Record<string, unknown> | und
       if (typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_NUMBER) out[key] = value;
     } else if (allowed === "boolean") {
       if (typeof value === "boolean") out[key] = value;
+    } else if ("slug" in allowed) {
+      out[key] = typeof value === "string" && (allowed.words.includes(value) || SLUG_PATTERN.test(value)) ? value : "custom";
     } else if (typeof value === "string" && allowed.includes(value)) out[key] = value;
   }
   return out;
