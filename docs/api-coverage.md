@@ -635,4 +635,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `runWorkflowsAsOf` (workflows.ts): what the schedule runs
 - `newMetricRefusal` (workspace-limits.ts): what the Metric functions use to refuse at a limit
 
+- `scheduleAroundToday` (schedule-now.ts): the Schedule for the week around today that Home, the menu badge and the Metrics list share in one request; a program reads the Schedule itself (spec 0080)
 - `metricListMarks` (metric-list-marks.ts): the Due or Late chip and open-action count on the Metrics list rows; a program reads the same from the Schedule and the actions endpoint (spec 0080)
