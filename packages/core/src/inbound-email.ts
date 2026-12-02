@@ -22,6 +22,7 @@ import { isPracticeWorkspace } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
+import { mailboxTokens } from "./mailbox";
 
 export { newText };
 
@@ -107,15 +108,16 @@ export async function inboundSigned(timestamp: string, signature: string, body: 
   return given.length === mac.length && timingSafeEqual(given, mac);
 }
 
-/** Reads a raw message (RFC 5322). Throws for anything that cannot be parsed. */
-export async function parseInbound(raw: ArrayBuffer | Uint8Array | string): Promise<InboundEmail> {
+/** Reads a raw message (RFC 5322). Throws for anything that cannot be parsed. With `mailboxAddress` the reply token is read the Mailbox's way (spec 0083). */
+export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailboxAddress?: string): Promise<InboundEmail> {
   const email = await PostalMime.parse(raw, { maxNestingDepth: 20 });
   const settings = await settingsInEffect();
   const domain = String(settings.ZIFFR_INBOUND_DOMAIN ?? "").toLowerCase();
   const recipients = [...(email.to ?? []), ...(email.cc ?? [])].flatMap((a) => ("group" in a && a.group ? a.group : [a])).map((m) => ("address" in m ? m.address : "") ?? "");
   if (email.deliveredTo) recipients.push(email.deliveredTo);
   // The token's letters keep their case (it is base64url); only the domain is compared without it.
-  const tokens = [...new Set(recipients.flatMap((r) => {
+  // Read from the Mailbox (spec 0083), the token is the text after the last plus of the mailbox's own address.
+  const tokens = mailboxAddress ? mailboxTokens(recipients, mailboxAddress) : [...new Set(recipients.flatMap((r) => {
     const m = /^reply\+([A-Za-z0-9_-]{32})@([^@\s]+)$/.exec(r.trim());
     return m && m[2].toLowerCase() === domain ? [m[1]] : [];
   }))];

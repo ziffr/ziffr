@@ -75,7 +75,7 @@ A Workspace cannot be closed or deleted from this page.
 
 ## Mailbox for replies
 
-Instead of a provider that forwards each reply, you can make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. This section holds its details; Ziffr does not read the mailbox yet: the details are saved now and used from the release that adds reading.
+Instead of a provider that forwards each reply, you can make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. Ziffr reads the mailbox every minute, hands each reply to the same step as a forwarded one, and deletes the message from the mailbox once the reply is saved. Use a mailbox only for Ziffr: a message that is not a reply to a Prompt (no code after the plus) is left alone, but everything Ziffr takes is deleted.
 
 - **Mailbox address**: the address of the mailbox. It must accept addresses with a plus, such as `ziffr+anything@company.com`. The address itself has no plus sign before the `@`: Ziffr adds its own.
 - **IMAP host**: the name of the IMAP server, such as `imap.company.com`, and nothing else: no port, user or `?options`.
@@ -83,7 +83,7 @@ Instead of a provider that forwards each reply, you can make one ordinary mailbo
 - **User**: what the mailbox's server asks you to sign in with, often the address.
 - **Password**: an app password where your provider requires one.
 
-Once all of address, host, user and password are saved, the section says "Working". From the release that reads the mailbox, replies are sent to its address with a plus and a code before the `@`, for example `ziffr+k3x9@company.com`; until then, and without a mailbox, replies go to the domain for replies as before.
+Once all of address, host, user and password are saved, the section says "Working". Replies are then sent to its address with a plus and a code before the `@`, for example `ziffr+k3x9@company.com`; without a mailbox, replies go to the domain for replies as before. A reply Ziffr holds for the person to confirm stays in the mailbox, flagged, until they confirm or 14 days pass; then it is deleted and they are told. If the mailbox cannot be read, nothing is deleted. The **Health** section shows the last successful check and, if it fails, why; after three failed minutes in a row the Installation Admins get one email, and one more when it works again.
 
 The password is a secret. Once saved, the page never shows it again, not even its last characters. To change it, type a new one; to keep it, leave the field empty. A host inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it, as for the mail server. A value set on the server wins and cannot be changed here.
 

@@ -65,7 +65,7 @@ function runUsageFeed() {
   });
 }
 
-// One turn a minute: deliveries on every fifth minute, Workflows on the hour.
+// One turn a minute: replies from the Mailbox, deliveries on every fifth minute, Workflows on the hour.
 let last = -1;
 setInterval(() => {
   writeFileSync(ALIVE, "");
@@ -74,6 +74,8 @@ setInterval(() => {
   if (minute === last) return;
   last = minute;
   if (now.getUTCMinutes() % 5 === 0) void call("deliveries");
+  // Replies by email through the Mailbox (spec 0083): every minute; with no Mailbox set up the job answers "off" at once.
+  void call("replies");
   // Workspace Keys (spec 0028): every five minutes, two past, the rows still in clear are sealed a little at a time; a
   // turn with nothing to do is a few counts, and without ZIFFR_SECRETS_KEY it only answers that it waits.
   if (now.getUTCMinutes() % 5 === 2) void call("workspace-keys");
@@ -96,4 +98,4 @@ setInterval(() => {
   if (now.getUTCHours() === 2 && now.getUTCMinutes() === 40) void call("retention");
 }, 15_000);
 writeFileSync(ALIVE, "");
-console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, deliveries and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
+console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);

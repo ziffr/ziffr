@@ -1,0 +1,119 @@
+// The way into the Mailbox (spec 0083, ticket 2; GLOSSARY: Mailbox): a small interface the poller works against, so its
+// rules are tried with a fake, and the one real client, over IMAP with TLS only and the certificate checked. The client
+// is told the address that checkedMailHost found and the host's name for the certificate, so a name that changes its
+// address after it was checked reaches nothing new. The password stays inside the connection: nothing here logs it, a
+// message's words or a header, and a failure is turned into plain words (mailboxFailureWords) before it leaves.
+import { ImapFlow } from "imapflow";
+import type { Mailbox } from "./mailbox";
+
+/** What the poller learns about a message without reading it: its place, size, flags, Message-ID, who it is from and the addresses it was sent to (To and Cc). */
+export type MailboxMessage = { uid: number; size: number; flagged: boolean; messageId: string | null; from: string | null; to: string[] };
+
+/** One open connection to the Mailbox's inbox. */
+export interface MailboxSession {
+  /** The messages not yet seen, oldest first, at most MAILBOX_SCAN_LIMIT of them, summarised from their envelopes only. */
+  unseen(): Promise<MailboxMessage[]>;
+  /** The messages that carry the flag held replies are given. */
+  flagged(): Promise<MailboxMessage[]>;
+  /** The whole message, or null when it is larger than `maxBytes`. */
+  source(uid: number, maxBytes: number): Promise<Uint8Array | null>;
+  /** Marks a message seen and flagged, so it is not taken again and the person can tell it waits. */
+  hold(uid: number): Promise<void>;
+  /** Deletes a message: marks it deleted and expunges it. */
+  remove(uid: number): Promise<void>;
+  /** Ends the connection; never throws. */
+  close(): Promise<void>;
+}
+
+/** Where to connect: the checked address, the name TLS checks the certificate against (absent for an address typed as one), the port and the login. */
+export type MailboxTarget = { address: string; servername?: string; port: number; user: string; password: string };
+
+/** Opens a session; the real one is imapflowConnector, tests put in a fake. */
+export type MailboxConnector = (target: MailboxTarget) => Promise<MailboxSession>;
+
+/** The most envelopes looked at in one run: a mailbox with a great deal of other mail in it is not read to its end. */
+export const MAILBOX_SCAN_LIMIT = 500;
+
+type Failing = { authenticationFailed?: boolean; code?: string; responseText?: string; message?: string };
+
+/** What went wrong with the mailbox, in plain words, from whatever the connection threw. Never carries the server's own
+ * text, the user or the password. */
+export function mailboxFailureWords(e: unknown): string {
+  const f = (e ?? {}) as Failing;
+  const code = String(f.code ?? "");
+  if (f.authenticationFailed || code === "AUTHENTICATIONFAILED" || code === "AUTHORIZATIONFAILED") return "The mailbox did not accept the user or password.";
+  if (code === "ENOTFOUND" || code === "EDNS" || code === "EAI_AGAIN") return "The mailbox host was not found.";
+  if (code === "EPRIVATEHOST") return "The mailbox host is inside this server's own network.";
+  if (code === "ECONNREFUSED") return "The mailbox host refused the connection; the port may be closed.";
+  if (code === "ETIMEDOUT" || code === "ETIMEOUT" || code === "ESOCKETTIMEDOUT" || code === "ECONNRESET") return "The mailbox did not answer in time.";
+  if (/^(ERR_TLS|CERT_|DEPTH_ZERO|UNABLE_TO_|SELF_SIGNED|HOSTNAME_MISMATCH|ERR_SSL)/.test(code) || /certificate|tls|ssl/i.test(String(f.message ?? ""))) return "The mailbox's certificate could not be trusted, or it does not speak TLS on that port.";
+  return "The mailbox could not be read.";
+}
+
+const addressesOf = (list: { address?: string }[] | undefined) => (list ?? []).flatMap((a) => (a.address ? [a.address] : []));
+
+/** The real connector: IMAP over TLS (never plain text, never STARTTLS), the certificate checked against the host's name. */
+export const imapflowConnector: MailboxConnector = async (t) => {
+  const client = new ImapFlow({
+    host: t.address,
+    port: t.port,
+    secure: true,
+    servername: t.servername,
+    tls: { rejectUnauthorized: true, servername: t.servername },
+    auth: { user: t.user, pass: t.password },
+    logger: false,
+    disableAutoIdle: true,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 60_000,
+  });
+  // An error event with no listener would end the process; the failure shows in the call that was waiting.
+  client.on("error", () => {});
+  await client.connect();
+  let lock: { release(): void };
+  try {
+    lock = await client.getMailboxLock("INBOX");
+  } catch (e) {
+    await client.logout().catch(() => {});
+    throw e;
+  }
+  const summarise = async (uids: number[]): Promise<MailboxMessage[]> => {
+    const out: MailboxMessage[] = [];
+    if (!uids.length) return out;
+    for await (const m of client.fetch(uids, { uid: true, envelope: true, size: true, flags: true }, { uid: true })) {
+      out.push({ uid: m.uid, size: Number(m.size ?? 0), flagged: m.flags?.has("\\Flagged") ?? false, messageId: m.envelope?.messageId ?? null, from: addressesOf(m.envelope?.from)[0]?.toLowerCase() ?? null, to: [...addressesOf(m.envelope?.to), ...addressesOf(m.envelope?.cc)] });
+    }
+    return out.sort((a, b) => a.uid - b.uid);
+  };
+  return {
+    async unseen() {
+      const found = (await client.search({ seen: false }, { uid: true })) || [];
+      return summarise(found.sort((a, b) => a - b).slice(0, MAILBOX_SCAN_LIMIT));
+    },
+    async flagged() {
+      const found = (await client.search({ flagged: true }, { uid: true })) || [];
+      return summarise(found.slice(0, MAILBOX_SCAN_LIMIT));
+    },
+    async source(uid, maxBytes) {
+      const { content } = await client.download(String(uid), undefined, { uid: true, maxBytes: maxBytes + 1 });
+      const parts: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of content) {
+        size += chunk.length;
+        if (size > maxBytes) { content.destroy(); return null; }
+        parts.push(chunk as Buffer);
+      }
+      return new Uint8Array(Buffer.concat(parts));
+    },
+    async hold(uid) {
+      await client.messageFlagsAdd(String(uid), ["\\Seen", "\\Flagged"], { uid: true });
+    },
+    async remove(uid) {
+      await client.messageDelete(String(uid), { uid: true });
+    },
+    async close() {
+      lock.release();
+      await client.logout().catch(() => {});
+    },
+  };
+};
