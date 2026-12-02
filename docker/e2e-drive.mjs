@@ -186,7 +186,11 @@ async function firstUse() {
   let r = await api("POST", "/people", { name: "Sam Submitter", email: state.submitter });
   must(r.status === 201, `adding the Contact failed: ${r.status} ${JSON.stringify(r.json)}`);
   const contact = r.json.id;
-  r = await api("POST", "/workflows", { name: "Daily ask", asking: { hour: null, days: { kind: "every_day" } }, steps: [{ type: "remind", days_before: 1 }] });
+  // Due without waiting for the hour: a person sets "Workflows run at" on the Workspace settings page (the Workspace's
+  // clock); hour 0 has always come. The Workflow has no Asking Schedule of its own, so the Workspace's daily run asks.
+  const clock = await action("/settings/workspace", "setWorkspaceClock", [{ timeZone: "UTC", runHour: 0, weekStart: 1 }]);
+  must(clock.value && !clock.value.error, `setting the Workspace's run hour on the settings page failed: ${JSON.stringify(clock.value)}`);
+  r = await api("POST", "/workflows", { name: "Daily ask", steps: [{ type: "remind", days_before: 1 }] });
   must(r.status === 201, `making the Workflow failed: ${r.status} ${JSON.stringify(r.json)}`);
   await wipe(MAIL2);
   // Values only through the form link, and only from the Contact.
