@@ -13,6 +13,7 @@ Each Metric says which **Sources** it accepts. You can turn on several for the s
 | **Email** | People who live in their inbox | Replies to the Prompt email with the number |
 | **Slack** | Teams that work in Slack | Replies in the thread of Ziffr's direct message |
 | **Telegram** | People who live on their phone, such as shop owners, field teams and freelancers | Replies to the message from Ziffr's bot with the number, after connecting their Telegram once |
+| **Quick add** | Anyone who submits to the Metric, without being asked | Writes the Metric's name and a value in a private chat, an email to their own Quick add address or the **Send a value** page. Ziffr records it, or asks where it is unsure. An Owner or Admin can turn it off in [Workspace settings](16-workspace-settings.md#quick-add) |
 | **A Feed** | Numbers that already sit in another system, such as a CRM, a shop or a data warehouse | Nothing: the Feed sends the numbers on a schedule |
 | **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. **Workspace → Connectors → Send values** has the call to copy for each of your Metrics |
 | **An AI assistant** | People who already work with an assistant such as Claude | Asks the assistant to look up or send in a number |
@@ -70,11 +71,13 @@ A **Connector** links Ziffr to an outside service people already use. Through it
 
 - **Email** sends real messages in the look of your team default Theme: its logo (a PNG or JPEG; otherwise the Workspace's name), accent colour and footer, readable in light and dark mode, with the same words as plain text beside it. Links are buttons or a few words, not long addresses. Replies record the number, answer in a Thread or propose a Correction. See [Decks and Themes](14-decks-and-themes.md#outside-the-app).
 - **Slack** is connected once per Workspace by an Owner or Admin. Ziffr then sends direct messages with a side bar in the Theme's accent colour; people answer in the message's thread or press a button: to approve an Unusual Value, to enter all the numbers of one message (**Enter all**), or to answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**). Slack's bot name and icon are set with the Slack app. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
+- **Telegram** reaches only people who linked their own account. It is turned on per Workspace.
+- **Microsoft Teams** is a preview: it is offered only where whoever runs this Ziffr switched it on, and an Owner or Admin connects it to a Workspace once ([Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 - **WhatsApp** and **ticket systems** are not live yet. Their Connectors are there so you can try how it would work: the Connectors page lets you play the other side.
 
 Each person sets a **Delivery Preference** under **Your Deliveries**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 
-Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent.
+The Outbox shows the newest 20 messages and a **Show older** button for the rest. A Guest sees on Connectors only the Channels page, with their own chat-account links, and the Outbox, not the Workspace's channel cards. Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent.
 
 ### Send yourself a test message
 
@@ -90,4 +93,7 @@ To check how Ziffr reaches you, send yourself a **Test Message** by email, Slack
 - **Dashboards and decks** are shared inside the team with Shares.
 - **View Links** show one dashboard or deck to someone outside the team, such as an investor or your advisory board, without a login. A View Link ends on a set date, can be revoked, and shows either live numbers or the numbers as they were when it was made.
 - **Decks** are exported as PowerPoint or PDF for meetings and email.
+- **Webhooks** send a program signed messages about what happens in the Workspace, such as a task given or a value recorded. An Owner or Admin sets a Workspace Webhook; where the Workspace allows it, a person adds a **Personal Webhook** that hears only what they may see ([Your Webhooks](17-your-settings.md#your-webhooks)).
+- **Alerts** tell one person, through their Delivery Preference, when a Metric's latest value crosses a level they chose ([Your Alerts](17-your-settings.md#your-alerts)).
+- **Calendar Links** show a person's Schedule in their calendar app, as all-day entries that link into Ziffr. Anyone with the address sees what it shows ([Your settings](17-your-settings.md)).
 - **Programs** can read Metrics and dashboards through the API with an Access Key, limited to what the key's person may see.

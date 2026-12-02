@@ -3,6 +3,10 @@
 
 You rarely have to start from an empty page in Ziffr. Several kinds of starting points help you describe Metrics, draw them and build dashboards. All of them are copied when you use them: changing the starting point later does not change what you already made.
 
+## Packs
+
+A **Pack** is a file of ready-made things to add to a Workspace: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Installing one copies its things into the Workspace and makes no Metric until a person sets it up. Where you make a Metric, a dashboard or a Workflow, Owners and Admins also find **From a Pack…** (on an empty page, **Start from a Pack**), which opens [Packs](19-packs.md).
+
 ## The Metric Catalog
 
 The **Metric Catalog** is a library of ready-made Metric descriptions, grouped by area: Finance, Sales, Customers, Marketing, Product, Operations, Support and People. Each one already says what the number means, its unit, how often it is counted, whether higher or lower is better, and a sensible target range.
@@ -37,7 +41,10 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | 7 in 10 | The largest share as ten figures |
 | | Annotated line | The trend with callouts at moments that matter |
 | | Composed | A frame around one or more panels: period bars, bridges, small multiples |
+| View Designs | View Design | A View your Workspace or a Pack added as a View Design, drawn the way its design says. Offered where the Workspace has one |
 | Layout | Free layout | Widgets, text, arrows and shapes placed freely, like on a slide. Only where Ziffr has a license key for the slide editor |
+
+A [Slide Element](14-decks-and-themes.md#slide-elements) is a part of a slide, drawn in the deck's Theme. It is offered on a deck's slides only, never as a Widget.
 
 A dashboard also offers the [Note widget](12-dashboards.md#note-widget), your own words beside the numbers. It is no template: templates keep no notes.
 

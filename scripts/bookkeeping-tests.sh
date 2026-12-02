@@ -11,3 +11,6 @@ node --test scripts/screen-check.test.mjs
 node scripts/screen-check.mjs
 pnpm --filter @ziffr/core exec vitest run src/api-coverage.test.ts src/extensions.test.ts src/catalogue.test.ts
 pnpm --filter @ziffr/web exec vitest run src/app/demo-read-only-table.test.ts src/app/api/v1/openapi.test.ts src/lib/help-index.test.ts src/lib/user-guide-render.test.ts src/lib/route-tiers.test.ts
+# Every ZIFFR_ variable that code reads is in a doc or in the allowlist with a reason (ticket #1737).
+node --test scripts/check-env-docs.test.mjs
+node scripts/check-env-docs.mjs

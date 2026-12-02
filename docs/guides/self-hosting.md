@@ -137,7 +137,7 @@ Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every
 
 Open Ziffr, sign in with an email link, and create a workspace: you are its Owner. To run the Installation from the page as well, claim it at `/installation` with the setup code from the log ([Installation settings](#installation-settings)). On the Team page, set the workspace's time zone and the hour its Workflows run, and invite the others.
 
-A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
+A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. To let people make their own Packs (**My Packs**, see [Packs](packs.md)), set `ZIFFR_PACK_DRAFTS=1`; it is off unless set. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
 
 ## Installation settings
 
@@ -528,6 +528,30 @@ Worked examples, each one **Add an Announcement**:
 Before every release, `docker/e2e-test.sh` installs the image into an empty folder and walks the path of a new operator the way a person would: it claims the Installation with the setup code from the server log, signs in through the emailed link, sets up email on the Installation settings page and sends its test email, breaks the mail server (wrong password, wrong host) and checks that the page says why in plain words, makes a Workspace, a Metric and a Workflow, opens the form link from the Prompt email and submits a value, checks that the Source and Submitter rules held, checks that the background jobs ran, takes the backup described under [Backups](#backups), wipes everything and restores it, and upgrades a running install from the previous release. Mailpit is the only mail server, so nothing leaves the machine. Run it yourself with `ZIFFR_IMAGE=ziffr:candidate sh docker/e2e-test.sh`. It sets `ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1`, as you must if your mail server is inside your own network: the settings page refuses private addresses without it.
 
 **What it does not prove.** Mail that arrives in Mailpit says the settings work, not that real inboxes accept it. Whether your mail lands in the inbox or in spam depends on your domain's SPF, DKIM and DMARC records and on your provider, none of which a test on one machine can see. Check them with your provider's own tools, such as [Google's Admin Toolbox](https://toolbox.googleapps.com/apps/checkmx/) or [mail-tester.com](https://www.mail-tester.com/), and send a test email from the settings page to an address you own. The test also does not cover real providers, your own domain and certificates, other databases than the bundled one, or the load of real use. Health shows a mail server as working when it is set, and only reports failed messages once some have failed, so a wrong password shows on the settings page's test email first.
+
+## Other variables
+
+These variables are read by the Docker files, the installer and the scheduler rather than listed on the Installation settings page. Names and meaning only: never put a secret value in a document or a log. A script (`node scripts/check-env-docs.mjs`) fails the pull request when code reads a `ZIFFR_` variable that no doc names, unless it is a variable for developers, tests or CI.
+
+**Any setting can have a default.** A setting `ZIFFR_NAME` that the page knows also reads `ZIFFR_NAME_DEFAULT` as the last choice: the environment wins, then the value saved on the page, then the `_DEFAULT`. Docker uses it for the mail sender, the Mailpit address and the demo, so the page can still change them. Trial limits work the same way: `ZIFFR_TRIAL_LIMIT_<NAME>_DEFAULT` is the default of `ZIFFR_TRIAL_LIMIT_<NAME>` in the [table above](#trials-are-hosted-ziffrs).
+
+| Variable | Used by | What it does | Default or required |
+| --- | --- | --- | --- |
+| `ZIFFR_MAIL_FROM_DEFAULT` | the app | The sender of Ziffr's emails, as a default the Installation settings page may change. Docker writes it unless you set `ZIFFR_MAIL_FROM` | Docker: a sender on your domain. Elsewhere unset |
+| `ZIFFR_TELEGRAM_BOT_TOKEN_DEFAULT` | the app | A Telegram bot token used when no `ZIFFR_TELEGRAM_BOT_TOKEN` is set and none is saved on the page. Ziffr then registers its own address with Telegram, so the bot's answers come here | Optional, unset |
+| `ZIFFR_DEMO_DEFAULT` | the app | Whether the login page offers the demo, as a default the page may change. Docker writes it where `ZIFFR_DEMO` is not set in the settings file | Docker: on for a laptop, off on a domain |
+| `ZIFFR_TRIAL_DAYS_DEFAULT` | the app | The default of `ZIFFR_TRIAL_DAYS`, the days a trial lasts. Read only with `ZIFFR_CLOUD_KEY` set; without it, a value here makes no Workspace at all, as `ZIFFR_TRIAL_DAYS` does | Optional, hosted Ziffr only |
+| `ZIFFR_TRIAL_LIMIT_ASSISTANTS_DEFAULT`, `ZIFFR_TRIAL_LIMIT_FEEDS_DEFAULT` | the app | The defaults of two Trial Limits, as in the sentence above. The other limits have a `_DEFAULT` of their own in the same way | Optional, hosted Ziffr only |
+| `ZIFFR_TRIAL_CLEANUP` | the scheduler | `0` stops the hourly call that ends trials and deletes their data after the grace days. Any other value, or none, leaves it on | On |
+| `ZIFFR_DEMO_RESET` | the scheduler | `0` stops the demo's reset job: the nightly seed (03:30 UTC) and, where visitors may change the demo, the 15-minute reset | On |
+| `ZIFFR_SETTINGS_FILE` | the Docker entrypoint | The file in the `keys` volume that holds one service's settings. Docker sets it for each service; the entrypoint reads that file and keeps any setting the service was given directly | Set by `compose.yml`; leave it alone |
+| `ZIFFR_KEYS_DIR` | the Docker setup and migration | The folder of the `keys` volume, where the made keys and settings files live | `/keys` |
+| `ZIFFR_DB_URL` | the Docker migration | The address of the database that the migration job applies the migrations to. Holds the database password, so treat it as a secret. Docker writes it into the migration job's settings file; with your own Supabase project you run `supabase db push` yourself | Written by Docker |
+| `ZIFFR_AUTH_DB_PASSWORD`, `ZIFFR_REST_DB_PASSWORD` | the Docker database | The passwords of the database roles that Supabase Auth and the REST service sign in as. Docker makes them on the first start and passes them only to the database container | Made by Docker; do not set |
+| `ZIFFR_DIR` | the installer | The folder the installer puts Ziffr in when it has no terminal to ask in | `./ziffr` |
+| `ZIFFR_COMPOSE_URL` | the installer | Where the installer downloads `compose.yml` from. Use it to test an installer against a compose file of your own | The compose file of the same release on GitHub |
+| `ZIFFR_NONINTERACTIVE` | the installer | Any value: the installer asks nothing, even on a terminal, and takes `ZIFFR_DIR`, `ZIFFR_DOMAIN`, `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM` from the environment | Unset: asks on a terminal |
+| `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` when it measures a demo (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
 
 ## Upgrading
 

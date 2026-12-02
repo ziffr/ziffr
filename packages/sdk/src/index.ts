@@ -296,6 +296,30 @@ export type FeedMetric = {
 /** The Feed a Feed Key acts for, the month the workspace's year starts in, and its Metrics. */
 export type FeedOverview = { name: string; year_start_month: number; metrics: Page<FeedMetric> };
 
+/** The days a Usage call covers: YYYY-MM-DD, `to` at most yesterday (UTC), at most 400 days after `from`; defaults are the last 30 days. */
+export type UsageRange = { from?: string; to?: string };
+
+/** One day of a Workspace's own Usage figures (GET /usage): counts only; a figure left out is named in `withheld`. */
+export type WorkspaceUsageDay = { day: string } & Partial<Record<
+  | "workspace_values" | "workspace_views_dashboards" | "workspace_views_decks" | "workspace_views_metrics"
+  | "workspace_values_web" | "workspace_values_email" | "workspace_values_slack" | "workspace_values_telegram" | "workspace_values_api" | "workspace_values_feed" | "workspace_values_mcp"
+  | "workspace_metrics" | "workspace_metrics_without_values" | "workspace_metrics_not_opened" | "workspace_dashboards_not_opened" | "workspace_decks_not_opened" | "workspace_submitters_without_values" | "workspace_archive_suggestions",
+  number
+>>;
+
+/** What GET /usage answers: the days asked for, the state as of the call, and the names of figures left out. */
+export type WorkspaceUsage = { days: WorkspaceUsageDay[]; state: WorkspaceUsageDay; withheld: string[] };
+
+/** One day of the Installation's Usage figures (GET /installation/usage): whole counts, never a name, person or value. */
+export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; withheld: string[] } & Partial<Record<
+  | "workspaces" | "workspaces_created" | "trials_started" | "trials_kept" | "trials_closed" | "sizes_booked" | "workspaces_deleted"
+  | "people" | "signups" | "people_active_7d" | "workspaces_active_7d"
+  | "metrics" | "metrics_archived" | "dashboards" | "widgets" | "decks" | "workflows" | "feeds" | "packs_installed"
+  | "api_calls" | "emails_sent" | "views_dashboards" | "views_decks" | "views_metrics"
+  | "workspaces_trial" | "workspaces_free" | "workspaces_paid" | "values_web" | "values_email" | "values_slack" | "values_telegram" | "values_api" | "values_feed" | "values_mcp" | "feed_calls" | "mcp_calls",
+  number
+>>;
+
 /** What GET /workspace answers: the month the workspace's fiscal year starts in, 1 (January) to 12, and how it writes numbers. */
 export type Workspace = {
   year_start_month: number; number_style: "1,234.5" | "1.234,5" | "1 234,5" | "1'234.5";
@@ -792,6 +816,12 @@ export class Ziffr {
     /** Lets the person in as a Member (true) or declines (false). */
     decide: async (id: number, approve: boolean): Promise<{ id: number; approved: boolean }> => (await this.request<{ id: number; approved: boolean }>("POST", `/join-requests/${id}`, undefined, { approve })).body,
   };
+
+  /** The Workspace's own Usage figures (scope usage:read; a program's key whose creator is an Owner or Admin). */
+  usage = (range: UsageRange = {}): Promise<WorkspaceUsage> => this.get<WorkspaceUsage>("/usage", range);
+
+  /** The Installation's daily Usage figures. Needs a Usage Key given as `accessKey`; any other key is answered 404. */
+  installationUsage = async (range: UsageRange = {}): Promise<InstallationUsageDay[]> => (await this.get<{ days: InstallationUsageDay[] }>("/installation/usage", range)).days;
 
   /** Shares (scope shares:write; only a program's own key, never an assistant's). Only the owner shares. */
   readonly shares = {

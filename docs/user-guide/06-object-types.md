@@ -33,8 +33,8 @@ This chapter lists the kinds of things you meet in Ziffr, what each one is for, 
 | --- | --- | --- |
 | **Workflow** | The path a value takes each period: ask, remind, escalate, check, approve, lock. Several Metrics can share one | Owners, Admins and Members |
 | **Prompt** | The scheduled message asking for a value: "How many deals today?" | Ziffr, from the Workflow |
-| **Connector** | A link to an outside service, such as email or Slack, through which Ziffr reaches people | Owners and Admins connect it |
-| **Source** | A way a Metric accepts values: form link, email, Slack, the API | The Metric's Owner and Editors turn it on |
+| **Connector** | A link to an outside service, such as email, Slack, Telegram or Teams, through which Ziffr reaches people | Owners and Admins connect it |
+| **Source** | A way a Metric accepts values: form link, email, Slack, Telegram, Teams, the API | The Metric's Owner and Editors turn it on |
 | **Feed** | A program that brings in values from another system, such as a CRM | Owners and Admins |
 | **Approval** | Confirming, correcting or sending back an Unusual Value | The Approvers in the Workflow |
 | **Lock** | A finished period that takes no more values without Approval | The Workflow, or the Metric Owner |
@@ -52,7 +52,7 @@ This chapter lists the kinds of things you meet in Ziffr, what each one is for, 
 
 | Thing | What it is | Who makes it |
 | --- | --- | --- |
-| **Workspace** | One team's own space, with its people, Metrics, dashboards, decks and settings | Anyone who signs up |
+| **Workspace** | One team's own space, with its people, Metrics, dashboards, decks and settings | Anyone who signs up; on hosted Ziffr a new one is a Trial Workspace, and an Installation Admin can make a Practice Workspace of made-up people to try Ziffr in |
 | **Member, Guest, Admin, Owner** | The Workspace Roles: what a person may do in the Workspace as a whole | Owners and Admins assign them |
 | **Contact** | A person without a login who sends in values, such as an outside bookkeeper | Owners and Admins |
 | **Invitation** | An offer to join the Workspace, by email or as a link | Owners and Admins |

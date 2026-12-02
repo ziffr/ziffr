@@ -17,7 +17,7 @@ On a Ziffr that is only a public demo, the page is called **Try Ziffr**. It has 
 | Option | What it does |
 | --- | --- |
 | **Work email** | The address you sign in with |
-| **Send me a sign-in link** | Ziffr emails you a link. Open it, or choose the **Sign in to Ziffr** button in the email, to sign in. It works once, for an hour. |
+| **Send me a sign-in link** | Ziffr emails you a link. Open it, or choose the **Sign in to Ziffr** button in the email, to sign in. It works once, for an hour. | Once the link is sent, the page shows only **Check your email** with the address it went to.
 | **Continue with** Google, Microsoft, GitHub or LinkedIn | Shown only for the ways of signing in your Ziffr has set up. Signs you in with that account. |
 | **Try the demo** | Opens the demo without an account, where your Ziffr offers it |
 
@@ -27,7 +27,7 @@ If the link cannot be sent, the page says why under the button, such as **The li
 
 If your account is a [Blocked User](18-installation-settings.md#users)'s, you are signed out everywhere and cannot sign in; ask whoever runs your Ziffr. Where the Ziffr has an [Admin Address](18-installation-settings.md#an-address-of-its-own), its Installation Admins sign in there separately; that page offers no demo, and **Installation settings** in their menu leads to it.
 
-After you ask for a link, the page says "Check your inbox". For a link that was used or does not work, it says to ask for a new one. After many requests in a short time, Ziffr asks you to wait a minute.
+After you ask for a link, the page says "Check your email". For a link that was used or does not work, it says to ask for a new one. After many requests in a short time, Ziffr asks you to wait a minute.
 
 Your address counts as proven when you signed in with the email link or a provider that proves it, such as Google. A proven address is what an email Invitation and Domain Joining check.
 
@@ -53,11 +53,11 @@ On hosted Ziffr (the Ziffr you reach at ziffr.net) three links sit at the foot o
 
 Choose **Try the demo** on the sign-in page. If you are already signed in, Ziffr first asks **Open the demo?**: nothing you do there is saved, so your own numbers belong in your own Workspace. (A signed-in person only sees this on a Ziffr that is not a demo and nothing else, where the demo is always read-only.) Choose **Open the demo**, or **Stay in my workspace**.
 
-While you are in the demo, the footer of the sidebar shows your menu with **Viewing as**, your own pages and **Leave the demo**.
+While you are in the demo, the footer of the sidebar shows your menu with **View the demo as**, your own pages and **Leave the demo**.
 
 | Control | What it does |
 | --- | --- |
-| **Viewing as** | Pick one of the made-up people, shown by first name and Workspace Role, such as "Ben, Admin". The demo has an Owner (Sara), an Admin (Ben), Members and a Guest (Greta, an outside bookkeeper who sees only two Metrics and a dashboard shared with her). Ziffr then shows exactly what that person sees and lets you act as them. |
+| **View the demo as** | The menu's trigger reads "Viewing as" and the Workspace Role you look at, such as "Viewing as admin". Pick one of the made-up people. The demo has an Owner (Sara), an Admin (Ben), Members and a Guest (Greta, an outside bookkeeper who sees only two Metrics and a dashboard shared with her). Ziffr then shows exactly what that person sees and lets you act as them. |
 | **Leave the demo** | Ends the visit. You go back to signing in, or to your own Workspace if you are signed in. |
 
 ### Demo controls
@@ -79,7 +79,7 @@ In the demo, the **Guided tour** is a card at the top of [Home](07-getting-start
 The tour reads first, because a demo is mostly for looking:
 
 1. **Look at a dashboard** and click a number to see its history.
-2. **See what others see**: switch **Viewing as** to Anna and to the Guest.
+2. **See what others see**: switch **View the demo as** to Anna and to the Guest.
 3. **Analyze**: run a Recipe and look at what it finds.
 4. **Open a deck** and click through its slides.
 5. **Capture a value** by answering a Slack Prompt, and send a second one to see the Submission Rule. Where visitors may change the demo, the answer is recorded and the dashboard moves.
@@ -91,7 +91,7 @@ A Guest gets a shorter tour of three steps, since they create nothing: **Look at
 
 ## The sidebar
 
-The sidebar is on every page once you are in a Workspace. At its top is the Ziffr wordmark, which leads home (only the Z mark while the sidebar is shrunk to icons), then the Workspace switcher, then a **Search** field (Ctrl+K), [**Home**](07-getting-started.md#home) with its count (the number of things in **Waiting for you**), Dashboards (with the dashboards you pinned under it, or in the demo a few already pinned, see [Pinning a dashboard](12-dashboards.md#pinning-a-dashboard)), Metrics, **Schedule** (no count of its own), Decks, Analyze and one **Workspace** row that opens **Members and Groups**, **Workflows**, **Connectors**, **Packs** (for Owners and Admins, and for Members while [My Packs](19-packs.md#my-packs) is switched on; not in the demo, where it stays under Settings) and **Settings** (closed unless you are on one of them; Guests do not see it). **Help** (it opens the user guide beside the page, see [Help beside the page](#help-beside-the-page)) and your own menu (**Your profile**, **Appearance**, **Your Deliveries**, **Your Alerts**, **Connected assistants**, **Setup Guide** while it applies to you (see [The Setup line](07-getting-started.md#the-setup-line-and-opening-by-itself)), and **Installation settings** for Installation Admins) sit at its bottom. The page is a card beside it, and in the demo, **Viewing as** sits in the footer where your own menu is (on a phone, in the bar at the top) and **Leave the demo** with it (on a phone, in **More**), with **Your profile**, **Appearance**, **Your Deliveries** and **Your Alerts** to look at (read-only, as the demo is; there is no Connected assistants). Ctrl+B (or the button at the top of the card) shrinks the sidebar to icons; hover or focus an icon to see its name. Details open beside the page instead of replacing it: **Details** on a row of the Metrics list, and **Alert me…** on a Metric's page. On a phone, a bar at the bottom has Home (with the same count), Dashboards, Metrics, Search and More; **More** lists only what the bar does not: your pinned dashboards, **Schedule** first, then Decks, Analyze, the Workspace as one row that opens its pages (Packs among them), **Help** and your own pages (in the demo, the same four). For how search works, see [Search](#search).
+The sidebar is on every page once you are in a Workspace. At its top is the Ziffr wordmark, which leads home (only the Z mark while the sidebar is shrunk to icons), then the Workspace switcher, then a **Search** field (Ctrl+K), [**Home**](07-getting-started.md#home) with its count (the number of things in **Waiting for you**), Dashboards (with the dashboards you pinned under it, or in the demo a few already pinned, see [Pinning a dashboard](12-dashboards.md#pinning-a-dashboard); where visitors may change the demo, your pins and main dashboard are kept in your own browser), Metrics, **Schedule** (no count of its own), Decks, Analyze and one **Workspace** row that opens **Members and Groups**, **Workflows**, **Connectors**, **Packs** (for Owners and Admins, and for Members while [My Packs](19-packs.md#my-packs) is switched on; not in the demo, where it stays under Settings) and **Settings** (closed unless you are on one of them). Guests have no **Workspace** row at all. **Help** (it opens the user guide beside the page, see [Help beside the page](#help-beside-the-page)) and your own menu (**Your profile**, **Appearance**, **Your Deliveries**, **Your Alerts**, **Connected assistants**, **Setup Guide** while it applies to you (see [The Setup line](07-getting-started.md#the-setup-line-and-opening-by-itself)), and **Installation settings** for Installation Admins) sit at its bottom. The page is a card beside it, and in the demo, **View the demo as** sits in the footer where your own menu is (on a phone, in the bar at the top) and **Leave the demo** with it (on a phone, in **More**), with **Your profile**, **Appearance**, **Your Deliveries** and **Your Alerts** to look at (read-only, as the demo is; there is no Connected assistants). Ctrl+B (or the button at the top of the card) shrinks the sidebar to icons; hover or focus an icon to see its name. Details open beside the page instead of replacing it: **Details** on a row of the Metrics list, and **Alert me…** on a Metric's page. On a phone, a bar at the bottom has Home (with the same count), Dashboards, Metrics, Search and More; **More** lists only what the bar does not: your pinned dashboards, **Schedule** first, then Decks, Analyze, the Workspace as one row that opens its pages (Packs among them), **Help** and your own pages (in the demo, the same four). For how search works, see [Search](#search).
 
 Ziffr works best on a phone once you install it: it then opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 
@@ -248,7 +248,7 @@ Your **Delivery Preference** for each kind of message:
 | **Prompts and reminders** | Prompts asking you for a value (only by ways the Metric accepts values by, otherwise the first of Slack, Teams, Telegram and email that reaches you), and reminders of tasks that are due. This is the one kind you can give up to three ways, see below |
 | **Replies and updates** | Replies in a Thread, proposed Corrections, decisions and tasks that were closed |
 
-For each, pick **Email**, **Slack**, **Teams** (a [preview](16-workspace-settings.md#microsoft-teams)), **Telegram**, **WhatsApp** or **Ticket system**, or leave it at **Team default** (which shows what the team default is). Owners and Admins set the team default on the Connectors page. A change is saved at once.
+For each, pick **Email**, **Slack**, **Teams** (a [preview](16-workspace-settings.md#microsoft-teams), offered only where whoever runs this Ziffr switched the preview on), **Telegram**, **WhatsApp** or **Ticket system**, or leave it at **Team default** (which shows what the team default is). Owners and Admins set the team default on the Connectors page. A change is saved at once.
 
 **Prompts and reminders** can go by up to three ways at once, for example Slack, Telegram and email. Pick the first way, then **Also by** a second and a third. The order matters: a Prompt goes by every way in your list at the same time, and the first answer on any of them counts. The other messages are updated where the app allows it ("Answered on Telegram: 3" on Slack and Telegram; an email's form link says **Already answered**), and an answer that comes later on another way follows the Metric's Submission Rule and is never dropped without a word. Reminders of a missing value go by your first way only, so you are not pinged three times. A way the Metric does not accept answers by, or that cannot reach you, is left out of that Prompt, and the rest still go. Quiet Hours hold every way: a message that waits is not sent afterwards if you answered meanwhile.
 
@@ -274,7 +274,11 @@ Owners also see **Email me when Metrics, dashboards or decks go unused**. It is 
 
 Pick the first and the last day you are **Away**. While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
 
-### Send a value by email
+### Send a value
+
+Where the Workspace has **Quick add** on, the Schedule also has a **Send a value** button, which opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). Under the list, **Show the next 3 months** lists what falls later than the next 14 days. You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)); the rest of this section is about email.
+
+#### Send a value by email
 
 Members can get an address of their own for sending a value without being asked. You see this where the Workspace sends and receives email and **Quick add** is on.
 
@@ -343,7 +347,7 @@ In the assistant, add a connector with your Ziffr's address followed by `/mcp`, 
 | **you go back to …** | Where Ziffr sends you after you answer. For an assistant on your own computer, a note says that any program there could claim its name. |
 | **Workspace** | The one Workspace the assistant works in. |
 | **It may** | What it may do: read metrics and their values, submit values, create metrics, change metrics (targets, Target Series, Projections, the Unusual Value check, how values come in and who sends them), read dashboards, build dashboards. Only reading is ticked to begin with. Guests cannot let it create anything. |
-| **Until** | The last day it works, 90 days from now unless you pick another, at most a year. |
+| **Until (the end of this day, UTC)** | The last day it works, 90 days from now unless you pick another, at most a year. |
 | **Connect** / **Cancel** | Connect makes the connection and sends you back to the assistant; Cancel tells the assistant no. |
 
 Without a Workspace of your own, the page says so: start one, then press Connect in the assistant again.
@@ -368,6 +372,7 @@ Ziffr offers the assistant a few **Starters**, ready-made requests you pick inst
 | **Explain a Metric** (`explain_metric`) | Explains one Metric: what it measures, its values over time and where it is heading. It only reads. | none, it only reads |
 | **Start tracking** (`start_tracking`) | Sets up a new Metric from a few words. It proposes a name, how often, the unit and when you are asked, with sensible defaults, creates it once you agree, and tells you its link, when you are asked next and who is asked. You can change any of it afterwards. | Create metrics, and Change metrics to name who sends values |
 | **Set targets** (`set_targets`) | Takes a sentence such as "budget 5000 a month for revenue in 2027", shows which Metric gets which Target Range, Target Series or Projection for which periods, and sets them once you agree. It can also change when a value counts as unusual. | Change metrics |
+| **Share these numbers with...** (`share_numbers`) | Prepares sharing a dashboard with someone by email, or with a person or Group in Ziffr, from what you say, such as "the coffee results for the last 4 weeks with jenny@example.com until 5 December". Nothing is shared until you confirm in Ziffr. | none, it only prepares a Share Proposal for you to confirm |
 | **Alert me** (`alert_me`) | Takes a sentence such as "tell me when churn goes above 3 %", shows which Metric and condition each Alert would have and how you are told, and makes them once you agree. Only ever your own Alerts. | Manage alerts, and Read metrics |
 
 Where to find them:
@@ -438,5 +443,3 @@ You can have three, up to 1,000 messages a day (a trial has fewer, and only publ
 | The bin icon | Deletes it after asking in a small dialog, also while the Workspace's switch is off |
 
 Under each, **Log** lists its sends of the last 14 days: when, the event, what it is about, the state and the answer. A Webhook that keeps failing is switched off by Ziffr and you are told. An Owner or Admin sees that you have a Webhook, whose it is, the address masked and when it last sent, never what it sent, and can remove it; you are then told who did. It ends when you leave the Workspace. Messages leave Ziffr in clear text over TLS and the receiving system keeps them as it sees fit.
-
-In the demo, where visitors may change it, your pins and main dashboard are kept in your own browser.
