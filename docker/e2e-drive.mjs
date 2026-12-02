@@ -197,6 +197,10 @@ async function firstUse() {
   r = await api("POST", "/metrics", { name: "E2E Orders", period: "day", sources: ["web_form"], submitters: [contact], workflow: "Daily ask", unit: "orders" });
   must(r.status === 201, `making the Metric failed: ${r.status} ${JSON.stringify(r.json)}`);
   state.slug = r.json.slug;
+  // What creating the Metric did about its first Prompt (who was asked, by which way, with what result), kept for the dump
+  // that step 4 prints when no Prompt email arrives.
+  state.firstAsk = { submitters: r.json.submitters, asked: r.json.asked };
+  say(`creating the Metric asked: ${JSON.stringify(state.firstAsk)}`);
   // A second Metric that takes values through the API only, and whose Submitters are not the key's creator.
   r = await api("POST", "/metrics", { name: "E2E Api Only", period: "day", sources: ["api"] });
   must(r.status === 201, `making the second Metric failed: ${r.status} ${JSON.stringify(r.json)}`);
@@ -212,9 +216,38 @@ async function promptArrived() {
   if (!mail) process.exit(3);
 }
 
+/** When no Prompt email came: what the mail servers hold, what creating the Metric answered, and what the app says of the
+ * Metric, the Workflow and the jobs, so the next failure explains itself. Only the test's own made-up data; no keys. */
+async function dumpPromptState() {
+  const out = (s) => console.error(`     [dump] ${s}`);
+  const safe = async (name, f) => { try { await f(); } catch (e) { out(`${name}: could not be read (${e instanceof Error ? e.message : e})`); } };
+  out(`submitter ${state.submitter}; Metric ${state.slug}; the clock now ${new Date().toISOString()}`);
+  out(`creating the Metric answered: ${JSON.stringify(state.firstAsk)}`);
+  for (const [name, box] of [["default mail server", MAIL], ["mail server saved on the settings page", MAIL2]]) {
+    await safe(name, async () => {
+      const all = await (await fetch(`${box}/api/v1/messages?limit=50`)).json();
+      out(`${name}: ${all.total ?? all.messages?.length ?? 0} messages`);
+      for (const m of all.messages ?? []) out(`  ${m.Created} to ${(m.To ?? []).map((t) => t.Address).join(",")} subject "${m.Subject}"`);
+    });
+  }
+  await safe("Metric", async () => { const r = await api("GET", `/metrics/${state.slug}`); out(`Metric ${r.status}: ${JSON.stringify(r.json).slice(0, 600)}`); });
+  await safe("Workflows", async () => { const r = await api("GET", "/workflows"); out(`Workflows ${r.status}: ${JSON.stringify(r.json).slice(0, 600)}`); });
+  await safe("Schedule", async () => { const r = await api("GET", "/schedule"); out(`Schedule ${r.status}: ${JSON.stringify(r.json).slice(0, 600)}`); });
+  await safe("Workspace", async () => { const r = await api("GET", "/workspace"); out(`Workspace ${r.status}: ${JSON.stringify(r.json).slice(0, 400)}`); });
+  await safe("Health", async () => {
+    const h = await page("/installation/health");
+    out(`Health ${h.status}: ${h.text.replace(/\s+/g, " ").slice(0, 1500)}`);
+  });
+  await safe("Outbox", async () => {
+    const o = await page("/settings/outbox");
+    out(`Outbox page ${o.status}: ${o.text.replace(/\s+/g, " ").slice(0, 800)}`);
+  });
+}
+
 /** Called after the jobs ran (step 5): the Prompt, its link, the form, the value, and that the rules held. */
 async function promptAndValue() {
   const mail = await mailTo(MAIL2, state.submitter, { wait: 90 });
+  if (!mail) await dumpPromptState();
   must(mail, `no Prompt email for ${state.submitter} reached the mail server (after the jobs ran)`);
   say(`Prompt email arrived: "${mail.subject}"`);
   const code = mail.text.match(/\/submit\/(tk-[A-Za-z0-9_-]+)/)?.[1];
