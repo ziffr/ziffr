@@ -30,13 +30,14 @@ export const viewerId = cache(async (): Promise<string> => {
   return personFor(user);
 });
 
-/** The workspaces the person belongs to, with their role in each. */
-export async function myWorkspaces(personId: string) {
+/** The workspaces the person belongs to, with their role in each. Read once per request and person (React cache: it
+ * lives for one render only and is keyed by the person, so it never reaches another request or person). */
+export const myWorkspaces = cache(async (personId: string) => {
   // The demo is visited, never joined: it is not one of anyone's own workspaces.
   // A Workspace still being filled by an import (spec 0040) is nobody's yet: its Owner reaches it when the job is done.
   const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, importing_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).order("created_at");
   return (data ?? []).map((m) => ({ ...(m.workspaces as unknown as { id: string; name: string }), role: m.role as WorkspaceRoleName }));
-}
+});
 
 /** The workspace being looked at: the one chosen, if the person belongs to it, else their first. Someone with no
  * workspace yet is sent to create one. Once per request. */
@@ -69,12 +70,13 @@ export async function optionalActor(): Promise<Actor | null> {
   return currentActor();
 }
 
-/** The person, workspace and Workspace Role together; refuses someone who is not a member of the workspace. */
-export async function currentActor(): Promise<Actor> {
+/** The person, workspace and Workspace Role together; refuses someone who is not a member of the workspace. Once per
+ * request: the shell and the page both ask, and each ask was a read of the membership (React cache, one render only). */
+export const currentActor = cache(async (): Promise<Actor> => {
   const [personId, workspaceId] = await Promise.all([viewerId(), currentWorkspaceId()]);
   const { data } = await db.from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (!data) throw new Error("Not a member of this workspace.");
   // A signed-in person's page or action is use of the Workspace (spec 0029); the demo's visitors are nobody.
   if (!(await isDemo())) await touchWorkspace(workspaceId);
   return { personId, workspaceId, role: data.role as WorkspaceRoleName };
-}
+});

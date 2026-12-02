@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { switchableDashboards } from "@ziffr/core/home";
+import { switchableDashboardsOnce } from "@/lib/request-reads";
 import { DashboardView } from "@/components/dashboard-view";
 import { currentActor } from "@/lib/viewer";
 
@@ -7,7 +7,7 @@ import { currentActor } from "@/lib/viewer";
  * dashboard this person may open is named; any other keeps Ziffr's own title. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const id = Number((await params).id);
-  const found = (await switchableDashboards(await currentActor())).find((d) => d.id === id);
+  const found = (await switchableDashboardsOnce(await currentActor())).find((d) => d.id === id);
   return found ? { title: found.name } : {};
 }
 

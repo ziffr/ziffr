@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
-import { waitingCount } from "@ziffr/core/waiting-count";
+import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo-mode";
@@ -20,7 +20,6 @@ import { FeedbackPrompt } from "@/components/feedback-prompt";
 import { feedbackPromptFor } from "@ziffr/core/feedback-prompt";
 import { hostedByCloud } from "@ziffr/core/installation-days";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
-import { pinnedDashboards } from "@ziffr/core/pinned-dashboards";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { trialStatus } from "@ziffr/core/trial-end";
@@ -45,7 +44,6 @@ import { openFirstSteps } from "@ziffr/core/first-steps";
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { activeWorkspaceAnnouncements } from "@ziffr/core/workspace-announcements";
 import { DemoVisitPrefs } from "@/components/demo-visit-prefs";
-import { switchableDashboards } from "@ziffr/core/home";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { demoLineFacts } from "@ziffr/core/demo-line";
 import { LegalFooter } from "@/components/legal-footer";
@@ -137,47 +135,62 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </Plain>
     );
   }
-  const [shown, viewer] = await Promise.all([getProfiles(), viewerId()]);
-  const [workspaceId, actor] = await Promise.all([currentWorkspaceId(), currentActor()]);
+  // The shell's reads do not depend on each other, so they run together (one round trip's time, not their sum); the
+  // few that depend on the answer (the trial, a Practice Workspace) follow in a second step.
+  const [shown, viewer, workspaceId, actor] = await Promise.all([getProfiles(), viewerId(), currentWorkspaceId(), currentActor()]);
   const { role } = actor;
   const packs = packsInSidebar(role, { demo, packDrafts: mayHavePackDrafts(actor) });
-  // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
-  const profiles = demo ? await getPeopleIn(workspaceId) : shown;
-  // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
-  const practice = demo ? false : await isPracticeWorkspace(workspaceId).catch(() => false);
-  // A Trial Workspace (spec 0021): its days left on every page, and once it has ended, only the screen that says so.
-  const trial = demo ? null : await trialStatus(workspaceId, actor.role);
+  const [profiles, practice, trial, overLimit, installationAdmin, due, pinned, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
+    // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
+    demo ? getPeopleIn(workspaceId) : shown,
+    // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
+    demo ? false : isPracticeWorkspace(workspaceId).catch(() => false),
+    // A Trial Workspace (spec 0021): its days left on every page, and once it has ended, only the screen that says so.
+    demo ? null : trialStatus(workspaceId, actor.role),
+    // Over the Workspace Limit (spec 0029): Owners and Admins see it on every page, with a way to Size and usage.
+    !demo && (role === "owner" || role === "admin") ? sizeAndUsage(actor).then(overLimitBanner) : null,
+    // Only the real person behind the session, never a demo visitor.
+    person ? isInstallationAdmin({ personId: person }) : false,
+    // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read).
+    waitingForYouOnce(actor).then((w) => w.count, () => 0),
+    // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
+    pinnedDashboardsOnce(actor),
+    demo ? whatThisZiffrOffers().then((o) => Boolean(o.trial)) : false,
+    activeInstallationAnnouncements({ demo }),
+    activeWorkspaceAnnouncements(actor),
+    appearanceFor(actor, demo),
+    sidebarCollapsed(),
+    demo ? null : demoEnabled(),
+    settingsInEffect(),
+    demo ? demoRoles() : null,
+  ]);
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
-  const usageRows = trial && !trial.ended ? await trialUsage(actor) : null;
+  const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
+  const demoChanges = demo && demoChangesInEffect(settings);
+  const [usageRows, setup, firstSteps, feedback, resetLine, switchable] = await Promise.all([
+    trial && !trial.ended ? trialUsage(actor) : null,
+    // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
+    // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
+    demo || practice || trial?.ended ? noSetup : setupLine(actor).catch(() => noSetup),
+    // First Steps (spec 0067): while its Owner has a step left, the core says which; nothing for anyone else.
+    demo || practice || trial?.ended ? null : openFirstSteps(actor).catch(() => null),
+    // The Feedback Prompt (ticket #722): only a signed-in member, never the demo; the core decides, the page gets one flag.
+    demo || practice ? null : feedbackPromptFor(actor).catch(() => null),
+    // The demo saves and sends nothing (spec 0021, #271): say so on every page, and where to get it for real when this Ziffr offers trials.
+    // Where visitors may change the demo (spec 0051), the line also says when it starts fresh; elsewhere it stays as it was.
+    demoChanges ? demoLineFacts().catch(() => null) : null,
+    demoChanges ? switchableDashboardsOnce(actor) : null,
+  ]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
-  // Over the Workspace Limit (spec 0029): Owners and Admins see it on every page, with a way to Size and usage.
-  const overLimit = !demo && (role === "owner" || role === "admin") ? overLimitBanner(await sizeAndUsage(await currentActor())) : null;
-  // The Feedback Prompt (ticket #722): only a signed-in member, never the demo; the core decides, the page gets one flag.
-  // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
-  // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
-  const setup = demo || practice || trial?.ended ? { applies: false, shown: false, done: 0, total: 0, next: null } : await setupLine(actor).catch(() => ({ applies: false, shown: false, done: 0, total: 0, next: null }));
-  // First Steps (spec 0067): while its Owner has a step left, the core says which; nothing for anyone else.
-  const firstSteps = demo || practice || trial?.ended ? null : await openFirstSteps(actor).catch(() => null);
-  const feedback = demo || practice ? null : await feedbackPromptFor(actor).catch(() => null);
-  const offersTrials = demo && Boolean((await whatThisZiffrOffers()).trial);
-  // Only the real person behind the session, never a demo visitor.
-  const installationAdmin = person ? await isInstallationAdmin({ personId: person }) : false;
-  const due = await waitingCount(actor);
-  // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
-  const pinned = await pinnedDashboards(await currentActor());
-  const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: await demoEnabled(), sendFeedback: !practice && hostedByCloud(await settingsInEffect()) };
+  const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
-  const demoControls = demo ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={await demoRoles()} /> : undefined;
-  // The demo saves and sends nothing (spec 0021, #271): say so on every page, and where to get it for real when this Ziffr offers trials.
-  // Where visitors may change the demo (spec 0051), the line also says when it starts fresh; elsewhere it stays as it was.
-  const demoChanges = demo && demoChangesInEffect(await settingsInEffect());
-  const resetLine = demoChanges ? await demoLineFacts().catch(() => null) : null;
+  const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;
   // And pins and Home are the visit's own, kept in its browser: it is told the dashboards the person viewed as may open (id and name only).
-  const visitPrefs = demoChanges ? { person: viewer, known: (await switchableDashboards(actor)).map((d) => ({ id: d.id, name: d.name })), demoPinned: pinned.map((p) => ({ id: p.id, name: p.name })) } : null;
+  const visitPrefs = demoChanges && switchable ? { person: viewer, known: switchable.map((d) => ({ id: d.id, name: d.name })), demoPinned: pinned.map((p) => ({ id: p.id, name: p.name })) } : null;
   // The Announcement line (GLOSSARY: Announcement): the demo's built-in notice that it is shared or read-only and when it starts
   // fresh (it carries the countdown, so the screen has one notice, not two), then those an Installation Admin wrote, then those
   // an Owner or Admin of this Workspace wrote (none for a Guest or in the demo), all on now for this visit. Each is dismissable for the visit unless it cannot be; only what the line shows is sent.
-  const announcements = shellOrder(announcementsFor({ demo, changes: Boolean(demoChanges), offersTrials }), fromInstallation(await activeInstallationAnnouncements({ demo })), Boolean(demoChanges), fromInstallation(await activeWorkspaceAnnouncements(actor)));
+  const announcements = shellOrder(announcementsFor({ demo, changes: Boolean(demoChanges), offersTrials }), fromInstallation(installationLines), Boolean(demoChanges), fromInstallation(workspaceLines));
   const demoNote = announcements.length ? (
     <AnnouncementLine
       items={announcements}
@@ -200,7 +213,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {!demo && !trial?.ended && <HomeScreenHint wait={setup.shown || firstSteps?.hidden === false} />}
     </>
   );
-  const appearance = await appearanceFor(actor, demo);
   return (
     <html lang="en" data-appearance={appearance}>
       <head>
@@ -210,7 +222,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-screen bg-background font-sans antialiased">
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
-        <AppShell workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={await sidebarCollapsed()} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
+        <AppShell workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>

@@ -191,26 +191,48 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
   const tokens = [...own, ...standIn].filter((t) => !feeds.has(t.submitter_id) && metrics.has(t.metric_id) && !metrics.get(t.metric_id)!.formula);
   if (!tokens.length) return [];
   const ids = [...new Set(tokens.map((t) => t.metric_id))];
-  // Values from a year and a Due Date before the window on: a yearly period due in it started at most that long ago.
-  const [{ data: awayRows }, values, { data: names }] = await Promise.all([
+  // Which periods are due is known without reading any value; the values are asked for only afterwards, and only for those
+  // periods (not for everything back to a year before the window).
+  const [{ data: awayRows }, requested, { data: names }] = await Promise.all([
     db().from("away").select("user_id, starts, ends").in("user_id", [...new Set(tokens.map((t) => t.submitter_id))]),
-    allRows<{ metric_id: number; period_start: string }>((from, to) => db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).gte("period_start", plusDays(ctx.lo, -420)).order("id").range(from, to)),
+    openRequests(ws, ids, plusDays(ctx.lo, -420), ctx.today),
     db().from("profiles").select("id, name").in("id", [...new Set(tokens.filter((t) => t.submitter_id !== person).map((t) => t.submitter_id))]),
   ]);
   const away = new Map((awayRows ?? []).map((a) => [a.user_id as string, { starts: String(a.starts), ends: String(a.ends) }]));
-  const has = new Set(values.map((v) => `${v.metric_id}:${v.period_start}`));
-  const requested = await openRequests(ws, ids, plusDays(ctx.lo, -420), ctx.today);
-  const nameOf = new Map((await openNames(ws, names)).map((p) => [p.id as string, p.name as string]));
-  const out = new Map<string, ScheduleEntry>();
-  for (const t of tokens) {
+  const asked = tokens.map((t) => {
     const m = metrics.get(t.metric_id)!;
     const cfg = (m as Metric & { workflow_id?: number | null }).workflow_id ? ctx.workflows.get((m as Metric & { workflow_id: number }).workflow_id) : undefined;
     // Nobody owes a value for a period that ended before the Metric, or their Token, existed, unless they were asked for it.
     const since = [m.created_at, t.created_at].map((s) => localTime(new Date(s), ctx.timeZone).day).sort().at(-1)!;
-    const asked = askedBefore(m, cfg, requested.get(`${m.id}:${t.submitter_id}`) ?? [], since, ctx);
-    const candidates = [...asked, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))];
+    const early = askedBefore(m, cfg, requested.get(`${m.id}:${t.submitter_id}`) ?? [], since, ctx);
+    return { t, m, cfg, candidates: [...early, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))].filter(({ due }) => askedOn(t, due, away) === person) };
+  });
+  const starts = [...new Set(asked.flatMap((a) => a.candidates.map((c) => c.start)))];
+  // The dates go in as a range, not a list: hundreds of daily starts would pass the address length a hosted database
+  // accepts, and the refused read would look like "no values" (allRows). Exact pairs are matched in memory below. The
+  // Metric ids go in chunks of 100 for the same reason.
+  const sorted = [...starts].sort();
+  const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
+  const values = starts.length
+    ? (
+        await Promise.all(
+          idChunks.map((chunk) =>
+            allRows<{ metric_id: number; period_start: string }>(async (from, to) => {
+              const page = await db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", chunk).gte("period_start", sorted[0]).lte("period_start", sorted.at(-1)!).order("id").range(from, to);
+              // Fails closed: a refused read must not pass for "no values", which would show every period as due.
+              if (page.error) throw new Error("The values could not be read. Try again in a moment.");
+              return page;
+            }),
+          ),
+        )
+      ).flat()
+    : [];
+  const has = new Set(values.map((v) => `${v.metric_id}:${v.period_start}`));
+  const nameOf = new Map((await openNames(ws, names)).map((p) => [p.id as string, p.name as string]));
+  const out = new Map<string, ScheduleEntry>();
+  for (const { t, m, cfg, candidates } of asked) {
     for (const { start, due } of candidates) {
-      if (has.has(`${m.id}:${start}`) || askedOn(t, due, away) !== person) continue;
+      if (has.has(`${m.id}:${start}`)) continue;
       const key = `${m.id}:${start}`;
       const mineToo = out.get(key);
       // Their own Token wins over standing in for someone else for the same value.
@@ -364,10 +386,9 @@ export async function schedule(actor: Actor | KeyActor, span: { from?: unknown; 
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   assertScope(actor, "metrics:read");
   const person = await whose(actor, span.personId);
-  const base = await loadContext(actor.workspaceId, now);
   // The look-back is the person's own choice (ticket #518) and shapes only their own view: an Owner or Admin reading a
   // teammate's Schedule sees everything overdue, so nobody hides work from them by choosing a short one.
-  const lookBack = person === actor.personId ? await effectiveLimit("overdueDaysBack", actor.workspaceId, person) : OVERDUE_DAYS_BACK;
+  const [base, lookBack] = await Promise.all([loadContext(actor.workspaceId, now), person === actor.personId ? effectiveLimit("overdueDaysBack", actor.workspaceId, person) : OVERDUE_DAYS_BACK]);
   const week = weekOf(base.today, base.weekStart);
   const { from, to } = checkSpan({ from: span.from ?? week.from, to: span.to ?? week.to }, base.today);
   const entries = await entriesOf(actor, person, base, from, to, lookBack);
@@ -402,7 +423,8 @@ async function entriesOf(actor: Actor | KeyActor, person: string, base: Awaited<
     const can = threadReader(actor.personId, groups, (id) => all.find((m) => m.id === id)?.owner_id, ws, asker, actor.role);
     readable = (a) => can(a);
   }
-  const entries = [...(await valuesDue(ws, person, metrics, ctx, actor.role === "guest")), ...(await actionEntries(ws, person, onActions, ctx, readable))];
+  const [due, ones] = await Promise.all([valuesDue(ws, person, metrics, ctx, actor.role === "guest"), actionEntries(ws, person, onActions, ctx, readable)]);
+  const entries = [...due, ...ones];
   // The button on an Escalation is offered only where the core would let this person fill in (never a Guest or a key, and only in their own Schedule).
   // An offer that still waits (before the Due Date, the submitter not Away) is none yet.
   if (person === actor.personId && !("key" in actor && actor.key)) for (const e of entries) if (e.escalation && e.metric) e.mayFillIn = (await fillInOffer(actor as Actor, e.metric.id, e.period.start))?.people.some((p) => p.wait === null) ?? false;

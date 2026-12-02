@@ -61,8 +61,12 @@ export const sessionUser = cache(async () => {
   // this holds even if one were left.
   if (!user || blockedNow(user)) return null;
   // Nor is a sign-in anyone's that outlived its person: erasing them stopped before it was removed.
-  return (await linkedPerson(user.id))?.erased ? null : user;
+  return (await linkedOnce(user.id))?.erased ? null : user;
 });
+
+/** Who an account is linked to, read once per request (React cache, one render only, keyed by the account): the session
+ * check and the person lookup both ask. Never used for the read-back after creating a person. */
+const linkedOnce = cache(async (authUserId: string) => linkedPerson(authUserId));
 
 /** Whether Auth says the account is banned now. */
 function blockedNow(user: object): boolean {
@@ -90,8 +94,8 @@ type SessionAccount = { id: string; email?: string | null; email_confirmed_at?: 
 
 /** The person an account belongs to. The first time, an existing person with the same proven email is linked;
  * otherwise a new person is created. Safe to call twice at once. Returns their id. */
-export async function personFor(user: SessionAccount): Promise<string> {
-  const linked = await linkedPerson(user.id);
+export const personFor = cache(async (user: SessionAccount): Promise<string> => {
+  const linked = await linkedOnce(user.id);
   if (linked?.erased) throw new Error("This account was deleted.");
   if (linked) return linked.personId;
   // Only a verified email is kept, and only a proven one may claim an existing person; otherwise anyone could sign
@@ -116,4 +120,4 @@ export async function personFor(user: SessionAccount): Promise<string> {
   const person = await linkedPerson(user.id);
   if (!person || person.erased) throw new Error("Your account could not be set up. Try signing in again.");
   return person.personId;
-}
+});

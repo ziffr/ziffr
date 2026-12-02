@@ -6,6 +6,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import type { DashboardAccess } from "./access";
 import { switchableDashboards } from "./home";
 
 /** How many dashboards a person may pin. */
@@ -32,10 +33,11 @@ async function writeOrder(actor: Actor, ids: number[]): Promise<void> {
 }
 
 /** The person's pinned dashboards in their order, only those they may open now (a dashboard that is no longer shared
- * with them is left out silently). */
-export async function pinnedDashboards(actor: Actor): Promise<PinnedDashboard[]> {
+ * with them is left out silently). The optional `switchable` must be this actor's own `switchableDashboards`. */
+export async function pinnedDashboards(actor: Actor, switchable?: DashboardAccess[]): Promise<PinnedDashboard[]> {
   if (actor.key) throw new Forbidden();
-  const [ids, visible] = await Promise.all([stored(actor), switchableDashboards(actor)]);
+  // `switchable` is the actor's own switchableDashboards list when the caller has it already: it saves reading it twice.
+  const [ids, visible] = await Promise.all([stored(actor), switchable ?? switchableDashboards(actor)]);
   const byId = new Map(visible.map((d) => [d.id, d.name]));
   return ids.filter((id) => byId.has(id)).map((id) => ({ id, name: byId.get(id)! }));
 }

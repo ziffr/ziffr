@@ -12,14 +12,16 @@ export async function switchableDashboards(actor: Actor): Promise<DashboardAcces
 }
 
 /** The dashboard Home opens: the one the person chose, while they may still open it; else the first they made (the
- * oldest they own); else the first shared with them; null when there is none. */
-export async function homeDashboard(actor: Actor, dashboards?: DashboardAccess[]): Promise<DashboardAccess | null> {
-  const [list, { data: me }] = await Promise.all([
+ * oldest they own); else the first shared with them; null when there is none. The optional `dashboards` and `chosen`
+ * must be this actor's own `switchableDashboards` and `chosenHomeId`. */
+export async function homeDashboard(actor: Actor, dashboards?: DashboardAccess[], chosen?: number | null): Promise<DashboardAccess | null> {
+  // `dashboards` and `chosen` are the actor's own switchableDashboards and chosenHomeId when the caller has them already.
+  const [list, choice] = await Promise.all([
     dashboards ? Promise.resolve(dashboards) : switchableDashboards(actor),
-    db().from("memberships").select("home_dashboard_id").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle(),
+    chosen !== undefined ? Promise.resolve(chosen) : chosenHomeId(actor),
   ]);
   const oldest = (ds: DashboardAccess[]) => ds.reduce<DashboardAccess | null>((a, d) => (!a || d.id < a.id ? d : a), null);
-  return list.find((d) => d.id === me?.home_dashboard_id) ?? oldest(list.filter((d) => d.role === "owner")) ?? oldest(list) ?? null;
+  return list.find((d) => d.id === choice) ?? oldest(list.filter((d) => d.role === "owner")) ?? oldest(list) ?? null;
 }
 
 /** The id of the dashboard the person chose as Home, or null (whether or not they may still open it). */
