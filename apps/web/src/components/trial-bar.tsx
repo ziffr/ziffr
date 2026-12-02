@@ -13,12 +13,14 @@ export function TrialBarForMembers({ owner, endsAt }: { owner: string | null; en
 /** The line above the page while the trial runs, for its Owner and Admins. */
 export function TrialBar({ daysLeft, endsAt, isOwner, keeps, usage }: { daysLeft: number; endsAt: string; isOwner?: boolean; keeps?: boolean; usage?: { line: string; reached: string[] } | null }) {
   return (
-    <p className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs text-muted-foreground sm:px-6">
-      <span>Your trial ends {daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}, on {endsAt.slice(0, 10)}. {keeps ? "Your Workspace then stays." : <>Subscribe to keep it{isOwner ? <>, or take the <Link href="/settings/export" className="underline underline-offset-2 hover:text-foreground">Workspace Export</Link> and run Ziffr yourself</> : ""}.</>}</span>
+    <p className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-0 px-4 pt-2 md:gap-y-1 md:pt-3 text-xs text-muted-foreground sm:px-6">
+      {/* A phone gets one short line and the two links in one row; the whole sentence and the Workspace Export link stay on wide screens. */}
+      <span className="md:hidden">Your trial ends {daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}.</span>
+      <span className="hidden md:inline">Your trial ends {daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}, on {endsAt.slice(0, 10)}. {keeps ? "Your Workspace then stays." : <>Subscribe to keep it{isOwner ? <>, or take the <Link href="/settings/export" className="underline underline-offset-2 hover:text-foreground">Workspace Export</Link> and run Ziffr yourself</> : ""}.</>}</span>
       {/* Owners and Admins only (the core decides): what the trial has used of its limits, and any that is reached. */}
-      {usage && <span>{usage.line}.{usage.reached.length > 0 && <> {usage.reached.join(" ")}</>}</span>}
-      <Link href="/try" className="underline underline-offset-2 hover:text-foreground">Try it</Link>
-      <a href="/try/download" className="underline underline-offset-2 hover:text-foreground">Download your values</a>
+      {usage && <span className="hidden md:inline">{usage.line}.{usage.reached.length > 0 && <> {usage.reached.join(" ")}</>}</span>}
+      <Link href="/try" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-foreground -my-2 md:my-0 md:min-h-0">Try it</Link>
+      <a href="/try/download" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-foreground -my-2 md:my-0 md:min-h-0">Download your values</a>
     </p>
   );
 }

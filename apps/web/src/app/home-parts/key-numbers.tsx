@@ -12,7 +12,9 @@ const GRID = "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_
 
 /** The section: a heading, the rows and a link to all Metrics. Nothing is drawn when the person sees no Metric. */
 export function KeyNumbersSection({ numbers }: { numbers: KeyNumbers }) {
-  if (!numbers.rows.length) return null;
+  // A Metric with no value yet says nothing a Next step card has not said: draw only rows with a latest value.
+  const rows = numbers.rows.filter((r) => r.value !== null);
+  if (!rows.length) return null;
   const { numberStyle } = numbers;
   return (
     <section aria-labelledby="key-numbers-heading" className="space-y-2">
@@ -25,7 +27,7 @@ export function KeyNumbersSection({ numbers }: { numbers: KeyNumbers }) {
           <span>Metric</span><span>Latest</span><span>Target</span><span>Change</span><span>Trend</span>
         </div>
         <ul>
-          {numbers.rows.map((r) => {
+          {rows.map((r) => {
             const tone = health({ target_min: r.target_min, target_max: r.target_max }, r.value);
             return (
               <li key={r.slug} className={`${GRID} group relative flex flex-col gap-2 border-b px-4 py-3 last:border-0 hover:bg-muted`}>
