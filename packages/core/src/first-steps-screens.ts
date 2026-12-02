@@ -17,8 +17,7 @@ export const FIRST_STEPS_CHAPTERS = ["About you", "Your Workspace", "Your number
 
 /** Which chapter a screen belongs to (an index into the chapters). */
 export function chapterOf(screen: FirstStepsScreen): 0 | 1 | 2 {
-  // "start" comes after the Workspace is made, so it belongs to the last chapter.
-  if (screen === "workspace") return 1;
+  if (screen === "workspace" || screen === "start") return 1;
   return ["who", "role", "business", "customers", "topic"].includes(screen) ? 0 : 2;
 }
 

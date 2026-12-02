@@ -245,7 +245,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   }
 
   return (
-    <GuidedFrame counter={false} steps={asks.map(stepTitle)} current={current} answers={rows} ways={ways} onBack={result || sent || at === 0 ? null : stepBack} wide={!result && !sent && at === 0} notice={tryOut?.notice}>
+    <GuidedFrame steps={asks.map(stepTitle)} current={current} answers={rows} ways={ways} onBack={result || sent || at === 0 ? null : stepBack} wide={!result && !sent && at === 0} notice={tryOut?.notice}>
       {screen()}
       {dialog}
     </GuidedFrame>
