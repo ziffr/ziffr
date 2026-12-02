@@ -73,6 +73,7 @@ EOF
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=imap.e2e.test" -addext "subjectAltName=DNS:imap.e2e.test" \
     -keyout "$DIR/greenmail/key.pem" -out "$DIR/greenmail/cert.pem" > /dev/null 2>&1 || { echo "openssl could not make the IMAP test certificate" >&2; exit 1; }
   openssl pkcs12 -export -inkey "$DIR/greenmail/key.pem" -in "$DIR/greenmail/cert.pem" -out "$DIR/greenmail/keystore.p12" -passout pass:e2e-keystore > /dev/null 2>&1 || { echo "openssl could not make the IMAP test keystore" >&2; exit 1; } # gitleaks:allow
+  cp "$HERE/e2e-smtp-relay.mjs" "$DIR/relay.mjs"
   chmod 644 "$DIR/greenmail/cert.pem" "$DIR/greenmail/keystore.p12"
   rm -f "$DIR/greenmail/key.pem"
   export ZIFFR_E2E_IMAP_CA="$DIR/greenmail/cert.pem"
@@ -97,6 +98,12 @@ services:
     ports: ["127.0.0.1:${ZIFFR_E2E_IMAP_SMTP_PORT:-3025}:3025", "127.0.0.1:${ZIFFR_E2E_IMAP_PORT:-3993}:3993"]
     networks:
       default: { aliases: [imap.e2e.test] }
+  relay:
+    # Hands mail for any address (plus addresses too) to the mailbox user of imap: see docker/e2e-smtp-relay.mjs.
+    image: node:22-alpine
+    command: node /relay.mjs
+    volumes: ["./relay.mjs:/relay.mjs:ro"]
+    depends_on: [imap]
   app:
     environment:
       NODE_EXTRA_CA_CERTS: /greenmail/cert.pem

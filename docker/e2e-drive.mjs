@@ -348,7 +348,7 @@ async function mailboxSettings() {
 
 /** Step 4b, first: Receive a test email, sent through the test's own SMTP port into the mailbox; its message is deleted again. */
 async function receiveTest() {
-  let r = await saveSmtp(`smtp://${IMAP_HOST}:3025`);
+  let r = await saveSmtp("smtp://relay:2525");
   settingOk(r, "pointing the mail server at the test's IMAP server was refused");
   r = await action("/installation", "receiveTestEmail", []);
   const had = await boxState();
@@ -412,7 +412,7 @@ async function smtpPut(rcpt, raw) {
     await want(220);
     sock.write("EHLO e2e.test\r\n"); await want(250);
     sock.write(`MAIL FROM:<${state.replier}>\r\n`); await want(250);
-    sock.write(`RCPT TO:<${rcpt}>\r\n`); await want(250);
+    sock.write(`RCPT TO:<${BOX_ADDRESS}>\r\n`); await want(250);
     sock.write("DATA\r\n"); await want(354);
     sock.write(`${raw.replace(/\r?\n/g, "\r\n")}\r\n.\r\n`); await want(250);
     sock.write("QUIT\r\n");
