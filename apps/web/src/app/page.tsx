@@ -34,7 +34,7 @@ export default async function Home() {
       <div className="flex min-w-0 flex-col gap-6">
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
-        <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} /></Suspense>
+        <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
         <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
         <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock actor={actor} readOnly={demo} /></Suspense>
       </div>

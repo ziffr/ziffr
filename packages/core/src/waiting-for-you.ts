@@ -52,7 +52,8 @@ const words = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").t
 function rowOf(e: ScheduleEntry): WaitingRow {
   const about = `${e.metric?.name ?? e.workflow?.name ?? "A Workflow"}, ${e.period.label}`;
   const common = { date: e.date, overdue: e.overdue, overdueWorkingDays: e.overdueWorkingDays, standingInFor: e.standingInFor?.name ?? null, items: 1, path: e.path };
-  if (e.kind === "value_due") return { ...common, kind: "values", title: about, numbers: e.metric ? [{ name: e.metric.name, path: e.path, slug: e.metric.slug, period: e.period.start }] : [], button: "Give it" };
+  // A value is asked for one period: the path names it, so the form opens on the period the row says, not on the latest.
+  if (e.kind === "value_due") { const path = `${e.path}?period=${e.period.start}`; return { ...common, path, kind: "values", title: about, numbers: e.metric ? [{ name: e.metric.name, path, slug: e.metric.slug, period: e.period.start }] : [], button: "Give it" }; }
   if (e.kind === "approval") return { ...common, kind: "approval", title: about, numbers: [], button: "Review" };
   return { ...common, kind: e.kind, title: words(e.text) || about, numbers: [], button: e.kind === "question" ? "Reply" : "Open" };
 }
