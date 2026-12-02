@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { SettingsSection } from "@/components/page-templates";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -74,12 +74,13 @@ export function AnnouncementsSection({ rows, kind }: { rows: AnnouncementRow[]; 
   });
 
   return (
-    <section id="announcements" aria-labelledby="announcements-heading" className="scroll-mt-20 space-y-3">
-      <h2 id="announcements-heading" className="text-lg font-medium">Announcements</h2>
-      <p className="max-w-[62ch] text-sm text-muted-foreground">{kind.intro} Each person can dismiss it for their visit, unless you make it one that stays. Several that are on show one after the other, a warning first. At most {kind.activeMax} can be on at once ({on} now).</p>
-      <div><Button type="button" onClick={() => openForm()}>Add an Announcement</Button></div>
+    <SettingsSection
+      id="announcements" className="scroll-mt-20" title="Announcements"
+      description={<>{kind.intro} Each person can dismiss it for their visit, unless you make it one that stays. Several that are on show one after the other, a warning first. At most {kind.activeMax} can be on at once ({on} now).</>}
+      footer={<Button type="button" onClick={() => openForm()}>Add an Announcement</Button>}
+    >
       {rows.length ? (
-        <Card className="gap-0 py-0">
+        <div className="overflow-hidden rounded-lg border border-border">
           <Table className={kind.installation ? "min-w-[44rem]" : "min-w-[34rem]"}>
             <TableCaption className="sr-only">Announcements, a warning first. Times are in {zone}.</TableCaption>
             <TableHeader>
@@ -124,10 +125,10 @@ export function AnnouncementsSection({ rows, kind }: { rows: AnnouncementRow[]; 
               ))}
             </TableBody>
           </Table>
-        </Card>
+        </div>
       ) : <p className="text-sm">No Announcements yet.</p>}
       {dialog}
-    </section>
+    </SettingsSection>
   );
 }
 

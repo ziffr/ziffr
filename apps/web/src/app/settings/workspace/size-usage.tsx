@@ -37,7 +37,7 @@ export function SizeAndUsage({ usage: u, cloud = false }: { usage: Usage; cloud?
         </>
       )}
       {/* The values of the Metrics this Owner or Admin sees, as CSV (spec 0029): what an unused Workspace's warning offers. */}
-      <p className="text-sm"><a href="/settings/workspace/download" className="underline underline-offset-2">Download the values</a> of every Metric you see, as a CSV file.</p>
+      <p className="text-sm"><a href="/settings/workspace/download" className="relative underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-['']">Download the values</a> of every Metric you see, as a CSV file.</p>
       {/* Owners only, where Ziffr Cloud is set up: a form post hands them over with a token (spec 0029). */}
       {cloud && (
         <div className="flex flex-wrap gap-2 pt-1">

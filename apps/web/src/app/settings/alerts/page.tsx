@@ -20,7 +20,7 @@ export default async function AlertsPage() {
       <PageHeader title="Your Alerts" sub="Metrics you asked to be told about, and where each Alert stands." />
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          You can hold {perPerson} Alerts in a Workspace, at most {ALERTS_PER_METRIC} on one Metric, and are sent at most {perDay} Alert messages a day (you can lower it under <Link href="/settings/profile" className="underline">Your limits</Link>). You hold {alerts.length} you can see now. Set one with <strong>Alert me…</strong> on a Metric&rsquo;s page.
+          You can hold {perPerson} Alerts in a Workspace, at most {ALERTS_PER_METRIC} on one Metric, and are sent at most {perDay} Alert messages a day (you can lower it under <Link href="/settings/profile" className="relative underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-['']">Your limits</Link>). You hold {alerts.length} you can see now. Set one with <strong>Alert me…</strong> on a Metric&rsquo;s page.
         </p>
         {alerts.length === 0 ? (
           <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm text-muted-foreground">No Alerts yet. Open a <Link href="/metrics" className="underline">Metric</Link> and choose Alert me….</p>

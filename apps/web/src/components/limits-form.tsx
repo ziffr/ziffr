@@ -27,16 +27,16 @@ function Row({ limit, canEdit, save }: { limit: LimitView; canEdit: boolean; sav
           <span className="block text-sm font-normal text-muted-foreground">{limit.help}</span>
         </label>
         {canEdit ? (
-          <>
+          <div className="flex items-end gap-3">
             <label className="text-sm font-medium"><span className="sr-only">{limit.label}, {UNIT[limit.unit]}</span>
               <Input inputMode="numeric" value={text} placeholder={String(limit.ceiling)} disabled={pending} onChange={(e) => setText(e.target.value)} aria-describedby={`${limit.key}-range`} className="w-28 font-normal" />
             </label>
-            <Button type="submit" variant="outline" disabled={pending || !changed}>Save</Button>
-          </>
+            <Button type="submit" disabled={pending || !changed}>Save</Button>
+          </div>
         ) : null}
       </form>
       <p id={`${limit.key}-range`} className="text-sm text-muted-foreground">
-        In effect: <strong className="font-medium text-foreground">{limit.effective} {UNIT[limit.unit]}</strong>. Allowed: {limit.min} to {limit.max}.{limit.set === null ? " Follows the level above." : " Leave empty to follow the level above."}
+        In effect: <strong className="font-medium text-foreground">{limit.effective} {UNIT[limit.unit]}</strong>. Allowed: {limit.min} to {limit.max}.{limit.set === null ? " Uses the level above." : " Leave empty to use the level above."}
       </p>
     </li>
   );
