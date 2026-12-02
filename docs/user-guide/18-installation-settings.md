@@ -73,12 +73,26 @@ Ziffr cannot delete an account from this page.
 
 A Workspace cannot be closed or deleted from this page.
 
+## Mailbox for replies
+
+Instead of a provider that forwards each reply, you can make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. This section holds its details; Ziffr does not read the mailbox yet: the details are saved now and used from the release that adds reading.
+
+- **Mailbox address**: the address of the mailbox. It must accept addresses with a plus, such as `ziffr+anything@company.com`. The address itself has no plus sign before the `@`: Ziffr adds its own.
+- **IMAP host**: the name of the IMAP server, such as `imap.company.com`, and nothing else: no port, user or `?options`.
+- **IMAP port**: empty means 993. Ziffr always uses TLS; there is no plain-text choice.
+- **User**: what the mailbox's server asks you to sign in with, often the address.
+- **Password**: an app password where your provider requires one.
+
+Once all of address, host, user and password are saved, the section says "Working". From the release that reads the mailbox, replies are sent to its address with a plus and a code before the `@`, for example `ziffr+k3x9@company.com`; until then, and without a mailbox, replies go to the domain for replies as before.
+
+The password is a secret. Once saved, the page never shows it again, not even its last characters. To change it, type a new one; to keep it, leave the field empty. A host inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it, as for the mail server. A value set on the server wins and cannot be changed here.
+
 ## Health
 
 **Health** shows whether this Ziffr does its own work, from what it records anyway.
 
 - **Release**: which release this server runs. Ziffr does not look for newer releases, so the page links to the list on GitHub.
-- **Messages**: whether mail, Telegram and Slack work (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
+- **Messages**: whether mail, Telegram and Slack work, and whether a mailbox for replies is set up (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
 - **Background jobs**: when each last recorded a run, how often it is called, and failed runs of Workflows and Retention in the last 7 days. A job with nothing to do records nothing, so an old time is not a fault by itself. Trial clean-up, unused Workspaces and the monthly usage email record no run.
 
 ## An address of its own

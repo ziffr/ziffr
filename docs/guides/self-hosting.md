@@ -249,6 +249,16 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_INBOUND_SECRET` | Signing secret | secret | Signs what the provider forwards to Ziffr; 32 characters or more. |
 | `ZIFFR_INBOUND_AUTHSERV_ID` | Provider that vouches for senders | `mx.example.com` | The name your provider writes in Authentication-Results; with it, replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link. |
 
+**Mailbox for replies**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_MAILBOX_ADDRESS` | Mailbox address | `ziffr@company.com` | The address of the mailbox, one plain address. It must accept addresses with a plus, such as ziffr+anything@company.com. |
+| `ZIFFR_MAILBOX_HOST` | IMAP host | `imap.company.com` | The host name of the IMAP server, nothing else: no port, user or ?options. Never inside this server's own network unless the server allows it. |
+| `ZIFFR_MAILBOX_PORT` | IMAP port | `993` | Empty: 993. Ziffr always uses TLS (IMAP over TLS); there is no plain-text option. |
+| `ZIFFR_MAILBOX_USER` | User | `ziffr@company.com` | What the mailbox's server asks you to sign in with; often the address. |
+| `ZIFFR_MAILBOX_PASSWORD` | Password | secret | The mailbox's password: an app password where the provider requires one. Sealed on saving and never shown again. |
+
 **Telegram**
 
 | Setting | On the page | Example or choices | What it does |

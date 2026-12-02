@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 const CHANNEL: Record<string, string> = { email: "Email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
 // The settings that say whether messages can leave at all.
-const CONNECTIONS = ["mail", "telegram", "slack"];
+const CONNECTIONS = ["mail", "mailbox", "telegram", "slack"];
 const LINK = "underline underline-offset-2 max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center";
 
 export default async function HealthPage() {
@@ -36,7 +36,7 @@ export default async function HealthPage() {
             {view.sections.filter((s) => CONNECTIONS.includes(s.id)).map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2">
                 <Link href={`/installation#${s.id}`} className={LINK}>{s.title}</Link>
-                <PanelBadge>{s.working ? "Working" : "Not set up or not working"}</PanelBadge>
+                <PanelBadge>{s.id === "mailbox" ? (s.working ? "Set up" : "Not set up") : s.working ? "Working" : "Not set up or not working"}</PanelBadge>
               </li>
             ))}
           </ul>

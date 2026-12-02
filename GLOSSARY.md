@@ -828,6 +828,10 @@ _Avoid_: Retract, revoke, delete a value
 Sending a value without being asked: a person writes the Metric's name or one of its other names with the value, and Ziffr records it, or asks where it is unsure; it never guesses. Only Metrics they submit to are considered, it gives no new right, and the value follows the Metric's rules like any other; it answers the sender's own open **Prompt** for its period. A person has a limit on how many one way takes from them. One switch of the Workspace, on by default and set by an Owner or Admin, turns it off for chat, email and the home page; what programs and assistants send by the API does not change with it. Not a reply to a Prompt or to another Delivery, which works whether it is on or off.
 _Avoid_: Capture (the name of the operation in code only), spontaneous value, ad hoc value
 
+**Mailbox**:
+The one ordinary mailbox only for Ziffr, such as ziffr@company.com, that an Installation Admin sets on the Installation settings page (spec 0083): its address, IMAP host, port (993, TLS only), user and password. The password is sealed like the mail server's and never shown again; a value set on the server wins. Where one is set, a reply address is the mailbox's own with a plus and the reply's code before the @. Not the Installation's mail server (which sends), not a **Quick add address** (a person's own).
+_Avoid_: inbox, reply account
+
 **Quick add address**:
 A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your Deliveries**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
 _Avoid_: inbox address, personal alias, magic address

@@ -12,6 +12,7 @@ import { trialSettings } from "./trials";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { composed, headerSafe, inboundEnabled, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
+import { mailboxAddressProblem, mailboxConfigured, mailboxHostProblem, mailboxLoginProblem, mailboxPortProblem, MAILBOX_PRIVATE_HOST } from "./mailbox";
 import { checkedMailHost, MailHostError, privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
 import { secretsKey, sealSecret } from "./secrets";
 import { botUsername, forgetTelegramBot, registerTelegramWebhook, TELEGRAM_NEEDS_HTTPS, telegramBot, telegramWebhookUrl } from "./telegram-connection";
@@ -95,6 +96,11 @@ const CHECKS: Record<string, (v: string) => string | null> = {
     }
     return null;
   },
+  ZIFFR_MAILBOX_ADDRESS: mailboxAddressProblem,
+  ZIFFR_MAILBOX_HOST: mailboxHostProblem,
+  ZIFFR_MAILBOX_PORT: mailboxPortProblem,
+  ZIFFR_MAILBOX_USER: (v) => mailboxLoginProblem(v, "user"),
+  ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
   ZIFFR_TLDRAW_LICENSE_KEY: (v) => (slideEditorLicenseKey(v) ? null : "That is not a tldraw license key: it is one line that starts with tldraw- and has one dot. Copy it whole."),
   ZIFFR_MAIL_FROM: (v) => {
     const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
@@ -182,6 +188,11 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (!some) return { working: false, detail: null };
     return { working: false, detail: mailEnabled(settings) ? "Needs both the domain for replies and the signing secret." : "Needs Mail first: replies answer emails Ziffr sent." };
   }
+  if (id === "mailbox") {
+    if (mailboxConfigured(settings)) return { working: true, detail: "Saved. Ziffr does not read the mailbox yet." };
+    if (!["ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PASSWORD"].some((n) => settings[n])) return { working: false, detail: null };
+    return { working: false, detail: secretsKey(settings) ? "Needs the address, host, user and password." : "Needs the address, host, user and password, and ZIFFR_SECRETS_KEY on the server to seal the password." };
+  }
   if (id === "telegram") {
     if (!telegramEnabled(settings)) return { working: false, detail: telegramToken(settings) ? "Needs ZIFFR_SECRETS_KEY on the server." : null };
     const bot = await telegramBot();
@@ -267,7 +278,8 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     const source = sources[s.name];
     const raw = source === "page" ? stored.values.get(s.name) ?? null : source === "none" ? null : settings[s.name] ?? null;
     // A secret is never sent back; one saved here shows its last four characters, so its owner can tell which it is.
-    const hint = s.secret && source === "page" && raw && raw.length >= 12 ? raw.slice(-4) : null;
+    // The mailbox password shows no hint at all, not even its end: unlike a random key, a password is guessable from it.
+    const hint = s.secret && s.name !== "ZIFFR_MAILBOX_PASSWORD" && source === "page" && raw && raw.length >= 12 ? raw.slice(-4) : null;
     return { ...s, source, value: s.secret ? null : raw, hint, unreadable: stored.unreadable.has(s.name) };
   };
   return {
@@ -335,12 +347,13 @@ export async function saveInstallationSettings(actor: InstallationActor, section
     if (def.secret && !secretsKey()) throw new Error("Secret settings are sealed with ZIFFR_SECRETS_KEY, which this server does not have. Set it on the server first.");
     // The name as written passed; every address it resolves to must too. Sends check again and connect only to the
     // address they checked (mail.ts), so a name that changes its answer later reaches nothing new.
-    if (name === "ZIFFR_SMTP_URL") {
+    if (name === "ZIFFR_SMTP_URL" || name === "ZIFFR_MAILBOX_HOST") {
+      const isMailbox = name === "ZIFFR_MAILBOX_HOST";
       try {
-        await checkedMailHost(smtpOptions(value)!.host);
+        await checkedMailHost(isMailbox ? value : smtpOptions(value)!.host);
       } catch (e) {
-        if (e instanceof MailHostError && e.code === "EPRIVATEHOST") throw new Error("That mail server is inside this server's own network. To use one there, set ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1 on the server.");
-        throw new Error("That mail server's name could not be found. Check its spelling.");
+        if (e instanceof MailHostError && e.code === "EPRIVATEHOST") throw new Error(isMailbox ? MAILBOX_PRIVATE_HOST : "That mail server is inside this server's own network. To use one there, set ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1 on the server.");
+        throw new Error(isMailbox ? "That mailbox host's name could not be found. Check its spelling." : "That mail server's name could not be found. Check its spelling.");
       }
     }
     // A Workspace that exists and is not the demo: a made-up id would only leave nothing out while looking set.

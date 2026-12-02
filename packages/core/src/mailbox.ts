@@ -1,0 +1,70 @@
+// The Mailbox (spec 0083, ticket 1; GLOSSARY: Mailbox): the one ordinary mailbox Ziffr takes replies from, as Installation
+// Settings: its address, IMAP host, port, user and password. Pure: reads the settings in effect, so the environment
+// wins over the page as it does for the mail server. The password is sealed on the page like the SMTP one (see
+// installation-settings.ts) and only ever leaves this module inside a Mailbox for the poller (a later ticket); no view,
+// log or audit entry carries it. The host check reuses mail-hosts.ts, the same exception as the SMTP host.
+import { headerSafe, isAddress } from "./mail";
+import { privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
+import type { Settings } from "./settings-in-effect";
+
+/** The port taken when none is set: IMAP over TLS. TLS is the only way in, so there is no plain-text port. */
+export const MAILBOX_PORT = 993;
+
+/** What the poller needs to open the mailbox. Never sent to a browser. */
+export type Mailbox = { address: string; host: string; port: number; user: string; password: string };
+
+/** The refusal for a host inside the server's own network, in the words the page shows. */
+export const MAILBOX_PRIVATE_HOST = "That mailbox host is inside this server's own network. To use one there, set ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1 on the server.";
+
+/** Why a host cannot be the mailbox's, or null: a host name or IPv4 address only, never a user, port or ?options, and
+ * not inside the server's own network unless the server allows it (the SMTP host's exception). */
+export function mailboxHostProblem(v: string): string | null {
+  if (!/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i.test(v) || /\.\./.test(v)) return "The mailbox host is a host name only, such as imap.example.com: no user, port, address or ?options.";
+  if (privateMailHost(v) && !privateMailHostsAllowed()) return MAILBOX_PRIVATE_HOST;
+  return null;
+}
+
+/** Why a port cannot be the mailbox's, or null. */
+export const mailboxPortProblem = (v: string): string | null => (/^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535 ? null : "The mailbox port is a number from 1 to 65535. Empty: 993, which is IMAP over TLS.");
+
+/** Why a user name or password cannot be the mailbox's, or null: one line, not too long. */
+export const mailboxLoginProblem = (v: string, what: "user" | "password"): string | null => (/^[^\u0000-\u001f\u007f]{1,200}$/.test(v) ? null : `The mailbox ${what} is one line of at most 200 characters.`);
+
+/** Why an address cannot be the mailbox's, or null: one plain address, and no plus sign before the @, because Ziffr adds
+ * its own (`name+token@domain`) and a poller would read the wrong token from `name+x+token@domain`. */
+export function mailboxAddressProblem(v: string): string | null {
+  if (!isAddress(v) || headerSafe(v) !== v) return "The mailbox address is one plain email address, such as ziffr@company.com.";
+  if (v.slice(0, v.lastIndexOf("@")).includes("+")) return "The mailbox name cannot contain a plus sign; Ziffr adds its own.";
+  return null;
+}
+
+/** The mailbox these settings describe, or null unless the address, host, user and password are all set. */
+export function mailboxFrom(settings: Settings): Mailbox | null {
+  const address = (settings.ZIFFR_MAILBOX_ADDRESS ?? "").trim();
+  const host = (settings.ZIFFR_MAILBOX_HOST ?? "").trim();
+  const user = settings.ZIFFR_MAILBOX_USER ?? "";
+  const password = settings.ZIFFR_MAILBOX_PASSWORD ?? "";
+  const at = address.lastIndexOf("@");
+  if (at < 1 || at === address.length - 1 || !host || !user || !password) return null;
+  // Values set on the server are checked as the page checks them: one that fails means no mailbox, never a guess.
+  const port = (settings.ZIFFR_MAILBOX_PORT ?? "").trim();
+  if (mailboxAddressProblem(address) || mailboxHostProblem(host) || (port && mailboxPortProblem(port)) || mailboxLoginProblem(user, "user") || mailboxLoginProblem(password, "password")) return null;
+  return { address, host, port: port ? Number(port) : MAILBOX_PORT, user, password };
+}
+
+/** Whether a mailbox is set up with these settings. */
+export const mailboxConfigured = (settings: Settings): boolean => mailboxFrom(settings) !== null;
+
+/** The reply address of a token at the mailbox: `<mailbox name>+<token>@<mailbox domain>`, or null where no mailbox is set. */
+export function mailboxReplyAddress(token: string, settings: Settings): string | null {
+  const m = mailboxFrom(settings);
+  if (!m) return null;
+  const at = m.address.lastIndexOf("@");
+  return `${m.address.slice(0, at).toLowerCase()}+${token}@${m.address.slice(at + 1).toLowerCase()}`;
+}
+
+/** Whether replies are read from the Mailbox. False until the pull request that adds the poller (#1752) makes it true; until then a reply sent to the mailbox would be lost. */
+export const MAILBOX_IS_READ = false;
+
+/** The reply address of a token: at the mailbox only when it is read and set, else null (the caller uses the replies domain). Pure, with the flag as an argument so both ways are testable. */
+export const mailboxReplyAddressIf = (read: boolean, token: string, settings: Settings): string | null => (read ? mailboxReplyAddress(token, settings) : null);
