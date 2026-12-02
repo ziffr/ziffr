@@ -108,6 +108,13 @@ ok "the test email arrived at the saved mail server; a wrong password and a wron
 
 # --- Step 4: first use -----------------------------------------------------------------------------------------------------
 step "Step 4: a Workspace, a Metric, a Workflow, a Prompt and a value"
+# The clock container calls the Workflows and deliveries jobs at minute 0 of every hour (docker/clock.mjs), within 15 seconds of
+# it. A test that runs its own calls then races the clock's and was seen to end without a Prompt email (run 46865429210, 11:00),
+# so it starts in the next minute. The jobs themselves are then called by this test only.
+if [ "$(date -u +%M)" = "00" ]; then
+  echo "     waiting for the clock's calls at the full hour to pass"
+  sleep 65
+fi
 drive first-use
 # The jobs the clock calls, called from the clock's own container with its own secret, so the Prompt need not wait for the hour.
 JOBS="workflows deliveries workspace-keys heads-ups retention"
@@ -119,8 +126,13 @@ for job in $JOBS; do
   ' "$job" < /dev/null) || { echo "the job $job failed: $out" >&2; exit 1; }
   printf '     job %s: %s\n' "$job" "$out"
 done
-# Deliveries again: the Prompt is queued by the Workflow's run, sent by the next one.
-compose_in exec -T clock sh -c '. /keys/clock.env && exec node -e "fetch(\"http://app:3000/api/jobs/deliveries\",{method:\"POST\",headers:{authorization:\"Bearer \"+process.env.ZIFFR_JOB_SECRET}}).then(r=>process.exit(r.ok?0:1))"' < /dev/null
+# Deliveries again: the Prompt is queued by the Workflow's run, sent by the next one. Asked up to six times, about ten seconds
+# apart, until the mail server has the email: one call that comes too early is not a failure.
+for attempt in 1 2 3 4 5 6; do
+  compose_in exec -T clock sh -c '. /keys/clock.env && exec node -e "fetch(\"http://app:3000/api/jobs/deliveries\",{method:\"POST\",headers:{authorization:\"Bearer \"+process.env.ZIFFR_JOB_SECRET}}).then(r=>process.exit(r.ok?0:1))"' < /dev/null
+  if drive prompt-arrived 2> /dev/null; then break; fi
+  [ "$attempt" = 6 ] || sleep 2
+done
 drive prompt-and-value
 ok "a Prompt email arrived with a working link; the form took the value; the Source and Submitter rules held"
 
