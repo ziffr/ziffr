@@ -97,7 +97,7 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 ### Leaving and coming back
 
 - **Finish later** (once the Workspace exists) opens Ziffr. Home leads you to First Steps once if you closed it without choosing that.
-- While a step is open, a line above every page except Home says what is next, such as "Next: send your first value.", with **Continue** and **Hide** (Home shows the same step once, as the **Next step** card); in a trial it also says that invitations stay closed. **Continue setting up** on [Where would you like to start?](#where-would-you-like-to-start) and in **Help** brings you back too, also after you hid the line.
+- While a step is open, a line above every page except Home says what is next, such as "Next: send your first value.", with **Continue** and **Hide** (Home shows the same step once, as the **Next step** card); in a trial it also says that invitations stay closed. On a phone it is one slim row: the words after **Next** are cut short when they do not fit, and the note about invitations is left out there. **Continue setting up** on [Where would you like to start?](#where-would-you-like-to-start) and in **Help** brings you back too, also after you hid the line.
 - **Start over** asks the questions again. It deletes nothing and makes no second Workspace.
 
 ### Who gets First Steps

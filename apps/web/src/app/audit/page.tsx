@@ -151,6 +151,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         {filter.objectType && <input type="hidden" name="type" value={filter.objectType} />}
         {filter.objectId && <input type="hidden" name="id" value={filter.objectId} />}
         <Button type="submit">Show</Button>
+        <p className="basis-full text-xs text-muted-foreground">Pick a first and a last day, then press Show. Both days are included.</p>
         {filtered && <Link href="/audit" className={buttonVariants({ variant: "ghost" })}>Clear</Link>}
       </form>
       {filter.objectType && (

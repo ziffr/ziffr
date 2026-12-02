@@ -21,10 +21,10 @@ export function FirstStepsLine({ next, invitesClosed }: { next: Exclude<FirstSte
   // Home has its own Next step card with the same words: say it once there.
   if (path === "/") return null;
   return (
-    <section aria-label="First Steps" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs sm:px-6">
-      <p className="text-muted-foreground">
+    <section aria-label="First Steps" className="mx-auto flex max-w-7xl items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs max-sm:pt-1 sm:flex-wrap sm:px-6">
+      <p className="min-w-0 flex-1 text-muted-foreground max-sm:truncate sm:flex-none">
         <span className="font-medium text-foreground">Next: {NEXT[next]}.</span>
-        {invitesClosed && " Invitations stay closed until you have sent in a value."}
+        {invitesClosed && <span className="max-sm:hidden"> Invitations stay closed until you have sent in a value.</span>}
       </p>
       {/* A plain link: First Steps draws its own frame, so the page is loaded anew. */}
       <a href={`${FIRST_STEPS_PATH}?step=${next}`} className={buttonVariants({ variant: "outline", size: "xs", className: "max-sm:min-h-11" })}>Continue<span className="sr-only"> setting up</span></a>
