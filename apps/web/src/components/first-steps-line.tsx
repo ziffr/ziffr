@@ -1,9 +1,9 @@
 "use client";
 // GLOSSARY: First Steps. The line above every page while a Workspace's Owner has a step of First Steps left (spec 0067):
 // what is next, with Continue and Hide, and in a trial that invitations stay closed until a value of their own is in.
-// The layout draws it only when the core says so, and not once hidden.
+// The layout draws it only when the core says so, and not once hidden; Home shows the same step as a card instead.
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { hideNextStepLine } from "@/app/first-steps/actions";
 import { isActionError } from "@/lib/action-error";
@@ -16,7 +16,10 @@ const NEXT: Record<Exclude<FirstStepsResume, "finished">, string> = {
 /** The line: "Next: send your first value." with Continue and Hide. */
 export function FirstStepsLine({ next, invitesClosed }: { next: Exclude<FirstStepsResume, "finished">; invitesClosed: boolean }) {
   const router = useRouter();
+  const path = usePathname();
   const [pending, start] = useTransition();
+  // Home has its own Next step card with the same words: say it once there.
+  if (path === "/") return null;
   return (
     <section aria-label="First Steps" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs sm:px-6">
       <p className="text-muted-foreground">

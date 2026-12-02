@@ -178,14 +178,14 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
             Copy the cells in Excel, Google Sheets, LibreOffice or Numbers and press Ctrl+V (⌘V) here. Metrics as rows and periods as columns (or the other way round), or one value per row with its Metric and period. At most {PASTE_LIMITS.values.toLocaleString("en")} values at a time.
           </p>
           <Textarea
-            id="paste-text" ref={box} aria-describedby="paste-help" rows={6} spellCheck={false} className="font-mono text-xs"
+            id="paste-text" ref={box} aria-describedby="paste-help" rows={6} spellCheck={false} className="font-mono text-base md:text-xs"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => { const pasted = e.clipboardData.getData("text/plain"); if (!pasted) return; e.preventDefault(); setText(pasted); setLeaveOut(new Set()); read({ text: pasted, leaveOut: new Set() }); }}
           />
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <label className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-2">
-              <span>Two columns are for</span>
+              <span>Only a period and a value? They are for</span>
               <NativeSelect className="min-w-0 w-full sm:w-auto sm:max-w-xs" value={metricId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setMetricId(id); read({ metricId: id }); }}>
                 <option value="">no Metric (name it in the cells)</option>
                 {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

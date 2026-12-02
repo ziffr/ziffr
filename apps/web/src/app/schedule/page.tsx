@@ -51,8 +51,8 @@ function notes(e: ScheduleEntry): string[] {
 function Entries({ list }: { list: ScheduleEntry[] }) {
   return (
     <ul className="overflow-hidden stock rounded-[var(--radius-card)]">
-      {list.map((e) => (
-        <li key={`${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}`} className="border-b border-border last:border-0">
+      {list.map((e, i) => (
+        <li key={`${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}-${e.standingInFor?.id ?? ""}-${i}`} className="border-b border-border last:border-0">
           <Link href={e.path} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]">
             <span className="min-w-[12rem] flex-1 font-medium">{entryTitle(e)}</span>
             <span className="text-xs text-muted-foreground">{notes(e).join(" · ")}</span>
@@ -75,7 +75,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /** A duty as a calendar chip needs it: its words, its day and where it opens, nothing more than the list shows. */
-const duty = (e: ScheduleEntry): Duty => ({ key: `${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}`, kind: e.kind, title: entryTitle(e), date: e.date!, overdue: e.overdue, lateDays: e.overdueWorkingDays, path: e.path });
+// The key carries the date, the stand-in and the position: the same Metric and period can appear twice (own and stood-in-for), and React needs each child unique.
+const duty = (e: ScheduleEntry, i: number): Duty => ({ key: `${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}-${e.date ?? ""}-${e.standingInFor?.id ?? ""}-${i}`, kind: e.kind, title: entryTitle(e), date: e.date!, overdue: e.overdue, lateDays: e.overdueWorkingDays, path: e.path });
 
 const KINDS = [{ id: "", label: "All" }, { id: "value_due", label: "Values" }, { id: "approval", label: "Approvals" }, { id: "task", label: "Tasks" }, { id: "question", label: "Questions" }];
 
@@ -123,8 +124,8 @@ async function Days({ sp }: { sp: Params }) {
           today={s.today}
           span={span}
           weekStart={weekStart}
-          overdue={s.overdue.map(duty)}
-          days={s.days.map((d) => ({ date: d.date, entries: d.entries.map(duty) }))}
+          overdue={s.overdue.map((e, i) => duty(e, i))}
+          days={s.days.map((d, di) => ({ date: d.date, entries: d.entries.map((e, i) => duty(e, di * 1000 + i)) }))}
           list={
             <div className="space-y-6">
               {nothing && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">{more ? "Nothing in the next 3 months." : `Nothing in the next ${DAYS_SHOWN} days.`}</p>}

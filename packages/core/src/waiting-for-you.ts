@@ -91,7 +91,9 @@ export async function waitingForYou(actor: Actor, now = new Date()): Promise<Wai
   const today = localTime(now, timeZone).day;
   const last = format(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1), "yyyy-MM-dd");
   const [s, asked] = await Promise.all([schedule(actor, calendarSpan(today, weekStart), now), actionsAskedByMe(actor)]);
-  const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries), ...s.undated];
+  // Values not due yet (a daily Metric's coming days) are not waiting: only values due today or overdue are. Approvals,
+  // Tasks and Questions that are open stay for the whole look-ahead. The menu's count is this same read.
+  const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries.filter((e) => e.kind !== "value_due" || e.date === null || e.date <= today)), ...s.undated];
   const taken = new Set(entries.map((e) => e.actionId).filter((id): id is number => id !== null));
   const answered: WaitingRow[] = asked.filter((a) => a.group === "answered" && !taken.has(a.id)).map((a) => ({
     kind: "answered", numbers: [], date: null, overdue: false, overdueWorkingDays: 0, standingInFor: null, items: 1,
