@@ -1,7 +1,7 @@
 #!/bin/sh
 # Walks the whole path of a new operator against an image, as a person would (ticket #1748, docs/guides/self-hosting.md
 # "What the fresh-install test proves"): a fresh install, claiming it, sign-in, mail set on the settings page and then
-# broken, first use with a Prompt and a value, the background jobs, a backup and its restore, and an upgrade of a running
+# broken, first use with a Prompt and a value, replies by email through an IMAP server (GreenMail; spec 0083), the background jobs, a backup and its restore, and an upgrade of a running
 # install. It fails with the step that broke and the containers' logs. Mailpit is the only mail server; nothing leaves
 # this machine. Needs Docker with Compose, curl and node 20 or newer. Run it from the repository root:
 #   ZIFFR_IMAGE=ziffr:candidate sh docker/e2e-test.sh
@@ -66,6 +66,16 @@ ZIFFR_HTTPS_PORT=${ZIFFR_E2E_HTTPS_PORT:-8443}
 ZIFFR_MAIL_PORT=$MAIL_PORT
 ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1
 EOF
+  # The mailbox's IMAP server (spec 0083, ticket #1755): GreenMail, one small Java image with SMTP and IMAP over TLS. Its
+  # certificate is made here for the name imap.e2e.test and trusted by the app alone (NODE_EXTRA_CA_CERTS), so the app checks
+  # it as it does on a real Installation. GreenMail writes no Authentication-Results of its own: the test's messages carry one.
+  mkdir -p "$DIR/greenmail"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=imap.e2e.test" -addext "subjectAltName=DNS:imap.e2e.test" \
+    -keyout "$DIR/greenmail/key.pem" -out "$DIR/greenmail/cert.pem" > /dev/null 2>&1 || { echo "openssl could not make the IMAP test certificate" >&2; exit 1; }
+  openssl pkcs12 -export -inkey "$DIR/greenmail/key.pem" -in "$DIR/greenmail/cert.pem" -out "$DIR/greenmail/keystore.p12" -passout pass:e2e-keystore > /dev/null 2>&1 || { echo "openssl could not make the IMAP test keystore" >&2; exit 1; } # gitleaks:allow
+  chmod 644 "$DIR/greenmail/cert.pem" "$DIR/greenmail/keystore.p12"
+  rm -f "$DIR/greenmail/key.pem"
+  export ZIFFR_E2E_IMAP_CA="$DIR/greenmail/cert.pem"
   cat > "$DIR/compose.override.yml" << EOF
 services:
   mail2:
@@ -74,7 +84,49 @@ services:
     environment:
       MP_SMTP_AUTH: "ziffr:right-password"
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+  imap:
+    image: greenmail/standalone:2.1.8
+    # SMTP on 3025 and IMAP over TLS on 3993; one user whose address is ziffr@e2e.test. Authentication stays on, so a wrong
+    # password is refused.
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imaps -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=ziffr:e2e-mailbox-password@e2e.test
+        -Dgreenmail.tls.keystore.file=/greenmail/keystore.p12 -Dgreenmail.tls.keystore.password=e2e-keystore
+    volumes: ["./greenmail:/greenmail:ro"]
+    ports: ["127.0.0.1:${ZIFFR_E2E_IMAP_SMTP_PORT:-3025}:3025", "127.0.0.1:${ZIFFR_E2E_IMAP_PORT:-3993}:3993"]
+    networks:
+      default: { aliases: [imap.e2e.test] }
+  app:
+    environment:
+      NODE_EXTRA_CA_CERTS: /greenmail/cert.pem
+    volumes: ["./greenmail/cert.pem:/greenmail/cert.pem:ro"]
 EOF
+}
+# One of the jobs the clock calls, called from the clock's own container with its own secret; prints the answer.
+run_job() { # name
+  # shellcheck disable=SC2016
+  out=$(compose_in exec -T clock sh -c '. /keys/clock.env && exec node -e "$0" "$1"' '
+    fetch("http://app:3000/api/jobs/" + process.argv[1], { method: "POST", headers: { authorization: "Bearer " + process.env.ZIFFR_JOB_SECRET } })
+      .then(async (r) => { console.log(r.status, (await r.text()).slice(0, 300)); process.exit(r.ok ? 0 : 1); });
+  ' "$1" < /dev/null) || { echo "the job $1 failed: $out" >&2; exit 1; }
+  printf '     job %s: %s\n' "$1" "$out"
+}
+# The replies job (the clock calls it every minute; here it is called at once), again while another run holds it.
+replies_job() {
+  for _ in 1 2 3 4 5 6; do
+    run_job replies
+    case "$out" in *busy*) sleep 5 ;; *) return 0 ;; esac
+  done
+}
+# Calls the replies job until the mailbox and the Metric are as $1 says, up to eight times; the last look prints a dump.
+expect_replies() { # kind
+  for _ in 1 2 3 4 5 6 7 8; do
+    replies_job
+    if drive replies-expect "$1" 2> /dev/null; then return 0; fi
+    sleep 5
+  done
+  drive replies-expect "$1" final
 }
 wait_healthy() {
   for _ in $(seq 1 90); do [ "$(curl -fsS "$SITE/api/health" 2> /dev/null || true)" = "ok" ] && return 0; sleep 2; done
@@ -105,6 +157,10 @@ ok "signed in through the link to a session, claimed the Installation with the c
 step "Step 3: mail set on the settings page, its test email, and broken"
 drive mail
 ok "the test email arrived at the saved mail server; a wrong password and a wrong host are named on the settings page"
+# The mailbox for replies (spec 0083): its IMAP server is the container imap (GreenMail). Set before the first Prompt, so the
+# Prompt carries a reply address at the mailbox.
+drive mailbox-settings
+ok "the mailbox is set on the settings page; a wrong password is named by Receive a test email"
 
 # --- Step 4: first use -----------------------------------------------------------------------------------------------------
 step "Step 4: a Workspace, a Metric, a Workflow, a Prompt and a value"
@@ -135,6 +191,29 @@ for attempt in 1 2 3 4 5 6; do
 done
 drive prompt-and-value
 ok "a Prompt email arrived with a working link; the form took the value; the Source and Submitter rules held"
+
+# --- Step 4b: replies by email through the mailbox ------------------------------------------------------------------------
+step "Step 4b: replies by email through an IMAP server"
+# Receive a test email, with the mail server pointed at the IMAP server's own SMTP port for the moment: it sends itself a
+# message with a plus address, reads it back and deletes it, so the mailbox is empty afterwards.
+drive receive-test
+ok "Receive a test email arrived and deleted its own message"
+drive reply-address
+# A reply the mailbox's server vouches for (the settings name it as the provider): recorded, then deleted from the mailbox.
+drive replies-put vouched
+expect_replies vouched
+ok "a vouched-for reply to the Prompt was recorded and the mailbox is empty afterwards"
+# A message without a token is not touched, however often the job looks.
+drive replies-put notoken
+replies_job
+replies_job
+drive replies-expect notoken final
+ok "a message without a token was left alone"
+# A reply nobody vouches for waits, flagged, for the person to confirm it (confirming is by a link in an email to the person;
+# the test does not follow it). Nothing is recorded meanwhile.
+drive replies-put held
+expect_replies held
+ok "an unconfirmed reply stayed in the mailbox, flagged, and was not recorded"
 
 # --- Step 5: background jobs -----------------------------------------------------------------------------------------------
 step "Step 5: the background jobs ran"
