@@ -201,7 +201,7 @@ describe("an ordinary Workspace", () => {
     expect(await workflowOf(m.id)).toBeNull();
     expect(await submitters(m.id)).toEqual([owner]);
     expect(await contacts(w.id)).toEqual([]);
-    expect((await firstStepsState(o))!.resume).toBe("done");
+    expect((await firstStepsState(o))!.resume).toBe("value");
     expect(await firstStepsDone(o)).toMatchObject({ open: true, invitesLocked: false, asked: "Nobody for now" });
     expect(await deliveries(w.id)).toEqual([]);
   });

@@ -227,11 +227,11 @@ describe("where the Owner resumes", () => {
     await db().from("memberships").delete().eq("workspace_id", workspaceId).eq("user_id", other);
   });
 
-  it("is done and open when someone was chosen and the Owner has sent nothing", async () => {
+  it("resumes at the value step when someone was chosen and the Owner has sent nothing", async () => {
     const { workspaceId, owner } = await made();
     await metric(workspaceId, owner.personId);
     await db().from("setup_guides").update({ providers_chosen_at: new Date().toISOString() }).eq("workspace_id", workspaceId);
-    expect((await firstStepsState(owner))!.resume).toBe("done");
+    expect((await firstStepsState(owner))!.resume).toBe("value");
   });
 });
 
