@@ -137,7 +137,7 @@ Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every
 
 Open Ziffr, sign in with an email link, and create a workspace: you are its Owner. To run the Installation from the page as well, claim it at `/installation` with the setup code from the log ([Installation settings](#installation-settings)). On the Team page, set the workspace's time zone and the hour its Workflows run, and invite the others.
 
-A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
+A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. To let people make their own Packs (**My Packs**, see [Packs](packs.md)), set `ZIFFR_PACK_DRAFTS=1`; it is off unless set. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
 
 ## Installation settings
 
