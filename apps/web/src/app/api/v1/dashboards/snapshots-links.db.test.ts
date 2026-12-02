@@ -99,11 +99,11 @@ describe("Snapshots over HTTP", () => {
     expect((await take(foreign.req("POST", `/dashboards/${dash}/snapshots`, { kind: "month", start: "2026-09-01" }), foreign.params(dash))).status).toBe(404);
   });
 
-  it("is reachable from the remote MCP Server's in-process routes, for Snapshots only", () => {
+  it("is reachable from the remote MCP Server's in-process routes, for Snapshots and the list and revoke of View Links", () => {
     expect(matchRoute("dashboards/5/snapshots")).not.toBeNull();
     expect(matchRoute("snapshots/5")).not.toBeNull();
-    expect(matchRoute("dashboards/5/view-links")).toBeNull();
-    expect(matchRoute("view-links/5")).toBeNull();
+    expect(matchRoute("dashboards/5/view-links")).not.toBeNull();
+    expect(matchRoute("view-links/5")).not.toBeNull();
   });
 });
 
