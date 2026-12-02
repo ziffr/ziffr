@@ -74,6 +74,7 @@ export function AwayDates({ userId, current, can }: { userId: string; current?: 
       to
       <Input type="date" lang="en-GB" aria-label="Away until" value={ends} min={starts || undefined} disabled={!can || pending} onChange={(e) => { setEnds(e.target.value); if (starts && e.target.value) save(starts, e.target.value); }} className={field} />
       {can && (starts || ends) && <Button type="button" variant="link" size="text" onClick={() => { setStarts(""); setEnds(""); save("", ""); }}>Clear</Button>}
+      {can && <span className="basis-full">Saved as soon as both dates are picked.</span>}
     </span>
   );
 }

@@ -15,7 +15,7 @@ const TABS = [
 ];
 
 /** The tab row; the open page's tab is marked. */
-export function ConnectorsTabs() {
+export function ConnectorsTabs({ guest = false }: { guest?: boolean }) {
   const path = usePathname();
   const row = useRef<HTMLUListElement>(null);
   // The open tab is shown in the row, also when it is one of the last (#1125); only the row scrolls, never the page.
@@ -26,7 +26,7 @@ export function ConnectorsTabs() {
   return (
     <nav aria-label="Connectors" className="relative -mx-4 mb-6 md:mx-0">
       <ul ref={row} className="flex gap-1 overflow-x-auto border-b border-border px-4 md:px-0">
-        {TABS.map((t) => {
+        {TABS.filter((t) => !guest || t.href === "/connectors" || t.href === "/connectors/outbox").map((t) => {
           const active = t.href === "/connectors" ? path === t.href : path === t.href || path.startsWith(t.href + "/");
           return (
             <li key={t.href} className="shrink-0">

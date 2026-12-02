@@ -46,6 +46,8 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   const runsIt = !demo && installer !== null && (await isInstallationAdmin(installer));
   // In a Practice Workspace only (spec 0063), and only for the person it was made for: null otherwise.
   const toYourself = demo ? null : await practiceWays(actor);
+  // A Guest sees only their own linking panels: the Connector cards describe how the Workspace is set up (Owners' and Admins' business).
+  const guest = actor.role === "guest";
   return (
     <div className="space-y-12">
       {toYourself && <PracticePanel ways={toYourself} />}
@@ -53,9 +55,10 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
       {(slack.enabled || slack.team) && <SlackPanel connection={slack} link={slackLink} stopped={slackStopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} />}
       {(teams.enabled || teamsLink) && <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={teamsStopped} />}
       {telegram.configured && <TelegramPanel connection={telegram} linked={Boolean(telegramLink)} stopped={telegramStopped} />}
-      <ChannelCards demo={demo} email={mail ? (inbound ? "both" : "send") : "off"} slack={slack.team ? "connected" : "off"} telegram={telegram.enabled ? "on" : "off"} ways={ways} installationHref={runsIt ? installationHref("/installation") : null} />
+      {guest && !slack.enabled && !slack.team && !teams.enabled && !teamsLink && !telegram.configured && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
+      {!guest && <ChannelCards demo={demo} email={mail ? (inbound ? "both" : "send") : "off"} slack={slack.team ? "connected" : "off"} telegram={telegram.enabled ? "on" : "off"} ways={ways} installationHref={runsIt ? installationHref("/installation") : null} />}
       {/* The demo has no Access Keys, so it offers no assistant. */}
-      {!demo && <p className="text-sm text-muted-foreground">To connect Claude or another AI assistant, open <Link href="/settings/assistants" className="underline">Connected assistants</Link>.</p>}
+      {!demo && !guest && <p className="text-sm text-muted-foreground">To connect Claude or another AI assistant, open <Link href="/settings/assistants" className="underline">Connected assistants</Link>.</p>}
     </div>
   );
 }

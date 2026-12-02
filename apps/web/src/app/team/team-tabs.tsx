@@ -115,9 +115,9 @@ function People({ data }: { data: TeamData }) {
         {invitations.map((i) => (
           <li key={`inv-${i.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
             <span className="min-w-0 flex-1 basis-40">
-              <span className="block font-medium">{i.name ? `${i.name}, ` : ""}{i.email ?? "Link"}</span>
+              <span className="block font-medium">{i.name ? `${i.name}, ` : ""}{i.email ?? `Invite link for ${ROLES.find((r) => r.id === i.role)?.label ?? "people"}`}</span>
               <span className="block text-xs text-muted-foreground">
-                {i.held_at ? "Not invited yet" : `Invited, until ${formatDate(i.expires_at)}`}
+                {i.held_at ? "Not invited yet" : `${i.created_at ? `Made ${formatDate(i.created_at)}, ` : ""}${i.email ? "invited, " : ""}open until ${formatDate(i.expires_at)}`}
                 {data.mailOn && i.email && (i.email_error ? <span className="text-destructive"> · not emailed: {i.email_error}</span> : i.email_sent_at ? ` · emailed${i.email_sends > 1 ? ` ${i.email_sends} times` : ""}` : null)}
               </span>
             </span>
@@ -125,7 +125,7 @@ function People({ data }: { data: TeamData }) {
               <NativeSelect aria-label={`Role of ${i.email}`} value={i.role} disabled={pending} onChange={(e) => run(() => setHeldRole(i.id, e.target.value as WorkspaceRoleName))}>{["admin", "member", "guest"].map((r) => <option key={r} value={r}>{ROLES.find((x) => x.id === r)?.label}</option>)}</NativeSelect>
             ) : <span className="text-muted-foreground">{ROLES.find((r) => r.id === i.role)?.label}</span>}
             {data.mailOn && i.email && !i.held_at && i.email_sends < 3 && <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => resendInvitation(i.id), "Emailed again")}>Resend</Button>}
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Revoke invitation ${i.email ?? "link"}`} disabled={pending} onClick={() => run(() => revokeInvitation(i.id), "Revoked")}><Trash2 aria-hidden /></Button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Revoke ${i.email ? `invitation ${i.email}` : `invite link made ${i.created_at ? formatDate(i.created_at) : "earlier"}`}`} disabled={pending} onClick={() => run(() => revokeInvitation(i.id), "Revoked")}><Trash2 aria-hidden /></Button>
           </li>
         ))}
         {requests.map((r) => (
