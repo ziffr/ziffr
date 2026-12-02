@@ -134,7 +134,7 @@ docker run --rm -v ziffr_keys:/keys -v "$PWD":/in:ro alpine tar xzf /in/ziffr-ke
 docker compose up -d --wait db
 ```
 
-Then restore the dump with the script that comes with Ziffr (the release attaches `restore.sh` next to `compose.yml`):
+Then restore the dump with the script that comes with Ziffr. Download it once (`curl -fsSLO https://raw.githubusercontent.com/ziffr/ziffr/main/docker/restore.sh`) and run it:
 
 ```sh
 sh restore.sh ziffr-2026-12-01.dump
