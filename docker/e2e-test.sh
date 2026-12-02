@@ -150,6 +150,10 @@ compose_in exec -T db pg_restore -U postgres -d postgres --clean --if-exists --n
   # pg_restore exits 1 for warnings about objects the image owns; what matters is below. Show it if the check fails.
   true
 }
+# What the restore brought back, before anything starts on top of it (shown in the log; the checks come after).
+echo "--- pg_restore: error lines by kind ---"
+grep 'pg_restore: error' "$WORK/restore.log" | sed 's/^pg_restore: error: //' | cut -c1-140 | sort | uniq -c | sort -rn | head -12 || true
+compose_in exec -T db psql -U postgres -d postgres -Atc "select 'auth.users', count(*) from auth.users union all select 'auth.sessions', count(*) from auth.sessions union all select 'auth.schema_migrations', count(*) from auth.schema_migrations union all select 'public.metrics', count(*) from public.metrics" 2>&1 || true
 compose_in up -d --wait > /dev/null || { echo "the restored stack does not start" >&2; tail -n 30 "$WORK/restore.log" >&2; exit 1; }
 wait_healthy || { echo "the restored app does not answer" >&2; exit 1; }
 drive verify || { echo "--- pg_restore said ---" >&2; tail -n 30 "$WORK/restore.log" >&2; exit 1; }
