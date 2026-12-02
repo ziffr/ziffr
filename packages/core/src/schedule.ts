@@ -465,3 +465,23 @@ export async function ownFormCode(actor: Actor, slug: unknown): Promise<string |
   const usable = mine.find((t) => !t.stands_in_for) ?? mine.find((t) => tokenValid(t, all, today));
   return (usable?.code as string | undefined) ?? null;
 }
+
+/** `ownFormCode` for several Metrics in two reads (Home's "Give it" rows): slug to the signed-in person's own code.
+ * Same rule and audience as `ownFormCode`: only this person's Tokens, never a key's, never a formula Metric's. */
+export async function ownFormCodes(actor: Actor, slugs: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const wanted = [...new Set(slugs.filter((s) => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,99}$/.test(s)))].slice(0, 50);
+  if (actor.key || !wanted.length) return out;
+  const { data: ms } = await db().from("metrics").select("id, slug, formula").eq("workspace_id", actor.workspaceId).in("slug", wanted);
+  const metrics = (ms ?? []).filter((m) => !m.formula);
+  if (!metrics.length) return out;
+  const { data: tokens } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).in("metric_id", metrics.map((m) => m.id));
+  const today = localTime(new Date(), (await workspaceClock(actor)).timeZone).day;
+  for (const m of metrics) {
+    const all = (tokens ?? []).filter((t) => t.metric_id === m.id);
+    const mine = all.filter((t) => t.submitter_id === actor.personId);
+    const usable = mine.find((t) => !t.stands_in_for) ?? mine.find((t) => tokenValid(t, all, today));
+    if (usable?.code) out.set(m.slug as string, usable.code as string);
+  }
+  return out;
+}
