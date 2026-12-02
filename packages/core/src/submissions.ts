@@ -575,7 +575,7 @@ function valueIsGiven(input: SubmissionInput, pasted: boolean, captured: Capture
 /** How a value with the sender's only Token arrived, in words for the reply. */
 function viaWords(source: SourceId, pasted: boolean, feed: boolean): string {
   if (pasted) return "paste";
-  if (source === "web_form") return "personal form link";
+  if (source === "web_form") return "web form";
   if (source === "api") return feed ? "Feed" : "Access Key";
   return "sender’s only Token";
 }

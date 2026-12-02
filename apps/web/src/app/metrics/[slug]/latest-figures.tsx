@@ -34,7 +34,7 @@ export function LatestFigures({ metric, shown, values, kind, resolve, mark, year
   const judged = summary(metric, resolve, targets, { keys: [], yearStart, attainmentMethod });
   // A total with no target of its own for this period has nothing to be judged by.
   const noTarget = kind.addedUp && !now.fromSeries;
-  const attainment = noTarget ? null : attainmentShown(judged.attainment) ? `Attainment ${attainmentText(judged.attainment, numberStyle, 1)}` : judged.gap !== null ? gapText(metric, judged.gap, numberStyle) : null;
+  const attainment = noTarget ? null : attainmentShown(judged.attainment) ? `${attainmentText(judged.attainment, numberStyle, 1)} of target` : judged.gap !== null ? gapText(metric, judged.gap, numberStyle) : null;
   const judgedBy = { ...shown, target_min: now.min, target_max: now.max };
   const unapproved = Boolean(last) && kind.unapproved.includes(last.period);
   return (

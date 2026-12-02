@@ -175,7 +175,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
                   {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
                 </NativeSelect>
               </F>
-              <F label="Who submits" hint="Each gets a personal form link for this metric, and a first request for the value by chat or mail." className="sm:col-span-2">
+              <F label="Who submits" hint="Each gets a form link for this metric, and a first request for the value by chat or mail." className="sm:col-span-2">
                 <div className="flex flex-wrap gap-4">
                   {people.map((p) => (
                     <label key={p.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">

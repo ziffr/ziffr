@@ -52,7 +52,7 @@ describe("the personal form link", () => {
       const page = await (SubmitPage as unknown as (p: unknown) => Promise<React.ReactElement>)({ params: Promise.resolve({ code: "tk-test" }) });
       const html = renderToString(page).replace(/<!-- -->/g, "");
       expect(html).toContain("Already answered on Telegram");
-      expect(html).toContain("overwrite");
+      expect(html).toContain("a new value replaces it");
     } finally {
       answered.on = null;
     }

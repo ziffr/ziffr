@@ -9,7 +9,7 @@ import { submissionForm } from "@ziffr/core/page-data";
 import { formTelegramLink } from "@ziffr/core/telegram-people";
 import { formTeamsLink } from "@ziffr/core/teams-people";
 import { formLinkExtras } from "@ziffr/core/form-link-extras";
-import { formatValue, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
+import { formatValue, RULE_PLAIN, SOURCE_LABEL } from "@ziffr/core/format";
 import { SubmitForm } from "./submit-form";
 import { StandInNote } from "@/app/submit/stand-in-note";
 import { TeamsConnect } from "./teams-connect";
@@ -80,11 +80,11 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
               <p className="mt-1 text-sm text-muted-foreground">{m.description}</p>
             </>
           }
-          rule={RULE_LABEL[m.submission_rule].toLowerCase()}
+          rule={RULE_PLAIN[m.submission_rule]}
           // Said of the running period only: the answer it speaks of was for that one.
           answered={form.answeredOn != null && (
             <p role="status" className="mt-3 rounded-lg border px-3 py-2 text-sm">
-              Already answered{form.answeredOn in SOURCE_LABEL ? ` on ${SOURCE_LABEL[form.answeredOn as keyof typeof SOURCE_LABEL]}` : ""}. A new value here follows this Metric’s rule: {RULE_LABEL[m.submission_rule].toLowerCase()}.
+              Already answered{form.answeredOn in SOURCE_LABEL ? ` on ${SOURCE_LABEL[form.answeredOn as keyof typeof SOURCE_LABEL]}` : ""}. Please note: {RULE_PLAIN[m.submission_rule]}.
             </p>
           )}
           next={extras?.next ? { href: recordValueHref(extras.next.slug, extras.next.period), name: extras.next.name, periodLabel: extras.next.periodLabel } : null}

@@ -140,6 +140,14 @@ export const RULE_LABEL: Record<SubmissionRule, string> = {
   keep_both: "Keep every value",
 };
 
+/** What a second value for the same period does, in words for someone filling in a form (no "overwrite"). */
+export const RULE_PLAIN: Record<SubmissionRule, string> = {
+  reject: "a second value is not taken",
+  overwrite: "a new value replaces it",
+  add: "a new value is added to it",
+  keep_both: "a new value is kept next to it",
+};
+
 /** How each polarity is described. */
 export const POLARITY_LABEL: Record<Polarity, string> = {
   higher: "Higher is better",
