@@ -43,7 +43,6 @@ import { shellOrder } from "@/lib/announcement-state";
 import { activeInstallationAnnouncements } from "@ziffr/core/installation-announcements";
 import { openFirstSteps } from "@ziffr/core/first-steps";
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
-import { FirstStepsLine } from "@/components/first-steps-line";
 import { activeWorkspaceAnnouncements } from "@ziffr/core/workspace-announcements";
 import { DemoVisitPrefs } from "@/components/demo-visit-prefs";
 import { switchableDashboards } from "@ziffr/core/home";
@@ -195,7 +194,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
-      {firstSteps && !firstSteps.hidden && <FirstStepsLine next={firstSteps.next} invitesClosed={firstSteps.invitesClosed} />}
       {overLimit && <OverLimitBar words={overLimit} />}
       {/* After signing in, once, on a phone (spec 0055): the demo is no sign-in, and an ended trial has nothing to come back
           to. It waits while the Setup line or the First Steps line asks for something. */}

@@ -1,5 +1,5 @@
 <!-- part: Understanding Ziffr -->
-<!-- screens: apps/web/src/app/first-steps/**, apps/web/src/components/first-steps-line.tsx, apps/web/src/app/setup/**, apps/web/src/components/privacy-statement.tsx, apps/web/src/components/setup-line.tsx, apps/web/src/components/setup-panel.tsx, apps/web/src/components/home-screen-hint.tsx, apps/web/src/app/page.tsx, apps/web/src/app/home-parts/**, apps/web/src/lib/demo-tour-steps.ts -->
+<!-- screens: apps/web/src/app/first-steps/**, apps/web/src/app/setup/**, apps/web/src/components/privacy-statement.tsx, apps/web/src/components/setup-line.tsx, apps/web/src/components/setup-panel.tsx, apps/web/src/components/home-screen-hint.tsx, apps/web/src/app/page.tsx, apps/web/src/app/home-parts/**, apps/web/src/lib/demo-tour-steps.ts -->
 # Getting started
 
 This chapter takes you from nothing to a team that sees its numbers each month. First Steps, which opens when you start a Workspace, walks you through the beginning one question at a time; the routine then runs by itself.
@@ -99,7 +99,7 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 ### Leaving and coming back
 
 - **Finish later** (once the Workspace exists) opens Ziffr. Home leads you to First Steps once if you closed it without choosing that, and its **Next step** card has **Continue**, which opens the screen where you left off.
-- While a step is open, a line above every page except Home says what is next, such as "Next: send your first value.", with **Continue** and **Hide** (Home shows the same step once, as the **Next step** card); in a trial it also says that invitations stay closed. On a phone it is one slim row: the words after **Next** are cut short when they do not fit, and the note about invitations is left out there. **Continue setting up** on [Where would you like to start?](#where-would-you-like-to-start) and in **Help** brings you back too, also after you hid the line.
+- While a step is open, **Home** shows it once, as the **Next step** card, with **Continue** and **Hide**; in a trial it also says that invitations stay closed. No other page repeats it. If you left Home in the middle of setting up, choose **Home**, the first item of the menu, to find the card again. **Continue setting up** on [Where would you like to start?](#where-would-you-like-to-start) and in **Help** brings you back too, also after you hid the card.
 - **Start over** asks the two questions again. It deletes nothing and makes no second Workspace.
 
 ### Who gets First Steps
