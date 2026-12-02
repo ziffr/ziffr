@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/installation/** -->
-<!-- covers: packages/core/src/installation-*.ts; terms: Workspace -->
+<!-- covers: packages/core/src/installation-*.ts, packages/core/src/mailbox*.ts; terms: Workspace -->
 # Installation settings
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.
@@ -85,6 +85,12 @@ Instead of a provider that forwards each reply, you can make one ordinary mailbo
 - **Password**: an app password where your provider requires one.
 
 Once all of address, host, user and password are saved, the section says "Working". Replies are then sent to its address with a plus and a code before the `@`, for example `ziffr+k3x9@company.com`; without a mailbox, replies go to the domain for replies as before. A reply Ziffr holds for the person to confirm stays in the mailbox, flagged, until they confirm or 14 days pass; then it is deleted and they are told. If the mailbox cannot be read, nothing is deleted. **Receive a test email** (in the Mail section, next to **Send a test email**) checks the whole way: Ziffr sends a message to the mailbox with a plus address of its own through the mail server, reads it from the mailbox, deletes it, and says "The test email arrived". It also shows the name the mail server wrote in the message ("The mail server calls itself mx.example.com"): if that is your provider, it is the name that can vouch for senders. When it fails the page says what: the mailbox host was not found, the port is closed, the mailbox did not accept the user or password, its certificate could not be trusted, the mail server or mailbox refused an address with a plus, or the message did not arrive within a minute (the mailbox may refuse or reroute plus addresses). It waits up to a minute, so give it time. It uses no Workspace and no reply code, so nobody is sent anything. The **Health** section shows the last success and the last failure of both tests and the last successful check of the mailbox and, if it fails, why; after three failed minutes in a row the Installation Admins get one email, and one more when it works again.
+
+**What Ziffr does to the mailbox.** Every minute it reads at most 50 new messages, and only those whose address holds a valid reply code (the text after the last plus, with the mailbox's own name and domain around it). Anything else is not read and not touched. It deletes a reply once it was recorded, posted, proposed or answered with a refusal, and a second copy of a reply it already took. A reply held for the person to confirm waits, flagged, up to 14 days. A reply over the hourly limit for its sender waits up to 24 hours, tried again each minute, and is then deleted without an answer. A message with no valid code is never touched. If the mailbox cannot be reached, nothing is deleted. Providers such as Gmail keep deleted mail in Trash for their own period.
+
+**Not built yet.** The test shows the mail server's name, but there is no button yet to confirm it as the sender check (ticket #1781). Until then, Ziffr uses the setting **Provider that vouches for senders** for mailbox replies as it does for forwarded ones, and holds the reply when it is empty or does not match.
+
+**App passwords.** Gmail and Microsoft 365 ask for an app password instead of the account's password when you sign in over IMAP: make one for Ziffr in the account's security settings and enter it as the password. Signing in with Google or Microsoft is not built.
 
 The password is a secret. Once saved, the page never shows it again, not even its last characters. To change it, type a new one; to keep it, leave the field empty. A host inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it, as for the mail server. A value set on the server wins and cannot be changed here.
 
