@@ -116,6 +116,11 @@ jobs:
           docker compose up -d --wait || { docker compose logs; exit 1; }
           sh smoke-test.sh http://localhost || { docker compose logs; exit 1; }
           docker compose down -v
+      - name: Fresh install, email, first use, backup and upgrade (docker/e2e-test.sh, ticket 1748)
+        env:
+          ZIFFR_IMAGE: ziffr:candidate
+          ZIFFR_E2E_THIS_VERSION: ${{ needs.tag.outputs.version }}
+        run: sh docker/e2e-test.sh
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
