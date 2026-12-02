@@ -22,6 +22,7 @@ import { isPracticeWorkspace } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
+import { mailboxTokens } from "./mailbox";
 
 export { newText };
 
@@ -107,15 +108,16 @@ export async function inboundSigned(timestamp: string, signature: string, body: 
   return given.length === mac.length && timingSafeEqual(given, mac);
 }
 
-/** Reads a raw message (RFC 5322). Throws for anything that cannot be parsed. */
-export async function parseInbound(raw: ArrayBuffer | Uint8Array | string): Promise<InboundEmail> {
+/** Reads a raw message (RFC 5322). Throws for anything that cannot be parsed. With `mailboxAddress` the reply token is read the Mailbox's way (spec 0083). */
+export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailboxAddress?: string): Promise<InboundEmail> {
   const email = await PostalMime.parse(raw, { maxNestingDepth: 20 });
   const settings = await settingsInEffect();
   const domain = String(settings.ZIFFR_INBOUND_DOMAIN ?? "").toLowerCase();
   const recipients = [...(email.to ?? []), ...(email.cc ?? [])].flatMap((a) => ("group" in a && a.group ? a.group : [a])).map((m) => ("address" in m ? m.address : "") ?? "");
   if (email.deliveredTo) recipients.push(email.deliveredTo);
   // The token's letters keep their case (it is base64url); only the domain is compared without it.
-  const tokens = [...new Set(recipients.flatMap((r) => {
+  // Read from the Mailbox (spec 0083), the token is the text after the last plus of the mailbox's own address.
+  const tokens = mailboxAddress ? mailboxTokens(recipients, mailboxAddress) : [...new Set(recipients.flatMap((r) => {
     const m = /^reply\+([A-Za-z0-9_-]{32})@([^@\s]+)$/.exec(r.trim());
     return m && m[2].toLowerCase() === domain ? [m[1]] : [];
   }))];
@@ -142,7 +144,7 @@ async function claimInbound(what: string, limit: number): Promise<boolean> {
 }
 
 /** Takes one inbound email. Every check that can refuse it comes before anything is changed. */
-export async function receiveEmail(email: InboundEmail, effects: { submission?: SubmissionEffects; transport?: MailTransport } = {}): Promise<InboundOutcome> {
+export async function receiveEmail(email: InboundEmail, effects: { submission?: SubmissionEffects; transport?: MailTransport; heldReplyId?: (replyId: number) => void } = {}): Promise<InboundOutcome> {
   if (email.automatic) return "automatic";
   // A flood from one sender stops here, before any reply token is looked up. Counted by the inbox it comes from, in a
   // bucket of its own when the receiving provider did not vouch for it: mail forged in someone's name only uses up
@@ -195,7 +197,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   // Nobody vouched for the sender, who may be a forger holding a forwarded copy: the person is emailed only the
   // confirmation link of a reply that would change something, never a refusal, so nothing a forger sends can fill their
   // inbox with those; and only a held reply counts, to a limit of its own, against the Delivery's replies.
-  const outcome = await holdReply(d, email.text, address, async () => {});
+  const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId);
   await db().from("inbound_emails").update({ outcome: outcome === "held" ? "held" : "unverified" }).eq("id", claim.id);
   return outcome;
 }

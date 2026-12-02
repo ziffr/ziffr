@@ -3,6 +3,8 @@
 // messages wait or failed. Counts and times only: no Workspace, person, message or error text. Nothing is asked of any
 // other server.
 import { db } from "./db";
+import { mailboxFrom } from "./mailbox";
+import { settingsInEffect } from "./settings-in-effect";
 import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 
 /** Minutes a message may be due before the page says that sending is behind: the job runs every five. */
@@ -30,11 +32,16 @@ export async function installationHealth(actor: InstallationActor, now = new Dat
   const { data, error } = await db().rpc("installation_health");
   if (error || !data) throw new Error("The Installation's health could not be read.");
   const f = data as Found;
+  // Replies from the Mailbox (spec 0083): shown only where one is set up; a failure shows in plain words, never an address or password.
+  const { data: box } = mailboxFrom(await settingsInEffect()) ? await db().from("mailbox_health").select("ok_at, failed_at, failure, failures_in_row, note").eq("id", 1).maybeSingle() : { data: null };
+  const failing = box?.failure && box.failures_in_row > 0 ? ` Failing now: ${box.failure}` : "";
+  const waiting = box?.note ? ` ${box.note}` : "";
   const job = (id: string, name: string, every: string, recorded: string, at: string | null, failed: number | null = null): HealthJob => ({ id, name, every, recorded, at, day: null, failed });
   return {
     jobs: [
       job("workflows", "Workflows: requests for values and reminders", "Every hour", "the latest scheduled run of a Workflow", f.workflows_at, Number(f.workflows_failed_7d)),
       job("deliveries", "Sending messages", "Every five minutes", "the latest message sent or tried", f.deliveries_at),
+      ...(mailboxFrom(await settingsInEffect()) ? [job("replies", "Replies by email: the mailbox", "Every minute", `the latest successful check.${failing}${waiting}`, box?.ok_at ?? null, box?.failures_in_row ?? 0)] : []),
       job("keys", "Encrypting with Workspace Keys", "Every five minutes", "the latest Workspace it looked through", f.keys_at),
       job("heads-ups", "Heads-ups", "Every hour", "the latest Workspace it scanned", f.heads_ups_at),
       job("retention", "Retention", "Once a day", "the latest Metric it worked on", f.retention_at, Number(f.retention_failed_7d)),

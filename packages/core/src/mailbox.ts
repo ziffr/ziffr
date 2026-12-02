@@ -63,8 +63,56 @@ export function mailboxReplyAddress(token: string, settings: Settings): string |
   return `${m.address.slice(0, at).toLowerCase()}+${token}@${m.address.slice(at + 1).toLowerCase()}`;
 }
 
-/** Whether replies are read from the Mailbox. False until the pull request that adds the poller (#1752) makes it true; until then a reply sent to the mailbox would be lost. */
-export const MAILBOX_IS_READ = false;
+/** Whether replies are read from the Mailbox: the poller (mailbox-poller.ts, the job `replies`) does it, so a reply address at the mailbox is safe to give out. */
+export const MAILBOX_IS_READ = true;
+
+/** The shape of a reply's token: 32 characters of base64url, as deliveries.reply_token. */
+const TOKEN = /^[A-Za-z0-9_-]{32}$/;
+
+/** The reply tokens that addresses hold for this mailbox: the text after the LAST plus of the local part, only where the
+ * rest of the local part is the mailbox name and the domain is the mailbox's (both compared without case, as mail
+ * servers do). Anything else, such as `name+x+token@domain` read from the wrong plus, holds no token. The token itself
+ * keeps its case. */
+export function mailboxTokens(addresses: readonly string[], mailboxAddress: string): string[] {
+  const at = mailboxAddress.lastIndexOf("@");
+  const name = mailboxAddress.slice(0, at).toLowerCase();
+  const domain = mailboxAddress.slice(at + 1).toLowerCase();
+  const found = addresses.flatMap((raw) => {
+    const a = raw.trim();
+    const i = a.lastIndexOf("@");
+    if (i < 1 || a.indexOf("@") !== i || a.slice(i + 1).toLowerCase() !== domain) return [];
+    const local = a.slice(0, i);
+    const plus = local.lastIndexOf("+");
+    if (plus < 1 || local.slice(0, plus).toLowerCase() !== name) return [];
+    const token = local.slice(plus + 1);
+    return TOKEN.test(token) ? [token] : [];
+  });
+  return [...new Set(found)];
+}
 
 /** The reply address of a token: at the mailbox only when it is read and set, else null (the caller uses the replies domain). Pure, with the flag as an argument so both ways are testable. */
 export const mailboxReplyAddressIf = (read: boolean, token: string, settings: Settings): string | null => (read ? mailboxReplyAddress(token, settings) : null);
+
+/** Hours a message kept for a later try is looked at; a copy-looking message (see `pendingVerdict`) is left alone after this. */
+const MAILBOX_WAIT_HOURS = { limited: 24, retry: 72, copy: 24 } as const;
+
+/** What a run does with a message kept for a later try, by its kind and age: "delete" only for a reply that stayed over the
+ * hourly limit for a day, "drop" to forget the row and leave the message untouched for good, "wait" to leave the row and not
+ * look at the message yet, "try" to hand it to receiveEmail again. A "copy" is a message whose Message-ID someone else's
+ * reply already used (not told as a copy by the poller's own key): it is never deleted, only left alone. */
+export function pendingVerdict(kind: string, ageHours: number): "delete" | "drop" | "wait" | "try" {
+  if (kind === "copy") return ageHours >= MAILBOX_WAIT_HOURS.copy ? "drop" : "wait";
+  if (kind === "limited") return ageHours >= MAILBOX_WAIT_HOURS.limited ? "delete" : "try";
+  return ageHours >= MAILBOX_WAIT_HOURS.retry ? "drop" : "try";
+}
+
+/** What the sweep does with a held reply's row: "settle" (its own held reply is gone before its link could run out, so the
+ * person confirmed it: delete the message, tell nobody), "expire" (14 days old: delete and tell the person, unless the held
+ * reply is gone and cannot be told from a confirmed one, then "quiet"), or "wait". Unsure means nothing is said. */
+export function heldVerdict(o: { ageMs: number; replyId: number | null; replyGone: boolean; days: number; linkHours: number }): "settle" | "expire" | "quiet" | "wait" {
+  const old = o.ageMs >= o.days * 86_400_000;
+  const early = o.ageMs < (o.linkHours - 1) * 3_600_000;
+  if (!old && o.replyId != null && o.replyGone && early) return "settle";
+  if (!old) return "wait";
+  return o.replyId != null && o.replyGone && !early ? "quiet" : "expire";
+}
