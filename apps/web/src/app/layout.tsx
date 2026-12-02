@@ -34,6 +34,7 @@ import { OverLimitBar } from "@/components/over-limit-bar";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
 import { DemoRefusalLinks } from "@/components/demo-refusal";
 import { DemoResetLine } from "@/components/demo-reset-line";
 import { AnnouncementLine } from "@/components/announcement-line";
@@ -98,7 +99,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <>
           <a href={SITE_URL} className={PLAIN_LINK}>Open Ziffr</a>
           <a href={`${SITE_URL}${guideHref()}/installation-settings`} className={PLAIN_LINK}>User guide</a>
-          {who && <form action={signOut}><button type="submit" className={PLAIN_LINK}>Sign out</button></form>}
+          {who && <form action={signOut}><Button type="submit" variant="link" size="text" className={PLAIN_LINK}>Sign out</Button></form>}
         </>
       }>{children}</Plain>
     );

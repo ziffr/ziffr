@@ -1,7 +1,4 @@
 {
   "ticket": 1647,
-  "files": {
-    "apps/web/src/app/layout.tsx": { "<button>": 1 },
-    "apps/web/src/lib/unsubscribe-page.ts": { "#222": 1, "#ccc": 1 }
-  }
+  "files": {}
 }
