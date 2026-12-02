@@ -42,6 +42,9 @@ describe("Choose a ready-made set", () => {
     expect(list(true)).not.toContain("Show all");
     expect(list(false, sets.slice(0, 1))).not.toContain("Show all");
   });
+  it("offers a search, and the way to start empty is on the screen around it", () => {
+    expect(list(false)).toContain("Search sets");
+  });
   it("says so when there is nothing to choose", () => {
     expect(list(false, [])).toContain("There is no ready-made set to choose here.");
   });

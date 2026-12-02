@@ -59,15 +59,6 @@ export function Options<T extends string>({ legend, options, labels, value, onPi
   );
 }
 
-/** Goes on without an answer. */
-export function Skip({ onSkip }: { onSkip: () => void }) {
-  return (
-    <div className="mt-4 text-center">
-      <Button type="button" variant="ghost" className="h-11 md:h-9" onClick={onSkip}>Skip this question</Button>
-    </div>
-  );
-}
-
 /** Said on the first screen after the Workspace is made, when not every answer was kept. */
 export function Unsaved() {
   return <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">Your Workspace is made, but not every answer was saved. Use Start over to save them again.</p>;

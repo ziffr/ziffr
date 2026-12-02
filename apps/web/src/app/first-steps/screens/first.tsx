@@ -19,14 +19,14 @@ export function FirstScreen({ context, answers, go, leave }: ScreenProps) {
   const clean = context.clean;
   if (!clean) return null;
   if (clean.metricName) return <Added name={clean.metricName} {...press} />;
-  const offers = answers.who === "me" ? clean.topics[answers.topic ?? "other"] : clean.team;
+  const offers = clean.offers;
   const picked = adding?.pick;
   const pressed = picked && "catalogId" in picked ? offers.find((o) => o.id === picked.catalogId) : null;
   return (
     <>
       <ScreenHeading title="Let’s add your first metric together">A metric is one number you follow over time. Pick a suggestion or define your own.</ScreenHeading>
       {/* Where no set is offered, this is the first screen after the Workspace is made. */}
-      {context.unsaved && !offersSets(answers.who, answers.topic) && <Unsaved />}
+      {context.unsaved && !offersSets(answers.who) && <Unsaved />}
       {offers.some((o) => o.monthly) && <Options legend="How often" options={SUGGESTED_PERIODS} labels={PERIOD_LABEL} value={often} onPick={setOften} className="grid-cols-2" />}
       <div className="mt-4">
         <Choices>

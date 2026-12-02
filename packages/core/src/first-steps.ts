@@ -1,13 +1,12 @@
 // First Steps through the core (spec 0067; GLOSSARY: First Steps, Workspace, Workspace Profile, Business Function): making
-// a Workspace from the answers, saving them again after Start over, and where its Owner resumes. First Steps belongs to
-// the Owner: Admins, Members, Guests, Access Keys and the demo are refused. Answers come from a browser and are
-// untrusted: every one is checked against its fixed list or size before anything is written. What is read back is the
-// Workspace's own answers and the asker's own Business Function, nothing of another person.
-import { isBusinessFunction } from "@ziffr/pack/business-functions";
+// a Workspace from the two questions and the day and money defaults, saving them again after Start over, and where its
+// Owner resumes. First Steps belongs to the Owner: Admins, Members, Guests, Access Keys and the demo are refused. Answers
+// come from a browser and are untrusted: every one is checked against its fixed list or size before anything is written.
+// What is read back is the Workspace's own answers, nothing of another person. It no longer asks for a role, an industry
+// or customers (spec 0080): what an earlier run saved stays in the Workspace Profile and still orders the suggestions.
 import { Forbidden, type Actor, Refused } from "./actor";
-import { myBusinessFunction, setMyBusinessFunction } from "./business-function";
 import { db } from "./db";
-import { NO_ANSWERS, TOPICS, USED_BY, type FirstStepsAnswers, type FirstStepsResume } from "./first-steps-screens";
+import { NO_ANSWERS, USED_BY, type FirstStepsAnswers, type FirstStepsResume } from "./first-steps-screens";
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { createWorkspace } from "./page-data";
 import { HIDDEN_CHARACTERS } from "./profile";
@@ -15,13 +14,13 @@ import { guidePerson, setGuidePerson } from "./setup-guide";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEndsAt } from "./trials";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
-import { COUNTRIES, CURRENCIES, INDUSTRIES, SEGMENTS } from "./workspace-profile";
+import { COUNTRIES, CURRENCIES } from "./workspace-profile";
 import { MAX_WORKSPACE_NAME, renameWorkspace, setWorkspaceProfile, workspaceName, workspaceProfile } from "./workspace-settings";
 
 /** An answer refused, in words for the person. */
 export class AnswerRefused extends Refused {}
 
-const LISTS = { role: null, industry: INDUSTRIES, segment: SEGMENTS, topic: TOPICS, country: COUNTRIES, currency: CURRENCIES } as const;
+const LISTS = { country: COUNTRIES, currency: CURRENCIES } as const;
 
 /** The answers from untrusted input, all of them checked; throws AnswerRefused at the first that is not on its list or
  * too long, and for any field this does not know. The name comes back with its spaces collapsed. */
@@ -32,15 +31,11 @@ export function checkFirstStepsAnswers(input: unknown): FirstStepsAnswers & { wh
   const who = USED_BY.find((u) => u === raw.who);
   if (!who) throw new AnswerRefused("Say who will use Ziffr.");
   const out: Record<string, unknown> = { who };
-  for (const [field, list] of Object.entries(LISTS) as [keyof typeof LISTS, readonly string[] | null][]) {
+  for (const [field, list] of Object.entries(LISTS) as [keyof typeof LISTS, readonly string[]][]) {
     const v = raw[field] ?? null;
-    const known = v === null || (typeof v === "string" && (list ? list.includes(v) : isBusinessFunction(v)));
-    if (!known) throw new AnswerRefused("Pick one of the choices.");
+    if (!(v === null || (typeof v === "string" && list.includes(v)))) throw new AnswerRefused("Pick one of the choices.");
     out[field] = v;
   }
-  // Each branch of the first question has its own questions; an answer to the other one is not accepted.
-  const other = who === "me" ? ["role", "industry", "segment"] : ["topic"];
-  if (other.some((f) => out[f] !== null)) throw new AnswerRefused("Answer the questions again.");
   // The length is bounded before any work on the text.
   if (typeof raw.name !== "string" || raw.name.length > MAX_WORKSPACE_NAME * 4) throw new AnswerRefused(`Keep the name to ${MAX_WORKSPACE_NAME} characters.`);
   if (HIDDEN_CHARACTERS.test(raw.name)) throw new AnswerRefused("Give the Workspace a name without hidden characters.");
@@ -51,7 +46,7 @@ export function checkFirstStepsAnswers(input: unknown): FirstStepsAnswers & { wh
   if (timeZone !== null && !(typeof timeZone === "string" && timeZone.length <= 64 && knownTimeZone(timeZone))) throw new AnswerRefused("Pick a time zone from the list.");
   const weekStart = raw.weekStart ?? null;
   if (weekStart !== null && weekStart !== 0 && weekStart !== 1) throw new AnswerRefused("Pick Monday or Sunday as the first day of the week.");
-  return { ...(out as Pick<FirstStepsAnswers, "role" | "industry" | "segment" | "topic" | "country" | "currency">), who, name, timeZone, weekStart };
+  return { ...(out as Pick<FirstStepsAnswers, "country" | "currency">), who, name, timeZone, weekStart };
 }
 
 // Writes what the answers say about a Workspace that exists, through the same operations the settings pages use, so
@@ -60,14 +55,13 @@ async function save(actor: Actor, a: FirstStepsAnswers & { who: "team" | "me" })
   const { error } = await db().from("workspaces").update({ used_by: a.who }).eq("id", actor.workspaceId);
   if (error) throw new Error("Your answers could not be saved.");
   if ((await workspaceName(actor)) !== a.name) await renameWorkspace(actor, a.name);
-  // The profile is saved whole: company size and revenue are not asked here and stay as they are.
+  // The profile is saved whole: industry, customers, company size and revenue are not asked here and stay as they are.
   const profile = await workspaceProfile(actor);
-  await setWorkspaceProfile(actor, { ...profile, industry: a.industry, segment: a.segment, country: a.country, currency: a.currency });
+  await setWorkspaceProfile(actor, { ...profile, country: a.country, currency: a.currency });
   if (a.timeZone !== null) {
     const clock = await workspaceClock(actor);
     await setWorkspaceClock(actor, { timeZone: a.timeZone, runHour: clock.runHour, weekStart: a.weekStart ?? undefined });
   }
-  await setMyBusinessFunction(actor, a.role);
 }
 
 const UNMARKED_FOR = 60 * 60 * 1000;
@@ -155,29 +149,23 @@ async function resumeAt(workspaceId: string): Promise<FirstStepsResume> {
   const own = await ownerOrAdminHasOwnValue(workspaceId);
   const chosen = Boolean(guide.data?.providers_chosen_at);
   if (own) return chosen ? "finished" : "sender";
-  return chosen ? "done" : "value";
+  // Without a value of their own the Owner is taken to the form for it, whether or not it was chosen who sends the rest.
+  return "value";
 }
 
 /** Where the Owner resumes and the answers as the Workspace has them, or null when First Steps did not make this
  * Workspace. Refuses everyone but its Owner. */
 export async function firstStepsState(actor: Actor): Promise<{ resume: FirstStepsResume; answers: FirstStepsAnswers } | null> {
   if (!(await ownersFirstSteps(actor))) return null;
-  const [{ data: w, error }, profile, clock, role, resume] = await Promise.all([
+  const [{ data: w, error }, profile, clock, resume] = await Promise.all([
     db().from("workspaces").select("name, used_by").eq("id", actor.workspaceId).single(),
     workspaceProfile(actor),
     workspaceClock(actor),
-    myBusinessFunction(actor),
     resumeAt(actor.workspaceId),
   ]);
   if (error) throw new Error("First Steps could not be read.");
   const who = USED_BY.find((u) => u === w.used_by) ?? "team";
-  return {
-    resume,
-    answers: {
-      ...NO_ANSWERS, who, name: String(w.name), country: profile.country, currency: profile.currency, timeZone: clock.timeZone, weekStart: clock.weekStart,
-      ...(who === "team" ? { role, industry: profile.industry, segment: profile.segment } : {}),
-    },
-  };
+  return { resume, answers: { ...NO_ANSWERS, who, name: String(w.name), country: profile.country, currency: profile.currency, timeZone: clock.timeZone, weekStart: clock.weekStart } };
 }
 
 /** What the app offers an Owner whose First Steps are unfinished: the next open step, whether they hid the line at the

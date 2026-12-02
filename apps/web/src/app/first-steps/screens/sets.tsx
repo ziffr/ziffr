@@ -1,20 +1,22 @@
-// First Steps, "Choose a ready-made set" (spec 0067; GLOSSARY: First Steps, Pack): the three that fit best, every one on
-// request, and the way to a clean slate instead. It draws what the core offers this person: the Packs' own words.
-import { useEffect, useRef } from "react";
+// First Steps, "Choose a ready-made set" (spec 0067, 0080; GLOSSARY: First Steps, Pack): a search, the three that fit
+// best, every one on request, and the way to start empty instead. It is the one screen after the Workspace is made. It
+// draws what the core offers this person: the Packs' own words.
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { FirstStepsSet, FirstStepsSets } from "@ziffr/core/first-steps-sets";
 import { readSets } from "../actions";
 import { Quiet, Reading, useShown } from "../closing-parts";
-import { Choice, Choices, ScreenHeading } from "../parts";
+import { Input } from "@/components/ui/input";
+import { Choice, Choices, ScreenHeading, Unsaved } from "../parts";
 import type { ScreenProps } from "./types";
 
 /** How many sets show before "Show all". */
 const FIRST = 3;
 
 /** The sets to choose from. */
-export function SetsScreen({ context, answers, go }: ScreenProps) {
+export function SetsScreen({ context, go }: ScreenProps) {
   const ws = context.workspace?.id ?? "";
-  const { data, failed, reload } = useShown(() => readSets(ws, answers.topic));
+  const { data, failed, reload } = useShown(() => readSets(ws));
   // "Show all" is kept in the address, so coming back from a set finds the list as it was left.
   const all = useSearchParams().get("all") === "1";
   function showAll() {
@@ -27,10 +29,11 @@ export function SetsScreen({ context, answers, go }: ScreenProps) {
   }
   return (
     <>
-      <ScreenHeading title="Choose a ready-made set">In Ziffr these are called Packs.{data?.alone ? " There are few for private use so far." : ""}</ScreenHeading>
+      <ScreenHeading title="Choose a ready-made set">Each comes with metrics, a dashboard and reminders. You can change everything later.</ScreenHeading>
+      {context.unsaved && <Unsaved />}
       {data ? <SetList data={data} all={all} onShowAll={showAll} onOpen={(set) => go("set", { set })} /> : <Reading failed={failed} onRetry={() => void reload()} />}
       <div className="mt-4 text-center">
-        <Quiet onClick={() => go("first")}>Start from a clean slate instead</Quiet>
+        <Quiet onClick={() => go("first")}>Start empty instead</Quiet>
       </div>
     </>
   );
@@ -50,8 +53,11 @@ type ListProps = { data: FirstStepsSets; all: boolean; onShowAll: () => void; on
 
 /** The list as drawn from what the core handed over. */
 export function SetList({ data, all, onShowAll, onOpen }: ListProps) {
-  const { sets } = data;
-  const shown = all ? sets : sets.slice(0, FIRST);
+  const [query, setQuery] = useState("");
+  const words = query.trim().toLowerCase();
+  // A search looks through every set, not only the three that show first.
+  const sets = words ? data.sets.filter((s) => `${s.name} ${s.summary}`.toLowerCase().includes(words)) : data.sets;
+  const shown = all || words ? sets : sets.slice(0, FIRST);
   // "Show all" goes away when pressed: the keyboard moves on to the first set it brought.
   const list = useRef<HTMLDivElement>(null);
   const asked = useRef(false);
@@ -60,15 +66,20 @@ export function SetList({ data, all, onShowAll, onOpen }: ListProps) {
     asked.current = false;
     list.current?.querySelectorAll("button")[FIRST]?.focus();
   }, [all]);
-  if (!sets.length) return <p className="text-sm text-muted-foreground">There is no ready-made set to choose here.</p>;
+  if (!data.sets.length) return <p className="text-sm text-muted-foreground">There is no ready-made set to choose here.</p>;
   return (
     <>
+      <div className="mb-3 space-y-1.5">
+        <label htmlFor="fs-search" className="block text-sm font-medium">Search sets</label>
+        <Input id="fs-search" type="search" value={query} autoComplete="off" className="h-11 text-base md:h-9 md:text-sm" placeholder="For example, sales or shop" onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {!sets.length && <p role="status" className="text-sm text-muted-foreground">No set matches “{query.trim()}”.</p>}
       <div ref={list}>
         <Choices>
           {shown.map((s) => <Choice key={s.id} title={s.name} hint={<Words set={s} />} onPick={() => onOpen(s.id)} />)}
         </Choices>
       </div>
-      {shown.length < sets.length && (
+      {!words && shown.length < sets.length && (
         <div className="mt-4 text-center">
           <Quiet onClick={() => { asked.current = true; onShowAll(); }}>Show all {sets.length} sets</Quiet>
         </div>

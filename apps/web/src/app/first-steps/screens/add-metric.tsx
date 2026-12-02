@@ -6,7 +6,6 @@ import { FIRST_STEPS_PATH, type FirstMetricPick } from "@ziffr/core/first-steps-
 import { Button } from "@/components/ui/button";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { addFirstMetric } from "../actions";
-import { keepTopic } from "../draft";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
@@ -23,8 +22,6 @@ export function useAddMetric({ context, leave }: Pick<ScreenProps, "context" | "
     try {
       const r = await addFirstMetric(context.workspace.id, pick);
       if (isActionError(r)) { setError(r.error); setAdding(null); return; }
-      // The topic has done its work.
-      keepTopic(context.personId, null);
       // A full load: the next screen is drawn from the Metric as the server has it.
       leave(`${FIRST_STEPS_PATH}?step=value`);
     } catch (e) {
