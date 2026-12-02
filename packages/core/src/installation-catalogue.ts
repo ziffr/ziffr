@@ -40,6 +40,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 /** The setting that holds the mail server's name once an Installation Admin confirmed it; the mailbox path's sender check reads it. */
 export const MAILBOX_AUTHSERV_SETTING = "ZIFFR_MAILBOX_AUTHSERV_ID";
 
+/** The setting that holds which mailbox (host and address, hashed) the confirmed name was found on; the sender check ignores the name where it differs from the mailbox in effect. Never typed. */
+export const MAILBOX_AUTHSERV_FOR_SETTING = "ZIFFR_MAILBOX_AUTHSERV_FOR";
+
 /** Every setting the page knows, in the order the page shows them. Only these are ever read from the database. */
 export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: "ZIFFR_SMTP_URL", section: "mail", label: "Mail server", secret: true, placeholder: "smtps://user:password@smtp.example.com:465",
@@ -55,6 +58,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   // Confirmed with a button after Receive a test email shows the name (spec 0083, decision 6); never typed (confirmedOnly).
   { name: MAILBOX_AUTHSERV_SETTING, section: "mailbox", label: "Mail server that vouches for senders", secret: false, confirmedOnly: true,
     help: "The name the mailbox's mail server wrote in the test message, confirmed with a button. Cleared when the mailbox host or address changes." },
+  { name: MAILBOX_AUTHSERV_FOR_SETTING, section: "mailbox", label: "Mailbox the confirmed name belongs to", secret: false, confirmedOnly: true,
+    help: "A fingerprint of the host and address the confirmed name was found on. Not shown." },
   { name: "ZIFFR_MAILBOX_ADDRESS", section: "mailbox", label: "Mailbox address", secret: false, placeholder: "ziffr@company.com",
     help: "The address of the mailbox, one plain address. It must accept addresses with a plus, such as ziffr+anything@company.com." },
   { name: "ZIFFR_MAILBOX_HOST", section: "mailbox", label: "IMAP host", secret: false, placeholder: "imap.company.com",

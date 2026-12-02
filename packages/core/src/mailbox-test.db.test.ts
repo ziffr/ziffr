@@ -9,7 +9,8 @@ import { installationHealth } from "./installation-health";
 import { installationSettingsView, saveInstallationSettings, sendTestEmail, TEST_EMAIL_ERRORS, TEST_EMAILS_PER_MINUTE } from "./installation-settings";
 import { mailHostResolver } from "./mail-hosts";
 import type { MailboxConnector, MailboxMessage, MailboxSession } from "./mailbox-client";
-import { confirmMailServerName, receiveTestEmail, RECEIVE_TEST_ERRORS, serverNameIn, type ReceiveTestDeps } from "./mailbox-test";
+import { confirmMailServerName, isRelayName, receiveTestEmail, RECEIVE_TEST_ERRORS, serverNameIn, type ReceiveTestDeps } from "./mailbox-test";
+import { confirmedMailServerName } from "./mailbox";
 import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
 import { workspace } from "./test/db-fixtures";
 
@@ -239,5 +240,57 @@ describe("Confirm this name", () => {
     await confirmMailServerName(a, found);
     await saveInstallationSettings(a, "mailbox", { ZIFFR_MAILBOX_USER: "ziffr2" });
     expect((await settingsInEffect()).ZIFFR_MAILBOX_AUTHSERV_ID).toBe(found);
+  });
+
+  it("drops the name of a test that finished after the mailbox was changed, so it cannot be confirmed for the new one", async () => {
+    const a = await ready();
+    const box = fakeMailbox({ header: `Authentication-Results: ${found}; dmarc=pass header.from=example.test` });
+    // The host is changed while the test is under way (here: while its message is sent).
+    const slow = fast(box, { transport: async (m) => { const r = await box.transport(m); await saveInstallationSettings(a, "mailbox", { ZIFFR_MAILBOX_HOST: "imap-new.example.test" }); return r; } });
+    expect((await receiveTestEmail(a, slow)).serverName).toBeNull();
+    await expect(confirmMailServerName(a, found)).rejects.toThrow(/No test/);
+  });
+
+  it("refuses a name found on another mailbox than the one in effect", async () => {
+    const a = await ready();
+    await tested(a);
+    // The test's record says it ran against the old host; the host changes without clearing it (as when the environment sets it).
+    process.env.ZIFFR_MAILBOX_HOST = "imap-env.example.test"; forgetStoredSettings();
+    try {
+      await expect(confirmMailServerName(a, found)).rejects.toThrow(/mailbox was changed/);
+    } finally { delete process.env.ZIFFR_MAILBOX_HOST; forgetStoredSettings(); }
+  });
+
+  it("ignores a page-confirmed name once the environment changed the mailbox, and uses it again when it matches", async () => {
+    const a = await ready();
+    await tested(a);
+    await confirmMailServerName(a, found);
+    expect(confirmedMailServerName(await settingsInEffect(), "ZIFFR_MAILBOX_AUTHSERV_ID", "ZIFFR_MAILBOX_AUTHSERV_FOR")).toBe(found);
+    process.env.ZIFFR_MAILBOX_ADDRESS = "other@example.test"; forgetStoredSettings();
+    try {
+      expect(confirmedMailServerName(await settingsInEffect(), "ZIFFR_MAILBOX_AUTHSERV_ID", "ZIFFR_MAILBOX_AUTHSERV_FOR")).toBeUndefined();
+    } finally { delete process.env.ZIFFR_MAILBOX_ADDRESS; forgetStoredSettings(); }
+    expect(confirmedMailServerName(await settingsInEffect(), "ZIFFR_MAILBOX_AUTHSERV_ID", "ZIFFR_MAILBOX_AUTHSERV_FOR")).toBe(found);
+  });
+
+  it("clears the name and the mailbox it belonged to together, before a new mailbox is saved", async () => {
+    const a = await ready();
+    await tested(a);
+    await confirmMailServerName(a, found);
+    await saveInstallationSettings(a, "mailbox", { ZIFFR_MAILBOX_HOST: "imap2.example.test" });
+    const s = await settingsInEffect();
+    expect(s.ZIFFR_MAILBOX_AUTHSERV_ID).toBeUndefined();
+    expect(s.ZIFFR_MAILBOX_AUTHSERV_FOR).toBeUndefined();
+    expect(await recorded()).toMatchObject({ server_name: null, mailbox_key: null });
+  });
+
+  it("never offers or confirms the SMTP relay's own name", async () => {
+    const a = await ready();
+    const box = fakeMailbox({ header: "Authentication-Results: smtp.example.test; dmarc=pass header.from=example.test" });
+    expect((await receiveTestEmail(a, fast(box))).serverName).toBeNull();
+    await expect(confirmMailServerName(a, "smtp.example.test")).rejects.toThrow(/No test/);
+    expect(isRelayName("smtp.example.test", "smtp://u:x@smtp.example.test:587")).toBe(true);
+    expect(isRelayName("example.test", "smtp://u:x@smtp.example.test:587")).toBe(true);
+    expect(isRelayName("mx.provider.test", "smtp://u:x@smtp.example.test:587")).toBe(false);
   });
 });

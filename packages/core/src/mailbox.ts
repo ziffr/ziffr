@@ -3,6 +3,7 @@
 // wins over the page as it does for the mail server. The password is sealed on the page like the SMTP one (see
 // installation-settings.ts) and only ever leaves this module inside a Mailbox for the poller (a later ticket); no view,
 // log or audit entry carries it. The host check reuses mail-hosts.ts, the same exception as the SMTP host.
+import { createHash } from "node:crypto";
 import { headerSafe, isAddress } from "./mail";
 import { privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
 import type { Settings } from "./settings-in-effect";
@@ -50,6 +51,17 @@ export function mailboxFrom(settings: Settings): Mailbox | null {
   const port = (settings.ZIFFR_MAILBOX_PORT ?? "").trim();
   if (mailboxAddressProblem(address) || mailboxHostProblem(host) || (port && mailboxPortProblem(port)) || mailboxLoginProblem(user, "user") || mailboxLoginProblem(password, "password")) return null;
   return { address, host, port: port ? Number(port) : MAILBOX_PORT, user, password };
+}
+
+/** A fingerprint of the mailbox's host and address, compared without case: the confirmed mail server name only counts for the mailbox it was found on. */
+export const mailboxKey = (m: Pick<Mailbox, "host" | "address">): string => createHash("sha256").update(`ziffr-mailbox:${m.host.toLowerCase()}\n${m.address.toLowerCase()}`).digest("hex");
+
+/** The mail server name confirmed for the mailbox in effect, or undefined where none is confirmed or it was found on another mailbox (also where the environment changed the host or address). */
+export function confirmedMailServerName(settings: Settings, name: string, forKey: string): string | undefined {
+  // A name the server's own environment sets is the operator's choice, not a page confirmation: it needs no mailbox key.
+  if (process.env[name]) return process.env[name];
+  const box = mailboxFrom(settings);
+  return box && settings[name] && settings[forKey] === mailboxKey(box) ? settings[name] : undefined;
 }
 
 /** Whether a mailbox is set up with these settings. */
