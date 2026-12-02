@@ -55,7 +55,7 @@ describe("Waiting for you", () => {
     // October's two numbers were due together on 4 November: one row, counted as two.
     const values = home.rows.filter((r) => r.kind === "values");
     expect(values.map((r) => [r.title, r.items, r.button, r.numbers.map((n) => n.name).sort(), r.overdue])).toEqual([["2 numbers for October 2026", 2, "Give both", ["Pipeline value", "Win rate"], true]]);
-    expect(values[0].numbers.every((n) => n.path.startsWith("/schedule/submit/"))).toBe(true);
+    expect(values[0].numbers.every((n) => n.path.startsWith("/schedule/submit/") && n.path.endsWith(`?period=${n.period}`))).toBe(true);
     // November's numbers are due on 3 December, past the 14 days (to 2 December): not here yet.
     expect(home.rows.map((r) => r.kind)).toEqual(["values", "approval", "task"]);
     expect(home.rows.find((r) => r.kind === "task")).toMatchObject({ title: "Check the invoice", path: `/actions/${task}`, items: 1 });

@@ -35,14 +35,14 @@ export function DemoTourCard({ guest, changes }: { guest: boolean; changes: bool
   const step = steps[next];
   const count = done.filter(Boolean).length;
   return (
-    <Card role="region" aria-label="Guided tour" className="gap-3 py-4">
+    <Card role="region" aria-label="Guided tour" className="gap-3 py-4 max-sm:order-2 max-sm:py-2">
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"><Compass aria-hidden className="size-4 text-primary" />Guided tour <span className="font-normal normal-case tracking-normal">{count} of {steps.length} done</span></div>
+        <div className="flex flex-wrap items-center gap-x-2 text-xs font-medium uppercase max-sm:hidden tracking-wide text-muted-foreground"><Compass aria-hidden className="size-4 text-primary" />Guided tour <span className="font-normal normal-case tracking-normal">{count} of {steps.length} done</span></div>
         <div>
           <h2 className="text-base font-semibold">{next + 1}. {step.title}</h2>
-          <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">{step.body}</p>
+          <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground max-sm:hidden">{step.body}</p>
         </div>
-        <div className="flex flex-wrap gap-2 max-sm:flex-col">
+        <div className="flex flex-wrap gap-2">
           <Link href={step.href} className={cn(buttonVariants(), "max-sm:h-11")}>Open</Link>
           <Button variant="outline" className="max-sm:h-11" onClick={() => save(done.map((d, j) => (j === next ? true : d)))}>Done, next step</Button>
           <Button variant="ghost" className="max-sm:h-11" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide the steps" : "All steps"}</Button>

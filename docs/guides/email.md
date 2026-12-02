@@ -58,6 +58,8 @@ Make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. Ziffr rea
 - A message that only shares another reply's Message-ID is left untouched, not deleted, and counted so Health can say so.
 - If the mailbox cannot be reached, nothing is deleted.
 
+Ziffr deletes one message at a time with the UID EXPUNGE command (the IMAP extension UIDPLUS). A mailbox server without UIDPLUS would also remove other messages that someone had marked deleted, so there Ziffr only marks the message read and deleted and does not expunge it: it stays until your mail client or the server purges deleted messages.
+
 Providers such as Gmail keep deleted mail in Trash for their own period. Ziffr cannot shorten it: if that matters, set it in the provider.
 
 **Checking senders by mailbox.** The check needs the name of the mail server that holds the mailbox. Choose **Receive a test email**: the page shows the name the server wrote ("The mail server calls itself mx.example.com"), and under **Mailbox for replies** a button **Confirm this name** stores it. Only a name the last successful test found can be confirmed; you never type one. From then on a mailbox reply is taken at once when that server's own `Authentication-Results` says DMARC or DKIM passed for the sender; otherwise Ziffr holds it. The name belongs to the mailbox it was found on (its host and address): changing either clears the confirmation, a confirmed name is ignored for any other mailbox (also where the environment changed them), and a test that ended after the mailbox was changed is not offered. The name only counts if the mailbox server writes its own `Authentication-Results` at the top of every message and removes any written by others. A name equal to the mail server that sends Ziffr's mail (the SMTP relay, or a sub-domain of it) is never offered or confirmed, as the relay may have written that header instead of the mailbox's server; use **Provider that vouches for senders** if you are sure. Only an Installation Admin can confirm. A server that sets `ZIFFR_MAILBOX_AUTHSERV_ID` in its environment wins over the page. A name without a dot (such as `localhost`) is not offered, as a lone word is easy to forge; if your server uses one, set **Provider that vouches for senders** by hand. Without a confirmed name, Ziffr uses that setting for mailbox replies too, as it did before; with neither, replies are held and confirmed by their senders' links.
@@ -86,7 +88,7 @@ The mailbox is not needed here. Each email gets a reply address of its own, `rep
    ZIFFR_INBOUND_AUTHSERV_ID=<see below>
    ```
 
-   Or set them on the Installation settings page, where **Make a signing secret** makes the secret and shows it once to copy into your forwarder, and **Test replies by email** emails you and shows when your reply came back, from your address and whether your provider vouched for it.
+   Or set them on the Installation settings page, where **Make a signing secret** makes the secret and shows it once to copy into your forwarder, and **Test replies by email** (shown only while no mailbox is set up; with a mailbox, use **Receive a test email**) emails you and shows when your reply came back, from your address and whether your provider vouched for it.
 
 3. Forward each incoming message, unchanged, to `POST https://ziffr.example.com/api/inbound/email`, signed:
    - `X-Ziffr-Timestamp`: the time in Unix seconds;

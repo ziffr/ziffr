@@ -29,6 +29,7 @@ export const MCP_TOOLS = [
   "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
   "set_target_series", "list_projections", "set_projections", "get_unusual_value_check", "set_unusual_value_check", "get_workspace", "my_schedule", "period_status", "list_people",
   "list_dashboards", "get_dashboard", "list_templates", "create_dashboard_from_template", "create_dashboard", "add_widget", "update_widget", "remove_widget", "update_dashboard",
+  "list_view_links", "revoke_view_link",
   "add_finding", "update_finding",
   "create_feed", "rename_feed", "delete_feed",
 ] as const;

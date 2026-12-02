@@ -57,7 +57,7 @@ const MAX_VALUE = 1000;
 
 /** Test emails one Installation Admin may send in an hour: the page must not become a way to knock on servers. */
 export const TEST_EMAILS_PER_HOUR = 10;
-/** Test emails (of either kind) one Installation Admin may start in a minute, so the page cannot be used to send mail. */
+/** Mail tests (both kinds together, counted by the database) one Installation Admin may start in a minute, so the page cannot be used to send mail. */
 export const TEST_EMAILS_PER_MINUTE = 3;
 
 /** The fixed answers a failed test email gives. Never the mail server's own code or words: with a host and port of
@@ -543,7 +543,7 @@ export async function sendTestEmail(actor: InstallationActor, transport?: MailTr
 }
 
 /** Counts and records one attempt of a mail test in the Installation's audit, in one locked step, and refuses past the
- * limits (TEST_EMAILS_PER_MINUTE a minute, TEST_EMAILS_PER_HOUR an hour). Any failure to count is a refusal: the limit
+ * limits (TEST_EMAILS_PER_MINUTE a minute for both tests together, TEST_EMAILS_PER_HOUR an hour for each test). Any failure to count is a refusal: the limit
  * never opens because the database did not answer. */
 export async function claimMailTest(actor: InstallationActor, actorName: string, kind: "setting.test_email" | "setting.test_mailbox", subject: string): Promise<void> {
   const { data, error } = await db().rpc("claim_installation_mail_test", { p_person: actor.personId, p_actor_name: actorName, p_kind: kind, p_subject: subject, p_per_minute: TEST_EMAILS_PER_MINUTE, p_per_hour: TEST_EMAILS_PER_HOUR });

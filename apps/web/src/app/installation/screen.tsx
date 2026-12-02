@@ -135,7 +135,7 @@ export function InstallationScreen({ app, practice, announcements, view, admins,
       <div className="phone-fields min-w-0 space-y-12">
         <AdminsSection admins={admins} />
         <PracticeWorkspaceSection state={practice} app={app} />
-        {view.sections.map((s) => <Section key={s.id} mailServer={s.id === "mailbox" ? view.mailServerName : undefined} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} usage={s.id === "usage" ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
+        {view.sections.map((s) => <Section key={s.id} mailServer={s.id === "mailbox" ? view.mailServerName : undefined} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} mailboxSet={view.sections.some((x) => x.id === "mailbox" && x.working)} usage={s.id === "usage" ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
         <AnnouncementsSection rows={announcements} kind={INSTALLATION_ANNOUNCEMENTS} />
         <EncryptionSection progress={encryption} />
         <section id="changes" aria-labelledby="changes-heading" className="scroll-mt-20 space-y-3">
@@ -208,7 +208,7 @@ function AdminsSection({ admins }: { admins: InstallationAdminRow[] }) {
 
 /** One section: what it is for, how it stands, and its form when the page can set it up yet. Slack gets its steps
  * around the form: make the app from the manifest, then what Slack has checked and what comes next. */
-function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, feedback, mailServer }: { feedback?: { at: string; words: string }[]; section: SectionView; canSeal: boolean; slack?: SlackSetupView; siteUrl: string | null; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; workspaces: { workspaceId: string; name: string }[] }; mailServer?: MailServerNameView }) {
+function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, feedback, mailServer, mailboxSet }: { mailboxSet?: boolean; feedback?: { at: string; words: string }[]; section: SectionView; canSeal: boolean; slack?: SlackSetupView; siteUrl: string | null; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; workspaces: { workspaceId: string; name: string }[] }; mailServer?: MailServerNameView }) {
   return (
     <section id={section.id} aria-labelledby={`${section.id}-heading`} className="scroll-mt-20 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, fee
       {limits && <WorkspaceLimits rows={limits} pinned={section.settings.some((x) => x.source === "cloud")} />}
       {section.settings.some((x) => x.name === "ZIFFR_FEEDBACK_MODE") && <p className="text-sm"><a href="/installation/feedback" className="underline underline-offset-2">Feedback waiting for review</a></p>}
       {feedback && <FeedbackWords words={feedback} />}
-      {replies && <RepliesSetup replies={replies} section={section} siteUrl={siteUrl} canSeal={canSeal} />}
+      {replies && <RepliesSetup replies={replies} section={section} siteUrl={siteUrl} canSeal={canSeal} mailboxSet={mailboxSet} />}
     </section>
   );
 }
@@ -458,7 +458,7 @@ function TelegramTest({ disabled }: { disabled: boolean }) {
 
 /** Replies by email beside its form: where the provider forwards to, the MX record the domain needs and what it has
  * now, a signing secret made here (shown this once, for the forwarder), and the test that waits for a real reply. */
-function RepliesSetup({ replies, section, siteUrl, canSeal }: { replies: RepliesView; section: SectionView; siteUrl: string | null; canSeal: boolean }) {
+function RepliesSetup({ replies, section, siteUrl, canSeal, mailboxSet }: { mailboxSet?: boolean; replies: RepliesView; section: SectionView; siteUrl: string | null; canSeal: boolean }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -505,7 +505,8 @@ function RepliesSetup({ replies, section, siteUrl, canSeal }: { replies: Replies
         </li>
         <li>Test it: Ziffr emails you, you reply, and the reply comes back through the provider.</li>
       </ol>
-      {section.working ? <ReplyTest initial={replies.test} /> : <p className="text-muted-foreground">The test is offered once mail, the domain and the signing secret are set.</p>}
+      {/* With a mailbox set up, Receive a test email in Mail is the test (spec 0083); this one is for the signed forward. */}
+      {mailboxSet ? <p className="text-muted-foreground">A mailbox is set up for replies, so test it with Receive a test email under Mail. This test is for the signed forward only.</p> : section.working ? <ReplyTest initial={replies.test} /> : <p className="text-muted-foreground">The test is offered once mail, the domain and the signing secret are set.</p>}
     </div>
   );
 }

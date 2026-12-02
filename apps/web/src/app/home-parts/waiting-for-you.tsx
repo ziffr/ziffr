@@ -23,18 +23,21 @@ function dueWords(r: Pick<WaitingRow, "kind" | "date" | "overdue" | "overdueWork
 
 /** The row's one main button: two or more numbers due together open the combined form, an Approval is approved in place
  * once it says what it is, and every other row leads to the screen where it is done. */
-function Action({ r }: { r: WaitingRow }) {
+function Action({ r, codes }: { r: WaitingRow; codes: Record<string, string> }) {
   const approval = r.kind === "approval" ? /^\/actions\/(\d{1,15})$/.exec(r.path) : null;
   if (r.kind === "values" && r.numbers.length > 1 && r.numbers.length === r.items) return <GiveAllButton numbers={r.numbers.map((n) => ({ slug: n.slug, period: n.period }))} label={r.button} primary={r.overdue} title={r.title} />;
   if (approval) return <ApproveRow actionId={Number(approval[1])} path={r.path} title={r.title} />;
+  // One number: straight to the person's own form link, for this period (no redirect through the Schedule).
+  const code = r.kind === "values" && r.numbers.length === 1 ? codes[r.numbers[0].slug] : undefined;
+  const href = code ? `/submit/${code}?period=${r.numbers[0].period}` : r.path;
   return (
-    <Link href={r.path} className={cn(buttonVariants({ variant: r.overdue || r.kind !== "values" ? "default" : "outline" }), "max-sm:h-11 max-sm:w-full")}>
+    <Link href={href} className={cn(buttonVariants({ variant: r.overdue || r.kind !== "values" ? "default" : "outline" }), "max-sm:h-11 max-sm:w-full")}>
       {r.button}<span className="sr-only">: {r.title}</span>
     </Link>
   );
 }
 
-function Row({ r, today }: { r: WaitingRow; today: string }) {
+function Row({ r, today, codes }: { r: WaitingRow; today: string; codes: Record<string, string> }) {
   const due = dueWords(r, today);
   return (
     <li className="flex flex-col gap-3 border-b px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:gap-4">
@@ -42,8 +45,9 @@ function Row({ r, today }: { r: WaitingRow; today: string }) {
         <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{KIND[r.kind]}</div>
         <p className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{r.title}</p>
         {r.numbers.length > 1 && (
-          <p className="text-sm text-muted-foreground">
-            {r.numbers.map((n, i) => <span key={n.path}>{i > 0 && ", "}<Link href={n.path} className="underline-offset-2 hover:underline">{n.name}</Link></span>)}
+          <p className="text-sm text-muted-foreground max-sm:flex max-sm:flex-wrap max-sm:gap-x-3">
+            {/* Each name is a 44 px tap target on a phone. */}
+            {r.numbers.map((n, i) => <span key={n.path}><span className="max-sm:hidden">{i > 0 && ", "}</span><Link href={n.path} className="underline-offset-2 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{n.name}</Link></span>)}
           </p>
         )}
         {(due || r.standingInFor) && (
@@ -52,18 +56,18 @@ function Row({ r, today }: { r: WaitingRow; today: string }) {
           </p>
         )}
       </div>
-      <Action r={r} />
+      <Action r={r} codes={codes} />
     </li>
   );
 }
 
 /** The section: a heading with the count of things, and the rows. Nothing is drawn when nothing waits. */
-export function WaitingSection({ waiting }: { waiting: WaitingForYou }) {
+export function WaitingSection({ waiting, codes }: { waiting: WaitingForYou; codes: Record<string, string> }) {
   if (!waiting.rows.length) return null;
   return (
-    <section aria-labelledby="waiting-heading" className="space-y-2">
+    <section aria-labelledby="waiting-heading" className="space-y-2 max-sm:order-1">
       <h2 id="waiting-heading" className="text-base font-semibold">Waiting for you <span className="fig font-normal text-muted-foreground">{waiting.count}</span></h2>
-      <Card className="gap-0 py-0"><ul>{waiting.rows.map((r, i) => <Row key={i} r={r} today={waiting.today} />)}</ul></Card>
+      <Card className="gap-0 py-0"><ul>{waiting.rows.map((r, i) => <Row key={i} r={r} today={waiting.today} codes={codes} />)}</ul></Card>
     </section>
   );
 }

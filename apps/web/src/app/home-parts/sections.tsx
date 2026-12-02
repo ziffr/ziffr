@@ -7,6 +7,7 @@ import { format, parseISO } from "date-fns";
 import { can, type Actor } from "@ziffr/core/actor";
 import { openFirstSteps } from "@ziffr/core/first-steps";
 import type { WaitingForYou } from "@ziffr/core/waiting-for-you";
+import { ownFormCodes } from "@ziffr/core/schedule";
 import { keyNumbers } from "@ziffr/core/home-key-numbers";
 import { worthALook } from "@ziffr/core/home-worth-a-look";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
@@ -40,13 +41,16 @@ export async function NextStepSection({ actor }: { actor: Actor }) {
 }
 
 /** Waiting for you, and the line that says nothing needs the person when nothing does. */
-export async function WaitingBlock({ waiting: read }: { waiting: Promise<WaitingForYou> }) {
+export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<WaitingForYou>; actor: Actor }) {
   const waiting = await read;
+  // The signed-in person's own form link codes, for the rows that ask for one number: "Give it" goes straight to the form.
+  const single = waiting.rows.filter((r) => r.kind === "values" && r.numbers.length === 1 && r.items === 1).map((r) => r.numbers[0].slug);
+  const codes = single.length ? await ownFormCodes(actor, single).catch(() => new Map<string, string>()) : new Map<string, string>();
   return (
     <>
-      <WaitingSection waiting={waiting} />
+      <WaitingSection waiting={waiting} codes={Object.fromEntries(codes)} />
       {!waiting.rows.length && (
-        <Card className="items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="items-start gap-3 p-4 max-sm:order-1 sm:flex-row sm:items-center sm:justify-between">
           <p>Nothing needs you now.</p>
           <Link href="/schedule" className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11 max-sm:w-full")}>Open Schedule</Link>
         </Card>

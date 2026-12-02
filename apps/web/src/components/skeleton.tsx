@@ -38,6 +38,43 @@ function RowsBones({ rows = 5 }: { rows?: number }) {
   );
 }
 
+/** A signed-out form page that loads (a form link, the combined form, a Schedule hand-off): the narrow card with its heading and fields, so nothing jumps. */
+export function FormBones({ label, fields = 1 }: { label: string; fields?: number }) {
+  return (
+    <Loading label={label}>
+      <div className="mx-auto max-w-md rounded-2xl p-2 sm:p-6">
+        <div className="rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
+          <Bone className="mb-4 h-6 w-24" />
+          <Bone className="h-4 w-40" />
+          <Bone className="mt-2 h-7 w-56 max-w-full" />
+          {Array.from({ length: fields }, (_, i) => <Bone key={i} className="mt-5 h-11 w-full" />)}
+          <Bone className="mt-4 h-11 w-full" />
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
+/** The action page that loads: the way back, then the card with its line of facts, the question and the buttons. */
+export function ActionBones() {
+  return (
+    <Loading label="Loading">
+      <div className="mx-auto max-w-3xl">
+        <Bone className="mb-3 h-11 w-24" />
+        <div className="stock rounded-[var(--radius-card)] p-5">
+          <Bone className="h-5 w-64 max-w-full" />
+          <Bone className="mt-5 h-6 w-4/5" />
+          <Bone className="mt-3 h-4 w-48" />
+          <div className="mt-5 flex gap-3">
+            <Bone className="h-11 w-28" />
+            <Bone className="h-11 w-40" />
+          </div>
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
 /** A page that loads: header, optional cards, then a list. Each route's `loading.tsx` picks the shape that matches its screen. */
 export function PageBones({ label, rows = 5, cards = 0 }: { label: string; rows?: number; cards?: number }) {
   return (

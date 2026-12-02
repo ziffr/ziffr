@@ -28,6 +28,8 @@ import * as feeds from "@/app/api/v1/feeds/route";
 import * as feed1 from "@/app/api/v1/feeds/[id]/route";
 import * as groups from "@/app/api/v1/groups/route";
 import * as tags from "@/app/api/v1/tags/route";
+import * as dashboardViewLinks from "@/app/api/v1/dashboards/[id]/view-links/route";
+import * as viewLink from "@/app/api/v1/view-links/[id]/route";
 import * as tagsMerge from "@/app/api/v1/tags/merge/route";
 import * as tagsRename from "@/app/api/v1/tags/rename/route";
 import * as metrics from "@/app/api/v1/metrics/route";
@@ -84,6 +86,9 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["feeds/[id]", feed1],
   ["groups", groups],
   ["tags", tags],
+  // View Links: only listing and revoking are reachable from inside (spec 0082); making one (POST, which carries a secret) is not.
+  ["dashboards/[id]/view-links", { GET: dashboardViewLinks.GET }],
+  ["view-links/[id]", { DELETE: viewLink.DELETE }],
   ["tags/merge", tagsMerge],
   ["tags/rename", tagsRename],
   ["metrics", metrics],
@@ -112,8 +117,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
 ];
 
 /** Route folders under /api/v1 that are deliberately not reachable from inside: Approvals (a person's check, never an
- * assistant's: ticket #427), View Links (they publish data outside the workspace: ticket #435), the Workspace's usage figures (ticket #370: a program's key only), a Feed's own endpoints, what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
-export const NOT_IN_PROCESS = ["actions/[id]/approval", "dashboards/[id]/view-links", "view-links/[id]", "feed", "feed/observations", "installation/usage", "usage", "openapi.json", "[...rest]",
+ * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), a Feed's own endpoints, what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
+export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "installation/usage", "usage", "openapi.json", "[...rest]",
   "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]"];
 
 /** The handler and path parameters for a path under /api/v1, or null. Segments are matched as given, never decoded

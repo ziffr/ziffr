@@ -21,7 +21,9 @@ export default async function Home() {
   const actor = await currentActor();
   // First Steps draws its own frame, which only a page loaded anew gets: a move inside the app waits for the next load.
   const loaded = (await headers()).get("sec-fetch-dest") !== "empty";
-  const to = homeRedirect({ firstSteps: loaded && (await leadToFirstSteps(actor).catch(() => false)), setupGuide: await setupGuidePending(actor) });
+  // The two checks do not depend on each other, so they run together (one wait before Home paints, not two).
+  const [firstSteps, setupGuide] = await Promise.all([loaded ? leadToFirstSteps(actor).catch(() => false) : false, setupGuidePending(actor)]);
+  const to = homeRedirect({ firstSteps, setupGuide });
   if (to) redirect(to);
   const demo = await isDemo();
   // Each section reads for itself inside its own Suspense boundary: Home paints at once and fills in as the reads finish.
@@ -34,7 +36,7 @@ export default async function Home() {
       <div className="flex min-w-0 flex-col gap-6">
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
-        <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} /></Suspense>
+        <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
         <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
         <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock actor={actor} readOnly={demo} /></Suspense>
       </div>

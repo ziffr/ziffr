@@ -10,7 +10,7 @@ import { formatDate, formatValue } from "@ziffr/core/format";
 import { decideCorrection, replyToAction, setActionStatus } from "@/app/actions";
 import { markTaskDone } from "@/app/canvas-actions";
 import { AnsweredButton } from "@/components/answered-form";
-import { MetricChart } from "@/views/metric-chart";
+import { ActionChart } from "./action-chart";
 import { Avatar } from "@/components/avatar";
 import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -91,7 +91,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
             <h1 className="mt-0.5 text-lg font-semibold">{a.purpose === "approval" ? approvalQuestionForWeb(a.question) : a.question}</h1>
           </div>
         </div>
-        {chartMetric && window.length > 1 && <div className="mt-4"><MetricChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} /></div>}
+        {chartMetric && window.length > 1 && <ActionChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} />}
         {externalLinks.length > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
             Also in {externalLinks.map((l, i) => <span key={`${l.system}-${i}`}>{i > 0 && ", "}{l.url ? <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{l.system}</a> : l.system}</span>)}
@@ -157,19 +157,21 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
       </ol>
 
       {a.status !== "closed" && (isAsker || isAssignee || isOwner) ? (
-        <form action={replyToAction.bind(null, a.id)} className="mt-4 stock rounded-[var(--radius-card)] p-4">
+        <form action={replyToAction.bind(null, a.id)} className="mt-4 stock rounded-[var(--radius-card)] p-4 max-md:sticky max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:p-3">
+          {/* On a phone the reply bar stays above the tab bar, like a chat (phone-first 11). */}
           {isAsker && !isAssignee && a.status === "open" && (
             <p className="mb-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
               Waiting for {people[a.assignee_id]?.name.split(" ")[0]}.{demo && <> To answer as {people[a.assignee_id]?.name.split(" ")[0]}, switch “Viewing as” (at the bottom of the sidebar).</>}
             </p>
           )}
-          <Textarea name="body" rows={3} placeholder={a.purpose === "checklist" && isAssignee ? "A note for the person who asked (optional)…" : isAssignee ? "Explain what happened…" : "Reply…"} />
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Textarea name="body" rows={2} className="max-md:min-h-14" placeholder={a.purpose === "checklist" && isAssignee ? "A note for the person who asked (optional)…" : isAssignee ? "Explain what happened…" : "Reply…"} />
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {(obs || addition) && (
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                <PencilLine className="size-4" /> Propose a correction
-                <Input name="correction" type="number" step="any" inputMode="decimal" placeholder={was === null ? "New figure" : String(obs?.value ?? was)} className="h-8 w-32" />
-              </label>
+              // A closed <details> still sends its field, which is empty unless the person typed in it.
+              <details className="min-w-0 flex-1 sm:flex-none">
+                <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden"><PencilLine className="size-4" /> Propose a correction</summary>
+                <Input name="correction" type="number" step="any" inputMode="decimal" aria-label="Propose a correction" placeholder={was === null ? "New figure" : String(obs?.value ?? was)} className="mt-1 h-11 w-full sm:h-8 sm:w-32" />
+              </details>
             )}
             <div className="ml-auto flex gap-2">
               {/* An Approval or Self-check is decided by its own buttons: marking it done would leave the value waiting. */}

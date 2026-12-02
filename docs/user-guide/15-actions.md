@@ -56,7 +56,7 @@ Choose **Send question** or **Assign task**. Ziffr says who it was sent to and o
 
 ### From a Metric's page
 
-On a Metric's page, click a point in the chart ("Click a point to ask someone about it"). A small form appears with **Assign to**, a drafted question and **Assign Action**. This always makes a Question about that period. For a Task, a Due Date or a limited Thread, use a Widget's menu instead.
+On a Metric's page, click or tap a point in the chart ("Click a point to ask someone about it"). A small form appears with **Assign to**, a drafted question and **Assign Action**. This always makes a Question about that period. For a Task, a Due Date or a limited Thread, use a Widget's menu instead.
 
 The chart on a Metric's page marks the periods that already have Actions, so others can see a value was asked about.
 
@@ -113,7 +113,7 @@ A line that needs attention, such as an Approval still waiting, says **Needs att
 
 ### What the Action shows
 
-At the top you see the status, whether it is a Question or Task, the Due Date, the Metric (a link to its page), the period, the Breakdown row if there is one, and the value, written in the Workspace's Number Style with the Metric's unit. If the value was corrected, the old value is shown crossed out next to it. Below that is who asked whom and when, the question or task itself, and a small chart around the period with the period marked. If you are on the Action but do not see its Metric, for example as an Approver it was never shared with, you see the Action and its value, but the Metric's name is not a link and there is no chart.
+At the top you see the status, whether it is a Question or Task, the Due Date, the Metric (a link to its page), the period, the Breakdown row if there is one, and the value, written in the Workspace's Number Style with the Metric's unit. If the value was corrected, the old value is shown crossed out next to it. Below that is who asked whom and when, the question or task itself, and a small chart around the period with the period marked (on a phone it stays hidden until you tap **Show chart**). If you are on the Action but do not see its Metric, for example as an Approver it was never shared with, you see the Action and its value, but the Metric's name is not a link and there is no chart.
 
 **Sent through connectors** lists each time Ziffr sent this Action or a reply to someone: what kind of message, to whom, through which Connector and when. The **Outbox** link there opens the **Outbox** tab of **Connectors**, which shows all of them (see [Workspace settings](16-workspace-settings.md)).
 
@@ -147,11 +147,13 @@ An Action moves like this:
 2. **Answered**: the Assignee replied. For a Task, **Done**: the Assignee chose **Mark done**.
 3. **Closed**: the asker closed it. The asker can close it at any time, also before an answer arrives.
 
+On a phone the reply field stays at the bottom of the screen above the tab bar, so you can answer without scrolling back.
+
 When an Action is closed, the page says "Closed." and nobody can reply. The asker sees **Reopen**, which makes it open again.
 
 ## Corrections
 
-A **Correction** is a new value for the period, proposed in the Thread. Type it under **Propose a correction** (on a phone, the keyboard shows numbers), with a reply saying why, and choose **Reply**. You can leave the reply empty; Ziffr then writes "Proposing a correction."
+A **Correction** is a new value for the period, proposed in the Thread. Choose **Propose a correction** under the reply field, which opens its field, and type it there (on a phone, the keyboard shows numbers), with a reply saying why, and choose **Reply**. You can leave the reply empty; Ziffr then writes "Proposing a correction."
 
 The Thread shows the Correction as the old value crossed out, an arrow and the new value. The Metric Owner hears about it. Until they decide, others see "Waiting for the metric owner … to accept."
 
