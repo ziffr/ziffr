@@ -9,7 +9,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { actionsAskedByMe } from "./actions-overview";
 import { approvalQuestionForWeb } from "./approval-question";
-import { schedule, type ScheduleEntry } from "./schedule";
+import { schedule, type Schedule, type ScheduleEntry } from "./schedule";
 import { calendarSpan } from "./schedule-calendar";
 import { localTime, workspaceClock } from "./workspace-clock";
 
@@ -83,14 +83,15 @@ function together(entries: ScheduleEntry[]): WaitingRow[] {
  * to do (overdue first, then by day, then without a day), and Questions they asked that were answered, to close or
  * reply to. The same open items as the Schedule's To do view for the same person. Only the person's own: never a
  * teammate's, never a Feed Key's. `now` is the instant taken as now, for tests. */
-export async function waitingForYou(actor: Actor, now = new Date()): Promise<WaitingForYou> {
+export async function waitingForYou(actor: Actor, now = new Date(), sharedSchedule?: () => Promise<Schedule>): Promise<WaitingForYou> {
   // A Feed Key is nobody and has nothing waiting; an Access Key is read through the same refusal as the Schedule.
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   // Today is the Workspace's, as the core counts it.
   const { timeZone, weekStart } = await workspaceClock(actor);
   const today = localTime(now, timeZone).day;
   const last = format(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1), "yyyy-MM-dd");
-  const [s, asked] = await Promise.all([schedule(actor, calendarSpan(today, weekStart), now), actionsAskedByMe(actor)]);
+  // `sharedSchedule`, when given, is this actor's own `scheduleAroundToday` (the same window), kept for the request.
+  const [s, asked] = await Promise.all([sharedSchedule ? sharedSchedule() : schedule(actor, calendarSpan(today, weekStart), now), actionsAskedByMe(actor)]);
   // Values not due yet (a daily Metric's coming days) are not waiting: only values due today or overdue are. Approvals,
   // Tasks and Questions that are open stay for the whole look-ahead. The menu's count is this same read.
   const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries.filter((e) => e.kind !== "value_due" || e.date === null || e.date <= today)), ...s.undated];

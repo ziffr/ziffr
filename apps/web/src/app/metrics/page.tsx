@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
 import { ClipboardPaste, Plus, Sigma } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,7 +29,8 @@ import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
 import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays } from "@ziffr/core/teams-api";
-import { metricListMarks } from "@ziffr/core/metric-list-marks";
+import { metricListMarksOnce } from "@/lib/request-reads";
+import type { MetricListMark } from "@ziffr/core/metric-list-marks";
 import { format, parseISO } from "date-fns";
 
 // What the chip says: "Late" for a value past its Due Date, "Due today", else "Due 4 Dec".
@@ -61,7 +63,9 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // line of 30 periods: only those are read. One read gives the Due or Late chip and the open actions of every row (core:
   // metricListMarks); only what the person may see.
   const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, actor, demo, today] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), currentActor(), isDemo(), getToday()]);
-  const [sight, origins, marks, tagged, visible] = await Promise.all([tagSight(actor), metricOrigins(actor), metricListMarks(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all)]);
+  // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
+  const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
+  const [sight, origins, tagged, visible] = await Promise.all([tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all)]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
   const seen = all.filter((m) => visible.has(m.id));
@@ -90,7 +94,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const packs = [...new Map([...(origins?.values() ?? [])].map((o) => [o.packId, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
   const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin) : [];
   const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind);
-  const markOf = (id: number) => marks.get(id);
   // A person who is not told the owners (a Guest) gets no empty Owner column.
   const showOwner = metrics.some((m) => people[m.owner_id]);
   const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind);
@@ -194,14 +197,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>
-                      {(markOf(m.id)?.due || markOf(m.id)?.openActions) && (
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm">
-                          {markOf(m.id)?.due && (
-                            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", markOf(m.id)!.due!.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(markOf(m.id)!.due!, today)}</span>
-                          )}
-                          {markOf(m.id)?.openActions ? <span className="text-muted-foreground">{markOf(m.id)!.openActions} open {markOf(m.id)!.openActions === 1 ? "action" : "actions"}</span> : null}
-                        </div>
-                      )}
+                      <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} /></Suspense>
                       <div className="fig mt-0.5 text-sm text-[var(--foreground)] sm:hidden">Target {target.words}</div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1" />
                     </TableCell>
@@ -227,5 +223,20 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         </>
       )}
     </ListPage>
+  );
+}
+
+/** The chips under a Metric's name: when its value is due (or late) and how many Questions and Tasks are open on it. Waits for
+ * the marks apart from the list, so the list is on screen first; the same words and the same Schedule as before. */
+async function RowMarks({ marks, id, today }: { marks: Promise<Map<number, MetricListMark>>; id: number; today: string }) {
+  const mark = (await marks).get(id);
+  if (!mark || !(mark.due || mark.openActions)) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm">
+      {mark.due && (
+        <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", mark.due.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(mark.due, today)}</span>
+      )}
+      {mark.openActions ? <span className="text-muted-foreground">{mark.openActions} open {mark.openActions === 1 ? "action" : "actions"}</span> : null}
+    </div>
   );
 }

@@ -11,12 +11,19 @@ import { NoteBody } from "./note-view";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
-import { DesignView } from "./design-view";
+import { WhenSeen } from "@/components/when-seen";
 import { DesignBoundary } from "./design-boundary";
 
 
 // Observable Plot is only needed by stories: their code loads with the first story shown (still rendered on the server).
-const StoryBody = dynamic(() => import("./story").then((m) => m.StoryBody));
+const StoryBody = dynamic(() => import("./story").then((m) => m.StoryBody), { loading: () => <ChartSkeleton /> });
+// The designed views draw their charts with recharts: their code loads with the first one shown, not with the page.
+const DesignView = dynamic(() => import("./design-view").then((m) => m.DesignView), { loading: () => <ChartSkeleton /> });
+
+/** The quiet box that stands where a chart will be: it fills the widget, so nothing moves when the chart arrives. */
+function ChartSkeleton() {
+  return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
+}
 
 type Props = {
   /** The title is read only by a Note Widget, whose heading it is. */
@@ -25,6 +32,8 @@ type Props = {
   onPointContext?: (metricId: number, period: string) => void;
   /** Right-click on one row of a breakdown. */
   onRowContext?: (metricId: number, label: string, period: string) => void;
+  /** Draw the chart only when the widget is near the screen (a dashboard of many widgets); its box is there at once. */
+  lazy?: boolean;
 };
 
 /** The widget's Metrics that the viewer may see, in its order. */
@@ -39,7 +48,8 @@ function TagEmpty({ view }: { view?: Widget["settings"]["tagView"] }) {
 }
 
 /** A widget's body, drawn by its View. */
-export function WidgetBody({ widget, data: live, onPointContext, onRowContext }: Props) {
+export function WidgetBody({ widget, data: live, onPointContext, onRowContext, lazy }: Props) {
+  const later = (node: React.ReactNode) => (lazy ? <WhenSeen fallback={<ChartSkeleton />}>{node}</WhenSeen> : node);
   // A widget of a deck made from a Snapshot draws the values of that period only (spec 0013).
   const data = widget.settings.asOf ? dataAsOf(live, widget.settings.asOf) : live;
   const ms = widgetMetrics(widget, data);
@@ -61,8 +71,8 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext }:
   // without values because a Metric it reads the target of has none to read.
   const broken = inputsProblem(m, data.metrics) ?? (data.series[m.slug]?.length ? null : targetProblem(m, data.metrics, data.targets));
   if (broken) return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{broken}</div>;
-  if (isDesignedView(widget.template)) return <DesignView design={BUILT_IN_DESIGNS[widget.template]} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} />;
+  if (isDesignedView(widget.template)) return later(<DesignView design={BUILT_IN_DESIGNS[widget.template]} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} />);
   // A Workspace's View Design: the widget's own checked copy (the core checks it on every save).
-  if (widget.template === "design") return widget.settings.design ? <DesignBoundary><DesignView design={widget.settings.design.body} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} /></DesignBoundary> : <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">This widget has no View Design.</div>;
-  return <StoryBody widget={{ ...widget, settings: fillSettings(widget, data) }} data={data} m={m} onRowContext={onRowContext ? (l, p) => onRowContext(m.id, l, p) : undefined} />;
+  if (widget.template === "design") return widget.settings.design ? later(<DesignBoundary><DesignView design={widget.settings.design.body} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} /></DesignBoundary>) : <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">This widget has no View Design.</div>;
+  return later(<StoryBody widget={{ ...widget, settings: fillSettings(widget, data) }} data={data} m={m} onRowContext={onRowContext ? (l, p) => onRowContext(m.id, l, p) : undefined} />);
 }

@@ -81,6 +81,8 @@ type Props = {
   saved?: Widget[];
   /** The viewer may change this dashboard but is not editing it: an empty Note Widget still offers to be written. */
   mayWrite?: boolean;
+  /** Draw the chart only when the widget is near the screen (a dashboard): its frame and a same-sized skeleton show at once. */
+  lazy?: boolean;
   /** Outside Edit mode, someone who may change this dashboard still chooses a Widget's Comparisons. The core checks the change. */
   mayCompare?: boolean;
   /** View Links: the card and its numbers only, no menus and nothing that calls the server. */
@@ -100,7 +102,7 @@ export function WidgetFrame(props: Props) {
 }
 
 /** A widget seen through a View Link (GLOSSARY: View Link): what it shows, nothing it can do. */
-function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, saved = [], mayWrite = false, mayCompare = false }: Props) {
+function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, saved = [], mayWrite = false, mayCompare = false, lazy }: Props) {
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
@@ -361,7 +363,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-4 pb-3">
             {/* A size container: values and story words scale with the card, from phone to wall screen. */}
             <div className="@container min-h-0 flex-1">
-            {unwritten && mayWriteNote ? <NoteStart onClick={() => setWriting(true)} /> : <WidgetBody widget={widget} data={data} onPointContext={(_, p) => setPeriod(p)} onRowContext={(_, label, p) => { setPeriod(p); setRow(label); }} />}
+            {unwritten && mayWriteNote ? <NoteStart onClick={() => setWriting(true)} /> : <WidgetBody lazy={lazy} widget={widget} data={data} onPointContext={(_, p) => setPeriod(p)} onRowContext={(_, label, p) => { setPeriod(p); setRow(label); }} />}
             </div>
             {/* "All Metrics tagged X": what it follows and, when the viewer sees more than it draws, where to see them all. */}
             {widget.settings.tagView?.name && (

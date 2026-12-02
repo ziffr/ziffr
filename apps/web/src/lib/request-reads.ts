@@ -8,6 +8,8 @@ import type { Actor } from "@ziffr/core/actor";
 import { chosenHomeId, switchableDashboards } from "@ziffr/core/home";
 import { pinnedDashboards } from "@ziffr/core/pinned-dashboards";
 import { waitingForYou } from "@ziffr/core/waiting-for-you";
+import { scheduleAroundToday } from "@ziffr/core/schedule-now";
+import { metricListMarks } from "@ziffr/core/metric-list-marks";
 
 /** The dashboards the actor may open, theirs first. */
 export const switchableDashboardsOnce = cache((actor: Actor) => switchableDashboards(actor));
@@ -16,4 +18,8 @@ export const chosenHomeIdOnce = cache((actor: Actor) => chosenHomeId(actor));
 /** The dashboards the actor pinned and may still open, with only id and name. */
 export const pinnedDashboardsOnce = cache(async (actor: Actor) => pinnedDashboards(actor, await switchableDashboardsOnce(actor)));
 /** What waits for the actor (the menu's count uses it; Home will use it in a follow-up). */
-export const waitingForYouOnce = cache((actor: Actor) => waitingForYou(actor));
+/** The actor's Schedule around today, read once for the request: the count above and the Metrics list's chips both use it. */
+const scheduleOnce = cache((actor: Actor) => scheduleAroundToday(actor));
+export const waitingForYouOnce = cache((actor: Actor) => waitingForYou(actor, new Date(), () => scheduleOnce(actor)));
+/** The marks on the Metrics list's rows (Due, Late, open actions), sharing the request's one Schedule read. */
+export const metricListMarksOnce = cache((actor: Actor) => metricListMarks(actor, new Date(), () => scheduleOnce(actor)));

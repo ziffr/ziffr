@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
-import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
+import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce, chosenHomeIdOnce } from "@/lib/request-reads";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo-mode";
@@ -143,7 +143,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, installationAdmin, pinned, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
+  const [profiles, practice, trial, overLimit, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -156,6 +156,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     person ? isInstallationAdmin({ personId: person }) : false,
     // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
     pinnedDashboardsOnce(actor),
+    // The Dashboards item opens the Main dashboard directly (no redirect round trip): the same rule as /dashboards, the
+    // chosen one while the core's own list still holds it. The demo keeps the redirect (its Home is the visit's own).
+    demo ? null : Promise.all([switchableDashboardsOnce(actor), chosenHomeIdOnce(actor)]).then(([list, chosen]) => (list.some((d) => d.id === chosen) ? `/dashboards/${chosen}` : null), () => null),
     demo ? whatThisZiffrOffers().then((o) => Boolean(o.trial)) : false,
     activeInstallationAnnouncements({ demo }),
     activeWorkspaceAnnouncements(actor),
@@ -223,7 +226,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-screen bg-background font-sans antialiased">
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
-        <AppShell workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
+        <AppShell workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>

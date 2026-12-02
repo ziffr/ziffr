@@ -86,7 +86,7 @@ function Resolved({ due, children }: { due: Promise<number>; children: (n: numbe
 }
 
 /** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
-export function AppShell({ workspace, settings, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+export function AppShell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
@@ -112,7 +112,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
                 {TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!).map((l) => (
                   <Fragment key={l.href}>
                     {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
-                    <SidebarItem render={<Link href={l.href} onClick={() => go(l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href, (isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`)))} />
+                    <SidebarItem render={<Link href={l.href === "/dashboards" ? dashboardsHref : l.href} onClick={() => go(l.href === "/dashboards" ? dashboardsHref : l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href === "/dashboards" ? dashboardsHref : l.href, (isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`)))} />
                     {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
                   </Fragment>
                 ))}
@@ -146,7 +146,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <PhoneTabs due={due} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
+        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
@@ -313,7 +313,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due: number | Promise<number>; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages }: { due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
   const [more, setMore] = useState(false);
@@ -323,7 +323,7 @@ function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due:
     <>
       <TabBar aria-label="Tabs">
         <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
-        <TabBarItem render={<Link href="/dashboards" onClick={() => go("/dashboards")} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on("/dashboards", isOn(path, "/dashboards"))} />
+        <TabBarItem render={<Link href={dashboardsHref} onClick={() => go(dashboardsHref)} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on(dashboardsHref, isOn(path, "/dashboards"))} />
         <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />
         <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
