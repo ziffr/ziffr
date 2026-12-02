@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 const ICON = { target: Target, alert: Bell, "heads-up": Lightbulb } as const;
 
-function Row({ item, readOnly }: { item: WorthItem; readOnly: boolean }) {
+function Row({ item, readOnly, hide }: { item: WorthItem; readOnly: boolean; hide: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   // The list keeps what it was given when it loaded, so a row that was said not wanted leaves at once.
@@ -33,7 +33,7 @@ function Row({ item, readOnly }: { item: WorthItem; readOnly: boolean }) {
   });
   if (gone) return null;
   return (
-    <li className="flex flex-col gap-3 border-b px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:gap-4">
+    <li className={cn("flex flex-col gap-3 border-b px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:gap-4", hide && "max-sm:hidden")}>
       <div className="flex min-w-0 flex-1 gap-3">
         <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 space-y-0.5">
@@ -57,13 +57,18 @@ function Row({ item, readOnly }: { item: WorthItem; readOnly: boolean }) {
 
 /** The section: nothing is drawn when there is nothing worth a look. */
 export function WorthALookSection({ items, readOnly }: { items: WorthItem[]; readOnly: boolean }) {
+  // On a phone one item shows and the rest wait behind "more"; a wider screen shows them all.
+  const [more, setMore] = useState(false);
   if (!items.length) return null;
   return (
-    <section aria-labelledby="worth-a-look-heading" className="space-y-2">
+    <section aria-labelledby="worth-a-look-heading" className="space-y-2 max-sm:order-4">
       <h2 id="worth-a-look-heading" className="text-base font-semibold">Worth a look</h2>
       <Card className="gap-0 py-0">
-        <ul>{items.map((i) => <Row key={i.key} item={i} readOnly={readOnly} />)}</ul>
+        <ul>{items.map((i, n) => <Row key={i.key} item={i} readOnly={readOnly} hide={n > 0 && !more} />)}</ul>
       </Card>
+      {items.length > 1 && !more && (
+        <Button type="button" variant="ghost" className="h-11 sm:hidden" onClick={() => setMore(true)}>{items.length - 1} more</Button>
+      )}
     </section>
   );
 }

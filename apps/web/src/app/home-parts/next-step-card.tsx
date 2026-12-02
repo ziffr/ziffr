@@ -25,16 +25,16 @@ export function NextStepCard({ next, invitesClosed }: { next: OpenFirstSteps["ne
   const [pending, start] = useTransition();
   const say = NEXT[next];
   return (
-    <Card role="region" aria-label="Next step" className="gap-3 py-4">
-      <CardContent className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"><ListChecks aria-hidden className="size-4 text-primary" />Next step</div>
-        <div>
-          <h2 className="text-base font-semibold">{say.title}</h2>
-          <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">{say.body}{invitesClosed && " Invitations stay closed until you have sent in a value."}</p>
+    <Card role="region" aria-label="Next step" className="gap-3 py-4 max-sm:order-2 max-sm:py-2">
+      <CardContent className="space-y-3 max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:space-y-0">
+        <div className="flex items-center gap-2 text-xs font-medium uppercase max-sm:hidden tracking-wide text-muted-foreground"><ListChecks aria-hidden className="size-4 text-primary" />Next step</div>
+        <div className="max-sm:min-w-0 max-sm:flex-1">
+          <h2 className="text-base font-semibold max-sm:line-clamp-2">{say.title}</h2>
+          <p className="mt-1 max-w-[62ch] max-sm:hidden text-sm text-muted-foreground">{say.body}{invitesClosed && " Invitations stay closed until you have sent in a value."}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+        <div className="flex flex-wrap items-center gap-2 max-sm:shrink-0 max-sm:flex-nowrap">
           {/* A plain link: First Steps draws its own frame, so the page is loaded anew. */}
-          <a href={`${FIRST_STEPS_PATH}?step=${next}`} className={cn(buttonVariants(), "max-sm:h-11 max-sm:w-full")}>Continue</a>
+          <a href={`${FIRST_STEPS_PATH}?step=${next}`} className={cn(buttonVariants(), "max-sm:h-11")}>Continue</a>
           <Button variant="ghost" className="max-sm:h-11" disabled={pending} onClick={() => start(async () => { const r = await hideNextStepLine(); if (!(r && isActionError(r))) router.refresh(); })}>Hide<span className="sr-only"> this card</span></Button>
         </div>
       </CardContent>

@@ -45,8 +45,9 @@ function Row({ r, today, codes }: { r: WaitingRow; today: string; codes: Record<
         <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{KIND[r.kind]}</div>
         <p className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{r.title}</p>
         {r.numbers.length > 1 && (
-          <p className="text-sm text-muted-foreground">
-            {r.numbers.map((n, i) => <span key={n.path}>{i > 0 && ", "}<Link href={n.path} className="underline-offset-2 hover:underline">{n.name}</Link></span>)}
+          <p className="text-sm text-muted-foreground max-sm:flex max-sm:flex-wrap max-sm:gap-x-3">
+            {/* Each name is a 44 px tap target on a phone. */}
+            {r.numbers.map((n, i) => <span key={n.path}><span className="max-sm:hidden">{i > 0 && ", "}</span><Link href={n.path} className="underline-offset-2 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{n.name}</Link></span>)}
           </p>
         )}
         {(due || r.standingInFor) && (
@@ -64,7 +65,7 @@ function Row({ r, today, codes }: { r: WaitingRow; today: string; codes: Record<
 export function WaitingSection({ waiting, codes }: { waiting: WaitingForYou; codes: Record<string, string> }) {
   if (!waiting.rows.length) return null;
   return (
-    <section aria-labelledby="waiting-heading" className="space-y-2">
+    <section aria-labelledby="waiting-heading" className="space-y-2 max-sm:order-1">
       <h2 id="waiting-heading" className="text-base font-semibold">Waiting for you <span className="fig font-normal text-muted-foreground">{waiting.count}</span></h2>
       <Card className="gap-0 py-0"><ul>{waiting.rows.map((r, i) => <Row key={i} r={r} today={waiting.today} codes={codes} />)}</ul></Card>
     </section>
