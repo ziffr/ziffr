@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { badNotScreens, chaptersToUpdate, globToRegExp, readChapters, screensOf, staleScreens, uncoveredPages } from "./guide-screens.mjs";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { badAllow, labelsOf, missingLabels } from "./guide-labels.mjs";
+import { noGuideReason } from "./guide-reason.mjs";
+import { badNotScreens, chaptersToUpdate, coveredChanges, coversOf, globToRegExp, readChapters, screensOf, staleScreens, uncoveredPages } from "./guide-screens.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -44,4 +48,41 @@ test("every path a chapter names still exists", () => {
 
 test("chapters exist", () => {
   assert.ok(readChapters(root).some((c) => c.screens.length), "No chapter names any screens.");
+});
+
+test("every chapter says what it covers, and what it names exists", () => {
+  const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 }).split("\n");
+  const glossary = readFileSync(`${root}/GLOSSARY.md`, "utf8");
+  const problems = readChapters(root).flatMap((c) => [
+    ...(c.covers.paths.length ? [] : [`${c.file}: no "<!-- covers: … -->" line`]),
+    ...c.covers.paths.filter((g) => !files.some((f) => globToRegExp(g).test(f))).map((g) => `${c.file}: ${g} matches no file`),
+    ...c.covers.terms.filter((t) => !glossary.includes(`\n**${t}**`)).map((t) => `${c.file}: "${t}" is no GLOSSARY term`),
+  ]);
+  assert.deepEqual(problems, [], problems.join("\n"));
+});
+
+test("covers lines", () => {
+  assert.deepEqual(coversOf("<!-- covers: a/**, b.ts; terms: Metric, Pack -->"), { paths: ["a/**", "b.ts"], terms: ["Metric", "Pack"] });
+  assert.deepEqual(coversOf("# T"), { paths: [], terms: [] });
+  const chapters = [{ file: "c.md", covers: { paths: ["a/**"], terms: ["Metric"] } }];
+  const got = coveredChanges(chapters, () => ["a/x.ts", "a/x.test.ts", "b.ts"], () => "+ **Metric**: new words");
+  assert.deepEqual(got, [{ chapter: "c.md", files: ["a/x.ts"], terms: ["Metric"] }]);
+  assert.deepEqual(coveredChanges(chapters, () => [], () => ""), []);
+});
+
+test("the labels a chapter names are in the app", () => {
+  const missing = missingLabels(root);
+  assert.deepEqual(missing, [], `Labels the guide names that are in no string of the app:\n${missing.join("\n")}\nFix the chapter, or list a label that is built from parts, with a reason, in scripts/guide-labels-allow.json.`);
+  assert.deepEqual(badAllow(root), []);
+});
+
+test("label extraction is conservative", () => {
+  const md = "<!-- x -->\nChoose **Save draft** or the \"Settings\" tab. `**code**`\n\n**Lead-in.** A sentence with **Open → Share** in it.\n- **List term**: text\n| **Cell** | x |";
+  assert.deepEqual(labelsOf(md).sort(), ["Open", "Save draft", "Settings", "Share"]);
+});
+
+test("no-guide-change needs a reason", () => {
+  assert.equal(noGuideReason("Refactor.\n\nNo guide change: only moves code between files"), "only moves code between files");
+  assert.equal(noGuideReason("No guide change:"), null);
+  assert.equal(noGuideReason("nothing"), null);
 });

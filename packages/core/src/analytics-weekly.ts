@@ -4,7 +4,7 @@
 // daily usage rollup job; it acts only on Mondays (UTC) and each Workspace's event carries a fixed id for its week, so a
 // second call the same day is counted once.
 import { db } from "./db";
-import { onceId, track } from "./analytics";
+import { onceId, productAnalyticsOn, track } from "./analytics";
 
 const DAY = 86_400_000;
 const PAGE = 1000;
@@ -13,6 +13,7 @@ const MAX_PAGES = 200;
 /** Sends the week's events when `now` is a Monday and analytics is on; returns how many Workspaces were reported. */
 export async function sendWeeklyActiveWorkspaces(now = new Date(), env: Record<string, string | undefined> = process.env): Promise<number> {
   if (!env.ZIFFR_POSTHOG_KEY?.trim() || !env.ZIFFR_ANALYTICS_SALT?.trim() || now.getUTCDay() !== 1) return 0;
+  if (env === process.env && !(await productAnalyticsOn())) return 0; // switched off on the Installation page
   const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - DAY);
   const start = new Date(end.getTime() - 6 * DAY);
   const [from, to] = [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];

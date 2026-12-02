@@ -1,4 +1,5 @@
 <!-- part: Understanding Ziffr -->
+<!-- covers: packages/core/src/submissions.ts, packages/core/src/undo-value.ts, packages/core/src/audit-log.ts, packages/core/src/retention-rules.ts, packages/core/src/period-finished.ts, packages/core/src/lock-summary.ts; terms: Audit Log, Retention, Lock, Period -->
 # How your numbers are kept
 
 What replaces what, what stays, and what you can undo.

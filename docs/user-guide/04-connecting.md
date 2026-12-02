@@ -1,4 +1,5 @@
 <!-- part: Understanding Ziffr -->
+<!-- covers: packages/core/src/connectors/**, packages/core/src/feeds.ts, packages/core/src/deliveries.ts, packages/core/src/prompt-*.ts, packages/core/src/view-links.ts; terms: Connector, Feed, Source, Prompt, Delivery, View Link -->
 # Connecting Ziffr to people and systems
 
 Ziffr is only as good as the numbers that reach it. This chapter shows the ways numbers come in, the ways Ziffr reaches people, and the ways numbers go back out.

@@ -1,5 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/decks/**, apps/web/src/app/themes/**, apps/web/src/decks/**, apps/web/src/canvas/**, apps/web/src/components/theme-picker.tsx, apps/web/src/components/theme-scope.tsx -->
+<!-- covers: packages/core/src/decks.ts, packages/core/src/deck-*.ts, packages/core/src/standard-themes.ts; terms: Deck, Theme, Snapshot -->
 # Decks and Themes
 
 A **Deck** is a set of 16:9 slides with your numbers, for a board meeting or a weekly review. Ziffr **makes** it from your Metrics: you pick a Deck Template or a dashboard, choose which slides show, and write headlines and answers where you want your own words. You present it in Ziffr, share it, and download it for PowerPoint, Keynote or Google Slides, or print it as a PDF. A **Theme** decides how your dashboards and decks look: colours, fonts, cards and what every slide shows. A **Font Set**, picked under **Fonts**, can take the place of the Theme's fonts.
@@ -353,7 +354,7 @@ Widgets in a deck that show condensed periods (see Dashboards, Show by) draw the
 
 ### Export PowerPoint
 
-Choose **Export PowerPoint**. Your browser downloads a file named after the deck.
+Open **Export** and choose **PowerPoint**. Your browser downloads a file named after the deck.
 
 - Text, shapes and arrows become normal PowerPoint objects you can edit.
 - Line and bar Widgets, and Findings with ranked bars, become real PowerPoint charts you can edit. Their values are rounded to the Metric's decimals the way Ziffr shows them: 1.005 at two decimals is 1.01.

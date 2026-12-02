@@ -1,4 +1,5 @@
 <!-- part: Understanding Ziffr -->
+<!-- covers: packages/core/src/periods.ts, packages/core/src/workflows.ts, packages/core/src/sharing.ts, packages/core/src/visibility.ts, packages/core/src/retention-rules.ts, packages/core/src/threads.ts, packages/core/src/submissions.ts; terms: Metric, Period, Submitter, Prompt, Share, Thread, Retention -->
 # The ideas behind Ziffr
 
 A handful of ideas explain almost everything Ziffr does. Once they are clear, the screens make sense on their own.

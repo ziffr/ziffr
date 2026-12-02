@@ -1,5 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/installation/** -->
+<!-- covers: packages/core/src/installation-*.ts; terms: Workspace -->
 # Installation settings
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.
@@ -326,6 +327,8 @@ Under **The last 30 days**, the page lists the days newest first. With fewer tha
 **Usage Key.** A program can read the same figures from `GET /api/v1/installation/usage` with a Usage Key. Choose **Make a Usage Key**: the page shows the key once, with **Copy**, and keeps only a fingerprint of it. There is one key at a time; **Make a new Usage Key** replaces it at once, and **Revoke** ends it. The key opens that one address and nothing else: it is not an Access Key, it sees no Workspace, and the job secret does not open the address either. Anyone else, with a wrong or revoked key, gets "not found". A Usage Key may call it 60 times an hour. The changes list says when a key was made or revoked, never the key.
 
 **Workspace left out.** Pick one of the Workspaces you own, by name, usually the one that holds your own numbers, to leave it out of every figure and of the count of Workspaces, so those numbers do not count themselves. Only a Workspace you own can be picked, and only its Owner can change or remove the choice: leaving a Workspace out changes the next day's totals by exactly that Workspace, so two days side by side would show its size. It takes effect with the next day's count. The setting holds the Workspace's id (`ZIFFR_USAGE_EXCLUDE_WORKSPACE`); the endpoint never names the Workspace.
+
+**Product analytics.** On or off, on unless you switch it off. It does something only where the operator has set a PostHog key and a salt, as hosted Ziffr does; on an Installation without them nothing is sent either way. What is sent: from the server only, a few named events (for example that a Metric, a dashboard or a Snapshot was created, or that a Workspace was opened in a week) with short fixed words or numbers, a salted hash in place of the person, and the Workspace as a group. Never a name, a value, a note, a comment or an address; no IP address and nothing from the browser. **Off** sends nothing at all, within a minute. The full list is in [Product analytics](../guides/analytics.md). Switching it is recorded under Changes by the setting's name.
 
 ## Announcements
 

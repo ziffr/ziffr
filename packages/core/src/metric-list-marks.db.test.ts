@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { metricListMarks } from "./metric-list-marks";
+import { scheduleAroundToday } from "./schedule-now";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -44,6 +45,20 @@ describe("the marks of the Metrics list", () => {
     expect(forBen.get(m.id)).toEqual({ due: null, openActions: 2 });
     // A Metric Ben does not see has no entry, though Actions exist on it.
     expect(forBen.has(hidden.id)).toBe(false);
+  });
+
+  it("marks the same with the request's one shared Schedule as with its own read", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara, { name: "Revenue", created_at: LONG_AGO });
+    await w.share(m.id, ben);
+    await token(m.id, ben);
+    const actor = w.actor(ben, "member");
+    let reads = 0;
+    const shared = () => { reads += 1; return scheduleAroundToday(actor, NOW); };
+    const own = await metricListMarks(actor, NOW);
+    const viaShared = await metricListMarks(actor, NOW, shared);
+    expect([...viaShared]).toEqual([...own]);
+    expect(reads).toBe(1);
   });
 
   it("gives a key nothing", async () => {

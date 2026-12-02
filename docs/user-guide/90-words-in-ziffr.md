@@ -1,4 +1,5 @@
 <!-- part: Reference -->
+<!-- covers: GLOSSARY.md -->
 # Words in Ziffr
 
 Every word Ziffr uses, and what it means. The app, this guide and the people who build Ziffr all use these words in the same way, so a word here means the same thing on every screen.

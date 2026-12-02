@@ -359,6 +359,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
+| `ZIFFR_USAGE_STATISTICS` | Product analytics | `true`, `false` | Only where the operator has set a PostHog key and a salt (hosted Ziffr does; most Installations do not, and then this does nothing). Sent from the server: a few named events such as a Metric or dashboard being created, with short fixed words or numbers, a salted hash instead of a person and the Workspace as a group. Never a name, a value, a note, a comment or an address, no IP address, nothing from the browser. Off sends nothing at all. Empty: on. Details: docs/guides/analytics.md. |
 | `ZIFFR_USAGE_EXCLUDE_WORKSPACE` | Workspace left out | `None` | One Workspace, usually your own for the numbers, that is left out of every figure and of the count of Workspaces. Pick it by name; the setting holds its id. |
 
 **Feedback**
