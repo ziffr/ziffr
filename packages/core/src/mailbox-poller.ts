@@ -20,7 +20,7 @@ import { serverAdminAddresses } from "./installation-admins";
 import { addressIn, mailOn, sendMail } from "./mail";
 import { checkedMailHost } from "./mail-hosts";
 import { imapflowConnector, MAILBOX_SCAN_LIMIT, mailboxFailureWords, type MailboxConnector, type MailboxMessage, type MailboxSession } from "./mailbox-client";
-import { MAILBOX_IS_READ, mailboxFrom, mailboxTokens } from "./mailbox";
+import { heldVerdict, MAILBOX_IS_READ, mailboxFrom, mailboxTokens, pendingVerdict } from "./mailbox";
 import { settingsInEffect } from "./settings-in-effect";
 
 /** Messages taken in one run. */
@@ -49,7 +49,8 @@ export type RepliesRun = { state: "off" | "busy" | "ok" | "failed"; taken: numbe
 /** What a run needs from outside, so tests put in their own. */
 export type RepliesDeps = {
   connect?: MailboxConnector;
-  receive?: (email: InboundEmail) => Promise<InboundOutcome>;
+  /** `onHeld` is told the id of the held reply a held message made, so the sweep finds it by that id. */
+  receive?: (email: InboundEmail, onHeld?: (replyId: number) => void) => Promise<InboundOutcome>;
   resolve?: (host: string) => Promise<{ address: string; servername?: string }>;
   /** Tells every Installation Admin, in words. */
   tellAdmins?: (subject: string, text: string) => Promise<void>;
@@ -122,14 +123,15 @@ async function tokenKnown(token: string): Promise<boolean> {
  * else's Message-ID cannot use up that sender's key. Null for a message with no Message-ID or sender (it is never taken for a copy). */
 const dedupeKeyOf = (from: string | null, token: string, messageId: string | null): string | null => (from && messageId ? createHash("sha256").update(`${from}\n${token}\n${messageId}`).digest("hex") : null);
 
-/** The lease: one UPDATE that only succeeds where nobody holds it or the holder's time is up. */
-async function takeLease(now: number): Promise<boolean> {
+/** The lease: one UPDATE that only succeeds where nobody holds it or the holder's time is up. Gives the value it set, which
+ * the run must still find there to free the lease or save its place (a run that hung past its time must not undo the next one). */
+async function takeLease(now: number): Promise<string | null> {
   await db().from("mailbox_state").upsert({ id: 1 }, { onConflict: "id", ignoreDuplicates: true });
   const until = new Date(now + LEASE_MINUTES * 60_000).toISOString();
   const free = await db().from("mailbox_state").update({ lease_until: until }).eq("id", 1).is("lease_until", null).select("id");
-  if (free.data?.length) return true;
+  if (free.data?.length) return until;
   const over = await db().from("mailbox_state").update({ lease_until: until }).eq("id", 1).lt("lease_until", new Date(now).toISOString()).select("id");
-  return Boolean(over.data?.length);
+  return over.data?.length ? until : null;
 }
 
 /** Looks through the Mailbox once. Never throws: a failure is noted and answered as a `failed` run. */
@@ -139,20 +141,20 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
   if (!mailbox) return none("off");
   const now = deps.now ?? Date.now;
   const connect = deps.connect ?? imapflowConnector;
-  const receive = deps.receive ?? ((e: InboundEmail) => receiveEmail(e));
+  const receive = deps.receive ?? ((e: InboundEmail, onHeld?: (replyId: number) => void) => receiveEmail(e, { heldReplyId: onHeld }));
   const tellAdmins = deps.tellAdmins ?? tellAdminsByMail;
   const tellPerson = deps.tellPerson ?? tellPersonByNotice;
   const answer = deps.answer ?? answerByMail;
   const deadline = now() + (deps.seconds ?? 45) * 1000;
   const run = none("ok");
   let session: MailboxSession | null = null;
-  let leased = false;
+  let leaseValue: string | null = null;
   // Where this run has got to; saved at the end whatever happens, so a failure halfway loses no ground and skips nothing.
   let place: { uidValidity: number; mark: number } | null = null;
   const fingerprint = createHash("sha256").update(`${mailbox.address}|${mailbox.host}|${mailbox.port}|${mailbox.user}`).digest("hex");
   try {
-    if (!(await takeLease(now()))) return { ...none("ok"), state: "busy" };
-    leased = true;
+    leaseValue = await takeLease(now());
+    if (!leaseValue) return { ...none("ok"), state: "busy" };
     // The host is checked again on every connection, and the connection goes to the address that was checked, with the
     // host's name for the certificate: a name that changed its address since it was saved reaches nothing new.
     const target = await (deps.resolve ?? checkedMailHost)(mailbox.host);
@@ -185,14 +187,24 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
       await session!.remove(m.uid);
       run.deleted++;
     };
-    const keep = async (m: MailboxMessage, kind: "retry" | "limited") => {
-      const { count } = await db().from("mailbox_pending").select("uid", { count: "exact", head: true });
-      if ((count ?? 0) >= PENDING_LIMIT) return;
-      await db().from("mailbox_pending").upsert({ uidvalidity: uv, uid: m.uid, kind, first_at: new Date(now()).toISOString() }, { onConflict: "uidvalidity,uid", ignoreDuplicates: true });
+    // Whether the message is now kept for a later try. Where it is not (the table is full or the write failed), the caller must
+    // not move the run's place past it, or it would never be looked at again.
+    const keep = async (m: MailboxMessage, kind: "retry" | "limited" | "copy"): Promise<boolean> => {
+      try {
+        const { data: there, error: e1 } = await db().from("mailbox_pending").select("uid").eq("uidvalidity", uv).eq("uid", m.uid).maybeSingle();
+        if (e1) return false;
+        if (there) return true;
+        const { count, error: e2 } = await db().from("mailbox_pending").select("uid", { count: "exact", head: true });
+        if (e2 || (count ?? 0) >= PENDING_LIMIT) return false;
+        const { error } = await db().from("mailbox_pending").upsert({ uidvalidity: uv, uid: m.uid, kind, first_at: new Date(now()).toISOString() }, { onConflict: "uidvalidity,uid", ignoreDuplicates: true });
+        return !error;
+      } catch {
+        return false;
+      }
     };
 
-    /** Deals with one message that holds a reply token. "again" means it stays, to be tried later by its place. */
-    const handle = async (m: MailboxMessage): Promise<"done" | "again"> => {
+    /** Deals with one message that holds a reply token. "again" means it stays, kept for a later try; "stuck" means it stays and could not be kept, so the run's place must not pass it. */
+    const handle = async (m: MailboxMessage): Promise<"done" | "again" | "stuck"> => {
       // Without a valid token for this mailbox: not read further, not kept, not touched.
       const token = mailboxTokens(m.to, mailbox.address)[0];
       if (!token) return "done";
@@ -224,31 +236,34 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
         return "done";
       }
       if (!email.tokens.length) return "done";
-      const startedAt = new Date(now() - 1000).toISOString();
       let outcome: InboundOutcome;
+      let heldId: number | null = null;
       try {
-        outcome = await receive(email);
+        outcome = await receive(email, (id) => { heldId = id; });
       } catch {
         // The outcome was not committed: the message stays and a later run takes it up by its place.
         run.errors++;
-        await keep(m, "retry");
-        return "again";
+        return (await keep(m, "retry")) ? "again" : "stuck";
       }
       if (outcome === "limited") {
         // Over an hourly limit: kept for a later run (a flood of forged mail must not get real replies deleted), up to 24 hours.
-        await keep(m, "limited");
         run.left++;
-        return "again";
+        return (await keep(m, "limited")) ? "again" : "stuck";
+      }
+      if (outcome === "duplicate") {
+        // Our own key did not match (that was checked above), so the Message-ID was used by another sender's reply, or a
+        // run's outcome was never saved: the message may be a real reply that lost to a copy. It is not deleted and not counted as
+        // handled; it is left alone, and looked at no more than a day.
+        run.left++;
+        return (await keep(m, "copy")) ? "again" : "stuck";
       }
       if (outcome === "held") {
         const d = await deliveryOf(email.tokens[0]);
         // The id as the envelope gave it, which is the one the sweep sees again.
         const id = m.messageId ?? `uid:${m.uid}`;
-        let reply: number | null = null;
+        // The reply this very message made, as receiveEmail told it; none known means the sweep never settles it early.
+        const reply: number | null = heldId;
         if (d) {
-          // The reply this very message made: the latest one of that Delivery since the run took it up.
-          const { data: r } = await db().from("held_replies").select("id").eq("delivery_id", d.id).gte("created_at", startedAt).order("id", { ascending: false }).limit(1).maybeSingle();
-          reply = (r?.id as number | undefined) ?? null;
           const { error } = await db().from("mailbox_held").insert({ message_id: id.slice(0, 300), workspace_id: d.workspaceId, recipient_id: d.recipientId, held_at: new Date(now()).toISOString(), uid: m.uid, uidvalidity: uv, reply_id: reply, dedupe_key: key });
           if (error?.code === "23505") { await session!.remove(m.uid); run.deleted++; return "done"; }
           if (error) throw new Error("held row");
@@ -275,14 +290,16 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
       const m = found.find((x) => x.uid === uid);
       if (!m) { await drop(); continue; }
       const ageHours = (now() - new Date(r.first_at as string).getTime()) / 3_600_000;
-      if (r.kind === "limited" && ageHours >= LIMITED_MAILBOX_HOURS) {
+      const verdict = pendingVerdict(r.kind as string, ageHours);
+      if (verdict === "delete") {
         // A day over the limit: deleted without an answer, so a flood cannot make Ziffr write to anyone.
         await session.remove(uid);
         await drop();
         run.deleted++;
         continue;
       }
-      if (r.kind === "retry" && ageHours >= RETRY_MAILBOX_HOURS) { await drop(); continue; }
+      if (verdict === "drop") { await drop(); continue; }
+      if (verdict === "wait") continue;
       if (run.taken >= REPLIES_PER_RUN || now() > deadline) { run.left++; continue; }
       if ((await handle(m)) === "done") await drop();
     }
@@ -291,7 +308,8 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
     const fresh = await session.after(mark, MAILBOX_SCAN_LIMIT);
     for (const m of fresh) {
       if (run.taken >= REPLIES_PER_RUN || now() > deadline) { run.left += fresh.length - fresh.indexOf(m); break; }
-      await handle(m);
+      // A message that could not be kept for a later try stops the run: the place stays below it and it is looked at again next run.
+      if ((await handle(m)) === "stuck") { run.left += fresh.length - fresh.indexOf(m); break; }
       mark = m.uid;
       place = { uidValidity: uv, mark };
     }
@@ -302,9 +320,10 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
     run.reason = mailboxFailureWords(e);
   } finally {
     await session?.close();
-    if (leased) {
+    if (leaseValue) {
       try {
-        await db().from("mailbox_state").update({ lease_until: null, ...(place ? { uidvalidity: place.uidValidity, last_uid: place.mark, fingerprint } : {}) }).eq("id", 1);
+        // Compare-and-set: only where the lease is still this run's own value.
+        await db().from("mailbox_state").update({ lease_until: null, ...(place ? { uidvalidity: place.uidValidity, last_uid: place.mark, fingerprint } : {}) }).eq("id", 1).eq("lease_until", leaseValue);
       } catch {
         // The lease frees itself after five minutes.
       }
@@ -318,33 +337,45 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
   return run;
 }
 
+/** Seconds the sweep may spend, on its own clock, so a long run of messages never starves it. */
+const SWEEP_SECONDS = 10;
+/** Rows read in one batch of the sweep. */
+const SWEEP_BATCH = 100;
+
 /** Deletes the held replies that were confirmed or are 14 days old, and tells the person of one that went unconfirmed. A
- * held reply is found by its own row and settled by its own reply id; the message is deleted only by its stored place, and
- * only when the message there still has the stored Message-ID and the flag. A row 14 days old goes even if its message
- * was never flagged. */
-async function sweepHeld(session: MailboxSession, uv: number, now: () => number, deadline: number, run: RepliesRun, tellPerson: NonNullable<RepliesDeps["tellPerson"]>): Promise<void> {
-  const { data: rows } = await db().from("mailbox_held").select("id, message_id, workspace_id, recipient_id, held_at, uid, uidvalidity, reply_id").order("held_at", { ascending: true }).limit(100);
-  for (const r of rows ?? []) {
-    if (now() > deadline) return;
-    const aged = now() - new Date(r.held_at as string).getTime();
-    const old = aged >= HELD_MAILBOX_DAYS * 86_400_000;
-    // Confirmed: its own held reply is gone before its link could have run out (a Held Reply is deleted when confirmed).
-    let settled = false;
-    if (!old && r.reply_id != null && aged < (HELD_LINK_HOURS - 1) * 3_600_000) {
-      const { data: still } = await db().from("held_replies").select("id").eq("id", r.reply_id as number).maybeSingle();
-      settled = !still;
-    }
-    if (!old && !settled) continue;
-    let removed = false;
-    if (r.uid != null && Number(r.uidvalidity) === uv) {
-      const [m] = await session.messages([Number(r.uid)]);
-      if (m && m.flagged && (m.messageId ?? `uid:${m.uid}`).slice(0, 300) === r.message_id) {
-        await session.remove(m.uid);
-        removed = true;
-        run.heldDeleted++;
+ * held reply is found by its own row and settled by its own reply id (the one receiveEmail told, never a guess from the
+ * clock); the message is deleted only by its stored place, and only when the message there still has the stored Message-ID
+ * and the flag. Every row is looked at, in batches, until the sweep's own time is up. Where it cannot be told whether a
+ * held reply was confirmed or ran out, nothing is said to the person. */
+async function sweepHeld(session: MailboxSession, uv: number, now: () => number, _deadline: number, run: RepliesRun, tellPerson: NonNullable<RepliesDeps["tellPerson"]>): Promise<void> {
+  const stop = now() + SWEEP_SECONDS * 1000;
+  let after = -1;
+  for (;;) {
+    const { data: rows, error } = await db().from("mailbox_held").select("id, message_id, workspace_id, recipient_id, held_at, uid, uidvalidity, reply_id").gt("id", after).order("id", { ascending: true }).limit(SWEEP_BATCH);
+    if (error || !rows?.length) return;
+    const ids = rows.map((r) => r.reply_id).filter((x): x is number => x != null);
+    const { data: still, error: e2 } = ids.length ? await db().from("held_replies").select("id").in("id", ids) : { data: [] as { id: number }[], error: null };
+    // Unsure whether a held reply is still there: nothing is settled or said in this batch.
+    const present = e2 ? null : new Set((still ?? []).map((x) => Number(x.id)));
+    for (const r of rows) {
+      after = r.id as number;
+      if (now() > stop) return;
+      const replyId = r.reply_id == null ? null : Number(r.reply_id);
+      const verdict = heldVerdict({ ageMs: now() - new Date(r.held_at as string).getTime(), replyId, replyGone: present !== null && replyId != null && !present.has(replyId), days: HELD_MAILBOX_DAYS, linkHours: HELD_LINK_HOURS });
+      if (verdict === "wait") continue;
+      if (present === null && verdict === "settle") continue;
+      let removed = false;
+      if (r.uid != null && Number(r.uidvalidity) === uv) {
+        const [m] = await session.messages([Number(r.uid)]);
+        if (m && m.flagged && (m.messageId ?? `uid:${m.uid}`).slice(0, 300) === r.message_id) {
+          await session.remove(m.uid);
+          removed = true;
+          run.heldDeleted++;
+        }
       }
+      await db().from("mailbox_held").delete().eq("id", r.id as number);
+      if (removed && verdict === "expire") await tellPerson(r.workspace_id as string, r.recipient_id as string, "A reply by email was not confirmed", "A reply you sent by email was not confirmed in time, so Ziffr deleted it and recorded nothing. If it still matters, answer again in Ziffr.");
     }
-    await db().from("mailbox_held").delete().eq("id", r.id as number);
-    if (removed && !settled) await tellPerson(r.workspace_id as string, r.recipient_id as string, "A reply by email was not confirmed", "A reply you sent by email was not confirmed in time, so Ziffr deleted it and recorded nothing. If it still matters, answer again in Ziffr.");
+    if (rows.length < SWEEP_BATCH) return;
   }
 }

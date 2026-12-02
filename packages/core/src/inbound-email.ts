@@ -144,7 +144,7 @@ async function claimInbound(what: string, limit: number): Promise<boolean> {
 }
 
 /** Takes one inbound email. Every check that can refuse it comes before anything is changed. */
-export async function receiveEmail(email: InboundEmail, effects: { submission?: SubmissionEffects; transport?: MailTransport } = {}): Promise<InboundOutcome> {
+export async function receiveEmail(email: InboundEmail, effects: { submission?: SubmissionEffects; transport?: MailTransport; heldReplyId?: (replyId: number) => void } = {}): Promise<InboundOutcome> {
   if (email.automatic) return "automatic";
   // A flood from one sender stops here, before any reply token is looked up. Counted by the inbox it comes from, in a
   // bucket of its own when the receiving provider did not vouch for it: mail forged in someone's name only uses up
@@ -197,7 +197,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   // Nobody vouched for the sender, who may be a forger holding a forwarded copy: the person is emailed only the
   // confirmation link of a reply that would change something, never a refusal, so nothing a forger sends can fill their
   // inbox with those; and only a held reply counts, to a limit of its own, against the Delivery's replies.
-  const outcome = await holdReply(d, email.text, address, async () => {});
+  const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId);
   await db().from("inbound_emails").update({ outcome: outcome === "held" ? "held" : "unverified" }).eq("id", claim.id);
   return outcome;
 }

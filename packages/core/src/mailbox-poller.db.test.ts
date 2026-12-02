@@ -365,6 +365,83 @@ describe("repliesJob", () => {
     expect(answer).not.toHaveBeenCalled();
   });
 
+  it("leaves a message alone when its Message-ID was used by another sender's reply: not deleted, not counted, looked at a day, then left for good", async () => {
+    const p = await prompted();
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "duplicate");
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("taken"), to: [p.to], from: p.annMail, messageId: "<taken@client.test>" }]);
+    const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(run).toMatchObject({ state: "ok", deleted: 0 });
+    expect(box.removed).toEqual([]);
+    expect((await db().from("mailbox_seen").select("dedupe_key")).data).toEqual([]);
+    expect((await db().from("mailbox_pending").select("uid, kind")).data).toEqual([{ uid: 1, kind: "copy" }]);
+    // The run's place moved on, and the next run does not hand it to receiveEmail again within the day.
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(receive).toHaveBeenCalledOnce();
+    // After a day the row is forgotten and the message is never deleted by us.
+    await repliesJob({ ...deps({ receive }), connect: box.connect, now: () => Date.now() + 25 * 3_600_000 });
+    expect((await db().from("mailbox_pending").select("uid")).data).toEqual([]);
+    expect(box.removed).toEqual([]);
+  });
+
+  it("deletes a copy of a message only when the poller's own key matched", async () => {
+    process.env.ZIFFR_INBOUND_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
+    const p = await prompted();
+    const receive = vi.fn((e: InboundEmail) => receiveEmail(e));
+    const box = fakeMailbox([
+      { uid: 1, raw: p.raw("own"), to: [p.to], from: p.annMail, messageId: "<own@client.test>" },
+      { uid: 2, raw: p.raw("own"), to: [p.to], from: p.annMail, messageId: "<own@client.test>" },
+    ]);
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(box.removed).toEqual([1, 2]);
+  });
+
+  it("does not let a run that hung past its lease free the next run's lease or overwrite its place", async () => {
+    const box = fakeMailbox([{ uid: 5, raw: "x", to: ["ziffr@mail.example.test"] }]);
+    const other = new Date(Date.now() + 240_000).toISOString();
+    // A newer run took the lease while this one was away at the mailbox.
+    box.connect.mockImplementationOnce(async () => {
+      await db().from("mailbox_state").update({ lease_until: other, last_uid: 99 }).eq("id", 1);
+      return (await box.connect.getMockImplementation()!({ address: "", port: 993, user: "", password: "" })) as MailboxSession;
+    });
+    await repliesJob({ ...deps(), connect: box.connect });
+    const { data } = await db().from("mailbox_state").select("lease_until, last_uid").eq("id", 1).single();
+    expect(new Date(data!.lease_until as string).toISOString()).toBe(other);
+    expect(Number(data!.last_uid)).toBe(99);
+  });
+
+  it("settles a held reply by the id receiveEmail gave, however old it is and whatever the clock says", async () => {
+    const p = await prompted();
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("byid", "17", false), to: [p.to], from: p.annMail, messageId: "<byid@client.test>" }]);
+    const tellPerson = vi.fn(async () => {});
+    await repliesJob({ ...deps({ tellPerson }), connect: box.connect });
+    const { data: row } = await db().from("mailbox_held").select("reply_id").eq("message_id", "<byid@client.test>").single();
+    expect(row!.reply_id).not.toBeNull();
+    await db().from("held_replies").delete().eq("id", row!.reply_id);
+    // Ten hours on: still before the link could run out, and settled all the same.
+    const run = await repliesJob({ ...deps({ tellPerson }), connect: box.connect, now: () => Date.now() + 10 * 3_600_000 });
+    expect(run.heldDeleted).toBe(1);
+    expect(tellPerson).not.toHaveBeenCalled();
+  });
+
+  it("looks at every held row, not only the oldest 100, and stays silent for a row it cannot tell", async () => {
+    const p = await prompted();
+    const rows = Array.from({ length: 130 }, (_, i) => ({ message_id: `<bulk${i}@client.test>`, workspace_id: p.w.id, recipient_id: p.ann, held_at: new Date(Date.now() - 15 * 86_400_000).toISOString(), uid: null, uidvalidity: null }));
+    await db().from("mailbox_held").insert(rows);
+    const box = fakeMailbox([]);
+    await repliesJob({ ...deps(), connect: box.connect });
+    expect((await db().from("mailbox_held").select("id")).data).toEqual([]);
+  });
+
+  it("does not move its place past a message it could not keep for a later try", async () => {
+    const p = await prompted();
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("full"), to: [p.to], from: p.annMail }]);
+    // A full table: 500 other rows.
+    await db().from("mailbox_pending").insert(Array.from({ length: 500 }, (_, i) => ({ uidvalidity: 7, uid: 1000 + i, kind: "retry" })));
+    await repliesJob({ ...deps({ receive: async () => { throw new Error("The email could not be recorded."); } }), connect: box.connect });
+    expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(0);
+    expect(box.removed).toEqual([]);
+  });
+
   it("does not overlap with a run that holds the lease, and takes the lease again once its time is up", async () => {
     const box = fakeMailbox([]);
     await db().from("mailbox_state").upsert({ id: 1, lease_until: new Date(Date.now() + 120_000).toISOString() });

@@ -81,7 +81,7 @@ export type HoldOutcome = "held" | "refused" | "empty" | "unknown_token" | "limi
  * address on file. Nothing is recorded, posted or proposed here. A reply that would change nothing anyway (no number
  * in it, a Metric that takes no value by email, an Alert) is answered as such and not held. `say` writes to the
  * address on file. The caller has checked the Delivery, the sender's address and the limits. */
-export async function holdReply(d: RepliedDelivery, reply: string, address: string, say: (subject: string, text: string) => Promise<void>): Promise<HoldOutcome> {
+export async function holdReply(d: RepliedDelivery, reply: string, address: string, say: (subject: string, text: string) => Promise<void>, onHeld?: (replyId: number) => void): Promise<HoldOutcome> {
   const text = withoutFormLinks(reply).slice(0, HELD_CHARS);
   let kind: "value" | "reply";
   if (d.kind === "alert" || d.kind === "heads_up") {
@@ -149,6 +149,8 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
   }
   // By Ziffr, not in the person's name: the sender of a held reply is not known to be them. Never the words.
   await recordAudit(d.workspace_id, null, { kind: "email_reply.held", object: { type: "person", id: d.recipient_id }, details: { kind, ...(d.action_id ? { ref: refFor(d.action_id) } : {}) } });
+  // The id of the reply just held, for a caller (the Mailbox poller) that settles it by that id.
+  onHeld?.(row.id as number);
   return "held";
 }
 

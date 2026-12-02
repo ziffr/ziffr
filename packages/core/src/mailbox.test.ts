@@ -1,7 +1,7 @@
 // The Mailbox's reply addresses and failure words, without a database (spec 0083; GLOSSARY: Mailbox).
 import { describe, expect, it } from "vitest";
 import { MAILBOX_SCAN_LIMIT, mailboxFailureWords } from "./mailbox-client";
-import { mailboxTokens } from "./mailbox";
+import { heldVerdict, mailboxTokens, pendingVerdict } from "./mailbox";
 
 const T = "a1B2c3D4".repeat(4); // 32 characters of the token alphabet
 const BOX = "ziffr@mail.example.test";
@@ -39,5 +39,34 @@ describe("the scan window", () => {
   it("looks at a bounded number of envelopes a run, from the place the last run reached", () => {
     expect(MAILBOX_SCAN_LIMIT).toBeGreaterThan(0);
     expect(MAILBOX_SCAN_LIMIT).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("pendingVerdict", () => {
+  it("never deletes a copy: it waits a day, then is dropped and the message is left alone", () => {
+    expect(pendingVerdict("copy", 1)).toBe("wait");
+    expect(pendingVerdict("copy", 24)).toBe("drop");
+    expect(pendingVerdict("copy", 500)).toBe("drop");
+  });
+  it("deletes only a limited reply a day old, and tries a retry for 72 hours", () => {
+    expect(pendingVerdict("limited", 23)).toBe("try");
+    expect(pendingVerdict("limited", 24)).toBe("delete");
+    expect(pendingVerdict("retry", 71)).toBe("try");
+    expect(pendingVerdict("retry", 72)).toBe("drop");
+  });
+});
+
+describe("heldVerdict", () => {
+  const h = (ageHours: number, replyId: number | null, replyGone: boolean) => heldVerdict({ ageMs: ageHours * 3_600_000, replyId, replyGone, days: 14, linkHours: 48 });
+  it("settles by the reply id only while the link could still have been alive", () => {
+    expect(h(5, 9, true)).toBe("settle");
+    expect(h(5, 9, false)).toBe("wait");
+    expect(h(5, null, true)).toBe("wait");
+    expect(h(47, 9, true)).toBe("wait");
+  });
+  it("expires after 14 days, telling the person only where the held reply is still there or never known", () => {
+    expect(h(14 * 24, 9, false)).toBe("expire");
+    expect(h(14 * 24, null, false)).toBe("expire");
+    expect(h(14 * 24, 9, true)).toBe("quiet");
   });
 });
