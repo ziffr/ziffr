@@ -3,6 +3,7 @@
 // year start, its Announcements (spec 0054), its Number Style, its Attainment method and its Workspace Profile
 // (shown as About your business, right after the name). Owners and Admins change them;
 // everyone else reads. Owners and Admins also see its Size and usage (spec 0029).
+import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { localTime, workspaceClock } from "@ziffr/core/workspace-clock";
@@ -41,6 +42,8 @@ const named = (codes: readonly string[], type: "region" | "currency") => {
 
 export default async function WorkspaceSettingsPage() {
   const actor = await currentActor();
+  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
+  if (actor.role === "guest") redirect("/metrics");
   const [name, time, profile, demo, year, numbers, answers, attainment, usage, quiet, encrypted, quickAdd] = await Promise.all([workspaceName(actor), workspaceClock(actor), workspaceProfile(actor), isDemo(), yearStartChoices(actor), workspaceNumberStyle(actor), workspaceAnswerLanguages(actor), workspaceAttainmentMethod(actor), sizeAndUsage(actor).catch(() => null), quietHours(actor), workspaceEncrypted(actor), workspaceQuickAdd(actor)]);
   // The default Retention is for Owners and Admins to read, and for Owners to set (spec 0033); everyone else sees no section.
   const retention = actor.role === "owner" || actor.role === "admin" ? await defaultRetention(actor) : null;

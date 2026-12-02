@@ -1,6 +1,7 @@
 // Connectors → Channels (spec 0021; GLOSSARY: Connector): the Slack and Telegram connections and one card per Connector.
 // AI assistants have their own place, Connected assistants, with a line pointing there (#532).
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { signedInActor } from "@/lib/installation";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
@@ -34,6 +35,8 @@ const SLACK_OUTCOME: Record<string, string> = {
 
 export default async function ConnectorsPage({ searchParams }: { searchParams: Promise<{ slack?: string }> }) {
   const actor = await currentActor();
+  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
+  if (actor.role === "guest") redirect("/settings/deliveries");
   // The Slack connection comes as its name only; its token never leaves the core (spec 0007). Telegram's bot comes as
   // its username only; its token stays in the environment (spec 0016). Teams comes as who connected and when. Only whether the person runs the Installation
   // is passed on, for a link.

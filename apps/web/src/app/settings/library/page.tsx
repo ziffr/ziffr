@@ -3,6 +3,7 @@
 // ways on to Themes and Packs. Who sees what is as it was on the Analyze page: everyone in the Workspace sees the designs and recipes
 // they may see; Owners and Admins add, change and remove, and only they are shown the way into the Playground.
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listViewDesigns } from "@ziffr/core/view-designs";
@@ -14,6 +15,8 @@ import { RecipesSection } from "./recipes-section";
 
 export default async function LibraryPage() {
   const actor = await currentActor();
+  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
+  if (actor.role === "guest") redirect("/metrics");
   const [designs, demo, numberStyle] = await Promise.all([listViewDesigns(actor), isDemo(), numberStyleOf(actor.workspaceId)]);
   const writes = actor.role === "owner" || actor.role === "admin";
   // Adding and removing a design is never done in the demo, which keeps none.
