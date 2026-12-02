@@ -26,6 +26,9 @@ type FrameProps = {
   ways: React.ReactNode;
   /** Null where there is no way back. */
   onBack: (() => void) | null;
+  /** False inside a flow that is itself one step of a larger one (the Pack set-up): its steps are not counted again on a
+   * phone, so the person sees one counter. */
+  counter?: boolean;
   /** For a screen that shows a drawing: more room across. */
   wide?: boolean;
   /** Words above every screen, such as that this is a try. A frame with one stands over a page of its own, so it adds
@@ -35,7 +38,7 @@ type FrameProps = {
 };
 
 /** The steps and answers beside a screen, and Back and the ways out. */
-export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notice, children }: FrameProps) {
+export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notice, counter = true, children }: FrameProps) {
   const within = current >= 0 && current < steps.length;
   const Body = notice ? "div" : "main";
   return (
@@ -68,7 +71,7 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notic
           <Wordmark className="h-7" />
           <div className="-mr-2 flex items-center">{ways}</div>
         </div>
-        {within && <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}: {steps[current]}</p>}
+        {within && counter && <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}: {steps[current]}</p>}
       </div>
       <Body className={cn("mx-auto w-full min-w-0 flex-1 px-4 py-6 md:py-12", wide ? "max-w-3xl" : "max-w-xl")}>
         {notice && <p className="mb-4 rounded-[var(--radius-control)] border border-input bg-muted p-2.5 text-sm break-words">{notice}</p>}

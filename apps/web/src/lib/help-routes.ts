@@ -4,7 +4,7 @@
 
 /** Route prefix → chapter slug (the file name without its number: `metrics` is `10-metrics.md`). */
 export const HELP_ROUTES: readonly (readonly [string, string])[] = [
-  ["/", "dashboards"],
+  ["/", "getting-started"],
   ["/dashboards", "dashboards"],
   ["/gallery", "templates"],
   ["/stories", "dashboards"],
