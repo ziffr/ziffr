@@ -70,6 +70,8 @@ jobs:
           DOCS_CHANNEL: ${{ steps.which.outputs.channel }}
           # The GitHub links in the pages point at the tag of a release, at main otherwise.
           DOCS_REF: ${{ inputs.tag || 'main' }}
+          # Script URL on our own Plausible; a repository variable, so forks and unset builds count nothing.
+          DOCS_PLAUSIBLE_SRC: ${{ vars.DOCS_PLAUSIBLE_SRC }}
         run: pnpm --filter @ziffr/docs build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

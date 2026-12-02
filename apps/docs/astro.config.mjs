@@ -9,6 +9,12 @@ import { colours } from "../../packages/design-tokens/scripts/build.mjs";
 
 const next = process.env.DOCS_CHANNEL === "next";
 const site = process.env.DOCS_SITE ?? "https://docs.ziffr.net";
+// Page views of the docs site, counted by our own Plausible (no cookie, no consent banner). Off unless the build sets
+// DOCS_PLAUSIBLE_SRC (the script URL on our instance); the domain is the site's own host, so "next" is counted apart.
+const plausibleSrc = process.env.DOCS_PLAUSIBLE_SRC;
+const plausible = plausibleSrc
+  ? [{ tag: "script", attrs: { defer: true, "data-domain": new URL(site).hostname, src: plausibleSrc } }]
+  : [];
 
 // The brand guide shows each wordmark on the ground it is drawn for, whichever way the reader's page is set, with its
 // clear space around it. The grounds come from the design tokens, so no colour is typed here.
@@ -29,7 +35,7 @@ export default defineConfig({
       description: next ? "What is coming in Ziffr: the docs of the main branch." : "Docs for people who use, run and build on Ziffr.",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/ziffr/ziffr" }],
       // The "next" view shows work that may change; it should not compete with the release docs in search engines.
-      head: [{ tag: "style", content: brandPictures }, ...(next ? [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }] : [])],
+      head: [{ tag: "style", content: brandPictures }, ...(next ? [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }] : []), ...plausible],
       plugins: [
         // Fails the build on a broken internal link or anchor, which is the CI check for the site.
         starlightLinksValidator({ errorOnRelativeLinks: false, errorOnLocalLinks: false }),
