@@ -224,7 +224,7 @@ describe("Confirm this name", () => {
   });
 
   it("is cleared when the mailbox host or address changes, and the old test's name can no longer be confirmed", async () => {
-    for (const change of [{ ZIFFR_MAILBOX_HOST: "imap2.example.test" }, { ZIFFR_MAILBOX_ADDRESS: "other@example.test" }]) {
+    for (const change of [{ ZIFFR_MAILBOX_HOST: "imap2.example.test" }, { ZIFFR_MAILBOX_ADDRESS: "other@example.test" }] as Record<string, string>[]) {
       const a = await ready();
       await tested(a);
       await confirmMailServerName(a, found);
