@@ -17,7 +17,7 @@ The page lists every deck you made and every deck someone shared with you. Each 
 
 - **Open a deck** by choosing its card. If you may change it, a made deck opens on [its own page](#changing-a-made-deck) and a drawn deck in the editor. If you may only present it, it opens for presenting.
 - **Make a deck from a Deck Template**: choose **From a Deck Template** (see [From a Deck Template](#from-a-deck-template)). The button shows when there is a Deck Template you can use, one your team saved or one a Pack brought.
-- **Make a deck from a dashboard**: pick the dashboard in the list at the top and choose **Make a deck from a dashboard** (see [From a dashboard](#from-a-dashboard)). On a dashboard the same is in the **⋯** menu under **Make a deck…**; a Snapshot has its own **Make a deck…**.
+- **Make a deck from a dashboard**: pick the dashboard in the list under **Dashboard to make a deck from** and choose **Make a deck from a dashboard** (see [From a dashboard](#from-a-dashboard)). On a dashboard the same is the button **Make a deck** beside **Present** (also in the **⋯** menu under **Make a deck…**); a Snapshot has its own **Make a deck…**.
 - **Start from a Pack** (Owners and Admins): an empty page offers it, and it opens [Packs](19-packs.md). Once you have decks, the same link is called **From a Pack** and is in the **New deck from a Deck Template** window, or beside **New deck** while there is no Deck Template.
 - **Draw a deck yourself**: only where this Ziffr has a [slide editor](18-installation-settings.md#slide-editor) license key (or is not reached over `https`). Type a name in **Name of the new deck** and choose **New deck**. The deck opens in the editor and starts with one title slide.
 

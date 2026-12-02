@@ -45,7 +45,7 @@ export type ObjectToolbarProps = {
 type SheetRow = { label: string; icon: React.ReactNode; checked?: boolean; go: () => void };
 
 /** One entry of a page's ⋯ menu. */
-export type MenuEntry = { label: string; icon: React.ReactNode; onSelect?: () => void; sub?: { key: string | number; label: string; onSelect: () => void; separated?: boolean }[]; danger?: boolean; separated?: boolean; checked?: boolean; dimmed?: boolean; hint?: string; /** Only in the phone's sheet: a bigger screen has a button of its own for it. */ phoneOnly?: boolean };
+export type MenuEntry = { label: string; icon: React.ReactNode; onSelect?: () => void; sub?: { key: string | number; label: string; onSelect: () => void; separated?: boolean }[]; danger?: boolean; separated?: boolean; checked?: boolean; dimmed?: boolean; hint?: string; /** Only in the phone's sheet: a bigger screen has a button of its own for it. */ phoneOnly?: boolean; /** Left out of the phone's sheet: the page's own button already stands there. */ notInSheet?: boolean };
 
 /** Share as the main button, the page's own buttons, and a ⋯ menu with Who can see this, View links, Theme and Versions. */
 export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, theme, fonts, menu, lead }: ObjectToolbarProps) {
@@ -85,7 +85,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
               {/* The page's own buttons stacked one under the other, then the same entries as the menu on a bigger screen. */}
               <div className="flex flex-col items-stretch gap-2 px-4 pb-2 [&>*]:w-full [&>*]:justify-start">{children}</div>
               <ul className="px-2 pb-3">
-                {([...(menu ?? []).flatMap((m) => m.sub ? m.sub.map((c) => ({ label: `${m.label}: ${c.label}`, icon: m.icon, go: () => { setSheet(false); c.onSelect(); } })) : [{ label: m.label, icon: m.icon, checked: m.checked, go: () => { setSheet(false); m.onSelect?.(); } }]),
+                {([...(menu ?? []).filter((m) => !m.notInSheet).flatMap((m) => m.sub ? m.sub.map((c) => ({ label: `${m.label}: ${c.label}`, icon: m.icon, go: () => { setSheet(false); c.onSelect(); } })) : [{ label: m.label, icon: m.icon, checked: m.checked, go: () => { setSheet(false); m.onSelect?.(); } }]),
                   { label: "Who can see this", icon: <Eye aria-hidden />, go: () => { setSheet(false); setTimeout(() => showWho(type, id), 0); } },
                   ...(viewLinks ? [{ label: "View links…", icon: <Link2 aria-hidden />, go: () => { setSheet(false); setTimeout(() => showLinks("dashboard", id), 0); } }] : []),
                   ...(theme ? [{ label: "Theme…", icon: <Palette aria-hidden />, go: () => { setSheet(false); setOpen("theme"); } }] : []),

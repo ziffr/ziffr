@@ -17,9 +17,10 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
 }) {
   const setFills = onChange;
   return (
-    <>
+    // One grid for all Slots: two columns from 640 px, one on a phone, so the labels and lists line up.
+    <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
     {slots.map((slot, i) => (
-      <FieldSet key={i} className="min-w-0 gap-1">
+      <FieldSet key={i} className="min-w-0 content-start gap-1.5 max-md:[&_select]:h-11">
         <FieldLegend variant="label" className="mb-1">{slot.label}{slot.multiple && <span className="font-normal text-muted-foreground">, one or more</span>}</FieldLegend>
         {original?.(i) && <p className="text-xs text-muted-foreground">In the original: {original(i)}</p>}
         {slot.multiple && onTagFills && tagFillable[i] && tags.length > 0 && (
@@ -62,6 +63,6 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
         )}
       </FieldSet>
     ))}
-    </>
+    </div>
   );
 }

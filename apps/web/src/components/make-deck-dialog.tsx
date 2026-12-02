@@ -67,7 +67,7 @@ function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => 
           {!choices.length && <FieldDescription className="font-medium text-foreground">{none}</FieldDescription>}
           {!one && choices.length > 0 && (
             // The arrow keys choose in this list: the radio group around it would take them to move between its choices.
-            <NativeSelect aria-label="Which Snapshot" value={snapshot} onChange={(e) => { setSnapshot(Number(e.target.value)); setKept(true); }} onKeyDown={(e) => { if (/^(Arrow|Home|End)/.test(e.key)) e.stopPropagation(); }} className="mt-2 w-full">
+            <NativeSelect aria-label="Which Snapshot" value={snapshot} onChange={(e) => { setSnapshot(Number(e.target.value)); setKept(true); }} onKeyDown={(e) => { if (/^(Arrow|Home|End)/.test(e.key)) e.stopPropagation(); }} className="mt-2 w-full max-md:[&_select]:h-11">
               {choices.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.label}</NativeSelectOption>)}
             </NativeSelect>
           )}

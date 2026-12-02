@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { isDemo } from "@/lib/auth";
 import { SlideEditorOnly } from "@/decks/slide-editor-only";
 import { NativeSelect } from "@/components/ui/native-select";
-
+import { Field, FieldLabel } from "@/components/ui/field";
 export default async function DecksPage() {
   const viewer = await viewerId();
   const access = await visibleDecks(viewer);
@@ -36,26 +36,39 @@ export default async function DecksPage() {
     <>
       <PageHeader title="Decks" sub="16:9 slides with your numbers: present them, share them and download a PowerPoint.">
         {can(actor, "create") && <Link href="/themes" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Themes</Link>}
+        {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
+        {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
+      </PageHeader>
+      {/* The two ways to start a deck stand in one grid: a label above each field, equal widths and heights, one column on a phone. */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2">
         {can(actor, "create") && (
           // An empty deck is drawn by hand in the slide editor, so it is offered only where that can show.
           <SlideEditorOnly>
-            <AnsweredForm action={createDeck} className="flex gap-2 max-sm:flex-wrap">
-              <Input name="name" placeholder="Name of the new deck" aria-label="Name of the new deck" className="w-56 max-sm:h-11 max-sm:w-auto max-sm:min-w-40 max-sm:flex-1 max-sm:text-base" />
-              <Button type="submit" className="max-md:min-h-11">New deck</Button>
+            <AnsweredForm action={createDeck}>
+              <Field>
+                <FieldLabel htmlFor="new-deck-name">Name of the new deck</FieldLabel>
+                <div className="flex gap-2 max-sm:flex-col">
+                  <Input id="new-deck-name" name="name" placeholder="Name of the new deck" className="min-w-0 flex-1 max-md:h-11 max-md:text-base" />
+                  <Button type="submit" className="max-md:min-h-11">New deck</Button>
+                </div>
+              </Field>
             </AnsweredForm>
           </SlideEditorOnly>
         )}
         {dashboards.length > 0 && (
-          <AnsweredForm action={makeDeckFromDashboardForm} className="flex gap-2 max-sm:flex-wrap">
-            <NativeSelect name="dashboard" aria-label="Dashboard to make a deck from" className="max-sm:min-w-40 max-sm:flex-1">
-              {dashboards.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </NativeSelect>
-            <Button type="submit" variant="outline" className="min-h-11">Make a deck from a dashboard</Button>
+          <AnsweredForm action={makeDeckFromDashboardForm}>
+            <Field>
+              <FieldLabel htmlFor="deck-from-dashboard">Dashboard to make a deck from</FieldLabel>
+              <div className="flex gap-2 max-sm:flex-col">
+                <NativeSelect id="deck-from-dashboard" name="dashboard" className="min-w-0 flex-1 max-sm:w-full max-md:[&_select]:h-11">
+                  {dashboards.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </NativeSelect>
+                <Button type="submit" variant="outline" className="max-md:min-h-11">Make a deck from a dashboard</Button>
+              </div>
+            </Field>
           </AnsweredForm>
         )}
-        {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
-        {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
-      </PageHeader>
+      </div>
       {!decks?.length ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <Presentation aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />

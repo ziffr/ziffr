@@ -144,6 +144,16 @@ function RoleLine({ role, owner }: { role: DashboardAccess["role"]; owner?: stri
 
 /** Grid and Read, with the Front page where it is offered, are the first entries of the More menu, each a switch that shows
  * which view is on (spec 0080). */
+/** The ⋯ menu's "Make a deck…" for whoever may create (the same rule as before); on a phone the sheet has the button below instead. */
+function makeDeckEntries(canCreate: boolean, open: () => void): MenuEntry[] {
+  return canCreate ? [{ label: "Make a deck…", icon: <Presentation aria-hidden />, notInSheet: true, onSelect: open }] : [];
+}
+
+/** A visible button beside Present (dashboard -> deck is a main path); in the phone sheet it stands under Present and Edit. */
+function MakeDeckButton({ show, onOpen }: { show: boolean; onOpen: () => void }) {
+  return show ? <Button variant="outline" onClick={onOpen}><Presentation aria-hidden /> Make a deck</Button> : null;
+}
+
 function viewEntriesOf(id: number, v: { onlyReads: boolean; reading: boolean; front: boolean; frontOffered: boolean }, go: (href: string) => void): MenuEntry[] {
   const entry = (label: string, icon: React.ReactNode, href: string, on: boolean): MenuEntry => ({ label, icon, checked: on, onSelect: () => { if (!on) go(href); } });
   return [
@@ -281,12 +291,13 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 menu={[
                   ...viewEntries,
                   ...(snapshotEntry.entry ? [snapshotEntry.entry] : []),
+                  // Make a deck sits with the other entries that make something. On a phone the sheet shows it as a button under Present and Edit instead (notInSheet).
+                  ...makeDeckEntries(canCreate, () => setTimeout(() => setMakingDeck(true), 0)),
                   // Main dashboard and Pin are switches: "Set as main dashboard ✓", "Pin to sidebar ✓". The switcher's list shows them too. In the demo
                   // Pin shows as off and says why (#764), as the Pin button on the list does.
                   mainEntry,
                   { label: "Pin to sidebar", icon: <Pin aria-hidden />, checked: pin.demo ? false : pin.pinned, dimmed: pin.demo, hint: pin.label, onSelect: pin.onPress },
                   ...(canCreate ? [
-                  { label: "Make a deck…", icon: <Presentation aria-hidden />, onSelect: () => setTimeout(() => setMakingDeck(true), 0) },
                   ...(editable && widgets.length ? [{ label: "Save as template", icon: <LayoutTemplate aria-hidden />, onSelect: () => setSavingTemplate(true) }] : []),
                   ] : []),
                 ]}
@@ -294,6 +305,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 {/* Looking: Present and Edit. Editing: Add widget and Done (spec 0080). */}
                 {editing && mayChange && <Button variant="outline" aria-expanded={add.open} aria-controls={add.beside ? "add-widget" : undefined} onClick={add.open ? add.close : add.openAdd}><Plus aria-hidden /> Add widget</Button>}
                 {!editing && <Link href={`/dashboards/${current.id}/present`} className={buttonVariants({ variant: "outline" })}><MonitorPlay aria-hidden /> Present</Link>}
+                <MakeDeckButton show={!editing && canCreate} onOpen={() => setMakingDeck(true)} />
                 {editable && !onlyReads && (
                   <Button variant={editing ? "default" : "outline"} onClick={() => { setEditing(!editing); if (editing) add.close(); }} aria-pressed={editing}>
                     {editing ? <><Check aria-hidden /> Done</> : <><Pencil aria-hidden /> Edit</>}
