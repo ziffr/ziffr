@@ -43,7 +43,7 @@ beforeEach(async () => {
   await db().from("mailbox_held").delete().gte("id", 0);
   await db().from("mailbox_seen").delete().gte("seen_at", "2000-01-01");
 });
-afterEach(async () => { delete process.env.ZIFFR_INBOUND_AUTHSERV_ID; for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { delete process.env.ZIFFR_INBOUND_AUTHSERV_ID; delete process.env.ZIFFR_MAILBOX_AUTHSERV_ID; for (const c of cleanups.splice(0)) await c(); });
 
 type Fake = { uid: number; raw: string; size?: number; flagged?: boolean; from?: string | null; to: string[]; messageId?: string | null };
 /** A mailbox in memory that answers as the real one does and keeps what was done to it. */
@@ -100,6 +100,25 @@ describe("repliesJob", () => {
     expect(run).toMatchObject({ state: "ok", taken: 1, deleted: 1, held: 0 });
     expect(await valuesOf(p.m.id)).toMatchObject([{ value: 17, submitter_id: p.ann, source: "mail" }]);
     expect(box.removed).toEqual([1]);
+  });
+
+  it("holds a vouched reply while no mail server name is confirmed, and takes it at once with the confirmed name (spec 0083, decision 6)", async () => {
+    const p = await prompted();
+    const held = fakeMailbox([{ uid: 1, raw: p.raw("held"), to: [p.to], from: p.annMail, messageId: "<held@client.test>" }]);
+    expect(await repliesJob({ ...deps(), connect: held.connect })).toMatchObject({ state: "ok", taken: 0, held: 1 });
+    expect(await valuesOf(p.m.id)).toEqual([]);
+    expect(held.removed).toEqual([]);
+    // The confirmed name is the Installation Setting the Confirm this name button stores.
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
+    const p2 = await prompted();
+    const box = fakeMailbox([{ uid: 1, raw: p2.raw("taken"), to: [p2.to], from: p2.annMail, messageId: "<taken@client.test>" }]);
+    expect(await repliesJob({ ...deps(), connect: box.connect })).toMatchObject({ state: "ok", taken: 1, held: 0 });
+    expect(await valuesOf(p2.m.id)).toMatchObject([{ value: 17, source: "mail" }]);
+    // A name that does not match the server's own header vouches for nothing.
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "other.provider.test"; forgetStoredSettings();
+    const p3 = await prompted();
+    const wrong = fakeMailbox([{ uid: 1, raw: p3.raw("wrong"), to: [p3.to], from: p3.annMail, messageId: "<wrong@client.test>" }]);
+    expect(await repliesJob({ ...deps(), connect: wrong.connect })).toMatchObject({ taken: 0, held: 1 });
   });
 
   it("connects to the checked address with the host's name for the certificate, checking the host on every run", async () => {

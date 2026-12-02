@@ -8,14 +8,15 @@
 import { randomBytes } from "node:crypto";
 import PostalMime from "postal-mime";
 import { authResults } from "./inbound-email";
-import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
+import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { claimMailTest, noteMailTest, TEST_EMAIL_ERRORS, testEmailError } from "./installation-settings";
 import { composed, mailEnabled, smtpTransportWith, type MailTransport } from "./mail";
 import { checkedMailHost } from "./mail-hosts";
 import { imapflowConnector, mailboxFailureWords, type MailboxConnector } from "./mailbox-client";
 import { mailboxFrom } from "./mailbox";
 import { db } from "./db";
-import { settingsInEffect } from "./settings-in-effect";
+import { forgetStoredSettings, settingsInEffect, settingSources } from "./settings-in-effect";
 
 /** Seconds the test waits for its message to arrive. */
 export const RECEIVE_TEST_SECONDS = 60;
@@ -113,4 +114,21 @@ export async function receiveTestEmail(actor: InstallationActor, deps: ReceiveTe
   } finally {
     await session.close();
   }
+}
+
+/** Confirms, as the name for the mailbox's sender check, the mail server name the latest successful Receive a test email found. For an Installation Admin only. `shown` is the name the page showed: it is only a guard against a newer test having found another name, never the value stored; what is stored is read here from the test's record, so a browser cannot choose a name. Refuses where the environment sets it, where no test found a name, and where the name shown is no longer the one found. */
+export async function confirmMailServerName(actor: InstallationActor, shown: string): Promise<{ name: string }> {
+  await assertInstallationAdmin(actor);
+  if ((await settingSources())[MAILBOX_AUTHSERV_SETTING] === "server") throw new Error("The mail server's name is set on the server; change it there.");
+  if (!mailboxFrom(await settingsInEffect())) throw new Error(RECEIVE_TEST_ERRORS.noMailbox);
+  const { data, error } = await db().from("installation_mail_tests").select("server_name").eq("test", "receive").maybeSingle();
+  if (error) throw new Error("The test's result could not be read. Try again.");
+  const found = (data?.server_name as string | null) ?? null;
+  if (!found) throw new Error("No test has found the mail server's name yet. Choose Receive a test email first.");
+  if (typeof shown !== "string" || shown !== found) throw new Error("The last test found another name. Look at it again and confirm that one.");
+  const { error: saveError } = await db().from("installation_settings").upsert({ name: MAILBOX_AUTHSERV_SETTING, value: found, sealed: false, set_by: null, updated_by: actor.personId, updated_at: new Date().toISOString() });
+  if (saveError) throw new Error("The name could not be saved. Try again.");
+  forgetStoredSettings();
+  await recordInstallationEvent(actor.personId, "setting.set", MAILBOX_AUTHSERV_SETTING);
+  return { name: found };
 }

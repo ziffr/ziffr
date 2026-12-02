@@ -4,7 +4,7 @@
 // most its last four characters. A value set on the server wins and cannot be changed here. Every change is in the
 // Installation's audit by the setting's name, never its value.
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { INSTALLATION_SETTINGS, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
+import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
 import { slideEditorLicenseKey } from "./slide-editor-license";
 import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
@@ -47,7 +47,10 @@ export type SaveOutcome = { notice: string | null; warning: string | null };
 export type SlackSetupView = { createAppLink: string | null; eventsCheckedAt: string | null };
 
 /** Everything the Installation Settings page shows, for an Installation Admin. */
-export type InstallationSettingsView = { sections: SectionView[]; canSeal: boolean; siteUrl: string | null; slack: SlackSetupView };
+/** The mail server's name for the sender check: what the latest successful Receive a test email found, what was confirmed, and where the confirmed name comes from ("server": the environment, which wins). */
+export type MailServerNameView = { found: string | null; confirmed: string | null; source: "server" | "page" | "none" };
+
+export type InstallationSettingsView = { mailServerName: MailServerNameView; sections: SectionView[]; canSeal: boolean; siteUrl: string | null; slack: SlackSetupView };
 
 // The longest value any setting takes; the table allows 4096 for the sealed form.
 const MAX_VALUE = 1000;
@@ -294,10 +297,13 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     const hint = s.secret && s.name !== "ZIFFR_MAILBOX_PASSWORD" && source === "page" && raw && raw.length >= 12 ? raw.slice(-4) : null;
     return { ...s, source, value: s.secret ? null : raw, hint, unreadable: stored.unreadable.has(s.name) };
   };
+  const { data: tested } = await db().from("installation_mail_tests").select("server_name").eq("test", "receive").maybeSingle();
+  const confirmedSource = sources[MAILBOX_AUTHSERV_SETTING];
   return {
+    mailServerName: { found: (tested?.server_name as string | null) ?? null, confirmed: settings[MAILBOX_AUTHSERV_SETTING] ?? null, source: confirmedSource === "server" ? "server" : confirmedSource === "page" ? "page" : "none" },
     // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040). No Teams section without
     // its preview switch (spec 0076).
-    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
+    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
     canSeal: secretsKey() !== null,
     siteUrl: process.env.ZIFFR_SITE_URL ?? null,
     slack: { createAppLink: slackCreateAppLink(process.env.ZIFFR_SITE_URL), eventsCheckedAt: await slackEventsCheckedAt(settings) },
@@ -319,7 +325,7 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   const changes: { def: SettingDefinition; value: string | null }[] = [];
   for (const [name, raw] of Object.entries(input).slice(0, 20)) {
     const def = settingNamed(name);
-    if (!def || def.section !== sec.id) throw new Error("That is not a setting of this section.");
+    if (!def || def.section !== sec.id || def.confirmedOnly) throw new Error("That is not a setting of this section.");
     // Feedback from people exists only in the central version (ziffr.net): nothing here for any other Installation.
     if (name === FEEDBACK_MODE_SETTING && !hostedByCloud(process.env)) throw new Error("That is not a setting of this section.");
     if (sources[name] === "cloud") throw new Error(`${def.label} is set by Ziffr Cloud.`);
@@ -419,6 +425,15 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   }
   forgetStoredSettings();
   forgetAuditReference();
+  // A new mailbox is another mail server: the name confirmed for the old one, and the one the last test found, no longer stand.
+  if (changes.some((c) => c.def.name === "ZIFFR_MAILBOX_HOST" || c.def.name === "ZIFFR_MAILBOX_ADDRESS")) {
+    const [a, b] = await Promise.all([
+      db().from("installation_settings").delete().eq("name", MAILBOX_AUTHSERV_SETTING),
+      db().from("installation_mail_tests").update({ server_name: null }).eq("test", "receive"),
+    ]);
+    forgetStoredSettings();
+    if (a.error || b.error) throw new Error("The mailbox was saved, but the confirmed mail server's name could not be cleared. Try again.");
+  }
   // The default limit and the grace days take effect in the database at once, not with the next new Metric.
   if (sec.id === "limits") await syncDefaultLimit(true);
   for (const { def, value } of changes) await recordInstallationEvent(actor.personId, value === null ? "setting.removed" : "setting.set", def.name);

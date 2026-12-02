@@ -6,15 +6,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { db } from "./db";
 import { claimInstallation, prepareSetupCode } from "./installation-admins";
 import { installationHealth } from "./installation-health";
-import { saveInstallationSettings, sendTestEmail, TEST_EMAIL_ERRORS, TEST_EMAILS_PER_MINUTE } from "./installation-settings";
+import { installationSettingsView, saveInstallationSettings, sendTestEmail, TEST_EMAIL_ERRORS, TEST_EMAILS_PER_MINUTE } from "./installation-settings";
 import { mailHostResolver } from "./mail-hosts";
 import type { MailboxConnector, MailboxMessage, MailboxSession } from "./mailbox-client";
-import { receiveTestEmail, RECEIVE_TEST_ERRORS, serverNameIn, type ReceiveTestDeps } from "./mailbox-test";
-import { forgetStoredSettings } from "./settings-in-effect";
+import { confirmMailServerName, receiveTestEmail, RECEIVE_TEST_ERRORS, serverNameIn, type ReceiveTestDeps } from "./mailbox-test";
+import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
 import { workspace } from "./test/db-fixtures";
 
 const PASSWORD = "pa55word-that-is-secret"; // gitleaks:allow
-const KEYS = ["ZIFFR_SMTP_URL", "ZIFFR_MAIL_FROM", "ZIFFR_SITE_URL", "ZIFFR_SECRETS_KEY", "ZIFFR_INSTALLATION_ADMINS", "ZIFFR_ALLOW_PRIVATE_MAIL_HOST", "ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PASSWORD"];
+const KEYS = ["ZIFFR_SMTP_URL", "ZIFFR_MAIL_FROM", "ZIFFR_SITE_URL", "ZIFFR_SECRETS_KEY", "ZIFFR_INSTALLATION_ADMINS", "ZIFFR_ALLOW_PRIVATE_MAIL_HOST", "ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PASSWORD", "ZIFFR_MAILBOX_AUTHSERV_ID"];
 const savedEnv: Record<string, string | undefined> = {};
 let savedAdmins: Record<string, unknown>[] = [];
 let savedSettings: Record<string, unknown>[] = [];
@@ -182,5 +182,62 @@ describe("serverNameIn", () => {
     expect(serverNameIn([{ key: "Authentication-Results", value: "mx.a.test 1; dkim=pass" }, { key: "authentication-results", value: "mx.b.test; spf=pass" }])).toBe("mx.a.test");
     expect(serverNameIn([{ key: "Authentication-Results", value: "evil name!; dkim=pass" }])).toBeNull();
     expect(serverNameIn([])).toBeNull();
+  });
+});
+
+describe("Confirm this name", () => {
+  const found = "mx.provider.test";
+  const tested = async (a: Awaited<ReturnType<typeof ready>>) => receiveTestEmail(a, fast(fakeMailbox({ header: `Authentication-Results: ${found}; dmarc=pass header.from=example.test` })));
+
+  it("stores only the name the latest successful test found, and the mailbox path then reads it", async () => {
+    const a = await ready();
+    await tested(a);
+    await expect(confirmMailServerName(a, "evil.example.test")).rejects.toThrow(/another name/);
+    expect((await settingsInEffect()).ZIFFR_MAILBOX_AUTHSERV_ID).toBeUndefined();
+    expect(await confirmMailServerName(a, found)).toEqual({ name: found });
+    expect((await settingsInEffect()).ZIFFR_MAILBOX_AUTHSERV_ID).toBe(found);
+    expect((await installationSettingsView(a)).mailServerName).toEqual({ found, confirmed: found, source: "page" });
+  });
+
+  it("refuses before any test found a name, and a name typed through the settings save", async () => {
+    const a = await ready();
+    await expect(confirmMailServerName(a, found)).rejects.toThrow(/No test/);
+    await receiveTestEmail(a, fast(fakeMailbox()));
+    await expect(confirmMailServerName(a, found)).rejects.toThrow(/No test/);
+    await expect(saveInstallationSettings(a, "mailbox", { ZIFFR_MAILBOX_AUTHSERV_ID: "evil.example.test" })).rejects.toThrow(/not a setting/);
+  });
+
+  it("is for an Installation Admin only", async () => {
+    const a = await ready();
+    await tested(a);
+    const other = await person();
+    await expect(confirmMailServerName(other, found)).rejects.toThrow();
+    expect((await settingsInEffect()).ZIFFR_MAILBOX_AUTHSERV_ID).toBeUndefined();
+  });
+
+  it("is refused where the server's environment sets the name", async () => {
+    const a = await ready();
+    await tested(a);
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "set.on.server.test"; forgetStoredSettings();
+    await expect(confirmMailServerName(a, found)).rejects.toThrow(/set on the server/);
+  });
+
+  it("is cleared when the mailbox host or address changes, and the old test's name can no longer be confirmed", async () => {
+    for (const change of [{ ZIFFR_MAILBOX_HOST: "imap2.example.test" }, { ZIFFR_MAILBOX_ADDRESS: "other@example.test" }]) {
+      const a = await ready();
+      await tested(a);
+      await confirmMailServerName(a, found);
+      await saveInstallationSettings(a, "mailbox", change);
+      expect((await settingsInEffect()).ZIFFR_MAILBOX_AUTHSERV_ID).toBeUndefined();
+      await expect(confirmMailServerName(a, found)).rejects.toThrow(/No test/);
+    }
+  });
+
+  it("keeps the confirmation when other mailbox settings change", async () => {
+    const a = await ready();
+    await tested(a);
+    await confirmMailServerName(a, found);
+    await saveInstallationSettings(a, "mailbox", { ZIFFR_MAILBOX_USER: "ziffr2" });
+    expect((await settingsInEffect()).ZIFFR_MAILBOX_AUTHSERV_ID).toBe(found);
   });
 });

@@ -10,7 +10,7 @@ import { SLIDE_EDITOR_KEY_MAX } from "./slide-editor-license";
 export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
-export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number };
+export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number; /** Set only by a button of its own, never typed: the page shows no field for it and a save refuses it. */ confirmedOnly?: boolean };
 
 /** One section: what it is for, and whether the page can set it up yet (the others are listed as coming). */
 export type SettingsSection = { id: SettingsSectionId; title: string; purpose: string; ready: boolean };
@@ -37,6 +37,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "demo", title: "Demo", purpose: "Whether the login page offers the demo: a made-up company anyone can look around without an account, where nothing is saved unless a demo-only Ziffr lets visitors try the everyday work.", ready: true },
 ];
 
+/** The setting that holds the mail server's name once an Installation Admin confirmed it; the mailbox path's sender check reads it. */
+export const MAILBOX_AUTHSERV_SETTING = "ZIFFR_MAILBOX_AUTHSERV_ID";
+
 /** Every setting the page knows, in the order the page shows them. Only these are ever read from the database. */
 export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: "ZIFFR_SMTP_URL", section: "mail", label: "Mail server", secret: true, placeholder: "smtps://user:password@smtp.example.com:465",
@@ -49,6 +52,9 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "Signs what the provider forwards to Ziffr; 32 characters or more." },
   { name: "ZIFFR_INBOUND_AUTHSERV_ID", section: "replies", label: "Provider that vouches for senders", secret: false, placeholder: "mx.example.com",
     help: "The name your provider writes in Authentication-Results; with it, replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link." },
+  // Confirmed with a button after Receive a test email shows the name (spec 0083, decision 6); never typed (confirmedOnly).
+  { name: MAILBOX_AUTHSERV_SETTING, section: "mailbox", label: "Mail server that vouches for senders", secret: false, confirmedOnly: true,
+    help: "The name the mailbox's mail server wrote in the test message, confirmed with a button. Cleared when the mailbox host or address changes." },
   { name: "ZIFFR_MAILBOX_ADDRESS", section: "mailbox", label: "Mailbox address", secret: false, placeholder: "ziffr@company.com",
     help: "The address of the mailbox, one plain address. It must accept addresses with a plus, such as ziffr+anything@company.com." },
   { name: "ZIFFR_MAILBOX_HOST", section: "mailbox", label: "IMAP host", secret: false, placeholder: "imap.company.com",
