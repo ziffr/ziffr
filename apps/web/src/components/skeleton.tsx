@@ -15,7 +15,7 @@ export function Loading({ label, children }: { label: string; children: React.Re
 }
 
 /** The page header's place while a page loads: a title and a line under it, as tall as `PageHeader`, so nothing jumps. */
-export function HeaderBones() {
+function HeaderBones() {
   return (
     <div className="mb-5">
       <Bone className="h-8 w-44 sm:h-9" />
@@ -25,7 +25,7 @@ export function HeaderBones() {
 }
 
 /** A card of rows, in the shape of a list or table that is loading. */
-export function RowsBones({ rows = 5 }: { rows?: number }) {
+function RowsBones({ rows = 5 }: { rows?: number }) {
   return (
     <div className="stock rounded-[var(--radius-card)]">
       {Array.from({ length: rows }, (_, i) => (
