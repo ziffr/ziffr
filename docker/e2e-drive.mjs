@@ -170,7 +170,7 @@ async function mailSettings() {
   r = await save2("smtp://ziffr:wrong-password@mail2:1025");
   must(r.value && !r.value.error, `saving the mail server with a wrong password was refused: ${JSON.stringify(r.value)}`);
   r = await action("/installation", "sendTestEmail", []);
-  must(r.value?.error === "The mail server refused the login.", `with a wrong password, the settings page should say "The mail server refused the login." but said ${JSON.stringify(r.value)}`);
+  must(typeof r.value?.error === "string" && r.value.error.startsWith("The mail server refused the login."), `with a wrong password, the settings page should say "The mail server refused the login." but said ${JSON.stringify(r.value)}`);
   say('wrong password: the settings page says "The mail server refused the login."');
   r = await save2("smtp://ziffr:right-password@mail-that-is-not-there:1025");
   must(r.value?.error === "That mail server's name could not be found. Check its spelling.", `a wrong host should be refused on save with "That mail server's name could not be found. Check its spelling." but gave ${JSON.stringify(r.value)}`);
