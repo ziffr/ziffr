@@ -84,6 +84,19 @@ describe("renameTagWithKey", () => {
   });
 });
 
+describe("tags:write", () => {
+  it("is never an assistant's: the database refuses the scope in an assistant's row", async () => {
+    const { w, sara } = await setup();
+    // A registered client, so the only thing that can refuse the row is the scope.
+    const client = `zc_${"b".repeat(22)}`;
+    await db().from("oauth_clients").upsert({ id: client, name: "Test", redirect_uris: ["https://example.com/cb"] });
+    const insert = async (scopes: string[], prefix: string) => (await db().from("access_keys").insert({ workspace_id: w.id, created_by: sara, name: "Assistant", kind: "assistant", oauth_client_id: client, scopes, expires_on: inDays(30), prefix, secret_hash: prefix.padEnd(64, "0") }).select("id")).error?.message ?? null;
+    expect(await insert(["metrics:read"], "bb0000000001")).toBeNull();
+    expect(await insert(["tags:write"], "bb0000000002")).toMatch(/access_keys_assistant_never_approves/);
+    cleanups.push(async () => { await db().from("access_keys").delete().eq("workspace_id", w.id); await db().from("oauth_clients").delete().eq("id", client); });
+  });
+});
+
 describe("mergeTagsWithKey", () => {
   it("merges two Tags the creator sees, moves Metrics they cannot see too, and counts only those they see", async () => {
     const { as, adam, keyFor, namesOf, privateM } = await setup();
