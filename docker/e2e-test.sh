@@ -146,14 +146,17 @@ ok "everything wiped, volumes included"
 docker volume create "${COMPOSE_PROJECT_NAME}_keys" > /dev/null
 docker run --rm -v "${COMPOSE_PROJECT_NAME}_keys:/keys" -v "$WORK":/in:ro alpine tar xzf /in/ziffr-keys.tgz -C /keys
 compose_in up -d --wait db > /dev/null
-compose_in exec -T db pg_restore -U postgres -d postgres --clean --if-exists --no-owner < "$WORK/ziffr.dump" > "$WORK/restore.log" 2>&1 || {
+# As the image's superuser (supabase_admin, same password): the `postgres` role may not touch the auth schema, so a
+# restore as it loses the sign-in data and every table it cannot create (found by this test; docker/README.md says
+# only "try a restore once"). Owners are kept as dumped.
+compose_in exec -T db sh -c '. /keys/db.env && PGPASSWORD="$POSTGRES_PASSWORD" exec pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists' < "$WORK/ziffr.dump" > "$WORK/restore.log" 2>&1 || {
   # pg_restore exits 1 for warnings about objects the image owns; what matters is below. Show it if the check fails.
   true
 }
 # What the restore brought back, before anything starts on top of it (shown in the log; the checks come after).
 echo "--- pg_restore: error lines by kind ---"
 grep 'pg_restore: error' "$WORK/restore.log" | sed 's/^pg_restore: error: //' | cut -c1-140 | sort | uniq -c | sort -rn | head -12 || true
-compose_in exec -T db psql -U postgres -d postgres -Atc "select 'auth.users', count(*) from auth.users union all select 'auth.sessions', count(*) from auth.sessions union all select 'auth.schema_migrations', count(*) from auth.schema_migrations union all select 'public.metrics', count(*) from public.metrics" 2>&1 || true
+compose_in exec -T db sh -c '. /keys/db.env && PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U supabase_admin -d postgres -Atc "$0"'  "select 'auth.users', count(*) from auth.users union all select 'auth.sessions', count(*) from auth.sessions union all select 'auth.schema_migrations', count(*) from auth.schema_migrations union all select 'public.metrics', count(*) from public.metrics" 2>&1 || true
 compose_in up -d --wait > /dev/null || { echo "the restored stack does not start" >&2; tail -n 30 "$WORK/restore.log" >&2; exit 1; }
 wait_healthy || { echo "the restored app does not answer" >&2; exit 1; }
 drive verify || { echo "--- pg_restore said ---" >&2; tail -n 30 "$WORK/restore.log" >&2; exit 1; }
