@@ -56,7 +56,7 @@ Choose **Send question** or **Assign task**. Ziffr says who it was sent to and o
 
 ### From a Metric's page
 
-On a Metric's page, click a point in the chart ("Click a point to ask someone about it"). A small form appears with **Assign to**, a drafted question and **Assign Action**. This always makes a Question about that period. For a Task, a Due Date or a limited Thread, use a Widget's menu instead.
+On a Metric's page, click or tap a point in the chart ("Click a point to ask someone about it"). A small form appears with **Assign to**, a drafted question and **Assign Action**. This always makes a Question about that period. For a Task, a Due Date or a limited Thread, use a Widget's menu instead.
 
 The chart on a Metric's page marks the periods that already have Actions, so others can see a value was asked about.
 
