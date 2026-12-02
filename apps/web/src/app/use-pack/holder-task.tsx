@@ -5,8 +5,9 @@
 import { useId, useState } from "react";
 import { answered } from "@/app/first-steps/closing-parts";
 import { ScreenHeading } from "@/app/first-steps/parts";
-import { PHONE_BUTTON, PHONE_FIELD } from "@/app/setup/phone";
+import { PHONE_BUTTON } from "@/app/setup/phone";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionError } from "@/lib/action-error";
 import type { PackHolderPick, PackHolderPlan, PackHolders } from "@ziffr/core/pack-after-holder";
 import { cn } from "@/lib/utils";
@@ -35,18 +36,18 @@ function Pick({ view, position, person, onPosition, onPerson }: { view: PackHold
       {view.positions.length > 1 && (
         <div>
           <label htmlFor={one} className="block text-sm font-medium">Position</label>
-          <select id={one} className={cn(PHONE_FIELD, "mt-1 block sm:w-full")} value={position} onChange={(e) => onPosition(Number(e.target.value))}>
+          <NativeSelect id={one} className="mt-1 w-full" value={position} onChange={(e) => onPosition(Number(e.target.value))}>
             {view.positions.map((p, i) => <option key={i} value={i}>{titleOf(p)}</option>)}
-          </select>
+          </NativeSelect>
         </div>
       )}
       <p className="text-sm break-words"><span className="font-medium">{titleOf(at)}.</span> {nowWords(at)}</p>
       <div>
         <label htmlFor={two} className="block text-sm font-medium">Who takes it</label>
-        <select id={two} className={cn(PHONE_FIELD, "mt-1 block sm:w-full")} value={person} onChange={(e) => onPerson(e.target.value)}>
+        <NativeSelect id={two} className="mt-1 w-full" value={person} onChange={(e) => onPerson(e.target.value)}>
           <option value="">Pick a Member</option>
           {view.members.map((m) => <option key={m.id} value={m.id}>{m.you ? `Me (${m.name})` : m.name}</option>)}
-        </select>
+        </NativeSelect>
       </div>
     </Card>
   );

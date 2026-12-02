@@ -6,22 +6,21 @@ import { answersToSend, FIRST_STEPS_NAME_FIELD, FIRST_STEPS_PATH } from "@ziffr/
 import { COUNTRIES, CURRENCIES, currencyFor } from "@ziffr/core/workspace-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { makeWorkspace, saveAnswers } from "../actions";
 import { countryName, currencyName, timeZones } from "../browser";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
-// 44 px tall and 16 px text on a phone; the compact size from the desktop shell.
-const field = "block h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base md:h-9 md:text-sm";
 
 function Select({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={field}>
+      <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full">
         {options.map(([v, words]) => <option key={v} value={v}>{words}</option>)}
-      </select>
+      </NativeSelect>
     </div>
   );
 }

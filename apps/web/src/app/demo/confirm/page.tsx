@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { demoEnabled } from "@/lib/auth";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export default async function DemoConfirmPage() {
   if (!(await demoEnabled())) redirect("/");
@@ -17,7 +17,7 @@ export default async function DemoConfirmPage() {
       </p>
       {/* A plain form: the middleware starts the visit only for a POST from this app's own pages. */}
       <form method="post" action="/demo" className="mt-6 flex flex-wrap gap-2">
-        <button type="submit" className={buttonVariants()}>Open the demo</button>
+        <Button type="submit">Open the demo</Button>
         <Link href="/" className={buttonVariants({ variant: "outline" })}>Stay in my workspace</Link>
       </form>
     </div>

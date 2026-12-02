@@ -28,9 +28,9 @@ export function Choices({ columns, children }: { columns?: boolean; children: Re
  * press does nothing for now; the button keeps the keyboard's place. */
 export function Choice({ title, hint, action, selected, waiting, onPick }: { title: string; hint?: React.ReactNode; action?: string; selected?: boolean; waiting?: boolean; onPick: () => void }) {
   return (
-    <button
-      type="button" aria-pressed={selected} aria-disabled={waiting || undefined} onClick={onPick}
-      className="flex min-h-14 w-full items-center gap-3 rounded-[var(--radius-card)] border border-border bg-card px-4 py-3 text-left text-card-foreground shadow-[var(--shadow-card)] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
+    <Button
+      type="button" variant="outline" aria-pressed={selected} aria-disabled={waiting || undefined} onClick={onPick}
+      className="h-auto min-h-14 w-full justify-start gap-3 rounded-[var(--radius-card)] bg-card px-4 py-3 text-left font-normal whitespace-normal text-card-foreground shadow-[var(--shadow-card)] hover:bg-muted aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium break-words">{title}</span>
@@ -38,7 +38,7 @@ export function Choice({ title, hint, action, selected, waiting, onPick }: { tit
         {action && <span className="mt-2 block text-sm font-medium underline underline-offset-4">{action}</span>}
       </span>
       {selected ? <Check aria-hidden className="size-5 shrink-0" /> : <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
-    </button>
+    </Button>
   );
 }
 

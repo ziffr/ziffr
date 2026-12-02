@@ -10,11 +10,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckCircle2, Circle, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { sendTestMessage, setTelegram, slackLinkCode, telegramLinkStart } from "@/app/connector-actions";
 import { saveAskMeBy } from "./ways-actions";
 import { skipStep } from "./actions";
-import { PHONE_ACTIONS, PHONE_BUTTON, PHONE_BUTTON_SM, PHONE_FIELD, PHONE_FOOTER, PHONE_LINK_BUTTON, PHONE_TEXT_LINK } from "./phone";
+import { PHONE_ACTIONS, PHONE_BUTTON, PHONE_BUTTON_SM, PHONE_FOOTER, PHONE_LINK_BUTTON, PHONE_TEXT_LINK } from "./phone";
 import type { CardStatus, WayCard, WaysInAndOut } from "@ziffr/core/ways-in-and-out";
 import type { TestMessageResult } from "@ziffr/core/test-message";
 
@@ -77,7 +78,7 @@ function Card({ card }: { card: WayCard }) {
           {/* A link the person opens themselves: a window opened after the round trip would be blocked. */}
           <a href={telegram.url} target="_blank" rel="noopener noreferrer" className={PHONE_LINK_BUTTON}>Open Telegram</a>
           <span className="text-muted-foreground">and tap Start within {telegram.minutes} minutes, then </span>
-          <button type="button" className={`${PHONE_TEXT_LINK} justify-start`} onClick={() => router.refresh()}>check again</button>
+          <Button type="button" variant="link" size="text" className={`${PHONE_TEXT_LINK} justify-start`} onClick={() => router.refresh()}>check again</Button>
         </p>
       )}
       {slackCode && <p className="mt-2 sm:pl-6">Send the Ziffr app on Slack this message within {slackCode.minutes} minutes: <code className="rounded bg-[var(--muted)] px-1.5 py-0.5 select-all">link {slackCode.code}</code></p>}
@@ -138,11 +139,11 @@ export function WaysInAndOutStep({ data, following }: { data: WaysInAndOut; foll
             {[0, 1, 2].filter((i) => i === 0 || picked[i - 1]).map((i) => (
               <label key={i} className="block text-sm font-medium">
                 {i === 0 ? "Ask me by" : "and also by"}
-                <select value={picked[i] ?? ""} disabled={pending} onChange={(e) => slot(i, e.target.value)} className={`mt-1 block sm:w-full ${PHONE_FIELD}`}>
+                <NativeSelect value={picked[i] ?? ""} disabled={pending} onChange={(e) => slot(i, e.target.value)} className="mt-1 w-full">
                   {i > 0 && <option value="">None</option>}
                   {options(i).map((w) => <option key={w} value={w}>{WAY_LABEL[w as keyof typeof WAY_LABEL]}</option>)}
                   {data.locked.map((w) => <option key={w} value={w} disabled>{WAY_LABEL[w]}: connect it first</option>)}
-                </select>
+                </NativeSelect>
               </label>
             ))}
           </div>

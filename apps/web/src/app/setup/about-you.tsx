@@ -6,13 +6,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PrivacyStatement } from "@/components/privacy-statement";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { saveAboutYou, skipStep } from "./actions";
 import { BUSINESS_FUNCTIONS, BUSINESS_FUNCTION_LABELS, type BusinessFunction } from "@ziffr/pack/business-functions";
 
-// 44 px tall and 16 px text on a phone (a smaller text makes iPhone Safari zoom in on focus); the compact size from the small breakpoint.
-const field = "block h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base disabled:opacity-70 sm:h-9 sm:text-sm";
 const SKIP = "Skip this question";
 
 /** One question: the label and what it is for on the left, the answer on the right. */
@@ -31,10 +30,10 @@ function Row({ id, label, hint, children }: { id: string; label: string; hint: s
 function FunctionRow({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
   return (
     <Row id="about-function" label="What do you do here?" hint="So we can suggest Packs and who is asked for what. Only you and this Workspace's Owners and Admins see it.">
-      <select id="about-function" aria-describedby="about-function-hint" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={field}>
+      <NativeSelect id="about-function" aria-describedby="about-function-hint" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="w-full">
         <option value="">{SKIP}</option>
         {BUSINESS_FUNCTIONS.map((k) => <option key={k} value={k}>{BUSINESS_FUNCTION_LABELS[k]}</option>)}
-      </select>
+      </NativeSelect>
     </Row>
   );
 }

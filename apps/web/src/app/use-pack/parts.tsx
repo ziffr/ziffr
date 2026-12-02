@@ -2,8 +2,10 @@
 // The pieces the screens of a guided Pack set-up share (spec 0068; GLOSSARY: Pack, Contact), from the app's own tokens,
 // fields and button, beside the question and choice cards it takes from First Steps.
 import { useId } from "react";
-import { PHONE_ACTIONS, PHONE_BUTTON, PHONE_FIELD } from "@/app/setup/phone";
+import { PHONE_ACTIONS, PHONE_BUTTON } from "@/app/setup/phone";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import type { StartPickable } from "@ziffr/core/pack-start-plan";
 import { cn } from "@/lib/utils";
@@ -66,7 +68,7 @@ export function Lines({ title, items }: { title: string; items: string[] }) {
 export function Tick({ checked, onChange, title, hint }: { checked: boolean; onChange: (checked: boolean) => void; title: string; hint?: string }) {
   return (
     <label className="flex min-h-11 w-full cursor-pointer items-start gap-3 py-2.5 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" />
+      <Checkbox checked={checked} onCheckedChange={onChange} className="mt-0.5" />
       <span className="min-w-0 break-words">
         <span className="font-medium">{title}</span>
         {hint && <span className="block text-muted-foreground">{hint}</span>}
@@ -116,8 +118,8 @@ export function PersonPick({ value, of, label, onChange, people, me, allowNew }:
       {choosing && (
         <label className="block text-sm font-medium">
           {label}<span className="sr-only"> for {of}</span>
-          <select
-            className={cn(PHONE_FIELD, "mt-1 block sm:w-full")}
+          <NativeSelect
+            className="mt-1 w-full"
             value={value.who === "here" ? `here:${value.here}` : value.who}
             onChange={(e) => {
               const v = e.target.value;
@@ -131,7 +133,7 @@ export function PersonPick({ value, of, label, onChange, people, me, allowNew }:
                 {people.map((p) => <option key={p.id} value={`here:${p.id}`}>{p.name}{KIND_HINT[p.kind]}</option>)}
               </optgroup>
             )}
-          </select>
+          </NativeSelect>
         </label>
       )}
       {value.who === "new" && allowNew && <NewPersonFields value={value} of={of} onChange={onChange} />}
