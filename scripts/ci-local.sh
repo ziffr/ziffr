@@ -36,6 +36,13 @@ if ! $quick; then
   if command -v dotnet >/dev/null; then bash scripts/pptx-validate.sh; else echo "dotnet not installed: skipped (brew install dotnet)"; fi
 fi
 
+if ! $quick; then
+  step "Fresh-install test of the Docker image (docker/e2e-test.sh; builds the image, minutes)"
+  if docker info >/dev/null 2>&1; then
+    docker build -q -f docker/Dockerfile -t ziffr:candidate . >/dev/null && ZIFFR_IMAGE=ziffr:candidate sh docker/e2e-test.sh
+  else echo "Docker not running: skipped"; fi
+fi
+
 step "Security"
 if command -v gitleaks >/dev/null; then gitleaks git --redact --no-banner .; else echo "gitleaks not installed: skipped (brew install gitleaks)"; fi
 pnpm audit --prod
