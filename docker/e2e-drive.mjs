@@ -67,10 +67,10 @@ async function action(from, name, args, { multipart = false } = {}) {
   const headers = { "next-action": ids.get(name), accept: "text/x-component", origin: SITE };
   let body;
   if (multipart) {
-    // How React sends [code, previousState, FormData]: the arguments as JSON, the form's fields as "1_<name>".
+    // How React sends [code, previousState, FormData]: the arguments as JSON, the form's fields as "_1_<name>" (React 19: "_", the form's id, "_", the name).
     body = new FormData();
     // The fields first, the root last, as React does: the server builds the form from the parts that came before the root.
-    for (const [k, v] of Object.entries(args[1])) body.append(`1_${k}`, v);
+    for (const [k, v] of Object.entries(args[1])) body.append(`_1_${k}`, v);
     body.append("0", JSON.stringify([args[0], null, "$K1"]));
   } else {
     body = JSON.stringify(args);
