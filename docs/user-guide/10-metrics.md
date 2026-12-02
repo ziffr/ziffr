@@ -809,7 +809,7 @@ The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors 
 
 ## Undoing a value
 
-You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything.
+You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything. After many values sent at once, the two newest lines show and the rest sit under "N more values you sent in the last 24 hours", each with its own **Undo**.
 
 - What was there before comes back. If there was nothing, the period is empty again and still to be sent. On a Metric that adds up values, only your latest addition is taken off.
 - A question to approve or check that value is closed. Where the earlier value comes back, it is checked again as the Metric's **Workflow** says.
