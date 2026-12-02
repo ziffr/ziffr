@@ -8,6 +8,7 @@ import type { FirstValueProgress, FirstValueView } from "@ziffr/core/first-steps
 import { STOPPED_SELF } from "@ziffr/core/prompt-route";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { answered, Facts, MAIN_BUTTON, Panel, Quiet, Reading, useShown } from "../closing-parts";
 import { Choice, Choices, ScreenHeading } from "../parts";
 import { askByEmail, emailAgain, lookForValue, pickValueMetric, readFirstValue, typeValue } from "../value-actions";
@@ -141,14 +142,13 @@ export function SendFirst({ ws, view, reload, go }: SendProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="min-w-0 text-sm break-words">Your metric: <strong>{metric.name}</strong></p>
         {view.others.length > 0 && (
-          <select
+          <NativeSelect
             aria-label="Choose another metric" value="" disabled={busy}
-            className="h-11 max-w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base md:h-9 md:text-sm"
             onChange={(e) => { const id = Number(e.target.value); if (id) void act(async () => { if (await answered(() => pickValueMetric(ws, id), setRefusal)) await reload(); }); }}
           >
             <option value="">Choose another</option>
             {view.others.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          </NativeSelect>
         )}
       </div>
 

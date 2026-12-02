@@ -3,7 +3,9 @@
 // where it sends the person back, then the Workspace, what it may do (only reading ticked to begin with) and until
 // when. The assistant's name is its own claim, shown as text, never as a link or markup.
 import { useActionState, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import type { Scope } from "@ziffr/core/actor";
 import { ASSISTANT_SCOPES, CREATING_SCOPES } from "@ziffr/core/actor";
@@ -41,15 +43,15 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
       </div>
       <label className="block text-sm">
         <span className="text-xs text-muted-foreground">Workspace</span>
-        <select name="workspace" value={workspace} onChange={(e) => setWorkspace(e.target.value)} className="mt-1 block h-9 w-full rounded-[var(--radius-control)] border border-input bg-card px-2">
+        <NativeSelect name="workspace" value={workspace} onChange={(e) => setWorkspace(e.target.value)} className="mt-1 w-full">
           {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       <fieldset className="space-y-1.5">
         <legend className="text-xs text-muted-foreground">It may</legend>
         {shown.map((s) => (
           <label key={s} className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="scope" value={s} checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5 size-4 shrink-0 accent-[var(--foreground)]" />
+            <NativeCheckbox name="scope" value={s} checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5" />
             <span>
               {SCOPE_LABEL[s]}
               {/* On a line of its own, so the label never wraps beside it. */}
@@ -61,8 +63,8 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
       <label className="flex flex-col text-xs text-muted-foreground">Until (the end of this day, UTC)<Input type="date" name="ends_on" defaultValue={endsOn} max={latest} className="mt-1 w-44" /></label>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" name="answer" value="allow" disabled={pending || !scopes.length} className={buttonVariants()}>Connect</button>
-        <button type="submit" name="answer" value="deny" disabled={pending} className={buttonVariants({ variant: "outline" })}>Cancel</button>
+        <Button type="submit" name="answer" value="allow" disabled={pending || !scopes.length}>Connect</Button>
+        <Button type="submit" name="answer" value="deny" variant="outline" disabled={pending}>Cancel</Button>
       </div>
       <p className="text-xs text-muted-foreground">You can disconnect it at any time under Settings, Connected assistants.</p>
     </form>

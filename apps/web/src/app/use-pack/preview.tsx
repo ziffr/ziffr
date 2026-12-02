@@ -71,7 +71,7 @@ export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle,
       <div className={PHONE_ACTIONS}>
         {step.setsUp && <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} disabled={blocked !== null} onClick={onUse}>{unfinished ? "Finish setting up" : "Use this pack"}</Button>}
         {/* A plain link: the app around the Packs page is not drawn here, so it is loaded anew. */}
-        {typeof exit === "string" ? <a href={exit} className={EXIT}>All packs</a> : <button type="button" onClick={exit} className={EXIT}>Close</button>}
+        {typeof exit === "string" ? <a href={exit} className={EXIT}>All packs</a> : <Button type="button" variant="link" size="text" onClick={exit} className={EXIT}>Close</Button>}
       </div>
       <Lines title={step.heading} items={step.happens} />
       <Lines title="You need" items={step.needs} />

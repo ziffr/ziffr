@@ -1,16 +1,4 @@
 {
   "ticket": 1646,
-  "files": {
-    "apps/web/src/app/demo/confirm/page.tsx": { "<button>": 1 },
-    "apps/web/src/app/first-steps/parts.tsx": { "<button>": 1 },
-    "apps/web/src/app/first-steps/screens/value.tsx": { "<select>": 1 },
-    "apps/web/src/app/first-steps/screens/workspace.tsx": { "<select>": 1 },
-    "apps/web/src/app/oauth/authorize/consent-form.tsx": { "<button>": 2, "<input>": 1, "<select>": 1 },
-    "apps/web/src/app/setup/about-you.tsx": { "<select>": 1 },
-    "apps/web/src/app/setup/ways.tsx": { "<button>": 1, "<select>": 1 },
-    "apps/web/src/app/use-pack/holder-task.tsx": { "<select>": 2 },
-    "apps/web/src/app/use-pack/invite.tsx": { "<select>": 1 },
-    "apps/web/src/app/use-pack/parts.tsx": { "<input>": 1, "<select>": 1 },
-    "apps/web/src/app/use-pack/preview.tsx": { "<button>": 1 }
-  }
+  "files": {}
 }

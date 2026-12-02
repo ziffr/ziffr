@@ -7,9 +7,10 @@
 // link of an invitation just made that was not emailed.
 import { useId, useState } from "react";
 import { answered, Panel, Reading, useShown } from "@/app/first-steps/closing-parts";
-import { PHONE_ACTIONS, PHONE_BUTTON, PHONE_FIELD, PHONE_TEXT_LINK } from "@/app/setup/phone";
+import { PHONE_ACTIONS, PHONE_BUTTON, PHONE_TEXT_LINK } from "@/app/setup/phone";
 import { FullLoadLink } from "@/components/guided-frame";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import type { ActionError } from "@/lib/action-error";
 import type { PackCheck, PackInvite, PackInvited, PackInvitee } from "@ziffr/core/pack-after-invite";
@@ -91,9 +92,9 @@ function FirstNumber({ first, send, onSent, onRefused, providersHref }: { first:
       {first.numbers.length > 1 && (
         <div>
           <label htmlFor={select} className="block text-sm font-medium">Which number</label>
-          <select id={select} className={cn(PHONE_FIELD, "mt-1 block sm:w-full")} value={number.id} onChange={(e) => { setPicked(Number(e.target.value)); setRefusal(null); }}>
+          <NativeSelect id={select} className="mt-1 w-full" value={number.id} onChange={(e) => { setPicked(Number(e.target.value)); setRefusal(null); }}>
             {first.numbers.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-          </select>
+          </NativeSelect>
         </div>
       )}
       <div>
