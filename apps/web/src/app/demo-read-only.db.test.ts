@@ -87,6 +87,7 @@ const CASES: Record<string, Case> = {
   "first-steps/actions:saveAnswers": { outside: "the Owner answers First Steps again; the core refuses a demo actor" },
   "first-steps/actions:hideNextStepLine": { outside: "the Owner hides the line about the next open step; the core refuses a demo actor" },
   "first-steps/actions:leaveFirstSteps": { outside: "the Owner leaves First Steps for later; the core refuses a demo actor" },
+  "use-pack/actions:leaveFirstSteps": { outside: "an Owner leaves First Steps for later from a set-up; the core refuses a demo actor" },
   "first-steps/actions:addFirstMetric": { outside: "the Owner adds the first Metric in First Steps; the core refuses a demo actor" },
   "first-steps/actions:readSet": { outside: "First Steps' ready-made sets, for an Owner or Admin; reads only; the core refuses a demo actor" },
   "first-steps/actions:readSets": { outside: "First Steps' ready-made sets, for an Owner or Admin; reads only; the core offers a demo actor none" },

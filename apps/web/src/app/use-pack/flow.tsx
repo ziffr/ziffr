@@ -55,6 +55,8 @@ export type PackFlowActions = {
   takeStep: (choices: StartChoices, run: SetupRun | null) => Promise<PackStartStep | ActionError>;
   /** The first number and the invitations of what was just set up; "Try it" has none. */
   invites?: (installId: number) => InviteActions;
+  /** From First Steps: notes that the Owner leaves it for now. */
+  leaveFirstSteps?: () => Promise<unknown>;
 };
 
 /** What a try of the screens shows in place of setting up (spec 0068, "Try it"). */
@@ -217,7 +219,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const everyone = { room, me, people };
   function screen() {
     if (tried) return tryOut.end(tried);
-    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} firstSteps={firstSteps} />;
+    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} firstSteps={firstSteps} later={actions.leaveFirstSteps} />;
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":

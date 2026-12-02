@@ -4,6 +4,7 @@
 // address and number, and every limit, before anything is written.
 import { revalidatePath } from "next/cache";
 import type { Actor } from "@ziffr/core/actor";
+import { noteFirstStepsLeft } from "@ziffr/core/first-steps";
 import { changePackHolder, packHolderPlan, type PackHolderPick } from "@ziffr/core/pack-after-holder";
 import { confirmPackNumber, invitePackPeople, packInvite, sendFirstPackNumber } from "@ziffr/core/pack-after-invite";
 import { setPackNumbers } from "@ziffr/core/pack-after-numbers";
@@ -42,6 +43,11 @@ async function slideEditorShows() {
   const protocol = `${first("x-forwarded-proto") ?? "http"}:`;
   const hostname = (first("x-forwarded-host") ?? first("host") ?? "").replace(/:\d+$/, "");
   return !needsLicenseKey({ protocol, hostname }, process.env.NODE_ENV === "production");
+}
+
+/** From First Steps: notes that the Owner leaves the first number for later, so that Home does not lead them back. */
+export async function leaveFirstSteps() {
+  return asked(async (actor) => noteFirstStepsLeft(actor));
 }
 
 /** What the answers would make; nothing is written. */

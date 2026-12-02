@@ -2,11 +2,12 @@
 // The end of a guided Pack set-up (spec 0068; GLOSSARY: Pack, Submitter, Prompt, Outbox, Automation Template): who is
 // asked and from when, what is still missing, and the ways to what was made. It shows only what the server answered to
 // this Owner or Admin about what they just made.
+import { useState } from "react";
 import { ScreenHeading } from "@/app/first-steps/parts";
 import { PHONE_ACTIONS, PHONE_TEXT_LINK } from "@/app/setup/phone";
 import { FillFromN8n } from "@/components/fill-from-n8n";
 import { FullLoadLink } from "@/components/guided-frame";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDate } from "@ziffr/core/format";
 import type { PackStartResult } from "@ziffr/core/pack-start";
 import type { StartDeclarations } from "@ziffr/core/pack-start-steps";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { InvitePanel, type InviteActions } from "./invite";
 import { Lines, NOTE } from "./parts";
 import { namesWords } from "./providers";
-import { afterHref, FIRST_STEPS_VALUE } from "./paths";
+import { afterHref, FIRST_STEPS_DONE } from "./paths";
 
 type Props = {
   result: PackStartResult;
@@ -27,6 +28,8 @@ type Props = {
   invites?: InviteActions;
   /** Whether the set-up began in First Steps, which then goes on. */
   firstSteps?: boolean;
+  /** Notes that the Owner leaves First Steps on purpose, so that Home does not lead them back. */
+  later?: () => Promise<unknown>;
 };
 
 const count = (n: number) => `${n} ${n === 1 ? "number" : "numbers"}`;
@@ -41,7 +44,8 @@ const askedLines = (result: Pick<PackStartResult, "asked">) => result.asked.map(
 });
 
 /** What was made, who is asked, what is missing. */
-export function DoneScreen({ result, declarations, feeds, addedPeople, invites, firstSteps = false }: Props) {
+export function DoneScreen({ result, declarations, feeds, addedPeople, invites, firstSteps = false, later }: Props) {
+  const [recorded, setRecorded] = useState(false);
   const system = new Set(declarations.metrics.filter((m) => m.comesFrom === "system").map((m) => m.key));
   const fromSystem = result.metrics.filter((m) => system.has(m.key));
   // Those of them somebody provides: choosing a person opens the ways a person answers.
@@ -51,24 +55,32 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
   const [deck, ...decks] = result.decks;
   // Where invitations wait, the first number comes first, and the ways to what was made step back.
   const first = result.needsFirstValue && invites !== undefined;
-  const panel = invites && (first || result.invite.length > 0) && <InvitePanel actions={invites} providersHref={afterHref(result.pack.installId, "providers")} />;
-  // From First Steps the one way on is its next screen: opening a dashboard would leave it.
-  const main = first ? ALSO : OPEN;
+  const panel = invites && (first || result.invite.length > 0) && <InvitePanel actions={invites} providersHref={afterHref(result.pack.installId, "providers")} onRecorded={() => setRecorded(true)} />;
+  // From First Steps the number is asked here, once: with it in, the one way on is the closing screen; without it, the
+  // person may leave it for later. Opening a dashboard would leave First Steps.
+  const numberIn = !first || recorded;
+  const main = first && !firstSteps ? ALSO : OPEN;
+  const leaveNow = async () => {
+    await later?.().catch(() => {});
+    window.location.assign("/");
+  };
   return (
     <>
       <ScreenHeading title={`${result.pack.name} is set up`}>{result.asked.length ? "Nothing was sent just now." : "Nothing asks anyone yet."}</ScreenHeading>
       <div className="space-y-5">
         {first && panel}
-        {firstSteps ? <div className={PHONE_ACTIONS}><FullLoadLink href={FIRST_STEPS_VALUE} className={main}>Continue</FullLoadLink></div> : <div className={PHONE_ACTIONS}>
+        {firstSteps ? <div className={PHONE_ACTIONS}>{numberIn
+          ? <FullLoadLink href={FIRST_STEPS_DONE} className={OPEN}>Continue</FullLoadLink>
+          : <Button type="button" variant="outline" className="h-11 w-full sm:h-9 sm:w-auto" onClick={() => void leaveNow()}>Do this later</Button>}</div> : <div className={PHONE_ACTIONS}>
           {board && <FullLoadLink href={`/dashboards/${board.id}`} className={main}>Open the dashboard</FullLoadLink>}
           {deck && <FullLoadLink href={`/decks/${deck.id}/present`} className={board ? ALSO : main}>Open the slides</FullLoadLink>}
           {!board && !deck && <FullLoadLink href="/metrics" className={main}>Open your Metrics</FullLoadLink>}
         </div>}
         {!first && panel}
         <Lines title="Who is asked" items={askedLines(result)} />
-        {waits && <p className={NOTE}>Where nothing asks by itself, ask from the Metric&rsquo;s page, or give it a Workflow.</p>}
+        {waits && <p className={NOTE}>{firstSteps ? "Where nothing asks by itself, you can ask for the number from that metric\u2019s page." : <>Where nothing asks by itself, ask from the Metric&rsquo;s page, or give it a Workflow.</>}</p>}
         {alsoTyped.length > 0 && <p className={NOTE}>{namesWords(alsoTyped.map((m) => m.name))} can come from a system. Because you chose someone to provide {alsoTyped.length === 1 ? "it" : "them"}, the web form, email, Slack and Telegram are open for {alsoTyped.length === 1 ? "it" : "them"} too.</p>}
-        {!result.mail && result.asked.length > 0 && <p className={NOTE}>Email is not set up here, so requests wait in the Outbox.</p>}
+        {!result.mail && result.asked.length > 0 && <p className={NOTE}>{firstSteps ? "Email is not set up here, so requests are kept in a list in Ziffr (the Outbox) instead of being sent." : "Email is not set up here, so requests wait in the Outbox."}</p>}
         {result.unasked.length > 0 && (
           <section aria-label="Nobody provides these yet" className="space-y-1.5">
             <h2 className="text-sm font-medium text-muted-foreground">Nobody provides these yet</h2>

@@ -23,17 +23,18 @@ export function SenderScreen({ context, go }: ScreenProps) {
       </>
     );
   }
-  return <Providers ws={ws} view={data} go={go} />;
+  return <Providers ws={ws} view={data} go={go} team={context.workspace?.answers.who !== "me"} />;
 }
 
 // The lead names when Ziffr first asks.
 function lead({ firstAsk, mailReal }: FirstSenderView): string {
   if (!firstAsk) return "Nothing is sent now.";
-  return `Nothing is sent now. Ziffr first asks on ${firstAsk}${mailReal ? "" : ", and without email the request waits in the Outbox"}.`;
+  return `Nothing is sent now. Ziffr first asks on ${firstAsk}${mailReal ? "" : ", and without email the request is kept in Ziffr (the Outbox) instead of being sent"}.`;
 }
 
 /** The choices as drawn from what the core handed over. */
-export function Providers({ ws, view, go }: { ws: string; view: FirstSenderView; go: ScreenProps["go"] }) {
+/** `team`: whether the Workspace is for a team; a colleague is offered only then. */
+export function Providers({ ws, view, go, team = true }: { ws: string; view: FirstSenderView; go: ScreenProps["go"]; team?: boolean }) {
   const [colleague, setColleague] = useState(false);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,7 +82,7 @@ export function Providers({ ws, view, go }: { ws: string; view: FirstSenderView;
       <ScreenHeading title={title}>{lead(view)}</ScreenHeading>
       <Choices>
         <Choice title="I will" hint="Ziffr asks you" onPick={() => void choose("me")} />
-        {view.locked ? (
+        {!team ? null : view.locked ? (
           <Panel className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Lock aria-hidden className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1 basis-40">
@@ -99,7 +100,7 @@ export function Providers({ ws, view, go }: { ws: string; view: FirstSenderView;
               <label htmlFor="fs-colleague" className="block text-sm font-medium">Their email address</label>
               <Input id="fs-colleague" type="email" autoComplete="off" autoFocus required maxLength={254} placeholder="name@company.com" value={email} className="h-11 md:h-9" onChange={(e) => setEmail(e.target.value)} />
               <p className="text-sm text-muted-foreground">
-                {view.trial ? "Someone new here gets one invitation to join as a Guest, and is asked once they accept." : view.mailReal ? "Nobody is invited. Ziffr asks them for the number by email." : "Nobody is invited. The request waits in the Outbox."}
+                {view.trial ? "Someone new here gets one invitation to join as a Guest, and is asked once they accept." : view.mailReal ? "Nobody is invited. Ziffr asks them for the number by email." : "Nobody is invited. Without email the request is kept in Ziffr (the Outbox) instead of being sent."}
               </p>
             </div>
             <Button type="submit" className={MAIN_BUTTON} disabled={busy || !email.trim()}>{busy ? "Saving…" : "Continue"}</Button>

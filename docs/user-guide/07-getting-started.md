@@ -82,14 +82,16 @@ Before the Workspace exists, your answers are kept in this browser only: reloadi
 
 - **Ask me by email** sends you the Metric's real request. Reply to it with the number (where this Ziffr cannot receive replies, open the link in the email and type it). The screen shows when it arrives. **Nothing arrived?** says what to check, and what became of a reply that was not recorded. Asking again waits ten minutes and keeps to the daily limits. This choice is shown only where this Ziffr can send email.
 - **Type it in here** records the value without sending any message.
-- **Do this later** goes on; Home's **Next step** card and a line at the top of each page remind you. Coming back to First Steps while your first value is still missing opens this screen again.
+- **Do this later** opens Ziffr; Home's **Next step** card and a line at the top of each page remind you. Coming back to First Steps while your first value is still missing opens this screen again.
+
+After a ready-made set was set up, the number is asked once, on the set-up's last screen, **… is set up**. With the number in, **Continue** opens the closing screen; without it, **Do this later** opens Ziffr. The screen above is for everyone else.
 
 ### Who sends the values from now on
 
 | Choice | What happens |
 | --- | --- |
 | **I will** | You are asked, on the schedule the screen names. |
-| **A colleague** (**Someone else** for just you) | You give their email address and they become the one who sends the values. In an ordinary Workspace they are added as a [Contact](16-workspace-settings.md#contacts) and not invited. In a trial this opens once your own first value is in, and they are invited by email as a Guest; they are asked once they accept. |
+| **A colleague** (asked only for a team or business) | You give their email address and they become the one who sends the values. In an ordinary Workspace they are added as a [Contact](16-workspace-settings.md#contacts) and not invited. In a trial this opens once your own first value is in, and they are invited by email as a Guest; they are asked once they accept. |
 | **Nobody for now** | Nobody is asked; you enter values when you like. |
 
 Nothing on this screen asks anyone for a value at once. The last screen, **Your Workspace is ready**, says what is set up, opens your dashboard, and offers **Invite your team** and **Connect Slack or Telegram**.

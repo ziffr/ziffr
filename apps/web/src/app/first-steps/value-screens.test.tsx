@@ -19,7 +19,7 @@ const view = (over: Partial<FirstValueView> = {}): FirstValueView => ({
   metric: { id: 1, name: "Signups", unit: "", canType: true }, others: [], invitesWait: true, chosen: false, email: { state: "offered", address: "anna@example.test", reply: true },
   request: null, quiet: null, cooldown: null, checks: [{ text: "Look in the spam folder.", href: "/connectors/outbox", label: "Open the Outbox" }], progress: { value: null, canInvite: false, reply: null }, ...over,
 });
-const value = (over: Partial<FirstValueView> = {}) => clean(renderToStaticMarkup(<SendFirst ws="w" view={view(over)} reload={async () => {}} go={none} />));
+const value = (over: Partial<FirstValueView> = {}) => clean(renderToStaticMarkup(<SendFirst ws="w" view={view(over)} reload={async () => {}} go={none} leave={none} />));
 const request = { state: "sent" as const, words: "Sent to anna@example.test. Reply to it with the number." };
 
 describe("Now send your first value", () => {
@@ -37,7 +37,7 @@ describe("Now send your first value", () => {
   });
   it("offers only typing where email is not set up, and says who can set it up", () => {
     const h = value({ email: { state: "off", address: null, reply: false } });
-    expect(h).toContain("This Ziffr cannot send email yet. Whoever runs it can set that up in the Installation settings.");
+    expect(h).toContain("This Ziffr cannot send email yet, so type your number here.");
     expect(h).not.toContain("Ask me by email");
     expect(h).toContain("Record value");
   });
