@@ -53,24 +53,22 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
 }
 
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[] }> }) {
-  // The list shows the latest value, the change and a trend line of 30 periods: only those are read.
-  const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, sp, actor] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), searchParams, currentActor()]);
-  // The demo does not offer the download (spec 0056): the core refuses it there.
-  const demo = await isDemo();
+  const sp = await searchParams;
+  // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
+  // Metrics this person may see, so a word never shows what is out of their sight. A word that is none of them matches nothing.
+  const picked = tagsFromParam(sp.tag);
+  // The reads below do not depend on each other, so they run together. The list shows the latest value, the change and a trend
+  // line of 30 periods: only those are read. One read gives the Due or Late chip and the open actions of every row (core:
+  // metricListMarks); only what the person may see.
+  const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, actor, demo, today] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), currentActor(), isDemo(), getToday()]);
+  const [sight, origins, marks, tagged, visible] = await Promise.all([tagSight(actor), metricOrigins(actor), metricListMarks(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all)]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
-  const visible = await visibleMetricIds(viewer, all);
   const seen = all.filter((m) => visible.has(m.id));
   // Archived Metrics (GLOSSARY: Archived Metric) are listed only under their own filter.
   const showArchived = sp.show === "archived";
   const archivedCount = seen.filter(isArchived).length;
   const byView = showArchived ? seen.filter(isArchived) : inUse(seen);
-  // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
-  // Metrics this person may see, so a word never shows what is out of their sight. A word that is none of them matches nothing.
-  const picked = tagsFromParam(sp.tag);
-  // One read for the Due or Late chip and the open actions of every row (core: metricListMarks); only what the person may see.
-  const [sight, origins, marks] = await Promise.all([tagSight(actor), metricOrigins(actor), metricListMarks(actor)]);
-  const tagged = picked.length ? new Set(await metricIdsWithTags(actor, picked)) : null;
   // The Origin and Kind filters (GLOSSARY: Origin, Derived Metric) narrow what the Tag filter shows. Someone who is told
   // no Origin (a Guest) gets no Origin choice, and an Origin in their address matches nothing.
   const origin = originFromParam(sp.origin);
@@ -79,7 +77,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const kindOf = (m: (typeof byView)[number]): MetricKind => (m.formula || m.total ? "calculated" : "values");
   const metrics = byView.filter((m) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind));
   // The Target Series of the listed Metrics only, all of which this person sees.
-  const [{ targets: own }, today] = await Promise.all([getSeriesValues(metrics.map((m) => m.id)), getToday()]);
+  const { targets: own } = await getSeriesValues(metrics.map((m) => m.id));
   const pickedKeys = new Set(picked.map((t) => t.toLowerCase()));
   // A Tag's count is what this view lists: Archived Metrics count under Archived only.
   const offered = sight.tags.map((t) => ({ name: t.name, n: showArchived ? t.archived : t.metrics - t.archived })).filter((t) => t.n > 0 || pickedKeys.has(t.name.toLowerCase()));

@@ -1,0 +1,19 @@
+import "server-only";
+// Reads of the person looking that the shell, a page and its parts all ask for in one request (GLOSSARY: Dashboard).
+// Each is read once per request (React cache: it lives for one render only, so nothing here crosses to another request
+// or person) and is keyed by the Actor object, which currentActor() hands out once per request. They only share what the
+// core's own functions already returned for that Actor; no visibility rule is decided here.
+import { cache } from "react";
+import type { Actor } from "@ziffr/core/actor";
+import { chosenHomeId, switchableDashboards } from "@ziffr/core/home";
+import { pinnedDashboards } from "@ziffr/core/pinned-dashboards";
+import { waitingForYou } from "@ziffr/core/waiting-for-you";
+
+/** The dashboards the actor may open, theirs first. */
+export const switchableDashboardsOnce = cache((actor: Actor) => switchableDashboards(actor));
+/** The dashboard the actor chose as Main, or null (whether or not they may still open it). */
+export const chosenHomeIdOnce = cache((actor: Actor) => chosenHomeId(actor));
+/** The dashboards the actor pinned and may still open, with only id and name. */
+export const pinnedDashboardsOnce = cache(async (actor: Actor) => pinnedDashboards(actor, await switchableDashboardsOnce(actor)));
+/** What waits for the actor (the menu's count and Home's list are this same read). */
+export const waitingForYouOnce = cache((actor: Actor) => waitingForYou(actor));

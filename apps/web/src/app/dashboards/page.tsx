@@ -7,10 +7,9 @@ import { DashboardFromPack } from "@/components/dashboard-from-pack";
 import { Home, LayoutDashboard } from "lucide-react";
 import { getNumberStyle, getProfileMap } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
-import { pinnedDashboards } from "@ziffr/core/pinned-dashboards";
+import { chosenHomeIdOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
 import { isDemo } from "@/lib/auth";
 import { PinButton } from "@/components/pinned-dashboards";
-import { chosenHomeId, switchableDashboards } from "@ziffr/core/home";
 import { can } from "@ziffr/core/actor";
 import { newDashboard } from "@/app/home-actions";
 import { PageHeader } from "@/components/page-header";
@@ -24,13 +23,14 @@ import { AnsweredForm } from "@/components/answered-form";
 export default async function DashboardsPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   const actor = await currentActor();
   const { all } = await searchParams;
-  const [dashboards, people, choices, numberStyle] = await Promise.all([switchableDashboards(actor), getProfileMap(), dashboardTemplateChoices(actor), getNumberStyle()]);
-  const demo = await isDemo();
+  // Entering Dashboards opens the Main dashboard: decide that first, with only the two reads it needs, so the redirect
+  // does not wait for the templates, people and pins the list below would draw.
+  const [dashboards, chosen] = await Promise.all([switchableDashboardsOnce(actor), chosenHomeIdOnce(actor)]);
   // Only a dashboard the person chose and may still open: the list is what opens without one. The core's list holds only what they may open.
-  const chosen = await chosenHomeId(actor);
   const home = dashboards.find((d) => d.id === chosen) ?? null;
   if (home && !all) redirect(`/dashboards/${home.id}`);
-  const pinned = new Set((await pinnedDashboards(actor)).map((d) => d.id));
+  const [people, choices, numberStyle, demo, pinnedList] = await Promise.all([getProfileMap(), dashboardTemplateChoices(actor), getNumberStyle(), isDemo(), pinnedDashboardsOnce(actor)]);
+  const pinned = new Set(pinnedList.map((d) => d.id));
   const mine = dashboards.filter((d) => d.role === "owner");
   const shared = dashboards.filter((d) => d.role !== "owner");
   const card = (d: DashboardAccess) => (

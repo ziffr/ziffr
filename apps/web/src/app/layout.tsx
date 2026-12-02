@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
-import { waitingCount } from "@ziffr/core/waiting-count";
+import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo-mode";
@@ -20,7 +20,6 @@ import { FeedbackPrompt } from "@/components/feedback-prompt";
 import { feedbackPromptFor } from "@ziffr/core/feedback-prompt";
 import { hostedByCloud } from "@ziffr/core/installation-days";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
-import { pinnedDashboards } from "@ziffr/core/pinned-dashboards";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { trialStatus } from "@ziffr/core/trial-end";
@@ -46,7 +45,6 @@ import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { FirstStepsLine } from "@/components/first-steps-line";
 import { activeWorkspaceAnnouncements } from "@ziffr/core/workspace-announcements";
 import { DemoVisitPrefs } from "@/components/demo-visit-prefs";
-import { switchableDashboards } from "@ziffr/core/home";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { demoLineFacts } from "@ziffr/core/demo-line";
 import { LegalFooter } from "@/components/legal-footer";
@@ -154,9 +152,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     !demo && (role === "owner" || role === "admin") ? sizeAndUsage(actor).then(overLimitBanner) : null,
     // Only the real person behind the session, never a demo visitor.
     person ? isInstallationAdmin({ personId: person }) : false,
-    waitingCount(actor),
+    // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read).
+    waitingForYouOnce(actor).then((w) => w.count, () => 0),
     // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
-    pinnedDashboards(actor),
+    pinnedDashboardsOnce(actor),
     demo ? whatThisZiffrOffers().then((o) => Boolean(o.trial)) : false,
     activeInstallationAnnouncements({ demo }),
     activeWorkspaceAnnouncements(actor),
@@ -181,7 +180,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // The demo saves and sends nothing (spec 0021, #271): say so on every page, and where to get it for real when this Ziffr offers trials.
     // Where visitors may change the demo (spec 0051), the line also says when it starts fresh; elsewhere it stays as it was.
     demoChanges ? demoLineFacts().catch(() => null) : null,
-    demoChanges ? switchableDashboards(actor) : null,
+    demoChanges ? switchableDashboardsOnce(actor) : null,
   ]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
