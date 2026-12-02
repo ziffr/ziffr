@@ -14,7 +14,7 @@ On a phone a note at the top says Analyze is easier on a larger screen; see [Scr
 
 From the top, the screen has these parts:
 
-- **Heads-ups**, a block under the title with how many there are for you and **Look**, which opens the list in the side panel (see [Heads-ups](#heads-ups)). With none there is no block.
+- **Heads-ups**, a block under the title with how many there are for you and **Look**, which opens the list in a Slide-over (see [Heads-ups](#heads-ups)). With none there is no block.
 - **The Analysis canvas**, across the full width, with the Metrics on it and which of them is the one to explain.
 - **Add a Metric**, on the canvas. It opens the **Pool** at the right side, with the Metrics you can see (see [Putting Metrics on the canvas](#putting-metrics-on-the-canvas)).
 - **Pick a question**, the button at the top right of the canvas once a Metric is on it: the one way to run an analysis here. It opens a list of questions at the right side, grouped by what you want to know (see [Pick a question](#pick-a-question)).
@@ -103,7 +103,7 @@ The result carries its basis, what it assumes, and the footer "This compares wha
 
 ## Heads-ups
 
-Under the title of Analyze, a block headed **Heads-ups** says how many there are for you. With none there is no block; with Heads-ups turned off for yourself it says so and where to turn them on; if they cannot be read just now it says that and nothing more. **Look** opens the list in the side panel, so it never pushes the canvas down, and `?panel=headsups` opens it from a link. The list shows what Ziffr noticed in the Metrics you can see, without being asked. There are five kinds:
+Under the title of Analyze, a block headed **Heads-ups** says how many there are for you. With none there is no block; with Heads-ups turned off for yourself it says so and where to turn them on; if they cannot be read just now it says that and nothing more. **Look** opens the list in a Slide-over, so it never pushes the canvas down, and `?panel=headsups` opens it from a link. The list shows what Ziffr noticed in the Metrics you can see, without being asked. There are five kinds:
 
 - **Two Metrics have started moving together** ("A and B have started moving together: when A rises, B follows one month later (strong, over 18 months)"), or **used to and have stopped** ("A and B used to move together. Over the last 6 months, they have not.").
 - **A Metric turned around** ("Signups turned around in January 2026: up 3 a month before, down 9 a month since").
@@ -123,7 +123,7 @@ You can turn Heads-ups off for yourself, or have the strongest ones sent to you 
 
 ## Reading the results
 
-The Analyses Forecast, Correlation, Drivers and Correlation matrix are also Widgets, which you add to a dashboard from the **Analyses** group of [Add widget](12-dashboards.md#adding-a-widget); the results of **Choose a method** say the same things in a Takeaway. A Widget has a title saying what it compares, such as "Forecast: Revenue", "Return rate vs. Support tickets", "Drivers of Cost" or "Correlation matrix (5 metrics)".
+The Analyses Forecast, Correlation, Drivers and Correlation matrix are also Widgets, which you add to a dashboard from the **Analyses** group of [Add widget](12-dashboards.md#adding-a-widget); the results of **Pick a question** say the same things in a Takeaway. A Widget has a title saying what it compares, such as "Forecast: Revenue", "Return rate vs. Support tickets", "Drivers of Cost" or "Correlation matrix (5 metrics)".
 
 ### Forecast
 
