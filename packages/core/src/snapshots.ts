@@ -9,6 +9,7 @@
 // as on the live dashboard; until then they are drafts for the dashboard's owner and Editors who see all they kept.
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
+import { track } from "./analytics";
 import { allowedNow, restsNow } from "./total-parts";
 import type { KeptData } from "./total-views";
 import { recordedWidgets } from "./tag-widgets";
@@ -249,6 +250,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
   await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, automatic: Boolean(opts.automatic), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
+  track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
   return made.id as number;
 }
 

@@ -3,6 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
+import { track } from "./analytics";
 import { db } from "./db";
 import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
@@ -218,6 +219,7 @@ export async function createDashboard(actor: Actor, name: string): Promise<numbe
   assertCan(actor, "create");
   const { data, error } = await db().from("dashboards").insert({ name: visitorText(actor, String(name ?? ""), "name").trim().slice(0, 120) || "Untitled", owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The dashboard could not be created.");
+  track(actor, "dashboard_created");
   return data.id;
 }
 

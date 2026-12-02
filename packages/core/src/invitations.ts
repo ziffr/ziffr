@@ -2,6 +2,7 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { sendingLimit } from "./sending-limit";
@@ -161,6 +162,7 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   // A Contact is named, not addressed: their address is a contact detail and stays out of the record.
   const name = input.contactPersonId ? await personName(input.contactPersonId, actor.workspaceId) : email;
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made.id, name }, details: { role: input.role, by: "email", contact: Boolean(input.contactPersonId) } });
+  track(actor, "invitation_sent", { role: input.role, by: "email" });
   const emailed = send && (await mailOn()) ? await emailInvitation(made.id, actor.personId, transport) : false;
   return { token: t, emailed };
 }
@@ -222,6 +224,7 @@ export async function createInviteLink(actor: Actor, role: "member" | "guest"): 
   const { data: made, error } = await db().from("invitations").insert({ workspace_id: actor.workspaceId, token: t, role, created_by: actor.personId, expires_at: new Date(Date.now() + 7 * DAY).toISOString() }).select("id").single();
   if (error || !made) throw new Error("The link could not be made.");
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made.id, name: "Invite link" }, details: { role, by: "link" } });
+  track(actor, "invitation_sent", { role, by: "link" });
   return t;
 }
 
@@ -302,6 +305,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     if (error) throw new Error("Joining worked, but the contact's history could not be moved.");
   }
   await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: existing ? (existing.role as string) : (inv.role as string), already_member: Boolean(existing) } });
+  if (!existing) track({ personId: who.personId, workspaceId: inv.workspace_id as string }, "invitation_accepted", { role: inv.role });
   return inv.workspace_id as string;
 }
 

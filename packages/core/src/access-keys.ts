@@ -2,6 +2,7 @@
 // and ending on a set day. A key acts as its creator, with the creator's current role, and can do no more than its
 // scopes allow; it stops when it ends, when it is revoked, when its creator is no longer a member or while they are a Blocked User. Only a hash of
 // the secret is stored; the secret is shown once.
+import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { hash, insertKey } from "./internal/key-store";
@@ -57,6 +58,7 @@ export async function createAccessKey(actor: Actor, input: { name: string; scope
   const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, name, scopes, expires_on: expires });
   // The name, scopes and end only: never the secret, its hash or its prefix.
   await audit(actor, { kind: "access_key.created", object: { type: "access_key", id: key.id, name }, details: { scopes, expires_on: key.expires_on } });
+  track(actor, "access_key_created", { scopes: scopes.length });
   return { id: key.id, secret: key.secret };
 }
 

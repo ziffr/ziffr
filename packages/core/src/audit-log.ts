@@ -1,6 +1,7 @@
 // The Audit Log (spec 0008, GLOSSARY: Audit Log): one add-only record of the governance events of a Workspace, written
 // by the core next to each action, read and exported by the workspace's Owners and Admins. It keeps who, what kind,
 // which object (with its name at the time) and when, plus small details; never values, message bodies or secrets.
+import { track } from "./analytics";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
 import { touchWorkspace } from "./unused-workspaces";
@@ -122,6 +123,7 @@ export async function recordDeckExport(actor: Actor, deckId: number, format: "pp
   if (!(await canSee(actor, "deck", deckId))) throw new Forbidden();
   const { data } = await db().from("decks").select("name").eq("id", deckId).eq("workspace_id", actor.workspaceId).maybeSingle();
   await audit(actor, { kind: "export.deck", object: { type: "deck", id: deckId, name: data?.name ?? null }, details: { format } });
+  track(actor, "deck_exported", { format });
 }
 
 /** Refuses anyone but the workspace's Owners and Admins, and every Access Key. Admins see all of it: they manage the

@@ -1,5 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { track } from "./analytics";
 import { closeForSystem } from "./system-closes";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
@@ -200,6 +201,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const asked = outcomes.map((o) => ({ personId: o.personId, name: String(people.find((p) => p.id === o.personId)?.name ?? "Someone"), connector: o.connector, label: CONNECTORS[o.connector].label, state: o.state, stopped: o.stopped }));
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
+  track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
   return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut };
 }
 

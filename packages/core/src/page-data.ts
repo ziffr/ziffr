@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { track } from "./analytics";
 import { mayReadMessage } from "./total-views";
 import { withoutUnseenInputs } from "./formula";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
@@ -492,6 +493,7 @@ export async function createWorkspace(personId: string, name: string): Promise<s
       console.error("The trial could not be prepared:", (e as Error).message);
     }
   }
+  track({ personId, workspaceId: ws.id as string }, "workspace_created");
   return ws.id as string;
 }
 

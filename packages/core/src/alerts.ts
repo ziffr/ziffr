@@ -5,6 +5,7 @@
 // Metric at that moment (visibility.ts through visibleMetricIds), and a Metric the person cannot see is answered like
 // one that does not exist, so an Alert never confirms that a Metric is there. The level is sealed with the Workspace
 // Key (spec 0028); the limits are enforced in the database under a lock (create_alert).
+import { track } from "./analytics";
 import type { Actor } from "./actor";
 import { Forbidden } from "./actor";
 import { visibleMetricIds } from "./access";
@@ -183,6 +184,7 @@ export async function createAlert(actor: Actor, input: AlertInput): Promise<numb
       // Never an Alert that sends less than was asked: without its Webhooks it is taken back.
       if (nameError) { await db().from("alerts").delete().eq("id", id).eq("workspace_id", actor.workspaceId); throw new AlertRefused("The Alert could not be saved. Try again in a moment."); }
     }
+    track(actor, "alert_created");
     return id;
   }
   if (data === "workspace_limit") throw new AlertRefused(`This Workspace already holds ${perWorkspace} Alerts, the most it may.`);
