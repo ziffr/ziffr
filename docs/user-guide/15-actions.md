@@ -147,11 +147,13 @@ An Action moves like this:
 2. **Answered**: the Assignee replied. For a Task, **Done**: the Assignee chose **Mark done**.
 3. **Closed**: the asker closed it. The asker can close it at any time, also before an answer arrives.
 
+On a phone the reply field stays at the bottom of the screen above the tab bar, so you can answer without scrolling back.
+
 When an Action is closed, the page says "Closed." and nobody can reply. The asker sees **Reopen**, which makes it open again.
 
 ## Corrections
 
-A **Correction** is a new value for the period, proposed in the Thread. Type it under **Propose a correction** (on a phone, the keyboard shows numbers), with a reply saying why, and choose **Reply**. You can leave the reply empty; Ziffr then writes "Proposing a correction."
+A **Correction** is a new value for the period, proposed in the Thread. Choose **Propose a correction** under the reply field, which opens its field, and type it there (on a phone, the keyboard shows numbers), with a reply saying why, and choose **Reply**. You can leave the reply empty; Ziffr then writes "Proposing a correction."
 
 The Thread shows the Correction as the old value crossed out, an arrow and the new value. The Metric Owner hears about it. Until they decide, others see "Waiting for the metric owner … to accept."
 
