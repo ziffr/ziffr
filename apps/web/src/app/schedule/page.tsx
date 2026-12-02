@@ -126,8 +126,9 @@ async function Days({ sp }: { sp: Params }) {
           weekStart={weekStart}
           overdue={s.overdue.map((e, i) => duty(e, i))}
           days={s.days.map((d, di) => ({ date: d.date, entries: d.entries.map((e, i) => duty(e, di * 1000 + i)) }))}
+          // The key is for React, not the list: an element passed from here into the client ScheduleViews' child array counts as an unkeyed child in dev, and the console logs "unique key" on every load.
           list={
-            <div className="space-y-6">
+            <div key="list" className="space-y-6">
               {nothing && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">{more ? "Nothing in the next 3 months." : `Nothing in the next ${DAYS_SHOWN} days.`}</p>}
               {s.overdue.length > 0 && <Section title="Overdue" hint={String(s.overdue.length)}><Entries list={s.overdue} /></Section>}
               {listDays.map((d) => (
