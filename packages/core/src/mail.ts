@@ -17,7 +17,7 @@ import { effectiveLimit } from "./limits";
 import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { settingsInEffect, type Settings } from "./settings-in-effect";
+import { settingsInEffect, settingsInEffectFresh, type Settings } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { signDigestToken } from "./usage-digest-token";
 import { emailHtml, emailLogo, LOGO_CID, WORDMARK_CID, ziffrEmailHtml, type EmailContent } from "./branded-email";
@@ -202,7 +202,7 @@ function pictures(mail: OutgoingMail) {
 }
 
 /** The SMTP transport of the settings in effect when it sends. */
-export const smtpTransport: MailTransport = async (mail) => smtpTransportWith(await settingsInEffect())(mail);
+export const smtpTransport: MailTransport = async (mail) => smtpTransportWith(await settingsInEffectFresh())(mail);
 
 /** Sends one email that is not a Delivery (an invitation, whose invitee is nobody's member yet). Every caller says
  * which Workspace it is sent for, null only for a sign-in email, which is nobody's: a Practice Workspace sends none. The
@@ -211,7 +211,7 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   // A Practice Workspace sends none of these, whatever the address: only its Deliveries to its own person may go.
   if (workspaceId !== null) await assertMayLeave(workspaceId, "email");
   if (neverRouted(mail.to)) throw new Error("That address cannot be mailed.");
-  const settings = await settingsInEffect();
+  const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
   return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}) }))).messageId;
