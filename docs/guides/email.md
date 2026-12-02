@@ -86,7 +86,7 @@ The mailbox is not needed here. Each email gets a reply address of its own, `rep
    ZIFFR_INBOUND_AUTHSERV_ID=<see below>
    ```
 
-   Or set them on the Installation settings page, where **Make a signing secret** makes the secret and shows it once to copy into your forwarder, and **Test replies by email** emails you and shows when your reply came back, from your address and whether your provider vouched for it.
+   Or set them on the Installation settings page, where **Make a signing secret** makes the secret and shows it once to copy into your forwarder, and **Test replies by email** (shown only while no mailbox is set up; with a mailbox, use **Receive a test email**) emails you and shows when your reply came back, from your address and whether your provider vouched for it.
 
 3. Forward each incoming message, unchanged, to `POST https://ziffr.example.com/api/inbound/email`, signed:
    - `X-Ziffr-Timestamp`: the time in Unix seconds;
