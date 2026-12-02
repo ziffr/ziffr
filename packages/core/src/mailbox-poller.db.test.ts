@@ -377,7 +377,8 @@ describe("repliesJob", () => {
     const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "duplicate");
     const box = fakeMailbox([{ uid: 1, raw: p.raw("taken"), to: [p.to], from: p.annMail, messageId: "<taken@client.test>" }]);
     const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
-    expect(run).toMatchObject({ state: "ok", deleted: 0 });
+    expect(run).toMatchObject({ state: "ok", deleted: 0, duplicates: 1, note: "1 reply was left in the mailbox because their message ID was seen before." });
+    expect((await db().from("mailbox_health").select("note").eq("id", 1).single()).data!.note).toBe(run.note);
     expect(box.removed).toEqual([]);
     expect((await db().from("mailbox_seen").select("dedupe_key")).data).toEqual([]);
     expect((await db().from("mailbox_pending").select("uid")).data).toEqual([]);
@@ -510,6 +511,44 @@ describe("repliesJob", () => {
     }
     expect(box.removed).toEqual([2]);
     expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(0);
+  });
+
+  it("does not move its place past a reply whose outcome could not be saved and whose retry write failed, yet takes the reply behind it", async () => {
+    const p = await prompted();
+    const receive = vi.fn(async (e: InboundEmail): Promise<InboundOutcome> => {
+      if (e.text?.includes("real")) return "recorded";
+      throw new Error("not committed");
+    });
+    const box = fakeMailbox([
+      { uid: 1, raw: p.raw("a", "broken"), to: [p.to], from: p.annMail, messageId: "<a@client.test>" },
+      { uid: 2, raw: p.raw("real", "real"), to: [p.to], from: p.annMail, messageId: "<real@client.test>" },
+    ]);
+    const client = db();
+    const orig = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((t: string) => {
+      const b = orig(t as never) as unknown as Record<string, unknown>;
+      if (t !== "mailbox_pending") return b as never;
+      return new Proxy(b, { get: (target, prop) => (prop === "upsert" ? () => Promise.resolve({ error: { message: "write failed" } }) : (target[prop as string] as (...a: unknown[]) => unknown).bind(target)) }) as never;
+    }) as never);
+    try {
+      await repliesJob({ ...deps({ receive }), connect: box.connect });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(box.removed).toEqual([2]);
+    expect((await db().from("mailbox_state").select("last_uid").eq("id", 1).single()).data!.last_uid).toBe(0);
+  });
+
+  it("clears the duplicate note at the next run that has none", async () => {
+    const p = await prompted();
+    let outcome: InboundOutcome = "duplicate";
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => outcome);
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("taken"), to: [p.to], from: p.annMail, messageId: "<taken@client.test>" }]);
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect((await db().from("mailbox_health").select("note").eq("id", 1).single()).data!.note).not.toBeNull();
+    outcome = "recorded";
+    await repliesJob({ ...deps({ receive }), connect: fakeMailbox([]).connect });
+    expect((await db().from("mailbox_health").select("note").eq("id", 1).single()).data!.note).toBeNull();
   });
 
   it("does not overlap with a run that holds the lease, and takes the lease again once its time is up", async () => {

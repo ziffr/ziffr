@@ -48,7 +48,7 @@ const PENDING_PER_RUN = 25;
 const HELD_LINK_HOURS = 48;
 
 /** What one run did, as counts. `state` is off where no Mailbox is set up, busy where another run holds the lease. */
-export type RepliesRun = { state: "off" | "busy" | "ok" | "failed"; taken: number; deleted: number; held: number; left: number; errors: number; heldDeleted: number; full: number; reason?: string; note?: string };
+export type RepliesRun = { state: "off" | "busy" | "ok" | "failed"; taken: number; deleted: number; held: number; left: number; errors: number; heldDeleted: number; full: number; duplicates: number; reason?: string; note?: string };
 
 /** What a run needs from outside, so tests put in their own. */
 export type RepliesDeps = {
@@ -67,7 +67,7 @@ export type RepliesDeps = {
   seconds?: number;
 };
 
-const none = (state: RepliesRun["state"]): RepliesRun => ({ state, taken: 0, deleted: 0, held: 0, left: 0, errors: 0, heldDeleted: 0, full: 0 });
+const none = (state: RepliesRun["state"]): RepliesRun => ({ state, taken: 0, deleted: 0, held: 0, left: 0, errors: 0, heldDeleted: 0, full: 0, duplicates: 0 });
 
 /** Tells every Installation Admin by email, those added on the page and those the server names; a failure to send is not an error of the run. */
 async function tellAdminsByMail(subject: string, text: string): Promise<void> {
@@ -262,8 +262,9 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
         run.errors++;
         const k = await keep(m, "retry");
         if (k === "kept") return "again";
-        if (k === "full") run.full++;
-        return "skipped";
+        if (k === "full") { run.full++; return "skipped"; }
+        // The write failed: the place must not pass it, so it is seen again; the scan goes on past it.
+        return "stuck";
       }
       if (outcome === "limited") {
         // Over an hourly limit: kept for a later run (a flood of forged mail must not get real replies deleted), up to 24 hours.
@@ -277,7 +278,9 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
         // Our own key did not match (that was checked above), so the Message-ID was used by another sender's reply, or a
         // run's outcome was never saved: it may be a real reply that lost to a copy. It is not deleted, not counted as handled and
         // not written down (a flood of copies must not fill the retry room): it is left untouched and the run moves past it.
+        // It is counted, so Health can say so: a reply must not vanish without a word.
         run.left++;
+        run.duplicates++;
         return "done";
       }
       if (outcome === "held") {
@@ -358,7 +361,10 @@ export async function repliesJob(deps: RepliesDeps = {}): Promise<RepliesRun> {
   }
   try {
     // Replies left because a cap was full are said once, in plain words, and are not a failure.
-    if (run.full > 0) run.note = `${run.full} ${run.full === 1 ? "reply was" : "replies were"} left in the mailbox because too many are waiting.`;
+    const notes: string[] = [];
+    if (run.full > 0) notes.push(`${run.full} ${run.full === 1 ? "reply was" : "replies were"} left in the mailbox because too many are waiting.`);
+    if (run.duplicates > 0) notes.push(`${run.duplicates} ${run.duplicates === 1 ? "reply was" : "replies were"} left in the mailbox because their message ID was seen before.`);
+    if (notes.length) run.note = notes.join(" ");
     await recordRun(run.state === "failed" ? run.reason ?? "The mailbox could not be read." : null, now(), tellAdmins, run.note ?? null);
   } catch {
     // Health is not worth failing the run for.
