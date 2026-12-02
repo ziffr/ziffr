@@ -10,10 +10,10 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
   // Groups, no Workflows of their own to set up, no Packs, no Access Keys. The pages refuse or filter again in the core.
   const member = role !== "guest";
   return [
-    // General and Connectors show Workspace-level facts (name, profile, the connected Slack team): the pages send a Guest away.
+    // General shows Workspace-level facts (name, profile): the page sends a Guest away. Connectors stays: it is where a Guest links their own Slack, Telegram or Teams account (the core strips the Workspace's facts).
     ...(member ? [{ href: "/settings/workspace", label: "General" }] : []),
     ...(member ? [{ href: "/team", label: "Members and Groups" }] : []),
-    ...(member ? [{ href: "/connectors", label: "Connectors" }] : []),
+    { href: "/connectors", label: "Connectors" },
     ...(member ? [{ href: "/workflows", label: "Workflows" }] : []),
     // Packs add to the Workspace; Guests see none of it (spec 0030).
     ...(member ? [{ href: "/settings/packs", label: "Packs" }] : []),

@@ -37,7 +37,7 @@ function mayManage(actor: Actor): void {
   refuseInDemo(actor);
 }
 
-/** Whether Teams is set up here and connected, for the Connectors page. */
+/** Whether Teams is set up here and connected, for the Connectors page. Nothing for a Guest or Member: only who may connect it. */
 export async function teamsConnection(actor: Actor): Promise<TeamsConnectionView> {
   const hidden: TeamsConnectionView = { enabled: false, appVersion: TEAMS_APP_VERSION, connection: null };
   if ((actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return hidden;

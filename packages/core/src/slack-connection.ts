@@ -149,11 +149,14 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
   if (bot) await audit(actor, { kind: "slack.disconnected", object: { type: "workspace", id: actor.workspaceId } });
 }
 
-/** Whether Slack is set up, and the connected Slack workspace's name, for the Connectors page. Never the token. */
+/** Whether Slack is set up, and the connected Slack workspace's name, for the Connectors page. Never the token; a Guest gets no name. */
 export async function slackConnection(actor: Actor): Promise<SlackConnectionView> {
   const { data } = await db().from("slack_installations").select("team_name, installed_at, scopes").eq("workspace_id", actor.workspaceId).is("revoked_at", null).maybeSingle();
   const canManage = (actor.role === "owner" || actor.role === "admin") && actor.workspaceId !== DEMO_WORKSPACE_ID;
-  return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) } : null };
+  // A Guest only needs to know that Slack is connected, to link their own account: never the Slack workspace's name or
+  // when it was connected, which are facts about the Workspace (AGENTS.md rule 3).
+  const guest = actor.role === "guest";
+  return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: true } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) }) : null };
 }
 
 /** The workspace's connected bot with its token, for the core's Slack code only. */

@@ -1,6 +1,7 @@
 // A Guest sees only what is shared with them (GLOSSARY: Workspace Role): the Workspace pages that the menus do not offer
 // a Guest send them away before loading anything. Owners, Admins and Members are not tested here: nothing changed for them.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { workspaceLinks } from "@/lib/settings-links";
 
 // The pages import the database client at load; a made-up address is enough, as no page gets as far as a query.
 const actor = vi.hoisted(() => {
@@ -22,7 +23,6 @@ const PAGES: [string, () => Promise<{ default: (props: never) => Promise<unknown
   ["/settings/library", () => import("./settings/library/page"), "/metrics"],
   ["/settings/library/playground", () => import("./settings/library/playground/page"), "/metrics"],
   ["/themes", () => import("./themes/page"), "/metrics"],
-  ["/connectors", () => import("./connectors/page"), "/settings/deliveries"],
 ];
 
 describe("Workspace pages for a Guest", () => {
@@ -33,4 +33,26 @@ describe("Workspace pages for a Guest", () => {
       await expect(page({ searchParams: Promise.resolve({}) } as never)).rejects.toThrow(`REDIRECT ${to}`);
     });
   }
+});
+
+// A wrong guard must not lock everyone out: no role but a Guest is sent away. The page may fail later for want of a
+// database; it must not be a redirect.
+describe("Workspace pages for people who may open them", () => {
+  for (const role of ["owner", "admin", "member"]) {
+    for (const [path, load] of PAGES) {
+      it(`${path} does not send a ${role} away`, async () => {
+        actor.role = role;
+        const page = (await load()).default;
+        await expect(page({ searchParams: Promise.resolve({}) } as never)).rejects.not.toThrow(/^REDIRECT/);
+      });
+    }
+  }
+});
+
+describe("the Workspace links of a Guest", () => {
+  it("omit General and keep Connectors, where they link their own Slack, Telegram or Teams account", () => {
+    const hrefs = workspaceLinks("guest").map((l) => l.href);
+    expect(hrefs).not.toContain("/settings/workspace");
+    expect(hrefs).toContain("/connectors");
+  });
 });
