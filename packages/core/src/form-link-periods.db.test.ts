@@ -195,7 +195,7 @@ describe("a period picked on the form link", () => {
     await ask(ago(1));
     const r = await pick(ago(1), code, "900");
     expect(r).toMatchObject({ ok: true, outcome: "recorded" });
-    expect(r.detail).toMatch(/\(via personal form link\)\. Workflow: unusual, approval asked\.$/);
+    expect(r.detail).toMatch(/\(via web form\)\. Workflow: unusual, approval asked\.$/);
   });
 });
 

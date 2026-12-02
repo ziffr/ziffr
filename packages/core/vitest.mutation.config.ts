@@ -14,7 +14,7 @@ const readsOutside = readdirSync(new URL("./src/", import.meta.url))
   .filter((f) => f.endsWith(".test.ts") && !f.endsWith(".db.test.ts"))
   .filter((f) => {
     const text = readFileSync(new URL(`./src/${f}`, import.meta.url), "utf8");
-    return /supabase\/migrations|\.\.\/\.\.\/\.\.\//.test(text) && !text.includes("repoFile");
+    return /supabase\/migrations|\.\.\/\.\.\//.test(text) && !text.includes("repoFile");
   })
   .map((f) => `src/${f}`);
 
