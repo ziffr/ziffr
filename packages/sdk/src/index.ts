@@ -865,6 +865,15 @@ export class Ziffr {
   /** The workspace's live Feeds by id and name, to name one as a Submitter (scope metrics:edit). */
   feeds = async (): Promise<{ id: string; name: string }[]> => (await this.get<{ items: { id: string; name: string }[] }>("/feeds")).items;
 
+  /** Makes a Feed owned by the key's creator (scope feeds:write, a program's key whose creator is an Owner or Admin). It has no Feed Key: a person makes one in Ziffr, because a key never makes keys; `note` says so. */
+  createFeed = async (name: string): Promise<{ id: string; name: string; note: string }> => (await this.request<{ id: string; name: string; note: string }>("POST", "/feeds", undefined, { name })).body;
+
+  /** Renames a Feed (scope feeds:write, same rule); its values show the new name. */
+  renameFeed = async (id: string, name: string): Promise<{ id: string; name: string }> => (await this.request<{ id: string; name: string }>("PATCH", `/feeds/${encodeURIComponent(id)}`, undefined, { name })).body;
+
+  /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
+  deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
+
   /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
    * a Tag is done in Ziffr by an Owner or Admin, not through the API. */
   tags = async (): Promise<Tag[]> => (await this.get<{ items: Tag[] }>("/tags")).items;

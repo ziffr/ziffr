@@ -25,6 +25,7 @@ import * as widgets from "@/app/api/v1/dashboards/[id]/widgets/route";
 import * as widget from "@/app/api/v1/dashboards/[id]/widgets/[widgetId]/route";
 import * as fromTemplate from "@/app/api/v1/dashboards/from-template/route";
 import * as feeds from "@/app/api/v1/feeds/route";
+import * as feed1 from "@/app/api/v1/feeds/[id]/route";
 import * as groups from "@/app/api/v1/groups/route";
 import * as tags from "@/app/api/v1/tags/route";
 import * as tagsMerge from "@/app/api/v1/tags/merge/route";
@@ -80,6 +81,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["dashboards/[id]/widgets", widgets],
   ["dashboards/[id]/widgets/[widgetId]", widget],
   ["feeds", feeds],
+  ["feeds/[id]", feed1],
   ["groups", groups],
   ["tags", tags],
   ["tags/merge", tagsMerge],
