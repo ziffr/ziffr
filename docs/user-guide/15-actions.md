@@ -1,5 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/asked-view.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/changes/** -->
+<!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts; terms: Action, Thread -->
 # Actions and Changes
 
 When a number looks odd, ask the person who knows. An **Action** is a question or a job about one value of a Metric, which one person gives to another. It is either a **Question**, done once it is answered, or a **Task**, done once someone has carried it out. The person it is given to is the **Assignee**. The replies about it form its **Thread**, and the answer stays with the value for anyone who looks later.

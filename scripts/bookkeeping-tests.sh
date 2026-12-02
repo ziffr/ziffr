@@ -14,3 +14,6 @@ pnpm --filter @ziffr/web exec vitest run src/app/demo-read-only-table.test.ts sr
 # Every ZIFFR_ variable that code reads is in a doc or in the allowlist with a reason (ticket #1737).
 node --test scripts/check-env-docs.test.mjs
 node scripts/check-env-docs.mjs
+# The user guide: every chapter says what it covers, every label it names is in the app (ticket #1744).
+node --test scripts/guide-screens.test.mjs
+node scripts/guide-labels.mjs

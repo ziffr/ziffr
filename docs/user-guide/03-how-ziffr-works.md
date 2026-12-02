@@ -1,4 +1,5 @@
 <!-- part: Understanding Ziffr -->
+<!-- covers: packages/core/src/actor.ts, packages/core/src/visibility.ts, packages/core/src/tokens.ts, packages/core/src/scheduled-runs.ts, packages/core/src/workspace-data.ts; terms: Workspace, Access Key, Stand-in -->
 # How Ziffr is built
 
 You do not need to know how Ziffr works inside to use it. This chapter is for the people who decide whether to trust it with the company's numbers, and for anyone curious.

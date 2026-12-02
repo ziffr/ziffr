@@ -49,13 +49,25 @@ export function screensOf(markdown) {
   return m ? m[1].split(/[,\n]/).map((s) => s.trim()).filter(Boolean) : [];
 }
 
+const COVERS = /^<!--\s*covers:\s*([\s\S]*?)-->/m;
+
+/** What a chapter's `<!-- covers: paths; terms: A, B -->` line names: the code it describes (any chapter, concept
+ * chapters included) and the GLOSSARY terms it explains. Both empty when there is no line. */
+export function coversOf(markdown) {
+  const m = COVERS.exec(markdown);
+  if (!m) return { paths: [], terms: [] };
+  const [paths, terms = ""] = m[1].split(/;\s*terms:/);
+  const list = (t) => t.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+  return { paths: list(paths), terms: list(terms) };
+}
+
 /** Every chapter of the guide with the paths it names, read from the repository at `root`. */
 export function readChapters(root) {
   const dir = path.join(root, GUIDE_DIR);
-  return readdirSync(dir).filter((f) => CHAPTER.test(f)).sort().map((f) => ({
-    file: `${GUIDE_DIR}/${f}`,
-    screens: screensOf(readFileSync(path.join(dir, f), "utf8")),
-  }));
+  return readdirSync(dir).filter((f) => CHAPTER.test(f)).sort().map((f) => {
+    const text = readFileSync(path.join(dir, f), "utf8");
+    return { file: `${GUIDE_DIR}/${f}`, screens: screensOf(text), covers: coversOf(text) };
+  });
 }
 
 /** Every file below `dir` (relative to `root`), as paths relative to `root`. */
@@ -96,4 +108,16 @@ export function chaptersToUpdate(changed, chapters) {
     .filter((c) => !changed.includes(c.file))
     .map((c) => ({ chapter: c.file, files: screens.filter((f) => covers(c, f)) }))
     .filter((c) => c.files.length);
+}
+
+/** For every chapter with a `covers:` line: the covered files (and GLOSSARY terms) that changed in `changedSince(chapter)`
+ * (the files changed since that chapter last changed). Used by the docs audit; guide-touched.mjs still asks only for `screens`. */
+export function coveredChanges(chapters, changedSince, glossaryDiff = () => "") {
+  return chapters.flatMap((c) => {
+    const changed = changedSince(c.file).filter((f) => !/\.test\.tsx?$/.test(f));
+    const files = changed.filter((f) => c.covers.paths.some((g) => globToRegExp(g).test(f)));
+    const diff = c.covers.terms.length ? glossaryDiff(c.file) : "";
+    const terms = c.covers.terms.filter((t) => diff.includes(`**${t}**`));
+    return files.length || terms.length ? [{ chapter: c.file, files, terms }] : [];
+  });
 }
