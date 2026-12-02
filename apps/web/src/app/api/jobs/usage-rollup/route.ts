@@ -2,6 +2,7 @@
 // Installation, fills the days it missed and forgets View Counts older than 400 days, for a scheduler to call daily. Only
 // with the job secret (lib/jobs.ts); anyone else gets a bare 404. It answers only counts.
 import { usageRollupJob } from "@ziffr/core/installation-usage";
+import { sendWeeklyActiveWorkspaces } from "@ziffr/core/analytics-weekly";
 import { pruneViewCounts } from "@ziffr/core/usage";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 
@@ -10,5 +11,7 @@ export async function POST(req: Request) {
   if (!jobAuthorized(req)) return jobNotFound();
   const rolled = await usageRollupJob();
   const forgotten = await pruneViewCounts();
+  // Product analytics (off without its key): the weekly retention event; a failure here never fails the rollup.
+  await sendWeeklyActiveWorkspaces().catch(() => 0);
   return Response.json({ ...rolled, view_counts_forgotten: forgotten }, { headers: { "cache-control": "no-store" } });
 }
