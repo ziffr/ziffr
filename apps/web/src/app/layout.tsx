@@ -140,7 +140,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [shown, viewer, workspaceId, actor] = await Promise.all([getProfiles(), viewerId(), currentWorkspaceId(), currentActor()]);
   const { role } = actor;
   const packs = packsInSidebar(role, { demo, packDrafts: mayHavePackDrafts(actor) });
-  const [profiles, practice, trial, overLimit, installationAdmin, due, pinned, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
+  // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
+  // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
+  const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
+  const [profiles, practice, trial, overLimit, installationAdmin, pinned, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -151,8 +154,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     !demo && (role === "owner" || role === "admin") ? sizeAndUsage(actor).then(overLimitBanner) : null,
     // Only the real person behind the session, never a demo visitor.
     person ? isInstallationAdmin({ personId: person }) : false,
-    // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read).
-    waitingForYouOnce(actor).then((w) => w.count, () => 0),
     // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
     pinnedDashboardsOnce(actor),
     demo ? whatThisZiffrOffers().then((o) => Boolean(o.trial)) : false,
