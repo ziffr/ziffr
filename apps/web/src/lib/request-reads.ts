@@ -20,6 +20,6 @@ export const pinnedDashboardsOnce = cache(async (actor: Actor) => pinnedDashboar
 /** What waits for the actor (the menu's count uses it; Home will use it in a follow-up). */
 /** The actor's Schedule around today, read once for the request: the count above and the Metrics list's chips both use it. */
 const scheduleOnce = cache((actor: Actor) => scheduleAroundToday(actor));
-export const waitingForYouOnce = cache((actor: Actor) => waitingForYou(actor, new Date(), () => scheduleOnce(actor)));
+export const waitingForYouOnce = cache((actor: Actor) => waitingForYou(actor, new Date(), scheduleOnce));
 /** The marks on the Metrics list's rows (Due, Late, open actions), sharing the request's one Schedule read. */
-export const metricListMarksOnce = cache((actor: Actor) => metricListMarks(actor, new Date(), () => scheduleOnce(actor)));
+export const metricListMarksOnce = cache((actor: Actor) => metricListMarks(actor, new Date(), scheduleOnce));
