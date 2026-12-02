@@ -848,6 +848,8 @@ _Avoid_: Capture (the name of the operation in code only), spontaneous value, ad
 The one ordinary mailbox only for Ziffr, such as ziffr@company.com, that an Installation Admin sets on the Installation settings page (spec 0083): its address, IMAP host, port (993, TLS only), user and password. The password is sealed like the mail server's and never shown again; a value set on the server wins. Where one is set, a reply address is the mailbox's own with a plus and the reply's code before the @. Not the Installation's mail server (which sends), not a **Quick add address** (a person's own).
 _Avoid_: inbox, reply account
 
+The two tests on the Installation settings page (spec 0083): **Send a test email** (a message to the Installation Admin's own address through the mail server) and **Receive a test email** (a message to the mailbox with a plus address of its own, read back over IMAP and deleted). Both answer in plain words, record nothing in a Workspace, and allow three a minute; Installation Health keeps the last success and last failure of each.
+
 **Quick add address**:
 A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your Deliveries**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
 _Avoid_: inbox address, personal alias, magic address

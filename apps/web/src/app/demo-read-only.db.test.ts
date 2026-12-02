@@ -229,6 +229,7 @@ const CASES: Record<string, Case> = {
   "installation-actions:removeInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:saveInstallationSettings": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:checkTelegram": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:receiveTestEmail": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:sendTestEmail": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:startTelegramTest": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:setWorkspaceLimit": { outside: "the Installation, not the demo Workspace" },

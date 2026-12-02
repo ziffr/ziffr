@@ -54,27 +54,38 @@ const MAX_VALUE = 1000;
 
 /** Test emails one Installation Admin may send in an hour: the page must not become a way to knock on servers. */
 export const TEST_EMAILS_PER_HOUR = 10;
+/** Test emails (of either kind) one Installation Admin may start in a minute, so the page cannot be used to send mail. */
+export const TEST_EMAILS_PER_MINUTE = 3;
 
 /** The fixed answers a failed test email gives. Never the mail server's own code or words: with a host and port of
  * one's choosing, those would tell what listens where in the server's network. */
 export const TEST_EMAIL_ERRORS = {
+  host: "The mail server's host name was not found. Check its spelling.",
+  port: "Nothing answered at that host and port. Check the host and the port.",
+  tls: "The mail server needs a different kind of connection (TLS). Try smtps:// with port 465, or smtp:// with port 587.",
+  login: "The mail server refused the login. Check the user and the password.",
+  sender: "The mail server refused the sender address. Use an address the server lets this account send from.",
+  recipient: "The mail server refused the address it was to send to.",
+  notAccepted: "The mail server did not accept the message.",
   reach: "Could not reach the mail server.",
-  login: "The mail server refused the login.",
-  envelope: "The mail server refused the sender or recipient.",
   other: "It did not work.",
 } as const;
 
 /** Whether a mail server host is inside the server's own network as written (see mail-hosts.ts). */
 export { privateMailHost } from "./mail-hosts";
 
-/** Which of the fixed answers a failed send gets. */
-function testEmailError(e: unknown): string {
+/** Which of the fixed answers a failed send gets. Exported for the mailbox test, which sends through the same server. */
+export function testEmailError(e: unknown): string {
   const err = e as { code?: string; responseCode?: number; command?: string };
   const code = String(err?.code ?? "");
   const response = Number(err?.responseCode ?? 0);
   if (code === "EAUTH" || response === 530 || response === 534 || response === 535) return TEST_EMAIL_ERRORS.login;
-  if (code === "EENVELOPE" || (response >= 550 && response <= 554)) return TEST_EMAIL_ERRORS.envelope;
-  if (["ECONNECTION", "ECONNREFUSED", "ETIMEDOUT", "ESOCKET", "EDNS", "ENOTFOUND", "EHOSTUNREACH", "ENETUNREACH", "ETLS", "EBADADDRESS", "EPRIVATEHOST"].includes(code)) return TEST_EMAIL_ERRORS.reach;
+  if (code === "EENVELOPE") return err?.command === "RCPT TO" ? TEST_EMAIL_ERRORS.recipient : TEST_EMAIL_ERRORS.sender;
+  if (code === "EMESSAGE" || (response >= 550 && response <= 554)) return TEST_EMAIL_ERRORS.notAccepted;
+  if (["ENOTFOUND", "EDNS", "EAI_AGAIN"].includes(code)) return TEST_EMAIL_ERRORS.host;
+  if (code === "ETLS" || /^(ERR_SSL|ERR_TLS|CERT_|DEPTH_ZERO|UNABLE_TO_|SELF_SIGNED)/.test(code)) return TEST_EMAIL_ERRORS.tls;
+  if (["ECONNECTION", "ECONNREFUSED", "ETIMEDOUT", "ESOCKET", "EHOSTUNREACH", "ENETUNREACH"].includes(code)) return TEST_EMAIL_ERRORS.port;
+  if (["EBADADDRESS", "EPRIVATEHOST"].includes(code)) return TEST_EMAIL_ERRORS.reach;
   return TEST_EMAIL_ERRORS.other;
 }
 
@@ -493,10 +504,7 @@ export async function sendTestEmail(actor: InstallationActor, transport?: MailTr
   const { data: me } = await db().from("profiles").select("email, name").eq("id", actor.personId).maybeSingle();
   const to = (me?.email as string | null) ?? null;
   if (!isAddress(to)) throw new Error("Your account has no proven email address to send the test to.");
-  // Counted and recorded in one locked step in the Installation's audit. Any failure there is a refusal: the limit
-  // never opens because the database did not answer.
-  const { data: claimed, error } = await db().rpc("claim_installation_test_email", { p_person: actor.personId, p_actor_name: String(me?.name ?? "Someone"), p_limit: TEST_EMAILS_PER_HOUR });
-  if (error || claimed !== true) throw new Error(`At most ${TEST_EMAILS_PER_HOUR} test emails an hour. Try again later.`);
+  await claimMailTest(actor, String(me?.name ?? "Someone"), "setting.test_email", "ZIFFR_SMTP_URL");
   try {
     await (transport ?? smtpTransportWith(settings))(composed({
       to, subject: "Ziffr: test email",
@@ -504,7 +512,30 @@ export async function sendTestEmail(actor: InstallationActor, transport?: MailTr
       action: { label: "Open Ziffr", url: String(settings.ZIFFR_SITE_URL) },
     }));
   } catch (e) {
-    throw new Error(testEmailError(e));
+    const words = testEmailError(e);
+    await noteMailTest("send", words);
+    throw new Error(words);
   }
+  await noteMailTest("send", null);
   return { to };
+}
+
+/** Counts and records one attempt of a mail test in the Installation's audit, in one locked step, and refuses past the
+ * limits (TEST_EMAILS_PER_MINUTE a minute, TEST_EMAILS_PER_HOUR an hour). Any failure to count is a refusal: the limit
+ * never opens because the database did not answer. */
+export async function claimMailTest(actor: InstallationActor, actorName: string, kind: "setting.test_email" | "setting.test_mailbox", subject: string): Promise<void> {
+  const { data, error } = await db().rpc("claim_installation_mail_test", { p_person: actor.personId, p_actor_name: actorName, p_kind: kind, p_subject: subject, p_per_minute: TEST_EMAILS_PER_MINUTE, p_per_hour: TEST_EMAILS_PER_HOUR });
+  if (error || data === "minute") throw new Error(`At most ${TEST_EMAILS_PER_MINUTE} tests a minute. Try again in a moment.`);
+  if (data) throw new Error(`At most ${TEST_EMAILS_PER_HOUR} test emails an hour. Try again later.`);
+}
+
+/** Notes how a mail test went, for Installation Health: when it last worked or last failed, and why in the fixed plain
+ * words. Never a password, address or message text. Health is not worth failing a test for. */
+export async function noteMailTest(test: "send" | "receive", failure: string | null, serverName?: string | null): Promise<void> {
+  const at = new Date().toISOString();
+  try {
+    await db().from("installation_mail_tests").upsert(failure === null
+      ? { test, ok_at: at, ...(serverName !== undefined ? { server_name: serverName } : {}) }
+      : { test, failed_at: at, failure: failure.slice(0, 300) });
+  } catch { /* the test's own answer still reaches the person */ }
 }
