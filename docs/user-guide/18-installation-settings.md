@@ -1,5 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/installation/** -->
+<!-- covers: packages/core/src/installation-*.ts; terms: Workspace -->
 # Installation settings
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.

@@ -1,5 +1,6 @@
 <!-- part: Screen by screen -->
 <!-- screens: apps/web/src/app/workflows/**, apps/web/src/components/approval-bar.tsx, apps/web/src/components/self-check-bar.tsx, apps/web/src/components/metric-workflow.tsx -->
+<!-- covers: packages/core/src/workflows.ts, packages/core/src/workflow-*.ts, packages/core/src/period-workflows.ts; terms: Workflow, Lock, Submitter -->
 # Workflows and approvals
 
 A **Workflow** is the path a Metric's value takes each period: who is asked, when they are reminded, who steps in, which values need **Approval**, and when the period locks. Several Metrics can share one, such as "Monthly finance close". This chapter covers the Workflows page, the Workflow box on a Metric's page, and the controls for approving, sending back, correcting and locking values.
@@ -186,7 +187,7 @@ Feeds have no Stand-in. When a Feed's value is missing, the Metric Owner hears o
 
 When a value needs Approval, the Approver gets an Approval task. It appears on their **Schedule** (**Schedule** in the sidebar) and is sent to them like any task, by email or on Slack: "Approve Revenue for October 2026: 84,000 €, up 42.0 % on September 2026. Reply "approve", or "send back:" with what to check." In Ziffr itself the task shows only the question, the value with the period before and who submitted it, and the buttons **Approve**, **Send back** and **Correct the value** (see [Actions](15-actions.md)); the reply words belong to the message.
 
-On the task's page, the Approver sees a box, **You approve this value**:
+On the task's page, the Approver sees these buttons:
 
 | Option | What it does |
 | --- | --- |

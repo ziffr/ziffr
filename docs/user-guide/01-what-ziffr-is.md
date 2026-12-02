@@ -1,4 +1,5 @@
 <!-- part: Understanding Ziffr -->
+<!-- covers: packages/core/src/metrics.ts, packages/core/src/dashboards.ts, packages/core/src/snapshots.ts; terms: Workspace, Metric, Dashboard, Snapshot -->
 # What Ziffr is
 
 Ziffr is one place where a small team keeps its business numbers: revenue, new customers, open tickets, cash in the bank, customer satisfaction, hours worked. It collects each number from whoever knows it, keeps every value over time, and lets the team look at the numbers, talk about them and act on them.

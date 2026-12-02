@@ -1,4 +1,5 @@
 <!-- part: Understanding Ziffr -->
+<!-- covers: packages/core/src/metrics.ts, packages/core/src/dashboards.ts, packages/core/src/decks.ts, packages/core/src/snapshots.ts, packages/core/src/threads.ts, packages/core/src/sharing.ts, packages/core/src/audit-log.ts; terms: Metric, Dashboard, Widget, Deck, Snapshot, Action, Thread, Share -->
 # Everything you work with
 
 This chapter lists the kinds of things you meet in Ziffr, what each one is for, and who may make one. Use it as a reference when a word in the app is new to you.
