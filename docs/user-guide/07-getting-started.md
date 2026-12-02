@@ -57,24 +57,24 @@ Making a Workspace is part of **First Steps**, which the next section describes.
 
 ## First Steps
 
-**First Steps** is the guided start of a new Workspace: one question to a screen, in three chapters, **About you**, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**.
+**First Steps** is the guided start of a new Workspace: two questions, then a ready-made set, in two chapters, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**.
 
 ### The questions
 
 | Screen | What you do |
 | --- | --- |
 | **Who will use Ziffr?** | **My team or business** or **Just me**. Where colleagues at your company's domain already have a Workspace you may join, **Ask to join** is offered above (see [Asking to join](16-workspace-settings.md#asking-to-join)). |
-| About you (a team) | Your role, the kind of business and who your customers are, so that suggestions fit. Each can be skipped. |
-| About you (just me) | What you would like to track: health and fitness, money, habits and time, a club or hobby, or something else. It can be skipped. |
 | **Set up your Workspace** | Its name. Time zone, currency and first day of the week are read from your browser; **Change** adjusts them and the country. **Create Workspace** makes it. A trial says after how many days it ends and is deleted. On a Ziffr you run, **Coming from another Ziffr?** starts from a [Workspace Export](16-workspace-settings.md#from-a-workspace-export) instead. |
-| **How would you like to start?** (a team) | **Start with a ready-made set** or **Start from a clean slate**. With **Just me** this question is left out, as there is no ready-made set for private use yet: you add your first metric right away. |
+| **Choose a ready-made set** (a team) | A search, the three sets that fit best, **Show all** and **Start empty instead**. With **Just me** this screen is left out, as there is no ready-made set for private use yet: you add your first metric right away. |
+
+First Steps no longer asks for your role, your kind of business, your customers or what you would like to track. Say what your business is in the Workspace's settings if you like, and suggestions will follow it.
 
 Before the Workspace exists, your answers are kept in this browser only: reloading the page brings them back, and another device starts again. What you answer stays in your Workspace and is sent to nobody else.
 
-### A ready-made set or a clean slate
+### A ready-made set or an empty start
 
 - **A ready-made set** is a [Pack](19-packs.md): Metrics, a dashboard and reminders for your kind of work. **Choose a ready-made set** shows the three that fit you best, and all of them on request. A set shows its dashboard drawn with sample numbers. **Use this set** opens its [guided set-up](19-packs.md#use-this-pack); nothing is installed before you press **Set it up**.
-- **A clean slate** asks for your first metric, one number you follow over time. Choose how often, **Weekly** (suggested) or **Monthly**, and pick one of the suggestions, or **Define your own** with a name, a unit, how often, and under **Which way is good?** whether **Higher** (chosen already) or **Lower** is better, as for costs or complaints. A suggestion brings its own answer. Ziffr makes the Metric and a dashboard that shows it.
+- **Start empty** asks for your first metric, one number you follow over time. Choose how often, **Weekly** (suggested) or **Monthly**, and pick one of the suggestions, or **Define your own** with a name, a unit, how often, and under **Which way is good?** whether **Higher** (chosen already) or **Lower** is better, as for costs or complaints. A suggestion brings its own answer. Ziffr makes the Metric and a dashboard that shows it.
 
 ### Your first value
 
@@ -82,7 +82,7 @@ Before the Workspace exists, your answers are kept in this browser only: reloadi
 
 - **Ask me by email** sends you the Metric's real request. Reply to it with the number (where this Ziffr cannot receive replies, open the link in the email and type it). The screen shows when it arrives. **Nothing arrived?** says what to check, and what became of a reply that was not recorded. Asking again waits ten minutes and keeps to the daily limits. This choice is shown only where this Ziffr can send email.
 - **Type it in here** records the value without sending any message.
-- **Do this later** goes on; the closing screen and a line at the top of each page remind you.
+- **Do this later** goes on; Home's **Next step** card and a line at the top of each page remind you. Coming back to First Steps while your first value is still missing opens this screen again.
 
 ### Who sends the values from now on
 
@@ -92,13 +92,13 @@ Before the Workspace exists, your answers are kept in this browser only: reloadi
 | **A colleague** (**Someone else** for just you) | You give their email address and they become the one who sends the values. In an ordinary Workspace they are added as a [Contact](16-workspace-settings.md#contacts) and not invited. In a trial this opens once your own first value is in, and they are invited by email as a Guest; they are asked once they accept. |
 | **Nobody for now** | Nobody is asked; you enter values when you like. |
 
-Nothing on this screen asks anyone for a value at once. The last screen, **Your Workspace is ready** (or **One thing is still open**), says what is set up, opens your dashboard, and offers **Invite your team** and **Connect Slack or Telegram**.
+Nothing on this screen asks anyone for a value at once. The last screen, **Your Workspace is ready**, says what is set up, opens your dashboard, and offers **Invite your team** and **Connect Slack or Telegram**.
 
 ### Leaving and coming back
 
-- **Finish later** (once the Workspace exists) opens Ziffr. Home leads you to First Steps once if you closed it without choosing that.
+- **Finish later** (once the Workspace exists) opens Ziffr. Home leads you to First Steps once if you closed it without choosing that, and its **Next step** card has **Continue**, which opens the screen where you left off.
 - While a step is open, a line above every page except Home says what is next, such as "Next: send your first value.", with **Continue** and **Hide** (Home shows the same step once, as the **Next step** card); in a trial it also says that invitations stay closed. On a phone it is one slim row: the words after **Next** are cut short when they do not fit, and the note about invitations is left out there. **Continue setting up** on [Where would you like to start?](#where-would-you-like-to-start) and in **Help** brings you back too, also after you hid the line.
-- **Start over** asks the questions again. It deletes nothing and makes no second Workspace.
+- **Start over** asks the two questions again. It deletes nothing and makes no second Workspace.
 
 ### Who gets First Steps
 

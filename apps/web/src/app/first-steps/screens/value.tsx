@@ -37,7 +37,7 @@ export function ValueScreen({ context, go }: ScreenProps) {
     return (
       <>
         <ScreenHeading title={TITLE}>There is no metric to send a value for yet.</ScreenHeading>
-        <Button type="button" className={MAIN_BUTTON} onClick={() => go("start")}>Add a metric</Button>
+        <Button type="button" className={MAIN_BUTTON} onClick={() => go("sets")}>Add a metric</Button>
       </>
     );
   }

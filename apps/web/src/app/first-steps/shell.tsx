@@ -1,22 +1,15 @@
-// The frame around every First Steps screen (spec 0067; GLOSSARY: First Steps): the three chapters and the answers so
+// The frame around every First Steps screen (spec 0067; GLOSSARY: First Steps): the two chapters and the answers so
 // far beside the screen, a bar above it on a phone, and the ways back, over and out. It shows only what this person
-// answered.
-import { chapterOf, CUSTOMER_LABEL, FIRST_STEPS_CHAPTERS, TOPIC_LABEL, USED_BY_LABEL, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
-import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
-import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
+// answered. No "Step n of m" is drawn: the set-up after a set counts its own steps, and two counters would disagree.
+import { chapterOf, FIRST_STEPS_CHAPTERS, USED_BY_LABEL, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { signOut } from "@/app/auth-actions";
 import { FRAME_TAP as TAP, FullLoadLink, GuidedFrame } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 function answered(a: FirstStepsAnswers): [string, string][] {
-  const alone = a.who === "me";
   const rows: [string, string | null][] = [
     ["For", a.who && USED_BY_LABEL[a.who]],
-    ["Role", !alone && a.role ? BUSINESS_FUNCTION_LABELS[a.role] : null],
-    ["Business", !alone && a.industry ? INDUSTRY_LABEL[a.industry] : null],
-    ["Customers", !alone && a.segment ? CUSTOMER_LABEL[a.segment] : null],
-    ["Topic", alone && a.topic ? TOPIC_LABEL[a.topic] : null],
     ["Workspace", a.name.trim() || null],
   ];
   return rows.filter((row): row is [string, string] => Boolean(row[1]));
@@ -55,7 +48,7 @@ export function Shell({ screen, answers, made, home = false, onBack, onStartOver
     </>
   );
   return (
-    <GuidedFrame steps={[...FIRST_STEPS_CHAPTERS]} current={chapterOf(screen)} answers={answered(answers)} ways={ways} onBack={onBack} wide={screen === "set"}>
+    <GuidedFrame steps={[...FIRST_STEPS_CHAPTERS]} current={chapterOf(screen)} answers={answered(answers)} ways={ways} onBack={onBack} wide={screen === "set"} counter={false}>
       {children}
     </GuidedFrame>
   );

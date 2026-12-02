@@ -28,6 +28,8 @@ type FrameProps = {
   onBack: (() => void) | null;
   /** For a screen that shows a drawing: more room across. */
   wide?: boolean;
+  /** Whether a phone's bar says "Step n of m". False where another count runs through the same screens. */
+  counter?: boolean;
   /** Words above every screen, such as that this is a try. A frame with one stands over a page of its own, so it adds
    * no main landmark. */
   notice?: React.ReactNode;
@@ -35,7 +37,7 @@ type FrameProps = {
 };
 
 /** The steps and answers beside a screen, and Back and the ways out. */
-export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notice, children }: FrameProps) {
+export function GuidedFrame({ steps, current, answers, ways, onBack, wide, counter = true, notice, children }: FrameProps) {
   const within = current >= 0 && current < steps.length;
   const Body = notice ? "div" : "main";
   return (
@@ -68,7 +70,7 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, notic
           <Wordmark className="h-7" />
           <div className="-mr-2 flex items-center">{ways}</div>
         </div>
-        {within && <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}: {steps[current]}</p>}
+        {within && counter && <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}: {steps[current]}</p>}
       </div>
       <Body className={cn("mx-auto w-full min-w-0 flex-1 px-4 py-6 md:py-12", wide ? "max-w-3xl" : "max-w-xl")}>
         {notice && <p className="mb-4 rounded-[var(--radius-control)] border border-input bg-muted p-2.5 text-sm break-words">{notice}</p>}

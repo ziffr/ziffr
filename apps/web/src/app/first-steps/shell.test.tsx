@@ -20,6 +20,10 @@ describe("the way out of First Steps", () => {
     expect(page(false, true)).not.toContain("Sign out");
   });
 
+  it("counts no step on a phone, as the set-up after a set counts its own", () => {
+    expect(page(false, false)).not.toMatch(/Step \d+ of/);
+  });
+
   it("is Finish later once the Workspace is made", () => {
     expect(page(true, true)).toContain("Finish later");
     expect(page(true, true)).not.toContain("Back to Home");

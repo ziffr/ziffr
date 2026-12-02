@@ -7,7 +7,7 @@ import { NO_ANSWERS, offersSets, questionScreens, screenBefore, screenFor, type 
 import { useConfirm } from "@/components/confirm-dialog";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
-import { draftKey, dropDraft, keepDraft, keepTopic, loadDraft, loadTopic } from "./draft";
+import { draftKey, dropDraft, keepDraft, loadDraft } from "./draft";
 import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
@@ -41,13 +41,12 @@ function Flow({ context }: { context: FirstStepsContext }) {
   const made = context.workspace;
   const key = draftKey(context.personId, made?.id ?? null);
   // The Workspace's own answers once it exists, else what the browser says about the day and the money.
-  // The topic is the one answer the Workspace does not keep.
   const fresh = (): FirstStepsAnswers => made
-    ? { ...made.answers, topic: made.answers.who === "me" ? loadTopic(context.personId) : null }
+    ? made.answers
     : { ...NO_ANSWERS, ...browserDefaults(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone) };
   const [answers, setAnswers] = useState(() => loadDraft(key) ?? fresh());
   // Once the Workspace exists, the sets follow whom it says it is for, not a changed answer that is not saved yet.
-  const sets = offersSets(made ? made.answers.who : answers.who, answers.topic);
+  const sets = offersSets(made ? made.answers.who : answers.who);
   const screen = screenFor(useSearchParams().get("step"), answers.who, made?.resume ?? null, sets);
   const { confirm, dialog } = useConfirm();
 
@@ -62,7 +61,6 @@ function Flow({ context }: { context: FirstStepsContext }) {
     const kept = { ...answers, ...patch };
     setAnswers(kept);
     keepDraft(key, kept);
-    if (patch.topic !== undefined) keepTopic(context.personId, patch.topic);
     return kept;
   }
   function go(to: FirstStepsScreen, query?: Record<string, string>) {
@@ -80,7 +78,6 @@ function Flow({ context }: { context: FirstStepsContext }) {
   // Start over and signing out forget everything this browser kept.
   function forget() {
     dropDraft(key);
-    keepTopic(context.personId, null);
   }
   // Leaving on purpose is noted first, so that Home does not lead the Owner back; the way out never waits on its success.
   function away(url: string) {
