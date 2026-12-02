@@ -205,6 +205,13 @@ async function firstUse() {
   say("made the Workspace, a Workflow and two Metrics");
 }
 
+/** Whether the Prompt email is at the mail server yet, within a few seconds: exit 0 if so, 3 if not (the shell then runs the
+ * deliveries job again and asks again, instead of one long wait on a single send). */
+async function promptArrived() {
+  const mail = await mailTo(MAIL2, state.submitter, { wait: 8 });
+  if (!mail) process.exit(3);
+}
+
 /** Called after the jobs ran (step 5): the Prompt, its link, the form, the value, and that the rules held. */
 async function promptAndValue() {
   const mail = await mailTo(MAIL2, state.submitter, { wait: 90 });
@@ -267,7 +274,7 @@ async function seedLight() {
   save();
 }
 
-const commands = { claim: claimAndSignIn, mail: mailSettings, "first-use": firstUse, "prompt-and-value": promptAndValue, "health-jobs": healthJobs, verify, "seed-light": seedLight, "sign-in-again": async () => { await signIn(state.admin); save(); } };
+const commands = { claim: claimAndSignIn, mail: mailSettings, "first-use": firstUse, "prompt-and-value": promptAndValue, "prompt-arrived": promptArrived, "health-jobs": healthJobs, verify, "seed-light": seedLight, "sign-in-again": async () => { await signIn(state.admin); save(); } };
 const run = commands[process.argv[2]];
 if (!run) { console.error(`unknown command ${process.argv[2]}`); process.exit(2); }
 try {
