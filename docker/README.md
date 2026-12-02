@@ -124,7 +124,29 @@ docker compose exec -T db pg_dump -U postgres -d postgres --format custom > ziff
 docker run --rm -v ziffr_keys:/keys -v "$PWD":/out alpine tar czf /out/ziffr-keys-$(date +%F).tgz -C /keys .
 ```
 
-Try a restore once before you rely on it. The dump can also move to a Supabase project of your own: both use the same migration history.
+### Restoring a backup
+
+Restore into a new install or onto the one you have, from the folder of `compose.yml`, with the database running. On a new machine, first put the keys back, then start only the database:
+
+```sh
+docker volume create ziffr_keys
+docker run --rm -v ziffr_keys:/keys -v "$PWD":/in:ro alpine tar xzf /in/ziffr-keys-2026-12-01.tgz -C /keys
+docker compose up -d --wait db
+```
+
+Then restore the dump with the script that comes with Ziffr (the release attaches `restore.sh` next to `compose.yml`):
+
+```sh
+sh restore.sh ziffr-2026-12-01.dump
+```
+
+The script stops the app, restores the dump, checks that the sign-in data and the Metrics are back, and starts the app again. It ends with a plain sentence that says it worked, or says what is missing. It refuses a missing file, a file that is not a dump, and a database that is not running. If the database already holds Metrics it stops and changes nothing, because a restore replaces them; run it again with `--yes` if that is what you want.
+
+Why it matters: the script restores as `supabase_admin`, the database's own superuser. A restore as the `postgres` role looks as if it worked but silently loses the sign-in data and most tables, with hundreds of errors that are easy to miss. Do not restore as `postgres`.
+
+To check by hand, sign in and open a Metric you know. Or count: `docker compose exec -T db psql -U postgres -d postgres -Atc "select count(*) from public.metrics"`.
+
+Try a restore once, on a spare machine or folder, before you rely on the backup: a backup nobody has restored is a hope, not a backup. The dump can also move to a Supabase project of your own: both use the same migration history.
 
 ## Stopping and removing
 
