@@ -6,6 +6,10 @@ Hosted Ziffr (ziffr.net) counts how the product is used, so we can see where peo
 
 Ziffr sends nothing unless `ZIFFR_POSTHOG_KEY` and `ZIFFR_ANALYTICS_SALT` are both set. Self-hosted Installations, the demo and every preview leave them unset, so they send nothing and need no switch. `ZIFFR_POSTHOG_HOST` is the address events go to (default `https://eu.i.posthog.com`, the EU cloud; it must start with `https://`). These are read like the other `ZIFFR_` settings, from your settings file.
 
+## Turning it off
+
+Two ways, either is enough: leave out or remove `ZIFFR_POSTHOG_KEY` (or the salt) from the settings file, or have an Installation Admin switch **Product analytics** to **Off** on the Installation settings page (section Usage). The page's switch is read at most once a minute by each server, so it works within a minute; if the setting cannot be read, nothing is sent. The weekly count is skipped too. The switch has an effect only where the key and the salt are set; elsewhere nothing is sent either way.
+
 ## What is sent
 
 Events are sent from the server only, after the change has worked. The browser sends nothing: no script, no cookie, no recording, no page views.

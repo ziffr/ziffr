@@ -34,6 +34,8 @@ describe("identity", () => {
   });
 });
 
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
 describe("track", () => {
   it("does nothing without the key or the salt", () => {
     const send = vi.fn();
@@ -42,17 +44,45 @@ describe("track", () => {
     track(who, "dashboard_created", {}, { env: {}, send: send as never });
     expect(send).not.toHaveBeenCalled();
   });
-  it("sends an allowed event and never throws", () => {
+  it("sends an allowed event and never throws", async () => {
     const send = vi.fn().mockRejectedValue(new Error("down"));
-    track(who, "dashboard_created", {}, { env, send: send as never });
+    track(who, "dashboard_created", {}, { env, send: send as never, on: async () => true });
+    await flush();
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0][0]).toBe("https://eu.i.posthog.com/capture/");
-    expect(() => track(who, "dashboard_created", {}, { env, send: (() => { throw new Error("x"); }) as never })).not.toThrow();
+    expect(() => track(who, "dashboard_created", {}, { env, send: (() => { throw new Error("x"); }) as never, on: async () => true })).not.toThrow();
+  });
+  it("sends nothing when Product analytics is off or cannot be read", async () => {
+    const send = vi.fn();
+    track(who, "dashboard_created", {}, { env, send: send as never, on: async () => false });
+    track(who, "dashboard_created", {}, { env, send: send as never, on: async () => { throw new Error("db"); } });
+    await flush();
+    expect(send).not.toHaveBeenCalled();
   });
   it("does not send an unlisted event or to a plain http host", () => {
     const send = vi.fn();
     track(who, "nope" as never, {}, { env, send: send as never });
     track(who, "dashboard_created", {}, { env: { ...env, ZIFFR_POSTHOG_HOST: "http://x.test" }, send: send as never });
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("productAnalyticsOn", () => {
+  it("is on unless the setting says false, and off when the read fails", async () => {
+    vi.resetModules();
+    const read = vi.fn();
+    vi.doMock("./settings-in-effect", () => ({ settingsInEffectStrict: read }));
+    const mod = await import("./analytics");
+    read.mockResolvedValueOnce({});
+    expect(await mod.productAnalyticsOn()).toBe(true);
+    mod.forgetProductAnalyticsGate();
+    read.mockResolvedValueOnce({ ZIFFR_USAGE_STATISTICS: "false" });
+    expect(await mod.productAnalyticsOn()).toBe(false);
+    mod.forgetProductAnalyticsGate();
+    read.mockRejectedValueOnce(new Error("db"));
+    expect(await mod.productAnalyticsOn()).toBe(false);
+    expect(await mod.productAnalyticsOn()).toBe(false); // cached: no second read
+    expect(read).toHaveBeenCalledTimes(3);
+    vi.doUnmock("./settings-in-effect");
   });
 });

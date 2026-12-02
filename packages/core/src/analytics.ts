@@ -4,6 +4,7 @@
 // property keys in EVENTS leave the system, and their values are short enums, numbers or booleans: never a name, a value,
 // a note, a comment or an address. The person is a salted hash, the Workspace a group, no profile and no IP address.
 import { createHash, createHmac } from "node:crypto";
+import { settingsInEffectStrict } from "./settings-in-effect";
 
 /** A property's allowed values: a list of words, or any finite number, or true/false. Anything else is dropped. */
 type Allowed = readonly string[] | "number" | "boolean";
@@ -74,9 +75,32 @@ export function onceId(...parts: string[]): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+const GATE_MS = 60_000;
+let gate: { on: boolean; at: number } | null = null;
+
+/** Whether the Installation Setting "Product analytics" (ZIFFR_USAGE_STATISTICS) is on: on unless set to "false". Read
+ * at most once a minute per process; when the read fails the answer is off, the safe side. Never throws. */
+export async function productAnalyticsOn(): Promise<boolean> {
+  if (gate && Date.now() - gate.at < GATE_MS) return gate.on;
+  let on = false;
+  try {
+    on = (await settingsInEffectStrict()).ZIFFR_USAGE_STATISTICS?.trim().toLowerCase() !== "false";
+  } catch {
+    on = false;
+  }
+  gate = { on, at: Date.now() };
+  return on;
+}
+
+/** Forgets the minute's answer (tests, and after the setting is saved). */
+export function forgetProductAnalyticsGate(): void {
+  gate = null;
+}
+
 /** Sends one event to PostHog, fire and forget: never throws, never waits for the answer, gives up after two seconds.
- * Call it after the change has succeeded. A no-op without the key and the salt (so on the demo and on every self-hosted Installation), and for a host that is not https. */
-export function track(who: TrackWho, event: EventName, props?: Record<string, unknown>, opts: { uuid?: string; env?: Record<string, string | undefined>; send?: typeof fetch } = {}): void {
+ * Call it after the change has succeeded. A no-op without the key and the salt (so on the demo and on every self-hosted
+ * Installation), for a host that is not https, and when an Installation Admin switched Product analytics off. */
+export function track(who: TrackWho, event: EventName, props?: Record<string, unknown>, opts: { uuid?: string; env?: Record<string, string | undefined>; send?: typeof fetch; on?: () => Promise<boolean> } = {}): void {
   try {
     const env = opts.env ?? process.env;
     const key = env.ZIFFR_POSTHOG_KEY?.trim();
@@ -86,13 +110,19 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
     if (!host.startsWith("https://")) return;
     const body = captureBody(key, salt, who, event, props, opts.uuid);
     if (!body) return;
-    const sent = (opts.send ?? fetch)(`${host}/capture/`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(2000),
-    });
-    void Promise.resolve(sent).catch(() => {});
+    void (async () => {
+      try {
+        if (!(await (opts.on ?? productAnalyticsOn)())) return;
+        await (opts.send ?? fetch)(`${host}/capture/`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(2000),
+        });
+      } catch {
+        // Analytics never fails a request.
+      }
+    })();
   } catch {
     // Analytics never fails a request.
   }
