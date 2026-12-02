@@ -14,7 +14,7 @@ const sightOf = (actor: Actor) => sightFor(`${actor.workspaceId}:${actor.personI
 /** The chips under the page's title; nothing for a Metric without Tags the viewer sees. */
 export async function MetricTagChips({ actor, metricId }: { actor: Actor; metricId: number }) {
   const names = (await sightOf(actor)).namesByMetric.get(metricId) ?? [];
-  return names.length ? <TagChips names={names} max={names.length} className="mb-3" /> : null;
+  return names.length ? <TagChips names={names} max={names.length} className="mb-3" tall /> : null;
 }
 
 /** The Tags row of the Description box: an editor for whoever the core says may tag the Metric (a Guest Editor included,

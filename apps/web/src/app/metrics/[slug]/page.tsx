@@ -91,7 +91,7 @@ const TABS = [
   { id: "analysis", label: "Analysis" },
   { id: "targets", label: "Targets" },
   { id: "history", label: "History" },
-  { id: "settings", label: "Description" },
+  { id: "settings", label: "Settings" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -343,7 +343,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             </PageCard>
           )}
           <PageCard title={<span className="flex items-center gap-2"><MessageSquare aria-hidden className="size-4" /> Questions and tasks</span>}>
-            {actions.length === 0 ? <p className="text-sm text-muted-foreground">None yet. Click a point on the chart in Overview to ask about it.</p> : (
+            {actions.length === 0 ? <p className="text-sm text-muted-foreground">None yet. Click or tap a point on the chart in Overview to ask about it.</p> : (
               <ul className="divide-y">
                 {[...actions].sort((a, b) => a.period_start.localeCompare(b.period_start)).map((a) => (
                   <li key={a.id}>

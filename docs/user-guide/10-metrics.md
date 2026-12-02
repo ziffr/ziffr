@@ -234,7 +234,7 @@ After **Create metric**, the Metric's page opens with the note "Metric created. 
 
 The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is calculated** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.
 
-Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **Description**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
+Then come five tabs: **Overview**, **Analysis**, **Targets**, **History** and **Settings**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
 A Metric with no values says so where its chart would be. If you submit it on the web form, the page says "The line appears after your first value." and offers **Record today's value** (**Record a value** for a Metric that is not daily).
 
@@ -254,7 +254,7 @@ A Metric's page has one main button, **Record a value** for whoever submits the 
 | --- | --- | --- |
 | **Record a value** | Opens a form (a slide-over) to type this Metric's value for the current period, or for one of the eleven before it, optionally with a **Breakdown** (**Add a breakdown**). While a request of yours waits, such as last week's, the form starts at the oldest such period among those, marked **asked for**; else it starts at the current one. It goes the way a value sent by your form link does: the Metric's **Submission Rule**, **Locks**, **Workflow** (checks and **Approvals**) and **Retention** apply, and the answer is written in plain words, such as "Replaced 100 with 120" or that the period is locked and the value went to the Metric Owner as a proposed correction. The period shows what it already holds. Under the answer, **Undo** takes the value back where it can be (see [Undoing a value](#undoing-a-value)). **Add a note** saves a few words with the value, saying what is behind it. The same form opens from the box above a closed invite form in a trial; closing it there reads again whether invitations are open ([Invitations that are not open yet](16-workspace-settings.md#invitations-that-are-not-open-yet)). | Whoever submits the Metric (holds a form link for it, or stands in for someone who does) while it takes values on the web form; not for a Derived Metric or an Archived one. Nobody else sees it, Owners and Admins included. In the demo it says so and records nothing |
 | **Share** | Gives people or Groups access (see below). | The Metric Owner |
-| **Edit** | Opens the **Description** tab with the form of **Edit details…** open (see [Description](#description)). On a phone it is **⋯** → **Edit**. | The Metric Owner and Editors |
+| **Edit** | Opens the **Settings** tab with the form of **Edit details…** open (see [Description](#description)). On a phone it is **⋯** → **Edit**. | The Metric Owner and Editors |
 | **⋯** → **Ask me now** | Sends you this period's **Prompt** for the Metric at once, by your own Connector (such as email or Slack), instead of waiting for the Workflow. A message says where it went ("Sent to you on Slack", with a note when that is not your usual way because the Metric does not accept values that way), why it stayed in the Outbox, or why it could not ask now, such as when it already asked in the last ten minutes. At most once every ten minutes per Metric. | The Metric's owner, when they submit it too |
 | **⋯** → **Alert me…** | Opens a panel on the right (on a phone, from the bottom) with your Alerts on this Metric and a form to set another: Ziffr tells you once when the latest value **reaches a share of its target**, **reaches a value** (at or above), **falls below a value**, **changes more than a share** against the period before, or **has no value the day after its Due Date**. Choose a way to be told (your usual way, email, Slack or Telegram) and whether to **Include values not approved yet**; off, you hear only about published or approved values. A kind the Metric cannot give is greyed out with the reason: a share needs a target with a percentage, the Due Date needs a Workflow. The dialog says how many Alerts you hold against the limits (20 in a Workspace, 5 on one Metric) before you hit them. Each Alert can be paused, edited or deleted there. With the preview layout on, it opens as a panel on the right instead of a dialog, with the same content. Not shown in the demo, and not for an Archived Metric. | Everyone with a sign-in who sees the Metric If you have a Personal Webhook, the form also offers **Also send to** with your Webhooks, so a ticked one gets an `alert.fired` message each time the Alert fires (see [Your Alerts](17-your-settings.md#your-alerts)). |
 | **⋯** → **Fill past periods…** | Opens one list of the ways to bring a Metric's past values in, easiest first: **Paste or upload a spreadsheet** (opens Paste history for this Metric), **Fill in a template** (downloads a file that lists the periods without a value, to fill in and bring back to Paste history), **Ask my assistant** (the text described next) and **Send from another system** (opens Connectors → Send values). Paste and template are offered when the Metric takes the web form and you submit it; the assistant and the other system when you submit it at all. | Everyone who submits the Metric |
@@ -290,7 +290,7 @@ Under the figures stands the newest [Value Note](#value-notes) of the latest val
 
 The chart draws the Metric's values over time. It opens on the **last 12 months** of a monthly or weekly Metric and on the **last 90 days** of a daily one; where there is older history, **All** above the chart shows every value, and **12 months** or **90 days** goes back. A quarterly or yearly Metric shows all its values. The shaded band is the Target Range, a dashed line is Ziffr's forecast, and a ringed point marks a period that has a question or task.
 
-**Click a point to ask someone about it.** A small box opens, "New Action about" that period, with the value:
+**Click (on a phone, tap) a point to ask someone about it.** A small box opens, "New Action about" that period, with the value:
 
 | Option | What it does |
 | --- | --- |
@@ -420,7 +420,7 @@ On the period's page, under **Notes**:
 
 When only a number comes in, Ziffr can ask once whether anything is behind it: "Anything behind it? Reply with a few words, or leave it. Everyone who sees this Metric can read them." The question is part of the confirmation you get anyway, so it never costs a further message, it is never repeated as a reminder, and leaving it is fine.
 
-**Ask for a note** is set for each Metric, by its owner and Editors: under **More options** on **New metric**, with **Edit details…** on the Description tab, or for several at once: tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](#versions).
+**Ask for a note** is set for each Metric, by its owner and Editors: under **More options** on **New metric**, with **Edit details…** on the Settings tab, or for several at once: tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](#versions).
 
 | Choice | When Ziffr asks |
 | --- | --- |
@@ -441,9 +441,9 @@ The question never says why it is asked.
 
 A message with several numbers asks one question for all of them: reply "1: your words" with the number of the one you mean. "no", "thanks" or "-" alone saves nothing and closes the question. The field under a form's result takes one note, for a day, on the value just sent; if that value has been replaced meanwhile, your words are filed in the history under it. For a locked period your words travel with the proposed Correction and become the note only if it is accepted. Programs, Feeds and pasted values are never asked.
 
-## The Description tab
+## The Settings tab
 
-The Description tab has four boxes: the Metric Description, the Retention, the Workflow, and who submits. A Derived Metric shows only its description.
+The Settings tab has four boxes: the Metric Description, the Retention, the Workflow, and who submits. A Derived Metric shows only its description.
 
 ### Description
 
@@ -453,7 +453,7 @@ The box lists the **Metric Description**: owner, Tags, **How it is calculated** 
 
 **Tags** are free words such as `finance` or `weekly review` that group Metrics. The Metric Owner and Editors add them in the **Tags** row of this box: type a word and press **Enter** or **Add** (several words may be separated by commas); the Tags of the Workspace that you can see are offered as you type, and a new word is accepted as it is. Click the **×** on a chip to take a Tag off. A Metric has at most 10 Tags and a Workspace at most 200, and the page says what to do when a limit is reached. A Guest who is an Editor uses only Tags they can already see. People who may not change the Metric see its Tags as chips. A Tag is shown to you only through a Metric you may see and never shares anything or changes who sees a Metric. Adding or removing a Tag is a change in the Metric's **Versions**. Owners and Admins rename, merge and delete Tags under **Workspace → Tags** (see [Workspace settings](16-workspace-settings.md#tags)).
 
-**Edit details…** opens the description as a form, for the Metric Owner and Editors. **Edit** at the top of the Metric's page (on a phone, **⋯** → **Edit**) opens the same form from any tab, on the Description tab:
+**Edit details…** opens the description as a form, for the Metric Owner and Editors. **Edit** at the top of the Metric's page (on a phone, **⋯** → **Edit**) opens the same form from any tab, on the Settings tab:
 
 When you name a new Metric, or rename one, and a Metric you can see already has that name, a note appears once you leave the field: "There is already a Metric called … owned by …: open it, or use another name." It is a warning only: you can keep the name.
 
@@ -810,7 +810,7 @@ The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors 
 
 ## Undoing a value
 
-You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything. After many values sent at once, the two newest lines show and the rest sit under "N more values you sent in the last 24 hours", each with its own **Undo**.
+You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything. On a phone it is one line, "You sent 12 values in the last 24 hours · Undo", that opens a sheet with each value and its own **Undo**. From 768 px wide, after many values sent at once the two newest lines show and the rest sit under "N more values you sent in the last 24 hours".
 
 - What was there before comes back. If there was nothing, the period is empty again and still to be sent. On a Metric that adds up values, only your latest addition is taken off.
 - A question to approve or check that value is closed. Where the earlier value comes back, it is checked again as the Metric's **Workflow** says.

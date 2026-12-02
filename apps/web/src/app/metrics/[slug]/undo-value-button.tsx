@@ -10,6 +10,7 @@ import { undoRecordedValue } from "@/app/series-actions";
 import { UNEXPECTED, isActionError } from "@/lib/action-error";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 /** What the person reads about the value: the number they sent, or that it was an addition. */
 const named = (offer: UndoOffer) => (offer.value === null ? `your latest addition for ${offer.periodLabel}` : `your value ${offer.value} for ${offer.periodLabel}`);
@@ -61,12 +62,36 @@ function UndoNote({ offer }: { offer: UndoOffer }) {
 /** How many notes show at once: after a bulk load the rest wait behind one fold, so the page stays in reach. */
 const SHOWN = 2;
 
-/** The values the person may still undo: the first lines, the rest folded under one line (each keeps its own Undo). */
+/** On a phone: one line, "You sent 12 values · Undo", that opens the list in a bottom sheet so the headline and chart stay in reach. */
+function UndoLine({ offers }: { offers: UndoOffer[] }) {
+  const one = offers.length === 1;
+  return (
+    <Sheet>
+      <SheetTrigger className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 text-left text-sm">
+        <span className="min-w-0 truncate">{one ? "You sent 1 value" : `You sent ${offers.length} values`} in the last 24 hours</span>
+        <span className="inline-flex shrink-0 items-center gap-1 font-medium"><Undo2 className="size-4" aria-hidden /> Undo</span>
+      </SheetTrigger>
+      <SheetContent short>
+        <SheetHeader>
+          <SheetTitle>Values you sent</SheetTitle>
+          <SheetDescription>You can undo each for 24 hours after sending.</SheetDescription>
+        </SheetHeader>
+        <ul className="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto p-4 pt-0">
+          {offers.map((offer) => <UndoNote key={offer.recording} offer={offer} />)}
+        </ul>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** The values the person may still undo: one line and a sheet on a phone; from 768 px the first lines, the rest folded under one line (each keeps its own Undo). */
 export function UndoNotes({ offers }: { offers: UndoOffer[] }) {
   if (!offers.length) return null;
   const rest = offers.slice(SHOWN);
   return (
-    <div className="mb-4 flex flex-col gap-2">
+    <>
+    <div className="mb-3 md:hidden"><UndoLine offers={offers} /></div>
+    <div className="mb-4 flex flex-col gap-2 max-md:hidden">
       <ul className="flex flex-col gap-2">
         {offers.slice(0, SHOWN).map((offer) => <UndoNote key={offer.recording} offer={offer} />)}
       </ul>
@@ -79,5 +104,6 @@ export function UndoNotes({ offers }: { offers: UndoOffer[] }) {
         </details>
       )}
     </div>
+    </>
   );
 }

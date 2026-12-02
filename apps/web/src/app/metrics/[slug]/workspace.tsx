@@ -65,7 +65,7 @@ export function MetricWorkspace({
   return (
     <PageCard title={title} action={range}>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5"><MousePointerClick className="size-3.5" /> Click a point to ask someone about it</span>
+        <span className="flex items-center gap-1.5"><MousePointerClick className="size-3.5" /> <span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> a point to ask someone about it</span>
         <span className="flex flex-wrap items-center gap-3">
           <Legend className="bg-[var(--target-band)]" label="Target range" />
           {forecast && <Legend className="border-t-2 border-dashed border-[var(--muted-foreground)]" label="Forecast" />}
