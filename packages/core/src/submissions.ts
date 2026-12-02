@@ -153,7 +153,7 @@ export function previewValue(input: SubmissionInput): Promise<SubmissionResult> 
 }
 
 /** Counts one accepted value (no words, no number); kept out of takeValue to hold its complexity down. */
-function trackValueSubmitted(senderId: string | undefined, workspaceId: string, source: Parameters<typeof channelWord>[0], feed: unknown, accepted: boolean, period: string, asked: unknown[]): void {
+function trackValueSubmitted(senderId: string | null, workspaceId: string, source: Parameters<typeof channelWord>[0], feed: unknown, accepted: boolean, period: string, asked: unknown[]): void {
   const channel = channelWord(source, feed !== null);
   const promptPeriod = (asked[2] as { period_start?: string } | null)?.period_start;
   if (accepted && channel) track({ personId: senderId, workspaceId }, "value_submitted", { channel, on_time: asked[0] === period || asked[1] === period || promptPeriod === period });
