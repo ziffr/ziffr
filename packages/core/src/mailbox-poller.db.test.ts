@@ -153,7 +153,7 @@ describe("repliesJob", () => {
 
   it("does not let a stranger's copy with the same Message-ID take the place of the person's own", async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "wrong_sender");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "wrong_sender");
     const box = fakeMailbox([
       { uid: 1, raw: p.raw("same"), to: [p.to], from: p.annMail, messageId: "<same@client.test>" },
       { uid: 2, raw: p.raw("same"), to: [p.to], from: "stranger@example.test", messageId: "<same@client.test>" },
@@ -246,7 +246,7 @@ describe("repliesJob", () => {
 
   it("answers a message that is too large, but only to the person it belongs to, then deletes it", async () => {
     const p = await prompted();
-    const answer = vi.fn(async (_workspaceId: string, _to: string, _subject: string, _text: string) => {});
+    const answer = vi.fn<NonNullable<RepliesDeps["answer"]>>(async () => {});
     const box = fakeMailbox([
       { uid: 1, raw: "x", size: MAX_INBOUND_BYTES + 1, to: [p.to], from: p.annMail },
       { uid: 2, raw: "x", size: MAX_INBOUND_BYTES + 1, to: [p.to], from: "someone-else@example.test" },
@@ -284,7 +284,7 @@ describe("repliesJob", () => {
 
   it(`takes at most ${REPLIES_PER_RUN} messages a run and leaves the rest for the next`, async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "refused");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "refused");
     const box = fakeMailbox(Array.from({ length: REPLIES_PER_RUN + 2 }, (_, i) => ({ uid: i + 1, raw: p.raw(`n${i}`), to: [p.to], from: p.annMail })));
     const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(run).toMatchObject({ taken: REPLIES_PER_RUN, deleted: REPLIES_PER_RUN, left: 2 });
@@ -295,7 +295,7 @@ describe("repliesJob", () => {
 
   it("stops starting messages after its time is up", async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "refused");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "refused");
     let t = 1_000_000;
     const box = fakeMailbox(Array.from({ length: 5 }, (_, i) => ({ uid: i + 1, raw: p.raw(`t${i}`), to: [p.to], from: p.annMail })));
     const run = await repliesJob({ ...deps({ receive, seconds: 10 }), connect: box.connect, now: () => (t += 4000) });
@@ -305,7 +305,7 @@ describe("repliesJob", () => {
 
   it("never lets mail that is left alone hide a new reply: the run keeps its place and moves past it", async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "recorded");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "recorded");
     const noise = Array.from({ length: 450 }, (_, i) => ({ uid: i + 1, raw: "x", to: ["someone@mail.example.test"] }));
     const box = fakeMailbox([...noise, { uid: 451, raw: p.raw("late"), to: [p.to], from: p.annMail }]);
     for (let i = 0; i < 4; i++) expect((await repliesJob({ ...deps({ receive }), connect: box.connect })).state).toBe("ok");
@@ -318,7 +318,7 @@ describe("repliesJob", () => {
 
   it("starts again from the current top, touching nothing, when the mailbox's UIDVALIDITY changes", async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "recorded");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "recorded");
     const box = fakeMailbox([{ uid: 1, raw: p.raw("a"), to: [p.to], from: p.annMail }]);
     await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(box.removed).toEqual([1]);
@@ -335,7 +335,7 @@ describe("repliesJob", () => {
   });
 
   it("does not download or touch a message whose token no reply has, and moves past it", async () => {
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "recorded");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "recorded");
     const box = fakeMailbox([{ uid: 1, raw: "x", to: [`ziffr+${"Q".repeat(32)}@mail.example.test`], from: "a@example.test" }]);
     const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(run).toMatchObject({ state: "ok", taken: 0, deleted: 0 });
@@ -350,7 +350,7 @@ describe("repliesJob", () => {
     const p = await prompted();
     const answer = vi.fn(async () => {});
     let outcome: InboundOutcome = "limited";
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => outcome);
+    const receive = vi.fn(async (): Promise<InboundOutcome> => outcome);
     const box = fakeMailbox([{ uid: 1, raw: p.raw("lim"), to: [p.to], from: p.annMail }, { uid: 2, raw: p.raw("lim2"), to: [p.to], from: p.annMail }]);
     await repliesJob({ ...deps({ receive, answer }), connect: box.connect });
     expect(box.removed).toEqual([]);
@@ -374,7 +374,7 @@ describe("repliesJob", () => {
 
   it("leaves a message alone when its Message-ID was used by another sender's reply: not deleted, not counted, not written down, and the place moves past it", async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "duplicate");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "duplicate");
     const box = fakeMailbox([{ uid: 1, raw: p.raw("taken"), to: [p.to], from: p.annMail, messageId: "<taken@client.test>" }]);
     const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(run).toMatchObject({ state: "ok", deleted: 0, duplicates: 1, note: "1 reply was left in the mailbox because their message ID was seen before." });
@@ -403,7 +403,7 @@ describe("repliesJob", () => {
 
   it("keeps at most 5 limited replies for one sender and leaves the rest untouched, moving past them", async () => {
     const p = await prompted();
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "limited");
+    const receive = vi.fn(async (): Promise<InboundOutcome> => "limited");
     const box = fakeMailbox(Array.from({ length: LIMITED_PER_SENDER + 3 }, (_, i) => ({ uid: i + 1, raw: p.raw(`s${i}`), to: [p.to], from: p.annMail, messageId: `<s${i}@client.test>` })));
     const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect((await db().from("mailbox_pending").select("uid")).data).toHaveLength(LIMITED_PER_SENDER);
@@ -414,6 +414,9 @@ describe("repliesJob", () => {
     expect((await db().from("mailbox_health").select("note, failures_in_row").eq("id", 1).single()).data).toEqual({ note: run.note, failures_in_row: 0 });
   });
 
+});
+
+describe("repliesJob, limits and recovery", () => {
   it("lets limited replies use only 80 percent of the room, so other kinds always find a place", async () => {
     const p = await prompted();
     const cap = Math.floor(PENDING_LIMIT * LIMITED_SHARE);
@@ -542,7 +545,7 @@ describe("repliesJob", () => {
   it("clears the duplicate note at the next run that has none", async () => {
     const p = await prompted();
     let outcome: InboundOutcome = "duplicate";
-    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => outcome);
+    const receive = vi.fn(async (): Promise<InboundOutcome> => outcome);
     const box = fakeMailbox([{ uid: 1, raw: p.raw("taken"), to: [p.to], from: p.annMail, messageId: "<taken@client.test>" }]);
     await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect((await db().from("mailbox_health").select("note").eq("id", 1).single()).data!.note).not.toBeNull();

@@ -4,7 +4,6 @@
 // address after it was checked reaches nothing new. The password stays inside the connection: nothing here logs it, a
 // message's words or a header, and a failure is turned into plain words (mailboxFailureWords) before it leaves.
 import { ImapFlow } from "imapflow";
-import type { Mailbox } from "./mailbox";
 
 /** What the poller learns about a message without reading it: its place, size, flags, Message-ID, who it is from and the addresses it was sent to (To and Cc). */
 export type MailboxMessage = { uid: number; size: number; flagged: boolean; messageId: string | null; from: string | null; to: string[] };
