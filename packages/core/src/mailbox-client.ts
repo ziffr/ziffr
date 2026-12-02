@@ -101,7 +101,10 @@ export const imapflowConnector: MailboxConnector = async (t) => {
       return summarise(uids.slice(0, MAILBOX_SCAN_LIMIT));
     },
     async source(uid, maxBytes) {
-      const { content } = await client.download(String(uid), undefined, { uid: true, maxBytes: maxBytes + 1 });
+      const downloaded = await client.download(String(uid), undefined, { uid: true, maxBytes: maxBytes + 1 });
+      // No `content` means the message is gone from the Mailbox; there is nothing to read.
+      const content = downloaded.content;
+      if (!content) return null;
       const parts: Buffer[] = [];
       let size = 0;
       for await (const chunk of content) {

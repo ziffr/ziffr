@@ -246,7 +246,7 @@ describe("repliesJob", () => {
 
   it("answers a message that is too large, but only to the person it belongs to, then deletes it", async () => {
     const p = await prompted();
-    const answer = vi.fn(async () => {});
+    const answer = vi.fn(async (_workspaceId: string, _to: string, _subject: string, _text: string) => {});
     const box = fakeMailbox([
       { uid: 1, raw: "x", size: MAX_INBOUND_BYTES + 1, to: [p.to], from: p.annMail },
       { uid: 2, raw: "x", size: MAX_INBOUND_BYTES + 1, to: [p.to], from: "someone-else@example.test" },

@@ -182,12 +182,14 @@ describe("the Mailbox settings", () => {
 });
 
 describe("the reply address", () => {
-  it("is reply+token at the replies domain while the mailbox is not read, even where one is set; at the mailbox when it is read", async () => {
+  it("is reply+token at the replies domain with no mailbox set; at the mailbox once one is set and read", async () => {
     const a = await admin();
     await saveInstallationSettings(a, "replies", { ZIFFR_INBOUND_DOMAIN: "in.example.test" });
+    // No Mailbox set: reply+token at the replies domain.
     expect(replyAddress("tok123", await settingsInEffect())).toBe("reply+tok123@in.example.test");
     await saveInstallationSettings(a, "mailbox", VALUES);
-    expect(replyAddress("tok123", await settingsInEffect())).toBe("reply+tok123@in.example.test");
+    // The Mailbox is set and read: the address is the Mailbox's.
+    expect(replyAddress("tok123", await settingsInEffect())).toBe("ziffr+tok123@company.example.test");
     expect(mailboxReplyAddressIf(true, "tok123", await settingsInEffect())).toBe("ziffr+tok123@company.example.test");
     expect(mailboxReplyAddressIf(false, "tok123", await settingsInEffect())).toBeNull();
     await saveInstallationSettings(a, "mailbox", { ZIFFR_MAILBOX_PASSWORD: null });
