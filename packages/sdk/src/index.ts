@@ -510,6 +510,34 @@ export type Alert = {
   created_at: string;
 };
 
+/** A Takeaway: what Ziffr says about the numbers (spec 0041), with the figures under it; or, on a refusal, why there is none. */
+export type Takeaway = {
+  kind: "answer" | "refusal"; method: string; sentence: string | null; refusal: string | null; strength: string | null; strengthText: string | null;
+  range: { lo: number; hi: number; text: string } | null; basis: string | null; assumptions: string[]; cautions: string[]; notes: string[]; track: string | null; footer: string | null;
+  figures: { label: string; value: number; text: string }[]; numbers: { label: string; text: string }[];
+  /** The picture of the result, as the numbers it is drawn from, where the Method has one. */
+  chart?: Record<string, unknown>;
+};
+
+/** An analysis Method, fitted to the Metrics asked about. */
+export type AnalysisMethod = {
+  id: string; name: string; sentence: string; needs: string; fit: { ok: boolean; reason?: string };
+  slots: { id: string; question: string; many?: { min: number; max: number }; optional?: boolean }[];
+  settings: Record<string, unknown>[];
+  /** The Metrics (slugs) each Slot starts with where the Method fits. */
+  defaults: Record<string, string[]>;
+  short?: { words: string; metric: { slug: string; name: string } };
+};
+
+/** The Methods that fit the Metrics asked about, grouped by what a person wants to know. */
+export type AnalysisList = { metrics: { slug: string; name: string; period: string }[]; notice?: string; groups: { want: string; question: string; methods: AnalysisMethod[] }[] };
+
+/** What to say to run a Method: its id, the Metrics (slugs) for each Slot and its settings. */
+export type AnalysisRequest = { method: string; slots?: Record<string, string[]>; settings?: Record<string, number | string> };
+
+/** A Heads-up: two Metrics that started or stopped moving together, or a Metric whose trend turned, whose target is out of reach or whose value is unusual for its season. */
+export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-together" | "direction-change" | "target-out-of-reach" | "unusual-for-season"; metrics: { slug: string; name: string }[]; span: string; through: string; takeaway: Takeaway };
+
 /** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
 export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
@@ -898,6 +926,18 @@ export class Ziffr {
     approve: async (id: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, { decision: "approve" })).body,
     /** Sends a value back with what to check (scope values:approve, a program's key only). */
     sendBack: async (id: number, comment: string): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, { decision: "send_back", comment })).body,
+  };
+
+  /** Analyze, read only (spec 0082): the Methods, a run of one, what Ziffr knows about a Metric, and the Heads-ups. Needs metrics:read; only the Metrics the key's creator sees; saving a result as a widget is not here. */
+  readonly analyses = {
+    /** The Methods that fit the Metrics named by slug (at most 50). A Metric the creator does not see is a ZiffrError 404. */
+    list: async (metrics: string[]): Promise<AnalysisList> => this.get<AnalysisList>("/analyses", { metric: metrics }),
+    /** Runs one Method on Metrics, and answers its Takeaway. Refused (ZiffrError 422) in words when it cannot be run on them. Nothing is saved. */
+    run: async (input: AnalysisRequest): Promise<{ method: string; takeaway: Takeaway }> => (await this.request<{ method: string; takeaway: Takeaway }>("POST", "/analyses/run", undefined, input)).body,
+    /** What Ziffr already works out for one Metric (forecast, usual range, reaching its target, when it changed): only the analyses that answered. */
+    takeaways: async (slug: string): Promise<{ metric: { slug: string; name: string }; takeaways: { method: string; title: string; takeaway: Takeaway }[] }> => this.get(`/metrics/${encodeURIComponent(slug)}/takeaways`),
+    /** The Heads-ups the key's creator is shown in the app, strongest first. */
+    headsUps: async (): Promise<HeadsUp[]> => (await this.get<{ items: HeadsUp[] }>("/heads-ups")).items,
   };
 
   /** The key's creator's own Alerts (GLOSSARY: Alert): never anyone else's. Reading needs metrics:read, the rest the

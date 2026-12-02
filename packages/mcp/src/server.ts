@@ -754,6 +754,41 @@ function registerWorkflowTools(server: McpServer, ziffr: Ziffr): void {
   }, ({ id }) => guarded(async () => answer({ ...(await ziffr.workflows.remove(id)) })));
 }
 
+/** Registers the Analyze tools (spec 0082, ticket #1732): read only, for the Metrics the key's creator sees. Saving a result as a widget is not offered. */
+function registerAnalysisTools(server: McpServer, ziffr: Ziffr): void {
+  server.registerTool("list_analyses", {
+    title: "List the analyses that fit some Metrics",
+    description: "The analysis Methods (forecast, usual range, what moves a Metric, what-if and more) that fit the Metrics named, grouped by what the user may want to know. Each has an id, the places (slots) it asks Metrics for, its settings and the Metrics it starts on. Call it before run_analysis. Metrics the user does not see are refused as not found. Read only.",
+    inputSchema: { metrics: z.array(slug).max(50).describe("The slugs of the Metrics to fit the Methods to, from list_metrics.") },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, ({ metrics }) => guarded(async () => answer({ ...(await ziffr.analyses.list(metrics)) })));
+
+  server.registerTool("run_analysis", {
+    title: "Run an analysis",
+    description: "Runs one Method from list_analyses on the Metrics chosen for its slots and answers its Takeaway: the sentence Ziffr says, how strong it is, the range, the figures. Say the sentence as it is; do not add numbers of your own. Only when the user asked about it. Nothing is saved or changed. Refused in words when the Metrics cannot be analysed, for instance too few values.",
+    inputSchema: {
+      method: z.string().min(1).max(60).describe("The Method's id, from list_analyses."),
+      slots: z.record(z.string().max(60), z.array(slug).max(50)).optional().describe("For each slot of the Method (by its id), the slugs of the Metrics to put in it."),
+      settings: z.record(z.string().max(60), z.union([z.number(), z.string().max(40)])).optional().describe("The Method's settings by id; leave out for the defaults."),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, (input) => guarded(async () => answer({ ...(await ziffr.analyses.run(input)) })));
+
+  server.registerTool("list_takeaways", {
+    title: "What Ziffr knows about a Metric",
+    description: "The analyses Ziffr already works out for one Metric, as its page shows them: its forecast, its usual range, whether it will reach its target and when it changed. Only the ones that gave an answer, each with its Takeaway. Read only.",
+    inputSchema: { metric: slug },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, ({ metric }) => guarded(async () => answer({ ...(await ziffr.analyses.takeaways(metric)) })));
+
+  server.registerTool("list_heads_ups", {
+    title: "List my Heads-ups",
+    description: "What Ziffr noticed that the user may want to know, strongest first: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Each names its Metrics and has its Takeaway. Only about Metrics the user sees, and not the ones they marked Not useful. Read only.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, () => guarded(async () => answer({ heads_ups: await ziffr.analyses.headsUps() })));
+}
+
 /** Registers the Alert tools (spec 0032): the key's creator's own Alerts, apart so createServer stays readable. */
 function registerAlertTools(server: McpServer, ziffr: Ziffr): void {
   // Alerts (spec 0032, ticket #376): the key's creator's own, never anyone else's. Reading needs a key that may read
@@ -1206,6 +1241,7 @@ export function createServer(ziffr: Ziffr): McpServer {
     return { content: [{ type: "text", text: periodStatusText(status) }], structuredContent: status };
   }));
   registerAlertTools(server, ziffr);
+  registerAnalysisTools(server, ziffr);
   registerWorkflowTools(server, ziffr);
   registerActionTools(server, ziffr);
   registerSnapshotTools(server, ziffr);
