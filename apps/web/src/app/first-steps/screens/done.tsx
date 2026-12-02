@@ -1,10 +1,11 @@
 // First Steps, the closing screen (spec 0067; GLOSSARY: First Steps, Value, Dashboard, Invitation, Connector): what was
-// set up, what is still open, and where to go. A first value that is missing is said and asked for; invitations that wait
-// for it are shown locked, with the reason.
+// set up and where to go. Without a first value of one's own there is nothing to close: the value form opens instead
+// (spec 0080); Home's next-step card carries what is still open. Invitations that wait for the value show locked.
+import { useEffect } from "react";
 import { Lock } from "lucide-react";
 import type { FirstStepsDone } from "@ziffr/core/first-steps-providers";
 import { Button } from "@/components/ui/button";
-import { Facts, MAIN_BUTTON, Panel, Quiet, Reading, useShown } from "../closing-parts";
+import { Facts, MAIN_BUTTON, Panel, Reading, useShown } from "../closing-parts";
 import { Choice, Choices, ScreenHeading } from "../parts";
 import { readDone } from "../value-actions";
 import type { ScreenProps } from "./types";
@@ -18,16 +19,23 @@ function rows(d: FirstStepsDone): [string, string][] {
   return [
     ["Workspace", d.workspace],
     made,
-    ["First value", d.value ? `${d.value.value} for ${d.value.period}` : d.open ? "Still waiting" : "In"],
+    ["First value", d.value ? `${d.value.value} for ${d.value.period}` : "In"],
     ["Asked for values", d.asked],
   ];
 }
 
 /** What was set up. */
-export function DoneScreen({ context, go, leave }: ScreenProps) {
+export function DoneScreen({ context, leave }: ScreenProps) {
   const ws = context.workspace?.id ?? "";
   const { data, failed, reload } = useShown(() => readDone(ws));
-  if (!data) {
+  const open = data?.open ?? false;
+  // The address is replaced, not added to, so Back does not come back to a screen that only forwards.
+  useEffect(() => {
+    if (!open) return;
+    const { firstSteps = 0 } = (window.history.state ?? {}) as { firstSteps?: number };
+    window.history.replaceState({ firstSteps }, "", `${window.location.pathname}?step=value`);
+  }, [open]);
+  if (!data || open) {
     return (
       <>
         <ScreenHeading title="Your Workspace" />
@@ -35,26 +43,17 @@ export function DoneScreen({ context, go, leave }: ScreenProps) {
       </>
     );
   }
-  return <Closing data={data} go={go} leave={leave} />;
+  return <Closing data={data} leave={leave} />;
 }
 
 /** The closing screen as drawn from what the core handed over. */
-export function Closing({ data, go, leave }: { data: FirstStepsDone } & Pick<ScreenProps, "go" | "leave">) {
+export function Closing({ data, leave }: { data: FirstStepsDone } & Pick<ScreenProps, "leave">) {
   const board = data.dashboard === null ? null : `/dashboards/${data.dashboard}`;
   return (
     <div className="space-y-4">
-      <ScreenHeading title={data.open ? "One thing is still open" : "Your Workspace is ready"}>
-        {data.open ? "Your first value is not in yet, so your dashboard is empty." : null}
-      </ScreenHeading>
+      <ScreenHeading title="Your Workspace is ready" />
       <Facts label="What is set up" rows={rows(data)} />
-      {data.open ? (
-        <div className="space-y-2 text-center">
-          <Button type="button" className={MAIN_BUTTON} onClick={() => go("value")}>Send my first value</Button>
-          {board && <Quiet onClick={() => leave(board)}>Open dashboard</Quiet>}
-        </div>
-      ) : (
-        <Button type="button" className={MAIN_BUTTON} onClick={() => leave(board ?? "/")}>{board ? "Open dashboard" : "Open Ziffr"}</Button>
-      )}
+      <Button type="button" className={MAIN_BUTTON} onClick={() => leave(board ?? "/")}>{board ? "Open dashboard" : "Open Ziffr"}</Button>
       <section aria-labelledby="fs-next" className="space-y-2 pt-2">
         <h2 id="fs-next" className="text-sm font-medium">Optional next steps</h2>
         <Choices>

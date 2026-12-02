@@ -1,7 +1,7 @@
 // First Steps' answers in the browser (spec 0067; GLOSSARY: First Steps): what is read back from the browser's storage,
 // what the browser's settings propose, and which screen `?step=` opens.
 import { describe, expect, it } from "vitest";
-import { answersToSend, NO_ANSWERS, questionScreens, screenBefore, screenFor } from "@ziffr/core/first-steps-screens";
+import { NO_ANSWERS, questionScreens, screenBefore, screenFor } from "@ziffr/core/first-steps-screens";
 import { browserDefaults } from "./browser";
 import { draftKey, readDraft } from "./draft";
 
@@ -12,7 +12,7 @@ describe("the kept draft", () => {
   });
 
   it("reads back what was answered", () => {
-    const answers = { ...NO_ANSWERS, who: "team", role: "sales", industry: "saas", segment: "b2b", name: "Corner Shop", country: "DE", currency: "EUR", timeZone: "Europe/Berlin", weekStart: 1 };
+    const answers = { ...NO_ANSWERS, who: "team", name: "Corner Shop", country: "DE", currency: "EUR", timeZone: "Europe/Berlin", weekStart: 1 };
     expect(readDraft(JSON.stringify(answers))).toEqual(answers);
   });
 
@@ -38,7 +38,7 @@ describe("the browser's own settings", () => {
 });
 
 describe("the screen a step opens", () => {
-  it("starts at the first question and keeps the other branch out", () => {
+  it("starts at the first question and shows the Workspace screen only once it is answered", () => {
     expect(screenFor(null, null, null)).toBe("who");
     expect(screenFor("workspace", null, null)).toBe("who");
     expect(screenFor("role", "me", null)).toBe("who");
@@ -47,39 +47,38 @@ describe("the screen a step opens", () => {
   });
 
   it("resumes where the Workspace is, and opens its questions again", () => {
-    expect(screenFor(null, "team", "start")).toBe("start");
+    expect(screenFor(null, "team", "start")).toBe("sets");
+    expect(screenFor("start", "team", "start")).toBe("sets");
     expect(screenFor(null, "team", "sender")).toBe("sender");
     expect(screenFor("who", "team", "value")).toBe("who");
+    expect(screenFor("workspace", "team", "value")).toBe("workspace");
     expect(screenFor("first", "me", "start")).toBe("first");
-    expect(screenFor("role", "me", "start")).toBe("first");
   });
 
-  it("never shows a person alone the choice or the sets while there is none for them", () => {
-    for (const asked of [null, "start", "sets", "set", "nonsense"]) expect(screenFor(asked, "me", "start"), String(asked)).toBe("first");
-    for (const asked of ["start", "sets", "set"]) {
+  it("never shows a person alone the sets while there is none for them", () => {
+    for (const asked of [null, "sets", "set", "nonsense"]) expect(screenFor(asked, "me", "start"), String(asked)).toBe("first");
+    for (const asked of ["sets", "set"]) {
       expect(screenFor(asked, "me", "value"), asked).toBe("first");
       expect(screenFor(asked, "me", null), asked).toBe("workspace");
       expect(screenFor(asked, "team", "start"), asked).toBe(asked);
     }
     // Where there is a set for them, the choice is back.
-    expect(screenFor(null, "me", "start", true)).toBe("start");
+    expect(screenFor(null, "me", "start", true)).toBe("sets");
   });
 
-  it("steps back past the choice only where there is one", () => {
+  it("steps back past the sets only where there are some", () => {
     expect(screenBefore("first", "me", false)).toBe("workspace");
     expect(screenBefore("value", "me", false)).toBe("first");
     expect(screenBefore("own", "me", false)).toBe("first");
-    expect(screenBefore("workspace", "me", false)).toBe("topic");
-    expect(screenBefore("first", "team", true)).toBe("start");
-    expect(screenBefore("start", "team", true)).toBe("workspace");
+    expect(screenBefore("workspace", "me", false)).toBe("who");
+    expect(screenBefore("first", "team", true)).toBe("sets");
     expect(screenBefore("set", "team", true)).toBe("sets");
-    expect(screenBefore("sets", "team", true)).toBe("start");
+    expect(screenBefore("sets", "team", true)).toBe("workspace");
   });
 
-  it("asks one branch's questions and sends only its answers", () => {
-    expect(questionScreens("me")).toEqual(["who", "topic", "workspace"]);
-    const answers = { ...NO_ANSWERS, role: "sales" as const, topic: "health" as const };
-    expect(answersToSend({ ...answers, who: "me" })).toMatchObject({ role: null, topic: "health" });
-    expect(answersToSend({ ...answers, who: "team" })).toMatchObject({ role: "sales", topic: null });
+  it("asks two questions at most", () => {
+    expect(questionScreens(null)).toEqual(["who"]);
+    expect(questionScreens("me")).toEqual(["who", "workspace"]);
+    expect(questionScreens("team")).toEqual(["who", "workspace"]);
   });
 });

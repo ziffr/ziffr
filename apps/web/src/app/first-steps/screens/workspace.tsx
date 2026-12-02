@@ -2,7 +2,7 @@
 // the name, and what the browser says about the day and the money, changeable before anything is made.
 import { useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { answersToSend, FIRST_STEPS_NAME_FIELD, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
+import { FIRST_STEPS_NAME_FIELD, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { COUNTRIES, CURRENCIES, currencyFor } from "@ziffr/core/workspace-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,15 +46,15 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
     try {
       let saved = true;
       if (made) {
-        const r = await saveAnswers(made.id, answersToSend(answers));
+        const r = await saveAnswers(made.id, answers);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
       } else {
-        const r = await makeWorkspace(answersToSend(answers));
+        const r = await makeWorkspace(answers);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
         saved = r.saved;
       }
       // A full load: the server now has the answers, and the app around this page belongs to the new Workspace.
-      leave(`${FIRST_STEPS_PATH}?step=${made && made.resume !== "finished" ? made.resume : "start"}${saved ? "" : "&unsaved=1"}`);
+      leave(`${FIRST_STEPS_PATH}?step=${made && made.resume !== "finished" ? made.resume : "sets"}${saved ? "" : "&unsaved=1"}`);
     } catch (e) {
       unstable_rethrow(e);
       setError(UNEXPECTED);

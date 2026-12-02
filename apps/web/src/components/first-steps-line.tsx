@@ -10,7 +10,7 @@ import { isActionError } from "@/lib/action-error";
 import { FIRST_STEPS_PATH, type FirstStepsResume } from "@ziffr/core/first-steps-screens";
 
 const NEXT: Record<Exclude<FirstStepsResume, "finished">, string> = {
-  start: "choose what to track", value: "send your first value", sender: "say who sends the values", done: "send your first value",
+  start: "choose what to track", value: "send your first value", sender: "say who sends the values",
 };
 
 /** The line: "Next: send your first value." with Continue and Hide. */

@@ -38,14 +38,12 @@ describe("firstStepsSets", () => {
     expect(await firstStepsSets(admin)).toEqual(r);
   });
 
-  it("gives a Workspace for one person no set, whatever the topic says", async () => {
+  it("gives a Workspace for one person no set", async () => {
     const { owner } = await fresh();
     const { error } = await db().from("workspaces").update({ used_by: "me" }).eq("id", owner.workspaceId);
     expect(error).toBeNull();
-    for (const topic of [undefined, "money", "club", "nonsense", { topic: "club" }]) {
-      expect(await firstStepsSets(owner, topic)).toEqual({ alone: true, sets: [] });
-    }
-    for (const id of ["ziffr/sales", "ziffr/sports-club"]) await expect(firstStepsSet(owner, id, "club")).rejects.toThrow("not offered");
+    expect(await firstStepsSets(owner)).toEqual({ alone: true, sets: [] });
+    for (const id of ["ziffr/sales", "ziffr/sports-club"]) await expect(firstStepsSet(owner, id)).rejects.toThrow("not offered");
   });
 
   it("gives a Member, a Guest, an Access Key and the demo none", async () => {

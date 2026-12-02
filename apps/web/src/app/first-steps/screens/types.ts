@@ -1,13 +1,12 @@
 // What every screen of First Steps gets (spec 0067; GLOSSARY: First Steps).
-import type { FirstStepsAnswers, FirstStepsResume, FirstStepsScreen, Topic } from "@ziffr/core/first-steps-screens";
+import type { FirstStepsAnswers, FirstStepsResume, FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import type { NewWorkspaceOffer } from "@ziffr/core/trials";
 
 /** One suggested first Metric: its catalog id, name, plain sentence and how often it is due. */
 export type FirstStepsOffer = { id: number; name: string; line: string; often: string; monthly: boolean };
 
-/** What the clean slate's screens show: the name of the first Metric once there is one, and the suggestions for a team
- * and, by topic, for someone alone. */
-export type FirstStepsClean = { metricName: string | null; team: FirstStepsOffer[]; topics: Record<Topic, FirstStepsOffer[]> };
+/** What the clean slate's screens show: the name of the first Metric once there is one, and the suggestions. */
+export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[] };
 
 /** What the server tells the browser, and nothing more: the asker's own id (to key their draft), the Workspace they made
  * here with its answers, the Workspaces they may ask to join, and what this Ziffr offers a newcomer. */

@@ -98,7 +98,7 @@ describe("Who provides this number from now on?", () => {
   });
 });
 
-const done = (over: Partial<FirstStepsDone> = {}) => clean(renderToStaticMarkup(<Closing data={{ workspace: "Nord Co", set: null, metrics: ["Signups"], value: { metric: "Signups", value: "42", period: "November 2026" }, open: false, asked: "You", invitesLocked: false, dashboard: 7, ...over }} go={none} leave={none} />));
+const done = (over: Partial<FirstStepsDone> = {}) => clean(renderToStaticMarkup(<Closing data={{ workspace: "Nord Co", set: null, metrics: ["Signups"], value: { metric: "Signups", value: "42", period: "November 2026" }, open: false, asked: "You", invitesLocked: false, dashboard: 7, ...over }} leave={none} />));
 
 describe("the closing screen", () => {
   it("is ready: the summary, the dashboard and the optional steps", () => {
@@ -107,18 +107,11 @@ describe("the closing screen", () => {
     for (const words of ["Nord Co", "First metric", "42 for November 2026", "Asked for values", "You"]) expect(h).toContain(words);
     expect(buttons(h).join("|")).toMatch(/Open dashboard\|Invite your team.*\|Connect Slack or Telegram/);
   });
-  it("says one thing is still open, asks for the value and shows invitations locked", () => {
-    const h = done({ open: true, value: null, invitesLocked: true, set: "Online shop", metrics: ["Orders", "Revenue"] });
-    expect(h).toContain("One thing is still open");
-    expect(h).toContain("Still waiting");
+  it("names the set and shows invitations locked, with the reason", () => {
+    const h = done({ invitesLocked: true, set: "Online shop", metrics: ["Orders", "Revenue"] });
     expect(h).toContain("Online shop, 2 metrics");
     expect(h).toContain("Invite your team (locked)");
     expect(h).toContain("Send your first value to open invitations.");
-    expect(buttons(h)).toContain("Send my first value");
-  });
-  it("leaves the invite open in an ordinary Workspace that has no value yet", () => {
-    const h = done({ open: true, value: null });
-    expect(h).toContain("your dashboard is empty");
-    expect(h).not.toContain("(locked)");
+    expect(h).not.toContain("One thing is still open");
   });
 });
