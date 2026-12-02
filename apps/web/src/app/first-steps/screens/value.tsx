@@ -22,7 +22,7 @@ const LINK = "inline-flex min-h-11 items-center underline underline-offset-4 md:
 const TITLE = "Now send your first value";
 
 /** Sending in the first value. */
-export function ValueScreen({ context, go }: ScreenProps) {
+export function ValueScreen({ context, go, leave }: ScreenProps) {
   const ws = context.workspace?.id ?? "";
   const { data, failed, reload } = useShown(() => readFirstValue(ws));
   if (!data) {
@@ -42,13 +42,17 @@ export function ValueScreen({ context, go }: ScreenProps) {
     );
   }
   // A new Metric starts the screen afresh.
-  return <SendFirst key={data.view.metric.id} ws={ws} view={data.view} reload={reload} go={go} />;
+  return <SendFirst key={data.view.metric.id} ws={ws} view={data.view} reload={reload} go={go} leave={leave} team={context.workspace?.answers.who !== "me"} />;
 }
 
-type SendProps = { ws: string; view: FirstValueView; reload: () => Promise<void>; go: ScreenProps["go"] };
+type SendProps = {
+  ws: string; view: FirstValueView; reload: () => Promise<void>; go: ScreenProps["go"]; leave: ScreenProps["leave"];
+  /** Whether the Workspace is for a team: colleagues are mentioned only then. */
+  team?: boolean;
+};
 
 /** The screen as drawn from what the core handed over, and what happens on it. */
-export function SendFirst({ ws, view, reload, go }: SendProps) {
+export function SendFirst({ ws, view, reload, go, leave, team = true }: SendProps) {
   const [seen, setSeen] = useState<FirstValueProgress | null>(null);
   const [picked, setPicked] = useState<"mail" | "type" | null>(null);
   const [typed, setTyped] = useState("");
@@ -109,7 +113,8 @@ export function SendFirst({ ws, view, reload, go }: SendProps) {
     if (!r.ok) { setRefusal(r.detail); return; }
     await look();
   });
-  const later = <Quiet onClick={() => go(view.chosen ? "done" : "sender")}>Do this later</Quiet>;
+  // Without a value the closing screen has nothing to close, so "later" leaves for Home, whose next-step card carries on.
+  const later = <Quiet onClick={() => leave("/")}>Do this later</Quiet>;
   const alert = <p role="alert" className="text-sm text-destructive empty:hidden">{refusal}</p>;
 
   if (value) {
@@ -124,7 +129,7 @@ export function SendFirst({ ws, view, reload, go }: SendProps) {
           <h2 id="fs-open" className="mb-2 text-sm font-medium">Now open to you</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             <li>{value.waitsApproval ? "Your dashboard shows this number once it is approved" : "Your dashboard shows its first number"}</li>
-            {progress.canInvite && <li>You can invite colleagues</li>}
+            {team && progress.canInvite && <li>You can invite colleagues</li>}
           </ul>
         </section>
         <Button type="button" className={MAIN_BUTTON} onClick={() => go(view.chosen ? "done" : "sender")}>Go on</Button>
@@ -136,7 +141,7 @@ export function SendFirst({ ws, view, reload, go }: SendProps) {
   return (
     <div className="space-y-4">
       <ScreenHeading title={TITLE}>
-        Until it is in, your dashboard stays empty{view.invitesWait ? " and you cannot invite colleagues" : ""}.{view.others.length > 0 ? " One value of the set is enough." : ""}
+        Until it is in, your dashboard stays empty{team && view.invitesWait ? " and you cannot invite colleagues" : ""}.{view.others.length > 0 ? " One value of the set is enough." : ""}
       </ScreenHeading>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -152,7 +157,7 @@ export function SendFirst({ ws, view, reload, go }: SendProps) {
         )}
       </div>
 
-      {email.state === "off" && <Panel>This Ziffr cannot send email yet. Whoever runs it can set that up in the Installation settings.</Panel>}
+      {email.state === "off" && <Panel>This Ziffr cannot send email yet, so type your number here.</Panel>}
       {email.state === "stopped" && (
         <Panel>
           <p>{STOPPED_SELF.email} Ziffr does not ask you that way until you switch it on again.</p>

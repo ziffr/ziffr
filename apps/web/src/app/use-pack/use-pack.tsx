@@ -2,7 +2,7 @@
 // The guided set-up of one Pack with the server behind it (spec 0068; GLOSSARY: Pack): the screens of `PackFlow`, with
 // the actions that check the answers and set them up.
 import { useMemo } from "react";
-import { checkPackStart, takePackStartStep } from "./actions";
+import { checkPackStart, leaveFirstSteps, takePackStartStep } from "./actions";
 import { PackFlow, type PackFlowActions, type PackFlowData } from "./flow";
 import { packRefOf } from "./paths";
 import { inviteActions } from "./task";
@@ -12,7 +12,7 @@ export function UsePack({ segment, data, keep }: { segment: string; data: PackFl
   const actions = useMemo((): PackFlowActions => {
     // The page found the address good before it drew this.
     const ref = packRefOf(segment)!;
-    return { check: (choices) => checkPackStart(ref, choices), takeStep: (choices, run) => takePackStartStep(ref, choices, run), invites: inviteActions };
+    return { check: (choices) => checkPackStart(ref, choices), takeStep: (choices, run) => takePackStartStep(ref, choices, run), invites: inviteActions, leaveFirstSteps };
   }, [segment]);
   return <PackFlow key={keep} data={data} actions={actions} keep={keep} />;
 }

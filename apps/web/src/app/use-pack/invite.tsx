@@ -34,6 +34,8 @@ type Props = {
   providersHref: string;
   /** On a page of its own it also says when there is nothing to do. */
   alone?: boolean;
+  /** Called once the first number was recorded here. */
+  onRecorded?: () => void;
 };
 
 const ROLE = { member: "as a Member", guest: "as a Guest" } as const;
@@ -192,7 +194,7 @@ function InviteList({ view, invite, reload }: { view: PackInvite; invite: Invite
 }
 
 /** The first number where it is needed, then the invitations. */
-export function InvitePanel({ actions, providersHref, alone }: Props) {
+export function InvitePanel({ actions, providersHref, alone, onRecorded }: Props) {
   const { data, failed, reload } = useShown(actions.read);
   const [sent, setSent] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(null);
@@ -206,7 +208,7 @@ export function InvitePanel({ actions, providersHref, alone }: Props) {
           <h2 id={heading} className="text-lg font-medium">Send your first number</h2>
           <p className="text-sm text-muted-foreground">Needed before colleagues can be emailed.{waiting.length > 0 ? ` Then you can invite ${namesWords(waiting)}.` : ""}</p>
         </div>
-        <FirstNumber first={data.first} send={actions.send} providersHref={providersHref} onSent={async (words) => { setSent(words); await reload(); }} onRefused={reload} />
+        <FirstNumber first={data.first} send={actions.send} providersHref={providersHref} onSent={async (words) => { setSent(words); onRecorded?.(); await reload(); }} onRefused={reload} />
       </section>
     );
   }
