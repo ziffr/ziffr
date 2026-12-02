@@ -77,7 +77,7 @@ On a phone the choices at the top (view, kind, filters) are larger so a thumb ca
 
 ### Days
 
-The view the Schedule opens on. It shows what falls on each day, as a **List** (the default), a **Week** or a **Month**; the choice is remembered in your browser. Above it, one row of choices narrows it to **All**, **Values**, **Approvals**, **Tasks** or **Questions**; on a phone the row scrolls sideways. The List shows overdue items first, then each of the next 14 days by Due Date, and today's heading says "on Home". With nothing coming, it says "Nothing in the next 14 days." and offers **Show the next 3 months**. Items without a date stay under **No date**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
+The view the Schedule opens on. It shows what falls on each day, as a **List** (the default), a **Week** or a **Month**; the choice is remembered in your browser. Above it, one row of choices narrows it to **All**, **Values**, **Approvals**, **Tasks** or **Questions**; on a phone the row wraps. The List shows overdue items first, then each of the next 14 days by Due Date, and today's heading says "on Home". With nothing coming, it says "Nothing in the next 14 days." and offers **Show the next 3 months**. Items without a date stay under **No date**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
 
 What is yours to do now, including Questions you asked that were answered and wait for you to close, is on **Home**, under **Waiting for you**; they are also in **Asked by me**. Days adds what Home does not hold. At its top, **Waiting for your confirmation** lists the Share Proposals prepared for you. At its bottom, the folded **Add to your calendar** holds your Calendar Link. The number beside Home in the menu counts them.
 
@@ -106,7 +106,7 @@ The Timeline lists what happened, newest first, grouped by day, one line per eve
 
 A line that needs attention, such as an Approval still waiting, says **Needs attention** in words as well as with a red dot. A finished one, such as a locked period or a Snapshot that is ready, has a tick as well as a green dot. All other dots are neutral.
 
-**Workflow**, **Metric** and **Period** narrow the lines; choose **Show** after picking. A Metric you cannot see never appears by name: where it takes part in a line of a Workflow, the line only counts it ("1 value").
+**Workflow**, **Metric** and **Period** narrow the lines as soon as you pick (without scripts, choose **Show**). A Metric you cannot see never appears by name: where it takes part in a line of a Workflow, the line only counts it ("1 value").
 
 ## An Action and its Thread
 

@@ -62,8 +62,18 @@ describe("Waiting for you", () => {
     expect(home.count).toBe(4);
     // The same open items as the To do view: the Schedule's list over the same span.
     const s = await schedule(me, calendarSpan(home.today, 1), NOW);
-    const todo = [...s.overdue, ...s.days.filter((d) => d.date <= "2026-12-02").flatMap((d) => d.entries), ...s.undated];
+    const todo = [...s.overdue, ...s.days.filter((d) => d.date <= "2026-12-02").flatMap((d) => d.entries.filter((e) => e.kind !== "value_due" || e.date === null || e.date <= home.today)), ...s.undated];
     expect(home.count).toBe(todo.length);
+  });
+
+  it("does not hold values that are not due yet: a daily Metric's coming days are neither rows nor count", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const flow = await workflow(w, sara);
+    const daily = await w.metric(sara, { name: "Orders per day", period: "day", created_at: "2026-11-01T00:00:00Z", workflow_id: flow });
+    await token(daily.id, sara);
+    const home = await waitingForYou(w.actor(sara, "owner"), NOW);
+    expect(home.rows.filter((r) => r.kind === "values").every((r) => r.date !== null && r.date <= home.today)).toBe(true);
+    expect(home.count).toBe(home.rows.reduce((n, r) => n + r.items, 0));
   });
 
   it("counts an answered Question the person asked, to close or reply to, once", async () => {

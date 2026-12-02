@@ -86,7 +86,7 @@ Ziffr recognises three layouts and says above the preview which one it read, suc
   | Revenue | 2026-09 | 1,350 |
   | Signups | 2026-09 | 14 |
 
-- **Two columns, period and value**, for one Metric. **Paste history** opens the page with its Metric chosen; on the other page, pick it under **Two columns are for**.
+- **Two columns, period and value**, for one Metric. **Paste history** opens the page with its Metric chosen; on the other page, pick it under **Only a period and a value? They are for**.
 
 A cell names a Metric by its name or its slug, without regard to capitals or extra spaces. When two Metrics you see share a name, the preview asks you to write the slug of the one you mean.
 
