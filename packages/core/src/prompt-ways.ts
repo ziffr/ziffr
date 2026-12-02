@@ -33,7 +33,9 @@ export async function closePrompt(ws: string, promptId: number, source: SourceId
   if (!claimed?.length) return false;
   // How long it waited, as a word; who answered and what is never sent.
   const channel = channelWord(source);
-  if (channel) track({ personId: null, workspaceId: ws }, "prompt_answered", { channel, minutes_to_answer: answerWait((Date.now() - new Date(String(claimed[0].sent_at)).getTime()) / 60000) });
+  // Without a send time there is no wait to bucket, so the event goes without it.
+  const sentAt = claimed[0].sent_at ? new Date(String(claimed[0].sent_at)).getTime() : NaN;
+  if (channel) track({ personId: null, workspaceId: ws }, "prompt_answered", Number.isFinite(sentAt) ? { channel, minutes_to_answer: answerWait((Date.now() - sentAt) / 60000) } : { channel });
   const { data: siblings } = await db().from("deliveries").select("id, connector, mail_state, status, recipient_id, provider_id, slack_channel, slack_ts, telegram_chat_id, telegram_message_id")
     .eq("workspace_id", ws).eq("prompt_id", promptId).eq("kind", "prompt");
   const text = `Answered on ${SOURCE_LABEL[source]}: ${said}`;

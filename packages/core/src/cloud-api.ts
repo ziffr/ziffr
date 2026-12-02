@@ -180,7 +180,7 @@ export async function setCloudLimit(caller: CloudCaller, workspaceId: string, in
   }, "Ziffr Cloud");
   await recordServiceEvent("Ziffr Cloud", metrics === null ? "workspace_limit.removed" : "workspace_limit.set", before.id);
   // Booking a Size during the trial ends it at once (spec 0029): the Workspace becomes ordinary with this limit.
-  if (input.endTrial === true && before.trial_ends_at) await keepTrial(before.id);
+  if (input.endTrial === true && before.trial_ends_at) await keepTrial(before.id, { subscribed: true });
   return cloudWorkspace(caller, before.id);
 }
 

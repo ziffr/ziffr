@@ -170,10 +170,10 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
   }
 }
 
-/** Counts the tool calls in one MCP request body (a message or a batch): only the tool's name from the fixed list, never its arguments.
+/** Counts the tool calls in one MCP request body (a message or a batch, at most 10 counted): only the tool's name from the fixed list, never its arguments.
  * Counted once the credential is accepted, not once the tool succeeded. */
 export function trackMcpCalls(who: TrackWho, body: unknown): void {
-  for (const m of (Array.isArray(body) ? body : [body]).slice(0, 50)) {
+  for (const m of (Array.isArray(body) ? body : [body]).slice(0, 10)) {
     const r = m as { method?: unknown; params?: { name?: unknown } } | null;
     if (r?.method === "tools/call") track(who, "mcp_call", { tool: mcpToolWord(r.params?.name) });
   }
