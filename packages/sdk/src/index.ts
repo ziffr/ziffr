@@ -807,9 +807,15 @@ export class Ziffr {
   /** The workspace's live Feeds by id and name, to name one as a Submitter (scope metrics:edit). */
   feeds = async (): Promise<{ id: string; name: string }[]> => (await this.get<{ items: { id: string; name: string }[] }>("/feeds")).items;
 
-  /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Renaming,
-   * merging and deleting Tags is done in Ziffr by an Owner or Admin, not through the API. */
+  /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
+   * a Tag is done in Ziffr by an Owner or Admin, not through the API. */
   tags = async (): Promise<Tag[]> => (await this.get<{ items: Tag[] }>("/tags")).items;
+
+  /** Renames a Tag for the whole Workspace (scope tags:write, a program's key whose creator is an Owner or Admin who sees the Tag). Answers its name now. */
+  renameTag = async (name: string, newName: string): Promise<{ name: string }> => (await this.request<{ name: string }>("POST", "/tags/rename", undefined, { name, new_name: newName })).body;
+
+  /** Merges the Tag `from` into `into` for the whole Workspace (scope tags:write, same rule): every Metric of the first carries the second, the first is gone. Answers the Metrics the key's creator saw on it. */
+  mergeTags = async (from: string, into: string): Promise<{ from: string; into: string; metrics: number }> => (await this.request<{ from: string; into: string; metrics: number }>("POST", "/tags/merge", undefined, { from, into })).body;
 
   /** The workspace's Groups. */
   readonly groups = {

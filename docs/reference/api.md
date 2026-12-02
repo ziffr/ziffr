@@ -175,6 +175,66 @@ The Tags the key's creator sees (GLOSSARY: Tag), by name, each with how many Met
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Rename a Tag
+
+`POST /tags/rename` · scope `tags:write`
+
+Renames a Tag for the whole Workspace (also the spelling of its capitals), as on the Tags page: only for a program's key whose creator is an Owner or Admin and sees the Tag; never for an assistant. A Tag the creator does not see is not found, the same as one that does not exist. The Audit Log names the key. Deleting a Tag is not offered: it stays on the Tags page.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 100 characters | yes | The Tag to rename, by its words as GET /tags lists them (capitals do not matter). |
+| `new_name` | string, at most 100 characters | yes | The words it gets, at most 32 characters after cleaning, no comma or markup. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: The new words are not allowed, or another Tag the creator sees already has them (merge the two instead).
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Merge two Tags
+
+`POST /tags/merge` · scope `tags:write`
+
+Moves every Metric of one Tag to another and removes the first, for the whole Workspace, as on the Tags page: only for a program's key whose creator is an Owner or Admin and sees both Tags; never for an assistant. A Metric that carries both keeps one. Metrics the creator does not see move too, and the answer says nothing about them: `metrics` counts only those the creator sees. Dashboards that showed the first Tag follow the other. This cannot be undone through the API. The Audit Log names the key.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `from` | string, at most 100 characters | yes | The Tag that goes: every Metric that carries it carries `into` instead. |
+| `into` | string, at most 100 characters | yes | The Tag that stays. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `from` | string | yes |  |
+| `into` | string | yes |  |
+| `metrics` | integer | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see. Either Tag is not one the key's creator sees.
+- 422: Both words name the same Tag.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Describe a Metric
 
 `GET /metrics/{slug}` · scope `metrics:read`

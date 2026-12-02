@@ -456,9 +456,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `sizeAndUsage` (workspace-usage.ts): the Usage page
 - `metricsOfLimit` (workspace-usage.ts): the Usage page
 - `tagImpact` (tags.ts): Owners and Admins on the page only, spec 0038
-- `renameTag` (tags.ts): Owners and Admins on the page only, spec 0038
-- `mergeTags` (tags.ts): Owners and Admins on the page only, spec 0038
-- `deleteTag` (tags.ts): Owners and Admins on the page only, spec 0038
+- `deleteTag` (tags.ts): Owners and Admins on the Tags page only, spec 0038; a program renames and merges Tags with `renameTagWithKey` and `mergeTagsWithKey` (spec 0082, #1734) but never deletes one
 
 ## app-only: what a page reads
 
@@ -607,7 +605,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `pressKept` (capture-chat.ts): a choice or Yes button under a chat's answer, pressed by the person who wrote the message; a program submits its own values and creates a Metric with its Access Key
 - `keptIdOf` (kept-messages.ts): which of a person's Kept Messages holds a message's words; nothing a program asks for
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
-- `tagSight` (tag-sight.ts): the one reading of who sees which Tag that the app and the API both use; it changes nothing itself
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
 - `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
