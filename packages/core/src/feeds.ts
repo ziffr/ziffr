@@ -6,6 +6,7 @@
 import { openWorkflowRows } from "./workflow-rows";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "./db";
+import { track } from "./analytics";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
@@ -79,6 +80,7 @@ export async function createFeed(actor: Actor, name: string): Promise<{ id: stri
     throw new Error(trialLimitMessage(e2.code) ?? "The Feed could not be created.");
   }
   await audit(actor, { kind: "feed.created", object: { type: "feed", id, name: clean } });
+  track(actor, "connector_connected", { kind: "feed" });
   return { id };
 }
 

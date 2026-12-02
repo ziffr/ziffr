@@ -4,6 +4,7 @@
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
 import { db } from "./db";
+import { track } from "./analytics";
 import { Forbidden } from "./actor";
 import { hostedByCloud } from "./installation-days";
 import { settingsInEffect, settingsInEffectStrict, storedSettings } from "./settings-in-effect";
@@ -91,7 +92,9 @@ export async function createTrialWorkspace(personId: string, name: string, setti
   const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max });
   if (error || typeof data !== "string") throw new Error("The workspace could not be created.");
   if (isRefusal(data)) throw new TrialRefused(data);
-  return data.slice("ok:".length);
+  const workspaceId = data.slice("ok:".length);
+  track({ personId, workspaceId }, "trial_started");
+  return workspaceId;
 }
 
 /** What New workspace tells a person before they fill anything in: whether Ziffr would refuse them, and the words to
@@ -137,9 +140,11 @@ export function trialThen(env: Record<string, string | undefined>): "delete" | "
 /** Turns a Trial Workspace into an ordinary one now, because its Owner subscribed to a Size: its trial's day becomes a
  * record, its keys and View Links get back the end dates they were made with, and the Workspace Limit settles
  * (spec 0029, spec 0040). True for the call that did it. */
-export async function keepTrial(workspaceId: string): Promise<boolean> {
+export async function keepTrial(workspaceId: string, opts: { subscribed?: boolean } = {}): Promise<boolean> {
   const { data, error } = await db().rpc("keep_trial", { p_workspace: workspaceId });
   if (error) throw new Error("The trial could not be kept.");
+  // Counted as converted only where its Owner subscribed; an ended trial merely kept (ZIFFR_TRIAL_THEN=keep) sends nothing.
+  if (data === true && opts.subscribed === true) track({ personId: null, workspaceId }, "trial_ended", { outcome: "converted" });
   return data === true;
 }
 

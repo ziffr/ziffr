@@ -9,6 +9,7 @@
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { db } from "./db";
+import { track } from "./analytics";
 import { refuseInDemo } from "./demo";
 import { installationHref } from "./admin-address";
 import { reachOf } from "./prompt-reach";
@@ -228,4 +229,5 @@ export async function setMyPromptWays(actor: Actor, ways: unknown): Promise<void
   const reach = await reachOf(actor.workspaceId, actor.personId, true, NOT_TEAMS);
   for (const w of list as ("email" | "slack" | "telegram")[]) if (w !== "email" && !reach[w]) throw new Error(CONNECT_FIRST[w]);
   await setPreference(actor, actor.personId, "reminder", list.length ? (list as ("email" | "slack" | "telegram")[]) : null);
+  track(actor, "first_steps_step_done", { step: "ways_in_and_out" });
 }

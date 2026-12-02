@@ -2,6 +2,7 @@
 // a Group, "who can see this", and asking for access. Every function takes the Actor first; only the owner shares
 // their own things, only with members of the same Workspace, and Guests share nothing.
 import { db } from "./db";
+import { track } from "./analytics";
 import { openOne } from "./sealed-columns";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audience, visibleDashboards, visibleDecks, visibleMetricIds, type ObjectType } from "./access";
@@ -83,7 +84,7 @@ export async function share(actor: Actor, type: ObjectType, id: number, personId
   // Changed in place, so a refusal (a full cap) leaves the Share as it was.
   const { data: was } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId);
   if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId); }
-  else if (!was?.length) await db().from("shares").insert({ object_type: type, object_id: id, user_id: personId, role, workspace_id: actor.workspaceId });
+  else if (!was?.length) { const { error } = await db().from("shares").insert({ object_type: type, object_id: id, user_id: personId, role, workspace_id: actor.workspaceId }); if (!error) track(actor, "share_created", { kind: "person", on: type }); }
   else if (was[0].role !== role) await db().from("shares").update({ role }).eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId);
   const { data: p } = await db().from("profiles").select("name").eq("id", personId).maybeSingle();
   await auditShare(actor, type, obj, (was?.[0]?.role as ShareRole | undefined) ?? null, role, { to_type: "person", to_id: personId, to_name: (p?.name as string | undefined) ?? null });
@@ -103,7 +104,7 @@ export async function shareWithGroup(actor: Actor, type: ObjectType, id: number,
   if (role) await visitorShowsOnlySeen(actor, type, id, await visitorGroupPeople(actor, groupId));
   const { data: was } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
   if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId); }
-  else if (!was?.length) await db().from("shares").insert({ object_type: type, object_id: id, group_id: groupId, role, workspace_id: actor.workspaceId });
+  else if (!was?.length) { const { error } = await db().from("shares").insert({ object_type: type, object_id: id, group_id: groupId, role, workspace_id: actor.workspaceId }); if (!error) track(actor, "share_created", { kind: "group", on: type }); }
   else if (was[0].role !== role) await db().from("shares").update({ role }).eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
   await auditShare(actor, type, obj, (was?.[0]?.role as ShareRole | undefined) ?? null, role, { to_type: "group", to_id: groupId, to_name: g.name as string });
 }

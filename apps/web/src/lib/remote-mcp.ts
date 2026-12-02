@@ -4,6 +4,7 @@
 // this process (api-in-process.ts), so a tool reaches exactly what an Access Key with those scopes reaches, through
 // the same checks, limit and Access Log. Nothing here reads the database.
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { trackMcpCalls } from "@ziffr/core/analytics";
 import { actorForKey } from "@ziffr/core/access-keys";
 import { actorForAssistantToken } from "@ziffr/core/assistant-connections";
 import { createServer } from "@ziffr/mcp";
@@ -63,9 +64,9 @@ function challenge(): Record<string, string> {
   return { "www-authenticate": `Bearer resource_metadata="${resourceMetadataUrl()}"` };
 }
 
-/** Whether a bearer credential works now: an assistant's access token, or an Access Key. */
-async function credentialWorks(secret: string): Promise<boolean> {
-  return Boolean(secret.startsWith("zat_") ? await actorForAssistantToken(secret) : await actorForKey(secret));
+/** The person (or Access Key) a bearer credential stands for now, or none: an assistant's access token, or an Access Key. */
+async function credentialActor(secret: string) {
+  return secret.startsWith("zat_") ? await actorForAssistantToken(secret) : await actorForKey(secret);
 }
 
 /** Answers one request to /mcp. */
@@ -74,7 +75,8 @@ export async function handleMcp(req: Request): Promise<Response> {
   if (!originAllowed(req)) return plain(403, "Not from this site.");
   const secret = bearer(req);
   // The same check the API makes on every call; the API makes it again for each tool's call.
-  if (!secret || !(await credentialWorks(secret))) return plain(401, "Sign in to Ziffr: connect this assistant, or send an Access Key as \"Authorization: Bearer <key>\".", challenge());
+  const actor = secret ? await credentialActor(secret) : null;
+  if (!secret || !actor) return plain(401, "Sign in to Ziffr: connect this assistant, or send an Access Key as \"Authorization: Bearer <key>\".", challenge());
   // Stateless: no stream to keep open between requests, and no session to end.
   if (req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
   // Counted in bytes while it arrives, never buffered whole first (limited-body.ts).
@@ -83,6 +85,7 @@ export async function handleMcp(req: Request): Promise<Response> {
   let body: unknown;
   try { body = JSON.parse(text); } catch { return plain(400, "The body is not valid JSON."); }
 
+  trackMcpCalls(actor, body);
   const ziffr = new Ziffr({ url: SITE_URL, accessKey: secret, fetch: inProcessFetch, maxRetries: 0 });
   const server = createServer(ziffr);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

@@ -6,6 +6,7 @@
 // `actions.status`, so a new channel cannot bypass this. Security: callers decide who may change what (`guard` only
 // narrows further); a Workspace is checked in the same statement, and nothing here reads a Workspace's words.
 import { db } from "./db";
+import { track } from "./analytics";
 import { checkFinishedPeriod } from "./send-snapshot";
 import { FROM_APP, queueWebhookEvent, type ChangeSource, type DoneReason } from "./webhook-events";
 import type { WebhookEvent } from "./webhooks";
@@ -81,6 +82,8 @@ export async function changeActionState(workspaceId: string, actionId: number, c
   if (event) await queueWebhookEvent(workspaceId, event.type, source, { actionId: row.id, metricId: row.metric_id, period: row.period_start, threadMessageId: change.messageId ?? null, reason: event.reason });
   // A Checklist Task ticked off (or closed) may finish its Workflow's period (spec 0045); never undoes the change.
   if (change.to === "closed" && row.purpose === "checklist" && row.workflow_id) await checkFinishedPeriod(workspaceId, row.workflow_id, row.period_start);
+  // Closed by a person's act (the asker, the Assignee ticking off a Task, an approval decided), not by the system or a Workflow closing what it made.
+  if (change.to === "closed" && source.type !== "system" && source.type !== "workflow") track({ personId: null, workspaceId }, "action_resolved");
   return { changed: true, status: change.to, refused: false };
 }
 

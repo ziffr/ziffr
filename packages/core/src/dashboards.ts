@@ -265,6 +265,7 @@ export async function placeWidget(actor: Actor, dashboardId: number, source: Dro
   }
   const placed = await insertSealed("widgets", actor.workspaceId, [{ ...spec, owner_id: actor.personId, dashboard_id: dashboardId, saved: false, x, y }]);
   await recordVersion("dashboard", dashboardId, actor.personId);
+  track(actor, "widget_added", { view: spec.template });
   return placed[0].id as number;
 }
 

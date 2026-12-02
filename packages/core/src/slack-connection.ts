@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { assertCan, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { track } from "./analytics";
 import { openSecretRotating, sealSecret, slackBotContext } from "./secrets";
 import { isSealed, workspaceCipher } from "./workspace-keys";
 import { settingsInEffect } from "./settings-in-effect";
@@ -127,6 +128,7 @@ export async function finishSlackInstall(actor: Actor, input: { code: string; st
   // People found on another Slack workspace before are not people on this one.
   await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).neq("team_id", teamId);
   await audit(actor, { kind: "slack.connected", object: { type: "workspace", id: actor.workspaceId }, details: { slack_team: row.team_name } });
+  track(actor, "connector_connected", { kind: "slack" });
   return "connected";
 }
 

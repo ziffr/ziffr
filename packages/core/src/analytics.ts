@@ -5,11 +5,38 @@
 // a note, a comment or an address. The person is a salted hash, the Workspace a group, no profile and no IP address.
 import { createHash, createHmac } from "node:crypto";
 import { settingsInEffectStrict } from "./settings-in-effect";
+import { INCLUDED_PACK_ORDER } from "./included-pack-order";
+import type { TemplateId } from "./types";
 
 /** A property's allowed values: a list of words, or any finite number, or true/false. Anything else is dropped. */
 type Allowed = readonly string[] | "number" | "boolean";
 
 const ROLES = ["owner", "admin", "member", "guest"] as const;
+/** How a value or an answer arrived: the Source's own word (mail is "email", the web form "web"), a Feed or a program. */
+const CHANNELS = ["web", "email", "slack", "telegram", "teams", "api", "feed"] as const;
+/** The kinds of widget, by the View's own id (a public word of the product). */
+const WIDGET_VIEWS = ["number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "ranked", "share", "pictogram", "story-line", "story", "canvas", "note", "design", "slide"] as const satisfies readonly TemplateId[];
+/** What a Share was made on. */
+const SHARED = ["metric", "dashboard", "deck"] as const;
+/** The MCP Server's tools, as `registerTool` names them in packages/mcp/src/server.ts (a test keeps the two equal); any other word is sent as "other". */
+export const MCP_TOOLS = [
+  "create_metric", "update_metric", "set_metric_workflow", "get_starter", "propose_share", "list_workflows", "get_workflow", "create_workflow", "update_workflow", "delete_workflow",
+  "list_analyses", "run_analysis", "list_takeaways", "list_heads_ups", "list_alerts", "create_alert", "update_alert", "delete_alert", "list_snapshots", "get_snapshot", "take_snapshot",
+  "list_actions", "reply_to_action", "set_action_status", "mark_task_done", "self_check", "submit_value", "submit_values", "undo_value", "list_metrics", "list_tags", "rename_tag",
+  "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
+  "set_target_series", "list_projections", "set_projections", "get_unusual_value_check", "set_unusual_value_check", "get_workspace", "my_schedule", "period_status", "list_people",
+  "list_dashboards", "get_dashboard", "list_templates", "create_dashboard_from_template", "create_dashboard", "add_widget", "update_widget", "remove_widget", "update_dashboard",
+  "add_finding", "update_finding",
+] as const;
+/** The tool of an MCP call as it may be sent: a name on the fixed list, else "other". */
+export const mcpToolWord = (name: unknown): string => (typeof name === "string" && (MCP_TOOLS as readonly string[]).includes(name) ? name : "other");
+/** The Pack of a set-up as it may be sent: one of Ziffr's own Packs by its id (a public name), else "custom". */
+export const packWord = (packId: unknown, signed: unknown): string => (signed === true && typeof packId === "string" && (INCLUDED_PACK_ORDER as readonly string[]).includes(packId) ? packId : "custom");
+/** How long a Prompt waited for its answer, as a word. */
+export const answerWait = (minutes: number): "under_1h" | "under_1d" | "over_1d" => (minutes < 60 ? "under_1h" : minutes < 1440 ? "under_1d" : "over_1d");
+/** A Source's word for the events: a Feed is told apart from other programs. */
+export const channelWord = (source: string, feed = false): (typeof CHANNELS)[number] | null =>
+  source === "web_form" ? "web" : source === "mail" ? "email" : source === "api" ? (feed ? "feed" : "api") : source === "slack" || source === "telegram" || source === "teams" ? source : null;
 
 /** Every event that may be sent and, for each, the property keys that may go with it. Add here, nowhere else. */
 export const EVENTS = {
@@ -23,13 +50,28 @@ export const EVENTS = {
   access_key_created: { scopes: "number" },
   deck_exported: { format: ["pptx", "pdf"] },
   weekly_active_workspace: { views: "number" },
+  // The rest of the list (ticket "Product analytics: send the remaining events", follow-up to #1772).
+  account_created: { method: ["email", "google", "other"] },
+  first_steps_step_done: { step: ["first_metric", "who_sends", "first_value", "ways_in_and_out"] },
+  value_submitted: { channel: CHANNELS, on_time: "boolean" },
+  prompt_answered: { channel: CHANNELS, minutes_to_answer: ["under_1h", "under_1d", "over_1d"] },
+  pack_set_up: { pack: ["custom", ...INCLUDED_PACK_ORDER], steps_done: "number" },
+  connector_connected: { kind: ["slack", "telegram", "teams", "feed"] },
+  widget_added: { view: WIDGET_VIEWS },
+  share_created: { kind: ["person", "group", "view_link"], on: SHARED },
+  takeaway_opened: {},
+  comment_posted: { on: ["value", "metric", "other"] },
+  action_resolved: {},
+  mcp_call: { tool: [...MCP_TOOLS, "other"] },
+  trial_started: {},
+  trial_ended: { outcome: ["converted", "expired", "ended_early"] },
 } as const satisfies Record<string, Record<string, Allowed>>;
 
 /** The name of an event that may be sent. */
 export type EventName = keyof typeof EVENTS;
 
-/** Who an event is about: the person (null for the Workspace itself, as in the weekly job) and their Workspace. */
-export type TrackWho = { personId: string | null; workspaceId: string };
+/** Who an event is about: the person (null for the Workspace itself, as in the weekly job) and their Workspace (null before the person has one: a new account). */
+export type TrackWho = { personId: string | null; workspaceId: string | null };
 
 const MAX_NUMBER = 1e9;
 
@@ -53,7 +95,7 @@ export function allowedProps(event: string, props: Record<string, unknown> | und
 /** The anonymous id of a person (or, with no person, of a Workspace): HMAC-SHA256 with the server's salt, in hex. It
  * is the same every time and does not hold the id it was made from. */
 export function distinctId(salt: string, who: TrackWho): string {
-  return createHmac("sha256", salt).update(who.personId ? `person:${who.personId}` : `workspace:${who.workspaceId}`).digest("hex");
+  return createHmac("sha256", salt).update(who.personId ? `person:${who.personId}` : `workspace:${who.workspaceId ?? ""}`).digest("hex");
 }
 
 /** The body of PostHog's capture call, or null when the event may not be sent. `uuid` lets PostHog drop a repeat. */
@@ -65,7 +107,7 @@ export function captureBody(key: string, salt: string, who: TrackWho, event: str
     event,
     distinct_id: distinctId(salt, who),
     ...(uuid ? { uuid } : {}),
-    properties: { ...kept, $groups: { workspace: who.workspaceId }, $process_person_profile: false, $ip: null, $lib: "ziffr-server" },
+    properties: { ...kept, ...(who.workspaceId ? { $groups: { workspace: who.workspaceId } } : {}), $process_person_profile: false, $ip: null, $lib: "ziffr-server" },
   };
 }
 
@@ -126,4 +168,18 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
   } catch {
     // Analytics never fails a request.
   }
+}
+
+/** Counts the tool calls in one MCP request body (a message or a batch, at most 10 counted): only the tool's name from the fixed list, never its arguments.
+ * Counted once the credential is accepted, not once the tool succeeded. */
+export function trackMcpCalls(who: TrackWho, body: unknown): void {
+  for (const m of (Array.isArray(body) ? body : [body]).slice(0, 10)) {
+    const r = m as { method?: unknown; params?: { name?: unknown } } | null;
+    if (r?.method === "tools/call") track(who, "mcp_call", { tool: mcpToolWord(r.params?.name) });
+  }
+}
+
+/** Counts a new account, with how it signed in as one of a few words ("google", "email", else "other"). No Workspace yet, so no group. */
+export function trackAccountCreated(personId: string, provider: unknown): void {
+  track({ personId, workspaceId: null }, "account_created", { method: provider === "google" || provider === "email" ? provider : "other" });
 }
