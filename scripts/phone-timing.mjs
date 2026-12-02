@@ -2,11 +2,11 @@
 // The phone timing budget (phone-first ticket #1836; GLOSSARY: Metric, Workspace): the five jobs of the phone walk
 // (docs/guides/phone-screens.md) timed on a PRODUCTION build with a throttled phone: 390x844, touch, 4x CPU, Fast 4G
 // (170 ms, 9 Mbit/s). Dev timings are only relative and are not the gate. A release checklist runs it (CONTRIBUTING.md,
-// "Versions and releases"); it is not part of CI, because a shared runner is too noisy for a 100 ms budget.
+// "Versions and releases"); it is not part of CI, because a shared runner is too noisy for a tight budget.
 //
 //   pnpm --filter @ziffr/web build && pnpm --filter @ziffr/web start        (a production build, with a Workspace that has data)
 //   node scripts/phone-timing.mjs --state owner.json [--url http://localhost:3000] [--runs 5]
-//        [--first 100] [--done 1000] [--glance /] [--give /submit/<code>] [--approve /actions/<id>]
+//        [--first 300] [--done 1000] [--glance /] [--give /submit/<code>] [--approve /actions/<id>]
 //        [--thread /actions/<id>] [--metric /metrics/<id>]
 //
 // --state is a Playwright storage state of a signed-in person (page.context().storageState({ path })); use one who
@@ -15,8 +15,10 @@
 // rather than passing unmeasured. Per job it reports the median of --runs loads (the first, cold one is dropped):
 //   first = first contentful paint (the first visible response), done = the page has stopped changing (a skeleton or
 //   aria-busy region gone, and no change to the page for 800 ms).
-// Exit code 1 when any job's first or done median is over its budget (defaults: 100 ms and 1000 ms, the targets of the
-// phone-first plan), or a page could not be measured. The URL must be localhost or https, and only that origin is visited.
+// Exit code 1 when any job's first or done median is over its budget (defaults: 300 ms and 1000 ms), or a page could
+// not be measured. The first-paint default is 300 ms, not the 100 ms target of the phone-first plan: the emulated Fast 4G
+// adds ~170 ms of latency to every request, so 100 ms can never pass here. 100 ms stays the target for a real phone;
+// pass --first 100 to check against it. The URL must be localhost or https, and only that origin is visited.
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -68,7 +70,7 @@ async function main() {
   if (!args.state || !existsSync(args.state)) throw new Error("--state <storage state file of a signed-in person> is required");
   const base = args.url || "http://localhost:3000";
   const runs = Math.max(2, Number(args.runs || 5));
-  const budget = { first: Number(args.first || 100), done: Number(args.done || 1000) };
+  const budget = { first: Number(args.first || 300), done: Number(args.done || 1000) };
   const { chromium, devices } = createRequire(`${ROOT}apps/web/package.json`)("@playwright/test");
 
   const browser = await chromium.launch();
