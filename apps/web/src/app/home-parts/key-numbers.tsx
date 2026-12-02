@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type { KeyNumbers } from "@ziffr/core/home-key-numbers";
 import { health } from "@ziffr/core/format";
+import { LinkPressed } from "@/components/link-pressed";
 import { Card } from "@/components/ui/card";
 import { Change, TargetChip } from "@/components/target-chip";
 import { Sparkline } from "@/views/sparkline";
@@ -32,7 +33,7 @@ export function KeyNumbersSection({ numbers }: { numbers: KeyNumbers }) {
             return (
               <li key={r.slug} className={`${GRID} group relative flex flex-col gap-2 border-b px-4 py-3 last:border-0 hover:bg-muted`}>
                 <div className="min-w-0">
-                  <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="line-clamp-2 font-medium no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 group-hover:underline">{r.name}</Link>
+                  <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="line-clamp-2 font-medium no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 group-hover:underline">{r.name}<LinkPressed /></Link>
                 </div>
                 <div className="min-w-0">
                   <div className="fig text-base font-medium whitespace-nowrap">{r.valueWords}</div>
