@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { track } from "./analytics";
 import { refuseInDemo } from "./demo";
 import { legalLinks } from "./legal-links";
 import { assertMayLeave, heldBack, isPracticeWorkspace } from "./practice";
@@ -106,6 +107,7 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
   );
   if (error) throw new Error("Teams could not be connected.");
   await audit({ workspaceId, personId, role }, { kind: "teams.connected", object: { type: "workspace", id: workspaceId } });
+  track({ personId, workspaceId }, "connector_connected", { kind: "teams" });
   return { outcome: "connected", workspaceId, workspaceName: workspace.data.name as string };
 }
 

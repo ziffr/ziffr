@@ -13,6 +13,7 @@ import { STOPPED_REASON, STOPPED_SELF, type PromptWay } from "./prompt-route";
 import { CONNECTORS } from "./connectors/index";
 import type { ConnectorId } from "./connectors/types";
 import { db } from "./db";
+import { track } from "./analytics";
 import { refuseInDemo } from "./demo";
 import { holdFor, quietHours } from "./quiet-hours";
 import { loopOf, IN_SOURCES } from "./first-metric-loop";
@@ -311,5 +312,6 @@ export async function sendFirstMetricValue(actor: Actor, text: string): Promise<
   const guide = await guideRow(actor);
   if (!guide?.firstMetricId) throw new Error("Choose a Metric to try first.");
   const r = await recordOwnValue(actor, guide.firstMetricId, { value: String(text ?? "") });
+  if (r.ok) track(actor, "first_steps_step_done", { step: "first_value" });
   return { ok: r.ok, detail: r.detail };
 }

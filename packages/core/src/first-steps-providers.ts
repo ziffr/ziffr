@@ -9,6 +9,7 @@
 import { Refused, type Actor } from "./actor";
 import { askingHour, addDaysTo, nextAskingDay, nextAskingRun } from "./asking-schedule";
 import { db } from "./db";
+import { track } from "./analytics";
 import { linkTo } from "./deliveries";
 import { yearStartFor } from "./fiscal-year";
 import { assertFirstSteps, ASK_NOBODY, firstStepsGuide, firstStepsProgress, madeMetrics, sentByPeople, type MadeMetric } from "./first-steps-value";
@@ -232,6 +233,7 @@ export async function chooseProviders(actor: Actor, input: unknown, transport?: 
   if (!guide.chosenAt) {
     const { error } = await db().from("setup_guides").update({ providers_chosen_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId);
     if (error) throw new Error("Your choice could not be saved.");
+    track(actor, "first_steps_step_done", { step: "who_sends" });
   }
   if (!colleague) return { choice, lines: [], link: null };
   const when = colleague.state === "asked" ? await firstAsk(actor, await madeMetrics(actor, guide.chosenAt).then((all) => all.filter(sentByPeople))) : null;

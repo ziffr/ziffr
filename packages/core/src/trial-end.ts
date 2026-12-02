@@ -7,6 +7,7 @@
 import { closeForSystem } from "./system-closes";
 import { sendWebhooksNow } from "./webhook-send";
 import { db } from "./db";
+import { track } from "./analytics";
 import { openNames, openRows } from "./sealed-columns";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { deliverNotice } from "./deliveries";
@@ -151,6 +152,7 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
+    track({ personId: null, workspaceId: w.id as string }, "trial_ended", { outcome: "expired" });
   }
   return data?.length ?? 0;
 }
@@ -314,6 +316,7 @@ export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean 
   // Fail closed like the cleanup: with the setting unreadable, an ended trial might be one to keep.
   if (trialThen(await settingsInEffectStrict()) === "keep") throw new Forbidden("Trials are kept here, not deleted.");
   await deleteTrial(actor.workspaceId);
+  track(actor, "trial_ended", { outcome: "ended_early" });
   const { count, error } = await db().from("memberships").select("workspace_id", { count: "exact", head: true }).eq("user_id", actor.personId);
   if (error) throw new Error("The Workspace is deleted. Sign in again to go on.");
   return { accountKept: (count ?? 0) > 0 };

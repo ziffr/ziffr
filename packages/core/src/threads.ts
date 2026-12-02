@@ -1,6 +1,7 @@
 // Thread replies (GLOSSARY: Thread, Correction), wherever they are written: in Ziffr or answered through a Connector.
 // Every function looks the Action up in one Workspace only.
 import { db } from "./db";
+import { track } from "./analytics";
 import { insertSealed } from "./sealed-columns";
 import { deliver } from "./deliveries";
 import { changeActionState } from "./action-state";
@@ -55,6 +56,8 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     via_webhook_id: opts.viaWebhookId ?? null,
   }]);
   const messageId = Number(message?.id) || null;
+  // A comment is a reply in a Thread; "on" says what the Thread is about, no more (Metric and period, a Metric, or neither).
+  track({ personId: authorId, workspaceId: ws }, "comment_posted", { on: a.metric_id && a.period_start ? "value" : a.metric_id ? "metric" : "other" });
   // The Assignee replying moves an open Action to answered; not an Approval or Self-check, which only their own
   // commands decide: answered, it could no longer be decided and the value would wait for good. The change tells the
   // Webhooks (with the reply); a reply that changes no state is an update of its own.

@@ -6,6 +6,7 @@ import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArrivin
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
 import { db } from "./db";
+import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
@@ -313,6 +314,10 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
   if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
+  // The one place every way in ends (Slack, mail, form, API, MCP, Feeds, Prompt replies): counted once per accepted value, never its words or number.
+  // MCP calls arrive here as the API (the MCP Server calls it with an Access Key); mcp_call counts them at the door instead.
+  const channel = channelWord(input.source, feed !== null);
+  if (result.ok && !preview && channel) track({ personId: senderId, workspaceId }, "value_submitted", { channel, on_time: period === current || period === form.asked || period === (prompt as { period_start?: string } | null)?.period_start });
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
   if (result.ok && !preview && filled) result.detail = await settleFilled(workspaceId, { metric, period, value: fv(value), when, forId: filled.forId, by: filled.by, as: filled.as, awayBy: filled.awayBy, observationId: Number(data.observation_id), source: input.source, forName: profiles.find((p) => p.id === filled!.forId)?.name, detail: result.detail });

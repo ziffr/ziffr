@@ -3,6 +3,7 @@ import "server-only";
 // In Demo Mode a visitor needs no account; the "view as" cookie decides which demo person they are (see viewer.ts).
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { trackAccountCreated } from "@ziffr/core/analytics";
 import { createServerClient } from "@supabase/ssr";
 import { authSettings } from "./auth-settings";
 import { db } from "./db";
@@ -111,13 +112,15 @@ export const personFor = cache(async (user: SessionAccount): Promise<string> => 
   // The address is kept only when the way of signing in proves it, and nobody else holds it yet; otherwise none, so
   // nobody is reached at, or matched by, an address they may not own.
   const { data: taken } = proven ? await db.from("profiles").select("id").eq("email", proven).maybeSingle() : { data: null };
-  const { error } = await db.from("profiles").upsert(
+  const { data: made, error } = await db.from("profiles").upsert(
     { id: crypto.randomUUID(), auth_user_id: user.id, name, email: taken ? null : proven, role: "", color: PERSON_COLORS[Math.floor(Math.random() * PERSON_COLORS.length)] },
     { onConflict: "auth_user_id", ignoreDuplicates: true },
-  );
+  ).select("id");
   if (error) throw new Error("Your account could not be set up. Try signing in again.");
   // Read back: when two requests raced, both get the one person that was stored.
   const person = await linkedPerson(user.id);
   if (!person || person.erased) throw new Error("Your account could not be set up. Try signing in again.");
+  // Only the request that stored the person counts the account; the way of signing in is one word, no address or name.
+  if (made?.length) trackAccountCreated(person.personId, user.app_metadata?.provider);
   return person.personId;
 });

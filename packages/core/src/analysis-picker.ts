@@ -5,6 +5,7 @@
 // an id for one gets the same words as an id that does not exist. What the browser sends (ids, settings) is untrusted: read with limits in
 // method-picker-run.ts and refused in words. The screen only calls these.
 import type { Actor } from "./actor";
+import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
 import { yearStartOf } from "./fiscal-year";
@@ -216,6 +217,8 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   // The picker asks for the picture of the result (result-chart.ts): drawn from the very numbers of the sentence, of the Metrics the person chose and sees.
   const takeaway = runEntry(entry, { ...world, ctx: { ...world.ctx, charts: true } }, { slots, settings: settings.settings });
   const main = all.slice(0, entry.widget === "correlation" ? 2 : 1);
+  // A question asked of the Analysis Canvas and answered: the Method is not sent, only that a Takeaway was opened.
+  track(actor, "takeaway_opened");
   return {
     ok: true,
     entry: entry.id,

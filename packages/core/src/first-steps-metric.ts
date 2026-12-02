@@ -6,6 +6,7 @@
 import { type Actor, Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
+import { track } from "./analytics";
 import { ownersFirstSteps } from "./first-steps";
 import { FIRST_METRIC_NAME_FIELD, OWN_PERIODS, OWN_POLARITIES, OWN_UNITS, SUGGESTED_PERIODS, type FirstMetricPick, type OwnUnit } from "./first-steps-screens";
 import { createMetric, type MetricInput } from "./metrics";
@@ -175,6 +176,7 @@ export async function makeFirstMetric(actor: Actor, input: unknown): Promise<{ m
       await keepAsFirst(actor.workspaceId, metricId);
     }
     await putOnDashboard(actor, metricId);
+    if (!there) track(actor, "first_steps_step_done", { step: "first_metric" });
     return { metricId, made: !there };
   } finally {
     // Free to press again at once, whether it worked or not.

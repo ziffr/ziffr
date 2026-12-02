@@ -5,6 +5,7 @@
 import { assertCan, can, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { track } from "./analytics";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramToken, telegramWebhookSecret, TelegramError } from "./telegram-api";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -118,4 +119,5 @@ export async function setTelegramEnabled(actor: Actor, on: boolean): Promise<voi
   const { error } = await db().from("telegram_workspaces").upsert({ workspace_id: actor.workspaceId, enabled: on, changed_by: actor.personId, changed_at: new Date().toISOString() });
   if (error) throw new Error("Telegram could not be switched.");
   await audit(actor, { kind: on ? "telegram.turned_on" : "telegram.turned_off", object: { type: "workspace", id: actor.workspaceId } });
+  if (on) track(actor, "connector_connected", { kind: "telegram" });
 }

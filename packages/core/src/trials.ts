@@ -4,6 +4,7 @@
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
 import { db } from "./db";
+import { track } from "./analytics";
 import { Forbidden } from "./actor";
 import { hostedByCloud } from "./installation-days";
 import { settingsInEffect, settingsInEffectStrict, storedSettings } from "./settings-in-effect";
@@ -91,7 +92,9 @@ export async function createTrialWorkspace(personId: string, name: string, setti
   const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max });
   if (error || typeof data !== "string") throw new Error("The workspace could not be created.");
   if (isRefusal(data)) throw new TrialRefused(data);
-  return data.slice("ok:".length);
+  const workspaceId = data.slice("ok:".length);
+  track({ personId, workspaceId }, "trial_started");
+  return workspaceId;
 }
 
 /** What New workspace tells a person before they fill anything in: whether Ziffr would refuse them, and the words to
@@ -140,6 +143,8 @@ export function trialThen(env: Record<string, string | undefined>): "delete" | "
 export async function keepTrial(workspaceId: string): Promise<boolean> {
   const { data, error } = await db().rpc("keep_trial", { p_workspace: workspaceId });
   if (error) throw new Error("The trial could not be kept.");
+  // Kept because its Owner subscribed: the trial turned into a customer.
+  if (data === true) track({ personId: null, workspaceId }, "trial_ended", { outcome: "converted" });
   return data === true;
 }
 

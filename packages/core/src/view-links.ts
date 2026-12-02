@@ -41,6 +41,7 @@ import { allowedNow, restsNow } from "./total-parts";
 import { restsOnTotal } from "./totals";
 import { withoutUnseenInputs } from "./formula";
 import { assertMayLeave } from "./practice";
+import { track } from "./analytics";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
 export const MAX_DAYS = 90;
@@ -497,6 +498,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
   // Never the token: whoever reads the record must not be able to open the link from it.
   await audit(actor, { kind: "view_link.created", object: { type, id, name: view.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: Boolean(input?.frozen), show_names: input?.showNames === true, expires_on: expires, metrics: view.data.metrics.length } });
+  track(actor, "share_created", { kind: "view_link", on: type });
   return token;
 }
 
@@ -536,6 +538,7 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
   await audit(actor, { kind: "view_link.created", object: { type: "dashboard", id: dashboardId, name: s.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: true, show_names: input?.showNames === true, snapshot_id: snapshotId, period: s.label, expires_on: expires, metrics: s.data.metrics.length } });
+  track(actor, "share_created", { kind: "view_link", on: "dashboard" });
   return token;
 }
 

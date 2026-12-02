@@ -3,6 +3,7 @@
 // answered, where the way allows (Slack and Telegram messages are edited, an email cannot be: its form link says so).
 // Internal to the core: the caller has read the Prompt and the value was accepted for its Submitter.
 import { db } from "./db";
+import { answerWait, channelWord, track } from "./analytics";
 import { CONNECTORS } from "./connectors/index";
 import { slackEscape } from "./connectors/slack";
 import { callSlack } from "./slack-api";
@@ -28,8 +29,11 @@ export async function answerSourceOf(d: { id: number; workspace_id: string }, pr
  * allows, edited to say where and what ("Answered on Telegram: 3"). `said` holds only the person's own value and the
  * Metric they were asked about, and goes only to their own chats. */
 export async function closePrompt(ws: string, promptId: number, source: SourceId, said: string): Promise<boolean> {
-  const { data: claimed } = await db().from("prompts").update({ answered_at: new Date().toISOString(), answered_source: source }).eq("id", promptId).eq("workspace_id", ws).is("answered_at", null).select("id");
+  const { data: claimed } = await db().from("prompts").update({ answered_at: new Date().toISOString(), answered_source: source }).eq("id", promptId).eq("workspace_id", ws).is("answered_at", null).select("id, sent_at");
   if (!claimed?.length) return false;
+  // How long it waited, as a word; who answered and what is never sent.
+  const channel = channelWord(source);
+  if (channel) track({ personId: null, workspaceId: ws }, "prompt_answered", { channel, minutes_to_answer: answerWait((Date.now() - new Date(String(claimed[0].sent_at)).getTime()) / 60000) });
   const { data: siblings } = await db().from("deliveries").select("id, connector, mail_state, status, recipient_id, provider_id, slack_channel, slack_ts, telegram_chat_id, telegram_message_id")
     .eq("workspace_id", ws).eq("prompt_id", promptId).eq("kind", "prompt");
   const text = `Answered on ${SOURCE_LABEL[source]}: ${said}`;
