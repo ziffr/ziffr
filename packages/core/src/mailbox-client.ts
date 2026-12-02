@@ -11,10 +11,12 @@ export type MailboxMessage = { uid: number; size: number; flagged: boolean; mess
 
 /** One open connection to the Mailbox's inbox. */
 export interface MailboxSession {
-  /** The messages not yet seen, oldest first, at most MAILBOX_SCAN_LIMIT of them, summarised from their envelopes only. */
-  unseen(): Promise<MailboxMessage[]>;
-  /** The messages that carry the flag held replies are given. */
-  flagged(): Promise<MailboxMessage[]>;
+  /** The numbering this mailbox uses (UIDVALIDITY: when it changes, every UID means something else) and the highest UID in it now. */
+  info(): { uidValidity: number; top: number };
+  /** The messages with a UID above `uid`, seen or not, oldest first, at most `limit`, summarised from their envelopes only. */
+  after(uid: number, limit: number): Promise<MailboxMessage[]>;
+  /** The messages at these UIDs (the ones that no longer exist are left out), summarised from their envelopes only. */
+  messages(uids: number[]): Promise<MailboxMessage[]>;
   /** The whole message, or null when it is larger than `maxBytes`. */
   source(uid: number, maxBytes: number): Promise<Uint8Array | null>;
   /** Marks a message seen and flagged, so it is not taken again and the person can tell it waits. */
@@ -31,8 +33,8 @@ export type MailboxTarget = { address: string; servername?: string; port: number
 /** Opens a session; the real one is imapflowConnector, tests put in a fake. */
 export type MailboxConnector = (target: MailboxTarget) => Promise<MailboxSession>;
 
-/** The most envelopes looked at in one run: a mailbox with a great deal of other mail in it is not read to its end. */
-export const MAILBOX_SCAN_LIMIT = 500;
+/** The most envelopes looked at in one run: a mailbox with a great deal of other mail in it is read a part at a time, from the place the last run reached. */
+export const MAILBOX_SCAN_LIMIT = 200;
 
 type Failing = { authenticationFailed?: boolean; code?: string; responseText?: string; message?: string };
 
@@ -86,13 +88,17 @@ export const imapflowConnector: MailboxConnector = async (t) => {
     return out.sort((a, b) => a.uid - b.uid);
   };
   return {
-    async unseen() {
-      const found = (await client.search({ seen: false }, { uid: true })) || [];
-      return summarise(found.sort((a, b) => a - b).slice(0, MAILBOX_SCAN_LIMIT));
+    info() {
+      const box = client.mailbox as { uidValidity?: bigint | number; uidNext?: number } | false;
+      return { uidValidity: box ? Number(box.uidValidity ?? 0) : 0, top: box ? Math.max(0, Number(box.uidNext ?? 1) - 1) : 0 };
     },
-    async flagged() {
-      const found = (await client.search({ flagged: true }, { uid: true })) || [];
-      return summarise(found.slice(0, MAILBOX_SCAN_LIMIT));
+    async after(uid, limit) {
+      // `N:*` always answers with the last message even when it is below N, so what is not above `uid` is dropped here.
+      const found = (await client.search({ uid: `${uid + 1}:*` }, { uid: true })) || [];
+      return summarise(found.filter((u) => u > uid).sort((a, b) => a - b).slice(0, limit));
+    },
+    async messages(uids) {
+      return summarise(uids.slice(0, MAILBOX_SCAN_LIMIT));
     },
     async source(uid, maxBytes) {
       const { content } = await client.download(String(uid), undefined, { uid: true, maxBytes: maxBytes + 1 });

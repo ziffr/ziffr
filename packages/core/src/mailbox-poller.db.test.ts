@@ -3,15 +3,17 @@
 // committed, a message with no valid token left alone, a duplicate Message-ID deleted without a second record, a held reply
 // kept and later deleted with the person told, a refusal for a message too large, nothing deleted when the mailbox cannot be
 // reached, the host checked again on every connection, the limit of 50 a run, and Health with its notices to the
-// Installation Admins.
+// Installation Admins. Also: the place the run keeps (a window full of mail left alone never hides a new reply, a new
+// UIDVALIDITY starts from the top), a copy deleted before it counts, a limited reply kept up to 24 hours, an unknown token
+// not even downloaded, the lease, and a held reply settled and deleted only by its own id and place.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
-import { MAX_INBOUND_BYTES, type InboundEmail, type InboundOutcome } from "./inbound-email";
+import { MAX_INBOUND_BYTES, receiveEmail, type InboundEmail, type InboundOutcome } from "./inbound-email";
 import { mailboxReplyAddress } from "./mailbox";
 import { type MailboxConnector, type MailboxMessage, type MailboxSession } from "./mailbox-client";
-import { FAILURES_BEFORE_TELLING, HELD_MAILBOX_DAYS, REPLIES_PER_RUN, repliesJob, type RepliesDeps } from "./mailbox-poller";
+import { FAILURES_BEFORE_TELLING, HELD_MAILBOX_DAYS, LIMITED_MAILBOX_HOURS, REPLIES_PER_RUN, repliesJob, type RepliesDeps } from "./mailbox-poller";
 import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
 import { valuesOf, workspace } from "./test/db-fixtures";
 
@@ -33,25 +35,37 @@ afterAll(async () => {
   forgetStoredSettings();
 });
 const cleanups: (() => Promise<void>)[] = [];
-beforeEach(async () => { forgetStoredSettings(); await db().from("mailbox_health").delete().eq("id", 1); });
+beforeEach(async () => {
+  forgetStoredSettings();
+  await db().from("mailbox_health").delete().eq("id", 1);
+  await db().from("mailbox_state").delete().eq("id", 1);
+  await db().from("mailbox_pending").delete().gte("uid", 0);
+  await db().from("mailbox_held").delete().gte("id", 0);
+  await db().from("mailbox_seen").delete().gte("seen_at", "2000-01-01");
+});
 afterEach(async () => { delete process.env.ZIFFR_INBOUND_AUTHSERV_ID; for (const c of cleanups.splice(0)) await c(); });
 
-type Fake = { uid: number; raw: string; size?: number; flagged?: boolean; seen?: boolean; from?: string | null; to: string[]; messageId?: string | null };
+type Fake = { uid: number; raw: string; size?: number; flagged?: boolean; from?: string | null; to: string[]; messageId?: string | null };
 /** A mailbox in memory that answers as the real one does and keeps what was done to it. */
-function fakeMailbox(messages: Fake[]) {
+function fakeMailbox(messages: Fake[], uidValidity = 7) {
   const removed: number[] = [];
   const held: number[] = [];
+  const downloaded: number[] = [];
+  const afterCalls: number[] = [];
+  const box = { uidValidity };
+  const live = () => messages.filter((m) => !removed.includes(m.uid));
+  const summary = (m: Fake): MailboxMessage => ({ uid: m.uid, size: m.size ?? m.raw.length, flagged: Boolean(m.flagged), messageId: m.messageId === undefined ? `<m${m.uid}@client.test>` : m.messageId, from: m.from ?? null, to: m.to });
   const session: MailboxSession = {
-    async unseen() { return messages.filter((m) => !m.seen && !removed.includes(m.uid)).map(summary); },
-    async flagged() { return messages.filter((m) => m.flagged && !removed.includes(m.uid)).map(summary); },
-    async source(uid, max) { const m = messages.find((x) => x.uid === uid)!; return m.raw.length > max ? null : new TextEncoder().encode(m.raw); },
-    async hold(uid) { held.push(uid); const m = messages.find((x) => x.uid === uid)!; m.seen = true; m.flagged = true; },
+    info() { return { uidValidity: box.uidValidity, top: messages.reduce((t, m) => Math.max(t, m.uid), 0) }; },
+    async after(uid, limit) { afterCalls.push(uid); return live().filter((m) => m.uid > uid).sort((a, b) => a.uid - b.uid).slice(0, limit).map(summary); },
+    async messages(uids) { return live().filter((m) => uids.includes(m.uid)).map(summary); },
+    async source(uid, max) { downloaded.push(uid); const m = messages.find((x) => x.uid === uid)!; return m.raw.length > max ? null : new TextEncoder().encode(m.raw); },
+    async hold(uid) { held.push(uid); const m = messages.find((x) => x.uid === uid)!; m.flagged = true; },
     async remove(uid) { removed.push(uid); },
     async close() {},
   };
-  const summary = (m: Fake): MailboxMessage => ({ uid: m.uid, size: m.size ?? m.raw.length, flagged: Boolean(m.flagged), messageId: m.messageId === undefined ? `<m${m.uid}@client.test>` : m.messageId, from: m.from ?? null, to: m.to });
   const connect = vi.fn<MailboxConnector>(async () => session);
-  return { removed, held, connect, messages };
+  return { removed, held, downloaded, afterCalls, connect, messages, box };
 }
 
 const deps = (over: RepliesDeps = {}): RepliesDeps => ({ resolve: async () => ({ address: "203.0.113.7", servername: "imap.example.test" }), tellAdmins: async () => {}, tellPerson: async () => {}, answer: async () => {}, ...over });
@@ -120,9 +134,38 @@ describe("repliesJob", () => {
       { uid: 1, raw: p.raw("twice"), to: [p.to], from: p.annMail, messageId: "<twice@client.test>" },
       { uid: 2, raw: p.raw("twice"), to: [p.to], from: p.annMail, messageId: "<twice@client.test>" },
     ]);
-    const run = await repliesJob({ ...deps(), connect: box.connect });
+    const receive = vi.fn((e: InboundEmail) => receiveEmail(e));
+    const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(run).toMatchObject({ taken: 2, deleted: 2 });
     expect(await valuesOf(p.m.id)).toHaveLength(1);
+    // The copy was deleted before receiveEmail saw it, so it used nothing of the sender's hourly limit and was not even downloaded.
+    expect(receive).toHaveBeenCalledOnce();
+    expect(box.downloaded).toEqual([1]);
+    expect(box.removed).toEqual([1, 2]);
+  });
+
+  it("does not let a stranger's copy with the same Message-ID take the place of the person's own", async () => {
+    const p = await prompted();
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "wrong_sender");
+    const box = fakeMailbox([
+      { uid: 1, raw: p.raw("same"), to: [p.to], from: p.annMail, messageId: "<same@client.test>" },
+      { uid: 2, raw: p.raw("same"), to: [p.to], from: "stranger@example.test", messageId: "<same@client.test>" },
+    ]);
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(receive).toHaveBeenCalledTimes(2);
+  });
+
+  it("deletes a second copy of a held reply and leaves the held one flagged", async () => {
+    const p = await prompted();
+    const receive = vi.fn((e: InboundEmail) => receiveEmail(e));
+    const box = fakeMailbox([
+      { uid: 1, raw: p.raw("hh", "17", false), to: [p.to], from: p.annMail, messageId: "<hh@client.test>" },
+      { uid: 2, raw: p.raw("hh", "17", false), to: [p.to], from: p.annMail, messageId: "<hh@client.test>" },
+    ]);
+    const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(run).toMatchObject({ held: 1, deleted: 1 });
+    expect(receive).toHaveBeenCalledOnce();
+    expect(box.removed).toEqual([2]);
   });
 
   it("keeps a held reply flagged, deletes it after 14 days and tells the person", async () => {
@@ -148,16 +191,50 @@ describe("repliesJob", () => {
     expect((await db().from("mailbox_held").select("message_id").eq("message_id", "<held@client.test>")).data).toEqual([]);
   });
 
-  it("deletes a held reply the person confirmed, without telling them", async () => {
+  it("deletes a held reply when its own held reply is gone, without telling the person; another confirmation of theirs settles nothing", async () => {
     const p = await prompted();
     const box = fakeMailbox([{ uid: 1, raw: p.raw("conf", "17", false), to: [p.to], from: p.annMail, messageId: "<conf@client.test>" }]);
     const tellPerson = vi.fn(async () => {});
     await repliesJob({ ...deps({ tellPerson }), connect: box.connect });
+    const { data: row } = await db().from("mailbox_held").select("reply_id").eq("message_id", "<conf@client.test>").single();
+    expect(row!.reply_id).not.toBeNull();
+    // A confirmation of some other reply of the same person does not settle this one.
     await db().from("audit_events").insert({ workspace_id: p.w.id, actor_id: p.ann, actor_name: "Ann", kind: "email_reply.confirmed" });
+    expect((await repliesJob({ ...deps({ tellPerson }), connect: box.connect })).heldDeleted).toBe(0);
+    expect(box.removed).toEqual([]);
+    // Its own held reply is confirmed (deleted): now it is settled.
+    await db().from("held_replies").delete().eq("id", row!.reply_id);
     const run = await repliesJob({ ...deps({ tellPerson }), connect: box.connect });
     expect(run.heldDeleted).toBe(1);
     expect(box.removed).toEqual([1]);
     expect(tellPerson).not.toHaveBeenCalled();
+  });
+
+  it("deletes a held reply only where the message at its place is still the same one, flagged, whatever its Message-ID looks like", async () => {
+    const p = await prompted();
+    const weird = "<a),message_id.neq.x,(b@client.test>";
+    const box = fakeMailbox([
+      { uid: 1, raw: p.raw("w1", "17", false), to: [p.to], from: p.annMail, messageId: weird },
+      { uid: 2, raw: p.raw("w2", "17", false), to: [p.to], from: p.annMail, messageId: "<w2@client.test>" },
+    ]);
+    await repliesJob({ ...deps(), connect: box.connect });
+    expect(box.held).toEqual([1, 2]);
+    // The message at uid 2 is now another one (the folder was changed under us): it must not be deleted.
+    box.messages[1].messageId = "<other@client.test>";
+    const later = Date.now() + (HELD_MAILBOX_DAYS * 86_400 + 60) * 1000;
+    const swept = await repliesJob({ ...deps(), connect: box.connect, now: () => later });
+    expect(swept.heldDeleted).toBe(1);
+    expect(box.removed).toEqual([1]);
+    expect((await db().from("mailbox_held").select("id")).data).toEqual([]);
+  });
+
+  it("clears a held row 14 days old even when its message was never flagged", async () => {
+    const p = await prompted();
+    await db().from("mailbox_held").insert({ message_id: "<never@client.test>", workspace_id: p.w.id, recipient_id: p.ann, held_at: new Date(Date.now() - 15 * 86_400_000).toISOString(), uid: null, uidvalidity: null });
+    const box = fakeMailbox([]);
+    await repliesJob({ ...deps(), connect: box.connect });
+    expect((await db().from("mailbox_held").select("id")).data).toEqual([]);
+    expect(box.removed).toEqual([]);
   });
 
   it("answers a message that is too large, but only to the person it belongs to, then deletes it", async () => {
@@ -190,6 +267,12 @@ describe("repliesJob", () => {
     const run = await repliesJob({ ...deps({ receive: async () => { throw new Error("The email could not be recorded."); } }), connect: box.connect });
     expect(run).toMatchObject({ state: "ok", errors: 1, deleted: 0 });
     expect(box.removed).toEqual([]);
+    // It is kept by its place and taken up again, though the run's place has moved on.
+    expect((await db().from("mailbox_pending").select("uid, kind")).data).toEqual([{ uid: 1, kind: "retry" }]);
+    const again = await repliesJob({ ...deps({ receive: async () => "recorded" }), connect: box.connect });
+    expect(again.deleted).toBe(1);
+    expect(box.removed).toEqual([1]);
+    expect((await db().from("mailbox_pending").select("uid")).data).toEqual([]);
   });
 
   it(`takes at most ${REPLIES_PER_RUN} messages a run and leaves the rest for the next`, async () => {
@@ -199,6 +282,8 @@ describe("repliesJob", () => {
     const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
     expect(run).toMatchObject({ taken: REPLIES_PER_RUN, deleted: REPLIES_PER_RUN, left: 2 });
     expect(receive).toHaveBeenCalledTimes(REPLIES_PER_RUN);
+    const next = await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(next).toMatchObject({ taken: 2, deleted: 2, left: 0 });
   });
 
   it("stops starting messages after its time is up", async () => {
@@ -209,6 +294,86 @@ describe("repliesJob", () => {
     const run = await repliesJob({ ...deps({ receive, seconds: 10 }), connect: box.connect, now: () => (t += 4000) });
     expect(run.left).toBeGreaterThan(0);
     expect(run.taken + run.left).toBe(5);
+  });
+
+  it("never lets mail that is left alone hide a new reply: the run keeps its place and moves past it", async () => {
+    const p = await prompted();
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "recorded");
+    const noise = Array.from({ length: 450 }, (_, i) => ({ uid: i + 1, raw: "x", to: ["someone@mail.example.test"] }));
+    const box = fakeMailbox([...noise, { uid: 451, raw: p.raw("late"), to: [p.to], from: p.annMail }]);
+    for (let i = 0; i < 4; i++) expect((await repliesJob({ ...deps({ receive }), connect: box.connect })).state).toBe("ok");
+    expect(receive).toHaveBeenCalledOnce();
+    expect(box.removed).toEqual([451]);
+    // Each run read only above the place of the one before.
+    expect(box.afterCalls.slice(0, 3)).toEqual([0, 200, 400]);
+    expect(box.afterCalls[box.afterCalls.length - 1]).toBe(451);
+  });
+
+  it("starts again from the current top, touching nothing, when the mailbox's UIDVALIDITY changes", async () => {
+    const p = await prompted();
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "recorded");
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("a"), to: [p.to], from: p.annMail }]);
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(box.removed).toEqual([1]);
+    box.box.uidValidity = 8;
+    box.messages.push({ uid: 1, raw: p.raw("b"), to: [p.to], from: p.annMail }, { uid: 2, raw: p.raw("c"), to: [p.to], from: p.annMail });
+    box.removed.length = 0;
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(receive).toHaveBeenCalledOnce();
+    expect(box.removed).toEqual([]);
+    expect((await db().from("mailbox_state").select("uidvalidity, last_uid").eq("id", 1).single()).data).toMatchObject({ uidvalidity: 8, last_uid: 2 });
+    box.messages.push({ uid: 3, raw: p.raw("d"), to: [p.to], from: p.annMail });
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(box.removed).toEqual([3]);
+  });
+
+  it("does not download or touch a message whose token no reply has, and moves past it", async () => {
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => "recorded");
+    const box = fakeMailbox([{ uid: 1, raw: "x", to: [`ziffr+${"Q".repeat(32)}@mail.example.test`], from: "a@example.test" }]);
+    const run = await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(run).toMatchObject({ state: "ok", taken: 0, deleted: 0 });
+    expect(box.downloaded).toEqual([]);
+    expect(box.removed).toEqual([]);
+    expect(receive).not.toHaveBeenCalled();
+    await repliesJob({ ...deps({ receive }), connect: box.connect });
+    expect(box.afterCalls).toEqual([0, 1]);
+  });
+
+  it("keeps a reply that was over the limit for a later run, and deletes it unanswered after 24 hours", async () => {
+    const p = await prompted();
+    const answer = vi.fn(async () => {});
+    let outcome: InboundOutcome = "limited";
+    const receive = vi.fn(async (_e: InboundEmail): Promise<InboundOutcome> => outcome);
+    const box = fakeMailbox([{ uid: 1, raw: p.raw("lim"), to: [p.to], from: p.annMail }, { uid: 2, raw: p.raw("lim2"), to: [p.to], from: p.annMail }]);
+    await repliesJob({ ...deps({ receive, answer }), connect: box.connect });
+    expect(box.removed).toEqual([]);
+    expect((await db().from("mailbox_pending").select("uid, kind").order("uid")).data).toEqual([{ uid: 1, kind: "limited" }, { uid: 2, kind: "limited" }]);
+    // Under the limit again: taken, then deleted.
+    outcome = "recorded";
+    await repliesJob({ ...deps({ receive, answer }), connect: box.connect });
+    expect(box.removed).toEqual([1, 2]);
+    expect((await db().from("mailbox_pending").select("uid")).data).toEqual([]);
+    // Another that stays limited past a day goes without an answer.
+    box.messages.push({ uid: 3, raw: p.raw("lim3"), to: [p.to], from: p.annMail });
+    outcome = "limited";
+    await repliesJob({ ...deps({ receive, answer }), connect: box.connect });
+    expect(box.removed).toEqual([1, 2]);
+    const calls = receive.mock.calls.length;
+    await repliesJob({ ...deps({ receive, answer }), connect: box.connect, now: () => Date.now() + (LIMITED_MAILBOX_HOURS * 3600 + 60) * 1000 });
+    expect(box.removed).toEqual([1, 2, 3]);
+    expect(receive.mock.calls.length).toBe(calls);
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("does not overlap with a run that holds the lease, and takes the lease again once its time is up", async () => {
+    const box = fakeMailbox([]);
+    await db().from("mailbox_state").upsert({ id: 1, lease_until: new Date(Date.now() + 120_000).toISOString() });
+    const busy = await repliesJob({ ...deps(), connect: box.connect });
+    expect(busy.state).toBe("busy");
+    expect(box.connect).not.toHaveBeenCalled();
+    await db().from("mailbox_state").update({ lease_until: new Date(Date.now() - 1000).toISOString() }).eq("id", 1);
+    expect((await repliesJob({ ...deps(), connect: box.connect })).state).toBe("ok");
+    expect((await db().from("mailbox_state").select("lease_until").eq("id", 1).single()).data!.lease_until).toBeNull();
   });
 
   it("tells the Installation Admins once after three failed runs in a row, and once when it recovers", async () => {
