@@ -54,6 +54,21 @@ describe("values due", () => {
     expect(brief(await schedule(w.actor(ben, "member"), { from: "2026-11-16", to: "2026-12-06" }, NOW))).toEqual(["value_due Revenue 2026-11-01 2026-12-03"]);
   });
 
+  it("asks only for the periods it may list: a value of another Metric or of a period long gone changes nothing", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const wf = await workflow(w, sara);
+    const a = await w.metric(sara, { name: "Revenue", created_at: "2026-09-01T00:00:00Z", workflow_id: wf });
+    const b = await w.metric(sara, { name: "Costs", created_at: "2026-09-01T00:00:00Z", workflow_id: wf });
+    await token(a.id, ben); await token(b.id, ben);
+    // Costs has October and September; Revenue has only September: October stays due for Revenue alone.
+    await w.value(b.id, "2026-10-01", 5, ben); await w.value(b.id, "2026-09-01", 4, ben); await w.value(a.id, "2026-09-01", 10, ben);
+    expect(brief(await schedule(w.actor(ben, "member"), { from: "2026-11-16", to: "2026-12-06" }, NOW)).sort()).toEqual([
+      "value_due Costs 2026-11-01 2026-12-03",
+      "value_due Revenue 2026-10-01 2026-11-04 overdue 11",
+      "value_due Revenue 2026-11-01 2026-12-03",
+    ]);
+  });
+
   it("lists a period that ended before the Metric existed where the person was asked for it", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
     const m = await w.metric(sara, { name: "Commit", period: "week", created_at: "2026-11-18T00:00:00Z", workflow_id: await workflow(w, sara, { dueWorkingDays: 2, steps: [] }) });
