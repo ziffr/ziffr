@@ -11,7 +11,6 @@ import { DemoTextRefused } from "./demo-visitor-words";
 import { DemoSizeRefused } from "./demo-visitor-limits";
 import { withSnapshotTurn, DEMO_SNAPSHOT_BUSY } from "./demo-snapshot-lock";
 import { visitingDemo } from "./demo-visiting";
-import { resetDemoWorkspace } from "./demo-reset";
 import { forgetStoredSettings } from "./settings-in-effect";
 import * as decks from "./decks";
 import * as dash from "./dashboards";
@@ -20,7 +19,7 @@ import { nameVersion, restoreVersion, saveNamedVersion } from "./version-history
 import { saveDeckTemplate, saveSlideLayout } from "./templates";
 import { createDeckFromTemplate } from "./deck-templates";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { demoBackToSeed } from "./test/demo-walk";
+import { demoBackToSeed, demoOpenForVisitors } from "./test/demo-walk";
 import type { Actor } from "./actor";
 
 const sara: Actor = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" };
@@ -60,7 +59,9 @@ let metric = 0;
 beforeAll(async () => {
   await assertDemoIsOnlyWorkspace();
   // A fresh demo that is open to visitors, with its showcase recorded and its seed marked done.
-  await resetDemoWorkspace({ openToVisitors: true });
+  // Through the walk's helper: a plain reset is refused within a minute of the last one, which on a database just started
+  // leaves the seed unmarked ("starting fresh") when no earlier file of the shard has reset the demo.
+  await demoOpenForVisitors();
   metric = Number((await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).limit(1).single()).data?.id);
 }, 180_000);
 

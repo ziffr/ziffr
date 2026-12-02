@@ -1,6 +1,6 @@
 // Pinned dashboards (ticket #509; GLOSSARY: Pinned Dashboard) against the real database: pinning only what the person
 // may open, the limit of eight, the order, sight lost and regained, Guests, other people and Workspaces, the demo.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { createDashboard } from "./dashboards";
 import { db } from "./db";
@@ -9,6 +9,7 @@ import { MAX_PINNED, pinDashboard, pinnedDashboards, setPinnedOrder, unpinDashbo
 import { share } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { demoFullSeed } from "./test/demo-walk";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -139,6 +140,9 @@ describe("sight", () => {
 });
 
 describe("the demo", () => {
+  // The pins are a core step of the reset, not of seed.sql: on a database just started, no file before this one in the shard may have made them.
+  beforeAll(async () => { await demoFullSeed(); }, 180_000);
+
   it("refuses with the demo's sentence, whatever is asked", async () => {
     const demo = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
     const { data } = await db().from("dashboards").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).limit(1).single();

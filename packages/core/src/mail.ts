@@ -12,6 +12,7 @@ import { archivedMetricHolds, failForGood, FORM_LINK, hashed, mayAskToResume, RE
 import { withApprovalNote } from "./internal/approval-note";
 import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
+import { MAILBOX_IS_READ, mailboxReplyAddressIf } from "./mailbox";
 import { effectiveLimit } from "./limits";
 import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -226,8 +227,9 @@ export function inboundEnabled(env: Settings): boolean {
 /** Whether replies by email come back now, by the settings in effect. */
 export const inboundOn = async (): Promise<boolean> => inboundEnabled(await settingsInEffect());
 
-/** The reply address of a Delivery's token, at the replies domain of these settings. */
-export const replyAddress = (token: string, settings: Settings) => `reply+${token}@${String(settings.ZIFFR_INBOUND_DOMAIN).toLowerCase()}`;
+/** The reply address of a Delivery's token: at the Mailbox where one is set and read (spec 0083), else at the replies domain of
+ * these settings. */
+export const replyAddress = (token: string, settings: Settings) => mailboxReplyAddressIf(MAILBOX_IS_READ, token, settings) ?? `reply+${token}@${String(settings.ZIFFR_INBOUND_DOMAIN).toLowerCase()}`;
 
 /** The state a new Delivery starts in with these settings: queued when it will really be emailed, else it stays in
  * the Outbox. */

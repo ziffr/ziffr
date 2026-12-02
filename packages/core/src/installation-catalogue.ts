@@ -7,7 +7,7 @@ import { TRIAL_LIMITS } from "./trial-limits";
 import { SLIDE_EDITOR_KEY_MAX } from "./slide-editor-license";
 
 /** A section of the Installation Settings page. */
-export type SettingsSectionId = "mail" | "replies" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
+export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
 export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number };
@@ -19,6 +19,7 @@ export type SettingsSection = { id: SettingsSectionId; title: string; purpose: s
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "mail", title: "Mail", purpose: "Every email Ziffr sends: sign-in links, requests for values, reminders, replies and invitations. Sign-in links go through it where Supabase Auth hands them to Ziffr, as Docker sets up.", ready: true },
   { id: "replies", title: "Replies by email", purpose: "People answer a request for a value, a question or a task by replying to its email. Your inbound mail provider takes the replies and forwards each one to Ziffr, signed.", ready: true },
+  { id: "mailbox", title: "Mailbox for replies", purpose: "One ordinary mailbox only for Ziffr, such as ziffr@company.com, that replies can come back to instead of through a provider that forwards them. Ziffr will read it over IMAP with TLS; the password is sealed and never shown again. Replies go to the mailbox's address with a plus and a code before the @.", ready: true },
   { id: "telegram", title: "Telegram", purpose: "A bot that asks for values and takes the answers in Telegram. Each Workspace turns it on for itself.", ready: true },
   { id: "slack", title: "Slack", purpose: "Ziffr's Slack app, which Workspaces connect to their Slack with one click.", ready: true },
   // Offered only with ZIFFR_TEAMS_PREVIEW=1 while it is being built (spec 0076).
@@ -48,6 +49,16 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "Signs what the provider forwards to Ziffr; 32 characters or more." },
   { name: "ZIFFR_INBOUND_AUTHSERV_ID", section: "replies", label: "Provider that vouches for senders", secret: false, placeholder: "mx.example.com",
     help: "The name your provider writes in Authentication-Results; with it, replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link." },
+  { name: "ZIFFR_MAILBOX_ADDRESS", section: "mailbox", label: "Mailbox address", secret: false, placeholder: "ziffr@company.com",
+    help: "The address of the mailbox, one plain address. It must accept addresses with a plus, such as ziffr+anything@company.com." },
+  { name: "ZIFFR_MAILBOX_HOST", section: "mailbox", label: "IMAP host", secret: false, placeholder: "imap.company.com",
+    help: "The host name of the IMAP server, nothing else: no port, user or ?options. Never inside this server's own network unless the server allows it." },
+  { name: "ZIFFR_MAILBOX_PORT", section: "mailbox", label: "IMAP port", secret: false, placeholder: "993",
+    help: "Empty: 993. Ziffr always uses TLS (IMAP over TLS); there is no plain-text option." },
+  { name: "ZIFFR_MAILBOX_USER", section: "mailbox", label: "User", secret: false, placeholder: "ziffr@company.com",
+    help: "What the mailbox's server asks you to sign in with; often the address." },
+  { name: "ZIFFR_MAILBOX_PASSWORD", section: "mailbox", label: "Password", secret: true,
+    help: "The mailbox's password: an app password where the provider requires one. Sealed on saving and never shown again." },
   { name: "ZIFFR_TELEGRAM_BOT_TOKEN", section: "telegram", label: "Bot token", secret: true, placeholder: "1234567890:AA…",
     help: "Make a bot with @BotFather in Telegram (/newbot) and paste the token it gives you. Ziffr checks it with Telegram and tells Telegram where to send answers." },
   { name: "ZIFFR_SLACK_CLIENT_ID", section: "slack", label: "Client ID", secret: false, placeholder: "1234567890.1234567890",
