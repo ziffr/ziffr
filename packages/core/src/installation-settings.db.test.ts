@@ -240,11 +240,14 @@ describe("the test email", () => {
   });
 
   it("answers one of a few fixed messages, never the server's code or words", async () => {
-    const a = await admin();
+    let a = await admin();
+    // The audit is add-only and stamped by the database, so the minute's limit (three) cannot be reset: every case
+    // goes through another Installation Admin, who has their own three.
+    const next = async () => { const b = await person(); await db().from("installation_admins").insert({ person_id: b.personId, added_by: a.personId }); a = b; };
     await saveInstallationSettings(a, "mail", { ZIFFR_SMTP_URL: `smtp://u:${PASSWORD}@127.0.0.1:1`, ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>" });
     await expect(sendTestEmail(a)).rejects.toThrow(TEST_EMAIL_ERRORS.port);
     const failing = (e: object) => async () => { throw Object.assign(new Error(`535 ${PASSWORD} rejected at 10.0.0.7`), e); };
-    const message = async (e: object) => ((await sendTestEmail(a, failing(e)).catch((x: Error) => x)) as Error).message;
+    const message = async (e: object) => { await next(); return ((await sendTestEmail(a, failing(e)).catch((x: Error) => x)) as Error).message; };
     expect(await message({ code: "EAUTH", responseCode: 535 })).toBe(TEST_EMAIL_ERRORS.login);
     expect(await message({ code: "EENVELOPE", responseCode: 553, command: "MAIL FROM" })).toBe(TEST_EMAIL_ERRORS.sender);
     expect(await message({ code: "EENVELOPE", responseCode: 550, command: "RCPT TO" })).toBe(TEST_EMAIL_ERRORS.recipient);
@@ -257,17 +260,17 @@ describe("the test email", () => {
 
   it("sends at most ten an hour per Installation Admin", async () => {
     const a = await admin();
+    const claim = async (id: string, perMinute: number) => (await db().rpc("claim_installation_mail_test", { p_person: id, p_actor_name: "Admin", p_kind: "setting.test_email", p_subject: "ZIFFR_SMTP_URL", p_per_minute: perMinute, p_per_hour: TEST_EMAILS_PER_HOUR })).data;
+    // The audit cannot be backdated, so the hour's limit is taken through the locked step with the minute's out of the way.
+    for (let i = 0; i < TEST_EMAILS_PER_HOUR; i++) expect(await claim(a.personId, 1000)).toBeNull();
+    expect(await claim(a.personId, 1000)).toBe("hour");
+    // With the minute's real limit the same Admin is stopped by the minute first, in plain words.
     await saveInstallationSettings(a, "mail", { ZIFFR_SMTP_URL: SMTP, ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>" });
-    const sent: string[] = [];
-    // Nine earlier ones, ten minutes ago: the minute's own limit (three) is not what stops the tenth and eleventh.
-    const earlier = new Date(Date.now() - 10 * 60_000).toISOString();
-    await db().from("installation_audit_events").insert(Array.from({ length: TEST_EMAILS_PER_HOUR - 1 }, () => ({ at: earlier, actor_id: a.personId, actor_name: "Admin", kind: "setting.test_email", subject: "ZIFFR_SMTP_URL" })));
-    await sendTestEmail(a, async (m) => { sent.push(m.to); return { messageId: "x" }; });
-    await expect(sendTestEmail(a, async () => ({ messageId: "x" }))).rejects.toThrow(/At most 10 test emails an hour/);
-    expect(sent).toHaveLength(1);
+    await expect(sendTestEmail(a, async () => ({ messageId: "x" }))).rejects.toThrow(/At most 3 tests a minute/);
     // Another Installation Admin has their own ten.
     const b = await person();
     await db().from("installation_admins").insert({ person_id: b.personId, added_by: a.personId });
+    expect(await claim(b.personId, 1000)).toBeNull();
     await expect(sendTestEmail(b, async () => ({ messageId: "x" }))).resolves.toEqual({ to: b.email });
   });
 });
@@ -328,7 +331,8 @@ describe("a mail server saved on the page, resolved", () => {
     expect(messages).toHaveLength(1);
     // The same name, now answering a private address, without the server's permission: refused, nothing sent.
     delete process.env.ZIFFR_ALLOW_PRIVATE_MAIL_HOST;
-    await expect(sendTestEmail(a)).rejects.toThrow(TEST_EMAIL_ERRORS.port);
+    // A name that turned private is answered in the plain "could not reach" words, which say nothing of the network.
+    await expect(sendTestEmail(a)).rejects.toThrow(TEST_EMAIL_ERRORS.reach);
     const again = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${a.email}"`)}`)).json() as { messages: unknown[] };
     expect(again.messages).toHaveLength(1);
   });

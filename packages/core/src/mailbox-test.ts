@@ -41,11 +41,11 @@ export type ReceiveTestDeps = {
 /** What a good test says: the plus address it used, and the mail server's name from the message, or null where the message carried none. */
 export type ReceiveTestResult = { address: string; serverName: string | null };
 
-/** The mail server's name in the topmost Authentication-Results header of a message, or null. Only a plain host name is taken. */
+/** The mail server's name in the topmost Authentication-Results header of a message, or null. Only a plain host name (with a dot, so never a lone word like "evil") is taken. */
 export function serverNameIn(headers: { key: string; value: string }[]): string | null {
   const h = headers.find((x) => x.key.toLowerCase() === "authentication-results");
   const id = h ? authResults(h.value)[0]?.split(" ")[0] : undefined;
-  return id && /^[a-z0-9.-]{1,200}$/.test(id) ? id : null;
+  return id && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id) && id.length <= 200 ? id : null;
 }
 
 async function failWith(words: string): Promise<never> {

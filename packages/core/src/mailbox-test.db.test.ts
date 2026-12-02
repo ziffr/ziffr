@@ -99,9 +99,11 @@ function fakeMailbox(opts: { arrives?: boolean; header?: string } = {}) {
 }
 const fast = (box: ReturnType<typeof fakeMailbox>, over: ReceiveTestDeps = {}): ReceiveTestDeps => ({ connect: box.connect, transport: box.transport, resolve: async () => ({ address: "93.184.216.34", servername: "imap.example.test" }), waitMs: 20, everyMs: 5, ...over });
 /** The words of a failed test; the minute's limit is cleared first so one test can try each failure. */
+// The audit is add-only, so the minute's limit cannot be reset: each failure is had by another Installation Admin.
 const failure = async (a: Awaited<ReturnType<typeof ready>>, deps: ReceiveTestDeps) => {
-  await db().from("installation_audit_events").delete().eq("actor_id", a.personId).eq("kind", "setting.test_mailbox");
-  return ((await receiveTestEmail(a, deps).catch((e: Error) => e)) as Error).message;
+  const b = await person();
+  await db().from("installation_admins").insert({ person_id: b.personId, added_by: a.personId });
+  return ((await receiveTestEmail(b, deps).catch((e: Error) => e)) as Error).message;
 };
 const recorded = async () => (await db().from("installation_mail_tests").select("*").eq("test", "receive").maybeSingle()).data;
 
@@ -139,7 +141,6 @@ describe("Receive a test email", () => {
     expect(before?.failure).toBe(RECEIVE_TEST_ERRORS.late);
     expect(JSON.stringify(before)).not.toContain(PASSWORD);
     // A later success keeps the failure on record.
-    await db().from("installation_audit_events").delete().eq("actor_id", a.personId);
     await receiveTestEmail(a, fast(fakeMailbox()));
     const after = await recorded();
     expect(after?.ok_at).not.toBeNull();
