@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { POLARITY_LABEL, targetText } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { CatalogMetric, UnitPosition } from "@ziffr/core/types";
+import { CATALOG_ALIASES, score, words } from "@/lib/metric-match";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 
 /** What the workspace's Workspace Profile says about it, for suggestions: its industry and segment keys and words. */
@@ -21,15 +22,15 @@ const suits = (c: CatalogMetric, fit: CatalogFit) =>
   Boolean(fit.industry && c.industries?.includes(fit.industry)) && (!fit.segment || !c.segments || c.segments.includes(fit.segment));
 
 /** The catalog as a searchable list of cards, grouped by category; with a Workspace Profile, a filter for the
- * Metrics written for its industry. */
-export function CatalogBrowser({ items, fit, money, numberStyle }: { items: CatalogMetric[]; fit?: CatalogFit | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle }) {
+ * Metrics written for its industry. In the Examples panel (`compact`) the cards are one column, and `onPick` closes the panel. */
+export function CatalogBrowser({ items, fit, money, numberStyle, onPick, compact = false }: { items: CatalogMetric[]; fit?: CatalogFit | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; onPick?: () => void; compact?: boolean }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const suited = useMemo(() => (fit ? items.filter((c) => suits(c, fit)) : []), [items, fit]);
   const [onlySuited, setOnlySuited] = useState(false);
   const categories = useMemo(() => [...new Set(items.map((c) => c.category))], [items]);
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = items.filter((c) => (!onlySuited || suits(c, fit!)) && (!category || c.category === category) && words.every((w) => `${c.name} ${c.description} ${c.calculation_note ?? ""} ${c.unit}`.toLowerCase().includes(w)));
+  const typed = words(query);
+  const shown = items.filter((c) => (!onlySuited || suits(c, fit!)) && (!category || c.category === category) && (!typed.length || score(query, c.name, CATALOG_ALIASES[c.name.toLowerCase()]) > 0 || typed.every((w) => words(`${c.name} ${c.description} ${c.calculation_note ?? ""} ${c.unit}`).some((x) => x.includes(w)))));
   const groups = Object.entries(Object.groupBy(shown, (c) => c.category));
   const chip = "shrink-0 rounded-full max-md:min-h-11";
 
@@ -61,12 +62,13 @@ export function CatalogBrowser({ items, fit, money, numberStyle }: { items: Cata
           {groups.map(([cat, list]) => (
             <section key={cat}>
               <h3 className="mb-2 text-sm font-medium tracking-normal text-muted-foreground">{cat}</h3>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={compact ? "grid gap-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
                 {list!.map((c) => (
-                  <Link key={c.id} href={`/metrics/new?catalog=${c.id}`} className="stock rounded-[var(--radius-card)] p-4 transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
+                  <Link key={c.id} href={`/metrics/new?catalog=${c.id}`} onClick={onPick} className="stock rounded-[var(--radius-card)] p-4 transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
                     <div className="font-medium">{c.name}</div>
                     <p className="mt-1 line-clamp-3 text-sm text-muted-foreground sm:text-xs">{c.description}</p>
                     <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-[var(--foreground)] max-sm:text-sm">
+                      {c.unit && <span className="rounded bg-muted px-1.5 py-0.5">{c.unit}</span>}
                       <span className="rounded bg-muted px-1.5 py-0.5">{PERIOD_LABEL[c.period]}</span>
                       <span className="rounded bg-muted px-1.5 py-0.5">{POLARITY_LABEL[c.polarity]}</span>
                       <span className="rounded bg-muted px-1.5 py-0.5">Target {targetText({ ...c, ...(c.format === "currency" ? money : {}), target_min: c.target_min === null ? null : Number(c.target_min), target_max: c.target_max === null ? null : Number(c.target_max) }, numberStyle)}</span>

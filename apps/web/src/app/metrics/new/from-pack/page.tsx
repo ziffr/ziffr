@@ -13,7 +13,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { currentActor } from "@/lib/viewer";
 import { PackPicker } from "./picker";
 
-export default async function FromPackPage() {
+export default async function FromPackPage({ searchParams }: { searchParams: Promise<{ pack?: string; key?: string }> }) {
+  const sp = await searchParams;
   const actor = await currentActor();
   if (!mayAddPack(actor)) notFound();
   const packs = await packMetricChoices(actor);
@@ -24,7 +25,7 @@ export default async function FromPackPage() {
       sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time."
     >
       <div className="space-y-6">
-        {packs.map((p) => <PackPicker key={p.installId} pack={p} max={PICK_METRICS_MAX} />)}
+        {packs.map((p) => <PackPicker key={p.installId} pack={p} max={PICK_METRICS_MAX} start={String(p.installId) === sp.pack ? p.entries.filter((e) => e.key === sp.key && e.onePer === null).map((e) => e.key) : []} />)}
         {!packs.length && <p className="text-sm text-muted-foreground">No Pack with Metrics is added yet. Add one on the Packs page, then pick from it here.</p>}
         <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline", className: "max-sm:min-h-11" })}><Package aria-hidden className="size-4" /> {packs.length ? "Add another Pack" : "Add a Pack"}</Link>
       </div>

@@ -135,13 +135,16 @@ The list shows the Metrics in use. Once a Metric you may see is archived, two fi
 
 On a phone the page says at the top that it is easier on a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
-**New metric** opens a page with these ways to begin. You can change everything afterwards.
+**New metric** opens on the form itself, with nothing to choose first. At the top a switch says what kind of Metric it is: **Reported by people** (the form below) or **Calculated** (see [Calculated from other Metrics](#calculated-from-other-metrics)). You can change everything afterwards.
 
-- **Start from scratch**: an empty form, for a number nobody has described before.
-- **From a Pack** (Owners and Admins): tick Metrics of an added [Pack](19-packs.md) and press **Make Metrics**. Only those, and what a calculated one needs, are made. One you already have says **Already made**, and you are asked before a second one is made. An empty Metrics list has **Start from a Pack**, which opens Packs.
-- **Metric Catalog**: a library of ready-made descriptions. Picking one copies its description into a new Metric of your own. It is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, it holds those of the Packs your Workspace installed, under each entry's category or the Pack's name (see [Packs](19-packs.md)). A Pack's entry may say how it is calculated, which fills in **How it is calculated** in the form. It may also carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
+Under the **Name** field a quiet row says **Start from:**.
 
-Owners, Admins and Members create Metrics. Guests create nothing: they see no **New metric**, **Paste values** or Metric Catalog, and the Metrics list says "Nothing has been shared with you yet" when nothing is. When the Workspace has a **Workspace Limit** and holds as many Metrics as it allows (see [Installation settings](18-installation-settings.md)), the form says so at the top, such as "This Workspace holds 50 Metrics, as many as its Size Small allows. Archive a Metric, or ask an Owner to change the Size.", and creating waits until a Metric is archived or the limit is raised. Values keep arriving for every Metric meanwhile. From 90 % of the limit on, the page shows how many Metrics the Workspace holds of how many, such as "This Workspace holds 48 of 50 Metrics." Guests see neither.
+- **Examples** opens the **Metric Catalog** beside the page (on a phone, rising from the bottom): a library of ready-made descriptions with search and categories, see [Finding a Metric in the catalog](#finding-a-metric-in-the-catalog). Choosing one fills the form in and closes the panel. The Metric is yours from then on and does not follow later changes to the catalog. Besides the entries every Workspace has, the catalog holds those of the Packs your Workspace installed, under each entry's category or the Pack's name (see [Packs](19-packs.md)). A Pack's entry may say how it is calculated, which fills in **How it is calculated** in the form. It may also carry Tags, shown as small chips on its card; the Metric you make from it gets them, and if a Tag limit kept some off, the Metric's page says which right after you create it.
+- **A Pack…** (Owners and Admins; nobody else sees it): tick Metrics of an added [Pack](19-packs.md) and press **Make Metrics**. Only those, and what a calculated one needs, are made. One you already have says **Already made**, and you are asked before a second one is made. An empty Metrics list has **Start from a Pack**, which opens Packs.
+
+**Suggestions as you type.** Once you have typed two letters of the name, up to five suggestions appear under it, in up to three groups: **You already have** (Metrics you can see whose name fits: choosing one opens it, so you do not make it twice; making another stays possible, just keep typing and press **Create metric**), **From the catalog** (choosing one fills the form in, as **Examples** does), and, for Owners and Admins, **In a Pack you have added** (choosing one opens that Pack's page with the Metric ticked; nothing is made until you press **Make Metrics**). Short forms work: "cust sat" and "csat" find Customer satisfaction, and "mrr", "nps", "churn" find theirs; case and accents do not matter. Use the arrow keys and **Enter** to choose, **Escape** to close the list. A suggestion is only used when you choose it; **Enter** with none chosen saves the form as before. Nothing is sent to Ziffr while you type.
+
+Owners, Admins and Members create Metrics. Guests create nothing: they see no **New metric**, **Paste values** or Examples, and the Metrics list says "Nothing has been shared with you yet" when nothing is. When the Workspace has a **Workspace Limit** and holds as many Metrics as it allows (see [Installation settings](18-installation-settings.md)), the form says so at the top, such as "This Workspace holds 50 Metrics, as many as its Size Small allows. Archive a Metric, or ask an Owner to change the Size.", and creating waits until a Metric is archived or the limit is raised. Values keep arriving for every Metric meanwhile. From 90 % of the limit on, the page shows how many Metrics the Workspace holds of how many, such as "This Workspace holds 48 of 50 Metrics." Guests see neither.
 
 ### Finding a Metric in the catalog
 
@@ -152,13 +155,13 @@ Owners, Admins and Members create Metrics. Guests create nothing: they see no **
 | **All** | Shows the whole catalog. |
 | A category, such as Finance | Shows only that category. Click it again to show all. |
 
-The category chips are buttons: the one that is pressed is filled. Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to open the form, already filled in; **Catalog** at the top of the form brings you back. If nothing matches, try another word or start from scratch. On the pages for **Calculated from other Metrics** and **From a Pack**, a path at the top (**New metric** or **Metric Catalog**, then the page) takes you back one step. On a phone, each comparison on a Metric's Overview tab keeps its name, such as "vs previous period", on its own line, clear of its change.
+The category chips are buttons: the one that is pressed is filled. Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to fill the form in and close the panel. If nothing matches, try another word or close the panel and write your own. On the pages for **Calculated** and **A Pack…**, a path at the top (**New metric**, then the page) takes you back one step. On a phone, each comparison on a Metric's Overview tab keeps its name, such as "vs previous period", on its own line, clear of its change.
 
 ### The form
 
-The form is short: three parts, and **More options** below them for what you rarely change. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list.
+The form is short: the first part holds the name, unit, how often, which way is good and an optional target; below it, **Who sends it**, **Description** and **More options** are folded, and each says its current setting beside its title. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list.
 
-**What is it?**
+**What do you want to follow?**
 
 | Field | What it does |
 | --- | --- |
@@ -169,20 +172,20 @@ The form is short: three parts, and **More options** below them for what you rar
 | **Format** | **Number**, **Money** or **Percent**. Choosing **Money** fills in the unit of the Workspace Profile's currency: "€" after the number for euros, "$" before it for dollars, otherwise the currency's code before it, such as "CHF ". You can change it. A Percent Metric's values are numbers such as 12.5, not 0.125. |
 | **Unit** | What stands next to the number, such as "€", "$", "d", "pc" or "%". Any text up to 20 characters; leave it empty for plain numbers. |
 
-**How do values arrive?**
+**How often, and who sends it** (the second is folded)
 
 | Field | What it does |
 | --- | --- |
-| **Period** | **Daily**, **Weekly**, **Monthly**, **Quarterly** or **Yearly**: one value per period. Quarters and years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, Q1 is April to June. The period cannot change once the Metric has values, or targets or projections on its Targets tab. |
+| **How often** (the Period) | **Daily**, **Weekly**, **Monthly**, **Quarterly** or **Yearly**: one value per period. Quarters and years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, Q1 is April to June. The period cannot change once the Metric has values, or targets or projections on its Targets tab. |
 | **Who submits** | The people who send in its values, members and Contacts alike. Each one gets a personal form link for this Metric and a first request for the value. You are ticked to start with when you create a Metric; a copy starts with the original's Submitters. |
 
-**Target**
+**Which way is good and the target** (in the first part)
 
 | Field | What it does |
 | --- | --- |
 | **Which way is good** | The **Polarity**: **Higher is better**, **Lower is better** or **Closer to target is better**. |
-| **Target from** | The lower end of the Target Range. Leave it empty for no lower end. |
-| **Target to** | The upper end. Leave it empty for no upper end. |
+| **Target from (optional)** | The lower end of the Target Range. Leave it empty for no lower end. |
+| **Target to (optional)** | The upper end. Leave it empty for no upper end. |
 
 **More options**
 
@@ -478,7 +481,7 @@ A Derived Metric's formula is shown here, but not edited: to change it, make a n
 
 A **Derived Metric** is a number worked out from other Metrics, such as a margin, or the kilometres driven per day from a weekly odometer reading. Nobody is asked for it: it has a value in each period in which the Metrics it is made of have one.
 
-To make one, choose **New metric**, then **Calculated from other Metrics**:
+To make one, choose **New metric**, then **Calculated** at the top:
 
 1. Give it a **Name**, and if you like a **Description**.
 2. Build the **Formula**: click a Metric in the list to put it into the formula (it is written as its slug in curly brackets, such as `{revenue}`), and type `+ - * /`, brackets and numbers between them. The buttons **change( )**, **prev( )** and **target( )** are explained below. For example `({revenue} - {cost}) / {revenue} * 100`.
@@ -523,7 +526,7 @@ A formula is read whole or not at all. It may hold `+ - * /`, brackets, numbers 
 
 A **Total** is a sum over a list of Metrics it keeps, such as the Commit of every salesperson. Unlike a formula it does not name its Metrics in writing: you add and end them on its page, and past totals stay as they were.
 
-To make one, choose **New metric**, then **Calculated from other Metrics**, then **Add up Metrics**:
+To make one, choose **New metric**, then **Calculated**, then **Add up Metrics**:
 
 1. Give it a **Name**.
 2. Tick the Metrics under **Which Metrics does it add up?** You can add up 1 to 50 Metrics that you own or edit, that take values and that share a period, unit, number format and **Aggregation**. A Metric with Aggregation **Does not combine** (a rate) cannot be added up. Once you tick one, those that do not go with it are greyed out. The Total takes all four from them.

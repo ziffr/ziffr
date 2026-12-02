@@ -1,24 +1,27 @@
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import Link from "next/link";
-import { FromAPackCard } from "@/components/from-a-pack";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen, PenLine, Sigma } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { metricCatalog } from "@ziffr/core/page-data";
 import { metricDraftFrom, type MetricDraft } from "@ziffr/core/metrics";
 import { can, Forbidden } from "@ziffr/core/actor";
-import { getNumberStyle, getProfiles, getAttainmentMethod, getYearStart, getToday } from "@/lib/data";
+import { getMetrics, getNumberStyle, getProfiles, getAttainmentMethod, getYearStart, getToday } from "@/lib/data";
 import { moneyUnit } from "@ziffr/core/units";
 import { AttainmentMethodField } from "../attainment-method-field";
 import { UnitDecimals, UnitExample, UnitFormat, UnitInput, UnitProvider, UnitSide } from "../unit-fields";
 import { ATTAINMENT_METHOD_LABEL } from "@ziffr/core/attainment-method";
 import { MoreOptions } from "./more-options";
 import { currentActor, viewerId } from "@/lib/viewer";
+import { visibleMetricIds } from "@/lib/access";
+import { isArchived } from "@ziffr/core/metric-row";
+import { mayAddPack } from "@ziffr/core/packs";
+import { packMetricChoices } from "@ziffr/core/pack-pick";
 import { createMetric } from "@/app/actions";
 import { newMetricRefusal } from "@ziffr/core/workspace-limits";
 import { metricsOfLimit, nearLimitNote } from "@ziffr/core/workspace-usage";
 import { PageHeader } from "@/components/page-header";
-import { FormPage, ListPage } from "@/components/page-templates";
+import { FormPage } from "@/components/page-templates";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +36,7 @@ import { CalculationNoteField } from "../calculation-note-field";
 import { OtherNamesField } from "../other-names-field";
 import { AskNoteField } from "../ask-note-field";
 import { ASK_NOTE_DEFAULT } from "@ziffr/core/ask-note";
-import { CatalogBrowser } from "./catalog-browser";
+import { NameStart } from "./name-start";
 import { DesktopOnly } from "@/components/desktop-only";
 import { DerivedForm } from "./derived-form";
 import { TotalForm } from "./total-form";
@@ -85,7 +88,8 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.derived && sp.add && !picked && !copy) {
     const [choices, refusal, yearStart, today] = await Promise.all([totalChoices(await currentActor()), newMetricRefusal(await currentActor()), getYearStart(), getToday()]);
     return (
-      <FormPage trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>Metric Catalog</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>New total</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>} title="New total" sub="A sum over a list of Metrics, such as the commit of every salesperson. The list can change; past totals stay.">        <CalculatedAs total />
+      <FormPage trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>New metric</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>New total</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>} title="New total" sub="A sum over a list of Metrics, such as the commit of every salesperson. The list can change; past totals stay.">        <KindSwitch calculated />
+        <CalculatedAs total />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
         <TotalForm choices={choices} yearStart={yearStart} today={today} />
@@ -96,86 +100,75 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.derived && !picked && !copy) {
     const [choices, refusal] = await Promise.all([formulaChoices(await currentActor()), newMetricRefusal(await currentActor())]);
     return (
-      <FormPage trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>Metric Catalog</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>New calculated metric</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>} title="New calculated metric" sub="A number worked out from other Metrics, such as a margin or the change since last week. Nobody is asked for its values.">        <CalculatedAs />
+      <FormPage trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>New metric</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>New calculated metric</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>} title="New calculated metric" sub="A number worked out from other Metrics, such as a margin or the change since last week. Nobody is asked for its values.">        <KindSwitch calculated />
+        <CalculatedAs />
         <DesktopOnly path="/metrics/new" />
         <LimitNotes refusal={refusal} note={note} />
         <DerivedForm choices={choices} />
       </FormPage>
     );
   }
-  if (!picked && !sp.scratch && !copy) {
-    // The Workspace Profile's industry and segment suggest Metrics; only these two keys go to the browser.
-    const [profile, numberStyle, refusal] = await Promise.all([workspaceProfile(await currentActor()), getNumberStyle(), newMetricRefusal(await currentActor())]);
-    const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
-    return (
-      <ListPage title="New metric" sub="Start from the Metric Catalog, or describe one from scratch. You can change everything afterwards.">
-        <DesktopOnly path="/metrics/new" />
-        <LimitNotes refusal={refusal} note={note} />
-        <Link href="/metrics/new?scratch=1" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
-          <PenLine className="size-5 text-muted-foreground" />
-          <div>
-            <div className="font-medium">Start from scratch</div>
-            <div className="text-xs text-muted-foreground">Describe every dimension yourself.</div>
-          </div>
-        </Link>
-        <FromAPackCard />
-        <Link href="/metrics/new?derived=1" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 hover:bg-muted/40">
-          <Sigma className="size-5 text-muted-foreground" />
-          <div>
-            <div className="font-medium">Calculated from other Metrics</div>
-            <div className="text-xs text-muted-foreground">A formula over Metrics you already have, such as a margin, or a total that adds a list of them up.</div>
-          </div>
-        </Link>
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><BookOpen className="size-4" /> Metric Catalog</h2>
-        <CatalogBrowser items={items} fit={fit} money={moneyUnit(profile.currency)} numberStyle={numberStyle} />
-      </ListPage>
-    );
-  }
-
   // A new Metric takes values every way Ziffr knows (web form, email, Slack), so each submitter can use what suits
   // them; a duplicate keeps its original's. The owner can narrow it here or later on the Metric's Description tab.
-  const [people, viewer, demo, profile, numberStyle, attainmentMethod, refusal] = await Promise.all([getProfiles(), viewerId(), isDemo(), workspaceProfile(await currentActor()), getNumberStyle(), getAttainmentMethod(), newMetricRefusal(await currentActor())]);
+  const actor = await currentActor();
+  const [people, viewer, demo, profile, numberStyle, attainmentMethod, refusal, allMetrics] = await Promise.all([getProfiles(), viewerId(), isDemo(), workspaceProfile(actor), getNumberStyle(), getAttainmentMethod(), newMetricRefusal(actor), getMetrics()]);
+  // The suggestions while typing: Metrics the person sees (the same visibility as their Metrics list), the entries of
+  // Packs added to the Workspace (only for those who may add a Pack; the core decides again) and the catalog. Only
+  // names, slugs and the few fields a suggestion shows go to the browser.
+  const seen = await visibleMetricIds(viewer, allMetrics);
+  const own = allMetrics.filter((m) => !isArchived(m) && seen.has(m.id)).slice(0, 2000).map((m) => ({ slug: m.slug, name: m.name }));
+  const packs = mayAddPack(actor) ? (await packMetricChoices(actor).catch(() => [])).flatMap((p) => p.entries.filter((e) => e.onePer === null).map((e) => ({ installId: p.installId, pack: p.name, key: e.key, name: e.name, period: e.period, unit: e.unit }))) : [];
+  const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
   // A new money Metric starts with the unit of the Workspace Profile's currency (spec 0022), one from the catalog too.
   const money = moneyUnit(profile.currency);
   const d: MetricDescription = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null } : BLANK);
+  const submitterNames = people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => (p.id === viewer ? "You" : p.name.split(" ")[0]));
   return (
     <>
-      {copy
-        ? <Link href={`/metrics`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Metrics</Link>
-        : <Link href="/metrics/new" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Catalog</Link>}
+      {copy && <Link href={`/metrics`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> Metrics</Link>}
       <PageHeader
-        title={copy ? `Duplicate “${copy.original}”` : picked ? `New metric from “${picked.name}”` : "New metric"}
+        title={copy ? `Duplicate “${copy.original}”` : "New metric"}
         sub={copy
           ? "A new metric of yours with the same description. Values, Shares, Target Series and history stay with the original."
-          : picked ? "Copied from the Metric Catalog. It’s your metric now: change anything, it won’t follow later catalog changes." : "Describe the metric before anyone can report values for it."}
+          : picked ? `Filled in from “${picked.name}” in the Metric Catalog. It’s your metric now: change anything, it won’t follow later catalog changes.` : "Name it and say how often it is reported. You can change everything afterwards."}
       />
       <DesktopOnly path="/metrics/new" />
+      {!copy && <KindSwitch />}
       <LimitNotes refusal={refusal} note={note} />
-      <form action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
+      <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <input type="hidden" name="from_catalog_id" value={copy ? "" : picked?.id ?? ""} />
         <input type="hidden" name="duplicate_of" value={copy?.duplicateOf ?? ""} />
         <UnitProvider format={d.format} unit={d.unit} unitPosition={d.unit_position} decimals={d.decimals} money={money} numberStyle={numberStyle} maxDecimals={4} idPrefix="new">
-        <div className="space-y-6">
-          <Section title="What is it?">
+        <div className="space-y-4">
+          <Section title="What do you want to follow?">
             <div className="grid gap-4 sm:grid-cols-2">
-              <F label="Name" className="sm:col-span-2"><NameField defaultValue={d.name} placeholder="e.g. Customer satisfaction" /></F>
-              <F label="Description" className="sm:col-span-2"><Textarea name="description" defaultValue={d.description} rows={2} placeholder="What is it, and why does it matter?" /></F>
-              <CalculationNoteField id="new-calc" defaultValue={d.calculation_note} className="sm:col-span-2" />
-              <OtherNamesField id="new-other-names" className="sm:col-span-2" />
+              <F label="Name" className="sm:col-span-2">
+                {copy
+                  ? <NameField defaultValue={d.name} placeholder="e.g. Customer satisfaction" />
+                  : <NameStart defaultValue={d.name} items={items} own={own} packs={packs} fit={fit} money={money} numberStyle={numberStyle} />}
+              </F>
               <UnitFormat />
               <UnitInput />
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />
-            </div>
-          </Section>
-
-          <Section title="How do values arrive?">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <F label="Period" hint="One value per period.">
+              <F label="How often" hint="One value per period.">
                 <NativeSelect name="period" defaultValue={d.period} className="w-full">
                   {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
                 </NativeSelect>
               </F>
-              <F label="Who submits" hint="Each gets a personal form link for this metric, and a first request for the value by chat or mail." className="sm:col-span-2">
+              <F label="Which way is good">
+                <NativeSelect name="polarity" defaultValue={d.polarity} className="w-full">
+                  {(Object.keys(POLARITY_LABEL) as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
+                </NativeSelect>
+              </F>
+              <F label="Target from (optional)"><Input name="target_min" type="number" step="any" defaultValue={d.target_min ?? ""} /></F>
+              <F label="Target to (optional)"><Input name="target_max" type="number" step="any" defaultValue={d.target_max ?? ""} /></F>
+            </div>
+          </Section>
+
+          <Group title="Who sends it" summary={submitterNames.length ? submitterNames.join(", ") : "Nobody yet"}>
+            <div className="grid gap-4">
+              <F label="Who submits" hint="Each gets a personal form link for this metric, and a first request for the value by chat or mail.">
                 <div className="flex flex-wrap gap-4">
                   {people.map((p) => (
                     <label key={p.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
@@ -187,7 +180,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
                 </div>
               </F>
               {copy?.workflow && (
-                <F label="Workflow" hint="The path its values take each period, as for the original." className="sm:col-span-2">
+                <F label="Workflow" hint="The path its values take each period, as for the original.">
                   <label className="flex items-center gap-2 text-sm max-sm:min-h-11">
                     <Checkbox name="workflow_id" value={String(copy.workflow.id)} defaultChecked />
                     {copy.workflow.name}
@@ -195,19 +188,15 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
                 </F>
               )}
             </div>
-          </Section>
+          </Group>
 
-          <Section title="Target">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <F label="Which way is good">
-                <NativeSelect name="polarity" defaultValue={d.polarity} className="w-full">
-                  {(Object.keys(POLARITY_LABEL) as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
-                </NativeSelect>
-              </F>
-              <F label="Target from"><Input name="target_min" type="number" step="any" defaultValue={d.target_min ?? ""} /></F>
-              <F label="Target to"><Input name="target_max" type="number" step="any" defaultValue={d.target_max ?? ""} /></F>
+          <Group title="Description" summary={d.description ? d.description.slice(0, 60) : "None yet: what it is, how it is worked out, other names"} open={Boolean(d.description || d.calculation_note)}>
+            <div className="grid gap-4">
+              <F label="Description"><Textarea name="description" defaultValue={d.description} rows={2} placeholder="What is it, and why does it matter?" /></F>
+              <CalculationNoteField id="new-calc" defaultValue={d.calculation_note} />
+              <OtherNamesField id="new-other-names" />
             </div>
-          </Section>
+          </Group>
 
           <MoreOptions
             initial={{ unit: d.unit, unit_position: d.unit_position, decimals: d.decimals, submission_rule: d.submission_rule, aggregation: d.aggregation, sources: d.sources as string[], attainment_method: d.attainment_method ?? "", ask_note: d.ask_note ?? ASK_NOTE_DEFAULT }}
@@ -258,6 +247,30 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
         </aside>
       </form>
     </>
+  );
+}
+
+/** The kind of Metric as a switch: reported by people, or calculated from others (a Derived Metric or a Total). */
+function KindSwitch({ calculated = false }: { calculated?: boolean }) {
+  const seg = (on: boolean) => `inline-flex min-h-11 flex-1 items-center justify-center rounded-[var(--radius-control)] px-4 text-sm no-underline sm:min-h-9 sm:flex-none ${on ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground"}`;
+  return (
+    <nav aria-label="Kind of Metric" className="mb-4 inline-flex w-full gap-1 rounded-[var(--radius-card)] bg-muted p-1 sm:w-auto">
+      <Link href="/metrics/new" aria-current={!calculated ? "page" : undefined} className={seg(!calculated)}>Reported by people</Link>
+      <Link href="/metrics/new?derived=1" aria-current={calculated ? "page" : undefined} className={seg(calculated)}>Calculated</Link>
+    </nav>
+  );
+}
+
+/** A group of the form that starts closed and says its current setting beside its title. */
+function Group({ title, summary, open = false, children }: { title: string; summary: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="stock group rounded-[var(--radius-card)] p-5">
+      <summary className="cursor-pointer font-medium marker:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+        {title}
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{summary}</span>
+      </summary>
+      <div className="mt-4">{children}</div>
+    </details>
   );
 }
 
