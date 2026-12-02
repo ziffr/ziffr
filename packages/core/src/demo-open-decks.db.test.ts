@@ -11,7 +11,6 @@ import { DemoTextRefused } from "./demo-visitor-words";
 import { DemoSizeRefused } from "./demo-visitor-limits";
 import { withSnapshotTurn, DEMO_SNAPSHOT_BUSY } from "./demo-snapshot-lock";
 import { visitingDemo } from "./demo-visiting";
-import { resetDemoWorkspace } from "./demo-reset";
 import { forgetStoredSettings } from "./settings-in-effect";
 import * as decks from "./decks";
 import * as dash from "./dashboards";
