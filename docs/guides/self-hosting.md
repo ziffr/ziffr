@@ -523,6 +523,30 @@ Worked examples, each one **Add an Announcement**:
 2. **New release 0.17.** Words: "Ziffr 0.17 is installed." Link `https://github.com/ziffr/ziffr/releases` with the words "Release notes". Level info, **Ends** a week later, dismissible, not public.
 3. **A known bug is fixed.** Words: "Saving a value from the phone works again. If it failed for you, enter it once more." Level info, no link, **Ends** after a few days, dismissible. Switch it off early once people have read it, and **Delete** it when you no longer want it in the list.
 
+## Other variables
+
+These variables are read by the Docker files, the installer and the scheduler rather than listed on the Installation settings page. Names and meaning only: never put a secret value in a document or a log. A script (`node scripts/check-env-docs.mjs`) fails the pull request when code reads a `ZIFFR_` variable that no doc names, unless it is a variable for developers, tests or CI.
+
+**Any setting can have a default.** A setting `ZIFFR_NAME` that the page knows also reads `ZIFFR_NAME_DEFAULT` as the last choice: the environment wins, then the value saved on the page, then the `_DEFAULT`. Docker uses it for the mail sender, the Mailpit address and the demo, so the page can still change them. Trial limits work the same way: `ZIFFR_TRIAL_LIMIT_<NAME>_DEFAULT` is the default of `ZIFFR_TRIAL_LIMIT_<NAME>` in the [table above](#trials-are-hosted-ziffrs).
+
+| Variable | Used by | What it does | Default or required |
+| --- | --- | --- | --- |
+| `ZIFFR_MAIL_FROM_DEFAULT` | the app | The sender of Ziffr's emails, as a default the Installation settings page may change. Docker writes it unless you set `ZIFFR_MAIL_FROM` | Docker: a sender on your domain. Elsewhere unset |
+| `ZIFFR_TELEGRAM_BOT_TOKEN_DEFAULT` | the app | A Telegram bot token used when no `ZIFFR_TELEGRAM_BOT_TOKEN` is set and none is saved on the page. Ziffr then registers its own address with Telegram, so the bot's answers come here | Optional, unset |
+| `ZIFFR_DEMO_DEFAULT` | the app | Whether the login page offers the demo, as a default the page may change. Docker writes it where `ZIFFR_DEMO` is not set in the settings file | Docker: on for a laptop, off on a domain |
+| `ZIFFR_TRIAL_DAYS_DEFAULT` | the app | The default of `ZIFFR_TRIAL_DAYS`, the days a trial lasts. Read only with `ZIFFR_CLOUD_KEY` set; without it, a value here makes no Workspace at all, as `ZIFFR_TRIAL_DAYS` does | Optional, hosted Ziffr only |
+| `ZIFFR_TRIAL_LIMIT_ASSISTANTS_DEFAULT`, `ZIFFR_TRIAL_LIMIT_FEEDS_DEFAULT` | the app | The defaults of two Trial Limits, as in the sentence above. The other limits have a `_DEFAULT` of their own in the same way | Optional, hosted Ziffr only |
+| `ZIFFR_TRIAL_CLEANUP` | the scheduler | `0` stops the hourly call that ends trials and deletes their data after the grace days. Any other value, or none, leaves it on | On |
+| `ZIFFR_DEMO_RESET` | the scheduler | `0` stops the demo's reset job: the nightly seed (03:30 UTC) and, where visitors may change the demo, the 15-minute reset | On |
+| `ZIFFR_SETTINGS_FILE` | the Docker entrypoint | The file in the `keys` volume that holds one service's settings. Docker sets it for each service; the entrypoint reads that file and keeps any setting the service was given directly | Set by `compose.yml`; leave it alone |
+| `ZIFFR_KEYS_DIR` | the Docker setup and migration | The folder of the `keys` volume, where the made keys and settings files live | `/keys` |
+| `ZIFFR_DB_URL` | the Docker migration | The address of the database that the migration job applies the migrations to. Holds the database password, so treat it as a secret. Docker writes it into the migration job's settings file; with your own Supabase project you run `supabase db push` yourself | Written by Docker |
+| `ZIFFR_AUTH_DB_PASSWORD`, `ZIFFR_REST_DB_PASSWORD` | the Docker database | The passwords of the database roles that Supabase Auth and the REST service sign in as. Docker makes them on the first start and passes them only to the database container | Made by Docker; do not set |
+| `ZIFFR_DIR` | the installer | The folder the installer puts Ziffr in when it has no terminal to ask in | `./ziffr` |
+| `ZIFFR_COMPOSE_URL` | the installer | Where the installer downloads `compose.yml` from. Use it to test an installer against a compose file of your own | The compose file of the same release on GitHub |
+| `ZIFFR_NONINTERACTIVE` | the installer | Any value: the installer asks nothing, even on a terminal, and takes `ZIFFR_DIR`, `ZIFFR_DOMAIN`, `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM` from the environment | Unset: asks on a terminal |
+| `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` when it measures a demo (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
+
 ## Upgrading
 
 With Docker: [docker/README.md](../../docker/README.md#upgrading). With your own Supabase project:
