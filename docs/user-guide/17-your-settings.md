@@ -75,7 +75,7 @@ The demo's people keep their names and colours, and the demo sends no email (whe
 
 ### The guided tour
 
-In the demo, the **Guided tour** is a card at the top of [Home](07-getting-started.md#home). It shows the next step: **Open** goes to its page. **All steps** lists them:
+In the demo, the **Guided tour** is a card at the top of [Home](07-getting-started.md#home). It shows the next step: **Open** goes to its page. On a phone the card is a compact row: the step's name, **Open** and **Done, next step**, with the explanation hidden. **All steps** lists them:
 
 The tour reads first, because a demo is mostly for looking:
 

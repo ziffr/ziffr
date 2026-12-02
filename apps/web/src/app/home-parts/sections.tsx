@@ -50,7 +50,7 @@ export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<
     <>
       <WaitingSection waiting={waiting} codes={Object.fromEntries(codes)} />
       {!waiting.rows.length && (
-        <Card className="items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="items-start gap-3 p-4 max-sm:order-1 sm:flex-row sm:items-center sm:justify-between">
           <p>Nothing needs you now.</p>
           <Link href="/schedule" className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11 max-sm:w-full")}>Open Schedule</Link>
         </Card>
