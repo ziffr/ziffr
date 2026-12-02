@@ -17,6 +17,7 @@ import { allRows, getMetrics } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { tokenValid } from "./tokens";
 import { fillInOffer } from "./fill-in-offer";
+import { isArchived } from "./metric-row";
 import { checklistAbout } from "./checklist-about";
 import { weekStartOf, type WeekStart } from "./schedule-calendar";
 import type { Metric, Period, WorkflowConfig } from "./types";
@@ -413,7 +414,8 @@ async function entriesOf(actor: Actor | KeyActor, person: string, base: Awaited<
   // Only Metrics the person may see now; for a teammate's, only those the asking Owner or Admin may see too.
   const seen = await visibleMetricIds(ws, person, all);
   const asker = person === actor.personId ? seen : await visibleMetricIds(ws, actor.personId, all);
-  const metrics = new Map(all.filter((m) => seen.has(m.id) && asker.has(m.id)).map((m) => [m.id, m]));
+  // An archived Metric asks for nothing (GLOSSARY: Archived Metric): no value due, reminder or Escalation, so it is left out here.
+  const metrics = new Map(all.filter((m) => !isArchived(m) && seen.has(m.id) && asker.has(m.id)).map((m) => [m.id, m]));
   // An Action the person is assigned shows even on a Metric they do not see, such as an Approval of one never shared
   // with them (ticket 323): they may read it as its Assignee. For a teammate's, the asker must see the Metric still.
   const onActions = new Map(all.filter((m) => person === actor.personId || asker.has(m.id)).map((m) => [m.id, m]));
