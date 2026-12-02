@@ -76,7 +76,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         reports={reports}
         withdrawn={withdrawn}
         demo={demo}
-        guest={actor.role === "guest"}
+        guest={false} // a Guest was sent away above
         viewer={actor.personId}
         numberStyle={numberStyle}
         practice={practice}
