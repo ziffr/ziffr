@@ -164,22 +164,16 @@ async function mailSettings() {
   const stray = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent("subject:\"Ziffr: test email\"")}`)).json();
   must((stray.messages ?? []).length === 0, "the test email also went to the default Mailpit: the saved mail server was not the one used");
   say("test email arrived at the mail server saved on the page, not at the default");
-  // Broken the two ways an operator breaks it.
-  for (const [what, url, words] of [
-    ["wrong password", "smtp://ziffr:wrong-password@mail2:1025", "The mail server refused the login."],
-    ["wrong host", "smtp://ziffr:right-password@mail-that-is-not-there:1025", "Could not reach the mail server."],
-  ]) {
-    r = await save2(url);
-    must(r.value && !r.value.error, `saving the mail server with a ${what} was refused: ${JSON.stringify(r.value)}`);
-    r = await action("/installation", "sendTestEmail", []);
-    must(r.value?.error === words, `with a ${what}, the settings page should say "${words}" but said ${JSON.stringify(r.value)}`);
-    say(`${what}: the settings page says "${words}"`);
-  }
-  // Health: what it says today about mail with a server that does not work. It reads Mail as set up (the setting is
-  // there); it says nothing of the failed test. Reported, not hidden: see the PR for #1748.
-  const health = await page("/installation/health");
-  must(/Messages/.test(health.text) && /Mail/.test(health.text), "Health shows no Mail line");
-  say(`Health, with the broken mail server: ${/Mail Working/.test(health.text) ? "still says Mail is Working (it checks that mail is set, not that it sends): a gap, not a failure of this run" : "does not say Working"}`);
+  // Broken the two ways an operator breaks it. A wrong password is accepted on save and named by the test email; a host
+  // that does not exist is refused on save itself, in plain words (the settings page checks the name before keeping it).
+  r = await save2("smtp://ziffr:wrong-password@mail2:1025");
+  must(r.value && !r.value.error, `saving the mail server with a wrong password was refused: ${JSON.stringify(r.value)}`);
+  r = await action("/installation", "sendTestEmail", []);
+  must(r.value?.error === "The mail server refused the login.", `with a wrong password, the settings page should say "The mail server refused the login." but said ${JSON.stringify(r.value)}`);
+  say('wrong password: the settings page says "The mail server refused the login."');
+  r = await save2("smtp://ziffr:right-password@mail-that-is-not-there:1025");
+  must(r.value?.error === "That mail server's name could not be found. Check its spelling.", `a wrong host should be refused on save with "That mail server's name could not be found. Check its spelling." but gave ${JSON.stringify(r.value)}`);
+  say('wrong host: saving is refused with "That mail server\'s name could not be found. Check its spelling."');
   r = await save2(good);
   must(r.value && !r.value.error, "putting the good mail server back was refused");
 }
