@@ -2,10 +2,11 @@
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock, MessageSquare, Sigma } from "lucide-react";
-import { getAllSeries, getAttainmentMethod, getBreakdowns, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
+import { getAllSeries, getAttainmentMethod, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { CompareTable } from "@/components/compare-table";
 import { resolverFrom } from "@ziffr/core/compare";
@@ -24,6 +25,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { canEditMetric } from "@ziffr/core/metrics";
+import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
 import { WhoSubmits } from "./who-submits";
@@ -53,7 +55,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
-import { OpenQuestions, OverviewAside, breakdownShown } from "./overview-aside";
+import { OpenQuestions, OverviewAside } from "./overview-aside";
+import { BreakdownAside } from "./breakdown-aside";
 import { RecordValue } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -152,7 +155,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const shown = sent.get(metric.id)!;
   // Metrics of every period, each on its common period with this one (spec 0019); those kept to their own period say why.
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
-  const { ranked, leftOut } = rankCorrelations(metric, seenMetrics, resolve, { yearStart, basis: basisChoice });
+  // Only the Analysis tab shows them, so only it pays for them.
+  const { ranked, leftOut } = tab === "analysis" ? rankCorrelations(metric, seenMetrics, resolve, { yearStart, basis: basisChoice }) : ({ ranked: [], leftOut: [] } as unknown as ReturnType<typeof rankCorrelations>);
   const notCombined = [...new Set(leftOut.filter((l) => l.why === "not-combined" || l.why === "too-much").map((l) => l.reason))];
   const correlations = ranked.map((c) => ({ ...c, metric: sent.get(c.metric.id)! }));
   const partner = correlations.find((c) => c.metric.slug === sp.vs) ?? correlations[0];
@@ -163,35 +167,42 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const ready = tab === "analysis" ? await readyFor(actor, metric.id) : [];
   // Only a Metric this person sees is counted (the refusal above returns first); a number, never a person.
   void countView(actor, { kind: "metric", id: metric.id });
-  const [actions, extras, dashboards, shares, groups, keyNames, choices, askable, profile, archivable, record, alertMe] = await Promise.all([
+  // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
+  const once = readingOnce();
+  // Only the History tab shows which program sent a value, only Description the Feeds, the currency and what is asked next.
+  const [actions, extras, dashboards, shares, groups, keyNames, choices, askable, profile, archivable, record, alertMe] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
     getRawShares(),
     getGroups(),
     // Which program sent a value: the names of the Access Keys behind this Metric's values (spec 0002).
-    submittingKeyNames(actor, metric.id),
-    feedChoices(actor),
+    tab === "history" ? submittingKeyNames(actor, metric.id) : Promise.resolve({} as Record<number, string>),
+    tab === "settings" ? feedChoices(actor) : Promise.resolve([] as { id: string; name: string }[]),
     // Ask me now is for the owner who also submits it (spec 0021).
     canAskNow(actor, metric.id),
     // Its currency is the unit Edit details proposes when the Metric becomes a money one (spec 0022).
-    workspaceProfile(actor),
+    tab === "settings" ? workspaceProfile(actor) : Promise.resolve(null),
     // Owners, Admins and its owner archive it and bring it back (GLOSSARY: Archived Metric).
     canArchiveMetric(actor, metric.id),
     // Record a value is for someone who submits the Metric; the offer is null for everyone else (ticket #521).
     recordingOffer(actor, metric.id),
     alertMeData({ id: metric.id, name: metric.name }, demo),
-  ]);
-  const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; const [fillIn, guestStandIn, undo] = await Promise.all([metric.formula ? null : fillInOffer(actor, metric.id, wfPeriod), guestStandIns(actor, metric.id), undoOffers(actor, metric.id)]);
+  ]));
+  const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
+  const [fillIn, guestStandIn, undo] = await once(() => Promise.all([metric.formula || tab !== "settings" ? null : fillInOffer(actor, metric.id, wfPeriod), tab === "settings" ? guestStandIns(actor, metric.id) : Promise.resolve({} as Record<string, string>), undoOffers(actor, metric.id)]));
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
-  const bdByPeriod = (await getBreakdowns([metric.id]))[metric.id] ?? {};
+  // Its rows are read in the Overview's own Suspense (BreakdownAside), after the headline.
   const { targets, projections } = await getSeriesValues([metric.id]);
   const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
   const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
   // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026).
-  const obs = (await getLastValues(metric.id, 12)).reverse(), pasted = new Set(await pastedValueIds(actor, metric.id, obs.map((o) => o.id)));
+  // Only History lists them and only Description asks whether any exist.
+  const rowsShown = tab === "history" || tab === "settings";
+  const obs = rowsShown ? (await getLastValues(metric.id, 12)).reverse() : [];
+  const pasted = new Set(rowsShown ? await pastedValueIds(actor, metric.id, obs.map((o) => o.id)) : []);
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
   // the senders of its values, so both say where a value came from.
   const feeds = await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
@@ -200,7 +211,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = isOwner || (await canEditMetric(actor, metric.id));
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
-  const [promptWays, stops] = await Promise.all([nextPromptWays(actor, metric.id), askingStops(actor, metric.id)]);
+  const [promptWays, stops] = await once(() => Promise.all([tab === "settings" ? nextPromptWays(actor, metric.id) : Promise.resolve({}), askingStops(actor, metric.id)]));
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
   const derivedProblem = inputsProblem(metric, named);
@@ -225,7 +236,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     asideLabel: "About this metric",
     aside: (
       <OverviewAside metric={shown} open={open} people={peopleById} yearStart={yearStart} numberStyle={numberStyle}
-        breakdown={kind.breakdown ? { ...breakdownShown(bdByPeriod, sp.bp, all), href: (bp) => view({ bp }) } : null}
+        breakdown={kind.breakdown ? (
+          <Suspense fallback={<div className="stock h-40 rounded-[var(--radius-card)]" aria-hidden />}>
+            <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
+          </Suspense>
+        ) : null}
         latest={!derivedProblem && all.length > 0 ? { values: all, pending, mark: (period) => mark(period, true) } : null} />
     ),
   } : {};
@@ -348,7 +363,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Description" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title="Description" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
               <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
