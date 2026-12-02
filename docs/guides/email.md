@@ -32,7 +32,50 @@ The Outbox on the Connectors page shows each email as **Emailed**, **Waiting to 
 
 ## Taking replies
 
-Each email gets a reply address of its own, `reply+<token>@<your inbound domain>`. Your mail provider receives replies there and forwards each one to Ziffr.
+People answer an email Ziffr sent by replying to it. Each email has a reply address of its own, and Ziffr has to get what arrives there. There are two ways. The mailbox is the one to start with: it needs no provider that forwards mail and no code on your side. The signed forward is the advanced option, for hosted Ziffr and for operators whose provider can forward each message.
+
+### With a mailbox
+
+Make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. Ziffr reads it over IMAP every minute and takes the replies from it. Reply addresses then look like `ziffr+k3x9…@company.com`: the mailbox's own name, a plus, a code, the domain ([spec 0083](../specs/0083-replies-by-mailbox.md)).
+
+**Setting it up.**
+
+1. Make the mailbox at your mail provider. It must accept addresses with a plus (`name+anything@domain`). Gmail does, and in Microsoft 365 plus addressing is a setting of the organisation.
+2. Where the provider asks for an app password, make one for Ziffr and use it as the password. Gmail needs 2-step verification on and then **App passwords** in the Google account; Microsoft 365 needs IMAP turned on for the mailbox, and an organisation that has turned off basic sign-in for IMAP cannot be used yet, because signing in with Google or Microsoft (OAuth) is not built.
+3. On the Installation settings page, in **Mailbox for replies**, enter the address, the IMAP host (such as `imap.gmail.com` or `outlook.office365.com`), the port (empty means 993; Ziffr always uses TLS and always checks the certificate), the user and the password. The password is sealed when saved and never shown again, not even its last characters. Or set `ZIFFR_MAILBOX_ADDRESS`, `_HOST`, `_PORT`, `_USER` and `_PASSWORD` on the server.
+4. In **Mail**, choose **Send a test email** and then **Receive a test email**. The second sends a message to the mailbox with a plus address of its own, reads it back, deletes it and says "The test email arrived". It also shows the name the mail server wrote in the message, for the sender check below. It waits up to a minute and uses no Workspace and no reply code, so nobody is sent anything and nothing is recorded.
+
+**What Ziffr does to the mailbox.** Every minute the job `replies` connects and looks at new messages only, oldest first, at most 50 taken per run. It reads only messages whose address holds a valid reply code: the text after the last plus, where the part before it is the mailbox's name and the domain is the mailbox's own, and a Prompt or question that has that code. Anything else is not downloaded, not read and not touched. Ziffr keeps its place in the mailbox, so mail it leaves alone never hides a new reply. A host that is inside your own network is refused unless you allow it, as for the mail server, and it is checked again on every connection.
+
+**What it deletes, and when.** Everything it takes is deleted, so use a mailbox only for Ziffr and limit who can open it. A reply holds people's words and numbers.
+
+- A reply that was recorded, posted, proposed, or refused with an answer is deleted once that outcome is saved, never before.
+- A message too large (over 1 MB) or one Ziffr cannot read is deleted; the person it belongs to gets a short refusal, but only when the message says it is from them.
+- A second copy of a reply already taken or held is deleted without recording anything again.
+- A held reply (see Held replies below) stays in the mailbox, flagged, until the person confirms it with its link, or 14 days pass. Then it is deleted, and after 14 days the person is told it was not confirmed.
+- A message with no valid code is left alone, always.
+- A reply over the hourly limit for its sender waits in the mailbox and is tried again each minute for up to 24 hours. Then it is deleted without an answer, so a flood of forged mail cannot make Ziffr write to anyone. At most 5 wait per sender and at most 80 percent of the 500 places kept for waiting; past that the message is left untouched and Ziffr moves on.
+- A message that only shares another reply's Message-ID is left untouched, not deleted, and counted so Health can say so.
+- If the mailbox cannot be reached, nothing is deleted.
+
+Providers such as Gmail keep deleted mail in Trash for their own period. Ziffr cannot shorten it: if that matters, set it in the provider.
+
+**What is not built yet.** The sender check for mailbox replies needs the name of the mail server (the name **Receive a test email** shows). Confirming and storing that name is ticket #1781. Today the check uses the same setting as the signed forward, **Provider that vouches for senders** (`ZIFFR_INBOUND_AUTHSERV_ID`); a reply is taken at once only when that setting is set and the mailbox's server vouched for the sender under that name. Otherwise Ziffr holds it. So until #1781 is done, expect replies from the mailbox to be held and confirmed by their senders' links, unless you enter the shown name in that setting.
+
+**When it goes wrong.** The **Health** section of the Installation settings shows the last good check of the mailbox, and while it fails, why, in plain words; it also shows the last success and failure of both tests. After three failed minutes in a row every Installation Admin gets one email, and one more when it works again. Nothing is lost while it cannot be reached: replies are taken when it can. Health also says how many replies were left because too many wait or because their message ID was seen before, never who sent them. The words, each for one cause:
+
+- "The mailbox did not accept the user or password." Check the user, and use an app password where the provider requires one.
+- "The mailbox host was not found." Check the host name.
+- "The mailbox host is inside this server's own network."
+- "The mailbox host refused the connection; the port may be closed."
+- "The mailbox did not answer in time."
+- "The mailbox's certificate could not be trusted, or it does not speak TLS on that port."
+- "The mailbox could not be read." Anything else.
+- Only in **Receive a test email**: "Set up the mailbox first", "Set the mail server and a sender first", "The mail server or the mailbox refused an address with a plus", and "The test email did not arrive in time" (the mailbox may refuse plus addresses, put such mail elsewhere, or be slow).
+
+### With a signed forward (advanced)
+
+The mailbox is not needed here. Each email gets a reply address of its own, `reply+<token>@<your inbound domain>`. Your mail provider receives replies there and forwards each one to Ziffr.
 
 1. Pick a domain only for replies, such as `in.ziffr.example.com`, and point its MX records at a provider that can hand you incoming mail.
 2. Set:
@@ -51,7 +94,7 @@ Each email gets a reply address of its own, `reply+<token>@<your inbound domain>
 
    Ziffr takes nothing unsigned, older than five minutes or larger than 1 MB. It also takes at most 30 messages an hour from one sender, counted apart for mail the provider vouched for, so a flood forged in someone's name never holds back their own replies; and 1,000 an hour in all of those that name a real reply address for their own recipient, so junk cannot use up what real replies need. A ceiling of 10,000 messages an hour, kept apart for mail the provider vouched for and mail it did not, bounds the work a flood can cause, and mail without a sender is not counted at all.
 
-**Checking senders.** Anyone can write any `From` address. `ZIFFR_INBOUND_AUTHSERV_ID` names the provider that received the message. Ziffr then takes a reply at once when that provider's own `Authentication-Results` header, the topmost one, says DMARC or DKIM passed for the sender's domain. To find the name, look at a message your provider received: it is the first word of its topmost `Authentication-Results` header.
+**Checking senders** (both ways). Anyone can write any `From` address. `ZIFFR_INBOUND_AUTHSERV_ID` names the provider that received the message. Ziffr then takes a reply at once when that provider's own `Authentication-Results` header, the topmost one, says DMARC or DKIM passed for the sender's domain. To find the name, look at a message your provider received: it is the first word of its topmost `Authentication-Results` header.
 
 **Held replies.** Without that setting, or when the provider's header does not say pass, nobody vouches for the sender, so Ziffr holds the reply instead of taking it: nothing is recorded, posted or proposed yet. It emails the person the reply went to, at the address the Workspace keeps for them (never the address the reply came from), with a one-time link. The link opens a small page that shows the reply and what it would do; its **Confirm** button (a POST, so mail scanners that open links change nothing) then takes the reply as a vouched-for one would have been. The link works once and for 48 hours; an unknown, expired or used link shows the same "Link not known" page. At most three replies per email wait at once. Holding and confirming are in the Audit Log as *email_reply.held* and *email_reply.confirmed*. Replies that would record nothing anyway (no number in them) are answered at once and not held. Approvals are never taken by email without a vouching provider.
 
@@ -99,10 +142,6 @@ const signature = createHmac("sha256", process.env.ZIFFR_INBOUND_SECRET).update(
 ```
 
 Check the forwarder sends the message as received: changing it would break the provider's `Authentication-Results`.
-
-## Replies by mailbox
-
-With a Mailbox saved under Installation settings (`ZIFFR_MAILBOX_*`), reply addresses are `name+code@domain` and the job `replies` (every minute) reads the mailbox over IMAP instead of a provider forwarding each reply ([spec 0083](../specs/0083-replies-by-mailbox.md)). The code is the text after the last plus; the rest must be the mailbox's name and domain exactly, and a reply must have that code, or the message is not read, kept or touched (it is not even downloaded). Ziffr keeps its place in the mailbox (the last message number it handled), so mail it leaves alone never hides a new reply; if the server numbers the mailbox again, Ziffr starts from the newest message and touches nothing. Every other message goes to `receiveEmail`, the step the signed forward uses, so the sender check, the hourly limit and held replies are the same; a second copy of a reply already taken or held is deleted first, so it uses up nobody's limit. A message is deleted only after its outcome is saved; a reply over the hourly limit waits in the mailbox for up to 24 hours and is then deleted without an answer, with at most 5 waiting per sender and at most 80 percent of the waiting room, and past that it is left untouched and Ziffr moves on (Health says how many, never who); a message that only shares another reply's Message-ID is left untouched too, and Health says how many ("their message ID was seen before"); a held reply stays flagged until it is confirmed (by its own link) or 14 days pass; a message too large or malformed gets a short refusal to the person it belongs to and is deleted; an unreachable mailbox deletes nothing. The host is checked again on every connection and the certificate is always checked. Health keeps the last good check and the last failure (plain words, never the password or any message text); three failed runs in a row tell the Installation Admins once, and recovery once. The signed forward stays as the advanced option for providers that can forward.
 
 ## Links in emails
 
