@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { MessageSquarePlus, MousePointerClick, X } from "lucide-react";
-import { MetricChart } from "@/views/metric-chart";
+import { LazyMetricChart } from "@/components/lazy-metric-chart";
 import { createAction } from "@/app/actions";
 import { formatValue } from "@ziffr/core/format";
 import type { ForecastPoint } from "@ziffr/core/forecast";
@@ -73,7 +73,7 @@ export function MetricWorkspace({
           {markers.length > 0 && <Legend className="rounded-full border border-chart-5 bg-chart-5/25" label="Action" />}
         </span>
       </div>
-      <MetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
+      <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
       {selected && point && (
         <div className="mt-3 rounded-[var(--radius-control)] border border-border bg-muted p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">

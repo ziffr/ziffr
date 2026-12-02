@@ -24,7 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useConfirm } from "@/components/confirm-dialog";
 import { TakeawayHostProvider, type TakeawayHost } from "@/views/takeaway-host";
 import { WidgetBody, widgetMetrics } from "@/views/widget-body";
-import { MetricChart } from "@/views/metric-chart";
+import { LazyMetricChart } from "./lazy-metric-chart";
 import { templatesFor, TEMPLATES, templateOf } from "@/views/templates";
 import { StoryEditor } from "@/components/story-editor";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
@@ -468,7 +468,7 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
       <div className="border-b p-3">
         <div className="text-sm font-semibold">History of {m.name}</div>
         <div className="text-xs text-muted-foreground"><span className="fig">{data.series[m.slug]?.length ?? 0}</span> {m.period}s on record</div>
-        <div className="mt-2"><MetricChart metric={m} points={data.series[m.slug] ?? []} height={120} markers={h?.actions.map((a) => a.period_start)} yearStart={data.yearStart} numberStyle={data.numberStyle} /></div>
+        <div className="mt-2"><LazyMetricChart metric={m} points={data.series[m.slug] ?? []} height={120} markers={h?.actions.map((a) => a.period_start)} yearStart={data.yearStart} numberStyle={data.numberStyle} /></div>
       </div>
       {h && <HistoryNotes notes={h.notes} metric={m} yearStart={data.yearStart} numberStyle={data.numberStyle} />}
       <div className="border-b p-3"><CompareTable metric={m} resolve={resolverFrom(data.metrics, data.series, data)} targets={data.targets[m.id]} compact yearStart={data.yearStart} numberStyle={data.numberStyle} attainmentMethod={data.attainmentMethod} /></div>
