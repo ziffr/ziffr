@@ -430,7 +430,7 @@ A Free layout cannot be saved as a Widget Template, and is left out when a dashb
 
 ## Grid and Read
 
-A dashboard reads two ways, and a third where the server offers it. Switch with **Grid** and **Read** in the ⋯ menu.
+A dashboard reads two ways, and a third where the server offers it. Switch with **Grid** and **Read** in the ⋯ menu. On a phone the dashboard is always one column in reading order, so the ⋯ sheet does not list **Grid** and **Read**; where the Front page is offered it lists **Dashboard** and **Front page** instead. An address ending in `?view=read` still opens.
 
 - **Grid** shows the Widgets as arranged, side by side. This is where you edit.
 - **Read** shows the name, the introduction, and then every Widget one below the other at full width, in reading order (top to bottom, left to right). It suits a phone, or a dashboard written to explain what happened, where Findings read like the sections of an article. Nothing can be changed in Read; switch to Grid and press **Edit**.

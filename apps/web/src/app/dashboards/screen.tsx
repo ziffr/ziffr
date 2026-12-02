@@ -156,9 +156,12 @@ function MakeDeckButton({ show, onOpen }: { show: boolean; onOpen: () => void })
 
 function viewEntriesOf(id: number, v: { onlyReads: boolean; reading: boolean; front: boolean; frontOffered: boolean }, go: (href: string) => void): MenuEntry[] {
   const entry = (label: string, icon: React.ReactNode, href: string, on: boolean): MenuEntry => ({ label, icon, checked: on, onSelect: () => { if (!on) go(href); } });
+  // On a phone the grid is one column in reading order, which is what Read shows: Grid and Read are no choice there
+  // (notInSheet), so the sheet offers "Dashboard | Front page" where the Front page exists (phoneOnly: the menu has Grid and Read).
   return [
-    entry("Grid", <LayoutGrid aria-hidden />, `/dashboards/${id}`, !v.onlyReads),
-    entry("Read", <BookOpen aria-hidden />, `/dashboards/${id}?view=read`, v.reading),
+    { ...entry("Grid", <LayoutGrid aria-hidden />, `/dashboards/${id}`, !v.onlyReads), notInSheet: true },
+    { ...entry("Read", <BookOpen aria-hidden />, `/dashboards/${id}?view=read`, v.reading), notInSheet: true },
+    ...(v.frontOffered ? [{ ...entry("Dashboard", <LayoutGrid aria-hidden />, `/dashboards/${id}`, !v.front), phoneOnly: true }] : []),
     ...(v.frontOffered ? [entry("Front page", <Newspaper aria-hidden />, `/dashboards/${id}?view=front`, v.front)] : []),
   ];
 }
