@@ -108,6 +108,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
             </FieldSet>
             {t && (
               <div className="space-y-3">
+                {t.slots.length > 0 && <h3 className="text-sm font-medium">Metrics for its places</h3>}
                 <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} />
                 {!metrics.length && t.slots.length > 0 && <p className="text-sm text-muted-foreground">You see no Metrics yet to fill it with.</p>}
               </div>

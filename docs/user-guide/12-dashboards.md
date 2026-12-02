@@ -74,6 +74,7 @@ Next to the name is the link **All dashboards**. The buttons to the right of the
 | --- | --- | --- |
 | **Share** | The owner | Opens the Share panel beside the dashboard. |
 | **Present** | Everyone | Shows the dashboard on the whole screen (see [Presenting](#presenting)). |
+| **Make a deck** | Everyone who may create | Beside **Present**, outside edit mode: the same as **Make a deck…** in the **⋯** menu below. On a phone it is the second entry of the **⋯** sheet, under **Present**. |
 | **Edit** | The owner and Editors, in Grid | Switches edit mode on. In edit mode the buttons are **Add widget**, which opens the panel with everything you can put on the dashboard (see [Adding a widget](#adding-a-widget)), and **Done**. |
 | **⋯** (More for this dashboard) | Everyone | The menu below. |
 
@@ -83,9 +84,9 @@ The **⋯** menu holds, in this order, what you may use:
 | --- | --- | --- |
 | **Grid** and **Read** | Everyone | Each has a tick while it is on (see [Grid and Read](#grid-and-read)). **Front page** is listed with them only where the server offers it. |
 | **Snapshots** | Everyone once there is a Snapshot; the owner and Editors always | The dashboard as it stood for a past period (see [Snapshots](#snapshots)). |
+| **Make a deck…** | Everyone who may create | Asks whether the new Deck shows **live numbers** (the default) or the numbers of one of the dashboard's shown Snapshots, then starts it and opens it. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots). On a phone the sheet has it as a button under **Present** instead. |
 | **Set as main dashboard** | Everyone | Makes this your Main dashboard, with a tick while it is. It cannot be switched off here: choose another dashboard as your Main dashboard instead. |
 | **Pin to sidebar** | Everyone | Puts the dashboard in the sidebar or takes it out, with a tick while it is pinned. In the demo it shows as off and says "Pinning is off in the demo". The switcher's list shows both marks too. |
-| **Make a deck…** | Everyone who may create | Asks whether the new Deck shows **live numbers** (the default) or the numbers of one of the dashboard's shown Snapshots, then starts it and opens it. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots). |
 | **Save as template** | The owner and Editors, once there are Widgets | Saves the dashboard as a team Dashboard Template (see [Saving as a template](#saving-a-dashboard-as-a-dashboard-template)). |
 | **Who can see this** | Everyone | Lists everyone with access and why (see [Sharing](#sharing)). |
 | **View links…** | The owner | Links for people outside the team (see [View Links](#view-links)). |
