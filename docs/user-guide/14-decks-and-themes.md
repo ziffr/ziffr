@@ -80,7 +80,7 @@ The deck's page is a form beside the slides.
 | **Own headline** (on a slide) | Your headline, up to 140 characters. Empty means Ziffr writes it. |
 | A question's box | Your answer, up to 400 characters in at most four lines. The questions come with the template. |
 
-Choose **Save changes**. **Present** and **Print or PDF** show the saved deck: with unsaved changes Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
+Choose **Save changes**, in the bar below the slides and the form, which does not stay on screen as you scroll. **Present** and **Print or PDF** show the saved deck: with unsaved changes Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
 
 The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
 
@@ -387,7 +387,7 @@ The page shows every Theme of the Workspace on the left. The one marked **team d
 
 Below your Themes, **Standard Themes** lists the seven that come with Ziffr: Ziffr Light, Ziffr Dark, Tokyo (dark, vivid colours), Paris (warm, serif headlines), Oslo (cool and restrained), Print (black on white, for PDF and PowerPoint) and Survey (calm greys with one signal colour, light and dark). Ziffr Light is the look of Ziffr itself, with a blue accent, and the Theme a new Workspace starts with. Choose one to see it on real Widgets, then **Add to this Workspace**: it becomes a Theme of your own, which you can pick for dashboards and decks and change like any other. Every standard Theme keeps text readable on cards (WCAG AA) and keeps Good and Bad apart for people with red-green colour blindness. A standard Theme you added never changes when Ziffr improves the original.
 
-On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
+On the right, a preview shows a sample slide and real Widgets drawn with the first Metrics you can see that have values, so you judge a theme on what it will really show. The preview changes as you edit, before you save. When the Theme has a dark variant, **As designed** and **In a dark Appearance** above the preview switch between the two.
 
 At the top, Owners and Admins pick the team default **Fonts**. It saves at once. Any choice but **From the Theme** replaces every Theme's fonts in emails, on the form link and on dashboards and decks with no fonts of their own (their **Fonts** field then says **Team default (…)**). The slide and Widgets of the preview keep the Theme's.
 
@@ -401,7 +401,7 @@ The team default Theme also dresses what Ziffr sends and shows outside the app (
 - **The form link** and **View Link** pages show the logo or name under a bar in the accent (see [The personal form link](10-metrics.md#the-personal-form-link) and [View Links](12-dashboards.md#view-links)).
 - **Slack** messages get a side bar in the accent. Block Kit has no other colours.
 
-Every colour is checked for contrast (WCAG AA) when it is used: an accent that is too pale to read on the cards is replaced by a darker shade of it. Under the sample Widgets, the **Email** preview shows the layout in light and dark colours and changes as you edit. A Theme that came with a Pack may show the Pack's logo; **Make team default**, and picking it for one dashboard or deck, then asks once, naming whose logo it is, because the team default also dresses your emails, forms, View Link pages and Slack messages. Installing a Pack never makes a Theme the team default. A logo may be at most 256 KB and 512 × 512 pixels, as a PNG, JPEG or SVG (not WebP); Ziffr refuses a bigger one. An SVG is accepted only when it is a plain drawing: one with a script, an event handler, a link to another site or embedded content is not kept.
+Every colour is checked for contrast (WCAG AA) when it is used: an accent that is too pale to read on the cards is replaced by a darker shade of it. Under the sample Widgets, the **Email** previews, in light and dark colours, span the full width of the page and change as you edit. A Theme that came with a Pack may show the Pack's logo; **Make team default**, and picking it for one dashboard or deck, then asks once, naming whose logo it is, because the team default also dresses your emails, forms, View Link pages and Slack messages. Installing a Pack never makes a Theme the team default. A logo may be at most 256 KB and 512 × 512 pixels, as a PNG, JPEG or SVG (not WebP); Ziffr refuses a bigger one. An SVG is accepted only when it is a plain drawing: one with a script, an event handler, a link to another site or embedded content is not kept.
 
 ### Name and colours
 
