@@ -93,6 +93,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin) : [];
   const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind);
   const markOf = (id: number) => marks.get(id);
+  // A person who is not told the owners (a Guest) gets no empty Owner column.
+  const showOwner = metrics.some((m) => people[m.owner_id]);
   const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind);
   // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
   const listed = metrics.map((m) => m.slug).join(" ");
@@ -160,7 +162,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 <TableHead scope="col" className="px-4 py-2.5 text-right font-medium">Change</TableHead>
                 <TableHead scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">Trend</TableHead>
                 <TableHead scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">Target</TableHead>
-                <TableHead scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">Owner</TableHead>
+                {showOwner && <TableHead scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">Owner</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody className="max-sm:block">
@@ -177,8 +179,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                   <TableRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:px-4 max-sm:py-3">
                     {/* Above the row's stretched link; part of the download form below the list (spec 0056). */}
                     {!demo && <TableCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></TableCell>}
-                    <TableCell className={cn("px-4 py-3 max-sm:w-full max-sm:p-0", !demo && "max-sm:pr-12 sm:pl-2")}>
-                      <Link href={`/metrics/${m.slug}`} className="font-medium no-underline after:absolute after:inset-0 group-hover:underline">
+                    <TableCell className={cn("min-w-0 whitespace-normal px-4 py-3 max-sm:w-full max-sm:p-0 sm:min-w-56", !demo && "max-sm:pr-12 sm:pl-2")}>
+                      <Link href={`/metrics/${m.slug}`} className="font-medium no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 group-hover:underline">
                         {m.name}
                       </Link>
                       {kindOf(m) === "calculated" && (
@@ -215,7 +217,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                     <TableCell className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:mt-2 max-sm:p-0"><Change numberStyle={numberStyle} pct={change} /></TableCell>
                     <TableCell className="hidden w-32 px-4 py-3 md:table-cell">{pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</TableCell>
                     <TableCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</TableCell>
-                    <TableCell className="hidden px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></TableCell>
+                    {showOwner && <TableCell className="hidden max-w-40 px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></TableCell>}
                   </TableRow>
                 );
               })}

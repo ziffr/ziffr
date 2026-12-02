@@ -48,17 +48,36 @@ export function UndoValue({ offer, onDone }: { offer: UndoOffer; onDone?: (words
   );
 }
 
-/** The values the person may still undo, one line each, on the Metric's page. */
+/** One value the person may still undo, as one line. */
+function UndoNote({ offer }: { offer: UndoOffer }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-sm">
+      <span className="min-w-0 break-words">You sent {offer.value === null ? "an addition" : <span className="fig">{offer.value}</span>} for {offer.periodLabel}. You can undo it for 24 hours after sending.</span>
+      <UndoValue offer={offer} />
+    </li>
+  );
+}
+
+/** How many notes show at once: after a bulk load the rest wait behind one fold, so the page stays in reach. */
+const SHOWN = 2;
+
+/** The values the person may still undo: the first lines, the rest folded under one line (each keeps its own Undo). */
 export function UndoNotes({ offers }: { offers: UndoOffer[] }) {
   if (!offers.length) return null;
+  const rest = offers.slice(SHOWN);
   return (
-    <ul className="mb-4 flex flex-col gap-2">
-      {offers.map((offer) => (
-        <li key={offer.recording} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-sm">
-          <span className="min-w-0 break-words">You sent {offer.value === null ? "an addition" : <span className="fig">{offer.value}</span>} for {offer.periodLabel}. You can undo it for 24 hours after sending.</span>
-          <UndoValue offer={offer} />
-        </li>
-      ))}
-    </ul>
+    <div className="mb-4 flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
+        {offers.slice(0, SHOWN).map((offer) => <UndoNote key={offer.recording} offer={offer} />)}
+      </ul>
+      {rest.length > 0 && (
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground">{rest.length} more value{rest.length === 1 ? "" : "s"} you sent in the last 24 hours</summary>
+          <ul className="mt-2 flex max-h-96 flex-col gap-2 overflow-y-auto">
+            {rest.map((offer) => <UndoNote key={offer.recording} offer={offer} />)}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

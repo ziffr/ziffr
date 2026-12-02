@@ -38,7 +38,7 @@ export function MetricTabs({ tabs, active }: { tabs: readonly { id: string; labe
     : undefined;
   return (
     <nav ref={strip} aria-label="Metric sections" onScroll={measure} style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className="mb-3 flex snap-x gap-1 overflow-x-auto overscroll-x-contain border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      className="mb-3 flex snap-x gap-1 overflow-x-auto overscroll-x-contain border-b border-border max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((t) => (
         <Link key={t.id} href={t.href} scroll={false} aria-current={active === t.id ? "page" : undefined}
           className={cn("-mb-px inline-flex min-h-11 shrink-0 snap-center items-center border-b-2 px-3 text-sm no-underline", active === t.id ? "border-ring font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>

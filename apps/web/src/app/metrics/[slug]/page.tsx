@@ -332,11 +332,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <ul className="divide-y">
                 {[...actions].sort((a, b) => a.period_start.localeCompare(b.period_start)).map((a) => (
                   <li key={a.id}>
-                    <Link href={`/actions/${a.id}`} className="flex items-center gap-3 py-2.5 text-sm hover:bg-muted/40">
+                    <Link href={`/actions/${a.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm max-sm:min-h-11 hover:bg-muted/40">
                       <StatusDot status={a.status} />
-                      <span className="flex-1">{approvalQuestionForWeb(a.question)}{a.breakdown_label && <span className="ml-1.5 text-xs text-muted-foreground">on {a.breakdown_label}</span>}</span>
-                      <span className="text-xs text-muted-foreground">{periodLabel(a.period_start, metric.period, yearStart, true)}</span>
-                      <Person p={peopleById[a.assignee_id]} />
+                      <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-1.5rem)]">{approvalQuestionForWeb(a.question)}{a.breakdown_label && <span className="ml-1.5 text-xs text-muted-foreground">on {a.breakdown_label}</span>}</span>
+                      <span className="text-xs text-muted-foreground max-sm:ml-6">{periodLabel(a.period_start, metric.period, yearStart, true)}</span>
+                      <span className="whitespace-nowrap"><Person p={peopleById[a.assignee_id]} /></span>
                     </Link>
                   </li>
                 ))}
