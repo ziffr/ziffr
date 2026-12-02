@@ -120,16 +120,17 @@ describe("repliesJob", () => {
     expect(await repliesJob({ ...deps(), connect: held.connect })).toMatchObject({ state: "ok", taken: 1, held: 1, deleted: 0 });
     expect(await valuesOf(p.m.id)).toEqual([]);
     expect(held.removed).toEqual([]);
-    // The confirmed name is the Installation Setting the Confirm this name button stores.
+    // The confirmed name is the Installation Setting the Confirm this name button stores. The poller keeps its place in the mailbox
+    // between runs of one test, so each later message has a higher uid than the one before.
     process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
     const p2 = await prompted();
-    const box = fakeMailbox([{ uid: 1, raw: p2.raw("taken"), to: [p2.to], from: p2.annMail, messageId: "<taken@client.test>" }]);
+    const box = fakeMailbox([{ uid: 2, raw: p2.raw("taken"), to: [p2.to], from: p2.annMail, messageId: "<taken@client.test>" }]);
     expect(await repliesJob({ ...deps(), connect: box.connect })).toMatchObject({ state: "ok", taken: 1, held: 0, deleted: 1 });
     expect(await valuesOf(p2.m.id)).toMatchObject([{ value: 17, source: "mail" }]);
     // A name that does not match the server's own header vouches for nothing.
     process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "other.provider.test"; forgetStoredSettings();
     const p3 = await prompted();
-    const wrong = fakeMailbox([{ uid: 1, raw: p3.raw("wrong"), to: [p3.to], from: p3.annMail, messageId: "<wrong@client.test>" }]);
+    const wrong = fakeMailbox([{ uid: 3, raw: p3.raw("wrong"), to: [p3.to], from: p3.annMail, messageId: "<wrong@client.test>" }]);
     expect(await repliesJob({ ...deps(), connect: wrong.connect })).toMatchObject({ taken: 1, held: 1, deleted: 0 });
     expect(await valuesOf(p3.m.id)).toEqual([]);
   });
