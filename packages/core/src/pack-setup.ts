@@ -358,9 +358,9 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const positions = [b.fills, ...b.lines.map((l) => l.fills)].flatMap((f) => [...f.values()].filter((ids) => ids.length)).length;
   await audit(actor, { kind: "pack.set_up", object: { type: "pack", id: p.install.id, name: p.install.name }, details: { version: p.install.version, metrics: done.metrics.size, dashboard: dashboards.length > 0, workflow: workflows.length > 0, feed: b.feed !== null, positions, lines: b.lines.length, shares: done.shares, messages: done.messages, ...(input.adding ? { added_line: true, widgets: done.widgets, totals: done.totals, joined_workflow: b.additions.join !== null } : {}) } });
   const metrics = [...done.metrics.values()];
-  // The Pack by its id only when it is one of Ziffr's own (a public name); anything else is "custom". A failure to read it never fails the set-up.
-  const known = await db().from("pack_installs").select("pack_id, signed").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
-  track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed), steps_done: metrics.length });
+  // The Pack by its id when it is one of Ziffr's own, or by its public slug when it is a signed Marketplace Pack; anything else is "custom". A failure to read it never fails the set-up.
+  const known = await db().from("pack_installs").select("pack_id, signed, source").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
+  track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed, known?.source), steps_done: metrics.length });
   const stoppedNote = await unsubscribedNote(actor, b);
   return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: b.additions.byHand, targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut } };
 }

@@ -27,7 +27,10 @@ describe("the rest of the events", () => {
     expect(allowedProps("prompt_answered", { channel: "slack", minutes_to_answer: "under_1h" })).toEqual({ channel: "slack", minutes_to_answer: "under_1h" });
     expect(allowedProps("prompt_answered", { minutes_to_answer: "37" })).toEqual({});
     expect(allowedProps("pack_set_up", { pack: "ziffr/sales", steps_done: 4 })).toEqual({ pack: "ziffr/sales", steps_done: 4 });
-    expect(allowedProps("pack_set_up", { pack: "acme/secret-pack", steps_done: 4 })).toEqual({ steps_done: 4 });
+    expect(allowedProps("pack_set_up", { pack: "acme/secret-pack", steps_done: 4 })).toEqual({ pack: "custom", steps_done: 4 });
+    expect(allowedProps("pack_set_up", { pack: "saas-metrics", steps_done: 4 })).toEqual({ pack: "saas-metrics", steps_done: 4 });
+    for (const bad of ["Saas Metrics", "SaaS", "a b", "-x", "x_y", "a".repeat(64), "", 7, null]) expect(allowedProps("pack_set_up", { pack: bad })).toEqual({ pack: "custom" });
+    expect(allowedProps("pack_set_up", { pack: "a".repeat(63) })).toEqual({ pack: "a".repeat(63) });
     expect(allowedProps("connector_connected", { kind: "telegram", token: "t" })).toEqual({ kind: "telegram" });
     expect(allowedProps("widget_added", { view: "line", title: "Revenue" })).toEqual({ view: "line" });
     expect(allowedProps("share_created", { kind: "view_link", on: "deck", to: "x@y.z" })).toEqual({ kind: "view_link", on: "deck" });
@@ -47,6 +50,13 @@ describe("the rest of the events", () => {
     expect(packWord("ziffr/sales", true)).toBe("ziffr/sales");
     expect(packWord("ziffr/sales", false)).toBe("custom");
     expect(packWord("someone/else", true)).toBe("custom");
+    expect(packWord("ziffr/sales", true, "included")).toBe("ziffr/sales");
+    expect(packWord("acme/saas-metrics", true, "marketplace")).toBe("saas-metrics");
+    expect(packWord("acme/saas-metrics", false, "marketplace")).toBe("custom");
+    expect(packWord("acme/saas-metrics", true, "upload")).toBe("custom");
+    expect(packWord("acme/saas-metrics", true)).toBe("custom");
+    expect(packWord("acme/Bad Slug", true, "marketplace")).toBe("custom");
+    expect(packWord(`acme/${"a".repeat(64)}`, true, "marketplace")).toBe("custom");
     expect(answerWait(59)).toBe("under_1h");
     expect(answerWait(60)).toBe("under_1d");
     expect(answerWait(1440)).toBe("over_1d");
