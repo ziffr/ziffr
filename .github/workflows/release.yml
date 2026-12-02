@@ -2,13 +2,17 @@
 # current commit of main, tagged; nothing is committed, no pull request is opened, nothing waits for an approval.
 #   tag      refuses unless main's CI passed on that commit, takes the release notes added to .changeset/ since the
 #            last tag and the version they make (scripts/next-release.mjs), and tags the commit vX.Y.Z;
-#   image    builds the image with that version, tries it with docker/compose.yml, and pushes X.Y.Z, X.Y and latest;
+#   image    one job per platform on a native runner (amd64 on ubuntu-latest, arm64 on ubuntu-24.04-arm, no emulation):
+#            builds the image with that version, tries it with docker/compose.yml and the fresh-install test
+#            (docker/e2e-test.sh), then pushes it by digest with no tag;
+#   image-tags  only when both platforms passed: makes X.Y.Z, X.Y and latest from the two digests;
 #   release  makes the GitHub release, marked Latest, from those notes, with the compose file and installer of the
 #            version, and refreshes the Preview;
 #   pack     builds and packs the npm packages at that version, with no way to publish;
 #   packages publishes them to npm with provenance, in the environment `release` (npm's trusted publishing).
 # main takes nothing without its required checks (check, core-db, numbers), so the release runs none of them again;
-# the full mutation run stays nightly (numbers.yml). If a job fails, fix the cause and use "Re-run failed jobs": the
+# the full mutation run stays nightly (numbers.yml). If a job fails, fix the cause and use "Re-run failed jobs" (a
+# platform job or image-tags runs again on its own): the
 # tag is made once and never moved (the ruleset "release tags").
 # Pressing the button is the owner's decision: only the repository's owner may start it, and only from main. Every job
 # checks who started it, since one job can be run again on its own. Agents never start it (AGENTS.md, rule 12).
@@ -78,36 +82,55 @@ jobs:
           git tag -a "$TAG" -m "Ziffr $VERSION" "$GITHUB_SHA"
           git push origin "refs/tags/$TAG"
 
-  # The Docker image and the files to run it (spec 0015): built for Intel and ARM, started once with
-  # docker/compose.yml and checked from outside (docker/smoke-test.sh) before it is pushed.
+  # The Docker image and the files to run it (spec 0015), one job per platform on its own native runner (ticket #1794,
+  # no emulation): linux/amd64 on ubuntu-latest, linux/arm64 on ubuntu-24.04-arm. Each builds the image, starts it once with
+  # docker/compose.yml and checks it from outside (docker/smoke-test.sh), runs the fresh-install test on it
+  # (docker/e2e-test.sh, with the image of its own architecture) and only then pushes it by digest, with no tag.
+  # Re-run on its own, a platform job tests and pushes that platform again; "image-tags" below needs both.
   image:
     needs: tag
     if: github.triggering_actor == github.repository_owner
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false # one platform failing does not throw away the other's finished work
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     env:
       VERSION: ${{ needs.tag.outputs.version }}
     steps:
+      - name: Only the owner, only from main
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start the release from main."; exit 1; }
+          [ "$ACTOR" = "$OWNER" ] || { echo "::error::Only $OWNER may release."; exit 1; }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # The commit the tag job checked and tagged; by its sha, as a branch of the tag's name would win over a name.
           ref: ${{ github.sha }}
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: The image for this runner, to try
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/Dockerfile
-          platforms: linux/amd64
+          platforms: ${{ matrix.platform }}
           load: true
           tags: ziffr:candidate
           build-args: ZIFFR_VERSION=${{ needs.tag.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=release-${{ matrix.arch }}
+          cache-to: type=gha,scope=release-${{ matrix.arch }},mode=max
       - name: Start it with the compose file and check it from outside
         working-directory: docker
         env:
@@ -116,6 +139,8 @@ jobs:
           docker compose up -d --wait || { docker compose logs; exit 1; }
           sh smoke-test.sh http://localhost || { docker compose logs; exit 1; }
           docker compose down -v
+      # The upgrade step takes the newest release below this version from the repository's tags and pulls its public image
+      # and compose file; it needs none of this run's tags.
       - name: Fresh install, email, first use, backup and upgrade (docker/e2e-test.sh, ticket 1748)
         env:
           ZIFFR_IMAGE: ziffr:candidate
@@ -126,28 +151,82 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Version tags
-        id: tags
-        # `X.Y` and `latest` only while this is the newest release: an old run's job started again must not move them back.
-        run: |
-          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          list="ghcr.io/ziffr/ziffr:$VERSION"
-          [ "$newest" = "$VERSION" ] && list="$list,ghcr.io/ziffr/ziffr:${VERSION%.*},ghcr.io/ziffr/ziffr:latest"
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-      - name: Push for Intel and ARM
+      # The same build again, from the cache the first one just filled (a minute or so), pushed by its digest and by no tag:
+      # nothing can pull it until "image-tags" names it.
+      - name: Push by digest, no tag
+        id: push
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.tags.outputs.list }}
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=ghcr.io/ziffr/ziffr,push-by-digest=true,name-canonical=true,push=true
           build-args: ZIFFR_VERSION=${{ needs.tag.outputs.version }}
-          cache-from: type=gha
+          cache-from: type=gha,scope=release-${{ matrix.arch }}
+      - name: Hand the digest to image-tags
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          [ -n "$DIGEST" ] || { echo "::error::No digest."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # Names both digests: X.Y.Z, and X.Y and latest too. Runs only when both platforms built and passed the test, so nothing
+  # is ever tagged half done. Can be run again on its own.
+  image-tags:
+    needs: [tag, image]
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps:
+      - name: Only the owner, only from main
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start the release from main."; exit 1; }
+          [ "$ACTOR" = "$OWNER" ] || { echo "::error::Only $OWNER may release."; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tag both digests
+        # `X.Y` and `latest` only while this is the newest release: an old run's job started again must not move them back.
+        run: |
+          [ "$(ls "$RUNNER_TEMP/digests" | wc -l)" = 2 ] || { echo "::error::Expected one digest per platform."; ls "$RUNNER_TEMP/digests"; exit 1; }
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          tags="-t ghcr.io/ziffr/ziffr:$VERSION"
+          [ "$newest" = "$VERSION" ] && tags="$tags -t ghcr.io/ziffr/ziffr:${VERSION%.*} -t ghcr.io/ziffr/ziffr:latest"
+          refs=$(for d in "$RUNNER_TEMP"/digests/*; do printf 'ghcr.io/ziffr/ziffr@sha256:%s ' "$(basename "$d")"; done)
+          # shellcheck disable=SC2086
+          docker buildx imagetools create $tags $refs
+          docker buildx imagetools inspect "ghcr.io/ziffr/ziffr:$VERSION"
 
   # Made once the image is pushed, so "Latest" and its compose file never point to an image that is not there yet.
   release:
-    needs: [tag, image]
+    needs: [tag, image-tags]
     if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
