@@ -36,12 +36,23 @@ export async function installationHealth(actor: InstallationActor, now = new Dat
   const { data: box } = mailboxFrom(await settingsInEffect()) ? await db().from("mailbox_health").select("ok_at, failed_at, failure, failures_in_row, note").eq("id", 1).maybeSingle() : { data: null };
   const failing = box?.failure && box.failures_in_row > 0 ? ` Failing now: ${box.failure}` : "";
   const waiting = box?.note ? ` ${box.note}` : "";
+  // The two mail tests (spec 0083): when each last worked and last failed, in the fixed plain words; shown once one was run.
+  const { data: tests } = await db().from("installation_mail_tests").select("test, ok_at, failed_at, failure");
+  const testJob = (test: "send" | "receive", name: string): HealthJob[] => {
+    const t = (tests ?? []).find((x) => x.test === test);
+    if (!t) return [];
+    const failed = t.failed_at && (!t.ok_at || new Date(t.failed_at as string) > new Date(t.ok_at as string));
+    const last = t.failed_at ? ` Last failure ${new Date(t.failed_at as string).toISOString().slice(0, 16).replace("T", " ")} UTC: ${t.failure}` : "";
+    return [{ id: `test-${test}`, name, every: "When you press it", recorded: `the latest success.${failed ? " Failing now." : ""}${last}`, at: (t.ok_at as string | null) ?? null, day: null, failed: null }];
+  };
   const job = (id: string, name: string, every: string, recorded: string, at: string | null, failed: number | null = null): HealthJob => ({ id, name, every, recorded, at, day: null, failed });
   return {
     jobs: [
       job("workflows", "Workflows: requests for values and reminders", "Every hour", "the latest scheduled run of a Workflow", f.workflows_at, Number(f.workflows_failed_7d)),
       job("deliveries", "Sending messages", "Every five minutes", "the latest message sent or tried", f.deliveries_at),
       ...(mailboxFrom(await settingsInEffect()) ? [job("replies", "Replies by email: the mailbox", "Every minute", `the latest successful check.${failing}${waiting}`, box?.ok_at ?? null, box?.failures_in_row ?? 0)] : []),
+      ...testJob("send", "Send a test email"),
+      ...testJob("receive", "Receive a test email"),
       job("keys", "Encrypting with Workspace Keys", "Every five minutes", "the latest Workspace it looked through", f.keys_at),
       job("heads-ups", "Heads-ups", "Every hour", "the latest Workspace it scanned", f.heads_ups_at),
       job("retention", "Retention", "Once a day", "the latest Metric it worked on", f.retention_at, Number(f.retention_failed_7d)),

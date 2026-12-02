@@ -127,6 +127,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:replyTestStatus",
   "installation-actions:revokeUsageKey",
   "installation-actions:saveInstallationSettings",
+  "installation-actions:receiveTestEmail",
   "installation-actions:sendTestEmail",
   "installation-actions:setInstallationAnnouncementActive",
   "installation-actions:setWorkspaceLimit",

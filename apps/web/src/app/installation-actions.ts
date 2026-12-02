@@ -8,6 +8,7 @@ import { Forbidden } from "@ziffr/core/actor";
 import * as admins from "@ziffr/core/installation-admins";
 import * as settings from "@ziffr/core/installation-settings";
 import * as replies from "@ziffr/core/installation-replies";
+import * as mailboxTest from "@ziffr/core/mailbox-test";
 import * as telegramTest from "@ziffr/core/installation-telegram-test";
 import * as limits from "@ziffr/core/workspace-limits-admin";
 import * as keyChange from "@ziffr/core/workspace-key-change";
@@ -85,6 +86,14 @@ export async function checkTelegram(): Promise<Result> {
 /** Sends a test email to your own address with the mail settings in effect. */
 export async function sendTestEmail(): Promise<Result> {
   return run(async (a) => `Sent to ${(await settings.sendTestEmail(a)).to}. Look in that inbox.`);
+}
+
+/** Sends the mailbox a message with a plus address, reads it back over IMAP, and says what worked or failed. */
+export async function receiveTestEmail(): Promise<Result> {
+  return run(async (a) => {
+    const r = await mailboxTest.receiveTestEmail(a);
+    return `The test email arrived and was deleted. ${r.serverName ? `The mail server calls itself ${r.serverName}: if that is your provider, it can vouch for senders.` : "The message carried no mail server name, so replies stay held until a person confirms them."}`;
+  });
 }
 
 /** Starts the Telegram round trip test: answers the link that opens the bot with a one-time code. */

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
-import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
+import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
 import type { MxView, ReplyTestStatus } from "@ziffr/core/installation-replies";
 import type { TelegramTestStatus } from "@ziffr/core/installation-telegram-test";
 import type { InstallationAdminRow, InstallationEvent } from "@ziffr/core/installation-admins";
@@ -47,6 +47,7 @@ const EVENT_WORDS: Record<string, string> = {
   "setting.set": "set",
   "setting.removed": "removed",
   "setting.test_email": "sent a test email with",
+  "setting.test_mailbox": "received a test email with",
   "setting.test_telegram": "tested Telegram with",
   "setting.test_replies": "tested replies by email with",
   "workspace.key_destroyed": "destroyed the key of a Workspace it is deleting:",
@@ -316,7 +317,14 @@ function SectionForm({ section, canSeal }: { section: SectionView; canSeal: bool
             <Button type="button" variant="outline" disabled={pending || !section.working || Object.keys(changes).length > 0}
               title={Object.keys(changes).length ? "Save first" : undefined}
               onClick={() => start(async () => { await report(sendTestEmail(), "Sent."); router.refresh(); })}>
-              Send a test email to yourself
+              Send a test email
+            </Button>
+          )}
+          {section.id === "mail" && (
+            <Button type="button" variant="outline" disabled={pending || !section.working || Object.keys(changes).length > 0}
+              title={Object.keys(changes).length ? "Save first" : undefined}
+              onClick={() => start(async () => { await report(receiveTestEmail(), "Arrived."); router.refresh(); })}>
+              Receive a test email
             </Button>
           )}
           {section.id === "telegram" && section.settings.some((x) => x.source !== "none") && (
