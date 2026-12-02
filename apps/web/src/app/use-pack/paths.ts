@@ -23,8 +23,9 @@ export type FlowFrom = "preview" | "first-steps";
 export const fromPath = (path: string, from: FlowFrom) => `${path}?from=${from}`;
 /** First Steps' screens a set-up that began there goes back to, and on to. */
 export const FIRST_STEPS_SETS = "/first-steps?step=sets";
-/** The screen that follows a set-up that began in First Steps: the first number. */
-export const FIRST_STEPS_VALUE = "/first-steps?step=value";
+/** The screen that follows a set-up that began in First Steps, once the first number is in: the closing screen. The
+ * number is asked on the set-up's own last screen, not a second time. */
+export const FIRST_STEPS_DONE = "/first-steps?step=done";
 
 const SLUG = /^([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 

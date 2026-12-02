@@ -88,6 +88,7 @@ const OUTSIDE: readonly string[] = [
   "first-steps/actions:addFirstMetric",
   "first-steps/actions:hideNextStepLine",
   "first-steps/actions:leaveFirstSteps",
+  "use-pack/actions:leaveFirstSteps",
   "first-steps/actions:readSet",
   "first-steps/actions:readSets",
   "first-steps/value-actions:askByEmail",
