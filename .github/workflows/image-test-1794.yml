@@ -2,7 +2,9 @@
 # ghcr.io/ziffr/ziffr:ci-1794-test (and untagged digests), to measure them without a release.
 name: Image test 1794
 on:
-  workflow_dispatch:
+  push:
+    branches: [ci/image-native-1794]
+    paths: [.github/workflows/image-test-1794.yml]
 permissions:
   contents: read
 jobs:
