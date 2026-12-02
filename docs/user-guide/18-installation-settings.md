@@ -4,7 +4,7 @@
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.
 
-An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram and Slack, and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
+An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack (and Teams, where its preview is on), and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
 
 ## The pages
 
@@ -166,6 +166,18 @@ Slack cannot check the Client ID and Client Secret until a Slack workspace is co
 
 To connect Slack workspaces other than the one that owns the app, turn on **Manage Distribution** for the app in Slack. The Client Secret and the Signing Secret are secrets: once saved, the page shows only that they are saved and their last four characters. Saving a new Signing Secret means asking Slack to verify the events address again.
 
+## Microsoft Teams
+
+Microsoft Teams is a preview that is still being built. Its section appears on this page only where the server has `ZIFFR_TEAMS_PREVIEW=1` set. Ziffr then connects organisations and sends its messages there; answers on a card are not taken yet. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
+
+Make an Azure Bot with an app registration, then copy three things into the fields and choose **Save**:
+
+- **App ID**: the Application (client) ID of the app registration behind your Azure Bot.
+- **Client secret**: a client secret of that app registration, its value, not its Secret ID. It expires on the date you chose for it, and Teams stops working then until you save a new one.
+- `Tenant ID`: the Directory ID (Azure calls it the `tenant` ID) of the organisation the app registration belongs to.
+
+The client secret is a secret: once saved, the page shows only that it is saved and its last four characters.
+
 ## Slide editor
 
 Decks drawn in the slide editor, and free layouts, use a program called **tldraw**, which has a license of its own. Without a license key, Ziffr offers no free layout: those already made are kept and cannot be shown, added or changed. Drawn decks need the key on an `https://` address. Without one, a notice stands where the slide or free layout would be, with **Add the license key** for Installation Admins. The [decks that Ziffr makes](14-decks-and-themes.md#making-a-deck) need no key: they are shown, presented, printed and downloaded without it.
@@ -242,6 +254,10 @@ The **Marketplace** lists Packs others made: ready-made Metric Catalog entries, 
 - **Marketplace address**: empty for Ziffr's own. It starts with `https://`, has no user or `?` part, and is never inside this server's own network (unless the server allows it with `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`).
 
 With it on, this server, never a browser, asks the Marketplace for lists of Packs, a Pack's file and, once a day, which installed Packs have newer versions. It sends a search, a Pack's id and version, the list of Packs installed from the Marketplace on this Installation (not by Workspace) and Ziffr's version. It never sends a Workspace's name, id or data, nor anyone's. Every Pack's file must carry the Marketplace's signature and passes every check before anyone sees it.
+
+## My Packs
+
+Whether Members and Owners can make their own Pack Drafts (**My Packs**, see [Packs](19-packs.md#my-packs)) is not a field on this page. It is the server variable `ZIFFR_PACK_DRAFTS`: set it to `1` to switch My Packs on; without it, My Packs is off.
 
 ## Set on the server
 
