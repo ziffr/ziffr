@@ -21,6 +21,7 @@
   "ZIFFR_FRONT_PAGE_PREVIEW": "Dev only: shows the unreleased Front page on a machine that tries it; the page is not switched on for anyone else.",
   "ZIFFR_KEY": "Not read by Ziffr: the name in the example the n8n page shows a person to paste into their own shell.",
   "ZIFFR_LEGAL": "Not a variable: a constant in the core that holds hosted Ziffr's legal links.",
+  "ZIFFR_MAILBOX_AUTHSERV_FOR": "Not set by operators: written only by the Confirm this name button on the Installation settings page, it holds which mailbox the confirmed mail server name belongs to (spec 0083).",
   "ZIFFR_MAILPIT_URL": "Dev and CI only: where docker/smoke-test.sh finds the Mailpit inbox of the test stack.",
   "ZIFFR_MASTER": "Not a variable: the name of a slide master in an exported deck file.",
   "ZIFFR_NOPE": "Test only: an example of a name that is not a setting.",

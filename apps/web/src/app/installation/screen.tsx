@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
-import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
+import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, confirmMailServerName, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
 import type { MxView, ReplyTestStatus } from "@ziffr/core/installation-replies";
 import type { TelegramTestStatus } from "@ziffr/core/installation-telegram-test";
 import type { InstallationAdminRow, InstallationEvent } from "@ziffr/core/installation-admins";
-import type { InstallationSettingsView, SectionView, SettingView, SlackSetupView } from "@ziffr/core/installation-settings";
+import type { InstallationSettingsView, MailServerNameView, SectionView, SettingView, SlackSetupView } from "@ziffr/core/installation-settings";
 import type { WorkspaceLimitRow } from "@ziffr/core/workspace-limits-admin";
 import type { UsageDay, UsageKeyInfo } from "@ziffr/core/installation-usage";
 import { WorkspaceLimits } from "./workspace-limits";
@@ -135,7 +135,7 @@ export function InstallationScreen({ app, practice, announcements, view, admins,
       <div className="phone-fields min-w-0 space-y-12">
         <AdminsSection admins={admins} />
         <PracticeWorkspaceSection state={practice} app={app} />
-        {view.sections.map((s) => <Section key={s.id} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} usage={s.id === "usage" ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
+        {view.sections.map((s) => <Section key={s.id} mailServer={s.id === "mailbox" ? view.mailServerName : undefined} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} usage={s.id === "usage" ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
         <AnnouncementsSection rows={announcements} kind={INSTALLATION_ANNOUNCEMENTS} />
         <EncryptionSection progress={encryption} />
         <section id="changes" aria-labelledby="changes-heading" className="scroll-mt-20 space-y-3">
@@ -208,7 +208,7 @@ function AdminsSection({ admins }: { admins: InstallationAdminRow[] }) {
 
 /** One section: what it is for, how it stands, and its form when the page can set it up yet. Slack gets its steps
  * around the form: make the app from the manifest, then what Slack has checked and what comes next. */
-function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, feedback }: { feedback?: { at: string; words: string }[]; section: SectionView; canSeal: boolean; slack?: SlackSetupView; siteUrl: string | null; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; workspaces: { workspaceId: string; name: string }[] } }) {
+function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, feedback, mailServer }: { feedback?: { at: string; words: string }[]; section: SectionView; canSeal: boolean; slack?: SlackSetupView; siteUrl: string | null; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; workspaces: { workspaceId: string; name: string }[] }; mailServer?: MailServerNameView }) {
   return (
     <section id={section.id} aria-labelledby={`${section.id}-heading`} className="scroll-mt-20 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -225,6 +225,7 @@ function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, fee
       {usage ? null : section.ready
         ? <SectionForm section={section} canSeal={canSeal} />
         : <p className="max-w-[62ch] text-sm">This page cannot set it up yet. Until it can, it is set in the server&apos;s environment, as the self-hosting guide says.</p>}
+      {mailServer && <MailServerName name={mailServer} />}
       {slack && <SlackChecked slack={slack} section={section} />}
       {limits && <WorkspaceLimits rows={limits} pinned={section.settings.some((x) => x.source === "cloud")} />}
       {section.settings.some((x) => x.name === "ZIFFR_FEEDBACK_MODE") && <p className="text-sm"><a href="/installation/feedback" className="underline underline-offset-2">Feedback waiting for review</a></p>}
@@ -281,6 +282,35 @@ function SlackChecked({ slack, section }: { slack: SlackSetupView; section: Sect
         // Numbered only when steps 1 and 2 show above it, which needs an https address.
         : <p role="status">{slack.createAppLink ? "3. " : ""}Slack has not reached the events address with this signing secret yet. In Slack, open the app&apos;s App Manifest page and choose Verify next to the events address, then reload this page. Slack tried once when the app was made, before Ziffr knew the secret.</p>}
       <p className="text-muted-foreground">Slack cannot check the Client ID and Client Secret before a Slack workspace is connected. {section.working ? "Next: an Owner or Admin of a Workspace chooses Add to Slack on its Connectors page; that uses them for the first time." : "Once all three are saved, an Owner or Admin of a Workspace chooses Add to Slack on its Connectors page."}</p>
+    </div>
+  );
+}
+
+/** The sender check of the mailbox: the name Receive a test email found, to confirm with a button, and what stands now. The button sends the name it shows only as a guard; the server stores the name from the test's own record. */
+function MailServerName({ name }: { name: MailServerNameView }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const [say, setSay] = useState<{ text: string; ok: boolean } | null>(null);
+  const standing = name.confirmed
+    ? `Replies by mailbox are taken at once when ${name.confirmed} vouches for the sender${name.source === "server" ? " (set on the server)" : ""}.`
+    : "No mail server name is confirmed, so a reply by mailbox waits for its sender to confirm it by email.";
+  return (
+    <div className="max-w-[62ch] space-y-2 text-sm" aria-live="polite">
+      <p>{standing}</p>
+      {name.found && name.found !== name.confirmed && name.source !== "server" && (
+        <div className="space-y-2">
+          <p>The last test email showed the mail server calling itself <strong>{name.found}</strong>. Confirm it only if that is the server of your mailbox.</p>
+          <Button type="button" variant="outline" disabled={pending}
+            onClick={() => start(async () => {
+              const r = await confirmMailServerName(name.found!);
+              setSay(r && "error" in r ? { text: r.error, ok: false } : { text: "Confirmed.", ok: true });
+              router.refresh();
+            })}>
+            Confirm this name
+          </Button>
+        </div>
+      )}
+      {say && <p role={say.ok ? "status" : "alert"}>{say.text}</p>}
     </div>
   );
 }

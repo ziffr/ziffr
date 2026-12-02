@@ -382,6 +382,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `checkTelegram` (installation-settings.ts): Installation settings
 - `sendTestEmail` (installation-settings.ts): Installation settings
 - `receiveTestEmail` (mailbox-test.ts): Installation settings
+- `confirmMailServerName` (mailbox-test.ts): Installation settings
 - `startTelegramTest` (installation-telegram-test.ts): Installation settings
 - `telegramTestStatus` (installation-telegram-test.ts): Installation settings
 - `makeUsageKey` (installation-usage.ts): Installation settings

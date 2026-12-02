@@ -254,6 +254,8 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
+| `ZIFFR_MAILBOX_AUTHSERV_ID` | Mail server that vouches for senders |  | The name the mailbox's mail server wrote in the test message, confirmed with a button. Cleared when the mailbox host or address changes. |
+| `ZIFFR_MAILBOX_AUTHSERV_FOR` | Mailbox the confirmed name belongs to |  | A fingerprint of the host and address the confirmed name was found on. Not shown. |
 | `ZIFFR_MAILBOX_ADDRESS` | Mailbox address | `ziffr@company.com` | The address of the mailbox, one plain address. It must accept addresses with a plus, such as ziffr+anything@company.com. |
 | `ZIFFR_MAILBOX_HOST` | IMAP host | `imap.company.com` | The host name of the IMAP server, nothing else: no port, user or ?options. Never inside this server's own network unless the server allows it. |
 | `ZIFFR_MAILBOX_PORT` | IMAP port | `993` | Empty: 993. Ziffr always uses TLS (IMAP over TLS); there is no plain-text option. |

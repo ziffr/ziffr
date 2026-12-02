@@ -8,14 +8,15 @@
 import { randomBytes } from "node:crypto";
 import PostalMime from "postal-mime";
 import { authResults } from "./inbound-email";
-import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
+import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { claimMailTest, noteMailTest, TEST_EMAIL_ERRORS, testEmailError } from "./installation-settings";
 import { composed, mailEnabled, smtpTransportWith, type MailTransport } from "./mail";
 import { checkedMailHost } from "./mail-hosts";
 import { imapflowConnector, mailboxFailureWords, type MailboxConnector } from "./mailbox-client";
-import { mailboxFrom } from "./mailbox";
+import { mailboxFrom, mailboxKey } from "./mailbox";
 import { db } from "./db";
-import { settingsInEffect } from "./settings-in-effect";
+import { forgetStoredSettings, settingsInEffect, settingSources } from "./settings-in-effect";
 
 /** Seconds the test waits for its message to arrive. */
 export const RECEIVE_TEST_SECONDS = 60;
@@ -46,6 +47,14 @@ export function serverNameIn(headers: { key: string; value: string }[]): string 
   const h = headers.find((x) => x.key.toLowerCase() === "authentication-results");
   const id = h ? authResults(h.value)[0]?.split(" ")[0] : undefined;
   return id && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id) && id.length <= 200 ? id : null;
+}
+
+/** Whether a name is the SMTP relay's own (the same host, or one a sub-domain of the other): the header may then have been written by the relay on the way, not by the mailbox's server, so the name proves nothing about the mailbox. */
+export function isRelayName(name: string, smtpUrl: string | undefined): boolean {
+  let relay: string;
+  try { relay = new URL(smtpUrl ?? "").hostname.toLowerCase(); } catch { return false; }
+  const n = name.toLowerCase();
+  return !!relay && (n === relay || n.endsWith(`.${relay}`) || relay.endsWith(`.${n}`));
 }
 
 async function failWith(words: string): Promise<never> {
@@ -104,7 +113,17 @@ export async function receiveTestEmail(actor: InstallationActor, deps: ReceiveTe
         } catch (e) {
           return failWith(mailboxFailureWords(e));
         }
-        await noteMailTest("receive", null, serverName);
+        // A name the SMTP relay could have written is no name of the mailbox's server: never offered.
+        if (serverName && isRelayName(serverName, settings.ZIFFR_SMTP_URL)) serverName = null;
+        const key = mailboxKey(box);
+        await noteMailTest("receive", null, { serverName, mailboxKey: key });
+        // The test can run a minute: if the mailbox was changed meanwhile, the name belongs to the old one and is dropped
+        // (confirming also checks the key, so this only keeps a stale name from being shown).
+        const now = mailboxFrom(await settingsInEffect());
+        if (serverName && (!now || mailboxKey(now) !== key)) {
+          await noteMailTest("receive", null, { serverName: null, mailboxKey: key });
+          serverName = null;
+        }
         return { address, serverName };
       }
       if (Date.now() >= until) return failWith(RECEIVE_TEST_ERRORS.late);
@@ -113,4 +132,28 @@ export async function receiveTestEmail(actor: InstallationActor, deps: ReceiveTe
   } finally {
     await session.close();
   }
+}
+
+/** Confirms, as the name for the mailbox's sender check, the mail server name the latest successful Receive a test email found. For an Installation Admin only. `shown` is the name the page showed: it is only a guard against a newer test having found another name, never the value stored; what is stored is read here from the test's record, so a browser cannot choose a name. Refuses where the environment sets it, where no test found a name, and where the name shown is no longer the one found. */
+export async function confirmMailServerName(actor: InstallationActor, shown: string): Promise<{ name: string }> {
+  await assertInstallationAdmin(actor);
+  if ((await settingSources())[MAILBOX_AUTHSERV_SETTING] === "server") throw new Error("The mail server's name is set on the server; change it there.");
+  const settings = await settingsInEffect();
+  const box = mailboxFrom(settings);
+  if (!box) throw new Error(RECEIVE_TEST_ERRORS.noMailbox);
+  const { data, error } = await db().from("installation_mail_tests").select("server_name, mailbox_key").eq("test", "receive").maybeSingle();
+  if (error) throw new Error("The test's result could not be read. Try again.");
+  const found = (data?.server_name as string | null) ?? null;
+  if (!found) throw new Error("No test has found the mail server's name yet. Choose Receive a test email first.");
+  if (typeof shown !== "string" || shown !== found) throw new Error("The last test found another name. Look at it again and confirm that one.");
+  // The name counts only for the mailbox it was found on (host and address), and never when it is the SMTP relay's own.
+  if (data?.mailbox_key !== mailboxKey(box)) throw new Error("The mailbox was changed since the last test. Choose Receive a test email again.");
+  if (isRelayName(found, settings.ZIFFR_SMTP_URL)) throw new Error("That name is the mail server's that sends Ziffr's mail, not the mailbox's. Choose Receive a test email again with a mailbox whose own server writes it.");
+  // One statement, so the name never stands without the mailbox it belongs to.
+  const row = { sealed: false, set_by: null, updated_by: actor.personId, updated_at: new Date().toISOString() };
+  const { error: saveError } = await db().from("installation_settings").upsert([{ name: MAILBOX_AUTHSERV_SETTING, value: found, ...row }, { name: MAILBOX_AUTHSERV_FOR_SETTING, value: mailboxKey(box), ...row }]);
+  if (saveError) throw new Error("The name could not be saved. Try again.");
+  forgetStoredSettings();
+  await recordInstallationEvent(actor.personId, "setting.set", MAILBOX_AUTHSERV_SETTING);
+  return { name: found };
 }

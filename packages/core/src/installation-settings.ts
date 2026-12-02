@@ -4,7 +4,7 @@
 // most its last four characters. A value set on the server wins and cannot be changed here. Every change is in the
 // Installation's audit by the setting's name, never its value.
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { INSTALLATION_SETTINGS, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
+import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
 import { slideEditorLicenseKey } from "./slide-editor-license";
 import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
@@ -12,7 +12,7 @@ import { trialSettings } from "./trials";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { composed, headerSafe, inboundEnabled, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
-import { mailboxAddressProblem, mailboxConfigured, mailboxHostProblem, mailboxLoginProblem, mailboxPortProblem, MAILBOX_PRIVATE_HOST } from "./mailbox";
+import { confirmedMailServerName, mailboxAddressProblem, mailboxConfigured, mailboxFrom, mailboxKey, mailboxHostProblem, mailboxLoginProblem, mailboxPortProblem, MAILBOX_PRIVATE_HOST } from "./mailbox";
 import { checkedMailHost, MailHostError, privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
 import { secretsKey, sealSecret } from "./secrets";
 import { botUsername, forgetTelegramBot, registerTelegramWebhook, TELEGRAM_NEEDS_HTTPS, telegramBot, telegramWebhookUrl } from "./telegram-connection";
@@ -46,8 +46,11 @@ export type SaveOutcome = { notice: string | null; warning: string | null };
  * signing secret in effect. */
 export type SlackSetupView = { createAppLink: string | null; eventsCheckedAt: string | null };
 
+/** The mail server's name for the sender check: what the latest successful Receive a test email found, what was confirmed, and where the confirmed name comes from ("server": the environment, which wins). */
+export type MailServerNameView = { found: string | null; confirmed: string | null; source: "server" | "page" | "none" };
+
 /** Everything the Installation Settings page shows, for an Installation Admin. */
-export type InstallationSettingsView = { sections: SectionView[]; canSeal: boolean; siteUrl: string | null; slack: SlackSetupView };
+export type InstallationSettingsView = { mailServerName: MailServerNameView; sections: SectionView[]; canSeal: boolean; siteUrl: string | null; slack: SlackSetupView };
 
 // The longest value any setting takes; the table allows 4096 for the sealed form.
 const MAX_VALUE = 1000;
@@ -294,10 +297,15 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     const hint = s.secret && s.name !== "ZIFFR_MAILBOX_PASSWORD" && source === "page" && raw && raw.length >= 12 ? raw.slice(-4) : null;
     return { ...s, source, value: s.secret ? null : raw, hint, unreadable: stored.unreadable.has(s.name) };
   };
+  const { data: tested } = await db().from("installation_mail_tests").select("server_name, mailbox_key").eq("test", "receive").maybeSingle();
+  const here = mailboxFrom(settings);
+  const foundHere = here && tested?.mailbox_key === mailboxKey(here) ? (tested?.server_name as string | null) : null;
+  const confirmedSource = sources[MAILBOX_AUTHSERV_SETTING];
   return {
+    mailServerName: { found: foundHere ?? null, confirmed: confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ?? null, source: confirmedSource === "server" ? "server" : confirmedSource === "page" ? "page" : "none" },
     // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040). No Teams section without
     // its preview switch (spec 0076).
-    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
+    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
     canSeal: secretsKey() !== null,
     siteUrl: process.env.ZIFFR_SITE_URL ?? null,
     slack: { createAppLink: slackCreateAppLink(process.env.ZIFFR_SITE_URL), eventsCheckedAt: await slackEventsCheckedAt(settings) },
@@ -319,7 +327,7 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   const changes: { def: SettingDefinition; value: string | null }[] = [];
   for (const [name, raw] of Object.entries(input).slice(0, 20)) {
     const def = settingNamed(name);
-    if (!def || def.section !== sec.id) throw new Error("That is not a setting of this section.");
+    if (!def || def.section !== sec.id || def.confirmedOnly) throw new Error("That is not a setting of this section.");
     // Feedback from people exists only in the central version (ziffr.net): nothing here for any other Installation.
     if (name === FEEDBACK_MODE_SETTING && !hostedByCloud(process.env)) throw new Error("That is not a setting of this section.");
     if (sources[name] === "cloud") throw new Error(`${def.label} is set by Ziffr Cloud.`);
@@ -401,6 +409,19 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   // Read fresh, not from the few seconds' cache: a save a moment ago may have replaced it.
   if (telegram) forgetStoredSettings();
   const before = telegram ? (await storedSettings()).values.get("ZIFFR_TELEGRAM_BOT_TOKEN") ?? null : null;
+  // A new mailbox is another mail server: the name confirmed for the old one, and the one the last test found, no longer
+  // stand. Cleared BEFORE the new values are written, and the save fails closed if the clearing fails: no moment has the
+  // new host with the old name, and a save that stops halfway has lost the name rather than kept it for the wrong server.
+  // (The sender check also ignores a confirmed name whose mailbox key differs from the mailbox in effect.)
+  if (changes.some((c) => c.def.name === "ZIFFR_MAILBOX_HOST" || c.def.name === "ZIFFR_MAILBOX_ADDRESS")) {
+    const [a, b, c] = await Promise.all([
+      db().from("installation_settings").delete().eq("name", MAILBOX_AUTHSERV_SETTING),
+      db().from("installation_settings").delete().eq("name", MAILBOX_AUTHSERV_FOR_SETTING),
+      db().from("installation_mail_tests").update({ server_name: null, mailbox_key: null }).eq("test", "receive"),
+    ]);
+    forgetStoredSettings();
+    if (a.error || b.error || c.error) throw new Error("The settings could not be saved: the confirmed mail server's name could not be cleared. Try again.");
+  }
   if (sec.id === "trial_limits") {
     // Together with the row the triggers read, in one step; a value Ziffr Cloud wrote is refused there under a lock.
     const { error } = await db().rpc("save_page_trial_limits", { p_values: Object.fromEntries(changes.map((c) => [c.def.name, c.value])), p_env: trialLimitEnvironment(), p_by: actor.personId });
@@ -532,11 +553,11 @@ export async function claimMailTest(actor: InstallationActor, actorName: string,
 
 /** Notes how a mail test went, for Installation Health: when it last worked or last failed, and why in the fixed plain
  * words. Never a password, address or message text. Health is not worth failing a test for. */
-export async function noteMailTest(test: "send" | "receive", failure: string | null, serverName?: string | null): Promise<void> {
+export async function noteMailTest(test: "send" | "receive", failure: string | null, found?: { serverName: string | null; mailboxKey: string }): Promise<void> {
   const at = new Date().toISOString();
   try {
     await db().from("installation_mail_tests").upsert(failure === null
-      ? { test, ok_at: at, ...(serverName !== undefined ? { server_name: serverName } : {}) }
+      ? { test, ok_at: at, ...(found ? { server_name: found.serverName, mailbox_key: found.serverName ? found.mailboxKey : null } : {}) }
       : { test, failed_at: at, failure: failure.slice(0, 300) });
   } catch { /* the test's own answer still reaches the person */ }
 }

@@ -92,8 +92,13 @@ export async function sendTestEmail(): Promise<Result> {
 export async function receiveTestEmail(): Promise<Result> {
   return run(async (a) => {
     const r = await mailboxTest.receiveTestEmail(a);
-    return `The test email arrived and was deleted. ${r.serverName ? `The mail server calls itself ${r.serverName}: if that is your provider, it can vouch for senders.` : "The message carried no mail server name, so replies stay held until a person confirms them."}`;
+    return `The test email arrived and was deleted. ${r.serverName ? `The mail server calls itself ${r.serverName}. Under Mailbox for replies, choose Confirm this name if that is the server of your mailbox: it then vouches for senders.` : "The message carried no mail server name, so a reply by mailbox waits until its sender confirms it by email."}`;
   });
+}
+
+/** Confirms the mail server name the last Receive a test email showed as the name for the mailbox's sender check; the core reads the name from the test's record, the browser only says which one it saw. */
+export async function confirmMailServerName(shown: string): Promise<Result> {
+  return run(async (a) => `Confirmed: ${(await mailboxTest.confirmMailServerName(a, shown)).name} now vouches for senders of replies by mailbox.`);
 }
 
 /** Starts the Telegram round trip test: answers the link that opens the bot with a one-time code. */

@@ -22,7 +22,8 @@ import { isPracticeWorkspace } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
-import { mailboxTokens } from "./mailbox";
+import { confirmedMailServerName, mailboxTokens } from "./mailbox";
+import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
 
 export { newText };
 
@@ -128,8 +129,11 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   const text = newText(email.text ?? stripHtml(email.html ?? ""));
   const parts = email.headers.map((h) => ({ key: h.key, value: h.value }));
   // Vouched only for a message that names one sender: otherwise `from` is just the first one it names.
-  const verified = oneSender(parts) && senderVerified(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
-  const failed = !verified && senderFailed(parts, from, settings.ZIFFR_INBOUND_AUTHSERV_ID);
+  // Read from the Mailbox, the name is the one an Installation Admin confirmed from the test message (spec 0083, decision 6);
+  // without one, the setting of the signed forward, as before. Neither: nobody vouches and the reply is held.
+  const authserv = mailboxAddress ? confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) || settings.ZIFFR_INBOUND_AUTHSERV_ID : settings.ZIFFR_INBOUND_AUTHSERV_ID;
+  const verified = oneSender(parts) && senderVerified(parts, from, authserv);
+  const failed = !verified && senderFailed(parts, from, authserv);
   // A message to a Quick add address is parsed again, its own way.
   const unasked = readUnaskedMail(email, domain) && readUnaskedMail(await PostalMime.parse(raw, CAPTURE_PARSE), domain);
   return { tokens, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, ...(unasked ? { unasked } : {}) };
