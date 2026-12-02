@@ -10,7 +10,7 @@ import { formatDate, formatValue } from "@ziffr/core/format";
 import { decideCorrection, replyToAction, setActionStatus } from "@/app/actions";
 import { markTaskDone } from "@/app/canvas-actions";
 import { AnsweredButton } from "@/components/answered-form";
-import { MetricChart } from "@/views/metric-chart";
+import { ActionChart } from "./action-chart";
 import { Avatar } from "@/components/avatar";
 import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -91,7 +91,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
             <h1 className="mt-0.5 text-lg font-semibold">{a.purpose === "approval" ? approvalQuestionForWeb(a.question) : a.question}</h1>
           </div>
         </div>
-        {chartMetric && window.length > 1 && <div className="mt-4"><MetricChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} /></div>}
+        {chartMetric && window.length > 1 && <ActionChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} />}
         {externalLinks.length > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
             Also in {externalLinks.map((l, i) => <span key={`${l.system}-${i}`}>{i > 0 && ", "}{l.url ? <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{l.system}</a> : l.system}</span>)}
