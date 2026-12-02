@@ -4,7 +4,7 @@
 // It is the only layout of the app.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
 import { Activity, BarChart3, Blocks, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneAccount, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
@@ -69,9 +69,26 @@ function isOn(path: string, href: string) {
 const waitingWords = (n: number) => (n > 0 ? `Home, ${n} waiting for you` : "Home");
 
 
+/** The tapped destination marks itself at once, before the server answers: `go` notes the tap, `on` says whether a row looks
+ * current (the tapped row, and no other, until the page changes). */
+function usePressed(path: string) {
+  const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
+  const waiting = tapped !== null && tapped.from === path ? tapped.href : null;
+  return { go: (href: string) => setTapped({ href, from: path }), on: (href: string, current: boolean) => (waiting === null ? current : waiting === href) };
+}
+
+/** Home's count of what waits for the person, read apart from the page: until it arrives the row shows without a number. */
+function WaitingCount({ due, children }: { due: number | Promise<number>; children: (n: number) => React.ReactNode }) {
+  return typeof due === "number" ? <>{children(due)}</> : <Suspense fallback={children(0)}><Resolved due={due}>{children}</Resolved></Suspense>;
+}
+function Resolved({ due, children }: { due: Promise<number>; children: (n: number) => React.ReactNode }) {
+  return <>{children(use(due))}</>;
+}
+
 /** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
-export function AppShell({ workspace, settings, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+export function AppShell({ workspace, settings, pinned: pinnedByServer, due, account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
   const path = usePathname();
+  const { on, go } = usePressed(path);
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
   const pinned: Pinned[] = useShownPins(pinnedByServer);
   return (
@@ -91,11 +108,11 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, acc
           <SidebarContent>
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
-                <SidebarItem render={<Link href="/" />} icon={<House aria-hidden />} label="Home" active={path === "/"} badge={due > 0 ? due : undefined} tooltip={waitingWords(due)} aria-label={waitingWords(due)} />
+                <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
                 {TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!).map((l) => (
                   <Fragment key={l.href}>
                     {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
-                    <SidebarItem render={<Link href={l.href} />} icon={ICONS[l.href]} label={l.label} active={(isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`))} />
+                    <SidebarItem render={<Link href={l.href} onClick={() => go(l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href, (isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`)))} />
                     {l.href === "/dashboards" && <PinnedDashboards pinned={pinned} path={path} demo={Boolean(people)} />}
                   </Fragment>
                 ))}
@@ -296,17 +313,18 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due: number; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, pinned, workspace, account, guide, demoPages }: { due: number | Promise<number>; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
+  const { on, go } = usePressed(path);
   const [more, setMore] = useState(false);
   // A page change closes More.
   useEffect(() => setMore(false), [path]);
   return (
     <>
       <TabBar aria-label="Tabs">
-        <TabBarItem render={<Link href="/" />} icon={<House aria-hidden />} label="Home" active={path === "/"} badge={due > 0 ? due : undefined} aria-label={due ? waitingWords(due) : undefined} />
-        <TabBarItem render={<Link href="/dashboards" />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={isOn(path, "/dashboards")} />
-        <TabBarItem render={<Link href="/metrics" />} icon={<Hash aria-hidden />} label="Metrics" active={isOn(path, "/metrics")} />
+        <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
+        <TabBarItem render={<Link href="/dashboards" onClick={() => go("/dashboards")} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on("/dashboards", isOn(path, "/dashboards"))} />
+        <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />
         <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
       </TabBar>

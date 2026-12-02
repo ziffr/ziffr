@@ -3,30 +3,18 @@
 // core read), and above it the one next step while getting started: an Owner's open First Steps step, or in the demo the
 // guided tour. The main dashboard opens from Dashboards. An Owner with unfinished First Steps is led there once (spec
 // 0067), and a Member who has not opened their Setup Guide is led to it once (spec 0052): never again by force.
-import Link from "next/link";
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { format, parseISO } from "date-fns";
-import { can } from "@ziffr/core/actor";
-import { leadToFirstSteps, openFirstSteps } from "@ziffr/core/first-steps";
+import { leadToFirstSteps } from "@ziffr/core/first-steps";
 import { setupGuidePending } from "@ziffr/core/setup-guide";
-import { waitingForYou } from "@ziffr/core/waiting-for-you";
-import { keyNumbers } from "@ziffr/core/home-key-numbers";
-import { worthALook } from "@ziffr/core/home-worth-a-look";
-import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
-import { settingsInEffect } from "@ziffr/core/settings-in-effect";
+import { waitingForYouOnce } from "@/lib/request-reads";
 import { isDemo } from "@/lib/auth";
 import { homeRedirect } from "@/lib/home-redirect";
 import { currentActor } from "@/lib/viewer";
 import { PageHeader } from "@/components/page-header";
-import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { DemoTourCard } from "./home-parts/demo-tour-card";
-import { KeyNumbersSection } from "./home-parts/key-numbers";
-import { NextStepCard } from "./home-parts/next-step-card";
-import { WaitingSection } from "./home-parts/waiting-for-you";
-import { WorthALookSection } from "./home-parts/worth-a-look";
+import { Bone } from "@/components/skeleton";
+import { DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
 
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps or the Setup Guide when one is waiting. */
 export default async function Home() {
@@ -36,24 +24,19 @@ export default async function Home() {
   const to = homeRedirect({ firstSteps: loaded && (await leadToFirstSteps(actor).catch(() => false)), setupGuide: await setupGuidePending(actor) });
   if (to) redirect(to);
   const demo = await isDemo();
-  const [waiting, numbers, worth, first] = await Promise.all([waitingForYou(actor), keyNumbers(actor).catch(() => null), worthALook(actor).catch(() => null), demo ? null : openFirstSteps(actor).catch(() => null)]);
-  const changes = demo && Boolean(demoChangesInEffect(await settingsInEffect()));
-  const nothing = !waiting.rows.length;
+  // Each section reads for itself inside its own Suspense boundary: Home paints at once and fills in as the reads finish.
+  // The day and Waiting for you share one read, started here once.
+  const waiting = waitingForYouOnce(actor);
+  waiting.catch(() => undefined);
   return (
     <>
-      <PageHeader title="Home" sub={format(parseISO(waiting.today), "EEEE, d MMMM")} />
+      <PageHeader title="Home" sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>} />
       <div className="flex min-w-0 flex-col gap-6">
-        {demo && <DemoTourCard guest={!can(actor, "create")} changes={changes} />}
-        {first && !first.hidden && <NextStepCard next={first.next} invitesClosed={first.invitesClosed} />}
-        <WaitingSection waiting={waiting} />
-        {numbers && <KeyNumbersSection numbers={numbers} />}
-        {worth && <WorthALookSection items={worth.items} readOnly={demo} />}
-        {nothing && (
-          <Card className="items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p>Nothing needs you now.</p>
-            <Link href="/schedule" className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11 max-sm:w-full")}>Open Schedule</Link>
-          </Card>
-        )}
+        {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
+        {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
+        <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} /></Suspense>
+        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
+        <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock actor={actor} readOnly={demo} /></Suspense>
       </div>
     </>
   );
