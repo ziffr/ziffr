@@ -165,7 +165,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: The notes, and the compose file and installer of this version
+      - name: The notes, and the compose file, installer and restore script of this version
         env:
           # Through the environment, never into the script: the notes are text pull requests wrote.
           NOTES: ${{ needs.tag.outputs.notes }}
@@ -173,12 +173,12 @@ jobs:
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           node scripts/release-files.mjs "$VERSION" "$RUNNER_TEMP/files"
       # Made as a draft with its files, then published: a published release is never changed afterwards, so its
-      # install.sh and compose.yml stay what this run made (and the repository can make releases immutable).
+      # install.sh, compose.yml and restore.sh stay what this run made (and the repository can make releases immutable).
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=("$RUNNER_TEMP/files/compose.yml" "$RUNNER_TEMP/files/install.sh")
+          files=("$RUNNER_TEMP/files/compose.yml" "$RUNNER_TEMP/files/install.sh" "$RUNNER_TEMP/files/restore.sh")
           draft=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           case "$draft" in
             none) gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "Ziffr $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}" ;;
