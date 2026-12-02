@@ -20,7 +20,8 @@ export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "
 const STATE_MINUTES = 10;
 
 /** The connected Slack workspace as a page may show it: its name and when, never its token. */
-export type SlackConnectionView = { enabled: boolean; canManage: boolean; team: { name: string; connectedAt: string; customizes: boolean } | null };
+/** `customizes` is null for a Guest: whether the Workspace changed the bot name is a fact about the Workspace. */
+export type SlackConnectionView = { enabled: boolean; canManage: boolean; team: { name: string; connectedAt: string; customizes: boolean | null } | null };
 
 /** The bot of a workspace's connected Slack workspace, with its token opened. Only for the core's Slack code; null
  * when nothing is connected, it was disconnected, or the token does not open (another ZIFFR_SECRETS_KEY). */
@@ -156,7 +157,7 @@ export async function slackConnection(actor: Actor): Promise<SlackConnectionView
   // A Guest only needs to know that Slack is connected, to link their own account: never the Slack workspace's name or
   // when it was connected, which are facts about the Workspace (AGENTS.md rule 3).
   const guest = actor.role === "guest";
-  return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: true } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) }) : null };
+  return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: null } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) }) : null };
 }
 
 /** The workspace's connected bot with its token, for the core's Slack code only. */

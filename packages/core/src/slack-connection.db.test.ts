@@ -60,7 +60,7 @@ describe("connecting Slack", () => {
     expect(await connect(w.actor(sara))).toBe("connected");
     const guest = await slackConnection(w.actor(gus, "guest"));
     expect(guest.canManage).toBe(false);
-    expect(guest.team).toEqual({ name: "", connectedAt: "", customizes: true });
+    expect(guest.team).toEqual({ name: "", connectedAt: "", customizes: null });
     expect(JSON.stringify(guest)).not.toContain("Acme");
     expect((await slackConnection(w.actor(sara))).team?.name).toBe("Acme");
   });

@@ -11,6 +11,9 @@ const actor = vi.hoisted(() => {
 });
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => ({ role: actor.role, personId: "p", workspaceId: "w" }), viewerId: async () => "p" }));
 vi.mock("server-only", () => ({}));
+// Whether the person holds Access Keys: a Guest with keys may still open /settings/keys.
+const keys = vi.hoisted(() => ({ list: [] as { id: string }[] }));
+vi.mock("@ziffr/core/access-keys", () => ({ listAccessKeys: async () => keys.list }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); },
   notFound: () => { throw new Error("NOT_FOUND"); },
@@ -26,13 +29,22 @@ const PAGES: [string, () => Promise<{ default: (props: never) => Promise<unknown
 ];
 
 describe("Workspace pages for a Guest", () => {
-  beforeEach(() => { actor.role = "guest"; });
+  beforeEach(() => { actor.role = "guest"; keys.list = []; });
   for (const [path, load, to] of PAGES) {
     it(`${path} sends a Guest to ${to}`, async () => {
       const page = (await load()).default;
       await expect(page({ searchParams: Promise.resolve({}) } as never)).rejects.toThrow(`REDIRECT ${to}`);
     });
   }
+});
+
+describe("Access Keys of a Guest", () => {
+  it("/settings/keys lets a Guest who holds keys in, to read and revoke them", async () => {
+    actor.role = "guest";
+    keys.list = [{ id: "k" }];
+    const page = (await import("./settings/keys/page")).default;
+    await expect(page()).rejects.not.toThrow(/^REDIRECT/);
+  });
 });
 
 // A wrong guard must not lock everyone out: no role but a Guest is sent away. The page may fail later for want of a

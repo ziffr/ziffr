@@ -13,8 +13,9 @@ import { CalendarLinks } from "./calendar-links";
 
 export default async function KeysPage() {
   const actor = await currentActor();
-  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
-  if (actor.role === "guest") redirect("/metrics");
+  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too,
+  // unless they hold Access Keys from before they became a Guest: then they still need to see, read the log of and revoke them.
+  if (actor.role === "guest" && (await listAccessKeys(actor)).length === 0) redirect("/metrics");
   // The demo has no Access Keys: a key there would act as a made-up person for anyone.
   if (await isDemo()) {
     return (
