@@ -76,7 +76,7 @@ export default async function WorkspaceSettingsPage() {
         {/* Nobody sends a value unasked in the demo, so it shows no switch for it. */}
         {!demo && <QuickAddForm on={quickAdd} canEdit={canEdit} />}
         {(actor.role === "owner" || actor.role === "admin") && !demo && <WorkspaceRetention retention={retention} canSet={actor.role === "owner"} />}
-        {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty follows the Installation." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
+        {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty uses what the Installation allows." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
         {announcements && <WorkspaceAnnouncements rows={announcements} />}
         {/* Owners only, in these words (spec 0028): no key, version or progress. */}
         {encrypted && <p className="text-sm text-muted-foreground">Encrypted with a key of its own. Deleting this Workspace destroys it.</p>}

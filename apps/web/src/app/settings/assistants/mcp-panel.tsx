@@ -31,7 +31,7 @@ export function McpPanel({ siteUrl, remote }: { siteUrl: string; remote: string 
       )}
       <h3 className="mt-4 font-medium">Claude Code and Claude Desktop, with an Access Key</h3>
       <ol className="mt-2 list-decimal space-y-3 pl-5">
-        <li>Make an Access Key on the <Link href="/settings/keys" className="underline">Access Keys</Link> page. Give it only what the assistant should do.</li>
+        <li>Make an Access Key on the <Link href="/settings/keys" className="relative underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-['']">Access Keys</Link> page. Give it only what the assistant should do.</li>
         <li>
           <span>Claude Code: run this, with your key in place of <code>zk_...</code>.</span>
           <pre className="mt-1 overflow-x-auto rounded-[var(--radius-control)] bg-muted p-2 text-xs"><code>{claudeCode}</code></pre>

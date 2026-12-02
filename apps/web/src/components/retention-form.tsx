@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { isActionError, UNEXPECTED, type ActionError } from "@/lib/action-error";
 import { applyRetentionToAll, cancelMetricRetention, previewRetention, previewRetentionForAll, setMetricRetention, setWorkspaceRetention } from "@/app/retention-actions";
-import { PageCard } from "@/components/page-templates";
+import { PageCard, SettingsSection } from "@/components/page-templates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -72,6 +72,7 @@ function Fields({ draft, set, spans, condensable, disabled }: { draft: Draft; se
         </Field>
       )}
       <FieldDescription className="text-xs sm:col-span-2">
+        {draft.then === "none" && <>Choose what happens after the keep time first; until then every value is kept. </>}
         At least {MIN_KEEP_MONTHS} months, so a comparison with last year always has its whole span.
         {!condensable && <> {CANNOT_CONDENSE}</>}
       </FieldDescription>
@@ -273,27 +274,28 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
   });
   const deleting = setting?.then === "delete";
   return (
-    <section aria-labelledby="retention-heading" className="space-y-3 border-t border-border pt-6">
-      <div>
-        <h2 id="retention-heading" className="font-medium">Retention</h2>
-        <p className="text-sm text-muted-foreground">How long Metrics keep their values, and what then happens to older ones. The default is copied into each new Metric when it is made, and then waits 7 days like any Retention; it changes no Metric that exists. Without one, every value is kept.</p>
-      </div>
+    <SettingsSection
+      id="retention" title="Retention"
+      description="How long Metrics keep their values, and what then happens to older ones. The default is copied into each new Metric when it is made, and then waits 7 days like any Retention; it changes no Metric that exists. Without one, every value is kept."
+      footer={canSet ? (
+        <>
+          <Button disabled={busy || key === JSON.stringify(retention)} onClick={save}>Save as the default</Button>
+          {setting && <Button variant="outline" disabled={busy} onClick={show}>Apply to existing Metrics…</Button>}
+        </>
+      ) : undefined}
+    >
       <p className="text-sm">Default for new Metrics: {retentionWords(retention)}.</p>
       {canSet ? (
-        <div className="space-y-3">
+        <>
           <Fields draft={draft} set={setDraft} spans={ALL_SPANS} condensable disabled={busy} />
           <p className="text-xs text-muted-foreground">A Metric that cannot be condensed, or whose period does not fit, gets no default.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={busy || key === JSON.stringify(retention)} onClick={save}>Save as the default</Button>
-            {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Apply to existing Metrics…</Button>}
-          </div>
           {shown && (
             <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3">
               <AllCounts p={shown} />
-              <Button size="sm" disabled={busy || shown.applies === 0} onClick={() => setOpen(true)}>Turn on for {plural(shown.applies, "Metric")}…</Button>
+              <Button disabled={busy || shown.applies === 0} onClick={() => setOpen(true)}>Turn on for {plural(shown.applies, "Metric")}…</Button>
             </div>
           )}
-        </div>
+        </>
       ) : (
         <p className="text-xs text-muted-foreground">Only Owners set it.</p>
       )}
@@ -311,6 +313,6 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
           <Button disabled={busy || !shown || (deleting && typed.trim() !== DELETE_WORD)} onClick={apply}>{busy ? "Applying…" : "Confirm"}</Button>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }
