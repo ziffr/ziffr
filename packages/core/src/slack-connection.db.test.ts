@@ -53,6 +53,18 @@ describe("connecting Slack", () => {
     expect((await slackBot(w.id))?.token).toBe(slack.install.access_token);
   });
 
+  it("tells a Guest that Slack is connected, never the Slack workspace's name or when", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const gus = await w.person("guest");
+    expect(await connect(w.actor(sara))).toBe("connected");
+    const guest = await slackConnection(w.actor(gus, "guest"));
+    expect(guest.canManage).toBe(false);
+    expect(guest.team).toEqual({ name: "", connectedAt: "", customizes: null });
+    expect(JSON.stringify(guest)).not.toContain("Acme");
+    expect((await slackConnection(w.actor(sara))).team?.name).toBe("Acme");
+  });
+
   it("refuses a used, made-up, old or other person's state, and Members", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner");

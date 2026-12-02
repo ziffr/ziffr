@@ -72,6 +72,11 @@ describe("connecting a Teams organisation", () => {
     expect(view.connection).toMatchObject({ connectedBy: expect.stringContaining("owner"), connectedAt: expect.any(String) });
     expect(JSON.stringify(view)).not.toContain(c.tenantId);
     expect(await kinds(w.id)).toEqual(["teams.connected"]);
+    // A Guest is told nothing of the connection: not who connected it, not when.
+    const gus = await w.person("guest");
+    const seen = await teamsConnection(w.actor(gus, "guest"));
+    expect(seen.connection).toBeNull();
+    expect(JSON.stringify(seen)).not.toContain("owner");
 
     // The same code from another organisation changes nothing.
     const other = chat();

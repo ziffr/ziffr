@@ -34,6 +34,8 @@ const SLACK_OUTCOME: Record<string, string> = {
 
 export default async function ConnectorsPage({ searchParams }: { searchParams: Promise<{ slack?: string }> }) {
   const actor = await currentActor();
+  // A Guest links their own Slack, Telegram or Teams account here, so the page stays open to them; the core hands them
+  // no Slack workspace name, no Teams connection and nobody's name (slackConnection, teamsConnection).
   // The Slack connection comes as its name only; its token never leaves the core (spec 0007). Telegram's bot comes as
   // its username only; its token stays in the environment (spec 0016). Teams comes as who connected and when. Only whether the person runs the Installation
   // is passed on, for a link.

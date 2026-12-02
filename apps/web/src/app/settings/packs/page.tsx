@@ -1,6 +1,7 @@
 // The Packs page (specs 0030 and 0072, GLOSSARY: Pack): the Packs installed in the Workspace and what each added, for
 // everyone in it but Guests; Owners and Admins find and install one, after seeing every item drawn with Sample Data;
 // whoever has Pack Drafts has theirs beside them. Which view opens may be named in the address (?view=).
+import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
@@ -25,6 +26,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
   const view = (await searchParams)?.view;
   const actor = await currentActor();
+  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
+  if (actor.role === "guest") redirect("/metrics");
   const [installed, demo, numberStyle, people, offers] = await Promise.all([listInstalledPacks(actor), isDemo(), numberStyleOf(actor.workspaceId), getProfileMap(), offeredItems(actor)]);
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
   // What this person may put into a Pack: names only, of what they see. Nothing for a Guest.
@@ -73,7 +76,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         reports={reports}
         withdrawn={withdrawn}
         demo={demo}
-        guest={actor.role === "guest"}
+        guest={false} // a Guest was sent away above
         viewer={actor.personId}
         numberStyle={numberStyle}
         practice={practice}

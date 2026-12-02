@@ -1,5 +1,6 @@
 // Access Keys in the workspace settings (spec 0006, ticket #96; GLOSSARY: Access Key, Access Log), moved from the
 // Team page: a person's own keys, and for Owners and Admins every key of the workspace and who has a Calendar Link.
+import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { getProfiles } from "@/lib/data";
@@ -12,6 +13,9 @@ import { CalendarLinks } from "./calendar-links";
 
 export default async function KeysPage() {
   const actor = await currentActor();
+  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too,
+  // unless they hold Access Keys from before they became a Guest: then they still need to see, read the log of and revoke them.
+  if (actor.role === "guest" && (await listAccessKeys(actor)).length === 0) redirect("/metrics");
   // The demo has no Access Keys: a key there would act as a made-up person for anyone.
   if (await isDemo()) {
     return (
