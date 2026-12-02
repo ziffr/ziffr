@@ -16,13 +16,13 @@ describe("popup stacking", () => {
     expect(level(css, "popup")).toBeGreaterThan(level(css, "modal"));
     expect(level(css, "popup")).toBeLessThan(level(css, "toast"));
   });
-  it.each(["dropdown-menu", "context-menu", "popover", "select", "dialog", "sheet", "alert-dialog"])("%s uses the popup level, not a fixed 50", (name) => {
+  it.each(["dropdown-menu", "context-menu", "popover", "dialog", "sheet"])("%s uses the popup level, not a fixed 50", (name) => {
     const code = read(`components/ui/${name}.tsx`);
     expect(code).toContain("z-[var(--z-popup)]");
     expect(code).not.toMatch(/\bz-50\b/);
   });
   // A backdrop mixed from a colour of the page lightens it in dark mode, where that colour is light.
-  it.each(["dialog", "sheet", "alert-dialog"])("the %s backdrop dims the page in light and dark", (name) => {
+  it.each(["dialog", "sheet"])("the %s backdrop dims the page in light and dark", (name) => {
     const code = read(`components/ui/${name}.tsx`);
     expect(code).toContain("backdrop-brightness-75 dark:backdrop-brightness-50");
     expect(code).not.toContain("var(--foreground)");

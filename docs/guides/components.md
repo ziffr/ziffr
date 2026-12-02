@@ -22,12 +22,10 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 | One line of words or a number | `ui/input` `Input` | `type` says which: `email`, `number`, `search`, `date`. A phone then shows the right keyboard or picker |
 | Several lines | `ui/textarea` `Textarea` | |
 | One choice from a list | `ui/native-select` `NativeSelect` | The default. A phone keeps its own picker. `className="w-full"` fills the row |
-| A choice whose options need icons or two lines | `ui/select` `Select` | Only then |
 | One choice of two to five, all in sight | `ui/radio-group` `RadioGroup` | Each in a labelled row |
 | A switch between two to four views or measures | `ui/toggle-group` `ToggleGroup` | `ui/toggle` for a single one. For parts of a page, use tabs |
 | Yes or no, saved with the form | `ui/checkbox` `Checkbox` | |
 | A checkbox in a plain form, ticked or read through the page | `ui/native-checkbox` `NativeCheckbox` | Only where the page reads the boxes itself, such as a list sent as a `GET`. Else `Checkbox` |
-| On or off, in effect at once | `ui/switch` `Switch` | |
 | A field with a unit, icon or button inside | `ui/input-group` `InputGroup` | |
 | Label, help and error around a control | `ui/field` `Field`, in `FieldGroup`; `FieldSet` for a group | Replaces hand-spaced `div`s. `FieldError` sits under its field |
 | A whole page: list, detail, form or settings | [`page-templates`](#page-templates) | Start here for a new or reworked page |
@@ -37,25 +35,22 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 | A block on a page | `ui/card` `Card` | Settings: one card per matter, its Save button in `CardFooter`. No card inside a card |
 | Rows with columns to compare | `ui/table` `Table` | In a `Card`. Numbers right-aligned with `tabular-nums` |
 | Rows of one thing each, with actions | `ui/item` `ItemGroup`, `Item` | Reads better than a table on a phone |
-| Pages of a long list | `ui/pagination` `Pagination` | `PaginationLink` is a plain `<a>`; for in-app movement give `Link` the `buttonVariants()` |
 | Nothing there yet | `ui/empty` `Empty` | What will be here and one next action |
 | A short state word | `ui/badge` `Badge` | `good` and `bad` for outcomes. A Task or Question: `status` `StatusBadge` |
 | Words that stay on the page | `ui/alert` `Alert` | `role="note"` if they were there from the start |
 | The result of an action | A toast: `told()` from `apps/web/src/lib/action-toast.ts`, or `toast` from `sonner` | |
 | Loading | `skeleton` `Loading`, `Bone` | |
 | A person | `avatar` `Avatar` | |
-| Progress of a running job | `ui/progress` `Progress` | Not for a Metric's value |
 | More, hidden until asked for | `ui/collapsible` `Collapsible` | Replaces `<details>` where it needs a look of its own |
 | A few actions on one thing | `ui/dropdown-menu` | `ui/context-menu` only as a second way to the same actions |
 | A small panel beside its button | `ui/popover` | |
 | A word on an icon button | `ui/tooltip` | The button keeps its `aria-label`: a phone shows no tooltip |
 | "Are you sure?" | `confirm-dialog` `useConfirm()` | Never the browser's `confirm()` |
-| A confirmation with content of its own | `ui/alert-dialog` `AlertDialog` | It closes only on an answer |
 | A short form in the middle | `ui/dialog` `Dialog` | A few fields. See [the phone guide](phone-screens.md#slide-over-and-bottom-sheet) |
 | Work beside the page | `slide-over-window` `SlideOverWindow` | [The side panel guide](side-panel.md) |
 | The sections of Settings | `settings-nav` `SettingsNav` | |
 
-Something missing? Add it to `components/ui` from the shadcn registry (`pnpm exec shadcn add <name>` in `apps/web`), then:
+A component that no screen uses is removed (spec 0079): `Select`, `Switch`, `Pagination`, `Progress` and `AlertDialog` were, and come back from the registry the day a screen needs one. Something missing? Add it to `components/ui` from the shadcn registry (`pnpm exec shadcn add <name>` in `apps/web`), then:
 
 - do not let it overwrite a component that is there;
 - import `cn` from `@/lib/utils`, and use the shapes and colour names above;
@@ -162,7 +157,7 @@ Another case needs a comment at the element that says why, and an [exception](#a
 - a new plain `<button>`, `<input>`, `<select>`, `<textarea>` or `<table>` outside `components/ui`. A file, hidden or colour input with its `type` written out is always allowed;
 - a new literal colour, `components/ui` included: a hex value, `rgb()`, `oklch()` and the like, a Tailwind palette class such as `bg-white` or `text-slate-500`, or a colour's name as a value.
 
-What was there before is on a list per area in `scripts/screen-check/`, one file for each screen ticket of spec 0079: `components`, `metrics`, `dashboards`, `schedule`, `settings`, `team`, `workflows`, `decks`, `getting-in` and `rest`. An entry is a file with a count of each thing found. The lists only get shorter: a listed case that is gone fails too. After you rebuilt a screen, rewrite its area's list:
+What was there before is on a list per area in `scripts/screen-check/`, one file for each screen ticket of spec 0079: `components`, `metrics`, `dashboards`, `schedule`, `settings`, `team`, `workflows`, `decks`, `getting-in` and `rest`. An entry is a file with a count of each thing found. The lists only get shorter: a listed case that is gone fails too. The lists are empty, so any new case fails at once. After you rebuilt a screen, rewrite its area's list:
 
 ```bash
 node scripts/screen-check.mjs --shrink metrics
