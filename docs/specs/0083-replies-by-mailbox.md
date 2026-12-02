@@ -18,7 +18,10 @@ An operator makes one ordinary mailbox for Ziffr, such as `ziffr@company.com`, a
 
 1. **One mailbox only for Ziffr.** Settings: its address, the IMAP host, port (993, TLS only), user and password. Set on the Installation settings page, or in the environment, where the environment wins as with the SMTP address. The password is sealed with `ZIFFR_SECRETS_KEY` like the SMTP password and never shown again; options in the host are refused; a host inside the server's network needs the same exception as the SMTP host.
 2. **Reply addresses** become `<mailbox name>+<token>@<mailbox domain>`. The token is the one spec 0004 already makes.
-3. **Test replies by email** keeps working and says what failed in plain words: wrong host, port closed, wrong password, the mailbox refuses `+` addresses, the mail did not come back in time.
+3. **Both directions are tested from the mail settings, in one section.** The settings page has two buttons, side by side, each answering in plain words what worked and what did not.
+   - **Send a test email** (it exists today; it stays and gets the same plain words): it sends a message to the person pressing it through the SMTP server and says what failed: wrong host or port, the server needs a different kind of connection (TLS), wrong user or password, the sender address refused, the message not accepted.
+   - **Receive a test email** (new; replaces **Test replies by email** for the mailbox): Ziffr sends itself a message to the mailbox with a plus address through the SMTP server, reads it from the mailbox over IMAP, and says what failed: wrong host, port closed, wrong user or password, the mailbox refuses `+` addresses, the mail did not arrive in time. It also shows the name of the mail server for the sender check (decision 6) for the operator to confirm.
+   - Neither test records or posts anything in a Workspace, and both are limited to a few a minute so they cannot be used to send mail.
 4. **Sign-in:** version 1 takes a password (an app password where the provider requires one). Signing in through Google or Microsoft (OAuth) is a later spec.
 
 ### Handling a reply
@@ -43,7 +46,7 @@ An operator makes one ordinary mailbox for Ziffr, such as `ziffr@company.com`, a
 
 The behaviour above is part of the product, so it is written down for the operator in plain words, in `docs/guides/email.md`, `docs/guides/self-hosting.md` and the Installation settings chapter of the user guide, and the pull request that builds it is not done until it is. Each statement is checked against the code and against the end-to-end test.
 
-- **Setting it up:** make one mailbox only for Ziffr, enter its address, IMAP host, user and password, use **Test replies by email**, confirm the name of the mail server shown. Where a provider needs an app password (Gmail, Microsoft 365), say so and how to make one. Say that the mailbox must accept addresses with a plus (`name+anything@domain`), and what the test says when it does not.
+- **Setting it up:** make one mailbox only for Ziffr, enter its address, IMAP host, user and password, use **Send a test email** and **Receive a test email**, confirm the name of the mail server shown. Where a provider needs an app password (Gmail, Microsoft 365), say so and how to make one. Say that the mailbox must accept addresses with a plus (`name+anything@domain`), and what each test says when something fails.
 - **What Ziffr does to the mailbox:** it checks every minute, takes at most 50 messages a run, reads only messages whose address holds a valid token, and touches nothing else.
 - **What it deletes, and when:** a reply is deleted once it was recorded, posted, proposed or refused with an answer; a held reply stays flagged until the person settles it or 14 days pass; a message with no valid token is left alone; a message seen twice is deleted without recording again; nothing is deleted when the mailbox cannot be reached.
 - **What the operator should know:** replies hold people's words and numbers, so use a mailbox only for Ziffr and limit who can open it; a provider that moves deleted mail to Trash (Gmail) keeps it there for its own period; the password is sealed and never shown again.
@@ -58,7 +61,7 @@ Signing in with Google or Microsoft (OAuth), POP3, several mailboxes, instant de
 
 1. The settings: catalogue entries, sealing, validation, the settings page and Health.
 2. The poller job, the hand-off to the existing pipeline, `Message-ID` notes, the sender check from the test message, and the deletion rules.
-3. Test replies by email and its plain-word errors.
+3. The two tests in the mail settings, **Send a test email** and **Receive a test email**, each with plain-word errors.
 4. Documentation: `docs/guides/email.md`, `docs/guides/self-hosting.md`, the Installation settings chapter of the user guide.
 5. The fresh-install test (#1748) extended to replying through an IMAP server and to checking that the mailbox is empty afterwards.
 6. Later, as its own spec: OAuth for Google and Microsoft.
