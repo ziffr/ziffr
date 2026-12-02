@@ -372,6 +372,8 @@ describe("archived Metrics", () => {
     await token(m.id, ana, { stand_in_id: ben });
     await token(m.id, ben, { stands_in_for: ana, expires_at: STILL_VALID });
     await token(m.id, sara);
+    // Ana is Away on November's Due Date (3 December), so that one goes to Ben; October's overdue one stays hers.
+    await db().from("away").insert({ user_id: ana, starts: "2026-12-01", ends: "2026-12-04" });
     const span = { from: "2026-11-16", to: "2026-12-06" };
     const people = [[sara, "owner"], [ana, "member"], [ben, "member"]] as const;
     const names = async () => Promise.all(people.map(async ([p, role]) => flat(await schedule(w.actor(p, role), span, NOW)).filter((e) => e.metric?.name === "Revenue").length));
