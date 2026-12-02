@@ -1,6 +1,7 @@
 // Sharing (GLOSSARY: Share, Viewer, Editor, Group, View Link): sharing a Metric, dashboard or deck with a person or
 // a Group, "who can see this", and asking for access. Every function takes the Actor first; only the owner shares
 // their own things, only with members of the same Workspace, and Guests share nothing.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
 import { track } from "./analytics";
 import { openOne } from "./sealed-columns";
@@ -45,10 +46,26 @@ export async function canSee(actor: Actor, type: ObjectType, id: number): Promis
   return (await visibleDecks(ws, actor.personId)).some((d) => d.id === id);
 }
 
+// The Metrics a person sees, worked out once for the reads of one page (a Metric page asks it a dozen times, each a
+// handful of queries). Only inside `readingOnce`, which a page wraps around reads and never around a change, so nothing
+// outlives one render and a Share made a moment later is never missed.
+const seenOnce = new AsyncLocalStorage<Map<string, Promise<Set<number>>>>();
+
+/** A runner for the reads of one page: inside it `assertSeesMetrics` works out who sees which Metric once per person. Made per render, used for reads only. */
+export function readingOnce(): <T>(reads: () => Promise<T>) => Promise<T> {
+  const memo = new Map<string, Promise<Set<number>>>();
+  return (reads) => seenOnce.run(memo, reads);
+}
+
 /** Refuses Metrics the actor does not see. */
 export async function assertSeesMetrics(actor: Actor, ids: number[]) {
   if (!ids.length) return;
-  const visible = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  const memo = seenOnce.getStore();
+  const key = `${actor.workspaceId}:${actor.personId}`;
+  const work = () => getMetrics(actor.workspaceId).then((metrics) => visibleMetricIds(actor.workspaceId, actor.personId, metrics));
+  let pending = memo?.get(key);
+  if (!pending) { pending = work(); memo?.set(key, pending); }
+  const visible = await pending;
   if (!ids.every((id) => visible.has(id))) throw new Forbidden();
 }
 

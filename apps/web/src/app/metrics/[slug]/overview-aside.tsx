@@ -64,8 +64,8 @@ export function OverviewAside({ metric, open, people, breakdown, latest, yearSta
   /** The open Actions, newest period first. */
   open: Action[];
   people: Record<string, { name: string }>;
-  /** Null for a Metric that has no Breakdown card; `href` is the address that shows another period. */
-  breakdown: (ReturnType<typeof breakdownShown> & { href: (period: string) => string }) | null;
+  /** The Breakdown card, null for a Metric that has none; it comes as an element so the page can stream it after the headline. */
+  breakdown: React.ReactNode;
   /** The values, oldest first, with the periods not approved yet. Null where there is nothing to list. */
   latest: { values: { period: string; value: number }[]; pending: string[]; mark: (period: string) => React.ReactNode } | null;
   yearStart: YearStart;
@@ -75,20 +75,7 @@ export function OverviewAside({ metric, open, people, breakdown, latest, yearSta
     <>
       {/* From 768 px the questions stand here; on a phone the page shows them under the chart instead. */}
       <OpenQuestions metric={metric} open={open} people={people} yearStart={yearStart} className="max-md:hidden" />
-      {breakdown && (
-        <PageCard title="Breakdown" action={breakdown.periods.length > 0 && <SegmentLinks label="Breakdown period" items={breakdown.periods.slice(-6).map((p) => ({ label: periodLabel(p, metric.period, yearStart, true), href: breakdown.href(p), on: p === breakdown.period }))} />}>
-          {breakdown.rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
-          ) : (
-            <BreakdownBars rows={breakdown.rows.map((r) => ({ label: r.label, value: r.value, words: formatValue(metric, r.value, numberStyle), share: breakdown.adds ? formatPercent((r.value / breakdown.sum) * 100, numberStyle) : null }))} />
-          )}
-          {breakdown.rows.length > 0 && breakdown.total !== null && !breakdown.adds && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              These rows don’t add up to the total ({formatValue(metric, breakdown.total, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
-            </p>
-          )}
-        </PageCard>
-      )}
+      {breakdown}
       {latest && (
         <PageCard title="Latest values">
           {/* Reads like the chart: oldest on top, newest at the bottom. */}
@@ -104,6 +91,29 @@ export function OverviewAside({ metric, open, people, breakdown, latest, yearSta
         </PageCard>
       )}
     </>
+  );
+}
+
+/** The Breakdown card beside the Overview: one period's rows, largest first, and the periods to switch to. */
+export function BreakdownCard({ metric, breakdown, yearStart, numberStyle }: {
+  metric: Metric;
+  breakdown: ReturnType<typeof breakdownShown> & { href: (period: string) => string };
+  yearStart: YearStart;
+  numberStyle: NumberStyle;
+}) {
+  return (
+    <PageCard title="Breakdown" action={breakdown.periods.length > 0 && <SegmentLinks label="Breakdown period" items={breakdown.periods.slice(-6).map((p) => ({ label: periodLabel(p, metric.period, yearStart, true), href: breakdown.href(p), on: p === breakdown.period }))} />}>
+      {breakdown.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No breakdown yet. Add rows with the next value on the form, or send one line per row, such as <code className="fig">Germany {formatNumber(61200, 0, numberStyle)}</code>.</p>
+      ) : (
+        <BreakdownBars rows={breakdown.rows.map((r) => ({ label: r.label, value: r.value, words: formatValue(metric, r.value, numberStyle), share: breakdown.adds ? formatPercent((r.value / breakdown.sum) * 100, numberStyle) : null }))} />
+      )}
+      {breakdown.rows.length > 0 && breakdown.total !== null && !breakdown.adds && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          These rows don’t add up to the total ({formatValue(metric, breakdown.total, numberStyle)}); the total stays the metric’s value{metric.format === "percent" ? ", as rates don’t add up" : ""}.
+        </p>
+      )}
+    </PageCard>
   );
 }
 
