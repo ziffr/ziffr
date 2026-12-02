@@ -16,7 +16,7 @@ describe("About you", () => {
   it("shows the Workspace's answers read-only and asks only the function, which may be skipped", () => {
     expect(member).toContain("Software and SaaS");
     expect(member).toContain('<label for="about-function"');
-    expect(member).toContain('<select id="about-function" aria-describedby="about-function-hint"');
+    expect(member).toContain('id="about-function" aria-describedby="about-function-hint"');
     expect(member).toContain('id="about-function-hint"');
     expect(member).not.toContain('id="about-industry"');
     expect(member).not.toContain('id="about-zone"');

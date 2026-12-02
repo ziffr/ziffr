@@ -1,9 +1,7 @@
 // Class strings the Setup Guide's steps share so each is a comfortable target on a phone (spec 0052; GLOSSARY: Setup Guide):
-// 44 px tall, 16 px text in fields (iOS Safari zooms in on anything smaller), full-width buttons that stack; from the
+// 44 px tall buttons and links, full-width buttons that stack; from the
 // small breakpoint they are the compact desktop sizes again.
 
-/** A select or text field: 44 px and 16 px text on a phone, compact from 640 px. */
-export const PHONE_FIELD = "h-11 w-full rounded-[var(--radius-control)] border border-input bg-card px-2 text-base disabled:opacity-70 sm:h-9 sm:w-auto sm:text-sm";
 /** A button: full width and 44 px on a phone. */
 export const PHONE_BUTTON = "h-11 w-full sm:h-9 sm:w-auto";
 /** A small button (a card's action): full width and 44 px on a phone, 32 px from 640 px. */
