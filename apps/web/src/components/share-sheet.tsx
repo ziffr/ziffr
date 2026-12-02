@@ -99,7 +99,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
         </ul>
         {groups.length > 0 && (
           <>
-            <div className="mt-2 text-xs font-medium text-muted-foreground">Groups, including whoever joins later</div>
+            <div className="mt-2 text-xs font-medium text-muted-foreground">Groups (people who join later are included)</div>
             <ul className="space-y-2">
               {groups.map((g) => (
                 <Item key={g.id} render={<li />} size="xs" className="flex-nowrap gap-3 p-0 text-sm">
@@ -141,7 +141,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
 /** Says what a share shows that was not shared on its own (GLOSSARY: Share). */
 function Reveals({ names }: { names?: string[] }) {
   if (!names?.length) return null;
-  return <span className="block text-xs text-[var(--ring)]">Also shows {names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")}</span>;
+  return <span className="block text-xs text-[var(--ring)]">They will also see {names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")}</span>;
 }
 
 /** For a Workspace with nobody to share with, or anyone not in it yet (GLOSSARY: Invitation, Share): Owners and Admins

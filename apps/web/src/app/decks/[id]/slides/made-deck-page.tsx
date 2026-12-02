@@ -200,7 +200,8 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
         })}
       </ol>
 
-      <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 max-md:bottom-16">
+      {/* In the flow, not stuck to the screen: a stuck bar lay over the slide titles and the Footer field (QA B2). */}
+      <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border py-3 max-md:pb-20">
         <Button onClick={save} disabled={pending} className="min-h-11">{pending ? "Saving…" : "Save changes"}</Button>
         {description.slides.some((s) => s.answers.length > 0) && <Button variant="outline" disabled={pending} onClick={clear} className="min-h-11">Clear answers</Button>}
         {sharing && <Button variant="ghost" onClick={() => setDeleting(true)} className="ml-auto min-h-11 text-destructive">Delete…</Button>}

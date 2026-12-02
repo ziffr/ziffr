@@ -135,6 +135,9 @@
 .react-grid-item { transition: transform var(--dur-short) var(--ease-out); }
 .react-grid-item.cssTransforms { transition-property: transform; }
 .react-grid-item.react-grid-placeholder { background: var(--foreground); opacity: 0.08; border-radius: var(--radius-card); transition: transform var(--dur-micro) var(--ease-out); }
+/* Only while a dashboard is being changed do widgets glide: the grid's width is settled late on load, and a glide on top of a
+   size that jumps leaves widgets lying over each other for a moment (QA B1). */
+.react-grid-layout:not(.grid-changing) > .react-grid-item { transition: none; }
 @media (prefers-reduced-motion: reduce) { .react-grid-item { transition: none; } }
 
 /* The user guide's chapters (docs/user-guide): plain Markdown, set for reading. */

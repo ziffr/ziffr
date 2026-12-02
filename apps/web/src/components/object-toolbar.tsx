@@ -80,7 +80,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
         <>
           <Button variant="outline" size="icon" aria-label={`More for this ${type}`} title={`More for this ${type}`} aria-haspopup="dialog" className="md:hidden" onClick={() => setSheet(true)}><MoreHorizontal aria-hidden /></Button>
           <Sheet open={sheet} onOpenChange={setSheet}>
-            <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
+            <SheetContent side="bottom" className="overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+4.5rem)] md:hidden">
               <SheetHeader><SheetTitle>More for this {type}</SheetTitle></SheetHeader>
               {/* The page's own buttons stacked one under the other, then the same entries as the menu on a bigger screen. */}
               <div className="flex flex-col items-stretch gap-2 px-4 pb-2 [&>*]:w-full [&>*]:justify-start">{children}</div>

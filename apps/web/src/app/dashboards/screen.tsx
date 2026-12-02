@@ -322,7 +322,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                   layout={narrow ? stacked : layout}
                   width={gridWidth}
                   // While it can be changed the grid fills the desk, so a card can be dropped below the last widget.
-                  className={changing ? "min-h-[60vh]" : undefined}
+                  className={changing ? "grid-changing min-h-[60vh]" : undefined}
                   positionStrategy={grid.positionStrategy}
                   gridConfig={{ cols: narrow ? 1 : 12, rowHeight: GRID.rowHeight, margin: [GRID.margin, GRID.margin], containerPadding: [GRID.padding, GRID.padding] }}
                   dragConfig={{ enabled: changing && !narrow, handle: ".widget-drag" }}

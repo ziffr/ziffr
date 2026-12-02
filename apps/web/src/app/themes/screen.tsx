@@ -72,13 +72,15 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   const draft: Theme = { ...current, name, tokens: t, slides };
 
   // Real widgets with real numbers, so a theme is judged on what it will actually show.
-  const ids = data.metrics.slice(0, 3).map((m) => m.id);
+  // Metrics with values come first: a sample with none shows "No values to show yet" and a story its raw {placeholders}.
+  const withValues = data.metrics.filter((m) => (data.series[m.slug] ?? []).length > 0);
+  const ids = [...withValues, ...data.metrics.filter((m) => !withValues.includes(m))].slice(0, 3).map((m) => m.id);
   const samples: FrameWidget[] = ids.length
     ? [
         { template: "number", metric_ids: [ids[0]], settings: { window: 12 }, title: null },
         { template: "gauge", metric_ids: [ids[2] ?? ids[0]], settings: {}, title: null },
         { template: "line", metric_ids: [ids[0]], settings: { window: 12, showTarget: true, showForecast: true }, title: null },
-        { template: "story", metric_ids: [ids[0]], title: null, settings: { kicker: "{metric}, {period}", headline: "{metric} {change yoy} on last year", subline: "Change against the same period a year earlier, in %", panels: [{ type: "period-bars", metricIds: [ids[0]], measure: "pct-yoy", periods: 6, highlight: "last", annotations: [{ kind: "ring", anchor: { type: "rule", rule: "max" } }] }] } },
+        { template: "story", metric_ids: [ids[0]], title: null, settings: { kicker: "{metric}, {period}", headline: "{metric} stands at {latest}", subline: "The latest value, as the Workspace has it", panels: [{ type: "period-bars", metricIds: [ids[0]], measure: "value", periods: 6, highlight: "last", annotations: [{ kind: "ring", anchor: { type: "rule", rule: "max" } }] }] } },
       ]
     : [];
 

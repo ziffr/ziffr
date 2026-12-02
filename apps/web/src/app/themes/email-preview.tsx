@@ -23,7 +23,7 @@ export function EmailPreview({ theme, teamFontSet, workspaceName }: { theme: Pic
     return (["light", "dark"] as const).map((scheme) => ({ scheme, html: inline(emailHtml(look, content, { logo, scheme })) }));
   }, [theme, teamFontSet, workspaceName]);
   return (
-    <section aria-labelledby="email-preview" className="space-y-2">
+    <section aria-labelledby="email-preview" className="space-y-2 lg:col-span-2">
       <h2 id="email-preview" className="text-sm font-medium">Email</h2>
       <p className="text-xs text-muted-foreground">Prompts, reminders, Alerts, invitations and the usage digest are sent in this layout, with the plain text beside it. The logo shows when it is a PNG or JPEG; otherwise the workspace name does.</p>
       <div className="grid gap-3 sm:grid-cols-2">
