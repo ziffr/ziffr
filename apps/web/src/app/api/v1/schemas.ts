@@ -1187,7 +1187,7 @@ export const personIdParam = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Not a pe
 const AnalysisMetric = z.object({ slug: z.string(), name: z.string() });
 
 /** A Takeaway: the sentence Ziffr says and the numbers under it, or why there is none. */
-export const ApiTakeaway = z.object({
+const ApiTakeaway = z.object({
   kind: z.enum(["answer", "refusal"]),
   method: z.string().describe("The Method that worked it out."),
   sentence: z.string().nullable(),
