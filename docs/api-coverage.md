@@ -348,9 +348,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `setAutoSnapshots` (auto-snapshots.ts): Workspace settings
-- `createFeed` (feeds.ts): Owners and Admins in Settings; a program makes a Feed with `createFeedWithKey` (spec 0082, #1733), which leaves it without a key
-- `renameFeed` (feeds.ts): Owners and Admins in Settings; a program renames one with `renameFeedWithKey` (spec 0082, #1733)
-- `deleteFeed` (feeds.ts): Owners and Admins in Settings; a program deletes one with `deleteFeedWithKey` (spec 0082, #1733)
 - `automationTemplateFor` (feed-template-download.ts): the n8n workflow for a Feed is made by an Owner or Admin at the screen (it makes a Feed and its key, set up by a person in Settings, and puts the Feed among Submitters)
 - `createFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
