@@ -26,12 +26,16 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Connectors** | Everyone | Below |
 | **Workflows** | Everyone but Guests | In [Workflows](11-workflows.md) |
 | **Packs** | Members without My Packs, and the demo; for everyone else it is a row of the sidebar | In [Packs](19-packs.md) |
+| **Themes** | Everyone but Guests | In [Decks and Themes](14-decks-and-themes.md#the-themes-page) |
 | **Library** | Everyone but Guests | Below |
+| **Tags** | Everyone but Guests | In [Metrics](10-metrics.md) |
 | **Access Keys** | Everyone but Guests | Below |
 | **Feeds** | Owners and Admins | Below |
+| **Webhooks** | Owners and Admins | Below |
 | **Changes** | Everyone | [Actions and Changes](15-actions.md#the-changes-page) |
 | **Usage** | Owners and Admins | Below |
 | **Audit log** | Owners and Admins | Below |
+| **Workspace Export** | The Owner | Below |
 
 On a phone these pages are listed under **More** in the bar at the bottom, and the Ziffr wordmark at the top leads home.
 
@@ -41,7 +45,7 @@ General, Library, Access Keys, Feeds and Usage open inside the settings area, an
 
 ### In the sidebar
 
-In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens **Members and Groups**, **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Outbox** and **Who gets what**), **Packs** (for those who have it, see [Packs](#packs)) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Size and Retention** for Owners and Admins, **Themes**, **Packs** for those without the sidebar row (see [Packs](#packs)), **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The count of what is waiting for you sits on **Home**, not on **Schedule**. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in the side panel beside the page you land on.
+In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens **Members and Groups**, **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Send values**, **Outbox** and **Who gets what**), **Packs** (for those who have it, see [Packs](#packs)) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Size and Retention** for Owners and Admins, **Themes**, **Packs** for those without the sidebar row (see [Packs](#packs)), **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The count of what is waiting for you sits on **Home**, not on **Schedule**. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in a Slide-over beside the page you land on.
 
 ## Starting a Workspace
 
@@ -399,7 +403,7 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ### Send values
 
-The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Settings → Feeds** or **Settings → API keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
+The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Settings → Feeds** or **Settings → Access Keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
 
 ### Slack
 
@@ -572,7 +576,7 @@ In the demo, a **Demo controls** box shows two pretend inboxes, one for Slack an
 
 ## Library
 
-**Workspace → Library** keeps what people build with: **View Designs** (the Workspace's own, and the built-in ones drawn with Sample Data), **Analysis Recipes** (the built-in ones) and the **Playground** where a design or recipe is written and checked. Everyone but Guests sees the designs and recipes they may see. Owners and Admins add and remove designs, and only they are shown **Open the Playground** (and **Write your own method** at the end of **Choose a method** on Analyze). Placing a design on a dashboard is still done in the widget picker, under **The Workspace's View Designs**. The page also points on to Themes and Packs. On a phone the Playground says at the top that it is easier on a larger screen. The chapter [Analyze](13-analyze.md#view-designs) describes it in full.
+**Workspace → Library** keeps what people build with: **View Designs** (the Workspace's own, and the built-in ones drawn with Sample Data), **Analysis Recipes** (the built-in ones) and the **Playground** where a design or recipe is written and checked. Everyone but Guests sees the designs and recipes they may see. Owners and Admins add and remove designs, and only they are shown **Open the Playground** (and **Write your own method** at the end of **Pick a question** on Analyze). Placing a design on a dashboard is still done in the widget picker, under **The Workspace's View Designs**. The page also points on to Themes and Packs. On a phone the Playground says at the top that it is easier on a larger screen. The chapter [Analyze](13-analyze.md#view-designs) describes it in full.
 
 ## Packs
 
@@ -720,6 +724,7 @@ Below the Workspace's own Webhooks, **Workspace → Webhooks** has a second list
 The switch is **off** until an Owner or Admin switches it on, for every Workspace. Switching it off **pauses** every Personal Webhook: nothing is sent to them, what happens in the meantime is not sent later, and each person's page says why. Switching it on again resumes them. Both are in the [Audit log](#audit-log).
 
 The list shows every Personal Webhook of the Workspace: whose it is, its name, the address as its host only (the rest may be a secret, and is the person's), what it hears, whether it is on, and when it last sent. Under each, **Log** shows the statuses and times of its sends, never the messages: what was sent is the person's. **Remove** deletes one after asking; its person is told, naming who removed it, and the Audit log records it. A Personal Webhook also ends when its person leaves the Workspace.
+
 ## Usage
 
 **Workspace → Usage** is for Owners and Admins; Members and Guests do not see it, and the demo has none, because it counts nothing. It shows what could be tidied up, as lists with the reason beside each name:
