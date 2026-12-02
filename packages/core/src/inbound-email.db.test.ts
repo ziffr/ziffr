@@ -63,6 +63,17 @@ describe("replies by email", () => {
     const { messages: told } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:Recorded`)}`)).json() as { messages: unknown[] };
     expect(told).toHaveLength(1);
   });
+  it("takes the same Message-ID once per Delivery: another Delivery's copy is not a duplicate (#1768)", async () => {
+    const a = await promptFor(); const b = await promptFor();
+    const id = `shared-${randomUUID()}`;
+    // b's person sends mail with a Message-ID that a's reply also carries: both are taken, neither shadows the other.
+    expect(await receiveEmail(await parseInbound(reply({ from: b.annMail, token: b.d.reply_token!, text: "5 visits", id })), { submission: quiet() })).toBe("recorded");
+    expect(await receiveEmail(await parseInbound(reply({ from: a.annMail, token: a.d.reply_token!, text: "9 visits", id })), { submission: quiet() })).toBe("recorded");
+    expect(await valuesOf(a.m.id)).toMatchObject([{ value: 9 }]);
+    // The same Delivery still refuses its own repeat.
+    expect(await receiveEmail(await parseInbound(reply({ from: a.annMail, token: a.d.reply_token!, text: "9 visits", id })), { submission: quiet() })).toBe("duplicate");
+    expect(await valuesOf(a.m.id)).toHaveLength(1);
+  });
   it("records a Breakdown, one row per line", async () => {
     const { m, d, annMail } = await promptFor();
     expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "Shop 30\r\nOnline 12" })), { submission: quiet() })).toBe("recorded");
