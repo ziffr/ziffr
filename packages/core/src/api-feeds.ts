@@ -4,6 +4,7 @@
 // a program's key, never an assistant's, and only while its creator is an Owner or Admin. The Feed's owner is the key's
 // creator (`created_by`). A Feed made this way has NO key: a Feed Key is made by a person in the app, because a key must
 // never make keys. Deleting is what the app does: the Feed's keys stop at once and its Submitter rows go; its values stay.
+import { auditedAsKey } from "./audit-log";
 import { assertScope, Forbidden, Refused, type KeyActor } from "./actor";
 import { db } from "./db";
 import { createFeed, deleteFeed, renameFeed } from "./feeds";
@@ -27,6 +28,9 @@ async function assertMay(actor: KeyActor): Promise<void> {
 /** The key's creator as a signed-in person (no key): the app's own functions refuse a key outright, and act as the person. */
 const asCreator = (actor: KeyActor) => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
+/** Does the work as the key's creator, and what it records in the Audit Log names the key: a leaked key's actions never look like the person's own. */
+const asKey = <T>(actor: KeyActor, work: (creator: ReturnType<typeof asCreator>) => Promise<T>): Promise<T> => auditedAsKey(Number(actor.key.id), () => work(asCreator(actor)));
+
 function feedId(id: unknown): string {
   if (typeof id !== "string" || !FEED_ID.test(id)) throw new Forbidden();
   return id;
@@ -42,7 +46,7 @@ function feedName(name: unknown): string {
 export async function createFeedWithKey(actor: KeyActor, name: unknown): Promise<{ id: string; name: string; note: string }> {
   await assertMay(actor);
   const given = feedName(name);
-  const { id } = await createFeed(asCreator(actor), given);
+  const { id } = await asKey(actor, (c) => createFeed(c, given));
   const { data } = await db().from("feeds").select("name").eq("person_id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   return { id, name: (data?.name as string | undefined) ?? given.trim().replace(/\s+/g, " ").slice(0, 80), note: FEED_HAS_NO_KEY };
 }
@@ -52,7 +56,7 @@ export async function renameFeedWithKey(actor: KeyActor, id: unknown, name: unkn
   await assertMay(actor);
   const feed = feedId(id);
   const given = feedName(name);
-  await renameFeed(asCreator(actor), feed, given);
+  await asKey(actor, (c) => renameFeed(c, feed, given));
   const { data } = await db().from("feeds").select("name").eq("person_id", feed).eq("workspace_id", actor.workspaceId).maybeSingle();
   return { id: feed, name: (data?.name as string | undefined) ?? given };
 }
@@ -62,6 +66,6 @@ export async function renameFeedWithKey(actor: KeyActor, id: unknown, name: unkn
 export async function deleteFeedWithKey(actor: KeyActor, id: unknown): Promise<{ removed: string }> {
   await assertMay(actor);
   const feed = feedId(id);
-  await deleteFeed(asCreator(actor), feed);
+  await asKey(actor, (c) => deleteFeed(c, feed));
   return { removed: feed };
 }

@@ -34,7 +34,11 @@ async function setup() {
 describe("createFeedWithKey", () => {
   it("makes a Feed owned by the key's creator, with no key, and says so", async () => {
     const { w, adam, keyFor } = await setup();
-    const made = await createFeedWithKey(await keyFor(adam, "admin"), "  Shop   system ");
+    const creator = await keyFor(adam, "admin");
+    const made = await createFeedWithKey(creator, "  Shop   system ");
+    // The Audit Log names the key, not the person alone.
+    const { data: audit } = await db().from("audit_events").select("access_key_id").eq("workspace_id", w.id).eq("kind", "feed.created");
+    expect(audit).toEqual([{ access_key_id: Number(creator.key.id) }]);
     expect(made).toEqual({ id: expect.stringMatching(/^feed-/), name: "Shop system", note: FEED_HAS_NO_KEY });
     const { data: feed } = await db().from("feeds").select("created_by, name, deleted_at").eq("person_id", made.id).single();
     expect(feed).toMatchObject({ created_by: adam, name: "Shop system", deleted_at: null });
@@ -70,7 +74,10 @@ describe("renameFeedWithKey", () => {
   it("renames a Feed of the Workspace, and the person row its values show", async () => {
     const { w, adam, sara, keyFor } = await setup();
     const { id } = await createFeed(w.actor(sara, "owner"), "CRM");
-    expect(await renameFeedWithKey(await keyFor(adam, "admin"), id, "HubSpot")).toEqual({ id, name: "HubSpot" });
+    const key = await keyFor(adam, "admin");
+    expect(await renameFeedWithKey(key, id, "HubSpot")).toEqual({ id, name: "HubSpot" });
+    const { data: audit } = await db().from("audit_events").select("access_key_id").eq("workspace_id", w.id).eq("kind", "feed.renamed");
+    expect(audit).toEqual([{ access_key_id: Number(key.key.id) }]);
     const { data: p } = await db().from("profiles").select("name").eq("id", id).single();
     expect(p!.name).toBe("HubSpot");
   });
@@ -104,7 +111,10 @@ describe("deleteFeedWithKey", () => {
     const { secret } = await createFeedKey(w.actor(sara, "owner"), id, { name: "Nightly", expiresOn: inDays(30) });
     const feed = (await actorForSecret(secret)) as FeedActor;
     expect(await submitFeedObservations(feed, [{ metric: m.slug, value: 5 }])).toMatchObject([{ status: "recorded" }]);
-    expect(await deleteFeedWithKey(await keyFor(adam, "admin"), id)).toEqual({ removed: id });
+    const key = await keyFor(adam, "admin");
+    expect(await deleteFeedWithKey(key, id)).toEqual({ removed: id });
+    const { data: audit } = await db().from("audit_events").select("access_key_id").eq("workspace_id", w.id).eq("kind", "feed.deleted");
+    expect(audit).toEqual([{ access_key_id: Number(key.key.id) }]);
     expect(await actorForSecret(secret)).toBeNull();
     const { data: tokens } = await db().from("tokens").select("id").eq("workspace_id", w.id).eq("submitter_id", id);
     expect(tokens).toEqual([]);
