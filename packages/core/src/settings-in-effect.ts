@@ -24,17 +24,21 @@ export const settingContext = (name: string) => `installation-setting:${name}`;
 const isSet = (v: string | undefined | null): v is string => typeof v === "string" && v.trim() !== "";
 
 type Stored = { values: Map<string, string>; unreadable: Set<string>; byCloud: Set<string>; at: number };
-let cache: Stored | null = null;
+// Kept on globalThis, not in a module variable: the server bundles each route and server action on its own, and a
+// module-level copy forgotten by the save would live on in the others for the seconds of the cache, so mail went on
+// through the server saved before (fresh-install test, run 46870835826).
+const holder = globalThis as { __ziffrStoredSettings?: Stored | null };
 
 /** Forgets what was read from the database, so the next read sees a change at once (after a save, in tests). */
 export function forgetStoredSettings(): void {
-  cache = null;
+  holder.__ziffrStoredSettings = null;
 }
 
 /** The values saved on the page or by Ziffr Cloud (`byCloud` names the latter, Trial Limits only), opened, and the names of
  * sealed ones that no longer open (a lost or changed key). A value only the previous key opens is sealed again under the
  * current one. */
 export async function storedSettings(strict = false): Promise<Omit<Stored, "at">> {
+  const cache = holder.__ziffrStoredSettings;
   if (cache && Date.now() - cache.at < SETTINGS_CACHE_MS) return cache;
   const values = new Map<string, string>();
   const unreadable = new Set<string>();
@@ -63,8 +67,17 @@ export async function storedSettings(strict = false): Promise<Omit<Stored, "at">
       }
     }
   }
-  cache = { values, unreadable, byCloud, at: Date.now() };
-  return cache;
+  const read = { values, unreadable, byCloud, at: Date.now() };
+  holder.__ziffrStoredSettings = read;
+  return read;
+}
+
+/** The settings in effect read from the database now, not from the few seconds' cache. For sending mail: another
+ * process (or a save in another bundle) may have changed the mail server a moment ago, and an email must never
+ * leave through the server saved before. */
+export async function settingsInEffectFresh(env: Settings = process.env): Promise<Settings> {
+  forgetStoredSettings();
+  return settingsInEffect(env);
 }
 
 /** The settings in effect: the environment, with each Installation Setting it leaves unset taken from the page,
