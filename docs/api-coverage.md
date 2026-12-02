@@ -34,8 +34,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `totalPage` (total-page.ts): what a Total's page draws besides its values; a program reads those through the API
 - `totalsCounting` (total-page.ts): what the archive dialog in the app asks about a Metric that Totals add up
 - `emptyInLink` (view-links.ts): the note in the View links panel before a link is made; a program's preview of a Share Proposal carries the data itself
-- `listPicker` (analysis-picker.ts): the list of Methods on the Analysis Canvas in the app, fitted to the Metrics on the canvas; analyses are not in the API yet
-- `runPicker` (analysis-picker.ts): runs the Method picked on the Analysis Canvas in the app; analyses are not in the API yet (the core takes the Actor first, so adding them later is a small step)
 - `createDashboardFromBody` (dashboard-templates.ts): the same as making a dashboard from a template, for a template that is not stored; only a Workspace import uses it
 - `writeFormula` (pack-setup.ts): sets the formula of a Derived Metric made from a Pack entry or a Workspace Export; a program writes a formula through the API's
 - `addThemeFromFile` (workspace-themes.ts): Themes, which are built at the screen
@@ -53,7 +51,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `canvasRemove` (dashboards.ts): the dashboard canvas
 - `canvasSet` (dashboards.ts): the dashboard canvas
 - `canvasExplain` (dashboards.ts): the dashboard canvas
-- `readyFor` (analysis-picker.ts): what is ready for one Metric on its page; the analyses are reached through the Takeaway reads, not as an operation of their own
 - `newDeckFor` (deck-additions.ts): Deck building
 - `newDeckFromSnapshot` (deck-snapshots.ts): Deck building
 - `createDeckFromTemplate` (deck-templates.ts): Deck Templates
@@ -463,8 +460,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
 - `allSeriesFor` (access.ts): the Metrics list and a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
-- `myHeadsUps` (heads-up-state.ts): the Heads-ups list of the Analyze page (spec 0041, ticket 14); the API for it is not built yet
-- `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, for the page; the plain `listHeadsUps` carries the same rules
+- `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
 - `otherNamesOfMetrics` (submitted-names.ts): the Metric page reads the Other Names for its form; a program reads them on the Metric (`other_names`)
 - `auditLog` (audit-log.ts): the Audit Log page and its export
 - `exportAuditLog` (audit-log.ts): the Audit Log page and its export
@@ -634,8 +630,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `endTrialNow` (trial-end.ts): ends a Trial Workspace
 - `trialValuesCsv` (trial-end.ts): ends a Trial Workspace
 - `startTrialWorkspace` (trial-seed.ts): prepares a new Trial Workspace
+- `listHeadsUps` (heads-ups.ts): the plain list under `myHeadsUps`, which the API and MCP list as Heads-ups (spec 0082); its cost in a Workspace over the cap needs a per-person cache first (ticket #707)
 - `runWorkflowsAsOf` (workflows.ts): what the schedule runs
 - `newMetricRefusal` (workspace-limits.ts): what the Metric functions use to refuse at a limit
 
-- `listHeadsUps` (heads-ups.ts): the Heads-ups list is in a later ticket of spec 0041 (the Analyze page); analyses are not in the API or MCP yet, and its cost in a Workspace over the cap needs a per-person cache first (ticket #707)
 - `metricListMarks` (metric-list-marks.ts): the Due or Late chip and open-action count on the Metrics list rows; a program reads the same from the Schedule and the actions endpoint (spec 0080)

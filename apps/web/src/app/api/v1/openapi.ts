@@ -108,6 +108,31 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "`unprocessable`: the period word names another unit than the Metric's period; the message names the Metric's period." }],
   },
   {
+    method: "get", path: "/metrics/{slug}/takeaways", scope: "metrics:read", ok: { status: 200, name: "MetricTakeaways", schema: S.MetricTakeaways },
+    summary: "Read what Ziffr knows about a Metric",
+    description: "The analyses Ziffr already works out for one Metric, as its page shows them: its forecast, its usual range, whether it will reach its target and when it changed. Only the ones that gave an answer; a Metric with too few values has none. Worked out from the Metric's own values, which the key's creator sees.",
+  },
+  {
+    method: "get", path: "/analyses", scope: "metrics:read", query: S.analysesQuery, ok: { status: 200, name: "AnalysisList", schema: S.AnalysisList },
+    summary: "List the analysis Methods for some Metrics",
+    description: "The Methods of Analyze that fit the Metrics named by `metric` (a slug, repeated, at most 50), grouped by what a person wants to know, each with the places (Slots) it asks Metrics for, its settings and the Metrics it starts on. Read only: nothing is saved. A Metric the key's creator does not see is not found.",
+    errors: [{ status: 404, description: "A Metric the key's creator does not see; the answer is the same whether it exists or not." }],
+  },
+  {
+    method: "post", path: "/analyses/run", scope: "metrics:read", body: S.RunAnalysis, ok: { status: 200, name: "AnalysisResult", schema: S.AnalysisResult },
+    summary: "Run an analysis Method",
+    description: "Runs one Method of GET /analyses on the Metrics named for its Slots, with its settings, and answers its Takeaway. Read only: nothing is saved, and saving the result as a widget is not offered. Worked out from the Metrics the key's creator sees alone.",
+    errors: [
+      { status: 404, description: "A Metric the key's creator does not see; the answer is the same whether it exists or not." },
+      { status: 422, description: "Ziffr does not know that Method, a Slot is empty or has too many Metrics, or the Metrics cannot be analysed (too few values); the message says which." },
+    ],
+  },
+  {
+    method: "get", path: "/heads-ups", scope: "metrics:read", ok: { status: 200, name: "HeadsUpList", schema: S.HeadsUpList },
+    summary: "List the Heads-ups",
+    description: "What Ziffr noticed that the key's creator may want to know: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Strongest first, each with its Takeaway. Only about Metrics the creator sees, worked out over those alone, and not the ones they marked Not useful or about a Metric they muted; none if they turned Heads-ups off in their settings. A Workspace with many Metrics may take a moment.",
+  },
+  {
     method: "post", path: "/metrics/{slug}/observations", scope: "values:submit", body: S.SubmitObservation, idempotent: true, ok: { status: 201, name: "Submission", schema: S.SubmissionAnswer },
     summary: "Submit a value",
     description: "Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.",

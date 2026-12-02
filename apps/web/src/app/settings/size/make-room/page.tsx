@@ -15,7 +15,24 @@ export default async function MakeRoomPage({ searchParams }: { searchParams: Pro
   if (demo) notFound();
   let plan;
   try {
-    plan = await makeRoomPlan(actor, roomTarget(sp.to));
+    let to: number;
+    try {
+      to = roomTarget(sp.to);
+    } catch (e) {
+      // Opened without a number of Metrics (a bookmark, the address typed): say what this page is for to those who may use it.
+      if (e instanceof Forbidden && !actor.key && (actor.role === "owner" || actor.role === "admin")) {
+        return (
+          <FormPage title="Make room" sub="Archive Metrics to fit a smaller Size.">
+            <div className="space-y-4 text-sm">
+              <p>This page opens from the Size and usage card, when you choose a smaller Size: it then names the Metrics to archive so the Workspace fits.</p>
+              <p><Link href="/settings/workspace#size" className="inline-flex min-h-11 items-center underline underline-offset-2">Go to Size and usage</Link></p>
+            </div>
+          </FormPage>
+        );
+      }
+      throw e;
+    }
+    plan = await makeRoomPlan(actor, to);
   } catch (e) {
     if (e instanceof Forbidden) notFound();
     throw e;

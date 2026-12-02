@@ -15,7 +15,7 @@ A Workflow can have **checklist items to tick off** (see [Workflows](11-workflow
 - The Assignee ticks it off with **Mark done**, with a note if they like (what is in the reply box becomes the note), or by replying "done" from Slack, email or Telegram (the words after "done" are the note). Ticking off **closes** the Task at once: the person who asked is told, nobody has to close it, and the Workflow's period counts it as in ("5 of 6 in" counts the values and these Tasks together). A reply that does not start with "done" is only a note. The person who asked, or the Assignee, can reopen it.
 - Webhooks hear nothing of Checklist Tasks.
 
-## The Actions row
+## Where Actions show up
 
 **Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day in its **Days** view; **Asked by me** lists the ones you asked. The old address of the Actions page, `/actions`, opens **Asked by me**. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
 
@@ -181,7 +181,7 @@ In the demo, where visitors may change it, a Question, Task or reply you write i
 
 ## The Changes page
 
-Open **Workspace → Changes**. The page lists every change to what people build, and every number that was replaced, newest first. Nothing on it can be edited. Everyone in the Workspace can open it, and each person sees only what they may see. A Guest sees changes to what is shared with them and to the Workflows of those Metrics, not to templates or Themes.
+Open **Settings → Records → Changes**. The page lists every change to what people build, and every number that was replaced, newest first. Nothing on it can be edited. Everyone in the Workspace can open it, and each person sees only what they may see. A Guest sees changes to what is shared with them and to the Workflows of those Metrics, not to templates or Themes.
 
 ### What it lists
 

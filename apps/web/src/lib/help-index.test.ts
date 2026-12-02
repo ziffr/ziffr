@@ -60,7 +60,7 @@ describe("the route table", () => {
     }
   });
   it("matches the longest prefix", () => {
-    expect(chapterForPath("/")).toBe("dashboards");
+    expect(chapterForPath("/")).toBe("getting-started");
     expect(chapterForPath("/metrics/revenue/2026-03")).toBe("metrics");
     expect(chapterForPath("/settings/packs")).toBe("packs");
     expect(chapterForPath("/settings/profile")).toBe("your-settings");

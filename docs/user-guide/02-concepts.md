@@ -9,7 +9,7 @@ In Ziffr every number you track is a **Metric**. Before anyone can send in a val
 
 This sounds like extra work, but it is what makes the numbers trustworthy. Everyone reads "Revenue" the same way, and nobody has to guess whether it includes tax.
 
-A Metric can also be worked out from other Metrics, such as "Gross margin" from revenue and cost. That is a **Derived Metric**: it is never sent in, Ziffr calculates it. The demo has some; there is no screen yet for making your own.
+A Metric can also be worked out from other Metrics, such as "Gross margin" from revenue and cost. That is a **Derived Metric**: it is never sent in, Ziffr calculates it. The demo has some, and you make your own with **Calculated from other Metrics** on the New Metric page.
 
 ## Every value belongs to a period
 
@@ -23,7 +23,7 @@ When a longer period is shown, the **Aggregation** decides how values combine: r
 
 The people who send in values are **Submitters**. A Submitter can be a Member of the team, a Guest, a **Contact** who never logs in (a bookkeeper or a shop manager), or a **Feed**, a program that reads another system.
 
-Values arrive through a **Source**: the personal form link, email, Slack, or the API. Ziffr knows who may send which number. Behind every value stands a **Token**, the standing permission that links one Submitter to one Metric. People never see tokens; they simply answer the message they got.
+Values arrive through a **Source**: the personal form link, email, Slack, Telegram, Microsoft Teams (a preview), or the API. Ziffr knows who may send which number. Behind every value stands a **Token**, the standing permission that links one Submitter to one Metric. People never see tokens; they simply answer the message they got.
 
 ## Ziffr asks, reminds and checks
 
@@ -35,7 +35,7 @@ A **Workflow** is the path a Metric's value takes each period. A typical one, su
 4. **Check.** A value that changes much more than usual, or falls outside its target, is an **Unusual Value**. It needs **Approval**: the Approver confirms it, proposes a **Correction**, or sends it back with a comment. Until then it shows, marked as not approved yet.
 5. **Lock.** A period can be **Locked**, by the Workflow or by hand. A late value or a correction then waits as a proposed **Correction** until the Metric Owner accepts or declines it. Only the Metric Owner can unlock a period, with a reason.
 
-Several Metrics can share one Workflow, and its owner can close a period for all of them at once.
+Several Metrics can share one Workflow, and its owner can lock a period for all of them at once.
 
 ## Good and bad are defined, not guessed
 
@@ -60,4 +60,4 @@ When a value is replaced or corrected, the earlier one is kept as a **Superseded
 
 ## Questions stay with the number
 
-When a number raises a question, you assign an **Action** on that value: a **Question** ("Why is cost so high this month?") or a **Task** ("Renegotiate the shipping rate"). The **Assignee** answers in the action's **Thread**, by email or on Slack. If the value itself was wrong, the answer can propose a **Correction**, which takes effect once the Metric Owner accepts it.
+When a number raises a question, you assign an **Action** on that value: a **Question** ("Why is cost so high this month?") or a **Task** ("Renegotiate the shipping rate"). The **Assignee** answers in the action's **Thread**, by email, on Slack, on Telegram or on Teams. If the value itself was wrong, the answer can propose a **Correction**, which takes effect once the Metric Owner accepts it.

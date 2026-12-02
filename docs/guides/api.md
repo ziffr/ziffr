@@ -207,9 +207,9 @@ A program can share what its key's creator owns, manage Groups, and invite or re
 
 An invite link (`POST /api/v1/invitations/links`) is shown once and lets anyone who has it join: keep it as you would a password. Lists never contain an invitation's secret.
 
-## Analyses are not here yet
+## Analyses (read only)
 
-The Takeaways of Analyze (forecasts, correlations, what-ifs, Heads-ups and the rest of the Methods library, [spec 0041](../specs/0041-analysis-in-plain-words.md)) are not in the API. The core functions that write them take the person first, so adding them later is a small step; until then, read a Metric's values and work on them yourself, or use Analyze.
+A key with `metrics:read` can read Analyze ([spec 0041](../specs/0041-analysis-in-plain-words.md)), for the Metrics its creator sees: `GET /api/v1/analyses?metric=slug&metric=slug` lists the Methods that fit the Metrics named (at most 50), `POST /api/v1/analyses/run` runs one (`method`, `slots` with Metric slugs, `settings`) and answers its Takeaway, `GET /api/v1/metrics/{slug}/takeaways` gives what Ziffr already works out for one Metric, and `GET /api/v1/heads-ups` lists the Heads-ups, as the Analyze page shows them. Metrics are named by slug; one the creator may not see is answered as not found, and a Method that cannot run on the Metrics is refused (422) in words. Nothing is saved: saving a result as a widget is not in the API.
 
 ## Scopes
 

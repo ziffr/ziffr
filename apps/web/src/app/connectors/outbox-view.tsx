@@ -37,9 +37,14 @@ function missingWords({ asked, stopped }: { asked: number; stopped: number }): s
   return held || "Nobody is missing a value for the current period";
 }
 
+/** How many Deliveries the Outbox shows at first and with each "Show older". */
+const PAGE = 20;
+
 /** The Outbox: every Delivery the person may see, newest first, and the Run now buttons. */
 export function Outbox({ isOwner, people, deliveries, tokens, demo, changes = false }: { isOwner: boolean; people: Profile[]; deliveries: DeliveryRow[]; tokens: TokenRow[]; demo: boolean; /** Visitors may change the demo: answers are recorded. */ changes?: boolean }) {
   const [pending, start] = useTransition();
+  // A long Outbox is one page of a few hundred pixels per message: show the newest ones and more on request (QA C2-5).
+  const [shownCount, setShownCount] = useState(PAGE);
   // Asking and reminding by hand is what the schedule does each morning: in the demo anyone sees it (and is told the
   // demo can't be changed); elsewhere owners and admins get it as a fallback, explained, and members do not see it.
   const runNow = (
@@ -73,9 +78,12 @@ export function Outbox({ isOwner, people, deliveries, tokens, demo, changes = fa
     {deliveries.length === 0 ? (
       <p className="mt-4 rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-6 text-sm text-muted-foreground">Nothing sent yet. On a dashboard, open a widget&rsquo;s ⋯ menu to ask a question or assign a task.</p>
     ) : (
+      <>
       <ol className="mt-4 space-y-3">
-        {deliveries.map((d) => <DeliveryCard key={d.id} d={d} demo={demo} changes={changes} ways={d.prompt_id ? deliveries.filter((x) => x.prompt_id === d.prompt_id).length : 1} to={name(d.recipient_id)} formCode={d.prompts ? tokens.find((t) => t.metric_id === d.prompts!.metric_id && t.submitter_id === d.prompts!.submitter_id)?.code : undefined} />)}
+        {deliveries.slice(0, shownCount).map((d) => <DeliveryCard key={d.id} d={d} demo={demo} changes={changes} ways={d.prompt_id ? deliveries.filter((x) => x.prompt_id === d.prompt_id).length : 1} to={name(d.recipient_id)} formCode={d.prompts ? tokens.find((t) => t.metric_id === d.prompts!.metric_id && t.submitter_id === d.prompts!.submitter_id)?.code : undefined} />)}
       </ol>
+      {deliveries.length > shownCount && <Button variant="outline" className="mt-4 max-sm:min-h-11" onClick={() => setShownCount((n) => n + PAGE)}>Show older ({deliveries.length - shownCount} more)</Button>}
+      </>
     )}
   </section>
   );
@@ -111,11 +119,11 @@ function DeliveryCard({ d, to, formCode, demo, changes, ways }: { d: DeliveryRow
         {d.mail_state !== "outbox" && <MailState state={d.mail_state} error={d.last_error} connector={d.connector} />}
         {/* What never left Ziffr says so, with the reason a trial kept it back when there is one (spec 0021). */}
         {d.mail_state === "outbox" && <span title={d.last_error ?? undefined} className="rounded-[var(--radius-control)] border border-border px-1.5">{d.last_error ?? "Simulated, not sent"}</span>}
-        {d.action_id && <Link href={`/actions/${d.action_id}`} className="ml-auto underline">Open thread</Link>}
+        {d.action_id && <Link href={`/actions/${d.action_id}`} className="ml-auto inline-flex items-center underline max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-end">Open thread</Link>}
       </div>
       <div className={cn("mt-2 rounded-[var(--radius-control)] p-3", d.connector === "slack" && "border-l-4 border-[var(--border)] bg-[var(--muted)]", d.connector === "whatsapp" && "max-w-md rounded-2xl rounded-tl-sm bg-[color-mix(in_oklab,var(--good)_10%,var(--card))]", d.connector === "email" && "border border-border", d.connector === "tickets" && "border border-border bg-[var(--muted)]")}>
         <div className="font-medium">{d.subject}</div>
-        <pre className="mt-1 font-[family-name:var(--font-sans)] text-sm whitespace-pre-wrap text-muted-foreground">{shown(d)}</pre>
+        <pre className="mt-1 font-[family-name:var(--font-sans)] text-sm whitespace-pre-wrap text-muted-foreground max-sm:line-clamp-5">{shown(d)}</pre>
       </div>
       {isPrompt && !answerHere && !d.prompts!.answered_at && formCode && (
         <Link href={`/submit/${formCode}`} className="mt-2 inline-flex min-h-8 items-center px-3 text-sm underline">Open the form as {to}</Link>

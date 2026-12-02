@@ -1199,3 +1199,74 @@ export const pathId = z.string().regex(/^\d{1,10}$/, "Not an id.").transform(Num
 
 /** The id in a path that names a person. */
 export const personIdParam = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Not a person id.");
+
+// ---- Analyze, read only (spec 0082, ticket #1732; GLOSSARY: Method, Takeaway, Heads-up) ----
+
+const AnalysisMetric = z.object({ slug: z.string(), name: z.string() });
+
+/** A Takeaway: the sentence Ziffr says and the numbers under it, or why there is none. */
+const ApiTakeaway = z.object({
+  kind: z.enum(["answer", "refusal"]),
+  method: z.string().describe("The Method that worked it out."),
+  sentence: z.string().nullable(),
+  refusal: z.string().nullable().describe("Why there is no answer, in words, on a refusal."),
+  strength: z.string().nullable(),
+  strengthText: z.string().nullable().describe("The strength as a person reads it."),
+  range: z.object({ lo: z.number(), hi: z.number(), text: z.string() }).nullable(),
+  basis: z.string().nullable(),
+  assumptions: z.array(z.string()),
+  cautions: z.array(z.string()),
+  notes: z.array(z.string()),
+  track: z.string().nullable(),
+  footer: z.string().nullable(),
+  figures: z.array(z.object({ label: z.string(), value: z.number(), text: z.string() })),
+  numbers: z.array(z.object({ label: z.string(), text: z.string() })),
+  chart: z.record(z.string(), z.unknown()).optional().describe("The picture of the result, as the numbers it is drawn from; only where the Method has one."),
+}).describe("The words are Ziffr's own, worked out from the Metrics the key's creator sees.");
+
+const AnalysisMethod = z.object({
+  id: z.string().describe("The Method's id, to send to POST /analyses/run."),
+  name: z.string().describe("The question, in the words of the Metrics it starts on."),
+  sentence: z.string(),
+  needs: z.string().describe("How many Metrics it needs, in words."),
+  fit: z.object({ ok: z.boolean(), reason: z.string().optional().describe("Why it does not fit the Metrics named, in words.") }).passthrough(),
+  slots: z.array(z.object({ id: z.string(), question: z.string(), many: z.object({ min: z.number(), max: z.number() }).optional(), optional: z.boolean().optional() })).describe("The places a Metric goes: send slugs for them."),
+  settings: z.array(z.record(z.string(), z.unknown())).describe("The settings the Method takes, each with its question, kind and range."),
+  defaults: z.record(z.string(), z.array(z.string())).describe("The Metrics (slugs) each Slot starts with where the Method fits."),
+  short: z.object({ words: z.string(), metric: AnalysisMetric }).optional().describe("Where too little history stops it: how close it is."),
+});
+
+/** GET /analyses answers this. */
+export const AnalysisList = z.object({
+  metrics: z.array(AnalysisMetric.extend({ period: z.string() })),
+  notice: z.string().optional(),
+  groups: z.array(z.object({ want: z.string(), question: z.string(), methods: z.array(AnalysisMethod) })),
+});
+
+/** GET /analyses takes this: the Metrics to fit the Methods to. */
+export const analysesQuery = z.object({ metric: z.array(slugParam).max(50).default([]).describe("A Metric's slug; repeat it (at most 50). A Metric the key's creator does not see is not found.") });
+
+/** POST /analyses/run takes this. */
+export const RunAnalysis = z.object({
+  method: z.string().min(1).max(60).describe("The Method's id, from GET /analyses."),
+  slots: z.record(z.string().max(60), z.array(slugParam).max(50)).refine((s) => Object.keys(s).length <= 20, "Too many places.").optional().describe("The Metrics (slugs) for each Slot of the Method, as GET /analyses lists the Slots."),
+  settings: z.record(z.string().max(60), z.union([z.number(), z.string().max(40)])).refine((s) => Object.keys(s).length <= 20, "Too many settings.").optional().describe("The Method's settings by id."),
+});
+
+/** POST /analyses/run answers this. */
+export const AnalysisResult = z.object({ method: z.string(), takeaway: ApiTakeaway });
+
+/** GET /metrics/{slug}/takeaways answers this: only the analyses that gave an answer. */
+export const MetricTakeaways = z.object({ metric: AnalysisMetric, takeaways: z.array(z.object({ method: z.string(), title: z.string(), takeaway: ApiTakeaway })) });
+
+/** GET /heads-ups answers this. */
+export const HeadsUpList = z.object({
+  items: z.array(z.object({
+    key: z.string().describe("Stable: the kind and the Metrics."),
+    kind: z.enum(["moving-together", "stopped-moving-together", "direction-change", "target-out-of-reach", "unusual-for-season"]),
+    metrics: z.array(AnalysisMetric).describe("The one or two Metrics it is about, all of them ones the key's creator sees."),
+    span: z.string().describe("The period it was compared on."),
+    through: z.string().describe("The period the data runs to."),
+    takeaway: ApiTakeaway,
+  })),
+});

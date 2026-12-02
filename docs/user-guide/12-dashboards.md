@@ -78,26 +78,20 @@ Next to the name is the link **All dashboards**. The buttons to the right of the
 
 The **⋯** menu holds, in this order, what you may use:
 
-- **Grid** and **Read**, each with a tick while it is on (see [Grid and Read](#grid-and-read)), and **Front page** where it is offered.
-- **Snapshots**: the dashboard as it stood for a past period (see [Snapshots](#snapshots)). Everyone sees it once there is a Snapshot; the owner and Editors always.
-- **Set as main dashboard** and **Pin to sidebar**, each with a tick while it is on. **Set as main dashboard** makes this your Main dashboard (it cannot be switched off here: choose another dashboard as your Main dashboard instead). **Pin to sidebar** puts the dashboard in the sidebar or takes it out. In the demo, **Pin to sidebar** shows as off and says "Pinning is off in the demo". The switcher's list shows both marks too.
-- **Make a deck…** and **Save as template**, for those who may create.
-- **Who can see this**, **View links…**, **Theme…** and **Versions**.
-| **Share** | The owner | Opens the Share panel beside the dashboard. The number on it says how many people and Groups have access. |
-| **⋯** (More) | Everyone | The menu below. |
-
-The **⋯** menu holds:
-
 | Option | Who sees it | What it does |
 | --- | --- | --- |
+| **Grid** and **Read** | Everyone | Each has a tick while it is on (see [Grid and Read](#grid-and-read)). **Front page** is listed with them only where the server offers it. |
+| **Snapshots** | Everyone once there is a Snapshot; the owner and Editors always | The dashboard as it stood for a past period (see [Snapshots](#snapshots)). |
+| **Set as main dashboard** | Everyone | Makes this your Main dashboard, with a tick while it is. It cannot be switched off here: choose another dashboard as your Main dashboard instead. |
+| **Pin to sidebar** | Everyone | Puts the dashboard in the sidebar or takes it out, with a tick while it is pinned. In the demo it shows as off and says "Pinning is off in the demo". The switcher's list shows both marks too. |
 | **Make a deck…** | Everyone who may create | Asks whether the new Deck shows **live numbers** (the default) or the numbers of one of the dashboard's shown Snapshots, then starts it and opens it. See [Decks and Themes](14-decks-and-themes.md#live-numbers-or-a-snapshots). |
 | **Save as template** | The owner and Editors, once there are Widgets | Saves the dashboard as a team Dashboard Template (see [Saving as a template](#saving-a-dashboard-as-a-dashboard-template)). |
 | **Who can see this** | Everyone | Lists everyone with access and why (see [Sharing](#sharing)). |
 | **View links…** | The owner | Links for people outside the team (see [View Links](#view-links)). |
-
-A deck's **⋯** menu has the same **Who can see this** and **View links…** entries, with the same panels (see [Decks](14-decks-and-themes.md)).
 | **Theme…** | The owner and Editors | Picks the dashboard's Theme and **Fonts**. |
 | **Versions** | Everyone | The dashboard's history in a panel beside it (see [Versions](#versions)). |
+
+A deck's **⋯** menu has the same **Who can see this** and **View links…** entries, with the same panels (see [Decks](14-decks-and-themes.md)).
 
 **Theme…** opens a small window. In the Theme list the team's default comes first, marked "(team default)". The **Themes** link leads to the Themes page. A Theme that shows a Pack's logo asks once before it is used, naming whose logo it is. A Theme changes the dashboard's colours and fonts, also when presenting and through View Links. Under **Fonts**, **From the Theme (…)** keeps the Theme's fonts; any other choice is a Font Set. It redraws the dashboard at once, also when presenting and on View Links, and Versions keep it. A frozen View Link keeps the fonts it was made with; a Snapshot keeps the dashboard's own choice. When your Appearance is dark, the dashboard shows the Theme's dark variant, unless the Theme is set to "Always as designed" (see [Decks and Themes](14-decks-and-themes.md#in-a-dark-appearance)); Snapshots and View Links keep the look they were made or shared with. Ziffr's own screens keep their look.
 
@@ -434,10 +428,11 @@ A Free layout cannot be saved as a Widget Template, and is left out when a dashb
 
 ## Grid and Read
 
-A dashboard reads two ways. Switch with **Grid** and **Read** in the ⋯ menu.
+A dashboard reads two ways, and a third where the server offers it. Switch with **Grid** and **Read** in the ⋯ menu.
 
 - **Grid** shows the Widgets as arranged, side by side. This is where you edit.
 - **Read** shows the name, the introduction, and then every Widget one below the other at full width, in reading order (top to bottom, left to right). It suits a phone, or a dashboard written to explain what happened, where Findings read like the sections of an article. Nothing can be changed in Read; switch to Grid and press **Edit**.
+- **Front page** reads the dashboard like the front page of a newspaper: a lead and stories, **In brief**, **Also on this dashboard**, a table of the figures and what is still to come. It is one Dashboard Design, drawn from your values by fixed rules, and every sentence follows from the values: it states no cause and no opinion. Each viewer picks it for themselves, and nothing can be changed in it. It is listed in the ⋯ menu only where the server has it switched on; elsewhere the menu shows **Grid** and **Read** alone.
 
 ## Presenting
 

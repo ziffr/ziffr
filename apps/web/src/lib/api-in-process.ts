@@ -10,6 +10,10 @@ import * as actionReplies from "@/app/api/v1/actions/[id]/replies/route";
 import * as actionSelfCheck from "@/app/api/v1/actions/[id]/self-check/route";
 import * as alerts from "@/app/api/v1/alerts/route";
 import * as alert from "@/app/api/v1/alerts/[id]/route";
+import * as analyses from "@/app/api/v1/analyses/route";
+import * as analysesRun from "@/app/api/v1/analyses/run/route";
+import * as headsUps from "@/app/api/v1/heads-ups/route";
+import * as takeaways from "@/app/api/v1/metrics/[slug]/takeaways/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
 import * as dashboards from "@/app/api/v1/dashboards/route";
 import * as dashboard from "@/app/api/v1/dashboards/[id]/route";
@@ -62,6 +66,10 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["actions/[id]/self-check", actionSelfCheck],
   ["alerts", alerts],
   ["alerts/[id]", alert],
+  ["analyses", analyses],
+  ["analyses/run", analysesRun],
+  ["heads-ups", headsUps],
+  ["metrics/[slug]/takeaways", takeaways],
   ["share-proposals", shareProposals],
   ["dashboards", dashboards],
   ["dashboards/from-template", fromTemplate],

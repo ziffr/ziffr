@@ -1,6 +1,6 @@
 # The user guide
 
-The chapters in this folder are Ziffr's user guide, written for the people who use Ziffr, not for programmers. The app shows them at `/guide`, and every page links to it from the sidebar ("User guide"). The guide can be read without signing in.
+The chapters in this folder are Ziffr's user guide, written for the people who use Ziffr, not for programmers. The app shows them at `/guide`, and every page links to it from **Help** in the sidebar, which opens it in a panel beside the page. The guide can be read without signing in.
 
 ## Editing the guide
 
@@ -43,4 +43,4 @@ On a Ziffr you run yourself, a change shows as soon as the file on the server ch
 
 ## Keeping the guide somewhere else
 
-A team that keeps its guide in its own wiki or website sets `ZIFFR_USER_GUIDE_URL` to that page's address; the app's "User guide" link then leads there. `ZIFFR_USER_GUIDE_DIR` points the app at a different folder of chapters, for example a translated copy.
+A team that keeps its guide in its own wiki or website sets `ZIFFR_USER_GUIDE_URL` to that page's address; the app's **Help** link then leads there. `ZIFFR_USER_GUIDE_DIR` points the app at a different folder of chapters, for example a translated copy.

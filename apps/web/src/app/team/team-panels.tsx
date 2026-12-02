@@ -88,7 +88,7 @@ export function PersonPanel({ id }: { id: string }) {
       </section>
       <section aria-labelledby="person-away" className="space-y-2">
         <h3 id="person-away" className="font-medium">Away</h3>
-        <p className="text-muted-foreground">While someone is away, Prompts meant for them go to their Stand-in.</p>
+        <p className="text-muted-foreground">While someone is away, the requests for their values (Prompts) go to their Stand-in, the person who answers for them.</p>
         <AwayDates userId={person.id} current={data.away.find((a) => a.user_id === person.id)} can={canEdit || person.id === viewer} />
       </section>
       {data.canTransfer && person.id !== viewer && (person.workspaceRole === "admin" || person.workspaceRole === "member") && (
@@ -220,7 +220,7 @@ export function InvitePanel() {
         <label className="block text-xs text-muted-foreground">Invite by email<Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" disabled={closed} aria-describedby={why} className="mt-1" /></label>
         <label className="block text-xs text-muted-foreground">as<NativeSelect value={role} disabled={closed} onChange={(e) => setRole(e.target.value as WorkspaceRoleName)} className="mt-1 w-full">{grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</NativeSelect></label>
         {data.contacts.length > 0 && (
-          <label className="block text-xs text-muted-foreground">who is the Contact<NativeSelect value={contact} disabled={closed} onChange={(e) => setContact(e.target.value)} className="mt-1 w-full"><option value="">nobody yet</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></label>
+          <label className="block text-xs text-muted-foreground">Contact: the outside person this invitation is for (someone who submits without a login)<NativeSelect value={contact} disabled={closed} onChange={(e) => setContact(e.target.value)} className="mt-1 w-full"><option value="">No Contact</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></label>
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" disabled={pending || closed}>Invite</Button>

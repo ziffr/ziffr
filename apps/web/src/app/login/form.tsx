@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { sendSignInLink, signInWith } from "@/app/auth-actions";
 import type { Provider } from "@/lib/sign-in";
 
-export function LoginForm({ next, providers, turnstileSiteKey = null }: { next?: string; providers: { id: Provider; label: string }[]; turnstileSiteKey?: string | null }) {
+export function LoginForm({ next, providers, turnstileSiteKey = null, above }: { above?: React.ReactNode; next?: string; providers: { id: Provider; label: string }[]; turnstileSiteKey?: string | null }) {
   const [email, setEmail] = useState("");
   const [check, setCheck] = useState<string | null>(null);
   const [round, setRound] = useState(0);
@@ -27,6 +27,8 @@ export function LoginForm({ next, providers, turnstileSiteKey = null }: { next?:
   );
   return (
     <div className="space-y-6">
+      {/* The heading and notices of the page go once the check-your-email card replaces the form, so nothing is said twice. */}
+      {above}
       <form
         className="space-y-3"
         onSubmit={(e) => {

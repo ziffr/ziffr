@@ -684,6 +684,218 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Read what Ziffr knows about a Metric
+
+`GET /metrics/{slug}/takeaways` · scope `metrics:read`
+
+The analyses Ziffr already works out for one Metric, as its page shows them: its forecast, its usual range, whether it will reach its target and when it changed. Only the ones that gave an answer; a Metric with too few values has none. Worked out from the Metric's own values, which the key's creator sees.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metric` | object | yes |  |
+| `metric.slug` | string | yes |  |
+| `metric.name` | string | yes |  |
+| `takeaways` | array of object | yes |  |
+| `takeaways[].method` | string | yes |  |
+| `takeaways[].title` | string | yes |  |
+| `takeaways[].takeaway` | object | yes | The words are Ziffr's own, worked out from the Metrics the key's creator sees. |
+| `takeaways[].takeaway.kind` | `"answer"`, `"refusal"` | yes |  |
+| `takeaways[].takeaway.method` | string | yes | The Method that worked it out. |
+| `takeaways[].takeaway.sentence` | string or null | yes |  |
+| `takeaways[].takeaway.refusal` | string or null | yes | Why there is no answer, in words, on a refusal. |
+| `takeaways[].takeaway.strength` | string or null | yes |  |
+| `takeaways[].takeaway.strengthText` | string or null | yes | The strength as a person reads it. |
+| `takeaways[].takeaway.range` | object or null | yes |  |
+| `takeaways[].takeaway.basis` | string or null | yes |  |
+| `takeaways[].takeaway.assumptions` | array of string | yes |  |
+| `takeaways[].takeaway.cautions` | array of string | yes |  |
+| `takeaways[].takeaway.notes` | array of string | yes |  |
+| `takeaways[].takeaway.track` | string or null | yes |  |
+| `takeaways[].takeaway.footer` | string or null | yes |  |
+| `takeaways[].takeaway.figures` | array of object | yes |  |
+| `takeaways[].takeaway.figures[].label` | string | yes |  |
+| `takeaways[].takeaway.figures[].value` | number | yes |  |
+| `takeaways[].takeaway.figures[].text` | string | yes |  |
+| `takeaways[].takeaway.numbers` | array of object | yes |  |
+| `takeaways[].takeaway.numbers[].label` | string | yes |  |
+| `takeaways[].takeaway.numbers[].text` | string | yes |  |
+| `takeaways[].takeaway.chart` | object | no | The picture of the result, as the numbers it is drawn from; only where the Method has one. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the analysis Methods for some Metrics
+
+`GET /analyses` · scope `metrics:read`
+
+The Methods of Analyze that fit the Metrics named by `metric` (a slug, repeated, at most 50), grouped by what a person wants to know, each with the places (Slots) it asks Metrics for, its settings and the Metrics it starts on. Read only: nothing is saved. A Metric the key's creator does not see is not found.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `metric` | query | array of string (at most 50) | no | A Metric's slug; repeat it (at most 50). A Metric the key's creator does not see is not found. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metrics` | array of object | yes |  |
+| `metrics[].slug` | string | yes |  |
+| `metrics[].name` | string | yes |  |
+| `metrics[].period` | string | yes |  |
+| `notice` | string | no |  |
+| `groups` | array of object | yes |  |
+| `groups[].want` | string | yes |  |
+| `groups[].question` | string | yes |  |
+| `groups[].methods` | array of object | yes |  |
+| `groups[].methods[].id` | string | yes | The Method's id, to send to POST /analyses/run. |
+| `groups[].methods[].name` | string | yes | The question, in the words of the Metrics it starts on. |
+| `groups[].methods[].sentence` | string | yes |  |
+| `groups[].methods[].needs` | string | yes | How many Metrics it needs, in words. |
+| `groups[].methods[].fit` | object | yes |  |
+| `groups[].methods[].fit.ok` | boolean | yes |  |
+| `groups[].methods[].fit.reason` | string | no | Why it does not fit the Metrics named, in words. |
+| `groups[].methods[].slots` | array of object | yes | The places a Metric goes: send slugs for them. |
+| `groups[].methods[].slots[].id` | string | yes |  |
+| `groups[].methods[].slots[].question` | string | yes |  |
+| `groups[].methods[].slots[].many` | object | no |  |
+| `groups[].methods[].slots[].many.min` | number | yes |  |
+| `groups[].methods[].slots[].many.max` | number | yes |  |
+| `groups[].methods[].slots[].optional` | boolean | no |  |
+| `groups[].methods[].settings` | array of object | yes | The settings the Method takes, each with its question, kind and range. |
+| `groups[].methods[].defaults` | object | yes | The Metrics (slugs) each Slot starts with where the Method fits. |
+| `groups[].methods[].short` | object | no | Where too little history stops it: how close it is. |
+| `groups[].methods[].short.words` | string | yes |  |
+| `groups[].methods[].short.metric` | object | yes |  |
+| `groups[].methods[].short.metric.slug` | string | yes |  |
+| `groups[].methods[].short.metric.name` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Run an analysis Method
+
+`POST /analyses/run` · scope `metrics:read`
+
+Runs one Method of GET /analyses on the Metrics named for its Slots, with its settings, and answers its Takeaway. Read only: nothing is saved, and saving the result as a widget is not offered. Worked out from the Metrics the key's creator sees alone.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `method` | string, at most 60 characters | yes | The Method's id, from GET /analyses. |
+| `slots` | object | no | The Metrics (slugs) for each Slot of the Method, as GET /analyses lists the Slots. |
+| `settings` | object | no | The Method's settings by id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `method` | string | yes |  |
+| `takeaway` | object | yes | The words are Ziffr's own, worked out from the Metrics the key's creator sees. |
+| `takeaway.kind` | `"answer"`, `"refusal"` | yes |  |
+| `takeaway.method` | string | yes | The Method that worked it out. |
+| `takeaway.sentence` | string or null | yes |  |
+| `takeaway.refusal` | string or null | yes | Why there is no answer, in words, on a refusal. |
+| `takeaway.strength` | string or null | yes |  |
+| `takeaway.strengthText` | string or null | yes | The strength as a person reads it. |
+| `takeaway.range` | object or null | yes |  |
+| `takeaway.basis` | string or null | yes |  |
+| `takeaway.assumptions` | array of string | yes |  |
+| `takeaway.cautions` | array of string | yes |  |
+| `takeaway.notes` | array of string | yes |  |
+| `takeaway.track` | string or null | yes |  |
+| `takeaway.footer` | string or null | yes |  |
+| `takeaway.figures` | array of object | yes |  |
+| `takeaway.figures[].label` | string | yes |  |
+| `takeaway.figures[].value` | number | yes |  |
+| `takeaway.figures[].text` | string | yes |  |
+| `takeaway.numbers` | array of object | yes |  |
+| `takeaway.numbers[].label` | string | yes |  |
+| `takeaway.numbers[].text` | string | yes |  |
+| `takeaway.chart` | object | no | The picture of the result, as the numbers it is drawn from; only where the Method has one. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
+- 422: Ziffr does not know that Method, a Slot is empty or has too many Metrics, or the Metrics cannot be analysed (too few values); the message says which.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the Heads-ups
+
+`GET /heads-ups` · scope `metrics:read`
+
+What Ziffr noticed that the key's creator may want to know: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Strongest first, each with its Takeaway. Only about Metrics the creator sees, worked out over those alone, and not the ones they marked Not useful or about a Metric they muted; none if they turned Heads-ups off in their settings. A Workspace with many Metrics may take a moment.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].key` | string | yes | Stable: the kind and the Metrics. |
+| `items[].kind` | `"moving-together"`, `"stopped-moving-together"`, `"direction-change"`, `"target-out-of-reach"`, `"unusual-for-season"` | yes |  |
+| `items[].metrics` | array of object | yes | The one or two Metrics it is about, all of them ones the key's creator sees. |
+| `items[].metrics[].slug` | string | yes |  |
+| `items[].metrics[].name` | string | yes |  |
+| `items[].span` | string | yes | The period it was compared on. |
+| `items[].through` | string | yes | The period the data runs to. |
+| `items[].takeaway` | object | yes | The words are Ziffr's own, worked out from the Metrics the key's creator sees. |
+| `items[].takeaway.kind` | `"answer"`, `"refusal"` | yes |  |
+| `items[].takeaway.method` | string | yes | The Method that worked it out. |
+| `items[].takeaway.sentence` | string or null | yes |  |
+| `items[].takeaway.refusal` | string or null | yes | Why there is no answer, in words, on a refusal. |
+| `items[].takeaway.strength` | string or null | yes |  |
+| `items[].takeaway.strengthText` | string or null | yes | The strength as a person reads it. |
+| `items[].takeaway.range` | object or null | yes |  |
+| `items[].takeaway.basis` | string or null | yes |  |
+| `items[].takeaway.assumptions` | array of string | yes |  |
+| `items[].takeaway.cautions` | array of string | yes |  |
+| `items[].takeaway.notes` | array of string | yes |  |
+| `items[].takeaway.track` | string or null | yes |  |
+| `items[].takeaway.footer` | string or null | yes |  |
+| `items[].takeaway.figures` | array of object | yes |  |
+| `items[].takeaway.figures[].label` | string | yes |  |
+| `items[].takeaway.figures[].value` | number | yes |  |
+| `items[].takeaway.figures[].text` | string | yes |  |
+| `items[].takeaway.numbers` | array of object | yes |  |
+| `items[].takeaway.numbers[].label` | string | yes |  |
+| `items[].takeaway.numbers[].text` | string | yes |  |
+| `items[].takeaway.chart` | object | no | The picture of the result, as the numbers it is drawn from; only where the Method has one. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Undo a value
 
 `POST /metrics/{slug}/observations/undo` · scope `values:submit`
