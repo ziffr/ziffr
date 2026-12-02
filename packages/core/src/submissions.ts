@@ -152,6 +152,13 @@ export function previewValue(input: SubmissionInput): Promise<SubmissionResult> 
   return takeValue(input, { notifyCorrection: async () => {}, afterValue: async () => [] }, undefined, true, previewObservation);
 }
 
+/** Counts one accepted value (no words, no number); kept out of takeValue to hold its complexity down. */
+function trackValueSubmitted(senderId: string | undefined, workspaceId: string, source: Parameters<typeof channelWord>[0], feed: unknown, accepted: boolean, period: string, asked: unknown[]): void {
+  const channel = channelWord(source, feed !== null);
+  const promptPeriod = (asked[2] as { period_start?: string } | null)?.period_start;
+  if (accepted && channel) track({ personId: senderId, workspaceId }, "value_submitted", { channel, on_time: asked[0] === period || asked[1] === period || promptPeriod === period });
+}
+
 async function takeValue(input: SubmissionInput, effects: SubmissionEffects, provenSenderId: string | undefined, preview: boolean, record: Recording, captured?: Captured): Promise<SubmissionResult> {
   let workspaceId = input.workspaceId;
   // A paste arrives on the web form only; anywhere else the field is ignored, as `import` is for anyone but a Feed.
@@ -316,8 +323,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
   // The one place every way in ends (Slack, mail, form, API, MCP, Feeds, Prompt replies): counted once per accepted value, never its words or number.
   // MCP calls arrive here as the API (the MCP Server calls it with an Access Key); mcp_call counts them at the door instead.
-  const channel = channelWord(input.source, feed !== null);
-  if (result.ok && !preview && channel) track({ personId: senderId, workspaceId }, "value_submitted", { channel, on_time: period === current || period === form.asked || period === (prompt as { period_start?: string } | null)?.period_start });
+  trackValueSubmitted(senderId, workspaceId, input.source, feed, result.ok && !preview, period, [current, form.asked, prompt]);
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
   if (result.ok && !preview && filled) result.detail = await settleFilled(workspaceId, { metric, period, value: fv(value), when, forId: filled.forId, by: filled.by, as: filled.as, awayBy: filled.awayBy, observationId: Number(data.observation_id), source: input.source, forName: profiles.find((p) => p.id === filled!.forId)?.name, detail: result.detail });

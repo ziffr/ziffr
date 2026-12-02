@@ -5,7 +5,7 @@
 // a note, a comment or an address. The person is a salted hash, the Workspace a group, no profile and no IP address.
 import { createHash, createHmac } from "node:crypto";
 import { settingsInEffectStrict } from "./settings-in-effect";
-import { INCLUDED_PACK_ORDER } from "./included-packs";
+import { INCLUDED_PACK_ORDER } from "./included-pack-order";
 import type { TemplateId } from "./types";
 
 /** A property's allowed values: a list of words, or any finite number, or true/false. Anything else is dropped. */
