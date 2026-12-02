@@ -142,24 +142,14 @@ ok "dump and keys archive taken as docker/README.md says"
 compose_in down -v > /dev/null 2>&1
 if docker volume ls -q | grep -q "^${COMPOSE_PROJECT_NAME}_"; then echo "the volumes were not wiped" >&2; exit 1; fi
 ok "everything wiped, volumes included"
-# Restore as docker/README.md says: the keys first, then the database on its own, then the rest.
+# Restore as docker/README.md says: the keys first, then the database on its own, then restore.sh (which starts the rest).
 docker volume create "${COMPOSE_PROJECT_NAME}_keys" > /dev/null
 docker run --rm -v "${COMPOSE_PROJECT_NAME}_keys:/keys" -v "$WORK":/in:ro alpine tar xzf /in/ziffr-keys.tgz -C /keys
 compose_in up -d --wait db > /dev/null
-# As the image's superuser (supabase_admin, same password): the `postgres` role may not touch the auth schema, so a
-# restore as it loses the sign-in data and every table it cannot create (found by this test; docker/README.md says
-# only "try a restore once"). Owners are kept as dumped.
-compose_in exec -T db sh -c '. /keys/db.env && PGPASSWORD="$POSTGRES_PASSWORD" exec pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists' < "$WORK/ziffr.dump" > "$WORK/restore.log" 2>&1 || {
-  # pg_restore exits 1 for warnings about objects the image owns; what matters is below. Show it if the check fails.
-  true
-}
-# What the restore brought back, before anything starts on top of it (shown in the log; the checks come after).
-echo "--- pg_restore: error lines by kind ---"
-grep 'pg_restore: error' "$WORK/restore.log" | sed 's/^pg_restore: error: //' | cut -c1-140 | sort | uniq -c | sort -rn | head -12 || true
-compose_in exec -T db sh -c '. /keys/db.env && PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U supabase_admin -d postgres -Atc "$0"'  "select 'auth.users', count(*) from auth.users union all select 'auth.sessions', count(*) from auth.sessions union all select 'auth.schema_migrations', count(*) from auth.schema_migrations union all select 'public.metrics', count(*) from public.metrics" 2>&1 || true
-compose_in up -d --wait > /dev/null || { echo "the restored stack does not start" >&2; tail -n 30 "$WORK/restore.log" >&2; exit 1; }
+# The documented command (docker/restore.sh: right role, flags and checks); the database is empty here, so no --yes.
+(cd "$DIR" && sh "$HERE/restore.sh" "$WORK/ziffr.dump") || { echo "docker/restore.sh failed" >&2; exit 1; }
 wait_healthy || { echo "the restored app does not answer" >&2; exit 1; }
-drive verify || { echo "--- pg_restore said ---" >&2; tail -n 30 "$WORK/restore.log" >&2; exit 1; }
+drive verify || { echo "the restored data does not verify" >&2; exit 1; }
 ok "after the restore the session, the key, the Metric and its value are back"
 compose_in down -v > /dev/null 2>&1
 
