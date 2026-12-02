@@ -53,7 +53,7 @@ Keep in mind:
 | [Delete a Metric](10-metrics.md#deleting-a-metric) | No: values and history are gone. In the app you download its record first. Earlier Snapshots keep its numbers for those who could see it. | Only the Metric Owner |
 | [**Retention**](10-metrics.md#retention) deletes older values, or condenses them into one **Condensed Value** per longer period | Only before it starts: a change that removes more waits 7 days, and you can cancel it. Afterwards, no. A Lock does not protect a period. Snapshots keep their numbers. | The Metric Owner, Owners and Admins |
 
-## Closing the books
+## Locking the books
 
 1. **Lock the period.** The Metric Owner locks one Metric's period. A Workflow's owner can lock the last period of all its Metrics with **Close the period**, except where a value is missing, waits for Approval or was sent back. A Publish step can lock each value as it is published.
 2. **Take the Snapshot.** It is your report: write what happened, then show it.

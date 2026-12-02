@@ -10,9 +10,9 @@ In most small companies the important numbers are scattered. Some sit in the acc
 Ziffr turns that into a routine that runs by itself:
 
 - **Every number is described once.** What it means, how it is counted, how often, what a good value is, and who is responsible for it.
-- **Ziffr asks for the numbers.** On the right day, through the channel each person already uses (email, Slack or a personal form link), and it reminds them when a number is late.
+- **Ziffr asks for the numbers.** On the right day, through the channel each person already uses (email, Slack, Telegram, Microsoft Teams as a preview, or a personal form link), and it reminds them when a number is late.
 - **Unusual values are checked.** A number that jumps or falls outside its target is approved by a person before it counts as final.
-- **Finished periods are locked.** Once a month is closed, its numbers stay as they are. A late correction waits until the Metric's owner accepts it.
+- **Finished periods are locked.** Once a month is locked, its numbers stay as they are. A late correction waits until the Metric's owner accepts it.
 - **Everyone sees what they may see.** Dashboards, decks and comparisons show each person only the numbers shared with them.
 - **Questions stay with the number.** "Why is cost so high in March?" is asked on the March value itself, and the answer stays there.
 
@@ -33,7 +33,7 @@ Ziffr starts one step earlier. Many of the numbers a small team cares about are 
 | Starts from | Data that already sits in databases | The number you want to track, wherever it lives |
 | Gets the numbers by | Reading databases | Asking people, and reading other systems through Feeds |
 | Built by | Analysts and data engineers | The team itself |
-| Checks the numbers | Rarely, in the data before it | Unusual Values are approved, closed periods are locked |
+| Checks the numbers | Rarely, in the data before it | Unusual Values are approved, finished periods are locked |
 | Talks about the numbers | In email or chat, elsewhere | Questions and tasks on the value itself |
 
 ### From a data warehouse
