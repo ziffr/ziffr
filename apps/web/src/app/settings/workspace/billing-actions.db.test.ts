@@ -1,6 +1,7 @@
 // Billing in Workspace settings (spec 0081, GLOSSARY: Billing Owner): the actions refuse a Member, an Admin and a Guest in
 // the core's words, refuse a wrong id before the core is asked, and move billing only by consent. The demo refuses every
 // write in the demo's own table (app/demo-read-only.db.test.ts).
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@ziffr/core/actor";
 import { billingOwnerOf } from "@ziffr/core/billing-owner";
@@ -28,7 +29,8 @@ describe("Billing actions", () => {
 
   it("refuse a wrong id, and move billing only by consent", async () => {
     const w = await workspace("Billing consent"); cleanups.push(w.cleanup);
-    const sara = await w.person("owner"); const ola = await w.person("owner");
+    // Real person ids are uuids; the action refuses any other shape before the core is asked.
+    const sara = await w.person("owner", { id: randomUUID() }); const ola = await w.person("owner", { id: randomUUID() });
     acting.actor = w.actor(sara, "owner");
     expect(await offerBillingTo("not-an-id")).toEqual({ error: "Choose an Owner." });
     // Another Owner may not take over while Sara pays.
