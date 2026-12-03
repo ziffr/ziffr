@@ -292,10 +292,12 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {/* On a phone the questions come before the comparisons; from 768 px they are in the aside. */}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
+          <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
           <PageCard title="Comparisons" action={<SegmentLinks label="Comparison mode" items={[{ label: "To date", href: view({ full: null }), on: !sp.full }, { label: "Full periods", href: view({ full: "1" }), on: Boolean(sp.full) }]} />}>
             {/* Worked out on the server (it takes a function), from the formula as it is. */}
             <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolve} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} figures={false} />
           </PageCard>
+          </Suspense>
         </>
       )}
 
@@ -314,6 +316,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "history" && (
+        <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <CalculatedValues notes={notes} metric={shown} numberStyle={numberStyle} yearStart={yearStart} />
           {!metric.formula && (
@@ -359,6 +362,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             )}
           </PageCard>
         </div>
+        </Suspense>
       )}
 
       {tab === "settings" && (
