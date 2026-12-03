@@ -38,14 +38,14 @@ export function DeleteAccountForm({ plan, waiting }: { plan: AccountDeletionPlan
         <>
           <ul className="flex flex-col gap-2 text-sm">
             {plan.owned.map((w) => (
-              <li key={w.workspaceId}><strong>{w.name}</strong>: you own it. Make another Member an Owner (Transfer ownership, in the workspace&apos;s members list) or delete the workspace, then come back.</li>
+              <li key={w.workspaceId}><strong>{w.name}</strong>: you own it. Make another Member an Owner (Transfer ownership, in the Workspace&apos;s members list) or delete the Workspace, then come back.</li>
             ))}
             {plan.leaving.map((w) => (
-              <li key={w.workspaceId}><strong>{w.name}</strong>: you leave it{w.shared ? "; it goes on without you" : " and, with nobody else in it, it is deleted"}.</li>
+              <li key={w.workspaceId}><strong>{w.name}</strong>: you leave it{w.shared || w.role === "guest" ? "; it goes on without you" : " and, with nobody else in it, it is deleted"}.</li>
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">Erased: your name, address, phone number, chat handles, sign-in, keys and connections. Stays: the values, comments and approvals you gave, shown as &ldquo;Deleted person&rdquo;; the audit log keeps your name for 730 days; text that copied your name, such as snapshots and messages already sent.</p>
-          {plan.path && <p className="text-sm text-muted-foreground">{plan.path === "later" ? `Because a workspace is shared, it happens ${plan.waitDays} days after you confirm. Until then everything works and you can keep your account.` : "Nothing of yours is shared, so it happens as soon as you confirm."}</p>}
+          {plan.path && <p className="text-sm text-muted-foreground">{plan.path === "later" ? `Because a Workspace is shared, it happens ${plan.waitDays} days after you confirm. Until then everything works and you can keep your account.` : "Nothing of yours is shared, so it happens as soon as you confirm."}</p>}
           {plan.blocked && <p role="alert" className="text-sm text-destructive">{plan.blocked}</p>}
           {!plan.blocked && !open && <div><Button type="button" variant="destructive" className="min-h-11" onClick={() => setOpen(true)}>Delete my account</Button></div>}
           {!plan.blocked && open && (!sent ? (
