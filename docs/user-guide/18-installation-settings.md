@@ -15,7 +15,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - People: [**Users**](#users), everyone who signed up, and [**Workspaces**](#workspaces), with giving a trial more days.
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
 - Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), the [Mailbox](#mailbox-for-replies), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo) and the Feedback prompt.
-- Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
+- Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
 Old links such as `/installation#mail` still work: the Overview sends them to the page that now holds that section. Every page answers "not found" to everyone who is not an Installation Admin. The pages are made for a larger screen: with the phone block on, a phone says "This page needs a larger screen." for each.
@@ -112,6 +112,12 @@ The password is a secret. Once saved, the page never shows it again, not even it
 - **Release**: which release this server runs. Ziffr does not look for newer releases, so the page links to the list on GitHub.
 - **Messages**: whether mail, Telegram and Slack work, and whether a mailbox for replies is set up (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
 - **Background jobs**: when each last recorded a run, how often it is called, and failed runs of Workflows and Retention in the last 7 days. A job with nothing to do records nothing, so an old time is not a fault by itself. Trial clean-up, unused Workspaces and the monthly usage email record no run.
+
+## Second factor
+
+Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted service), every Installation Admin needs a code from an authenticator app as well as signing in. An admin who has none set up is sent to **Second factor** from every page and sees nothing else until they scan the code with an app and confirm one code. An admin who has one is asked for the code once per sign-in, and is never offered a sign-in link as a way round. Where it is not required (the default for a server you run yourself) the page lets you set one up anyway.
+
+Five wrong codes within ten minutes lock that admin's pages for fifteen minutes, and one network address may try 20 codes an hour. Every code tried, every lock and every code that worked is a line in the Audit, with the person and the connecting address only; addresses are cleared from lines older than 90 days. There are no recovery codes yet: someone who loses their app asks the person who runs the server.
 
 ## An address of its own
 

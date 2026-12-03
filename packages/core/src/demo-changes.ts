@@ -122,6 +122,8 @@ const OUTSIDE: readonly string[] = [
   "use-pack/actions:savePackNumbers",
   "use-pack/actions:readHolderPlan",
   "use-pack/actions:changeHolder",
+  "second-factor-actions:startSecondFactor",
+  "second-factor-actions:giveSecondFactorCode",
   "installation-actions:addInstallationAdmin",
   "installation-actions:blockUser",
   "installation-actions:endAccessAgain",

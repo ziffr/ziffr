@@ -367,6 +367,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
 - `removeInstallationAdmin` (installation-admins.ts): Installation administration
+- `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
 - `practiceWorkspaceState` (practice-workspace.ts): what the Installation Settings page shows of an Installation Admin's own Practice Workspace
 - `makePracticeWorkspace` (practice-workspace.ts): Installation administration at the screen; a key never makes a Workspace
 - `startOverPracticeWorkspace` (practice-workspace.ts): deletes a Workspace, after a confirmation at the screen; a key never does

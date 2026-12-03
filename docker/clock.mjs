@@ -88,6 +88,8 @@ setInterval(() => {
   if (now.getUTCHours() === 4 && now.getUTCMinutes() === 10) void call("unused-workspaces");
   // Usage figures (spec 0031): the day's rollup, daily at 04:40 UTC; it only counts, and sends nothing anywhere.
   if (now.getUTCHours() === 4 && now.getUTCMinutes() === 40) void call("usage-rollup");
+  // Old network addresses of the Installation's audit (spec 0084): daily at 04:50 UTC, those older than 90 days are cleared.
+  if (now.getUTCHours() === 4 && now.getUTCMinutes() === 50) void call("audit-addresses");
   // ...and the Usage Feed at 05:00 UTC, after the rollup, only where it was turned on with its two keys.
   if (USAGE_FEED && now.getUTCHours() === 5 && now.getUTCMinutes() === 0) runUsageFeed();
   // The monthly usage digest (spec 0031): daily at 07:00 UTC; the job acts on days 1 to 7 of a month, once per Owner and

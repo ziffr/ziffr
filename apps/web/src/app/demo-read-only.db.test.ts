@@ -254,6 +254,8 @@ const CASES: Record<string, Case> = {
   "home-actions:removeExample": { nothing: "the demo has no trial example, and the core refuses a demo actor", blocked: (i) => [i.dashboard] },
   "home-actions:newDashboard": { open: () => [null, form({ name: "Visitor dashboard" })] },
   "installation-actions:claimInstallation": { outside: "the Installation, not the demo Workspace" },
+  "second-factor-actions:startSecondFactor": { outside: "the Installation, not the demo Workspace" },
+  "second-factor-actions:giveSecondFactorCode": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:addInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:removeInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:saveInstallationSettings": { outside: "the Installation, not the demo Workspace" },
