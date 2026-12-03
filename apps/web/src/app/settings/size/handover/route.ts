@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 <script>${SCRIPT}</script></body></html>`;
     return new Response(page, { status: 200, headers: { ...HEADERS, "content-security-policy": csp(url) } });
   } catch (e) {
-    if (e instanceof Forbidden) return new Response("Only Owners change the Size.", { status: 403, headers: { "cache-control": "no-store" } });
+    if (e instanceof Forbidden) return new Response(e.message === "Forbidden" ? "Only the Billing Owner changes the Size." : e.message, { status: 403, headers: { "cache-control": "no-store" } });
     throw e;
   }
 }

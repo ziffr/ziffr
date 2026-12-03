@@ -303,6 +303,12 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   ],
   // The Workspace's own settings, its people and roles, Retention: what every visitor sees would change for all of them.
   "changes-what-everyone-sees": [
+    // Who pays for the Workspace (spec 0081): an offer, a take-over, an answer or a withdrawal changes it for every Owner.
+    "settings/workspace/billing-actions:offerBillingTo",
+    "settings/workspace/billing-actions:takeOverBilling",
+    "settings/workspace/billing-actions:acceptBillingOffer",
+    "settings/workspace/billing-actions:declineBillingOffer",
+    "settings/workspace/billing-actions:withdrawBillingOffer",
     "setup/actions:saveAboutYou",
     "setup/actions:skipStep",
     "setup/actions:hideSetup",

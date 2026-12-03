@@ -98,8 +98,7 @@ export async function payerOf(accountId: string): Promise<string> {
 
 /** The account that pays for a Workspace: its recorded Billing Owner while they are still an Owner, else null (spec 0081,
  * ticket #1886). Never the earliest Owner: becoming an Owner does not make a person's Size pay. */
-// The Cloud Size handover (cloud-api.ts) lets any Owner change the Size for their own account; only the Billing Owner's account
-// is checked here; limiting the handover to the Billing Owner is a decision for the owner.
+// The Cloud Size handover (cloud-api.ts) is limited to the Billing Owner, so the account that pays is the one that changes the Size.
 const accountOf = billingOwnerOf;
 
 type Raw = boolean | number;
