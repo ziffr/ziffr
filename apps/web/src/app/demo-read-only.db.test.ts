@@ -260,13 +260,10 @@ const CASES: Record<string, Case> = {
   "installation-actions:setWorkspaceLimit": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:blockUser": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:unblockUser": { outside: "the Installation, not the demo Workspace" },
-<<<<<<< HEAD
   "installation-actions:closeWorkspace": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:reopenWorkspace": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:deleteUserAccount": { outside: "the Installation, not the demo Workspace" },
-=======
   "installation-actions:endAccessAgain": { outside: "the Installation, not the demo Workspace" },
->>>>>>> origin/main
   "installation-actions:signOutUser": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:extendTrial": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:createInstallationAnnouncement": { outside: "the Installation, not the demo Workspace" },
