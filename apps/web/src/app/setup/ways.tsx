@@ -18,6 +18,7 @@ import { skipStep } from "./actions";
 import { PHONE_ACTIONS, PHONE_BUTTON, PHONE_BUTTON_SM, PHONE_FOOTER, PHONE_LINK_BUTTON, PHONE_TEXT_LINK } from "./phone";
 import type { CardStatus, WayCard, WaysInAndOut } from "@ziffr/core/ways-in-and-out";
 import type { TestMessageResult } from "@ziffr/core/test-message";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 const STATUS_WORDS: Record<CardStatus, string> = {
   ready: "Ready", "one-click": "One click away", "ask-admin": "Ask an Owner or Admin", "missing-here": "Not set up on this Ziffr", unavailable: "Not available",
@@ -69,7 +70,7 @@ function Card({ card }: { card: WayCard }) {
       <div className={`mt-2 sm:pl-6 ${PHONE_ACTIONS} sm:items-start`}>
         {card.action === "turn-on-telegram" && <Button size="sm" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => setTelegram(true), () => toast.success("Telegram is on"))}>Turn on Telegram</Button>}
         {card.action === "connect-telegram" && !telegram && <Button size="sm" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(async () => telegramLinkStart(), (r) => setTelegramLink(r as { url: string; minutes: number }))}>Connect my Telegram</Button>}
-        {card.action === "paste" && <Link href="/paste-values" className={PHONE_LINK_BUTTON}>Try it</Link>}
+        {card.action === "paste" && <PhoneAwareLink href="/paste-values" className={PHONE_LINK_BUTTON}>Try it</PhoneAwareLink>}
         {card.also === "link-slack" && !slackCode && <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(async () => slackLinkCode(), (r) => setSlackCode(r as { code: string; minutes: number }))}>Link my Slack account</Button>}
         {card.canTest && <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(async () => sendTestMessage(card.way), (r) => setResult(resultWords(r as TestMessageResult)))}>Send me a test</Button>}
       </div>

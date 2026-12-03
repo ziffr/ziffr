@@ -2,7 +2,6 @@
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock, Sigma } from "lucide-react";
 import { getAllSeries, getAttainmentMethod, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
@@ -77,6 +76,7 @@ import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsPreview } from "@ziffr/core/teams-api";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What the forecast and the analyses of a daily Metric work from.
 const DAILY_WINDOW = 90;
@@ -99,7 +99,7 @@ function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boo
     <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
       {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
-      {demo && !derived && <>{" "}<Link href="/connectors/sources" className="font-medium underline">Go to Sources</Link> to answer it.</>}
+      {demo && !derived && <>{" "}<PhoneAwareLink plain href="/connectors/sources" className="font-medium underline">Go to Sources</PhoneAwareLink> to answer it.</>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </CardContent></Card>
   );
@@ -335,7 +335,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <Row k="Attainment">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : ", as the workspace"}</Row>
               {!metric.formula && (
                 <>
-                  <Row k="Values arrive by">{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teamsPreview()} /> : metric.sources.filter((s) => s !== "teams" || teamsPreview()).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}<p className="mt-1 text-xs text-muted-foreground">The ways an answer is accepted. A request for a value goes only by a way ticked here; which of them is each person’s choice under <Link href="/connectors/who-gets-what" className="underline">Who gets what, where</Link>.</p></Row>
+                  <Row k="Values arrive by">{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teamsPreview()} /> : metric.sources.filter((s) => s !== "teams" || teamsPreview()).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}<p className="mt-1 text-xs text-muted-foreground">The ways an answer is accepted. A request for a value goes only by a way ticked here; which of them is each person’s choice under <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink>.</p></Row>
                   <Row k="A second value">{RULE_LABEL[metric.submission_rule]}</Row>
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </>

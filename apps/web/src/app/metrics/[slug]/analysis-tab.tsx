@@ -16,6 +16,7 @@ import { TakeawayView } from "@/components/takeaway-view";
 import { ScatterView } from "@/views/scatter";
 import { cn } from "@/lib/utils";
 import { ReadyCards } from "./ready-cards";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 type Ranked = ReturnType<typeof rankCorrelations>["ranked"][number];
 type Props = {
@@ -80,7 +81,7 @@ export function AnalysisTab({ metric, ready, points, forecast, numberStyle, year
           <section aria-label={`Ask about ${metric.name}`} className="stock rounded-[var(--radius-card)] p-5">
             <h2 className="text-base font-medium">Ask about {metric.name}</h2>
             <p className="mt-1 text-sm text-muted-foreground">Pick what you want to know, such as what moves it, whether it changed or what it would take to reach a value. The list starts with what fits {metric.name}.</p>
-            <Link href={`/analyze?metric=${encodeURIComponent(metric.slug)}`} className="mt-3 inline-flex min-h-11 items-center sm:min-h-10 rounded-[var(--radius-card)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Pick a question for {metric.name}</Link>
+            <PhoneAwareLink plain href={`/analyze?metric=${encodeURIComponent(metric.slug)}`} className="mt-3 inline-flex min-h-11 items-center sm:min-h-10 rounded-[var(--radius-card)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Pick a question for {metric.name}</PhoneAwareLink>
           </section>
         </div>
   );

@@ -3,7 +3,6 @@
 // their Metrics and Releases, publishing with a reason, and the notices' status in plain words. Everything shown was chosen
 // by the page for this Owner; every button calls an action that the core checks again.
 import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
@@ -19,6 +18,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
 import { formatNumber } from "@ziffr/core/format";
 import { addMetric, checkDomain, eraseRecipient, hideEverything, invite, makeList, previewAddMetric, publish, releaseDomain, revokeAccess, sendNoticesAgain, startDomain, withdraw } from "./actions";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 type Pick = { id: number; name: string };
 type Run = (f: () => Promise<unknown>, ok?: string) => void;
@@ -162,7 +162,7 @@ function ListCard({ on: featureOn, domainVerified, list: l, statuses, recipients
   return (
     <SettingsSection title={l.name} description={l.ended ? "This list has ended. Its Owner is gone, so it publishes and tells nobody. People who were given its numbers can still read them." : l.recipients.length ? `${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"} invited.` : undefined}>
       {l.items.length === 0 && (metrics.length === 0
-        ? <p className="text-sm text-muted-foreground">No Metrics in this list yet. <Link href="/metrics/new" className="underline">Create a Metric</Link> first, then add it here.</p>
+        ? <p className="text-sm text-muted-foreground">No Metrics in this list yet. <PhoneAwareLink plain href="/metrics/new" className="underline">Create a Metric</PhoneAwareLink> first, then add it here.</p>
         : <p className="text-sm text-muted-foreground">No Metrics in this list yet. Add one below.</p>)}
       <ul className="divide-y divide-border">
         {l.items.map((i) => (

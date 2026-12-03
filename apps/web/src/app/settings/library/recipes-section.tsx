@@ -1,8 +1,8 @@
 // The Analysis Recipes part of the Library (spec 0024, ticket #1030; GLOSSARY: Analysis Recipe, Playground): the built-in recipes by
 // name, and for Owners and Admins the way into the Playground, where a recipe is written and added to the Workspace. Nothing here is
 // a person's data: names and descriptions come from the bundled recipe files. Everyone else sees the list and no link.
-import Link from "next/link";
 import { BUILT_IN_RECIPES, RECIPES } from "@ziffr/core/built-in-recipes";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 /** The built-in Analysis Recipes; `writes` (Owner or Admin) adds the link to the Playground, and nobody else is shown a link that would lead nowhere useful. */
 export function RecipesSection({ writes }: { writes: boolean }) {
@@ -18,7 +18,7 @@ export function RecipesSection({ writes }: { writes: boolean }) {
           </li>
         ))}
       </ul>
-      {writes && <p className="text-sm"><Link href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Open the Playground</Link> <span className="text-muted-foreground">to write a View Design or an Analysis Recipe and add it to the Workspace.</span></p>}
+      {writes && <p className="text-sm"><PhoneAwareLink plain href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Open the Playground</PhoneAwareLink> <span className="text-muted-foreground">to write a View Design or an Analysis Recipe and add it to the Workspace.</span></p>}
     </section>
   );
 }

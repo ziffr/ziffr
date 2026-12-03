@@ -27,6 +27,7 @@ import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { periodValueNotes } from "@ziffr/core/value-notes";
 import { PeriodValueNotes } from "@/components/period-value-notes";
 import { periodRecordUrl } from "@/lib/period-record-url";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What accepting a late value does, for the Metric Owner (#1524).
 function whatAccepting(does: { refused: string | null; change: { before: number | null; after: number } | null } | undefined, fv: (v: number) => string) {
@@ -85,7 +86,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
           <span className="rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 py-0.5 text-xs font-medium capitalize">{a.purpose === "approval" ? "Approval" : a.kind}</span>
           {a.due_date && <span className="text-xs">due {formatDate(a.due_date)}</span>}
           {/* A Checklist Task has no Metric: it names its Workflow and period instead (spec 0045). */}
-          {m === null ? <>{about?.workflow ? <Link href={`/workflows?id=${about.workflow.id}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{about.workflow.name}</Link> : null}<span>{about?.period}</span></> : <>{seesMetric ? <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{m.name}</Link> : <span className="font-medium text-foreground">{m.name}</span>}<span>{periodLabel(a.period_start, m.period, yearStart)}</span></>}
+          {m === null ? <>{about?.workflow ? <PhoneAwareLink instead={<span className="font-medium text-foreground">{about.workflow.name}</span>} href={`/workflows?id=${about.workflow.id}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{about.workflow.name}</PhoneAwareLink> : null}<span>{about?.period}</span></> : <>{seesMetric ? <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{m.name}</Link> : <span className="font-medium text-foreground">{m.name}</span>}<span>{periodLabel(a.period_start, m.period, yearStart)}</span></>}
           {a.breakdown_label && <span>row <span className="font-medium text-foreground">{a.breakdown_label}</span></span>}
           {obs && m && <><span className="fig text-foreground">{formatValue(m, obs.value, numberStyle)}</span>{obs.original_value !== null && <span className="line-through">{formatValue(m, obs.original_value, numberStyle)}</span>}</>}
         </div>
