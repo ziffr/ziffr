@@ -20,11 +20,11 @@
 //   answers only signing in and those pages. Asked first, before anything lets a path pass.
 // - Everyone else: keep the sign-in session fresh and send anyone without one to sign in. The sign-in pages,
 //   View Links, the personal submission form (used by Contacts, who have no login) and the user guide stay open.
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { authSettings } from "@/lib/auth-settings";
 import { ownOrigins } from "@/lib/own-origins";
-import { adminRoute } from "@ziffr/core/admin-address";
+import { adminAddress, adminOriginOk, adminResponseHeaders, adminRoute, requestSide } from "@ziffr/core/admin-address";
 import { mayDifferOnPhone, phoneBlockOn, phoneBlocked } from "@/lib/phone-block";
 import { countsAsSignedIn, staleSessionCookies } from "@/lib/demo-only-session";
 import { DEMO_VISIT_COOKIE, newVisitId, visitCookieOptions, visitFromCookie, withCookie } from "@/lib/demo-visit-cookie";
@@ -68,6 +68,11 @@ const PHONE_VARY = "User-Agent, Sec-CH-UA-Mobile";
 
 /** Runs for every request; the phone block (spec 0055, #1915) is the first thing it decides and the headers it needs are the last. */
 export async function middleware(req: NextRequest) {
+  return handleAdmin(req, phoneAware);
+}
+
+/** The phone block, then the page. */
+async function phoneAware(req: NextRequest) {
   const on = phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK);
   const path = req.nextUrl.pathname;
   // Off, nothing below runs: no rewrite and no header.
@@ -92,6 +97,28 @@ export async function middleware(req: NextRequest) {
     return res;
   }
   return handle(req);
+}
+
+/** At the Admin Address (spec 0084, Security 5 and 6): a change must come from its own origin, and every answer carries the
+ * strict headers. The nonce goes to Next in the request's own CSP header, so its inline scripts carry it. Elsewhere this
+ * only calls next(). It wraps the phone block too, so the phone notice and every page there carry the headers. */
+async function handleAdmin(req: NextRequest, next: (req: NextRequest) => Promise<NextResponse>) {
+  const address = adminAddress();
+  if (address.state !== "on" || requestSide(req.headers, address) !== "admin") return next(req);
+  const safe = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  const nonce = btoa(crypto.randomUUID());
+  let connectTo: string[] = [];
+  try { connectTo = [new URL(authSettings().url).origin]; } catch { /* no sign-in service address: nothing more to allow */ }
+  const own = adminResponseHeaders(nonce, connectTo, process.env.NODE_ENV !== "production", req.nextUrl.pathname === "/login");
+  const stamp = (res: NextResponse) => {
+    for (const [k, v] of Object.entries(own)) res.headers.set(k, v);
+    return res;
+  };
+  if (!safe && !adminOriginOk(req.headers.get("origin"), address)) return stamp(new NextResponse("Not from this site.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } }));
+  const headers = new Headers(req.headers);
+  headers.set("content-security-policy", own["content-security-policy"]);
+  headers.set("x-nonce", nonce);
+  return stamp(await next(new NextRequest(req, { headers })));
 }
 
 async function handle(req: NextRequest) {

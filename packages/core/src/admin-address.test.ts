@@ -1,7 +1,7 @@
 // The Admin Address (spec 0066; GLOSSARY: Admin Address): which request reaches the panel, and what the Admin Address
 // serves. Unset, everything is as before; set wrong, the panel answers nowhere.
 import { describe, expect, it } from "vitest";
-import { adminAddress, adminPagesHere, adminRoute, installationHref, requestSide } from "./admin-address";
+import { adminAddress, adminOriginOk, adminPagesHere, adminResponseHeaders, adminRoute, installationHref, requestSide } from "./admin-address";
 
 const on = adminAddress({ ZIFFR_ADMIN_URL: "https://admin.example.com", ZIFFR_SITE_URL: "https://app.example.com" });
 const off = adminAddress({});
@@ -113,5 +113,42 @@ describe("what each side serves", () => {
   it("links to the panel where it answers", () => {
     expect(installationHref("/installation#practice", on)).toBe("https://admin.example.com/installation#practice");
     expect(installationHref("/installation", off)).toBe("/installation");
+  });
+});
+
+describe("the Origin of a change (spec 0084, Security 5)", () => {
+  it.each(["https://admin.example.com", "https://ADMIN.Example.com", "https://admin.example.com:443", "https://admin.example.com."])("accepts %s", (o) => {
+    expect(adminOriginOk(o, on)).toBe(true);
+  });
+  it.each([null, undefined, "", "null", "https://app.example.com", "https://admin.example.com.evil.test", "http://admin.example.com", "https://admin.example.com:8443", "https://admin.example.com/x", "https://a@admin.example.com"])("refuses %s", (o) => {
+    expect(adminOriginOk(o, on)).toBe(false);
+  });
+  it("refuses everything without an Admin Address", () => { expect(adminOriginOk("https://admin.example.com", off)).toBe(false); });
+  it("takes any configured address, a port included", () => {
+    const tail = adminAddress({ ZIFFR_ADMIN_URL: "http://host.tailnet.ts.net:8443", ZIFFR_SITE_URL: "https://app.example.com" });
+    expect(adminOriginOk("http://HOST.tailnet.ts.net:8443", tail)).toBe(true);
+    expect(adminOriginOk("http://host.tailnet.ts.net", tail)).toBe(false);
+  });
+});
+
+describe("the admin response headers (spec 0084, Security 6)", () => {
+  const h = adminResponseHeaders("N0NCE", ["https://auth.example.com"]);
+  it("allow script only with the nonce and no framing", () => {
+    expect(h["content-security-policy"]).toContain("script-src 'self' 'nonce-N0NCE' 'strict-dynamic'");
+    expect(h["content-security-policy"]).not.toContain("unsafe-inline'; style");
+    expect(h["content-security-policy"]).not.toContain("unsafe-eval");
+    expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(h["content-security-policy"]).toContain("connect-src 'self' https://auth.example.com");
+  });
+  it("opens Cloudflare's address for framing only when asked (the sign-in page)", () => {
+    expect(h["content-security-policy"]).not.toContain("challenges.cloudflare.com");
+    const t = adminResponseHeaders("N0NCE", [], false, true)["content-security-policy"];
+    expect(t).toContain("frame-src https://challenges.cloudflare.com");
+    expect(t).toContain("'strict-dynamic' https://challenges.cloudflare.com");
+  });
+  it("forbid caching, indexing and the referrer", () => {
+    expect(h["cache-control"]).toBe("no-store");
+    expect(h["x-robots-tag"]).toContain("noindex");
+    expect(h["referrer-policy"]).toBe("same-origin");
   });
 });
