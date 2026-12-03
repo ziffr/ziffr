@@ -65,7 +65,7 @@ export function MetricWorkspace({
   return (
     <PageCard title={title} action={range}>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5"><MousePointerClick className="size-3.5" /> <span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> a point to ask someone about it</span>
+        <span className="flex items-center gap-1.5 max-sm:hidden"><MousePointerClick className="size-3.5" /> <span className="pointer-coarse:hidden">Click</span><span className="hidden pointer-coarse:inline">Tap</span> a point to ask someone about it</span>
         <span className="flex flex-wrap items-center gap-3">
           <Legend className="bg-[var(--target-band)]" label="Target range" />
           {forecast && <Legend className="border-t-2 border-dashed border-[var(--muted-foreground)]" label="Forecast" />}
@@ -74,6 +74,8 @@ export function MetricWorkspace({
         </span>
       </div>
       <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} markers={markers} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
+      {/* On a phone only, under the chart, where the thumb is: the wide-screen hint sits above it. Space is kept so nothing moves. */}
+      {points.length > 0 && <p className="mt-2 min-h-5 text-sm text-muted-foreground sm:hidden">Tap a point on the chart to ask someone about it</p>}
       {selected && point && (
         <div className="mt-3 rounded-[var(--radius-control)] border border-border bg-muted p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">

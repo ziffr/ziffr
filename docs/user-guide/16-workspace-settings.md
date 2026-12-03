@@ -303,7 +303,7 @@ The tabs, selects, checkboxes and tables on this page, on the Audit Log and on t
 
 ### Members and their roles
 
-The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom. An Owner also finds [Transfer ownership](#transfer-ownership) there.
+The list shows each person with their role. Choose a person and a panel opens beside the page with their role (Owners and Admins get a menu to change it), their Groups, their Away dates and, for Owners and Admins, **Remove…** at the bottom. An Owner also finds [Transfer ownership](#transfer-ownership) there. When someone said "This wasn't me" about a link in an email, an Owner also finds **Links by email** in their panel, which says the links are off for them, with **Allow again** (the person can also allow them again themselves, see [Actions](15-actions.md)).
 
 | Role | What the person may do |
 | --- | --- |
