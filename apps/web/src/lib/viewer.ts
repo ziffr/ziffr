@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Actor, WorkspaceRoleName } from "@ziffr/core/actor";
 import { touchWorkspace } from "@ziffr/core/unused-workspaces";
+import { closedWorkspacesOf } from "@ziffr/core/workspace-closed";
 import { db } from "./db";
 import { isDemo, personFor, sessionUser } from "./auth";
 
@@ -35,7 +36,8 @@ export const viewerId = cache(async (): Promise<string> => {
 export const myWorkspaces = cache(async (personId: string) => {
   // The demo is visited, never joined: it is not one of anyone's own workspaces.
   // A Workspace still being filled by an import (spec 0040) is nobody's yet: its Owner reaches it when the job is done.
-  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, importing_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).order("created_at");
+  // A Workspace an Installation Admin closed is none of theirs either, for as long as it is closed: nobody signs in to it.
+  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, importing_at, closed_by_admin_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
   return (data ?? []).map((m) => ({ ...(m.workspaces as unknown as { id: string; name: string }), role: m.role as WorkspaceRoleName }));
 });
 
@@ -44,7 +46,12 @@ export const myWorkspaces = cache(async (personId: string) => {
 export const currentWorkspaceId = cache(async (): Promise<string> => {
   if (await isDemo()) return DEMO_WORKSPACE_ID;
   const mine = await myWorkspaces(await viewerId());
-  if (!mine.length) redirect("/welcome");
+  if (!mine.length) {
+    // Someone whose Workspaces are all closed is told so, with whom to ask, not sent to make a new one.
+    const person = await viewerId();
+    if ((await closedWorkspacesOf(person)).length) redirect("/closed");
+    redirect("/welcome");
+  }
   const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value;
   return (mine.find((w) => w.id === chosen) ?? mine[0]).id;
 });

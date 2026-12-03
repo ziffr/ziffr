@@ -561,6 +561,10 @@ _Avoid_: Customer, subscriber, login
 A User an Installation Admin has blocked: they cannot sign in, every session of theirs ended, and nothing acts as them (their Access Keys, connected assistants, Personal Webhooks, replies, form links and Calendar Links) and nothing is sent to them, until they are unblocked. Nothing is revoked or deleted, and what belongs to a Workspace carries on. Nobody blocks themself or an Installation Admin.
 _Avoid_: Banned, suspended, deactivated, disabled user
 
+**Closed Workspace**:
+A Workspace an Installation Admin has closed: nobody can sign in to it, and nothing acts for it (its Access Keys, Feeds, View Links, form links, Webhooks and mail), until it is reopened. Everything in it is kept. Its members read "This Workspace is closed. Ask" and the contact the Installation Admin wrote. Not a Trial Workspace that ended or one closed because its Size was cancelled: those are deleted after their days, a Closed Workspace is not deleted for being unused.
+_Avoid_: Suspended Workspace, disabled Workspace, locked Workspace
+
 **Installation Health**:
 What an Installation Admin reads on the Health page to see whether the Installation does its own work: its release, the messages that wait or failed, and when each background job last recorded a run. Counts and times only, from what Ziffr records anyway.
 _Avoid_: Monitoring, status page, diagnostics

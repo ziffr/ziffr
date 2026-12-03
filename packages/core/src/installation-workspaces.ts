@@ -5,6 +5,7 @@
 import { Forbidden } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
+import { closedByAdmin } from "./installation-workspace-closing";
 import { actingAdmin, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { DAY_MS, daysSetting, hostedByCloud } from "./installation-days";
 import { ADMIN_ACTIONS_PER_HOUR, panelPage, type PanelPage } from "./installation-users";
@@ -28,6 +29,8 @@ export type WorkspaceKind = "workspace" | "size" | "trial" | "trial_ended" | "cl
 export type InstallationWorkspace = WorkspaceLimitRow & {
   kind: WorkspaceKind; owners: { name: string; email: string | null }[]; people: number; dashboards: number;
   createdAt: string; lastUsedAt: string | null; trialEndsAt: string | null; daysLeft: number | null; deletedAt: string | null; extendable: boolean;
+  /** Closed by an Installation Admin (nobody signs in, nothing acts; data kept), and whom its members are told to ask. */
+  closedByAdmin: boolean; closedContact: string | null;
 };
 
 type WorkspaceRow = FoundLimit & {
@@ -63,7 +66,8 @@ export async function installationWorkspaces(actor: InstallationActor, query: { 
     query, WORKSPACES_PER_PAGE,
     (search, offset) => db().rpc("installation_workspaces", { p_search: search, p_limit: WORKSPACES_PER_PAGE, p_offset: offset }),
     async (found) => {
-      const [limits, owners] = await Promise.all([limitRows(found), ownersOf(found.map((w) => w.workspace_id))]);
+      const ids = found.map((w) => w.workspace_id);
+      const [limits, owners, shut] = await Promise.all([limitRows(found), ownersOf(ids), closedByAdmin(ids)]);
       return found.map((w, i) => {
         const ends = w.trial_ends_at ? new Date(w.trial_ends_at) : null;
         const over = ends !== null && ends.getTime() <= now.getTime();
@@ -75,6 +79,7 @@ export async function installationWorkspaces(actor: InstallationActor, query: { 
           createdAt: w.created_at, lastUsedAt: w.last_used_at, trialEndsAt: w.trial_ends_at,
           daysLeft: kind === "trial" && ends ? Math.max(0, Math.ceil((ends.getTime() - now.getTime()) / DAY_MS)) : null,
           deletedAt: ends && (kind === "closed" || (kind === "trial_ended" && !keeps)) ? new Date(ends.getTime() + grace * DAY_MS).toISOString() : null,
+          closedByAdmin: shut.has(w.workspace_id), closedContact: shut.get(w.workspace_id) ?? null,
           extendable: kind === "trial" && !w.trial_closed_at && !w.deleting_at && !!ends && ends.getTime() + DAY_MS <= now.getTime() + TRIAL_EXTEND_MAX_DAYS * DAY_MS,
         };
       });

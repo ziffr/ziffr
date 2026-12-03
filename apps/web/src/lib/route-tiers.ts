@@ -40,6 +40,7 @@ export const ROUTE_TIERS = {
   "/login": "phone-first",
   "/invite/[token]": "phone-first",
   "/welcome": "phone-first",
+  "/closed": "phone-first",
   "/first-steps": "phone-first",
   "/setup": "phone-first",
   "/use-pack/[ref]": "phone-first",

@@ -10,6 +10,7 @@ import { useConfirm, type ConfirmOptions } from "@/components/confirm-dialog";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
 import { PanelBadge } from "../panel-list";
+import { DeleteAccount } from "./delete-account";
 
 const STATUS = { active: "Active", blocked: "Blocked", never_signed_in: "Never signed in" } as const;
 
@@ -80,6 +81,7 @@ function UserRow({ user: u, confirm }: { user: InstallationUser; confirm: (o: Co
             Block
           </Button>
         )}
+        {mayBlock && <DeleteAccount userId={u.userId} who={who} email={u.email} />}
       </div>
     </li>
   );
