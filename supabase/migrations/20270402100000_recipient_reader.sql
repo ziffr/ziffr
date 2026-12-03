@@ -76,7 +76,10 @@ select attach_demo_guard('release_confirmations');
 -- (erase_person deletes release_list_recipients by address_hash, and these three go with their row).
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('release_list_recipients', 'invited_by', 'erased', 'value'),
-  ('release_list_recipients', 'revoked_by', 'erased', 'value');
+  ('release_list_recipients', 'revoked_by', 'erased', 'value'),
+  ('recipient_sign_ins', 'recipient_id', 'erased', 'row'),
+  ('recipient_sessions', 'recipient_id', 'erased', 'row'),
+  ('release_confirmations', 'recipient_id', 'erased', 'row');
 
 -- The demo never has a Recipient's sign-in, session or confirmation.
 insert into demo_closed_tables (table_name, reason) values
