@@ -43,6 +43,7 @@
     "@ziffr/pack": "workspace:*",
     "@ziffr/sdk": "workspace:*",
     "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "fflate": "^0.8.3",

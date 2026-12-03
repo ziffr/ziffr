@@ -539,6 +539,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pastedValueIds` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteMetrics` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `pasteReasons` (paste-values.ts): the Paste values page's Metric picker in the app; a program sends values through a Feed or its own key
 - `snapshotAccess` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `restorableWords` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listFeeds` (feeds.ts): reads Metric names, which opening needs the Workspace's key for (spec 0028); the API has its own list (`listFeedsWithKey`)

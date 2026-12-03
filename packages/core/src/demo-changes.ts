@@ -49,6 +49,7 @@ const READS: readonly string[] = [
   "pack-guide-actions:readPackGuides",
   "metric-delete-actions:previewMetricDelete",
   "paste-actions:pasteTemplateFile",
+  "paste-actions:pasteReasonsFor",
   "paste-actions:previewPaste",
   "picker-actions:pickerExample",
   "picker-actions:pickerList",

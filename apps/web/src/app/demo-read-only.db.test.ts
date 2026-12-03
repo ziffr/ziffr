@@ -274,6 +274,7 @@ const CASES: Record<string, Case> = {
   "oauth/authorize/actions:answerConsent": { outside: "connects an assistant to one's own Workspace; refused during a demo visit" },
   "observation-actions:observationDetailsAction": { reads: () => ["revenue", "2026-03-01"] },
   "paste-actions:previewPaste": { reads: () => [{ text: "Revenue\t42" }] },
+  "paste-actions:pasteReasonsFor": { reads: () => ["rev"] },
   "paste-actions:recordPaste": { open: () => [{ text: "Revenue\t42" }] },
   "paste-actions:pasteTemplateFile": { reads: () => [{ kind: "rows" }] },
   "quick-look-actions:metricQuickLook": { reads: () => ["revenue"] },
