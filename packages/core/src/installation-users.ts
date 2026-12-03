@@ -4,7 +4,8 @@
 // There is no way to sign in as someone else.
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { actingAdmin, assertInstallationAdmin, serverAdminAddresses, type InstallationActor } from "./installation-admins";
+import { actingAdmin, assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
+import { endWhatBlockedPersonMade } from "./user-block-ends";
 
 /** Users one page of the list holds. */
 export const USERS_PER_PAGE = 50;
@@ -94,6 +95,15 @@ async function userAction(actor: InstallationActor, userId: string, action: "blo
   });
   if (error) throw new Error("That did not work. Try again.");
   if (data === "forbidden") throw new Forbidden("Only Installation Admins may do this.");
+  if (action === "block" && (data === "ok" || data === "unchanged")) {
+    // What they made ends for good. Run again for an account blocked already, so a run that failed halfway is finished by
+    // blocking once more (it ends nothing twice).
+    const { data: person } = await db().from("profiles").select("id").eq("auth_user_id", userId).is("contact_workspace", null).maybeSingle();
+    if (person) {
+      const ended = await endWhatBlockedPersonMade(person.id as string);
+      if (ended) await recordInstallationEvent(actor.personId, "user.items_ended", userId);
+    }
+  }
   if (data === "unchanged") throw new Error(action === "block" ? "This User is blocked already." : "This User is not blocked.");
   if (data !== "ok") throw new Error(REFUSED[String(data)] ?? "That did not work. Try again.");
 }

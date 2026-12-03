@@ -67,14 +67,14 @@ function UserRow({ user: u, confirm }: { user: InstallationUser; confirm: (o: Co
         </Button>
         {u.status === "blocked" ? (
           <Button type="button" variant="outline" size="sm" disabled={pending} aria-label={`Unblock ${who}`}
-            onClick={() => ask({ title: `Unblock ${who}?`, description: "They can sign in again, and their keys, assistants, links and replies work as before. If someone else may have had the account, revoke their keys first.", confirmLabel: "Unblock", destructive: false }, unblockUser)}>
+            onClick={() => ask({ title: `Unblock ${who}?`, description: "They can sign in again. What blocking ended stays ended: their View Links, keys, connected assistants, Webhooks and Calendar Links are not brought back, and they make new ones if they need them.", confirmLabel: "Unblock", destructive: false }, unblockUser)}>
             Unblock
           </Button>
         ) : mayBlock && (
           <Button type="button" variant="destructive" size="sm" disabled={pending} aria-label={`Block ${who}`}
             onClick={() => ask({
               title: `Block ${who}?`,
-              description: "They are signed out everywhere and cannot sign in. Their Access Keys, connected assistants, Personal Webhooks, form links, Calendar Links and replies stop working, and no message is sent to them, until you unblock them. Their Workspaces and what they shared stay as they are.",
+              description: "They are signed out everywhere and cannot sign in, and no message is sent to them until you unblock them. Everything they made is ended for good, in all their Workspaces: View Links, Access Keys and connected assistants, Feed Keys and the Feeds they made, Webhooks they made, their Personal Webhooks and Calendar Links. Unblocking does not bring these back. Their Workspaces, Metrics and shares stay as they are.",
               confirmLabel: "Block",
             }, blockUser)}>
             Block

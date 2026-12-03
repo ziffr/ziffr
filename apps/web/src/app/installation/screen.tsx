@@ -39,6 +39,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 const EVENT_WORDS: Record<string, string> = {
   "user.blocked": "blocked the User",
   "user.unblocked": "unblocked the User",
+  "user.items_ended": "ended for good the View Links, keys and Webhooks made by the User",
   "user.signed_out": "signed out everywhere the User",
   "workspace.trial_extended": "gave more days to the trial of a Workspace:",
   "installation.claimed": "claimed the Installation with the setup code",

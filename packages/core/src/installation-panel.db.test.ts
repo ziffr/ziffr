@@ -9,6 +9,7 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden } from "./actor";
 import { fetchCalendar, makeCalendarLink } from "./calendar-links";
 import { db } from "./db";
+import { createFeed, createFeedKey } from "./feeds";
 import { addInstallationAdmin, installationEvents } from "./installation-admins";
 import { installationHealth } from "./installation-health";
 import { ADMIN_ACTIONS_PER_HOUR, blockUser, installationUsers, signOutUser, unblockUser } from "./installation-users";
@@ -170,7 +171,7 @@ describe("Users", () => {
 });
 
 describe("what a block stops", () => {
-  it("stops their keys, form links, replies, Calendar Link and messages, and unblocking brings them back", async () => {
+  it("stops their form links, replies and messages while it lasts, and ends their keys and Calendar Link for good", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const a = await account(ben);
     const m = await w.metric(sara);
     const code = await w.token(m.id, ben);
@@ -193,9 +194,41 @@ describe("what a block stops", () => {
     expect(await sendingHeldBack(w.id, sara)).toBeNull();
 
     await unblockUser(admin.actor, a.userId);
-    expect(await actorForKey(secret)).not.toBeNull();
+    // Revoked stays revoked; what only the block stopped works again.
+    expect(await actorForKey(secret)).toBeNull();
+    expect(await fetchCalendar(calendar, "https://ziffr.example")).toEqual({ status: "not_found" });
     expect(await submissionForm(code)).not.toBeNull();
     expect((await submitValue({ source: "web_form", sender: code, text: "7" })).ok).toBe(true);
+  });
+
+  it("revokes the View Links, Feeds' keys and Webhooks the person made, in every Workspace, and nobody else's", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const a = await account(ben);
+    const w2 = await ws(); await db().from("memberships").insert({ workspace_id: w2.id, user_id: ben, role: "member" });
+    const dash = async (workspaceId: string, by: string) => (await db().from("dashboards").insert({ workspace_id: workspaceId, name: "D", owner_id: by }).select("id").single()).data!.id as number;
+    const link = async (workspaceId: string, by: string) => (await db().from("view_links").insert({ workspace_id: workspaceId, token: randomUUID(), object_type: "dashboard", object_id: await dash(workspaceId, by), created_by: by, expires_at: inDays(30) }).select("id").single()).data!.id as number;
+    const [benLink, benLink2, saraLink] = [await link(w.id, ben), await link(w2.id, ben), await link(w.id, sara)];
+    const feed = async (by: string) => {
+      const { id } = await createFeed(w.actor(sara), "F"); await db().from("feeds").update({ created_by: by }).eq("person_id", id);
+      return (await createFeedKey(w.actor(sara), id, { name: "k", expiresOn: inDays(30) })).id;
+    };
+    const [benFeedKey, saraFeedKey] = [await feed(ben), await feed(sara)];
+    const hook = async (by: string, over: Record<string, unknown> = {}) => (await db().from("webhooks").insert({ id: randomUUID(), workspace_id: w.id, name: "H", url: "https://example.test/h", secret: "s", events: [], created_by: by, ...over }).select("id").single()).data!.id as string;
+    const [benHook, saraHook, benPersonal] = [await hook(ben), await hook(sara), await hook(ben, { owner_id: ben })];
+
+    await blockUser(admin.actor, a.userId);
+    const revoked = async (table: string, id: number) => (await db().from(table).select("revoked_at").eq("id", id).single()).data!.revoked_at !== null;
+    expect([await revoked("view_links", benLink), await revoked("view_links", benLink2), await revoked("view_links", saraLink)]).toEqual([true, true, false]);
+    expect([await revoked("access_keys", benFeedKey), await revoked("access_keys", saraFeedKey)]).toEqual([true, false]);
+    const off = async (id: string) => (await db().from("webhooks").select("disabled_at").eq("id", id).maybeSingle()).data?.disabled_at ?? null;
+    expect(await off(benHook)).not.toBeNull();
+    expect(await off(saraHook)).toBeNull();
+    expect((await db().from("webhooks").select("id").eq("id", benPersonal)).data).toEqual([]);
+    expect((await auditRowsOf(w.id, "member.blocked_ends")).length).toBe(1);
+    expect((await installationEvents(admin.actor)).some((e) => e.kind === "user.items_ended")).toBe(true);
+
+    await unblockUser(admin.actor, a.userId);
+    expect(await revoked("view_links", benLink)).toBe(true);
+    expect(await off(benHook)).not.toBeNull();
   });
 });
 
