@@ -18,7 +18,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
-Old links such as `/installation#mail` still work: the Overview sends them to the page that now holds that section. Every page answers "not found" to everyone who is not an Installation Admin. The pages are made for a larger screen; they only need not break on a phone.
+Old links such as `/installation#mail` still work: the Overview sends them to the page that now holds that section. Every page answers "not found" to everyone who is not an Installation Admin. The pages are made for a larger screen: with the phone block on, a phone says "This page needs a larger screen." for each.
 
 The lists on these pages are tables in Ziffr's common look, and the choices are the same selects as in a Workspace.
 
@@ -34,7 +34,7 @@ This is more than an Installation Admin saw before these pages: the list of User
 
 ## Becoming the first Installation Admin
 
-On a phone the Installation settings and the Feedback review say at the top that they are easier on a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
+With the phone block on, every Installation page says on a phone that it needs a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
 A new Ziffr has no Installation Admin. Until it has one, it writes a **setup code** to its server log each time it starts, such as `K7Q2-M9XD-4HRT-BW3N`.
 
@@ -55,7 +55,9 @@ Under **Installation Admins**, add someone by the email address they signed in w
 
 ## Users
 
-**Users** lists everyone who signed up at this Ziffr, newest first, 50 a page. Search by a part of the name or email address. Each shows how they stand (**Active**, **Blocked** or **Never signed in**), whether they are an Installation Admin, when they signed up, when they last signed in and how many Workspaces they belong to. The demo's made-up people, Contacts and Feeds are not Users.
+**Users** is a table of everyone who signed up at this Ziffr, newest first, 50 a page: name, email address, how they stand (**Active**, **Blocked** or **Never signed in**, with **Installation Admin** beside it), their Workspaces counted by Role, when they last signed in and when they signed up. Search by a part of the name or email address, and narrow it with the chips **Blocked**, **Never signed in** and **Installation Admins**; the count under the table follows. The demo's made-up people, Contacts and Feeds are not Users. The menu at the end of a row has **Open**, **Sign out everywhere** and **Block** (or **Unblock**).
+
+Open a person to see their facts, their Workspaces with their Role in each, how many View Links, Webhooks and Feeds they made, and the audit lines about them. It shows account facts only, never what a Workspace holds. Block, Sign out everywhere, End their access again, Unblock and Delete account are in its **Danger zone**; **Request deletion** and **Erase now** are shown but off, they come in a later release.
 
 - **Sign out everywhere** ends every session: each of their browsers and apps must sign in again. Their Access Keys and connected assistants keep working. You may sign yourself out too.
 - **Block** is for an account that must stop now, such as one that was taken over or that abuses your Ziffr. A **Blocked User** is signed out everywhere and cannot sign in. Nothing acts as them: their replies by email, Slack and Telegram and their form links stop, and no message is sent to them (it stays in the Outbox). Blocking also ends for good, in all their Workspaces, what they made: their View Links, Access Keys and connected assistants, the keys of Feeds they made, Webhooks they made (switched off), their Personal Webhooks and their Calendar Links.
@@ -68,7 +70,7 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 
 ## Workspaces
 
-**Workspaces** lists every Workspace by name, 50 a page, except the demo and Practice Workspaces. Search by its name, or an Owner's name or email address. Each shows its kind (**Workspace**, a **Size**, **Trial**, **Trial ended** or **Closed**), its Owners, how many people, Metrics and dashboards it holds, its [Workspace Limit](#workspace-limits), and when it was made and last used. A trial shows the days left and its last day; an ended or closed one shows the day it is deleted.
+**Workspaces** is a table of every Workspace by name, 50 a page, except the demo and Practice Workspaces: its Owners, its kind (**Workspace**, a **Size**, **Trial**, **Trial ended** or **Closed**), the trial's days left and last day, its people counted by Role, its [Workspace Limit](#workspace-limits), and when it was made and last used. Search by its name, or an Owner's name or email address, and narrow it with the chips **Trial** and **Trial ending** (a running trial that ends within 7 days). Open a Workspace to see its facts, the actions below and the audit lines about it; its **Danger zone** shows **Request deletion** and **Erase now** off, they come in a later release.
 
 - **Change limit** gives the Workspace a limit of its own, as under [Workspace Limits](#workspace-limits). On hosted Ziffr, where Ziffr Cloud sets the limits, there is no such button.
 - **Give more days** adds days to a running trial. A trial can end at most 30 days from today. Its reminders are sent again before the new end, and the Access Keys and View Links the trial had shortened get their own end date back, as far as the new end allows. Invitations that are still open keep their own last day. A trial that has ended cannot be given days: closing it already revoked its keys and connections. The Workspace's **Audit Log** records the extension.

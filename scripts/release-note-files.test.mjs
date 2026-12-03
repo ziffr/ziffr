@@ -1,0 +1,25 @@
+// The release-note check ignores tests, docs and comment-only changes but stays strict for the rest.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ignoredByPath, needingReleaseNote, onlyComments } from "./release-note-files.mjs";
+
+test("paths that need no release note", () => {
+  for (const f of ["packages/core/src/api-workflow-run.db.test.ts", "apps/web/src/x.test.tsx", "scripts/a.test.mjs", "apps/web/e2e/a.ts",
+    "packages/core/__tests__/a.ts", "packages/core/test/fixtures/a.json", "docs/specs/0001.md", "AGENTS.md", ".github/workflows/ci.yml"]) assert.ok(ignoredByPath(f), f);
+});
+
+test("paths that still need one", () => {
+  for (const f of ["packages/core/src/metrics.ts", "packages/sdk/README.md", "apps/web/src/app/page.tsx", "supabase/migrations/1.sql", "package.json"]) assert.ok(!ignoredByPath(f), f);
+});
+
+test("comment-only diffs", () => {
+  assert.ok(onlyComments("a.ts", "@@\n-// old\n+// new\n+\n+ * more"));
+  assert.ok(!onlyComments("a.ts", "@@\n-// old\n+const x = 1;"));
+  assert.ok(!onlyComments("a.json", "@@\n+// x"));
+  assert.ok(!onlyComments("a.ts", ""));
+});
+
+test("only real changes are listed", () => {
+  const diffs = { "a.ts": "+// c", "b.ts": "+let x = 1;", "c.test.ts": "+let y" };
+  assert.deepEqual(needingReleaseNote(Object.keys(diffs), (f) => diffs[f]), ["b.ts"]);
+});

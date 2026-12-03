@@ -87,7 +87,7 @@ describe("Users", () => {
     const w = await ws("Secret Workspace Name"); const sara = await w.person("owner"); const a = await account(sara);
     await w.metric(sara, { name: "Secretname revenue" });
     const row = (await listed(a.userId, a.mark.toUpperCase()))!;
-    expect(row).toEqual({ userId: a.userId, name: expect.any(String), email: a.email, signedUpAt: expect.any(String), lastSignInAt: null, status: "never_signed_in", workspaces: 1, installationAdmin: false, you: false });
+    expect(row).toEqual({ userId: a.userId, name: expect.any(String), email: a.email, signedUpAt: expect.any(String), lastSignInAt: null, status: "never_signed_in", workspaces: 1, roles: { owner: 1, admin: 0, member: 0, guest: 0 }, installationAdmin: false, you: false });
     await a.signIn();
     expect((await listed(a.userId, a.mark))!.status).toBe("active");
     expect((await installationUsers(admin.actor, { search: `${a.mark}-nobody` })).rows).toEqual([]);

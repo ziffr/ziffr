@@ -6,6 +6,7 @@ import { Forbidden } from "./actor";
 import { db } from "./db";
 import { actingAdmin, assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
 import { endWhatBlockedPersonMade } from "./user-block-ends";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { personBlocked } from "./user-block";
 
 /** Users one page of the list holds. */
@@ -22,7 +23,24 @@ export type UserStatus = "active" | "blocked" | "never_signed_in";
 export type InstallationUser = {
   userId: string; name: string | null; email: string | null; signedUpAt: string | null; lastSignInAt: string | null;
   status: UserStatus; workspaces: number; installationAdmin: boolean; you: boolean;
+  /** In how many of their Workspaces they are Owner, Admin, Member and Guest (never the demo or a Practice Workspace). */
+  roles: RoleCounts;
 };
+
+/** People (or Workspaces) by Role. */
+export type RoleCounts = { owner: number; admin: number; member: number; guest: number };
+
+/** The filters the Users list takes, each a fixed word. */
+export const USER_FILTERS = ["blocked", "never_signed_in", "admins"] as const;
+/** One of USER_FILTERS. */
+export type UserFilter = (typeof USER_FILTERS)[number];
+
+/** The known filters among an address's `filter` words, each once; anything else is dropped, so a filter is never built
+ * from what was typed. */
+export function knownFilters<T extends string>(allowed: readonly T[], raw: unknown): T[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+  return allowed.filter((f) => list.includes(f));
+}
 
 /** One page of a list of the panel: its rows, how many there are in all, and where this page is. */
 export type PanelPage<T> = { rows: T[]; total: number; page: number; pages: number; search: string };
@@ -52,18 +70,25 @@ export async function panelPage<R extends { total: number | string }, T>(
 type UserRow = { user_id: string; person_id: string | null; name: string | null; email: string | null; signed_up_at: string | null; last_sign_in_at: string | null; blocked: boolean; workspaces: number; total: number };
 
 /** One page of Users, newest first, found by a part of their name or address. Installation Admins only. */
-export async function installationUsers(actor: InstallationActor, query: { search?: unknown; page?: unknown } = {}): Promise<PanelPage<InstallationUser>> {
+export async function installationUsers(actor: InstallationActor, query: { search?: unknown; page?: unknown; filter?: unknown } = {}): Promise<PanelPage<InstallationUser> & { filters: UserFilter[] }> {
   await assertInstallationAdmin(actor);
   const named = serverAdminAddresses();
+  const filters = knownFilters(USER_FILTERS, query.filter);
+  return { ...(await usersPage(actor, query, filters, named)), filters };
+}
+
+async function usersPage(actor: InstallationActor, query: { search?: unknown; page?: unknown }, filters: UserFilter[], named: string[]): Promise<PanelPage<InstallationUser>> {
   return panelPage<UserRow, InstallationUser>(
     query, USERS_PER_PAGE,
-    (search, offset) => db().rpc("installation_users", { p_search: search, p_limit: USERS_PER_PAGE, p_offset: offset }),
+    (search, offset) => db().rpc("installation_users", { p_search: search, p_filters: filters, p_admin_emails: named.map((a) => a.toLowerCase()), p_limit: USERS_PER_PAGE, p_offset: offset }),
     async (found) => {
       const ids = found.map((u) => u.person_id).filter((x): x is string => Boolean(x));
       const { data: added, error } = ids.length ? await db().from("installation_admins").select("person_id").in("person_id", ids) : { data: [], error: null };
       if (error) throw new Error("The Installation Admins could not be read.");
       const admins = new Set((added ?? []).map((a) => a.person_id as string));
+      const roles = await rolesOfPeople(ids);
       return found.map((u) => ({
+        roles: (u.person_id && roles.get(u.person_id)) || noRoles(),
         userId: u.user_id, name: u.name || null, email: u.email, signedUpAt: u.signed_up_at, lastSignInAt: u.last_sign_in_at,
         status: u.blocked ? "blocked" : u.last_sign_in_at ? "active" : "never_signed_in",
         workspaces: Number(u.workspaces),
@@ -73,6 +98,24 @@ export async function installationUsers(actor: InstallationActor, query: { searc
     },
     "The Users could not be read.",
   );
+}
+
+/** No one in any Role. */
+export const noRoles = (): RoleCounts => ({ owner: 0, admin: 0, member: 0, guest: 0 });
+
+/** For each person, in how many Workspaces they hold each Role. The demo and Practice Workspaces are left out, as the
+ * list's own count leaves them out. Counts only. */
+export async function rolesOfPeople(personIds: string[]): Promise<Map<string, RoleCounts>> {
+  const out = new Map<string, RoleCounts>();
+  if (!personIds.length) return out;
+  const { data, error } = await db().from("memberships").select("user_id, role, workspaces!inner(practice_for)").in("user_id", personIds).is("workspaces.practice_for", null).neq("workspace_id", DEMO_WORKSPACE_ID);
+  if (error) throw new Error("The Roles could not be read.");
+  for (const m of data ?? []) {
+    const c = out.get(m.user_id as string) ?? noRoles();
+    if (m.role in c) c[m.role as keyof RoleCounts] += 1;
+    out.set(m.user_id as string, c);
+  }
+  return out;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
