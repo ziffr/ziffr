@@ -153,8 +153,8 @@ function OpenRow({ row, said, typed, onType, numberStyle, notes }: RowProps) {
   return (
     <>
       {row.description && <p className="mt-1 text-sm text-muted-foreground">{row.description}</p>}
-      {row.has !== null && <p className="mt-1.5 text-sm">This period already has <span className="font-medium">{row.has}</span> ({row.rule})</p>}
-      {row.answeredOn && <p className="mt-1.5 text-sm">Already answered on {row.answeredOn}. A new number here follows this rule: {row.rule}.</p>}
+      {row.has !== null && <p className="mt-1.5 text-sm">This period already has <span className="font-medium">{row.has}</span> · {row.rule}</p>}
+      {row.answeredOn && <p className="mt-1.5 text-sm">Already answered on {row.answeredOn}. Please note: {row.rule}.</p>}
       {row.standingInFor && <StandInNote name={row.standingInFor} />}
       {said && <Said id={`said-${p}`} result={said} />}
       <Input

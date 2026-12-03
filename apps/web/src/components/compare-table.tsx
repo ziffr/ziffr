@@ -25,13 +25,13 @@ export function CompareTable({ metric, resolve, targets, full, compact, figures 
         <dl className="mb-3 grid grid-cols-3 gap-3">
           <div><dt className="text-xs text-muted-foreground">Value, {periodLabel(s.period!, metric.period, yearStart, true)}</dt><dd className="fig font-medium">{formatValue(metric, s.value, style)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Target{s.target?.fromSeries ? " (series)" : ""}</dt><dd className="fig">{s.target?.value !== null && s.target?.value !== undefined ? formatValue(metric, s.target.value, style) : "–"}</dd></div>
-          <div title={attainmentMethodNote(s.method)}><dt className="text-xs text-muted-foreground">Attainment</dt><dd className={cn("fig font-medium", s.onTarget !== null && (s.onTarget ? "text-good" : "text-destructive"))}>{attainmentShown(s.attainment) ? attainmentText(s.attainment, style, 1) : s.gap !== null ? gapText(metric, s.gap, style) : "–"}</dd></div>
+          <div title={attainmentMethodNote(s.method)}><dt className="text-xs text-muted-foreground">Of target</dt><dd className={cn("fig font-medium", s.onTarget !== null && (s.onTarget ? "text-good" : "text-destructive"))}>{attainmentShown(s.attainment) ? attainmentText(s.attainment, style, 1) : s.gap !== null ? gapText(metric, s.gap, style) : "–"}</dd></div>
         </dl>
       )}
       {/* On a phone each comparison takes its own block (name and change, then its two spans), so nothing scrolls away. */}
       <Table className={cn(compact && "text-xs", "max-sm:block max-sm:[&_tbody]:block")}>
         <TableHeader className="max-sm:sr-only">
-          <TableRow><TableHead>Comparison</TableHead><TableHead>Spans</TableHead><TableHead className="text-right">Change</TableHead><TableHead className="text-right">%</TableHead></TableRow>
+          <TableRow><TableHead>Comparison</TableHead><TableHead>Periods compared</TableHead><TableHead className="text-right">Change</TableHead><TableHead className="text-right">%</TableHead></TableRow>
         </TableHeader>
         <TableBody>
           {s.comparisons.map((c) => (
@@ -46,7 +46,7 @@ export function CompareTable({ metric, resolve, targets, full, compact, figures 
           ))}
         </TableBody>
       </Table>
-      <p className="mt-2 text-xs text-muted-foreground">{full ? "Full periods: the last complete span against the one before." : "To date: the current span so far against the same span before. YoY compares the same period a year earlier."}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{full ? "Full periods: the last complete period against the one before." : "To date: the current period so far against the same stretch before. Last year compares the same period a year earlier."}</p>
     </div>
   );
 }

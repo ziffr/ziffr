@@ -24,7 +24,7 @@ export function RecordPeriod({ choice, choices, selectable, rule, form, onPick, 
   // React resets a form after its action, which would turn the list back to its first line while the form still sends
   // what that line says: set it to the picked period again.
   useLayoutEffect(() => { if (select.current) select.current.value = choice.start; });
-  const holds = choice.has !== null && <>already has <span className="font-medium">{choice.has}</span> ({rule})</>;
+  const holds = choice.has !== null && <>already has <span className="font-medium">{choice.has}</span> · {rule}</>;
   return (
     <div className={cn("mt-4 rounded-lg bg-muted px-3 py-2 text-sm", className)}>
       {selectable ? (

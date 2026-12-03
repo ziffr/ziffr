@@ -390,7 +390,7 @@ A person's own panel also has a tick for each Group, as a quicker way to put the
 
 ### Contacts
 
-The **Contacts** tab is for people who are not members. A **Contact** is someone without a login, such as a field worker or an outside bookkeeper. They send in values by Slack, by email or with their personal form link, and the values are recorded under their name. They see nothing in Ziffr.
+The **Contacts** tab is for people who are not members. A **Contact** is someone without a login, such as a field worker or an outside bookkeeper. They send in values by Slack, by email or with their form link, and the values are recorded under their name. They see nothing in Ziffr.
 
 Owners and Admins add a Contact with **Name** and at least one of **Email**, **Slack handle** (such as @cleo) or **Phone**, then **Add contact**. The address or handle must not belong to anyone else in the Workspace. Owners and Admins also see each Contact's details, and the bin icon removes a Contact. A Workspace keeps 1,000 Contacts unless the person who runs this Ziffr has set another number under **Sending limits**. Their values stay; their form link stops working and they can no longer send in values.
 
@@ -534,7 +534,7 @@ The **Outbox** tab lists every **Delivery** you may see, newest first, drawn the
 
 A Delivery that never left Ziffr is marked **Simulated, not sent**, or with the reason it was kept back, such as "Kept in the Outbox: a trial never sends to a Contact". For email, Slack and Telegram, a small label says whether it really went out: **Waiting to send**, **Sending**, **Emailed**, **Sent on Slack**, **Sent on Telegram** or **Not sent** with the reason, such as "Not connected to Telegram" for someone who has not connected theirs. A Prompt you have not answered yet may offer **Open the form as** you, which opens your form. A Prompt that went by several ways shows one Delivery per way, each marked **One request, 3 ways**; once it is answered they all read **Answered on** and the way the answer came by, and one that was still waiting (for quiet hours, say) is not sent any more.
 
-You see Deliveries about Threads you may read, and Prompts and notices you sent or received. The personal form link in someone else's Prompt is hidden.
+You see Deliveries about Threads you may read, and Prompts and notices you sent or received. The form link in someone else's Prompt is hidden.
 
 **Run now** (Owners and Admins only, folded away): Ziffr does this by itself every morning. Use it when the schedule did not run, or right after adding people.
 
@@ -565,7 +565,7 @@ When you have sent values on the web form, **From the web form** lists the lates
 
 ### Form links
 
-Everyone who sends in a Metric has a personal form link for it. The link itself is the permission, so nobody needs to sign in. You see your own links here, one per Metric that takes the web form, and opening one shows the form. If you have none, the page says a Metric gets them when its owner picks the web form as a Source and names who submits.
+Everyone who sends in a Metric has a form link for it. The link itself is the permission, so nobody needs to sign in. You see your own links here, one per Metric that takes the web form, and opening one shows the form. If you have none, the page says a Metric gets them when its owner picks the web form as a Source and names who submits.
 
 ### The simulator (demo only)
 

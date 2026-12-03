@@ -133,7 +133,7 @@ export function WaysInAndOutStep({ data, following }: { data: WaysInAndOut; foll
         <h3 id="ways-out" className="text-base font-medium">How should you be asked?</h3>
         <p className="mb-3 mt-1 text-sm text-muted-foreground">Your own choice, saved for you. Ziffr tries the first way, and the others when you pick more than one; others are asked by what they choose, and the default is the first way that reaches them.</p>
         {nothingWorks ? (
-          <p className="text-sm">No way of asking reaches you on this Ziffr yet. Requests wait in the Outbox, and every request still carries a personal form link.</p>
+          <p className="text-sm">No way of asking reaches you on this Ziffr yet. Requests wait in the Outbox, and every request still carries a form link.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-3 sm:gap-3">
             {[0, 1, 2].filter((i) => i === 0 || picked[i - 1]).map((i) => (

@@ -7,9 +7,9 @@ export type TourStep = { href: string; title: string; body: string };
 /** The demo changes nothing, so the tour reads first and only then tries what the demo will refuse (#528). Where visitors may change
  * the demo (spec 0051) the steps that enter a value or define a Metric say it works. */
 const MEMBER_STEPS: TourStep[] = [
-  { href: "/dashboards", title: "Look at a dashboard", body: "Open the Monthly overview and click a number to see its history. Right-click a widget → Change view." },
+  { href: "/dashboards", title: "Look at a dashboard", body: "Open the Monthly overview and click a number to see its history. Open a widget’s menu → Change view." },
   { href: "/dashboards", title: "See what others see", body: "Switch “Viewing as” to Anna, then to the Guest, and watch what each can open. Roles decide it." },
-  { href: "/analyze", title: "Analyze", body: "Run “What drives Cost?” and look at what it finds. Right-click a result → Add to dashboard." },
+  { href: "/analyze", title: "Analyze", body: "Run “What drives Cost?” and look at what it finds. Open a result’s menu → Add to dashboard." },
   { href: "/decks", title: "Open a deck", body: "Open the board update and click through its slides. Its numbers are live." },
   { href: "/connectors/sources", title: "Capture a value", body: "Answer Anna’s Slack Prompt with a number. Send a second one and watch the Submission Rule." },
   { href: "/metrics/new", title: "Define a metric", body: "Pick “Customer satisfaction” from the catalog and choose who reports it. The demo won’t save it: that is what a trial is for." },

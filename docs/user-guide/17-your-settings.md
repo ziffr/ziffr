@@ -79,9 +79,9 @@ In the demo, the **Guided tour** is a card at the top of [Home](07-getting-start
 
 The tour reads first, because a demo is mostly for looking:
 
-1. **Look at a dashboard** and click a number to see its history.
+1. **Look at a dashboard**, click a number to see its history and open a widget's menu to **Change view**.
 2. **See what others see**: switch **View the demo as** to Anna and to the Guest.
-3. **Analyze**: run a Recipe and look at what it finds.
+3. **Analyze**: run a Recipe, look at what it finds and open a result's menu to **Add to dashboard**.
 4. **Open a deck** and click through its slides.
 5. **Capture a value** by answering a Slack Prompt, and send a second one to see the Submission Rule. Where visitors may change the demo, the answer is recorded and the dashboard moves.
 6. **Define a metric** from the catalog. Where visitors may change the demo, it is saved and everyone in the demo sees it until the demo starts fresh; elsewhere the demo won't save it, which is what a trial is for.
