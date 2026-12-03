@@ -112,12 +112,19 @@ export async function runUnusedWorkspaces(days: number, now = new Date(), wait =
  * the person rows of its Contacts and Feeds, and each member whose only Workspace it was, with their sign-in (never an
  * Installation Admin). */
 async function deleteUnused(workspaceId: string, days: number): Promise<boolean> {
+  return deleteWorkspaceWith(workspaceId, () => db().rpc("delete_unused_workspace", { p_workspace: workspaceId, p_days: days }));
+}
+
+/** Deletes a Workspace by the database step `decide` (which locks it, checks it may go, destroys its key first and deletes it),
+ * then the person rows of its Contacts and Feeds, and each member whose only Workspace it was, with their sign-in (never an
+ * Installation Admin). Shared by the unused-Workspace job and the deletion on request. True when it was deleted. */
+export async function deleteWorkspaceWith(workspaceId: string, decide: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<boolean> {
   const [{ data: members }, { data: contacts }, { data: feeds }] = await Promise.all([
     db().from("memberships").select("user_id").eq("workspace_id", workspaceId),
     db().from("contacts").select("person_id").eq("workspace_id", workspaceId),
     db().from("feeds").select("person_id").eq("workspace_id", workspaceId),
   ]);
-  const { data: gone, error } = await db().rpc("delete_unused_workspace", { p_workspace: workspaceId, p_days: days });
+  const { data: gone, error } = await decide();
   forgetWorkspaceKey(workspaceId);
   if (error) throw new Error("The Workspace could not be deleted.");
   if (gone !== true) return false;
@@ -125,7 +132,7 @@ async function deleteUnused(workspaceId: string, days: number): Promise<boolean>
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {
     const { error: e2 } = await db().from("profiles").delete().in("id", others);
-    if (e2) console.error(`Unused Workspace ${workspaceId}: its Contacts and Feeds could not be deleted (${e2.code ?? "error"})`);
+    if (e2) console.error(`Workspace ${workspaceId}: its Contacts and Feeds could not be deleted (${(e2 as { code?: string }).code ?? "error"})`);
   }
   // A member goes only when they belong nowhere else, decided in the statement that deletes them (as with trials).
   for (const m of members ?? []) {

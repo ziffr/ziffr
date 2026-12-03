@@ -293,6 +293,10 @@ A Workspace Export asks for a sign-in from the last 10 minutes. If you signed in
 
 When a trial has ended, **This trial has ended** has the same button for its Owner, before the Workspace is deleted.
 
+### Deleting a Workspace
+
+An Owner can delete the Workspace under **Settings**, **Workspace**, **Delete this Workspace**. The section first points to the Workspace Export, so you can keep a copy. Type the Workspace's name exactly and choose **Delete this Workspace**; Ziffr allows five wrong names an hour. Nothing is deleted at once: the Workspace waits seven days, no one can shorten that, and every Owner is emailed the day, how to take the Workspace Export, and how to cancel. The day before, they are emailed again. While it waits, Owners and Admins see **Will be deleted on** the day, with **Cancel deletion**, on every page and in this section; any Owner or Admin can cancel and nothing is deleted. On the day Ziffr checks again and then deletes the Workspace and destroys its key. A Practice Workspace, the demo and a Workspace with a Size paid through Ziffr Cloud are not deleted this way. An Installation Admin can ask for the same deletion, with the name typed, and never receives an export.
+
 ### In the demo
 
 The demo's sidebar has the same user menu at the bottom as any Workspace: **My schedule**, **Profile**, **Deliveries** and **Alerts** open from it, so a visitor does not have to find them in the side list. Under **Dashboards** the demo's sidebar shows a few pinned dashboards (where the demo is read-only, pinning is off there, so they stay as they are; where visitors may change it, pins and your main dashboard are kept in your own browser). A change the demo refuses says "The demo can't be changed." with **Try it with a trial of your own** beside it.
