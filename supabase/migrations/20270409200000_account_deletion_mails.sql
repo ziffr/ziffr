@@ -14,3 +14,8 @@ create table account_deletion_notices (
 );
 alter table account_deletion_notices enable row level security;
 revoke all on table account_deletion_notices from public, anon, authenticated;
+
+-- The person inventory (spec 0071): the sealed address names no person id and cannot be read without the key. It is
+-- there only for the last email after erasing, removed once sent and after seven days at most, so erasing has nothing to do.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('account_deletion_notices', 'sealed_address', 'not_a_person', null);
