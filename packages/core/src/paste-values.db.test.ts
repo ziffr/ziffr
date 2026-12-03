@@ -56,7 +56,7 @@ describe("whose Metrics", () => {
     const text = `\t${cell(ago(2))}\t${cell(ago(1))}\nSignups\t10\t12\nRevenue\t100\t110\nSecret margin\t1\t2`;
     const preview = ok(await previewValues(w.actor(ann, "member"), { text }));
     expect(brief(preview.rows)).toEqual([["B2", "recorded", null], ["C2", "recorded", null], ["B3", "refused", null], ["C3", "refused", null], ["B4", "refused", null], ["C4", "refused", null]]);
-    expect(preview.rows[2]).toMatchObject({ metric: { name: "Revenue" }, detail: "You are not named to send values for Revenue." });
+    expect(preview.rows[2]).toMatchObject({ metric: { name: "Revenue" }, detail: "You are not named to send values for Revenue. Ask its owner to add you." });
     expect(preview.rows[4]).toMatchObject({ metric: null, detail: "“Secret margin” is not a Metric you can see here." });
     expect(preview.counts).toMatchObject({ recorded: 2, refused: 4 });
     // The unseen Metric's slug and id appear nowhere in what goes back.
@@ -384,8 +384,12 @@ describe("reasons for the Metric picker", () => {
     expect(r.map((x) => [x.name, x.kind, x.text])).toEqual([
       ["Zeta calls", "closed", "Zeta calls gets its values from a Feed or Slack, so nothing can be pasted into it."],
       ["Zeta cash", "closed", "Zeta cash is archived. Bring it back to paste values for it."],
-      ["Zeta revenue", "not_sender", "You are not named to send values for Zeta revenue."],
+      ["Zeta revenue", "not_sender", "You are not named to send values for Zeta revenue. Ask its owner to add you."],
     ]);
+    expect(r.map((x) => x.mayEdit)).toEqual([false, false, false]);
+    // An Owner who is not named is told how to fix it, and the Metric stays in the list of reasons.
+    const own = await pasteReasons(w.actor(sara, "owner"), "zeta revenue");
+    expect(own.map((x) => [x.kind, x.text, x.mayEdit])).toEqual([["not_sender", "You are not named to send values for Zeta revenue. Add yourself under Who submits in its settings.", true]]);
     expect(JSON.stringify(r)).not.toContain("secret");
     expect(await pasteReasons(as, "secret")).toEqual([]);
     expect(await pasteReasons(as, "   ")).toEqual([]);
