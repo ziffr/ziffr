@@ -61,6 +61,15 @@ describe("Give all", () => {
     expect(data).toEqual([]);
   });
 
+  it("answers a sent number in plain words, without the Workflow, and offers Undo for it", async () => {
+    const w = await ws(); const s = await setup(w);
+    const [row] = await giveAll(s.me, [{ slug: s.a.slug, period: "2026-01-01", value: "7" }], { ...NOTHING, afterValue: async () => ["published"] });
+    expect(row).toMatchObject({ ok: true, detail: expect.stringMatching(/^Recorded 7 for /) });
+    expect(row!.detail).not.toContain("Workflow");
+    expect(row!.detail).not.toContain("Pipeline value");
+    expect(row!.undo).toMatchObject({ metric: s.a.slug, period: "2026-01-01" });
+  });
+
   it("refuses a Feed or a key, which are no person", async () => {
     const w = await ws(); const s = await setup(w);
     const key = { ...s.me, personId: null } as unknown as typeof s.me;

@@ -1,7 +1,7 @@
 // The phone timing budget (scripts/phone-timing.mjs): the pure parts, not the browser run.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { judge, median, parseArgs, safeUrl } from "./phone-timing.mjs";
+import { giveLink, judge, median, parseArgs, safeUrl } from "./phone-timing.mjs";
 
 test("median ignores missing numbers", () => {
   assert.equal(median([300, null, 100, 200]), 200);
@@ -22,4 +22,10 @@ test("options are checked and addresses stay on the origin", () => {
   assert.equal(safeUrl("http://localhost:3000", "/metrics/x"), "http://localhost:3000/metrics/x");
   assert.throws(() => safeUrl("http://localhost:3000", "https://evil.example/"));
   assert.throws(() => safeUrl("http://app.example", "/"));
+});
+
+test("the give page is a Schedule form first, then a personal form link", () => {
+  assert.equal(giveLink(["/metrics/x", "/submit/abc", "/schedule/submit/visits?period=2026-10-01"]), "/schedule/submit/visits?period=2026-10-01");
+  assert.equal(giveLink(["/submit/abc"]), "/submit/abc");
+  assert.equal(giveLink(["/metrics/x"]), null);
 });
