@@ -28,14 +28,14 @@ A chapter may start with two lines that readers never see:
 The `screens` line keeps the guide up to date, with two checks:
 
 1. **Every page is described.** `pnpm test` fails when a page of the app is named by no chapter (pages that are no screen of their own are listed, with the reason, in `scripts/guide-not-screens.json`), or when a chapter names a path that no longer exists.
-2. **A changed screen changes its chapter.** In CI, and in `pnpm ci:local`, a pull request that changes a file a chapter names must change that chapter too. When a change alters nothing people see, such as a refactoring, a maintainer adds the label `no-guide-change` instead.
+2. **A changed screen changes its chapter.** In CI, and in `pnpm ci:local`, a pull request that changes a file a chapter names must change that chapter too. When a change alters nothing people see, such as a refactoring, put the line `No guide change: <why>` in the pull request description or a commit message instead.
 
 Two more things keep a chapter honest:
 
 - **`covers`** is a third hidden line, in every chapter, concept chapters too: `<!-- covers: packages/core/src/periods.ts, packages/core/src/pack*.ts; terms: Metric, Period -->`. The paths are the code the chapter describes, the terms are GLOSSARY terms it explains. `pnpm test` fails when a path matches no file or a term is not in `GLOSSARY.md`; the docs audit (`node scripts/docs-audit.mjs`) lists chapters whose covered code or terms changed since the chapter last changed.
 - **Labels exist.** Every bold name and every quoted button, tab or menu name in a chapter that has a `screens` line must appear in a string of the app (`scripts/guide-labels.mjs`, part of `pnpm precheck`). A name that is built from parts, or belongs to another product, goes with a reason in `scripts/guide-labels-allow.json`. Bold at the start of a paragraph, list item or table cell is read as the guide's own lead-in and not checked.
 
-The label `no-guide-change` needs a reason: a line `No guide change: <why nothing people see changed>` in the pull request description. The docs audit lists the pull requests that used it.
+The line `No guide change: <why nothing people see changed>` (two words or more, any case, anywhere on a line) in the pull request description or a commit message waives the chapter; the label `no-guide-change` is optional. `pnpm precheck` reads the commit messages and names the line to add. The docs audit lists the pull requests that used it.
 
 When you add a screen, name its files in the chapter that describes it, or start a new chapter for it.
 

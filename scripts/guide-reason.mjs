@@ -1,9 +1,14 @@
-// The one-line reason a pull request gives when it skips the user guide with the label `no-guide-change` (ticket #1744):
-// a line of the description starting `No guide change:`. The guide check in CI needs it; the docs audit lists it.
+// The short reason a change gives when it skips the user guide (ticket #1744): `No guide change: <why>`. It may stand
+// in the pull request description or in any commit message of the branch, anywhere on a line, in any case, with at
+// least two words. The guide check in CI and in `pnpm precheck` needs it; the docs audit lists it.
 
-/** The reason in a pull request description, or null when there is no line `No guide change: <reason>` with words in it. */
-export function noGuideReason(body) {
-  const m = /^\s*no[- ]guide[- ]change:[ \t]*(.+)$/im.exec(body ?? "");
-  const reason = m?.[1].trim();
-  return reason && reason.split(/\s+/).length >= 3 ? reason : null;
+/** The first reason `No guide change: <reason>` of 2 or more words in any of the texts, or null. */
+export function noGuideReason(...texts) {
+  for (const text of texts.flat()) {
+    for (const m of (text ?? "").matchAll(/no[- ]guide[- ]change:[ \t]*(.+)$/gim)) {
+      const reason = m[1].trim();
+      if (reason.split(/\s+/).length >= 2) return reason;
+    }
+  }
+  return null;
 }
