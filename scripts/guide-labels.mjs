@@ -1,9 +1,9 @@
 // Checks that the labels a user guide chapter names exist in the app (ticket #1744). CI only checked that a changed
 // screen touches its chapter, so a chapter could name a button that is gone. This takes the bold labels and the quoted
-// button, tab and menu names of the chapters that have a `screens:` line and looks for each in the app's strings
+// button, tab and menu names of every chapter and of docs/guides (ticket #1779) and looks for each in the app's strings
 // (apps/web, packages/core, packages/mcp). Labels that are deliberately no literal string are in guide-labels-allow.json,
 // each with a reason. Conservative on purpose: a bold word in a sentence is only taken when it looks like a label.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { listFiles, readChapters } from "./guide-screens.mjs";
 
@@ -60,21 +60,27 @@ export function sourceCorpus(root) {
 
 const normalise = (s) => s.toLowerCase().replace(/&apos;|&#39;|&rsquo;|[’‘]/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-/** Labels of chapters with a `screens:` line that appear in no string of the app and are not allowed, as "chapter: label". */
-export function missingLabels(root, chapters = readChapters(root), corpus = sourceCorpus(root), allow = readAllow()) {
+/** Every file whose labels are checked: all the user guide chapters (with or without a `screens:` line) and the guides in docs/guides. */
+export function checkedFiles(root) {
+  const guides = readdirSync(path.join(root, "docs/guides")).filter((f) => f.endsWith(".md")).sort().map((f) => `docs/guides/${f}`);
+  return [...readChapters(root).map((c) => c.file), ...guides];
+}
+
+/** Labels of the checked files that appear in no string of the app and are not allowed, as "file: label". */
+export function missingLabels(root, files = checkedFiles(root), corpus = sourceCorpus(root), allow = readAllow()) {
   const out = [];
-  for (const c of chapters.filter((x) => x.screens.length)) {
-    for (const label of labelsOf(readFileSync(path.join(root, c.file), "utf8"))) {
+  for (const file of files) {
+    for (const label of labelsOf(readFileSync(path.join(root, file), "utf8"))) {
       if (label in allow) continue;
-      if (!corpus.includes(normalise(label))) out.push(`${c.file}: ${label}`);
+      if (!corpus.includes(normalise(label))) out.push(`${file}: ${label}`);
     }
   }
   return out;
 }
 
 /** Allow-list entries without a reason, or whose label no chapter names any more. */
-export function badAllow(root, chapters = readChapters(root), allow = readAllow()) {
-  const named = new Set(chapters.flatMap((c) => labelsOf(readFileSync(path.join(root, c.file), "utf8"))));
+export function badAllow(root, files = checkedFiles(root), allow = readAllow()) {
+  const named = new Set(files.flatMap((f) => labelsOf(readFileSync(path.join(root, f), "utf8"))));
   return Object.entries(allow).flatMap(([label, reason]) =>
     !String(reason).trim() ? [`${label}: needs a reason`] : !named.has(label) ? [`${label}: no chapter names it, remove it`] : []);
 }
