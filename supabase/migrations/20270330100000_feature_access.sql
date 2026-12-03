@@ -56,3 +56,8 @@ end $$;
 
 revoke all on function feature_access_set_size(text, jsonb), feature_access_set_account(text, text, jsonb) from public, anon, authenticated;
 grant execute on function feature_access_set_size(text, jsonb), feature_access_set_account(text, text, jsonb) to service_role;
+
+-- Erasing a person (spec 0071): their Account row and Overrides go with the profile (on delete cascade), so each is listed as erased.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('feature_access_accounts', 'person_id', 'erased', 'row'),
+  ('feature_access_overrides', 'person_id', 'erased', 'row');
