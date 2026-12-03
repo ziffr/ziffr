@@ -11,6 +11,7 @@ import { settingsInEffect, settingsInEffectStrict, storedSettings } from "./sett
 import { trialLimitFrom, trialLimitOf } from "./trial-limits";
 import { trialLimitsInEffect, trialLimitsNow } from "./trial-limits-in-effect";
 import { trialDay } from "./trial-words";
+import { CLOSED_HOLDS_BACK, workspaceClosed } from "./workspace-closed";
 
 /** Live Trial Workspaces an Installation holds unless the Trial Limit "Trials at once" says otherwise. */
 export const DEFAULT_TRIAL_MAX = trialLimitOf("max").default;
@@ -219,7 +220,10 @@ export const TRIAL_HOLDS_BACK = {
 export async function trialHoldsBack(workspaceId: string, recipientId: string): Promise<string | null> {
   // Fails closed: if the Workspace cannot be read, nothing is sent (it stays in the Outbox).
   let ends: Date | null;
-  try { ends = await trialEndsAtRead(workspaceId, true); } catch { return TRIAL_HOLDS_BACK.unreadable; }
+  try {
+    if (await workspaceClosed(workspaceId)) return CLOSED_HOLDS_BACK;
+    ends = await trialEndsAtRead(workspaceId, true);
+  } catch { return TRIAL_HOLDS_BACK.unreadable; }
   if (!ends) return null;
   if (ends.getTime() <= Date.now()) return TRIAL_HOLDS_BACK.ended;
   const [{ data: contact }, { data: member }] = await Promise.all([
@@ -243,6 +247,8 @@ export async function trialLastDay(workspaceId: string): Promise<string | null> 
 
 /** Whether a workspace is a Trial Workspace that has ended: it takes no replies and sends nothing any more. */
 export async function trialEnded(workspaceId: string): Promise<boolean> {
+  // A Workspace an Installation Admin closed takes and sends nothing either, for as long as it is closed.
+  if (await workspaceClosed(workspaceId)) return true;
   const ends = await trialEndsAt(workspaceId);
   return ends !== null && ends.getTime() <= Date.now();
 }

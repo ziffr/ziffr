@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { InstallationWorkspace, WorkspaceKind } from "@ziffr/core/installation-workspaces";
-import { extendTrial } from "@/app/installation-actions";
+import { closeWorkspace, extendTrial, reopenWorkspace } from "@/app/installation-actions";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,12 +37,15 @@ function Dates({ workspace: w }: { workspace: InstallationWorkspace }) {
 
 /** One Workspace: its facts, and the two things that can be changed about it. */
 function WorkspaceRow({ workspace: w, pinned, maxDays }: { workspace: InstallationWorkspace; pinned: boolean; maxDays: number }) {
-  const [open, setOpen] = useState<"limit" | "trial" | null>(null);
+  const [open, setOpen] = useState<"limit" | "trial" | "close" | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
   return (
     <li className="space-y-2 p-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 break-words font-medium">{w.name}</span>
         <PanelBadge strong={w.kind === "closed" || w.kind === "trial_ended"}>{w.kind === "size" && w.label ? `Size ${w.label}` : KIND[w.kind]}</PanelBadge>
+        {w.closedByAdmin && <PanelBadge strong>Closed by an Installation Admin</PanelBadge>}
       </p>
       <p className="break-words text-muted-foreground">
         {w.owners.length ? <>{w.owners.length === 1 ? "Owner" : "Owners"}: {w.owners.map((o) => (o.email ? `${o.name} (${o.email})` : o.name)).join(", ")}</> : "No Owner"}
@@ -59,6 +62,18 @@ function WorkspaceRow({ workspace: w, pinned, maxDays }: { workspace: Installati
         <span>Made <RelativeTime at={w.createdAt} /></span>
         {w.lastUsedAt && <span>Last used <RelativeTime at={w.lastUsedAt} /></span>}
       </p>
+      {w.closedByAdmin && <p className="break-words">Nobody can sign in to it and nothing is sent. Its members are told to ask: {w.closedContact ?? "the Installation Admin"}.</p>}
+      <div className="flex flex-wrap gap-2">
+        {w.closedByAdmin
+          ? <Button type="button" variant="outline" size="sm" disabled={pending} aria-label={`Reopen ${w.name}`} onClick={() => start(async () => {
+            const r = await reopenWorkspace(w.workspaceId);
+            if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
+            toast.success(r.message ?? "Done.");
+            router.refresh();
+          })}>Reopen</Button>
+          : <Button type="button" variant="outline" size="sm" aria-expanded={open === "close"} aria-label={`Close ${w.name}`} onClick={() => setOpen(open === "close" ? null : "close")}>Close</Button>}
+      </div>
+      {open === "close" && !w.closedByAdmin && <CloseForm workspace={w} onDone={() => setOpen(null)} />}
       {(!pinned || w.extendable) && (
         <div className="flex flex-wrap gap-2">
           {!pinned && <Button type="button" variant="outline" size="sm" aria-expanded={open === "limit"} aria-label={`Change the limit of ${w.name}`} onClick={() => setOpen(open === "limit" ? null : "limit")}>Change limit</Button>}
@@ -68,6 +83,35 @@ function WorkspaceRow({ workspace: w, pinned, maxDays }: { workspace: Installati
       {open === "limit" && !pinned && <LimitForm row={w} onSaved={() => setOpen(null)} />}
       {open === "trial" && w.extendable && <ExtendForm workspace={w} maxDays={maxDays} onDone={() => setOpen(null)} />}
     </li>
+  );
+}
+
+/** Closing a Workspace: whom its members are told to ask. Their data is kept, and it can be reopened at any time. */
+function CloseForm({ workspace: w, onDone }: { workspace: InstallationWorkspace; onDone: () => void }) {
+  const [contact, setContact] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await closeWorkspace(w.workspaceId, contact);
+          if ("error" in r) { toast.error("Not done", { description: r.error }); return; }
+          toast.success(r.message ?? "Done.");
+          onDone();
+          router.refresh();
+        });
+      }}
+    >
+      <label className="block text-xs">
+        <span className="mb-1 block">Members are told to ask</span>
+        <Input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="Name or address" className="max-w-sm" />
+      </label>
+      <Button type="submit" size="sm" disabled={pending || !contact.trim()}>{pending ? "Closing…" : "Close the Workspace"}</Button>
+      <p className="max-w-[62ch] text-xs text-muted-foreground">Nobody can sign in to it, and its links, mail, Feeds and Webhooks stop. Everything in it is kept, and you can reopen it.</p>
+    </form>
   );
 }
 

@@ -6,6 +6,7 @@ import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArrivin
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
 import { db } from "./db";
+import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
@@ -159,6 +160,12 @@ function trackValueSubmitted(senderId: string | null, workspaceId: string, sourc
   if (accepted && channel) track({ personId: senderId, workspaceId }, "value_submitted", { channel, on_time: asked[0] === period || asked[1] === period || promptPeriod === period });
 }
 
+/** The Workspace a message is meant for, or null when it is closed; throws when there is none or it cannot be read (fails closed). */
+async function openIntakeWorkspace(workspaceId: string | undefined): Promise<string | null> {
+  if (!workspaceId) throw new Error("Intake needs the workspace the message is meant for.");
+  return (await workspaceClosed(workspaceId)) ? null : workspaceId;
+}
+
 async function takeValue(input: SubmissionInput, effects: SubmissionEffects, provenSenderId: string | undefined, preview: boolean, record: Recording, captured?: Captured): Promise<SubmissionResult> {
   let workspaceId = input.workspaceId;
   // A paste arrives on the web form only; anywhere else the field is ignored, as `import` is for anyone but a Feed.
@@ -190,7 +197,10 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     if (!t) return log({ ok: false, outcome: "rejected_no_token", detail: "This form link doesn’t match any Token." });
     workspaceId = t.workspace_id;
   }
-  if (!workspaceId) throw new Error("Intake needs the workspace the message is meant for.");
+  // A closed Workspace takes nothing by any way in (GLOSSARY: Closed Workspace); not logged either, and said as a form link that matches nothing.
+  const open = await openIntakeWorkspace(workspaceId);
+  if (open === null) return { outcome: "rejected_no_token", detail: "This form link doesn’t match any Token.", ok: false };
+  workspaceId = open;
   // Members and Contacts of that workspace (GLOSSARY: Contact): both submit, Contacts without a login.
   const [profiles, { data: tokens }, { data: metricRows }] = await Promise.all([
     peopleIn(workspaceId, { contactDetails: true }),

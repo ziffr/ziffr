@@ -178,3 +178,14 @@ describe("running a scheduled Workflow now", () => {
     expect(await rows(plain.id)).toEqual([]);
   });
 });
+
+describe("a closed Workspace", () => {
+  it("is skipped by the hourly job, and runs again once reopened", async () => {
+    const { w, id } = await withWorkflow({ hour: 7, days: { kind: "every_day" } });
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString(), closed_contact: "Dana" }).eq("id", w.id).throwOnError();
+    expect(await runDueWorkspaces(at("2026-12-03", "16:00"), [w.id])).toEqual({ ran: 0, failed: 0, askingRan: 0, askingFailed: 0 });
+    expect(await rows(id)).toEqual([]);
+    await db().from("workspaces").update({ closed_by_admin_at: null, closed_contact: null }).eq("id", w.id).throwOnError();
+    expect(await runDueWorkspaces(at("2026-12-03", "16:00"), [w.id])).toMatchObject({ askingRan: 1 });
+  });
+});

@@ -280,3 +280,16 @@ describe("the note on the other forms", () => {
     expect(await rowsOf("value_notes", { metric_id: s.m.id })).toEqual([]);
   });
 });
+
+describe("a closed Workspace", () => {
+  it("opens and takes nothing from the combined form until it is reopened", async () => {
+    const s = await asked();
+    expect(await combinedForm(s.code)).not.toBeNull();
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString(), closed_contact: "Dana" }).eq("id", s.w.id).throwOnError();
+    expect(await combinedForm(s.code)).toBeNull();
+    expect(await submitCombinedForm(s.code, [{ position: await positionOf(s, s.revenue.id), value: "5" }])).toEqual({ rows: {}, refused: COMBINED_LINK_OVER });
+    expect(await values(s.revenue.id)).toBe(0);
+    await db().from("workspaces").update({ closed_by_admin_at: null, closed_contact: null }).eq("id", s.w.id).throwOnError();
+    expect(await combinedForm(s.code)).not.toBeNull();
+  });
+});

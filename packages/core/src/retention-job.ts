@@ -28,6 +28,7 @@ import type { Metric, Point } from "./types";
 import { allRows, getMetrics } from "./workspace-data";
 import { daysNow } from "./keep-days";
 import { workspaceToday } from "./workspace-clock";
+import { workspaceClosed } from "./workspace-closed";
 
 /** The most original values one Metric's run takes in a day unless the Installation sets otherwise (ZIFFR_RETENTION_VALUES_PER_RUN);
  * the next day carries on. Years of daily values take days. */
@@ -327,7 +328,7 @@ export async function retentionJob(now = new Date(), only?: { workspaceId: strin
   });
   // Never in a Practice Workspace (spec 0063): its made-up history stays whole.
   const rows: typeof due = [];
-  for (const r of due) if (!(await isPracticeWorkspace(r.workspace_id))) rows.push(r);
+  for (const r of due) if (!(await isPracticeWorkspace(r.workspace_id)) && !(await workspaceClosed(r.workspace_id))) rows.push(r);
   // The Metrics that were looked at longest ago first (never looked at: first), so a day's time spent on a few Metrics of
   // one Workspace cannot keep the others from ever being reached.
   const states = await allRows<{ metric_id: number; last_run_on: string | null }>((from, to) => db().from("retention_state").select("metric_id, last_run_on").order("metric_id").range(from, to));

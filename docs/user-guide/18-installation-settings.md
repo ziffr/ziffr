@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/installation/** -->
+<!-- screens: apps/web/src/app/installation/**, apps/web/src/app/closed/** -->
 <!-- covers: packages/core/src/installation-*.ts, packages/core/src/mailbox*.ts; terms: Workspace -->
 # Installation settings
 
@@ -65,7 +65,7 @@ Under **Installation Admins**, add someone by the email address they signed in w
 
 What belongs to a Workspace carries on while someone is blocked: their Workspaces, Metrics and Shares, the Workflows they own, and the Feeds and Webhooks themselves. An Owner of a Workspace may switch a Webhook the blocked person made on again if the Workspace still wants it. Messages that stayed in the Outbox are not sent later.
 
-Ziffr cannot delete an account from this page.
+**Delete account** erases a person's account, for someone who asks you to or whose account must go. You type their email address to confirm, and it cannot be undone. It is refused while they belong to a Workspace: where they are the only Owner it says to transfer ownership first, or close the Workspace; otherwise an Owner or Admin of each Workspace removes them first, which hands their work over. You cannot delete your own account here (use your account page) or an Installation Admin's. At most 10 an hour.
 
 ## Workspaces
 
@@ -74,7 +74,7 @@ Ziffr cannot delete an account from this page.
 - **Change limit** gives the Workspace a limit of its own, as under [Workspace Limits](#workspace-limits). On hosted Ziffr, where Ziffr Cloud sets the limits, there is no such button.
 - **Give more days** adds days to a running trial. A trial can end at most 30 days from today. Its reminders are sent again before the new end, and the Access Keys and View Links the trial had shortened get their own end date back, as far as the new end allows. Invitations that are still open keep their own last day. A trial that has ended cannot be given days: closing it already revoked its keys and connections. The Workspace's **Audit Log** records the extension.
 
-A Workspace cannot be closed or deleted from this page.
+**Close** stops a Workspace without deleting it. You write whom its members should ask. Nobody can sign in to it, its links, mail, Feeds and Webhooks stop, its Workflows, Prompts and Retention do not run, and everything in it is kept. Its members read "This Workspace is closed. Ask" and that contact. A closed Workspace is not deleted for being unused. **Reopen** brings everything back as it was. You never see what a Workspace holds, only its facts. A Workspace cannot be deleted from this page.
 
 ## Mailbox for replies
 

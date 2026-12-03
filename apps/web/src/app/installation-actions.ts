@@ -16,6 +16,8 @@ import * as usage from "@ziffr/core/installation-usage";
 import * as announcements from "@ziffr/core/installation-announcements";
 import * as users from "@ziffr/core/installation-users";
 import * as workspaces from "@ziffr/core/installation-workspaces";
+import * as accountDeletion from "@ziffr/core/installation-account-deletion";
+import * as closing from "@ziffr/core/installation-workspace-closing";
 import { atAdminAddress, installationActor, signedInActor } from "@/lib/installation";
 import { SITE_URL } from "@/lib/sign-in";
 import * as practice from "@ziffr/core/practice-workspace";
@@ -254,6 +256,21 @@ export async function unblockUser(userId: string): Promise<Result> {
 /** Ends every session of a User. */
 export async function signOutUser(userId: string): Promise<Result> {
   return run(async (a) => { await users.signOutUser(a, String(userId ?? "")); return "Signed out everywhere."; });
+}
+
+/** Closes a Workspace: nobody signs in to it, nothing acts for it; its data stays. `contact` is whom members are told to ask. */
+export async function closeWorkspace(workspaceId: string, contact: string): Promise<Result> {
+  return run(async (a) => { await closing.closeWorkspace(a, String(workspaceId ?? ""), String(contact ?? "")); return "The Workspace is closed."; });
+}
+
+/** Deletes a User's account after their typed address matches; refused while they belong to a Workspace. */
+export async function deleteUserAccount(userId: string, typedAddress: string): Promise<Result> {
+  return run(async (a) => { await accountDeletion.deleteUserAccount(a, String(userId ?? ""), String(typedAddress ?? "")); return "The account is deleted."; });
+}
+
+/** Opens a closed Workspace again. */
+export async function reopenWorkspace(workspaceId: string): Promise<Result> {
+  return run(async (a) => { await closing.reopenWorkspace(a, String(workspaceId ?? "")); return "The Workspace is open again."; });
 }
 
 /** Gives a running trial more days. */

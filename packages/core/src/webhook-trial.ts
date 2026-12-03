@@ -8,6 +8,7 @@ import { sendingLimit } from "./sending-limit";
 import { settingsInEffectStrict, type Settings } from "./settings-in-effect";
 import { trialEndsAt } from "./trials";
 import { trialLimitsFrom } from "./trial-limits";
+import { workspaceClosed } from "./workspace-closed";
 
 /** Whether the Installation lets trials have Webhooks: on unless ZIFFR_TRIAL_WEBHOOKS says otherwise. Any value that is
  * set and is not clearly "on" counts as off, so a mistyped value never opens an outbound path to strangers. */
@@ -29,6 +30,8 @@ const TRIAL_ENDED = "This trial has ended: nothing is sent any more.";
 export async function webhookRules(workspaceId: string, given?: Settings): Promise<WebhookRules> {
   // Nothing leaves a Practice Workspace (spec 0063): no Webhook there is made, tested or sent to.
   if (await heldBack(workspaceId, "webhook")) return { trial: false, allowed: false, why: PRACTICE_REFUSED, maxWebhooks: 0, sendsPerDay: 0, privateHosts: [] };
+  // Nothing leaves a Workspace an Installation Admin closed: no Webhook there is made, tested or sent to.
+  if (await workspaceClosed(workspaceId)) return { trial: false, allowed: false, why: "This Workspace is closed.", maxWebhooks: 0, sendsPerDay: 0, privateHosts: [] };
   // trialEndsAt turns a trial that has ended into an ordinary Workspace first where trials are kept (spec 0029).
   const [ends, perWorkspace, sendsPerDay] = await Promise.all([trialEndsAt(workspaceId), sendingLimit("webhooksPerWorkspace"), sendingLimit("webhookSendsPerWorkspace")]);
   if (!ends) return { trial: false, allowed: true, why: null, maxWebhooks: perWorkspace, sendsPerDay, privateHosts: operatorPrivateHosts() };
