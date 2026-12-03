@@ -190,17 +190,21 @@ export function auditWords(raw: unknown): string {
  * (a person's name or a setting's name, never a value). Best effort, like the Audit Log. */
 export async function recordInstallationEvent(by: string, kind: string, subject: string | null): Promise<void> {
   try {
-    const person = await personOf(by);
-    const { error } = await db().from("installation_audit_events").insert({
-      actor_id: String(by).slice(0, 64), actor_name: auditWords(String(person?.name ?? "Someone").trim()) || "Someone", kind, subject: subject === null ? null : auditWords(subject),
-    });
-    if (error) throw error;
+    await recordInstallationEventStrict(by, kind, subject);
   } catch (e) {
     console.error(`Installation audit: could not record ${kind} (${(e as { code?: string }).code ?? "error"})`);
   }
 }
 
-/** The latest events of the Installation's own audit, newest first, for an Installation Admin. */
+/** The same line, but a failed write throws: for a guard that must refuse when it cannot count (the typed-name cap). */
+export async function recordInstallationEventStrict(by: string, kind: string, subject: string | null): Promise<void> {
+  const person = await personOf(by);
+  const { error } = await db().from("installation_audit_events").insert({
+    actor_id: String(by).slice(0, 64), actor_name: auditWords(String(person?.name ?? "Someone").trim()) || "Someone", kind, subject: subject === null ? null : auditWords(subject),
+  });
+  if (error) throw error;
+}
+
 export async function installationEvents(actor: InstallationActor, limit = 30): Promise<InstallationEvent[]> {
   await assertInstallationAdmin(actor);
   const { data } = await db().from("installation_audit_events").select("at, actor_name, kind, subject").order("id", { ascending: false }).limit(Math.min(Math.max(1, Math.floor(limit) || 30), 200));

@@ -3,7 +3,7 @@
 // here. Ten refused names in an hour stop that Installation Admin's tries until the hour is over, so a name cannot be
 // guessed. Each refusal is a line in the Installation's audit (who and what kind, never the name typed).
 import { db } from "./db";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, recordInstallationEventStrict, type InstallationActor } from "./installation-admins";
 
 /** Refused typed names one Installation Admin may have in an hour. */
 export const TYPED_NAME_REFUSALS_PER_HOUR = 10;
@@ -21,7 +21,7 @@ export async function typedNameMatches(actor: InstallationActor, expected: strin
   // A wrong name is recorded before the count is read, so parallel guesses each count themselves and cannot all pass the cap;
   // when the line cannot be written the answer is a refusal (closed, never open). A right name leaves no line.
   if (!ok) {
-    try { await recordInstallationEvent(actor.personId, TYPED_NAME_REFUSED_KIND, what.replace(/[^a-z_ ]/gi, "").slice(0, 40)); } catch { throw new Error("That did not work. Try again."); }
+    try { await recordInstallationEventStrict(actor.personId, TYPED_NAME_REFUSED_KIND, what.replace(/[^a-z_ ]/gi, "").slice(0, 40)); } catch { throw new Error("That did not work. Try again."); }
   }
   const { count, error } = await db().from("installation_audit_events").select("id", { count: "exact", head: true }).eq("actor_id", String(actor.personId).slice(0, 64)).eq("kind", TYPED_NAME_REFUSED_KIND).gte("at", since);
   if (error) throw new Error("That did not work. Try again.");
