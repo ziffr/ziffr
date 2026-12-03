@@ -52,3 +52,30 @@ describe("the facts of a message", () => {
     expect(f).toMatchObject({ charset: "?", encoding: "?", type: "text/plain", keptLines: 0 });
   });
 });
+
+describe("what is no reply", () => {
+  const html = (body: string) => H(`Content-Type: text/html; charset=utf-8\r\n\r\n<html><body>${body}</body></html>\r\n`);
+  const alt = (body: string) => H(`Content-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n${body}\r\n--b--\r\n`);
+  const prompt = `What was money saved for December 2026? Reply with just the number, for example 12.5. reply+${TOKEN}@in.example.test`;
+  const emptyIn = (raw: string) => parseInbound(raw).then((e) => e.text);
+  it.each([
+    ["an empty reply in Gmail HTML", html(`<div dir="ltr"><br></div><br><div class="gmail_quote"><div>On Thu Ziffr &lt;x@y.z&gt; wrote:</div><blockquote class="gmail_quote">${prompt}</blockquote></div>`)],
+    ["an empty reply, quote in a blockquote with an attribution before it", html(`<div>On Thu Ziffr wrote:</div><blockquote type="cite">${prompt}</blockquote>`)],
+    ["an Outlook reply with nothing above the quote", html(`<div id="divRplyFwdMsg"><b>From:</b> Ziffr</div><p>${prompt}</p>`)],
+    ["an empty text part beside HTML", alt(`<br><blockquote>${prompt}</blockquote>`)],
+    ["an unquoted attribution holding the refusal", H("Content-Type: text/plain\r\n\r\nOn Thu Ziffr wrote:\r\nFor example 12.5\r\n")],
+    ["an unquoted attribution holding the Prompt", H(`Content-Type: text/plain\r\n\r\nOn Thu Ziffr wrote:\r\n${prompt}\r\n`)],
+    ["a quoted refusal, then Ziffr's Prompt below it", H(`Content-Type: text/plain\r\n\r\n> Hi\r\n\r\n${prompt}\r\n`)],
+    ["a number written with a direction override", H("Content-Type: text/plain; charset=utf-8\r\n\r\n\u202e21\r\n")],
+    ["a number inside a direction isolate", H("Content-Type: text/plain; charset=utf-8\r\n\r\n\u202642\u2069\r\n")],
+    ["a hidden number beside the shown one", html('<div style="display:none">99</div><div>42</div>')],
+    ["a number hidden with a font size of 0", html('<div style="font-size:0px">99</div><div>42</div>')],
+    ["a number hidden by an attribute", html('<div aria-hidden="true">99</div><div>42</div>')],
+  ])("%s gives no text, so the person is asked", async (_n, raw) => {
+    expect(await emptyIn(raw)).toBe("");
+  });
+  it("still reads a reply written under a real quoted block, and an HTML reply above a Gmail quote", async () => {
+    expect(await emptyIn(html(`<div dir="ltr">42</div><div class="gmail_quote"><blockquote>${prompt}</blockquote></div>`))).toBe("42");
+    expect(await emptyIn(html('<div style="font-size:14px">42</div>'))).toBe("42");
+  });
+});

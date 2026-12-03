@@ -16,7 +16,7 @@ import { inboxOf } from "./sign-in-limits";
 import { createHash } from "node:crypto";
 import { takeReplyTest } from "./installation-replies";
 import { holdReply } from "./held-replies";
-import { newText, stripHtml } from "./reply-cleaning";
+import { newText, replyHtmlText } from "./reply-cleaning";
 import { replyFacts, replyFactsLine, type ReplyFacts } from "./reply-facts";
 import { insertSealed } from "./sealed-columns";
 import { repliesAllowed } from "./prompt-reply";
@@ -140,7 +140,7 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   // RFC 3834 and the usual markers of auto-replies: answering those would start a loop.
   const automatic = (header("auto-submitted") !== "" && header("auto-submitted") !== "no") || /^(auto_reply|bulk|junk|list)$/.test(header("precedence")) || header("x-autoreply") !== "" || header("x-autorespond") !== "";
   // A text part with nothing in it (some apps send one beside the HTML) leaves the HTML to be read.
-  const text = newText(email.text?.trim() ? email.text : stripHtml(email.html ?? ""));
+  const text = newText(email.text?.trim() ? email.text : replyHtmlText(email.html ?? ""));
   const facts = replyFacts(email, text);
   const parts = email.headers.map((h) => ({ key: h.key, value: h.value }));
   // Vouched only for a message that names one sender: otherwise `from` is just the first one it names.

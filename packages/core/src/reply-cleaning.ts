@@ -4,9 +4,13 @@
 import { wordsFor } from "./numbers/period-words";
 import type { AnswerWords } from "./numbers/languages";
 
-/** Characters that show nothing and so hide a number from its reader: zero-width space, direction marks, the word joiner,
- * the byte order mark. A non-breaking space is a space. A mail app can put any of them around what a person typed. */
-const INVISIBLE = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
+/** Characters that show nothing and so hide a number from its reader: zero-width space, left-to-right and right-to-left
+ * marks, the word joiner, the byte order mark. A non-breaking space is a space. */
+const INVISIBLE = /[\u200b\u200e\u200f\u2060\ufeff]/g;
+/** Direction overrides and isolates: next to a digit they make a sender see another number than the one the text holds ("\u202e21" shows as 12). */
+const DIRECTION = /[\u202a-\u202e\u2066-\u2069]/;
+/** Ziffr's own words that a reply never holds: a Prompt, a refusal, a reply address. Text below a quote that has them is the quote, not a reply. */
+const OWN_WORDS = /for example 12\.5|What was .{1,200} for |Reply with just the number|reply\+[A-Za-z0-9_-]{32}/i;
 
 /** Whether a line opens a signature or says where the quoted message begins. */
 function endsTheReply(line: string, next: string[]): boolean {
@@ -17,7 +21,10 @@ function endsTheReply(line: string, next: string[]): boolean {
  * the German "Am … schrieb") and above a signature ("-- "), at most 5,000 characters. A message that begins with the
  * quoted one (an app that answers below it) has its words after the quoted block instead. */
 export function newText(text: string): string {
-  const lines = String(text).slice(0, 100_000).replace(INVISIBLE, "").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").split("\n");
+  const whole = String(text).slice(0, 100_000);
+  // A number with a direction override beside it may read differently to the sender: nothing is taken, so the person is asked.
+  if (/\p{N}/u.test(whole) && DIRECTION.test(whole)) return "";
+  const lines = whole.replace(INVISIBLE, "").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -26,23 +33,18 @@ export function newText(text: string): string {
   }
   const above = out.join("\n").trim();
   if (above) return above.slice(0, 5000);
-  // Nothing above the quote: the reply may stand below it, as in Thunderbird or an interleaved reply. Quoted lines
-  // and the line naming the quoted sender are skipped; a signature or a new header ends it.
+  // Nothing above the quote: the reply may stand below a real quoted block (">" lines), as in Thunderbird. Only the lines after
+  // the block's last ">" line count; with no such block, or words of Ziffr's own below it, nothing is taken.
+  let last = lines.length - 1;
+  while (last >= 0 && !/^>/.test(lines[last])) last--;
+  if (last < 0) return "";
   const below: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^>/.test(line)) continue;
-    if (namesTheQuoted(line, lines.slice(i + 1, i + 3))) { i += wrapped(line, lines.slice(i + 1, i + 3)); continue; }
-    if (/^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || /^From: .+/i.test(line)) break;
-    below.push(line);
+  for (let i = last + 1; i < lines.length; i++) {
+    if (endsTheReply(lines[i], lines.slice(i + 1, i + 3)) || /^From: .+/i.test(lines[i])) break;
+    below.push(lines[i]);
   }
-  return below.join("\n").trim().slice(0, 5000);
-}
-
-/** How many of the next lines belong to an attribution line that a mail app broke (0 when it is one line). */
-function wrapped(line: string, next: string[]): number {
-  if (attribution(line)) return 0;
-  return attribution(`${line} ${next[0] ?? ""}`) ? 1 : 2;
+  const reply = below.join("\n").trim();
+  return OWN_WORDS.test(reply) ? "" : reply.slice(0, 5000);
 }
 
 /** Whether a line, or the line and the one or two after it (a mail app wraps a long one, "On Thu … <a@b>" and "wrote:"),
@@ -154,4 +156,20 @@ export function noteFrom(lines: readonly string[]): ReplyNote | null {
   if (!all.length) return null;
   const cut = all.length > NOTE_CHARS;
   return { text: all.slice(0, NOTE_CHARS).join("").trimEnd(), cut };
+}
+
+/** The tags of a message that hide their content from the eye. */
+const HIDING = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d])|opacity\s*:\s*0(?![.\d])|aria-hidden\s*=\s*["']?true|(?:^|\s)hidden(?:\s|=|$)/i;
+
+/** A reply's HTML as plain text, in which everything quoted (from the first blockquote or quote container on) has each line
+ * marked with "> ", as in a text part, so newText cuts it. Empty when any element is hidden: what the eye does not see
+ * must not become the value. At most 1 MiB is read. */
+export function replyHtmlText(html: string): string {
+  const html1 = html.slice(0, 1024 * 1024);
+  const tags = html1.match(/<[a-z][^>]{0,2000}>/gi) ?? [];
+  if (tags.some((t) => HIDING.test(t.slice(1)))) return "";
+  const cut = html1.search(/<blockquote\b|<[a-z]+\b[^>]{0,2000}(?:gmail_quote|divRplyFwdMsg|type\s*=\s*["']?cite)/i);
+  if (cut < 0) return stripHtml(html1);
+  const quoted = stripHtml(html1.slice(cut)).split("\n").map((l) => `> ${l}`).join("\n");
+  return `${stripHtml(html1.slice(0, cut))}\n${quoted}`;
 }
