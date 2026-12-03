@@ -109,10 +109,10 @@ async function recordState(claim: Claim, resolveTxt?: TxtResolver): Promise<"ok"
   return Array.isArray(records) && txtProves(records, claim.challenge) ? "ok" : "gone";
 }
 
-/** Marks a verified claim not verified (its record is gone), tied to the claim as read; the challenge stays, so putting the same record back and checking again verifies it. */
+/** Marks a verified claim not verified (its record is gone), tied to the claim as read, also to the moment it was verified (so a stale "gone" cannot undo a re-verification made meanwhile); the challenge stays, so putting the same record back and checking again verifies it. */
 async function unverify(actor: Actor, claim: Claim): Promise<void> {
   const { error } = await db().from("publisher_domains").update({ verified_at: null })
-    .eq("id", claim.id).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("challenge", claim.sealedChallenge).is("removed_at", null).not("verified_at", "is", null);
+    .eq("id", claim.id).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("challenge", claim.sealedChallenge).is("removed_at", null).eq("verified_at", claim.verified_at as string);
   if (error) throw new Error("The domain could not be updated.");
 }
 

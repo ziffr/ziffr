@@ -9,7 +9,7 @@ import { setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { startPublisherDomain, verifyPublisherDomain } from "./publisher-domain";
 import { addMetricToReleaseList, createReleaseList, publishRelease } from "./release-lists";
-import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink, whyLinkFailed } from "./recipient-reader";
+import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink, signInWithRecipientLink, whyLinkFailed } from "./recipient-reader";
 import { eraseRecipientData, hideRecipientView, inviteRecipient, listRecipients, revokeRecipient } from "./recipients";
 import { mailboxKey } from "@ziffr/core/mail";
 import { addressHashOf, exactHashOf, INVITES_PER_HOUR, secretHash } from "./recipient-rules";
@@ -122,6 +122,20 @@ describe("the link", () => {
     expect(await redeemRecipientLink(code, asked.nonce)).not.toBeNull();
     expect(await redeemRecipientLink(code, asked.nonce)).toBeNull();
     expect(await whyLinkFailed(code, asked.nonce)).toBe("used");
+  });
+
+  it("says no longer works, not used, when this very use of the link found access ended", async () => {
+    const s = await setup();
+    const inv = await inviteRecipient(s.actor, s.list.id, "a@x.com", s.deps);
+    const asked = await requestRecipientLink("a@x.com", { network: null, base: s.deps.base, transport });
+    await new Promise((r) => setTimeout(r, 50));
+    const code = sent.filter((m) => m.to === "a@x.com").at(-1)!.text.match(/#([A-Za-z0-9_-]{43})/)![1]!;
+    await revokeRecipient(s.actor, inv.id);
+    await hideRecipientView(s.actor, inv.id);
+    expect(await signInWithRecipientLink(code, asked.nonce)).toEqual({ failed: "gone" });
+    // The link is used up now, and a second try says so; a stranger's value still hears only "gone".
+    expect(await signInWithRecipientLink(code, asked.nonce)).toEqual({ failed: "used" });
+    expect(await signInWithRecipientLink(code, "z".repeat(43))).toEqual({ failed: "gone" });
   });
 
   it("does not work after it expired, and says the same for an address that was never invited", async () => {

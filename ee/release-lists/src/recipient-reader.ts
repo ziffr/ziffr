@@ -88,6 +88,22 @@ async function makeAndSendLink(to: string, nonce: string, ctx: { base: string; t
  * the session's cookie value, or null for anything wrong, in one answer, so nothing says why. The invitations of the address
  * become active: signing in proved the mailbox. */
 export async function redeemRecipientLink(code: unknown, nonce: unknown): Promise<string | null> {
+  const r = await redeem(code, nonce);
+  return typeof r === "string" ? r : null;
+}
+
+/** Like redeemRecipientLink, but says what a failure is, for the page: the session's cookie value, or "used", "expired" or
+ * "gone". "Used" is said only when the link was already used before; a link this very call consumed and then refused (access
+ * ended, the session could not be stored) is "gone", the true thing. Like whyLinkFailed, only a holder of both the code and
+ * the asking browser's value learns more than "gone". */
+export async function signInWithRecipientLink(code: unknown, nonce: unknown): Promise<{ session: string } | { failed: "used" | "expired" | "gone" }> {
+  const r = await redeem(code, nonce);
+  if (typeof r === "string") return { session: r };
+  return { failed: r === "refused" ? "gone" : await whyLinkFailed(code, nonce) };
+}
+
+/** The session, "refused" when this call used the link up and then refused to sign in, null when the link was not usable. */
+async function redeem(code: unknown, nonce: unknown): Promise<string | "refused" | null> {
   if (!isSecret(code) || !isSecret(nonce)) return null;
   // Used in the same statement that checks it, so two requests cannot both use one link.
   const used = await db().from("recipient_sign_ins").update({ used_at: new Date().toISOString() })
@@ -95,15 +111,15 @@ export async function redeemRecipientLink(code: unknown, nonce: unknown): Promis
   if (used.error || !used.data?.length) return null;
   const { recipient_id: anchorId, workspace_id: workspaceId } = used.data[0] as { recipient_id: string; workspace_id: string };
   const anchor = await db().from("release_list_recipients").select("id, exact_hash").eq("id", anchorId).maybeSingle();
-  if (anchor.error || !anchor.data) return null;
+  if (anchor.error || !anchor.data) return "refused";
   const hash = anchor.data.exact_hash as string;
   // An address whose access ended with nothing left to see signs in to nothing.
   const rows = await rowsOf(hash);
-  if (![...accessByList(rows).values()].some((a) => a.kind !== "none")) return null;
+  if (![...accessByList(rows).values()].some((a) => a.kind !== "none")) return "refused";
   await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("exact_hash", hash).eq("status", "pending");
   const session = newSecret();
   const { error } = await db().from("recipient_sessions").insert({ token_hash: secretHash(session), workspace_id: workspaceId, recipient_id: anchorId, expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString() });
-  if (error) return null;
+  if (error) return "refused";
   return session;
 }
 

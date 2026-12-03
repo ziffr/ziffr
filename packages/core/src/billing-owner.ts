@@ -110,7 +110,10 @@ export async function cancelBillingOffer(actor: Actor): Promise<void> {
   const current = b.billing_owner_id && (await isOwner(actor.workspaceId, b.billing_owner_id)) ? b.billing_owner_id : null;
   if (current && current !== actor.personId) throw new Forbidden("Only the Billing Owner withdraws an offer.");
   if (!b.pending_billing_owner_id) return;
-  const { error } = await db().from("workspace_billing").update({ pending_billing_owner_id: null, updated_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId);
+  // Cleared only while it is still the offer that was read: an offer made meanwhile to someone else stands.
+  const { data: cleared, error } = await db().from("workspace_billing").update({ pending_billing_owner_id: null, updated_at: new Date().toISOString() })
+    .eq("workspace_id", actor.workspaceId).eq("pending_billing_owner_id", b.pending_billing_owner_id).select("workspace_id");
   if (error) throw new Error("The offer could not be withdrawn.");
+  if (!cleared?.length) throw new Refused("Billing changed meanwhile. Reload and try again.");
   await audit(actor, { kind: "billing.cancelled", object: { type: "person", id: b.pending_billing_owner_id, name: await nameOf(b.pending_billing_owner_id) }, details: {} });
 }

@@ -82,7 +82,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // A View Link page gets the page and nothing of the app around it.
+  // A View Link page, and a Recipient's page (/r), get the page and nothing of the app around it.
   if ((await headers()).get("x-ziffr-view-link") === "1") {
     return (
       <html lang="en">
