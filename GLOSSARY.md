@@ -776,6 +776,10 @@ _Avoid_: Draft share, pending share
 A secret address that shows one person's Schedule in a calendar app, as all-day entries that link into Ziffr. Anyone with the address sees what it shows, so it can leave out the Metrics' names; it shows only what its person may see now, ends when they leave the Workspace, and can be revoked by them or an Owner or Admin. Not a View Link, which shows a dashboard or deck, and not a Feed, which sends values.
 _Avoid_: iCal feed, calendar feed, calendar subscription, ICS link
 
+**Action link**:
+A secret address in a message that lets one person answer one Question, or approve or send back one Approval, without signing in. Whoever holds it acts as that person for that one thing, once, so it is checked against the live state each time: it ends when the Action closes or moves to someone else, the person leaves or is blocked, the Metric is no longer seen, the Workspace ends, the Approval moves on or is flagged as an Unusual Value, or it expires (3 days for an Approval, 7 for a Question). Approving takes a second, deliberate step, sending back a typed comment, and the person and the Owners are told when it is used. Not a Calendar Link, which shows a Schedule, nor a form link, which records values, nor a View Link, which shows a dashboard.
+_Avoid_: Magic link, one-click approval, email approval link
+
 **Group**:
 A named set of users, such as Management or Sales, that things are shared with or a Thread is limited to. Whoever joins a group gets what was shared with it. The workspace owner manages groups. Every workspace also has the group Everyone in the workspace: all its members except guests, kept up to date by itself.
 _Avoid_: Team, role, department

@@ -35,7 +35,7 @@ export function ApprovalBar({ actionId, children, current, opensWith = "choose" 
       )}
       {mode === "back" && (
         <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => sendValueBack(actionId, comment), () => "Sent back to the submitter"); }}>
-          <Textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What should they check?" aria-label="What should they check?" autoFocus />
+          <Textarea rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What should they check?" aria-label="What should they check?" autoFocus />
           <div className="flex gap-2">
             <Button type="submit" className="max-sm:h-11 max-sm:flex-1" disabled={pending || !comment.trim()}>Send back</Button>
             <Button type="button" variant="ghost" className="max-sm:h-11" onClick={() => setMode("choose")}>Cancel</Button>

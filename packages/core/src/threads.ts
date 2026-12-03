@@ -32,7 +32,7 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     const { approve, sendBack } = await import("./workflow-engine");
     if (/^\s*approved?\b/i.test(body)) { await approve(ws, actionId, authorId, source); return; }
     const back = body.match(/^\s*send back\s*:?\s*([\s\S]*)$/i);
-    if (back) { await sendBack(ws, actionId, authorId, back[1].trim(), source); return; }
+    if (back) { await sendBack(ws, actionId, authorId, back[1].trim().slice(0, 1000), source); return; }
   }
   // A Checklist Task is ticked off by "done" (the rest of the words are the note), from Ziffr, email, Slack or Telegram; any other
   // reply is only words: the Task stays open until it is ticked off (spec 0045).

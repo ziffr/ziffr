@@ -8,6 +8,7 @@ import { workspaceCipher } from "./workspace-keys";
 import { db } from "./db";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { assertMembersIn } from "./sharing";
+import { endLinksOf } from "./action-links";
 import { assertSubmittersIn } from "./metrics";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import { approve, closePeriod, confirmSelfCheck, correctSelfCheck, runWorkflows, sendBack, setLock } from "./workflow-engine";
@@ -432,6 +433,8 @@ export async function setStandIn(actor: Actor, metricId: number, submitterId: st
   await db().from("tokens").update({ stand_in_id: standInId }).eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).eq("submitter_id", submitterId).is("stands_in_for", null);
   // Whoever stood in before loses their stand-in Token at once.
   await db().from("tokens").delete().eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).eq("stands_in_for", submitterId).neq("submitter_id", standInId ?? "");
+  // A Stand-in starting ends the submitter's links to answer or approve without signing in (spec 0085, the stricter rule).
+  if (standInId && actor.workspaceId !== DEMO_WORKSPACE_ID) await endLinksOf(submitterId, "stand-in", actor.workspaceId);
 }
 
 /** People set their own away dates; owners and admins can set any member's. null clears them. */
@@ -447,7 +450,11 @@ export async function setAway(actor: Actor, personId: string, starts: string | n
   await db().from("away").delete().eq("user_id", personId);
   // Who set it is kept: Away is global, and filling in for someone opens only for Away set by them or by an Owner or Admin
   // of the Metric's Workspace (spec 0046).
-  if (starts && ends) await db().from("away").insert({ user_id: personId, starts, ends, set_by: actor.personId });
+  if (starts && ends) {
+    await db().from("away").insert({ user_id: personId, starts, ends, set_by: actor.personId });
+    // Their Stand-in takes over: links made before end, and while they are Away none opens (spec 0085).
+    if (actor.workspaceId !== DEMO_WORKSPACE_ID) await endLinksOf(personId, "away");
+  }
   // Dates only, never a reason. In the Workspace the actor acts in.
   await audit(actor, { kind: starts && ends ? "away.set" : "away.cleared", object: { type: "person", id: personId }, details: starts && ends ? { from: starts, to: ends } : {} });
 }
