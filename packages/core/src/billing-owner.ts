@@ -1,10 +1,11 @@
 // The Billing Owner (GLOSSARY: Billing Owner, Owner, Feature Access; spec 0081, ticket #1886): the one Owner whose account
 // pays for a Workspace's Feature Access. It is recorded in `workspace_billing` and moves only by consent, in two steps: the
 // Billing Owner offers (`offerBilling`), the Owner offered accepts (`acceptBilling`) or declines; the offer can be withdrawn.
-// Transferring ownership or changing a role never touches it. Stricter on purpose: when the Billing Owner is no longer an
+// Transferring ownership or changing a role never gives it to anyone; a person who stops being an Owner stops being the
+// Billing Owner (a database trigger clears it, and any offer to them), so promoting them again does not revive it. Stricter on purpose: when the Billing Owner is no longer an
 // Owner, `billingOwnerOf` answers null and the gate says "no feature" until an Owner takes billing over by an offer to
 // themselves, which they accept: billing never moves silently to whoever is next in line. An offer does not expire.
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -59,9 +60,10 @@ export async function offerBilling(actor: Actor, personId: string): Promise<void
   const current = b.billing_owner_id && (await isOwner(actor.workspaceId, b.billing_owner_id)) ? b.billing_owner_id : null;
   if (current && current !== actor.personId) throw new Forbidden("Only the Billing Owner offers billing.");
   if (!(await isOwner(actor.workspaceId, to))) throw new Forbidden("Billing goes to an Owner of this Workspace.");
-  // A row exists for every Workspace with an Owner; upsert keeps one that an erasure emptied.
-  const { error } = await db().from("workspace_billing").upsert({ workspace_id: actor.workspaceId, billing_owner_id: b.billing_owner_id, pending_billing_owner_id: to, updated_at: new Date().toISOString() });
+  // Writes only the offer, and only while the Billing Owner is still the one read: an accept in between is not undone.
+  const { data, error } = await db().rpc("workspace_billing_offer", { p_workspace: actor.workspaceId, p_expected: b.billing_owner_id, p_pending: to });
   if (error) throw new Error("The offer could not be saved.");
+  if (data !== true) throw new Refused("Billing changed meanwhile. Reload and try again.");
   await audit(actor, { kind: "billing.offered", object: { type: "person", id: to, name: await nameOf(to) }, details: {} });
 }
 

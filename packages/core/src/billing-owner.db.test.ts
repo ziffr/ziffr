@@ -36,7 +36,47 @@ describe("Billing Owner", () => {
     expect(await on(w, free)).toBe(false);
     const w2 = await ws(); const a = await w2.person("owner"); const b = await w2.person("member");
     await transferOwnership(w2.actor(a), b);
-    expect((await db().from("workspace_billing").select("billing_owner_id").eq("workspace_id", w2.id).single()).data!.billing_owner_id).toBe(a);
+    // The former Owner is an Admin now: billing is cleared, not handed to the new Owner.
+    expect((await db().from("workspace_billing").select("billing_owner_id").eq("workspace_id", w2.id).single()).data!.billing_owner_id).toBeNull();
+  });
+
+  it("is not revived when a former Billing Owner becomes an Owner again", async () => {
+    const w = await ws(); const a = await w.person("owner"); const b = await w.person("member");
+    await transferOwnership(w.actor(a), b);
+    await setRole(w.actor(b), a, "owner");
+    expect(await billingOwnerOf(w.id)).toBeNull();
+    const w2 = await ws(); const c = await w2.person("owner"); const d = await w2.person("owner");
+    await setRole(w2.actor(d), c, "admin");
+    await setRole(w2.actor(d), c, "owner");
+    expect(await billingOwnerOf(w2.id)).toBeNull();
+    // Removed, then added back as an Owner.
+    const w3 = await ws(); const e = await w3.person("owner"); await w3.person("owner");
+    await db().from("memberships").delete().eq("workspace_id", w3.id).eq("user_id", e);
+    await db().from("memberships").insert({ workspace_id: w3.id, user_id: e, role: "owner" });
+    expect(await billingOwnerOf(w3.id)).toBeNull();
+    expect((await db().from("workspace_billing").select("billing_owner_id").eq("workspace_id", w3.id).single()).data!.billing_owner_id).toBeNull();
+  });
+
+  it("clears an offer to a person who stops being an Owner", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ola = await w.person("owner");
+    await offerBilling(w.actor(sara), ola);
+    await setRole(w.actor(sara), ola, "member");
+    expect((await billingState(w.actor(sara))).pendingId).toBeNull();
+    await setRole(w.actor(sara), ola, "owner");
+    await expect(acceptBilling(w.actor(ola))).rejects.toBeInstanceOf(Forbidden);
+    expect(await billingOwnerOf(w.id)).toBe(sara);
+  });
+
+  it("writes an offer only over the Billing Owner that was read", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ola = await w.person("owner");
+    // An accept landed after the read: the expected Billing Owner (sara) is stale.
+    await offerBilling(w.actor(sara), ola); await acceptBilling(w.actor(ola));
+    const stale = await db().rpc("workspace_billing_offer", { p_workspace: w.id, p_expected: sara, p_pending: sara });
+    expect(stale.data).toBe(false);
+    expect(await billingState(w.actor(ola))).toEqual({ billingOwnerId: ola, billingOwnerIsOwner: true, pendingId: null });
+    const fresh = await db().rpc("workspace_billing_offer", { p_workspace: w.id, p_expected: ola, p_pending: sara });
+    expect(fresh.data).toBe(true);
+    expect((await billingState(w.actor(ola))).pendingId).toBe(sara);
   });
 
   it("answers off for gated features once the Billing Owner is not an Owner, until a new one accepted", async () => {
