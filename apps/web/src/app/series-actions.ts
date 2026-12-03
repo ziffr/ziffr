@@ -12,6 +12,8 @@ import { askMeNow as coreAskMeNow, type AskNowResult } from "@ziffr/core/ask-now
 import { recordOwnValue } from "@ziffr/core/record-own-value";
 import { undoOffers, type UndoOffer } from "@ziffr/core/undo-offer";
 import { undoValue } from "@ziffr/core/undo-value";
+import { Refused } from "@ziffr/core/actor";
+import { DemoReadOnly, DemoStale } from "@ziffr/core/demo";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { archiveMetric as coreArchiveMetric, restoreMetric as coreRestoreMetric } from "@ziffr/core/archived-metrics";
 import { sameNamedMetrics as coreSameNamedMetrics } from "@ziffr/core/metric-name-check";
@@ -123,6 +125,33 @@ export async function undoRecordedValue(metric: string, period: string, recordin
     const r = await undoValue(await currentActor(), { metric: String(metric), period: String(period), recording: Number(recording) });
     revalidatePath("/", "layout");
     return { empty: Boolean(r.empty) };
+  });
+}
+
+/** "Undo all": a Submitter takes back the values of one upload (GLOSSARY: Undo), one period at a time with the same
+ * `undoValue` as a single Undo, so each period's own checks decide. Says how many were undone and, in one line, why the
+ * others were not. At most 50 (what the page offers). */
+export async function undoRecordedValues(metric: string, values: { period: string; recording: number }[]): Promise<{ undone: number; failed: number; reason: string | null } | { error: string }> {
+  return attempt(async () => {
+    if (!Array.isArray(values) || values.length < 1 || values.length > 50) throw new Refused("Choose up to 50 values to undo.");
+    const actor = await currentActor();
+    let undone = 0, failed = 0, reason: string | null = null;
+    for (const v of values) {
+      try {
+        await undoValue(actor, { metric: String(metric), period: String(v?.period), recording: Number(v?.recording) });
+        undone++;
+      } catch (e) {
+        // The undo was made and only reading it back failed (core words): it is undone, so it is counted so.
+        if (e instanceof Error && e.message.startsWith("The value is undone")) { undone++; continue; }
+        // The demo refuses the whole action with its one sentence, as a single Undo does, not once per period.
+        if (e instanceof DemoReadOnly || e instanceof DemoStale) throw e;
+        failed++;
+        // Only a refusal says why in plain words; anything else is kept in the log.
+        if (e instanceof Refused) reason ??= e.message; else { console.error("Undo all:", e); reason ??= "Something went wrong. Try again."; }
+      }
+    }
+    revalidatePath("/", "layout");
+    return { undone, failed, reason };
   });
 }
 

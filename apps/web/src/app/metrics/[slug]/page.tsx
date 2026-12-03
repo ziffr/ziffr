@@ -63,7 +63,7 @@ import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
 import { MetricToolbar } from "./metric-toolbar";
 import { recordingOffer } from "@ziffr/core/record-own-value";
-import { undoOffers } from "@ziffr/core/undo-offer";
+import { undoOfferList } from "@ziffr/core/undo-offer";
 import { UndoNotes } from "./undo-value-button";
 import { fillInOffer, guestStandIns } from "@ziffr/core/fill-in-offer";
 import { canAskNow } from "@ziffr/core/ask-now";
@@ -190,7 +190,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     alertMeData({ id: metric.id, name: metric.name }, demo),
   ]));
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
-  const [fillIn, guestStandIn, undo] = await once(() => Promise.all([metric.formula || tab !== "settings" ? null : fillInOffer(actor, metric.id, wfPeriod), tab === "settings" ? guestStandIns(actor, metric.id) : Promise.resolve({} as Record<string, string>), undoOffers(actor, metric.id)]));
+  const [fillIn, guestStandIn, undo] = await once(() => Promise.all([metric.formula || tab !== "settings" ? null : fillInOffer(actor, metric.id, wfPeriod), tab === "settings" ? guestStandIns(actor, metric.id) : Promise.resolve({} as Record<string, string>), undoOfferList(actor, metric.id)]));
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
   // Its rows are read in the Overview's own Suspense (BreakdownAside), after the headline.
@@ -267,7 +267,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     above: (
       <>
         <ArchivedNote archivedAt={metric.archived_at ?? null} /><MetricTagChips actor={actor} metricId={metric.id} />
-        <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo} />
+        <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
         {/* The Description tab shows it in full, so the disclosure stands on the other tabs. */}
         {tab !== "settings" && <CalculationDisclosure note={metric.calculation_note} derived={derived} formula={formula} className="mb-3" />}
         <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />

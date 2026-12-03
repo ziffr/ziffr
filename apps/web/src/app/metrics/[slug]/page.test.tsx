@@ -39,7 +39,7 @@ vi.mock("@ziffr/core/ask-now", () => ({ canAskNow: async () => false }));
 vi.mock("@ziffr/core/workspace-settings", () => ({ workspaceProfile: async () => ({ currency: "EUR" }) }));
 vi.mock("@ziffr/core/archived-metrics", () => ({ canArchiveMetric: async () => false }));
 vi.mock("@ziffr/core/record-own-value", () => ({ recordingOffer: async () => null }));
-vi.mock("@ziffr/core/undo-offer", () => ({ undoOffers: async () => [] }));
+vi.mock("@ziffr/core/undo-offer", () => ({ undoOfferList: async () => ({ offers: [], more: 0, moreAtLeast: false }) }));
 vi.mock("./alert-me", () => ({ alertMeData: async () => null }));
 vi.mock("@ziffr/core/fill-in-offer", () => ({ fillInOffer: async () => null, guestStandIns: async () => [] }));
 vi.mock("@ziffr/core/paste-values", () => ({ pastedValueIds: async () => [] }));

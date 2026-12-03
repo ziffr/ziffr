@@ -841,7 +841,7 @@ A change to an observation proposed in an action's thread, which takes effect on
 _Avoid_: Fix, edit, amendment
 
 **Undo** (of a value):
-The sender taking back their own latest value for a metric and period within 24 hours, which restores what was there before and closes its open Approval or Self-check; a period it leaves empty is asked for again. Not once the period is locked, someone else has approved the value or a Correction was accepted: that stays a Correction. A value with a Breakdown, an imported value and a Filled-in Value cannot be undone. The undone value stays in the metric's history.
+The sender taking back their own latest value for a metric and period within 24 hours, which restores what was there before and closes its open Approval or Self-check; a period it leaves empty is asked for again. Not once the period is locked, someone else has approved the value or a Correction was accepted: that stays a Correction. A value with a Breakdown, an imported value and a Filled-in Value cannot be undone. The undone value stays in the metric's history. Values one person sent together (a bulk upload) are shown as one line with one **Undo all**; each period is still undone, and refused, on its own.
 _Avoid_: Retract, revoke, delete a value
 
 **Quick add**:

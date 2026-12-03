@@ -810,7 +810,9 @@ The demo's Metrics cannot be deleted: the demo can't be changed. Where visitors 
 
 ## Undoing a value
 
-You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything. On a phone it is one line, "You sent 12 values in the last 24 hours · Undo", that opens a sheet with each value and its own **Undo**. From 768 px wide, after many values sent at once the two newest lines show and the rest sit under "N more values you sent in the last 24 hours".
+You can take back your latest value for a period for 24 hours after sending it. On the Metric's page a line says what you sent and for which period, with **Undo**; the answer after **Record a value** offers the same button. Ziffr asks once before it undoes anything. On a phone it is one line, "You sent 12 values in the last 24 hours · Undo", that opens a sheet with each line and its own button. Lines are ordered by period, newest first. From 768 px wide the first two lines show and the rest sit under "N more values you sent in the last 24 hours".
+
+Values you sent together, such as 13 at once from a program or an assistant, are one line: "You sent 13 values for 20 Nov to 2 Dec 2026. You can undo them for 24 hours after sending." with one button, **Undo all**, followed by the count, and one question. Values you recorded for the Metric within a few seconds of each other count as one upload. Ziffr undoes each period on its own checks, then says how many were undone and how many were not and why, for instance that a period is locked. Up to 50 periods are listed at a time; when you recorded more, the page says "and N more you sent in the last 24 hours, not listed here".
 
 - What was there before comes back. If there was nothing, the period is empty again and still to be sent. On a Metric that adds up values, only your latest addition is taken off.
 - A question to approve or check that value is closed. Where the earlier value comes back, it is checked again as the Metric's **Workflow** says.
