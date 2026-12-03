@@ -1,6 +1,6 @@
 # 0086 Organisations
 
-**Status:** draft. **Tracking issue:** TRACK.
+**Status:** draft. **Tracking issue:** #1959 (tickets #1960 to #1962 for steps 1 to 3).
 
 Written after the owner's decisions of 2026-12-03 (listed below). Steps 1 to 3 are approved to build as an invisible foundation; steps 4 to 6 wait for a customer who needs them.
 
@@ -36,7 +36,7 @@ value, note, comment, dashboard or Contact in any Workspace (the line Installati
 
 ## Decisions
 
-1. **Words.** New glossary term **Organisation** (_Avoid_: Company, Tenant, Account, Enterprise, Team). The Workspace entry drops
+1. **Words.** New glossary term **Organisation** (its _Avoid_ words are listed with the term in the glossary by ticket 1). The Workspace entry drops
    "organisation" from its _Avoid_ list and keeps "no content is shared across Workspaces" until spec 0088 (Offered Metrics) is built, which then changes that sentence. The org-level role is named
    **Organisation Admin** (recommendation; "Owner" is already a Workspace Role, Billing Owner and more: do not use it a fourth time).
 2. **One Organisation per Workspace, fixed.** The link is a required column set at creation. The creator's Organisation (made on the
