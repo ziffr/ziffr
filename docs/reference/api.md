@@ -935,6 +935,61 @@ Takes back the latest value this key sent for one period, within 24 hours: what 
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Submit a table of values
+
+`POST /observations/table` · scope `values:submit`
+
+Takes a table, periods down and Metrics across, of up to 500 filled cells (at most 50 Metrics and 500 periods; null leaves a cell alone). Each cell goes the same way as a single value (see Submit a value): who submits for the Metric, its Sources, Submission Rule, Locks and Approvals all apply, and each is answered on its own in `results`, with its `row` and `column`: one that is refused, locked or not found does not stop or change the others. A Metric the key's creator does not see is answered not_found, as one that does not exist. Periods are first days, YYYY-MM-DD. A table with a wrong shape, a repeated Metric or period, or too many cells is refused whole with 422, nothing recorded. Each filled cell counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. The body may be 1 MB.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `Idempotency-Key` | header | string | no | A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metrics` | array of string (at most 50) | yes | The Metrics' slugs, one per column, each named once: 1 to 50. |
+| `rows` | array of object (at most 500) | yes | 1 to 500 periods; at most 500 filled cells in the whole table. |
+| `rows[].period` | string | yes | The period's first day, YYYY-MM-DD, as the Metrics' periods start; each day once. |
+| `rows[].values` | array of number or null (at most 50) | yes | One value per Metric, in the order of `metrics`; null leaves that cell alone, nothing is sent for it. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `results` | array of object | yes | One per filled cell, by row and then column; cells left null have none. |
+| `results[].metric` | string | yes | The slug as sent. |
+| `results[].status` | `"recorded"`, `"awaiting_approval"`, `"which_period"`, `"refused"` | yes | recorded; waiting for Approval; which_period (only with ask_which_period: nothing was recorded, send this item again with a period); or refused. |
+| `results[].detail` | string | yes | What happened, in words. |
+| `results[].period` | string | no | When taken: the period it was recorded for, YYYY-MM-DD, which is what an Undo names. |
+| `results[].value` | number | no | When taken: as `value` in the answer to a single value. |
+| `results[].code` | `"locked"`, `"period_condensed"`, `"forbidden"`, `"unprocessable"`, `"not_found"`, `"failed"` | no | Why it was refused: the code a single value answers with; not_found also for a Metric the key's creator does not see; failed when something went wrong and the value may or may not have been recorded, so look before sending it again. |
+| `results[].unusual` | object | no | As in the answer to a single value. |
+| `results[].unusual.reasons` | array of string | yes |  |
+| `results[].unusual.expected` | string | yes |  |
+| `results[].missing_period` | string | no | As in the answer to a single value. |
+| `results[].note` | object | no | Only for an item with a note: whether it was saved, and why not. A key that may not read metrics is told a reason only about its own words. |
+| `results[].note.saved` | boolean | yes |  |
+| `results[].note.cut` | boolean | no |  |
+| `results[].note.reason` | string | no |  |
+| `results[].row` | integer | yes | The cell's row in `rows`, from 0. |
+| `results[].column` | integer | yes | The cell's column in `metrics`, from 0. |
+| `results[].period_sent` | string | yes | The period as sent, YYYY-MM-DD; `period` is there only when the value was taken. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 422: `unprocessable`: the table cannot be read (shape, size, a period that is no day); the message says where. Nothing was recorded.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
+- 500: `internal`: something went wrong on the server.
+
 ## Submit several values
 
 `POST /observations` · scope `values:submit`

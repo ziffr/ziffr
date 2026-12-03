@@ -190,8 +190,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `installPack` (packs.ts): Packs
 - `listInstalledPacks` (packs.ts): Packs
 - `packLogo` (brand-logo.ts): Packs
-- `previewValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
-- `recordPastedValues` (paste-values.ts): pasting a table of values (the API takes values one by one)
+- `previewValues` (paste-values.ts): the Paste values page's preview, for a signed-in person who pastes spreadsheet text; a program sends a table of values with `POST /api/v1/observations/table`, with the rules of one value for each cell, and has no preview to confirm
+- `recordPastedValues` (paste-values.ts): the Paste values page for a signed-in person, recording through their own Tokens as the web form; a program sends a table of values with `POST /api/v1/observations/table`, which records through the key's creator's own Token as the API, with the API Source
 - `candidatesOf` (capture.ts): the capture operation's own read of the acting person's Metrics, shared with the Metric offer; a program lists its Metrics with its Access Key
 - `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
 - `metricOffer` (metric-offer.ts): what a way in offers a person for a value that fits no Metric (spec 0077); it changes nothing, and a program creates a Metric with its Access Key
