@@ -6,6 +6,7 @@ import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
 import { DEFAULT_ANSWER_LANGUAGES } from "./numbers/languages";
 import { findPeriodWords, wordsFor, type PeriodWords } from "./numbers/period-words";
 import { periodStart, type YearStart } from "./periods";
+import { isGreeting, isSignature } from "./reply-cleaning";
 import type { Period } from "./types";
 
 export { ANSWER_LANGUAGES, DEFAULT_ANSWER_LANGUAGES, type AnswerWords } from "./numbers/languages";
@@ -139,10 +140,14 @@ export function readAnswer(text: string, ctx: AnswerContext): AnswerReading {
 
   // A year on its own is the value when it is the whole answer: "2026" in reply to "How many visitors?". Nothing
   // else is left, so there is no other number either.
-  // Also when words stand beside it ("about 2000", "2000 EUR", a signature) and the year is not this year's or a
-  // neighbour's: nobody names a year that far from today, so it is the number they meant ("2000" saved).
-  const far = words.length === 1 && lone(words[0]) && Math.abs(Number(words[0].text) - Number(today.slice(0, 4))) > 1;
-  if (words.length === 1 && lone(words[0]) && (far ? numbers.length === 0 : !/[\p{L}\p{N}]/u.test(rest))) {
+  // A sign before it ("-2000") is asked back, never dropped. Also, for a Metric shorter than a year, when only known
+  // filler stands beside a year that is not this year's or a neighbour's ("about 2000", "2000 EUR", "Hi, 2000", "Sent
+  // from my iPhone"): nobody names a year that far from today. Any other word ("until 2028", "not 2000", "2030?")
+  // still asks back.
+  const signed = words.length === 1 && lone(words[0]) && /[-−+]\s?$/u.test(text.slice(0, words[0].from));
+  const far = words.length === 1 && lone(words[0]) && ["day", "week", "month"].includes(ctx.period)
+    && Math.abs(Number(words[0].text) - Number(today.slice(0, 4))) > 1 && numbers.length === 0 && onlyFiller(rest, languages);
+  if (words.length === 1 && lone(words[0]) && !signed && (far || !/[\p{L}\p{N}?]/u.test(rest))) {
     const value = readNumber(words[0].text, ctx.style)!;
     return { ok: true, value, period: ctx.promptPeriod ?? current, named: null };
   }
@@ -180,6 +185,18 @@ export function readAnswer(text: string, ctx: AnswerContext): AnswerReading {
   const [n] = numbers;
   if (n.value === null) return { ok: false, reason: "unreadable_number", text: n.text };
   return { ok: true, value: n.value, period, named };
+}
+
+// Words that carry no meaning beside a number: an approximation and a currency.
+const FILLER = /(?<![\p{L}\p{N}])(?:about|approx\.?|approximately|around|circa|ca\.?|ungefähr|etwa|rund|zirka|eur|euros?|usd|chf|gbp|dollars?|pounds?)(?![\p{L}\p{N}])|[€$£~]/giu;
+
+/** Whether what is left of an answer beside its number is only filler: an approximation word, a currency, a greeting
+ * or a mail app's signature line. */
+function onlyFiller(rest: string, languages: readonly string[]): boolean {
+  return rest.split("\n").every((raw) => {
+    const line = raw.trim();
+    return !line || isGreeting(line, languages) || isSignature(line, languages) || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(line.replace(FILLER, " ").replace(/[.,]/g, ""));
+  });
 }
 
 /** The Metric's period that period words name: the same span, or a day inside one ("yesterday" for a weekly

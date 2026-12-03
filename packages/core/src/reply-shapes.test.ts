@@ -2,6 +2,7 @@
 // cleaning of what was written now and the reply reader, for a weekly Metric in euros, without a database.
 import PostalMime from "postal-mime";
 import { describe, expect, it } from "vitest";
+import { readAnswer } from "./numbers";
 import { newText, stripHtml } from "./reply-cleaning";
 import { readReply, type ReplyFigure } from "./reply-reader";
 
@@ -27,7 +28,7 @@ describe("a number as a person writes it", () => {
   it.each([
     ["2000", 2000], ["2,000", 2000], ["2000 €", 2000], ["€2000", 2000], ["2000€", 2000], ["12.5", 12.5], ["2k", 2000],
     ["about 2000", 2000], ["ca. 2000", 2000], ["2000 EUR", 2000], ["2000 Euro", 2000], ["Hi,\n\n2000\n\nSent from my iPhone", 2000],
-    ["2000\n\nVon meinem iPhone gesendet", 2000], ["1500 saved", 1500],
+    ["2000\n\nVon meinem iPhone gesendet", 2000],
   ])("%j is %s", (text, value) => expect(valueOf(text)).toBe(value));
   it("reads 2.000 by the Workspace's Number Style: a group of thousands in German, a decimal in English", () => {
     expect(valueOf("2.000", "1.234,5")).toBe(2000);
@@ -35,6 +36,18 @@ describe("a number as a person writes it", () => {
   });
   it("still asks about a year beside words that are near today's", () => {
     expect(read("2026 saved")).toMatchObject({ kind: "not_read" });
+  });
+  // The far-year rule is for a Metric shorter than a year and known filler only; any other word, a sign or a question mark asks back.
+  it.each([
+    "on leave until 2028", "2020 report later", "back in 2019, sorry", "not 2000", "2030?", "see 2020 report", "-2000", "−2020","about 2000 maybe",
+  ])("asks back for %j", (text) => {
+    for (const period of ["week", "month"] as const) expect(readAnswer(text, { style: "1,234.5", today: "2026-12-03", period, yearStart: 1, promptPeriod: "2026-11-30" }).ok).toBe(false);
+  });
+  it.each(["figures for 2020", "2000 EUR", "about 2000", "Hi, 2000"])("asks back on a yearly Metric for %j", (text) => {
+    expect(readAnswer(text, { style: "1,234.5", today: "2026-12-03", period: "year", yearStart: 1, promptPeriod: "2026-01-01" }).ok).toBe(false);
+  });
+  it.each(["about 2000", "2000 EUR", "Hi, 2000", "2000\n\nSent from my iPhone", "about 2000."])("reads %j as 2000 on a monthly Metric", (text) => {
+    expect(readAnswer(text, { style: "1,234.5", today: "2026-12-03", period: "month", yearStart: 1, promptPeriod: "2026-11-01" })).toMatchObject({ ok: true, value: 2000 });
   });
   it("asks back, in words, when there is no number to read", () => {
     expect(read("two thousand")).toMatchObject({ kind: "not_read", reading: { reason: "no_number" } });
