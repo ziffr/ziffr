@@ -100,6 +100,8 @@ describe("ask, confirm and keep", () => {
     await expect(confirmAccountDeletion(w.actor(me), code)).rejects.toBeInstanceOf(Refused);
     await keepMyAccount(w.actor(me));
     expect(await myAccountDeletion(w.actor(me))).toBeNull();
+    // Keeping does not reset the day's count of codes.
+    expect(await wait(me)).toMatchObject({ codes_sent: 1, confirmed_at: null, path: null, run_at: null });
     await keepMyAccount(w.actor(me));
   });
 
@@ -115,7 +117,9 @@ describe("ask, confirm and keep", () => {
     const wrong = "123456";
     for (let i = 0; i < DELETION_CODE_TRIES; i++) await expect(confirmAccountDeletion(w.actor(me), wrong)).rejects.toThrow();
     await expect(confirmAccountDeletion(w.actor(me), wrong)).rejects.toThrow(/ended/);
-    expect(await wait(me)).toBeNull();
+    // The row stays: it holds the day's count of codes.
+    expect(await wait(me)).toMatchObject({ codes_sent: 2 });
+    await letItAgeOut(me);
     await requestAccountDeletion(w.actor(me));
     // The newest code is the one in the mailbox that works; an expired one ends.
     await db().from("account_deletions").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", me).throwOnError();

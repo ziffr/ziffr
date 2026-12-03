@@ -451,6 +451,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
+- `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `deleteUserAccount` (installation-account-deletion.ts): Installation administration at the screen, the address typed to confirm; a key never deletes an account (spec 0071)
 - `blockUser` (installation-users.ts): Installation administration at the screen; a key never blocks a person (spec 0066)
