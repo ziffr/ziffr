@@ -107,6 +107,16 @@ export async function redeemRecipientLink(code: unknown, nonce: unknown): Promis
   return session;
 }
 
+/** Why a link that did not sign in did not: "used", "expired" or "gone". Only a caller that holds both the link's code and the
+ * asking browser's value learns more than "gone", so it tells nobody whether an address is known. */
+export async function whyLinkFailed(code: unknown, nonce: unknown): Promise<"used" | "expired" | "gone"> {
+  if (!isSecret(code) || !isSecret(nonce)) return "gone";
+  const found = await db().from("recipient_sign_ins").select("used_at, expires_at").eq("code_hash", secretHash(code)).eq("nonce_hash", secretHash(nonce)).maybeSingle();
+  if (found.error || !found.data) return "gone";
+  if (found.data.used_at) return "used";
+  return new Date(found.data.expires_at as string).getTime() <= Date.now() ? "expired" : "gone";
+}
+
 /** The Recipient a session cookie's value belongs to, or null (also for one that ended, expired or whose address was erased). */
 export async function recipientFromSession(session: unknown): Promise<RecipientActor | null> {
   if (!isSecret(session)) return null;
