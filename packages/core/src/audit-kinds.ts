@@ -35,6 +35,7 @@ export const AUDIT_KINDS = {
   "action_link.opened": "opened, for the first time, a link to answer or approve, of",
   "action_link.acted": "used a link to answer or approve, as",
   "action_link.revoked": "ended the links to answer or approve, of",
+  "action_link.allowed": "allowed links to answer or approve again, for",
   "action_link.reopened": "reopened a Question that was answered through a link",
   "calendar_link.made": "made a Calendar Link for",
   "schedule.read": "read the Schedule of",

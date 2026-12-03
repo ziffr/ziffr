@@ -78,6 +78,7 @@ const OUTSIDE: readonly string[] = [
   "act/action-link-actions:actOnLink",
   "act/action-link-actions:openLink",
   "act/action-link-actions:reportNotMe",
+  "act/action-link-actions:allowLinksAgain",
   "act/action-link-actions:reopenLinkedQuestion",
   "actions:setViewer",
   "auth-actions:acceptInvite",

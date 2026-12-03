@@ -113,6 +113,7 @@ const CASES: Record<string, Case> = {
   "act/action-link-actions:actOnLink": { outside: "acts through a link in a message of a real Workspace; the core refuses the demo Workspace" },
   "act/action-link-actions:openLink": { outside: "opens a link in a message of a real Workspace; the core finds none in the demo Workspace" },
   "act/action-link-actions:reportNotMe": { outside: "ends one's own links of a real Workspace; the demo has none and the core refuses" },
+  "act/action-link-actions:allowLinksAgain": { outside: "allows one's own links again in a real Workspace; the demo has none to allow" },
   "act/action-link-actions:reopenLinkedQuestion": { outside: "reopens an answer given through a link; the demo has none and the core refuses" },
   "auth-actions:switchWorkspace": { outside: "chooses one's own Workspace: a cookie" },
   "auth-actions:acceptInvite": { outside: "joins a real Workspace by its invitation" },

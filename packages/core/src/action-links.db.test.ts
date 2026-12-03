@@ -314,8 +314,8 @@ describe("the hardening of part 1 (#1877)", () => {
     const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     await setAway(b.w.actor(b.ben), b.ben, day(-1), day(2));
     expect(await openActionLink(b.link.code, ADDR)).toEqual(gone);
-    const again = (await makeActionLink(b.w.id, b.actionId, b.sara))!;
-    expect(await openActionLink(again.code, ADDR)).toEqual(gone);
+    // No new link is made for someone who is Away, either.
+    expect(await makeActionLink(b.w.id, b.actionId, b.sara)).toBeNull();
   });
 
   it("stops when an Approval moves to the next step", async () => {
@@ -342,8 +342,8 @@ describe("the hardening of part 1 (#1877)", () => {
     const { w, sara, ben, actionId, link } = await question();
     const page = await opens(link.code);
     await actOnActionLink(link.code, page.token, { kind: "answer", text: "Not Ben" }, ADDR);
-    expect(await linkUseOn(w.actor(ben, "member"), actionId)).toEqual({ mine: true, canReopen: false });
-    expect(await linkUseOn(w.actor(sara, "owner"), actionId)).toEqual({ mine: false, canReopen: true });
+    expect(await linkUseOn(w.actor(ben, "member"), actionId)).toEqual({ mine: true, canReopen: false, off: false });
+    expect(await linkUseOn(w.actor(sara, "owner"), actionId)).toEqual({ mine: false, canReopen: true, off: false });
     await expect(reportLinkNotMe(w.actor(sara, "owner"), actionId)).rejects.toBeInstanceOf(Forbidden);
     await expect(reopenAfterLink(w.actor(ben, "member"), actionId)).rejects.toBeInstanceOf(Forbidden);
     await reportLinkNotMe(w.actor(ben, "member"), actionId);
