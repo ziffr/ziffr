@@ -46,8 +46,8 @@ export async function mailDeletionConfirmed(personId: string, runAt: string, pat
       "To keep a copy of numbers you entered, ask the Owner of your Workspace for a Workspace Export before that day. After it, your sign-in and your details are gone and cannot be brought back.",
       "If you did not ask for this, choose Keep my account at once.",
     ], { label: "Keep my account", url }, transport);
-  } catch (e) {
-    console.error("Account deletion: the confirmation email was not sent", e instanceof Error ? e.message : "");
+  } catch {
+    console.error("Account deletion: the confirmation email was not sent"); // never the error text: it may hold the address
   }
 }
 
@@ -91,8 +91,8 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
       what,
       "Nothing was removed and you can keep using Ziffr as before.",
     ], { label: "Open your profile", url: `${await site()}/settings/profile` }, transport);
-  } catch (e) {
-    console.error("Account deletion: the refusal email was not sent", e instanceof Error ? e.message : "");
+  } catch {
+    console.error("Account deletion: the refusal email was not sent"); // never the error text: it may hold the address
   }
 }
 

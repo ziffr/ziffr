@@ -168,7 +168,7 @@ export async function confirmAccountDeletion(actor: Actor, typed: string, transp
   const real = Buffer.from(row.code_hash as string);
   if (given.length !== real.length || !timingSafeEqual(given, real)) throw new Refused("That code is not right.");
   const runAt = new Date(Date.now() + (plan.path === "later" ? DELETION_WAIT_DAYS * 86_400_000 : 0)).toISOString();
-  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
+  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null, reminder_sent_at: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
   if (e2 || !done?.length) throw new ServerFault(FAILED);
   // The email says the day and how to keep the account; if it cannot go, the request stands (every page shows the day).
   await mailDeletionConfirmed(personId, runAt, plan.path, transport);
@@ -264,7 +264,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // The address goes with the person, so it is kept sealed for the last email first (nothing is kept without email).
     const notice = await keepAddressForLastEmail(personId);
     await erasePerson({ personId });
-    await noticeErased(notice);
+    await noticeErased(notice).catch(() => {}); // the person is erased already: a failed last note is not a failed run
   } catch {
     return await stop("failed", false);
   }

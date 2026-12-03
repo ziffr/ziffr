@@ -3,7 +3,7 @@
 // after the erasing, which is sent once, holds nothing personal, and leaves no address behind.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { confirmAccountDeletion, requestAccountDeletion, runAccountDeletion, runDueAccountDeletions } from "./account-deletion";
+import { confirmAccountDeletion, keepMyAccount, requestAccountDeletion, runAccountDeletion, runDueAccountDeletions } from "./account-deletion";
 import { noticeId, sendLastEmails } from "./account-deletion-mail";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
@@ -57,6 +57,18 @@ describe("the emails", () => {
     expect((await mailsTo(email)).filter((m) => /tomorrow/.test(m.Subject))).toHaveLength(1);
     // Keeping the account sends nothing more and nothing is deleted.
     expect((await db().from("profiles").select("id").eq("id", me).maybeSingle()).data).not.toBeNull();
+  });
+
+  it("confirming again after Keep my account clears the sent reminder, so the day-before reminder goes again", async () => {
+    const w = await ws("Shared"); await w.person("owner"); const me = await w.person("member"); const email = await signsIn(me);
+    await confirmedByCode(w, me, email);
+    await db().from("account_deletions").update({ reminder_sent_at: new Date().toISOString() }).eq("person_id", me).throwOnError();
+    await keepMyAccount(w.actor(me));
+    // The 60-second gap between codes is not what is tested here.
+    await db().from("account_deletions").update({ asked_at: new Date(Date.now() - 120_000).toISOString() }).eq("person_id", me).throwOnError();
+    await confirmedByCode(w, me, email);
+    const { data } = await db().from("account_deletions").select("reminder_sent_at").eq("person_id", me).single();
+    expect(data?.reminder_sent_at).toBeNull();
   });
 
   it("an Owner is told to hand over or delete first, and nothing else", async () => {
