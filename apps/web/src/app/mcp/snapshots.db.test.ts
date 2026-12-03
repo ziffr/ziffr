@@ -16,7 +16,7 @@ afterAll(() => { process.env.ZIFFR_REMOTE_MCP = before; });
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const json = (r: unknown) => JSON.parse((r as { content: { text: string }[] }).content[0].text);
 
-it("lists, reads and takes Snapshots as the key's creator, and offers no View Link tool", async () => {
+it("lists, reads and takes Snapshots as the key's creator, and offers no tool to make a View Link", async () => {
   const w = await workspace(); cleanups.push(w.cleanup);
   const sara = await w.person("owner");
   const rev = await w.metric(sara, { name: "Revenue" }); await w.value(rev.id, "2026-10-01", 100);
@@ -28,7 +28,8 @@ it("lists, reads and takes Snapshots as the key's creator, and offers no View Li
   await client.connect(transport); cleanups.push(() => client.close());
   const names = (await client.listTools()).tools.map((t) => t.name);
   expect(names).toEqual(expect.arrayContaining(["list_snapshots", "get_snapshot", "take_snapshot"]));
-  expect(names.filter((n) => /view_link|link/.test(n))).toEqual([]);
+  // Listing and revoking View Links is offered (#1729); making one never is, because its secret would pass through the model.
+  expect(names.filter((n) => /link/.test(n)).sort()).toEqual(["list_view_links", "revoke_view_link"]);
   const taken = json(await client.callTool({ name: "take_snapshot", arguments: { dashboard_id: dash, kind: "month", start: "2026-10-01" } })).snapshot;
   expect(taken).toMatchObject({ dashboard: dash, label: "October 2026", shown: false });
   expect(json(await client.callTool({ name: "list_snapshots", arguments: { dashboard_id: dash } })).snapshots.map((s: { id: number }) => s.id)).toEqual([taken.id]);
