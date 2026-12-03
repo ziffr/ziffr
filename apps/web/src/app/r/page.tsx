@@ -30,8 +30,9 @@ export default async function RecipientReaderPage() {
         <section key={l.id} className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{l.name}</h2>
           {l.from && <p className="text-sm text-muted-foreground">From {l.from}</p>}
+          {l.ended && <p className="text-sm text-muted-foreground">This list has ended. Nothing new will be released on it.</p>}
           {l.frozenAt && <p className="text-sm text-muted-foreground">Your access ended on <span className="whitespace-nowrap">{new Date(l.frozenAt).toISOString().slice(0, 10)}</span>. This is what you could see until then.</p>}
-          {l.numbers.length === 0 && !l.frozenAt && <p className="rounded-lg border p-3 text-sm text-muted-foreground">Nothing has been released on this list yet. New numbers show here when {l.from ?? "the sender"} releases them.</p>}
+          {l.numbers.length === 0 && !l.frozenAt && !l.ended && <p className="rounded-lg border p-3 text-sm text-muted-foreground">Nothing has been released on this list yet. New numbers show here when {l.from ?? "the sender"} releases them.</p>}
           {l.numbers.map((n) => (
             <article key={n.name} className="flex flex-col gap-2 rounded-lg border p-3">
               <h3 className="text-base font-medium">{n.name}</h3>

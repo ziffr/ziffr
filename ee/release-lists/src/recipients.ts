@@ -37,7 +37,7 @@ async function ownRecipient(actor: Actor, recipientId: unknown): Promise<{ id: s
   const { data, error } = await db().from("release_list_recipients").select("id, list_id, exact_hash, status").eq("workspace_id", actor.workspaceId).eq("id", recipientId).maybeSingle();
   if (error) throw new Error("The Recipient could not be read.");
   if (!data) throw new Forbidden();
-  await ownList(actor, data.list_id);
+  await ownList(actor, data.list_id, { allowEnded: true });
   return data as { id: string; list_id: string; exact_hash: string; status: string };
 }
 
@@ -118,9 +118,14 @@ export async function hideRecipientView(actor: Actor, recipientId: string): Prom
 export async function eraseRecipientData(actor: Actor, recipientId: string): Promise<number> {
   assertOwner(actor);
   const row = await ownRecipient(actor, recipientId);
-  const ids = await ownerListIds(actor);
+  // The lists this Owner may manage: their own and the ended lists of this Workspace (ownRecipient passed for the row's list).
+  const ended = await db().from("release_lists").select("id").eq("workspace_id", actor.workspaceId).is("owner_id", null);
+  if (ended.error) throw new Error("The lists could not be read.");
+  const ids = [...new Set([...(await ownerListIds(actor)), ...(ended.data ?? []).map((l) => l.id as string), row.list_id])];
   const { data, error } = await db().from("release_list_recipients").delete().eq("exact_hash", row.exact_hash).in("list_id", ids).select("id");
   if (error) throw new Error("The Recipient's data could not be erased.");
+  // Nothing erased is no success: the Recipient must not be told, or believe, that their data went.
+  if (!data?.length) throw new Refused("This Recipient's data could not be erased.");
   // Their notice rows (which hold the hash of the address) go with their Recipient rows, by a trigger; the ledger of notices (the budget) is never touched.
   return data?.length ?? 0;
 }
@@ -128,7 +133,7 @@ export async function eraseRecipientData(actor: Actor, recipientId: string): Pro
 /** The Recipients of one of the Owner's lists, newest first, with who confirmed how much. Owner only; reading never needs the feature. */
 export async function listRecipients(actor: Actor, listId: string): Promise<RecipientView[]> {
   assertOwner(actor);
-  const list = await ownList(actor, listId);
+  const list = await ownList(actor, listId, { allowEnded: true });
   const { data, error } = await db().from("release_list_recipients").select("id, email, status, created_at, activated_at, revoked_at, hidden_at, invited_mail_at").eq("workspace_id", actor.workspaceId).eq("list_id", list.id).in("status", ["pending", "active", "revoked"]).order("created_at", { ascending: false }).order("id");
   if (error) throw new Error("The Recipients could not be read.");
   const rows = await openRows("release_list_recipients", actor.workspaceId, (data ?? []) as Record<string, unknown>[]);

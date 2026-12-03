@@ -18,6 +18,7 @@ Only an Owner has this page, and only where your plan includes Release Lists; ot
 **Recipients.** Under each list, type one email address and press **Invite**. Ziffr checks your domain again, your plan's number of Recipients and a limit per hour; if one stops you, it says which in plain words. Each Recipient is shown with where they stand: invited and not signed in yet, signed in, access ended, or access ended with everything hidden. It also says whether the invitation email went out. Sometimes the invitation is saved but no email goes out; then the page says so, and you share the link to `/r` yourself. Inviting is hidden when your plan no longer includes Release Lists; everything below still works.
 
 - **Revoke access** asks you to confirm. The Recipient keeps what was published up to now, unless you tick **Also hide everything now**.
+- **If the Owner is deleted.** When the person who owns a list deletes their account, the list and its Releases stay, because the numbers are the Workspace's, and their name goes. The list is marked as ended: it publishes and tells nobody, and nothing can be added to it. Another Owner of the Workspace still sees it on this page and can withdraw a Release. If the Workspace itself is deleted, everything goes.
 - **Hide everything now** appears for a Recipient whose access ended and who still sees what was published. It cannot be undone.
 - **Erase this Recipient's data** asks you to confirm. Their address and confirmations are deleted from all your lists, all their access ends, and this cannot be undone.
 
@@ -42,3 +43,5 @@ Press **I have taken note of this number** under a current number. Ziffr keeps w
 ## When your access ends
 
 If the Owner ends your access, you keep what you could see up to that moment, marked with the date, and nothing released later, and you cannot confirm. The Owner may also hide everything at once, and then you see nothing. If your data is erased, your access ends entirely.
+
+If the Owner's account is deleted, the list has ended: you keep every Release you were given and see "This list has ended". Nothing new will be released on it.
