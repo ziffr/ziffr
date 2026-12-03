@@ -336,7 +336,6 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setMyBusinessFunction",
     "settings-actions:requestAccountDeletion",
     "settings-actions:confirmAccountDeletion",
-    "settings-actions:keepMyAccount",
     "settings-actions:requestWorkspaceDeletion",
     "settings-actions:cancelWorkspaceDeletion",
     "settings-actions:setMySettableLimit",
@@ -440,6 +439,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
  * (`checkDemoBudget`) and its words by the text rules (`demo-visitor-words.ts`) in the web app's `attemptAsVisitor`, and
  * the database lets it through only for a demo visit. */
 const OPEN: readonly string[] = [
+  // Keep my account: touches only the person's own deletion row (#1948).
+  "settings-actions:keepMyAccount",
   // Ticket 8: the work around a value.
   "actions:decideCorrection",
   "connector-actions:recordSimulatedTicketClose",
