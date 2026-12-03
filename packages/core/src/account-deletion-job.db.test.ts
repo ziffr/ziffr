@@ -154,6 +154,35 @@ describe("the job", () => {
     expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(0);
   });
 
+  it("decides the way again: confirmed as now, but a shared Workspace came since, so the day moves seven days out and nothing is removed", async () => {
+    const w = await ws("Now to later"); const me = await w.person("member");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "now"); // alone in the Workspace when confirmed
+    await w.person("owner"); // someone else joined before the job ran
+    expect(await runAccountDeletion(me)).toBe("postponed");
+    const row = await wait(me);
+    expect(row).toMatchObject({ path: "later", run_started_at: null, refused: null });
+    expect(new Date(row!.run_at as string).getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+  });
+
+  it("a stop part-way tells the person what was done, not that nothing was removed", async () => {
+    const a = await ws("A removed"); const b = await ws("B owner");
+    const me = await a.person("member"); await a.person("owner");
+    await db().from("memberships").insert({ workspace_id: b.id, user_id: me, role: "member" }).throwOnError();
+    await b.person("owner");
+    const { email } = await signsIn(me);
+    await confirmed(me, "later");
+    // A is handled first (by name); in B they become an Owner after A's removal began.
+    beforeRemoval.run = async () => { await db().from("memberships").update({ role: "owner" }).eq("workspace_id", b.id).eq("user_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("refused");
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}" subject:"was not deleted"`)}`)).json() as { messages: { ID: string }[] };
+    const mail = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json() as { Text: string };
+    expect(mail.Text).not.toContain("Nothing was removed");
+    expect(mail.Text).toContain("you were signed out and you were removed from 1 Workspace");
+  });
+
   it("Keep works when no run holds the request or the lease has lapsed", async () => {
     const w = await ws("Lapsed"); const me = await w.person("member"); await w.person("owner");
     await confirmed(me, "later");

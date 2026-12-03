@@ -59,9 +59,10 @@ async function namesOnlyTheirs(personId: string): Promise<{ workspace_id: string
  * The intake rows from this mailbox that matched nobody, each with the sender to keep instead. The sender is sealed and
  * has no address key, so every unmatched row is opened and compared; a Workspace whose key does not open is passed over.
  */
-async function unmatchedIntake(mailbox: string): Promise<{ id: number; sender: string }[]> {
+async function unmatchedIntake(mailbox: string, stillMine?: () => Promise<void>): Promise<{ id: number; sender: string }[]> {
   const found: { id: number; sender: string }[] = [];
   for (let after = 0; ;) {
+    await stillMine?.(); // a long scan keeps the caller's job lease alive, or stops when it is lost
     const { data, error } = await db().from("intake_log").select("id, workspace_id, sender")
       .is("sender_id", null).neq("workspace_id", DEMO_WORKSPACE_ID).gt("id", after).order("id").limit(1000);
     if (error) throw new ServerFault(FAILED);
@@ -88,7 +89,7 @@ export type Erased = "deleted" | "kept";
  * finished only when the sign-in service no longer knows the person. Refused while they are a member of a Workspace, and
  * for the only Installation Admin of an Installation other people use.
  */
-export async function erasePerson(actor: InstallationActor): Promise<Erased> {
+export async function erasePerson(actor: InstallationActor, opts?: { stillMine?: () => Promise<void> }): Promise<Erased> {
   const id = String(actor?.personId ?? "");
   if (!id || id.length > PERSON_ID_MAX) throw new Forbidden();
   // The Personal Webhooks that ended with their place somewhere reach the Audit Log before the notes of it go.
@@ -99,7 +100,7 @@ export async function erasePerson(actor: InstallationActor): Promise<Erased> {
   const address = (who.email as string | null) ?? null;
   const mailbox = address ? mailboxKey(address) : null;
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
-  const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox) : [] };
+  const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
   const { data, error } = await db().rpc("erase_person", {
     p_person: id,
     p_address: address,
