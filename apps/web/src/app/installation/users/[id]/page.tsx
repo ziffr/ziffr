@@ -1,5 +1,5 @@
 // One person (spec 0084 ticket B6; GLOSSARY: User, Blocked User, Installation Admin, Role, View Link, Webhook, Feed): their
-// account facts, their Workspaces with their Role, counts of what they made and the Installation's audit lines about them,
+// account facts, the Workspaces they own and counts of their Roles, counts of what they made and the Installation's audit lines about them,
 // for Installation Admins only. Nothing a Workspace holds is read, and the page asks the core again.
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,17 +31,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </dl>
         </section>
         <section aria-labelledby="workspaces" className="rounded-[var(--radius-card)] border border-border p-4">
-          <h2 id="workspaces" className="mb-2 font-medium">Their Workspaces</h2>
+          <h2 id="workspaces" className="mb-2 font-medium">Workspaces they own</h2>
           {u.workspaces.length ? (
             <ul className="divide-y divide-border">
               {u.workspaces.map((w) => (
                 <li key={w.workspaceId} className="flex items-center justify-between gap-3 py-1.5">
                   <Link href={`/installation/workspaces/${w.workspaceId}`} className="min-w-0 truncate underline-offset-2 hover:underline">{w.name}</Link>
-                  <PanelBadge>{w.role[0].toUpperCase() + w.role.slice(1)}</PanelBadge>
+                  <PanelBadge>Owner</PanelBadge>
                 </li>
               ))}
             </ul>
-          ) : <p className="text-muted-foreground">They belong to no Workspace.</p>}
+          ) : <p className="text-muted-foreground">They own no Workspace.</p>}
+          <p className="mt-2 text-muted-foreground fig">All Roles: {u.roles.owner} Owner, {u.roles.admin} Admin, {u.roles.member} Member, {u.roles.guest} Guest. Only Workspaces they own are named.</p>
         </section>
         <section aria-labelledby="made" className="rounded-[var(--radius-card)] border border-border p-4">
           <h2 id="made" className="mb-1 font-medium">Things they made</h2>

@@ -75,16 +75,18 @@ export async function rolesOfWorkspaces(ids: string[]): Promise<Map<string, Role
 
 /** One page of Workspaces by name, found by a part of their name or of an Owner's name or address, and whether their
  * limits are Ziffr Cloud's to set. Installation Admins only. */
-export async function installationWorkspaces(actor: InstallationActor, query: { search?: unknown; page?: unknown; filter?: unknown } = {}, now = new Date()): Promise<PanelPage<InstallationWorkspace> & { limitsPinned: boolean; filters: WorkspaceFilter[] }> {
+export async function installationWorkspaces(actor: InstallationActor, query: { search?: unknown; page?: unknown; filter?: unknown; workspaceId?: string } = {}, now = new Date()): Promise<PanelPage<InstallationWorkspace> & { limitsPinned: boolean; filters: WorkspaceFilter[] }> {
   await assertInstallationAdmin(actor);
   await syncDefaultLimit();
   const settings = await settingsInEffect();
   const keeps = trialThen(settings) === "keep";
   const graceNow = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
   const filters = knownFilters(WORKSPACE_FILTERS, query.filter);
+  // `workspaceId` is for the detail page: one row by id. It must be a UUID before it reaches the database.
+  if (query.workspaceId !== undefined && !UUID.test(query.workspaceId)) throw new Forbidden();
   const page = await panelPage<WorkspaceRow, InstallationWorkspace>(
     query, WORKSPACES_PER_PAGE,
-    (search, offset) => db().rpc("installation_workspaces", { p_search: search, p_filters: filters, p_limit: WORKSPACES_PER_PAGE, p_offset: offset }),
+    (search, offset) => db().rpc("installation_workspaces", { p_search: search, p_filters: filters, p_limit: WORKSPACES_PER_PAGE, p_offset: offset, p_workspace_id: query.workspaceId ?? null }),
     async (found) => {
       const ids = found.map((w) => w.workspace_id);
       const [limits, owners, shut, roles] = await Promise.all([limitRows(found), ownersOf(ids), closedByAdmin(ids), rolesOfWorkspaces(ids)]);

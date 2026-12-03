@@ -2,7 +2,7 @@
 // Installation Admin, User, Workspace, Role): only Installation Admins read them, an unknown filter word does nothing, the
 // demo and Practice Workspaces are never listed or opened, and what comes back is account facts and counts, no content.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { installationUserDetail, installationWorkspaceDetail } from "./installation-details";
@@ -14,19 +14,24 @@ import { installationAdmin, workspace } from "./test/db-fixtures";
 const cleanups: (() => Promise<unknown>)[] = [];
 const accounts: string[] = [];
 let admin: Awaited<ReturnType<typeof installationAdmin>>;
+const admins: Awaited<ReturnType<typeof installationAdmin>>[] = [];
 const savedAdmins = process.env.ZIFFR_INSTALLATION_ADMINS;
 
-beforeAll(async () => { delete process.env.ZIFFR_INSTALLATION_ADMINS; admin = await installationAdmin(); });
+// Made for each test: installation-admins.db.test.ts clears the whole table in its hooks.
+beforeEach(async () => { delete process.env.ZIFFR_INSTALLATION_ADMINS; admin = await installationAdmin(); admins.push(admin); });
 afterEach(async () => {
+  for (const a of admins.splice(0)) await a.cleanup();
   for (const c of cleanups.splice(0)) await c();
   for (const id of accounts.splice(0)) await db().auth.admin.deleteUser(id).catch(() => {});
 });
 afterAll(async () => {
-  await admin.cleanup();
   if (savedAdmins !== undefined) process.env.ZIFFR_INSTALLATION_ADMINS = savedAdmins;
 });
 
 async function ws(name: string, options: { practice?: boolean } = {}) { const w = await workspace(name, options); cleanups.push(w.cleanup); return w; }
+
+/** Throws a database error instead of letting a failed write pass unseen. */
+async function must<T extends { error: unknown }>(p: PromiseLike<T>): Promise<T> { const r = await p; if (r.error) throw r.error; return r; }
 
 /** An account with a password, linked to a person. */
 async function account(personId: string, mark: string) {
@@ -34,13 +39,13 @@ async function account(personId: string, mark: string) {
   const { data, error } = await db().auth.admin.createUser({ email, password: `pw-${randomUUID()}`, email_confirm: true });
   if (error) throw error;
   accounts.push(data.user.id);
-  await db().from("profiles").update({ auth_user_id: data.user.id, email, name: `Pat ${mark}` }).eq("id", personId);
+  await must(db().from("profiles").update({ auth_user_id: data.user.id, email, name: `Pat ${mark}` }).eq("id", personId));
   return { userId: data.user.id, email };
 }
 
 /** Every key at every depth, to look for content words. */
 const keysOf = (v: unknown): string[] => (v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...keysOf(x)]) : []);
-// "metrics" is the existing count of how many a Workspace holds: a number, not a Metric.
+// "metrics" and "dashboards" are the existing counts of how many a Workspace holds: a number, not a Metric.
 const CONTENT =/metric|value|note|comment|dashboard|deck|secret|token|url|address/i;
 
 describe("the panel's lists and detail pages", () => {
@@ -92,6 +97,18 @@ describe("the panel's lists and detail pages", () => {
     expect(detail.made).toEqual({ viewLinks: 0, webhooks: 0, feeds: 0 });
     const wd = await installationWorkspaceDetail(admin.actor, w.id);
     expect(wd.workspace.workspaceId).toBe(w.id);
-    for (const k of [...keysOf(detail), ...keysOf(wd)]) expect(k === "metrics" ? "" : k, k).not.toMatch(CONTENT);
+    for (const k of [...keysOf(detail), ...keysOf(wd)]) expect(k === "metrics" || k === "dashboards" ? "" : k, k).not.toMatch(CONTENT);
+  });
+
+  it("name only the Workspaces a person owns, never one where they are a Member", async () => {
+    const mark = randomUUID().slice(0, 8);
+    const mine = await ws(`Mine ${mark}`); const other = await ws(`Theirs ${mark}`);
+    const pat = await mine.person("owner"); await other.person("owner");
+    await must(db().from("memberships").insert({ workspace_id: other.id, user_id: pat, role: "member" }));
+    const a = await account(pat, mark);
+    const detail = await installationUserDetail(admin.actor, a.userId);
+    expect(detail.workspaces).toEqual([{ workspaceId: mine.id, name: `Mine ${mark}`, role: "owner" }]);
+    expect(detail.roles).toMatchObject({ owner: 1, member: 1 });
+    expect(JSON.stringify(detail)).not.toContain(`Theirs ${mark}`);
   });
 });

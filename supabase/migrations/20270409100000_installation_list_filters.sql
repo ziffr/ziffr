@@ -3,7 +3,7 @@
 -- from a row that is no sealed Contact's), plus a list of named filters that narrow the list together. A filter is
 -- compared against a fixed word, never built into a pattern. Users: 'blocked', 'never_signed_in', 'admins' (the
 -- installation_admins table plus the addresses the server names). Workspaces: 'trial' (a trial still running),
--- 'trial_ending' (a running trial that ends within 7 days). Unknown words narrow nothing.
+-- 'trial_ending' (a running trial that ends within 7 days). p_workspace_id, when given, narrows the Workspaces list to that one row. Unknown words narrow nothing.
 create or replace function installation_users(p_search text, p_filters text[], p_admin_emails text[], p_limit int, p_offset int) returns table (
   user_id uuid, person_id text, name text, email text, signed_up_at timestamptz, last_sign_in_at timestamptz, blocked boolean, workspaces int, total bigint
 ) language sql stable security definer set search_path = public as $$
@@ -31,7 +31,7 @@ create or replace function installation_users(p_search text, p_filters text[], p
   limit least(greatest(p_limit, 1), 100) offset greatest(p_offset, 0)
 $$;
 
-create or replace function installation_workspaces(p_search text, p_filters text[], p_limit int, p_offset int) returns table (
+create or replace function installation_workspaces(p_search text, p_filters text[], p_limit int, p_offset int, p_workspace_id uuid) returns table (
   workspace_id uuid, name text, created_at timestamptz, last_used_at timestamptz, trial_ends_at timestamptz, trial_closed_at timestamptz,
   trial_grace_days int, closed_because text, deleting_at timestamptz, over_limit_since timestamptz, people int, metrics int, dashboards int,
   limit_metrics int, label text, own boolean, set_by text, set_by_person text, set_at timestamptz, total bigint
@@ -39,6 +39,7 @@ create or replace function installation_workspaces(p_search text, p_filters text
   with found as (
     select w.* from workspaces w
     where w.id <> 'd3e00000-0000-4000-8000-000000000001'::uuid and w.practice_for is null
+      and (p_workspace_id is null or w.id = p_workspace_id)
       and (coalesce(p_search, '') = ''
         or position(lower(p_search) in lower(w.name)) > 0
         or exists (select 1 from memberships m join profiles p on p.id = m.user_id
@@ -64,5 +65,5 @@ create or replace function installation_workspaces(p_search text, p_filters text
   order by lower(w.name), w.id
 $$;
 
-revoke execute on function installation_users(text, text[], text[], int, int), installation_workspaces(text, text[], int, int) from public, anon, authenticated;
-grant execute on function installation_users(text, text[], text[], int, int), installation_workspaces(text, text[], int, int) to service_role;
+revoke execute on function installation_users(text, text[], text[], int, int), installation_workspaces(text, text[], int, int, uuid) from public, anon, authenticated;
+grant execute on function installation_users(text, text[], text[], int, int), installation_workspaces(text, text[], int, int, uuid) to service_role;

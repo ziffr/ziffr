@@ -21,7 +21,8 @@ export type DetailAuditLine = { at: string; actorName: string; kind: string };
 export type InstallationUserDetail = {
   userId: string; name: string | null; email: string | null; signedUpAt: string | null; lastSignInAt: string | null; status: UserStatus;
   installationAdmin: boolean; you: boolean;
-  /** Their Workspaces with their Role in each: the Workspace's name and id, never what it holds. */
+  /** The Workspaces they own: name and id, never what it holds. Where they are Member or Guest no name is given (spec 0084:
+   * only Owners' names are the operator's), only the counts in `roles`. */
   workspaces: { workspaceId: string; name: string; role: keyof RoleCounts }[];
   roles: RoleCounts;
   /** How many of each they made, over all their Workspaces; ended ones are not counted. */
@@ -57,9 +58,10 @@ export async function installationUserDetail(actor: InstallationActor, userId: s
     admin = admin || Boolean(a);
     const { data: member, error: memberError } = await db().from("memberships").select("workspace_id, role, workspaces!inner(name, practice_for)").eq("user_id", personId).is("workspaces.practice_for", null).neq("workspace_id", DEMO_WORKSPACE_ID);
     if (memberError) throw new Error("The Workspaces could not be read.");
-    workspaces = (member ?? []).map((m) => ({ workspaceId: m.workspace_id as string, name: (m.workspaces as unknown as { name: string }).name, role: m.role as keyof RoleCounts }))
+    const all = (member ?? []).map((m) => ({ workspaceId: m.workspace_id as string, name: (m.workspaces as unknown as { name: string }).name, role: m.role as keyof RoleCounts }))
       .sort((x, y) => x.name.localeCompare(y.name) || x.workspaceId.localeCompare(y.workspaceId));
-    const ids = workspaces.map((w) => w.workspaceId);
+    workspaces = all.filter((w) => w.role === "owner");
+    const ids = all.map((w) => w.workspaceId);
     if (ids.length) {
       const [links, hooks, feeds] = await Promise.all([
         db().from("view_links").select("id", { count: "exact", head: true }).eq("created_by", personId).is("revoked_at", null).in("workspace_id", ids),
@@ -89,13 +91,8 @@ export async function installationWorkspaceDetail(actor: InstallationActor, work
   const { data: ws, error } = await db().from("workspaces").select("name, practice_for").eq("id", workspaceId).maybeSingle();
   if (error) throw new Error("The Workspace could not be read.");
   if (!ws || ws.practice_for) throw new Forbidden();
-  // The list's own search finds it by its exact name; the page it sits on is found among the few that share the name.
-  let page = 1;
-  for (;;) {
-    const list = await installationWorkspaces(actor, { search: ws.name, page });
-    const row = list.rows.find((w) => w.workspaceId === workspaceId);
-    if (row) return { workspace: row, limitsPinned: list.limitsPinned, audit: await auditAbout(workspaceId) };
-    if (page >= list.pages) throw new Forbidden();
-    page += 1;
-  }
+  const list = await installationWorkspaces(actor, { workspaceId });
+  const row = list.rows[0];
+  if (!row) throw new Forbidden();
+  return { workspace: row, limitsPinned: list.limitsPinned, audit: await auditAbout(workspaceId) };
 }
