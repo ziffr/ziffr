@@ -119,6 +119,14 @@ export async function eraseRecipientData(actor: Actor, recipientId: string): Pro
   const ids = await ownerListIds(actor);
   const { data, error } = await db().from("release_list_recipients").delete().eq("exact_hash", row.exact_hash).in("list_id", ids).select("id");
   if (error) throw new Error("The Recipient's data could not be erased.");
+  // Their notice rows hold only the hash of the address, but go too; the ledger of notices (the budget) is never touched.
+  const rel = await db().from("releases").select("id").in("list_id", ids);
+  if (rel.error) throw new Error("The Recipient's data could not be erased.");
+  const releaseIds = (rel.data ?? []).map((r) => r.id as string);
+  if (releaseIds.length) {
+    const gone = await db().from("release_notices").delete().eq("exact_hash", row.exact_hash).in("release_id", releaseIds);
+    if (gone.error) throw new Error("The Recipient's data could not be erased.");
+  }
   return data?.length ?? 0;
 }
 

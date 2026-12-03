@@ -5,3 +5,5 @@ export * from "./publisher-domain-rules";
 export * from "./recipient-rules";
 export * from "./recipients";
 export * from "./recipient-reader";
+export * from "./notice-rules";
+export * from "./release-notices";
