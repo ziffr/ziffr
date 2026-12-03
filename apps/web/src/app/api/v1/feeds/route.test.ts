@@ -27,7 +27,7 @@ describe("Feeds in the API and the MCP Server", () => {
   it("has create_feed, rename_feed and delete_feed, and no tool that makes a Feed Key", () => {
     const src = read("../../../../../../../packages/mcp/src/server.ts");
     const tools = [...src.matchAll(/server\.registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
-    expect(tools.filter((t) => /feed/.test(t))).toEqual(["list_feeds", "create_feed", "rename_feed", "delete_feed"]);
+    expect(tools.filter((t) => /feed/.test(t)).sort()).toEqual(["create_feed", "delete_feed", "list_feeds", "rename_feed"]);
     expect(src).not.toMatch(/createFeedKey|feed_key/);
   });
 });
