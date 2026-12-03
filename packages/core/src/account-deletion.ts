@@ -14,6 +14,7 @@ import { erasePerson } from "./erase-person";
 import { removeMember } from "./handover";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { ServerFault } from "./server-fault";
+import { keepAddressForLastEmail, mailDeletionConfirmed, mailDeletionRefused, noticeErased, sendDeletionReminders, sendLastEmails } from "./account-deletion-mail";
 
 /** Days a deletion waits when a Workspace is shared; the account works and can be kept meanwhile. */
 export const DELETION_WAIT_DAYS = 7;
@@ -148,7 +149,7 @@ export async function requestAccountDeletion(actor: Actor, transport?: MailTrans
 
 /** Confirms with the emailed code. The core decides the way again: "now" deletes as soon as the job runs, "later" seven
  * days from today. Returns the way and the day. A wrong code spends a try; too many end the request. */
-export async function confirmAccountDeletion(actor: Actor, typed: string): Promise<{ path: "now" | "later"; runAt: string }> {
+export async function confirmAccountDeletion(actor: Actor, typed: string, transport?: MailTransport): Promise<{ path: "now" | "later"; runAt: string }> {
   const personId = personOnly(actor);
   const plan = await planAccountDeletion(actor);
   if (plan.blocked || !plan.path) throw new Refused(plan.blocked ?? FAILED);
@@ -167,8 +168,10 @@ export async function confirmAccountDeletion(actor: Actor, typed: string): Promi
   const real = Buffer.from(row.code_hash as string);
   if (given.length !== real.length || !timingSafeEqual(given, real)) throw new Refused("That code is not right.");
   const runAt = new Date(Date.now() + (plan.path === "later" ? DELETION_WAIT_DAYS * 86_400_000 : 0)).toISOString();
-  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
+  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null, reminder_sent_at: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
   if (e2 || !done?.length) throw new ServerFault(FAILED);
+  // The email says the day and how to keep the account; if it cannot go, the request stands (every page shows the day).
+  await mailDeletionConfirmed(personId, runAt, plan.path, transport);
   return { path: plan.path, runAt };
 }
 
@@ -227,6 +230,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // A refusal ends the confirmation (nothing is erased and the job does not come back); a failure keeps it for the next run.
     await db().from("account_deletions").update(ends ? { refused: why, path: null, confirmed_at: null, run_at: null, run_started_at: null } : { refused: why, run_started_at: null }).eq("person_id", personId);
     await auditIds(`account_deletion.${why === "failed" ? "failed" : "refused"}`, personId);
+    // The person is told when the job refuses; a failure is retried and says nothing yet.
+    if (why !== "failed") await mailDeletionRefused(personId, why);
     return why === "failed" ? "failed" : "refused";
   };
   try {
@@ -256,7 +261,10 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
         throw e;
       }
     }
+    // The address goes with the person, so it is kept sealed for the last email first (nothing is kept without email).
+    const notice = await keepAddressForLastEmail(personId);
     await erasePerson({ personId });
+    await noticeErased(notice).catch(() => {}); // the person is erased already: a failed last note is not a failed run
   } catch {
     return await stop("failed", false);
   }
@@ -267,8 +275,12 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
 /** The job: runs every confirmed deletion whose day has come, one after another. Answers only the counts. */
 export async function runDueAccountDeletions(): Promise<Record<DeletionRun, number>> {
   const counts: Record<DeletionRun, number> = { erased: 0, refused: 0, failed: 0, busy: 0, none: 0 };
+  // The reminders a day before; they cannot fail the deletions.
+  await sendDeletionReminders().catch(() => 0);
   const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).order("refused", { ascending: true, nullsFirst: true }).order("run_at", { ascending: true }).limit(50);
   if (error) throw new ServerFault(FAILED);
   for (const r of data ?? []) counts[await runAccountDeletion(r.person_id as string).catch(() => "failed" as const)]++;
+  // The last emails, of this run and of earlier ones that could not be sent.
+  await sendLastEmails().catch(() => 0);
   return counts;
 }
