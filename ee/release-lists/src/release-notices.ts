@@ -37,7 +37,7 @@ async function ownRelease(actor: Actor, releaseId: unknown): Promise<{ id: strin
   const { data, error } = await db().from("releases").select("id, list_id, period_start, published_at, withdrawn_at").eq("workspace_id", actor.workspaceId).eq("id", releaseId).maybeSingle();
   if (error) throw new Error("The Release could not be read.");
   if (!data) throw new Forbidden();
-  await ownList(actor, data.list_id as string);
+  await ownList(actor, data.list_id as string, { allowEnded: true });
   return { id: data.id as string, list_id: data.list_id as string, period_start: data.period_start as string, published_at: data.published_at as string, withdrawn: !!data.withdrawn_at };
 }
 
@@ -84,6 +84,8 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
   assertOwner(actor);
   const release = await ownRelease(actor, releaseId);
   if (release.withdrawn) throw new Refused("This Release was withdrawn. Nobody is told of it.");
+  // An ended list (its Owner was erased) tells nobody; ownList refuses it.
+  await ownList(actor, release.list_id);
   const base = cleanNoticeBase(deps.base ?? (await settingsInEffect()).ZIFFR_SITE_URL);
   if (!base) throw new Error("The Installation's address is not set.");
   const access = await featureAccess(actor, "release_lists");

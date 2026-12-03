@@ -590,7 +590,7 @@ What an account may use of a feature that is not in every Size, kept as keys tha
 _Avoid_: Entitlement, plan, tier, licence, permission
 
 **Release List**:
-A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access.
+A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access. A list whose Owner was erased is **ended**: it keeps its Releases, publishes and tells nobody more, and Recipients see "This list has ended"; another Owner of the Workspace may still read it and withdraw a Release.
 _Avoid_: Subscription, mailing list, channel, feed
 
 **Release**:
