@@ -242,7 +242,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       // The plan was read a moment ago: if they became an Owner here since, they are not removed and not erased.
       const { data: nowRole, error: er } = await db().from("memberships").select("role").eq("workspace_id", w.workspaceId).eq("user_id", personId).maybeSingle();
       if (er) throw new ServerFault(FAILED);
-      if (nowRole?.role === "owner") return await stop("owns_workspace", true);
+      if (!nowRole) continue; // already out of this Workspace: nothing to remove
+      if (nowRole.role === "owner") return await stop("owns_workspace", true);
       const successor = await takingOver(w.workspaceId, personId);
       if (!successor) throw new ServerFault(FAILED);
       // The successor acts as an Admin, never as an Owner: the hand-over then refuses, inside its own row lock, to remove
@@ -250,7 +251,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       try {
         await removeMember({ personId: successor, workspaceId: w.workspaceId, role: "admin" }, personId, successor);
       } catch (e) {
-        if (e instanceof Forbidden) return await stop("owns_workspace", true);
+        // Only the database's own Owner refusal means "owns a Workspace"; any other Forbidden is a failure to retry.
+        if (e instanceof Forbidden && /Only Owners remove an Owner/.test(e.message)) return await stop("owns_workspace", true);
         throw e;
       }
     }
