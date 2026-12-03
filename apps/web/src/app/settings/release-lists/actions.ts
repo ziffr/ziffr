@@ -16,13 +16,14 @@ import {
 } from "@ziffr/ee-release-lists";
 
 const PAGE = "/settings/release-lists";
-const UUID = /^[0-9a-f-]{36}$/;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const refresh = () => revalidatePath(PAGE);
 
 /** A string of the stated length, or a plain refusal: a browser may send anything. */
 function text(v: unknown, what: string, max: number): string {
-  if (typeof v !== "string" || v.trim().length < 1 || v.length > max) throw new Refused(`${what} is needed, up to ${max} characters.`);
-  return v;
+  const t = typeof v === "string" ? v.trim() : "";
+  if (t.length < 1 || t.length > max) throw new Refused(`${what} is needed, up to ${max} characters.`);
+  return t;
 }
 /** An id the core made, or a plain refusal. */
 function id(v: unknown): string {
