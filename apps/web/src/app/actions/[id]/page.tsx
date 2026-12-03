@@ -175,12 +175,12 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             {(obs || addition) && (
               // A closed <details> still sends its field, which is empty unless the person typed in it.
-              <details className="min-w-0 flex-1 sm:flex-none">
+              <details className="min-w-0 basis-full sm:flex-none sm:basis-auto">
                 <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden"><PencilLine className="size-4" /> Propose a correction</summary>
                 <Input name="correction" type="number" step="any" inputMode="decimal" aria-label="Propose a correction" placeholder={was === null ? "New figure" : String(obs?.value ?? was)} className="mt-1 h-11 w-full sm:h-8 sm:w-32" />
               </details>
             )}
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap justify-end gap-2 max-md:w-full max-md:[&>*]:h-11 max-md:[&>*]:flex-1">
               {/* An Approval or Self-check is decided by its own buttons: marking it done would leave the value waiting. */}
               {isAssignee && a.kind === "task" && a.status === "open" && a.purpose !== "approval" && a.purpose !== "self_check" && <AnsweredButton action={markTaskDone.bind(null, a.id)} variant="outline">Mark done</AnsweredButton>}
               {canCloseOrReopen && !(a.purpose === "approval" && a.status === "open") && <Button formAction={setActionStatus.bind(null, a.id, "closed")} variant="outline" type="submit">Close Action</Button>}

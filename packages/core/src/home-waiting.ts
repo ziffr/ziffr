@@ -21,6 +21,7 @@ import { getState } from "./workflow-engine";
 import { periodLabel } from "./periods";
 import { ownFormCode, schedule } from "./schedule";
 import { calendarSpan } from "./schedule-calendar";
+import { undoOffers, type UndoOffer } from "./undo-offer";
 import { peopleIn, submissionEffects, type SubmissionEffects } from "./submissions";
 import { WAITING_DAYS_AHEAD } from "./waiting-for-you";
 import { getMetrics } from "./workspace-data";
@@ -37,7 +38,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export type GiveAllField = { slug: string; period: string; name: string; periodLabel: string; placeholder: string };
 
 /** What was said of one number that was sent. */
-export type GiveAllRow = { slug: string; period: string; ok: boolean; detail: string };
+export type GiveAllRow = { slug: string; period: string; ok: boolean; detail: string; /** The value just sent, when the person may still take it back (GLOSSARY: Undo); the same offer the Metric's page makes. */ undo?: UndoOffer };
 
 const notAPerson = (a: Actor) => (a as { feed?: boolean }).feed || a.key || typeof a.personId !== "string";
 
@@ -86,7 +87,7 @@ export async function giveAll(actor: Actor, entries: unknown, effects: Submissio
     if (value) typed.push({ slug: r.slug, period: r.period, value });
   }
   if (!typed.length) throw new Error("Give at least one number.");
-  const due = await dueValues(actor);
+  const [due, metrics] = await Promise.all([dueValues(actor), getMetrics(actor.workspaceId)]);
   const rows: GiveAllRow[] = [];
   for (const t of typed) {
     // Only what this person is asked for; the same words for a number that does not exist, is not theirs or is not due.
@@ -95,7 +96,17 @@ export async function giveAll(actor: Actor, entries: unknown, effects: Submissio
     const r = await submitFormLink(code, { value: t.value, period: t.period }, effects);
     // The form link's period refusal speaks of a link; here the row is the form, so it says what the form says elsewhere.
     const notNow = r.outcome === "rejected_period";
-    rows.push({ slug: t.slug, period: t.period, ok: !r.outcome.startsWith("rejected"), detail: notNow ? "This number is not asked of you now." : r.detail });
+    const ok = !r.outcome.startsWith("rejected");
+    if (!ok) { rows.push({ slug: t.slug, period: t.period, ok, detail: notNow ? "This number is not asked of you now." : r.detail }); continue; }
+    // The row already names the number, so the answer is short and without the Workflow's inner words: what the Workflow
+    // did next ("sent for approval") stays; a plain "published" is the normal case and is not repeated.
+    const next = r.detail.split(" Workflow: ")[1]?.replace(/\.$/, "");
+    const label = due.get(`${t.slug}|${t.period}`)?.label ?? t.period;
+    const detail = `Recorded ${t.value} for ${label}.${next && next !== "published" ? ` ${next.charAt(0).toUpperCase()}${next.slice(1)}.` : ""}`;
+    // Undo is offered only for the actor's own latest value, by the same checks as the Metric's page.
+    const m = metrics.find((x) => x.slug === t.slug);
+    const [undo] = m ? await undoOffers(actor, m.id, t.period).catch(() => []) : [];
+    rows.push({ slug: t.slug, period: t.period, ok, detail, ...(undo ? { undo } : {}) });
   }
   return rows;
 }

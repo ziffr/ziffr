@@ -4,7 +4,7 @@
 // through server actions that check everything again; nothing here decides who may. A mistaken Approve is not undone here:
 // the confirmation comes first, and a wrong value is corrected through the Approval page, as before. "Send back" opens its
 // note in place (ticket #1839) and calls the same core operation as the Approval page; "Correct the value" stays there.
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -14,9 +14,12 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { approveValue, sendValueBack } from "@/app/workflow-actions";
+import { UndoValue } from "@/app/metrics/[slug]/undo-value-button";
 import { approvalAbout, giveAllForm, giveAllValues } from "@/app/home-waiting-actions";
 import type { ApprovalToConfirm, GiveAllField, GiveAllRow } from "@ziffr/core/home-waiting";
 
+/** How long a row that was given stays, with its Undo, before Home refreshes and the row leaves. */
+const UNDO_WINDOW_MS = 12_000;
 const fieldId = (f: { slug: string; period: string }) => `give-${f.slug}-${f.period}`;
 
 /** "Give all N" (or "Give both"): the row's own numbers in one form, sent together. */
@@ -27,6 +30,8 @@ export function GiveAllButton({ numbers, label, primary, title }: { numbers: { s
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [said, setSaid] = useState<GiveAllRow[] | null>(null);
   const [pending, start] = useTransition();
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
   const show = () => start(async () => {
     try {
       setFields(unwrap(await giveAllForm(numbers)));
@@ -38,8 +43,12 @@ export function GiveAllButton({ numbers, label, primary, title }: { numbers: { s
       const entries = (fields ?? []).map((f) => ({ slug: f.slug, period: f.period, value: typed[fieldId(f)] ?? "" }));
       const rows = unwrap(await giveAllValues(entries));
       setSaid(rows);
-      // What was kept leaves the row; what was refused stays, with its words.
-      if (rows.some((r) => r.ok)) router.refresh();
+      // What was kept leaves the row, but only after a while, so that Undo (GLOSSARY: Undo) can be pressed on the row;
+      // what was refused stays, with its words. A value taken back keeps the row, so the timer is stopped then.
+      if (rows.some((r) => r.ok)) {
+        if (leaveTimer.current) clearTimeout(leaveTimer.current);
+        leaveTimer.current = setTimeout(() => router.refresh(), UNDO_WINDOW_MS);
+      }
     } catch (e) { toast.error("Not sent", { description: shown(e) }); }
   });
   const left = fields?.filter((f) => !said?.some((r) => r.slug === f.slug && r.period === f.period && r.ok)) ?? [];
@@ -59,7 +68,10 @@ export function GiveAllButton({ numbers, label, primary, title }: { numbers: { s
           {!left.length && <p className="text-sm text-muted-foreground">Nothing left to give here.</p>}
           {said && (
             <ul className="space-y-1 text-sm" aria-live="polite">
-              {said.map((r) => <li key={fieldId(r)} className={r.ok ? "text-muted-foreground" : "text-bad"}>{fields?.find((f) => f.slug === r.slug && f.period === r.period)?.name}: {r.detail}</li>)}
+              {said.map((r) => <li key={fieldId(r)} className={r.ok ? "text-muted-foreground" : "text-bad"}>
+                  {fields?.find((f) => f.slug === r.slug && f.period === r.period)?.name}: {r.detail}
+                  {r.undo && <UndoValue key={r.undo.recording} offer={r.undo} onDone={(words) => { if (leaveTimer.current) clearTimeout(leaveTimer.current); setSaid((said ?? []).filter((x) => x !== r)); setTyped({}); toast.success(words); }} />}
+                </li>)}
             </ul>
           )}
           {!!left.length && <Button type="submit" className="max-sm:h-11 max-sm:w-full" disabled={pending || !left.some((f) => (typed[fieldId(f)] ?? "").trim())}>Send</Button>}

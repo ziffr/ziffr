@@ -6,7 +6,7 @@
 //
 //   pnpm --filter @ziffr/web build && pnpm --filter @ziffr/web start        (a production build, with a Workspace that has data)
 //   node scripts/phone-timing.mjs --state owner.json [--url http://localhost:3000] [--runs 5]
-//        [--first 300] [--done 1000] [--glance /] [--give /submit/<code>] [--approve /actions/<id>]
+//        [--first 300] [--done 1000] [--glance /] [--give /schedule/submit/<slug>] [--approve /actions/<id>]
 //        [--thread /actions/<id>] [--metric /metrics/<id>]
 //
 // --state is a Playwright storage state of a signed-in person (page.context().storageState({ path })); use one who
@@ -26,6 +26,11 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const JOBS = ["glance", "give", "approve", "thread", "metric"];
 const QUIET_MS = 800;
+
+/** The give page among some links: a Schedule form lives under /schedule/submit/, a personal form link under /submit/. */
+export function giveLink(hrefs) {
+  return hrefs.find((h) => h.startsWith("/schedule/submit/")) ?? hrefs.find((h) => h.startsWith("/submit/")) ?? null;
+}
 
 /** Median of the numbers in a list, rounded; null when there are none. */
 export function median(values) {
@@ -109,7 +114,7 @@ async function main() {
     await page.waitForTimeout(1500);
     return page.evaluate((p) => [...new Set([...document.querySelectorAll(`a[href^="${p}"]`)].map((a) => a.getAttribute("href")))], prefix);
   };
-  if (!found.give) found.give = (await firstLinks("/", "/submit/"))[0];
+  if (!found.give) found.give = giveLink([...(await firstLinks("/", "/")), ...(await firstLinks("/schedule", "/"))]);
   if (!found.approve || !found.thread) {
     const actions = await firstLinks("/", "/actions/");
     found.approve ||= actions[0];
