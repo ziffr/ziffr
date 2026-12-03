@@ -310,6 +310,25 @@ const ObservationItemResult = z.object({
 /** POST /api/v1/observations answers this. */
 export const ObservationBatchAnswer = z.object({ results: z.array(ObservationItemResult).describe("One per item, in the order sent.") });
 
+/** The body of POST /api/v1/observations/table: periods down, Metrics across. */
+export const SubmitValueTable = z.object({
+  metrics: z.array(z.string().min(1).max(100)).min(1).max(50).describe("The Metrics' slugs, one per column, each named once: 1 to 50."),
+  rows: z.array(z.object({
+    period: periodDateOf().describe("The period's first day, YYYY-MM-DD, as the Metrics' periods start; each day once."),
+    values: z.array(z.number().nullable()).min(1).max(50).describe("One value per Metric, in the order of `metrics`; null leaves that cell alone, nothing is sent for it."),
+  }).strict()).min(1).max(500).describe("1 to 500 periods; at most 500 filled cells in the whole table."),
+}).strict();
+
+/** What became of one filled cell of POST /api/v1/observations/table: where it was, and what one value answers. */
+const TableCellResult = ObservationItemResult.extend({
+  row: z.number().int().min(0).describe("The cell's row in `rows`, from 0."),
+  column: z.number().int().min(0).describe("The cell's column in `metrics`, from 0."),
+  period_sent: z.string().describe("The period as sent, YYYY-MM-DD; `period` is there only when the value was taken."),
+});
+
+/** POST /api/v1/observations/table answers this. */
+export const ValueTableAnswer = z.object({ results: z.array(TableCellResult).describe("One per filled cell, by row and then column; cells left null have none.") });
+
 /** POST /api/v1/metrics/{slug}/observations answers this when the value was taken. */
 export const SubmissionAnswer = z.object({
   status: z.enum(["recorded", "awaiting_approval"]).describe("recorded, or waiting for Approval: as an Unusual Value, or because its Workflow approves every value."),

@@ -398,6 +398,17 @@ export type NewWorkflow = { name: string; due_working_days?: number; lock_summar
 /** What to change in one; each part left out stays, `steps` replaces all of them. */
 export type WorkflowPatch = Partial<NewWorkflow>;
 
+/** A table of values for `observations.submitTable`: the Metrics' slugs, and for each period its first day and one
+ * value per Metric in the same order; `null` leaves a cell alone. */
+export type ValueTable = { metrics: string[]; rows: { period: string; values: (number | null)[] }[] };
+
+/** What became of one filled cell of a table: its place (0-based `row` and `column`), the period as sent, and what
+ * `SubmittedItem` says for one value. */
+export type TableCellResult = SubmittedItem & { row: number; column: number; period_sent: string };
+
+/** Most Metrics, periods and filled cells one table may hold. */
+export const VALUE_TABLE_MAX = { metrics: 50, rows: 500, cells: 500 } as const;
+
 /** One line of a period's timeline: one event, or several of one kind close together. */
 export type TimelineEvent = {
   /** When it happened (the first of a group), as an instant. */
@@ -759,6 +770,14 @@ export class Ziffr {
     submitMany: async (items: SubmitItem[], options: { askWhichPeriod?: boolean; idempotencyKey?: string } = {}): Promise<{ results: SubmittedItem[]; replayed: boolean }> => {
       const sent = { items, ...(options.askWhichPeriod ? { ask_which_period: true } : {}) };
       const { body, headers } = await this.request<{ results: SubmittedItem[] }>("POST", "/observations", undefined, sent, options.idempotencyKey ?? newIdempotencyKey());
+      return { results: body.results, replayed: headers.get("idempotent-replayed") === "true" };
+    },
+    /** Submits a table of values, periods down and Metrics across, up to `VALUE_TABLE_MAX` (500 filled cells): each cell
+     * goes the same way as one value and is answered on its own, with its `row` and `column`, so one that is refused does
+     * not stop the rest and throws nothing. A table that cannot be read (shape, size, a period that is no day) throws a
+     * ZiffrError (422) and records nothing. Each filled cell counts against the key's daily limit. Idempotency as for `submitMany`. */
+    submitTable: async (table: ValueTable, options: { idempotencyKey?: string } = {}): Promise<{ results: TableCellResult[]; replayed: boolean }> => {
+      const { body, headers } = await this.request<{ results: TableCellResult[] }>("POST", "/observations/table", undefined, table, options.idempotencyKey ?? newIdempotencyKey());
       return { results: body.results, replayed: headers.get("idempotent-replayed") === "true" };
     },
     /** Undoes the latest value this key sent for a period (its first day, YYYY-MM-DD, or a `PeriodWord`), within 24

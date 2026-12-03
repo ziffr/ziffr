@@ -152,6 +152,16 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/observations/table", scope: "values:submit", body: S.SubmitValueTable, idempotent: true, ok: { status: 200, name: "ValueTableAnswer", schema: S.ValueTableAnswer },
+    summary: "Submit a table of values",
+    description: "Takes a table, periods down and Metrics across, of up to 500 filled cells (at most 50 Metrics and 500 periods; null leaves a cell alone). Each cell goes the same way as a single value (see Submit a value): who submits for the Metric, its Sources, Submission Rule, Locks and Approvals all apply, and each is answered on its own in `results`, with its `row` and `column`: one that is refused, locked or not found does not stop or change the others. A Metric the key's creator does not see is answered not_found, as one that does not exist. Periods are first days, YYYY-MM-DD. A table with a wrong shape, a repeated Metric or period, or too many cells is refused whole with 422, nothing recorded. Each filled cell counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. The body may be 1 MB.",
+    errors: [
+      { status: 409, description: "The Idempotency-Key was used with another body, or its first call is still running." },
+      { status: 422, description: "`unprocessable`: the table cannot be read (shape, size, a period that is no day); the message says where. Nothing was recorded." },
+      { status: 429, description: "Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded." },
+    ],
+  },
+  {
     method: "post", path: "/observations", scope: "values:submit", body: S.SubmitObservations, idempotent: true, ok: { status: 200, name: "ObservationBatch", schema: S.ObservationBatchAnswer },
     summary: "Submit several values",
     description: "Takes 1 to 50 values of one or several Metrics in one call, each with an optional Value Note. Each goes the same way as a single value (see Submit a value), in the order sent, and is answered on its own: one that is refused does not stop the rest, so read `results`. Nothing is added up across them. Each value counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. A call in which nothing at all happened (every item `which_period` or a period word of another unit) is not stored, so it may be sent again with periods under the same key. Each recorded value can be undone by its Metric and period.",

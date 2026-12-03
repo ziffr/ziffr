@@ -874,6 +874,27 @@ function registerFeedTools(server: McpServer, ziffr: Ziffr): void {
   }, ({ id }) => guarded(async () => answer({ ...(await ziffr.deleteFeed(id)) })));
 }
 
+function registerValueTableTools(server: McpServer, ziffr: Ziffr): void {
+  // A table of values (spec 0082, #1731): the same rules as one value for every cell, one answer per cell.
+  server.registerTool("submit_values_table", {
+    title: "Submit a table of values",
+    description: "Records a table of values, periods down and Metrics across, as the key's creator: use it when the user gave or pasted a table or a long list of periods (more than submit_values takes, up to 500 values; for a few values use submit_values). Only when the user asks to record it. Name each Metric by its slug (from list_metrics; find or metric_words is not offered here) and each row by its period's first day: turn each period the user gives into its first day, YYYY-MM-DD. Ask before recording if a column's Metric or a row's period is unclear. Never fill a cell the user left empty (send null). Every cell follows submit_value's rules and is answered on its own in `results` with its row and column: one that is refused does not stop the others, so report each one, with Ziffr's reason as it gave it. A table that cannot be read is refused whole and nothing is recorded: say why. Never send a recorded cell again; send a retry of the same table only with the same idempotency_key. A recorded value can be taken back with undo_value.",
+    inputSchema: {
+      metrics: z.array(slug).min(1).max(50).describe("The Metrics' slugs, one per column, each once."),
+      rows: z.array(z.object({
+        period: period.describe("The period's first day, YYYY-MM-DD."),
+        values: z.array(z.number().nullable()).min(1).max(50).describe("One value per Metric in the order of `metrics`; null for a cell the user left empty."),
+      }).strict()).min(1).max(500).describe("The periods, each once; at most 500 filled cells in all."),
+      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again, with the same table, to retry without recording twice."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, ({ metrics, rows, idempotency_key }) => guarded(async () => {
+    const sent = await ziffr.observations.submitTable({ metrics, rows }, { idempotencyKey: idempotency_key });
+    const taken = sent.results.filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
+    return answer({ results: sent.results, replayed: sent.replayed, note: `${taken} of ${sent.results.length} values were taken; the others were not recorded, as each result says.` });
+  }));
+}
+
 function registerSnapshotTools(server: McpServer, ziffr: Ziffr): void {
   const id = z.number().int().positive();
   const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -1317,6 +1338,7 @@ export function createServer(ziffr: Ziffr): McpServer {
   registerActionTools(server, ziffr);
   registerFeedTools(server, ziffr);
   registerWorkflowRunTools(server, ziffr);
+  registerValueTableTools(server, ziffr);
   registerSnapshotTools(server, ziffr);
   registerShareTools(server, ziffr);
   registerViewResources(server);
