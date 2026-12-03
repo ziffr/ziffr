@@ -1,0 +1,214 @@
+"use client";
+// Release Lists, the Owner's screen (spec 0081, GLOSSARY: Release List, Release, Publisher Domain): the domain, the lists with
+// their Metrics and Releases, publishing with a reason, and the notices' status in plain words. Everything shown was chosen
+// by the page for this Owner; every button calls an action that the core checks again.
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Copy } from "lucide-react";
+import type { PublisherDomainView, ReleaseListDetail, ReleaseNoticeStatus, ReleaseView } from "@ziffr/ee-release-lists";
+import { SettingsSection } from "@/components/page-templates";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { useConfirm } from "@/components/confirm-dialog";
+import { shown, unwrap } from "@/lib/action-error";
+import { addMetric, checkDomain, makeList, previewAddMetric, publish, releaseDomain, sendNoticesAgain, startDomain, withdraw } from "./actions";
+
+type Pick = { id: number; name: string };
+type Run = (f: () => Promise<unknown>, ok?: string) => void;
+
+/** The number as the Owner published it, with its unit. */
+const shownValue = (r: ReleaseView) => `${r.value.toLocaleString("en-US", { minimumFractionDigits: r.decimals, maximumFractionDigits: r.decimals })}${r.unit ? ` ${r.unit}` : ""}`;
+
+/** What happened to the notices of one Release, in words. */
+export function noticeWords(s: ReleaseNoticeStatus): string {
+  if (s.lapsed === "access") return "Nobody was told: your plan no longer includes Release Lists.";
+  if (s.lapsed === "domain") return "Nobody was told: your domain is no longer verified. Check it under Your domain.";
+  const told = `${s.sent} told`;
+  const held = s.waiting > 0 ? `, ${s.waiting} not told yet (a send limit, a stop request or a failed send held them)` : "";
+  return `${told}${held}${s.failed > 0 ? `, ${s.failed} failed` : ""}.`;
+}
+
+/** The whole screen: domain, then lists. `on` says whether Feature Access allows new claims, lists, Metrics and Releases. */
+export function ReleaseListsScreen({ on, domain, lists, statuses, metrics }: { on: boolean; domain: PublisherDomainView | null; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; metrics: Pick[] }) {
+  const [pending, start] = useTransition();
+  const run: Run = (f, ok) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
+  return (
+    <>
+      {!on && <Alert role="note" className="text-sm">Release Lists are not part of your plan. You can read what you published and withdraw a Release, but not publish new ones.</Alert>}
+      <DomainSection on={on} domain={domain} pending={pending} start={start} run={run} />
+      <ListsSection on={on} lists={lists} statuses={statuses} metrics={metrics} pending={pending} run={run} />
+    </>
+  );
+}
+
+function DomainSection({ on, domain, pending, start, run }: { on: boolean; domain: PublisherDomainView | null; pending: boolean; start: (f: () => Promise<void>) => void; run: Run }) {
+  const [text, setText] = useState("");
+  const [claim, setClaim] = useState<PublisherDomainView | null>(domain);
+  const [said, setSaid] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
+  const copy = (value: string) => { navigator.clipboard?.writeText(value).then(() => toast.success("Copied"), () => toast.error("Not copied", { description: "Select the text and copy it." })); };
+  const go = (f: () => Promise<void>) => start(async () => { try { await f(); } catch (err) { setSaid(shown(err)); } });
+  return (
+    <SettingsSection
+      title="Your domain"
+      description="People you invite see numbers from your company's domain, so they know it is you. Add one record to your domain's settings to show it is yours. Your own sign-in address has to be on that domain."
+    >
+      {claim && (
+        <p className="break-words text-sm">Domain: <strong>{claim.domain}</strong>. {claim.verified ? "Verified." : "Not verified yet."}</p>
+      )}
+      {claim && !claim.verified && claim.record && (
+        <div className="space-y-2 text-sm">
+          <p>Add this record where your domain&rsquo;s DNS is managed:</p>
+          <p className="text-muted-foreground">Type: {claim.record.type}</p>
+          <Field>
+            <FieldLabel htmlFor="rl-record-name">Name</FieldLabel>
+            <div className="flex gap-2"><Input id="rl-record-name" readOnly value={claim.record.name} onFocus={(e) => e.target.select()} className="font-mono" /><Button type="button" variant="outline" className="h-11 min-w-11" aria-label="Copy the name" onClick={() => copy(claim.record!.name)}><Copy aria-hidden /></Button></div>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="rl-record-value">Value</FieldLabel>
+            <div className="flex gap-2"><Input id="rl-record-value" readOnly value={claim.record.value} onFocus={(e) => e.target.select()} className="font-mono" /><Button type="button" variant="outline" className="h-11 min-w-11" aria-label="Copy the value" onClick={() => copy(claim.record!.value)}><Copy aria-hidden /></Button></div>
+          </Field>
+          <Button type="button" className="h-11" disabled={pending} onClick={() => go(async () => {
+            const r = unwrap(await checkDomain());
+            setSaid(r.message);
+            if (r.verified) setClaim({ ...claim, verified: true, record: null });
+          })}>Check now</Button>
+        </div>
+      )}
+      {said && <p role="status" className="text-sm text-muted-foreground">{said}</p>}
+      {on && (
+        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); go(async () => { const r = unwrap(await startDomain(text)); setClaim(r); setText(""); setSaid(null); }); }}>
+          <Field>
+            <FieldLabel htmlFor="rl-domain">{claim ? "Use another domain" : "Your company's domain"}</FieldLabel>
+            <Input id="rl-domain" value={text} onChange={(e) => setText(e.target.value)} placeholder="example.com" maxLength={253} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
+          </Field>
+          <Button type="submit" className="h-11" disabled={pending || !text.trim()}>{claim ? "Claim this domain instead" : "Claim domain"}</Button>
+        </form>
+      )}
+      {claim && (
+        <Button type="button" variant="outline" className="h-11 self-start" disabled={pending} onClick={async () => {
+          if (await confirm({ title: "Release this domain?", description: "Nothing you published changes. To invite people again you verify a domain again.", confirmLabel: "Release domain" })) run(async () => { unwrap(await releaseDomain()); setClaim(null); setSaid(null); }, "Domain released");
+        }}>Release the domain</Button>
+      )}
+      {dialog}
+    </SettingsSection>
+  );
+}
+
+function ListsSection({ on, lists, statuses, metrics, pending, run }: { on: boolean; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; metrics: Pick[]; pending: boolean; run: Run }) {
+  const [name, setName] = useState("");
+  return (
+    <>
+      {lists.length === 0 && <p className="text-sm text-muted-foreground">No lists yet.</p>}
+      {lists.map((l) => <ListCard key={l.id} on={on} list={l} statuses={statuses} metrics={metrics} pending={pending} run={run} />)}
+      {on && (
+        <form onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await makeList(name)); setName(""); }, "List made"); }}>
+          <SettingsSection title="New list" footer={<Button type="submit" className="h-11" disabled={pending || !name.trim()}>Make list</Button>}>
+            <Field>
+              <FieldLabel htmlFor="rl-list-name">Name</FieldLabel>
+              <Input id="rl-list-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. Board numbers" className="h-11" />
+            </Field>
+          </SettingsSection>
+        </form>
+      )}
+    </>
+  );
+}
+
+function ListCard({ on, list: l, statuses, metrics, pending, run }: { on: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; metrics: Pick[]; pending: boolean; run: Run }) {
+  const inList = new Set(l.items.map((i) => i.metricId));
+  const choices = metrics.filter((m) => !inList.has(m.id));
+  const [pick, setPick] = useState("");
+  const [ask, setAsk] = useState<{ metricId: number; who: string[] } | null>(null);
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const add = (metricId: number, confirmed: boolean) => run(async () => { unwrap(await addMetric(l.id, metricId, confirmed)); setAsk(null); setPick(""); }, "Metric added");
+  return (
+    <SettingsSection title={l.name} description={l.recipients.length ? `Tells ${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"}.` : "Nobody is invited to this list yet."}>
+      {l.items.length === 0 && <p className="text-sm text-muted-foreground">No Metrics in this list yet.</p>}
+      <ul className="divide-y divide-border">
+        {l.items.map((i) => (
+          <li key={i.metricId} className="space-y-2 py-3 first:pt-0">
+            <p className="break-words font-medium">{i.name}</p>
+            <p className="text-sm text-muted-foreground">{i.latest ? `Latest Release: ${shownValue(i.latest)} for ${i.latest.periodStart}, published ${i.latest.publishedAt.slice(0, 10)}.` : "Not released yet."}</p>
+            {on && (
+              <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = unwrap(await publish(l.id, i.metricId, reasons[i.metricId] ?? "")); setReasons({ ...reasons, [i.metricId]: "" }); if (r.notices?.lapsed) toast.message("Published, nobody told", { description: "The notices were not sent. See their status below." }); }, "Release published"); }}>
+                <label className="sr-only" htmlFor={`rl-reason-${l.id}-${i.metricId}`}>Why is this number new or changed?</label>
+                <Input id={`rl-reason-${l.id}-${i.metricId}`} value={reasons[i.metricId] ?? ""} onChange={(e) => setReasons({ ...reasons, [i.metricId]: e.target.value })} placeholder="Why is this number new or changed?" maxLength={500} className="h-11 sm:flex-1" />
+                <Button type="submit" className="h-11" disabled={pending || !(reasons[i.metricId] ?? "").trim()}>Publish and tell people</Button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+      {on && choices.length > 0 && (
+        <div className="space-y-2">
+          <Field>
+            <FieldLabel htmlFor={`rl-add-${l.id}`}>Add a Metric</FieldLabel>
+            <NativeSelect className="w-full" id={`rl-add-${l.id}`} value={pick} onChange={(e) => { setPick(e.target.value); setAsk(null); }}>
+              <option value="">Choose a Metric</option>
+              {choices.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </NativeSelect>
+          </Field>
+          {pick && !ask && (
+            <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => run(async () => {
+              const p = unwrap(await previewAddMetric(l.id, Number(pick)));
+              if (p.recipients.length > 0) setAsk({ metricId: Number(pick), who: p.recipients });
+              else { unwrap(await addMetric(l.id, Number(pick), false)); setPick(""); }
+            })}>Add to this list</Button>
+          )}
+          {ask && (
+            <Alert role="status" className="space-y-2 text-sm">
+              <p>Adding this Metric lets these people see it: {ask.who.join(", ")}.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" className="h-11" disabled={pending} onClick={() => add(ask.metricId, true)}>Yes, add it</Button>
+                <Button type="button" variant="ghost" className="h-11" onClick={() => setAsk(null)}>Cancel</Button>
+              </div>
+            </Alert>
+          )}
+        </div>
+      )}
+      <Releases list={l} statuses={statuses} pending={pending} run={run} on={on} />
+    </SettingsSection>
+  );
+}
+
+function Releases({ list: l, statuses, pending, run, on }: { list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; pending: boolean; run: Run; on: boolean }) {
+  const [why, setWhy] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  if (l.releases.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold">Releases</h3>
+      <ul className="divide-y divide-border text-sm">
+        {l.releases.map((r) => {
+          const s = statuses[r.id];
+          return (
+            <li key={r.id} className="space-y-1 py-3 first:pt-0">
+              <p className="break-words"><strong>{r.metricName}</strong>, version {r.version}: {shownValue(r)} for {r.periodStart}</p>
+              <p className="break-words text-muted-foreground">Published {r.publishedAt.slice(0, 10)}. Reason: {r.reason}</p>
+              {r.withdrawn ? <p className="break-words text-muted-foreground">Withdrawn {r.withdrawn.at.slice(0, 10)}: {r.withdrawn.reason}</p> : (
+                <>
+                  {s && <p role="status">{noticeWords(s)}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {on && s && s.waiting > 0 && !s.lapsed && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => run(async () => { const n = unwrap(await sendNoticesAgain(r.id)); toast.message(`${n.sent} told, ${n.held} held`); })}>Tell the others again</Button>}
+                    <Button type="button" variant="outline" className="h-11" onClick={() => setOpen(open === r.id ? null : r.id)}>Withdraw</Button>
+                  </div>
+                  {open === r.id && (
+                    <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await withdraw(r.id, why[r.id] ?? "")); setOpen(null); }, "Release withdrawn"); }}>
+                      <label className="sr-only" htmlFor={`rl-why-${r.id}`}>Why is it withdrawn?</label>
+                      <Input id={`rl-why-${r.id}`} value={why[r.id] ?? ""} onChange={(e) => setWhy({ ...why, [r.id]: e.target.value })} placeholder="Why is it withdrawn?" maxLength={500} className="h-11 sm:flex-1" />
+                      <Button type="submit" className="h-11" disabled={pending || !(why[r.id] ?? "").trim()}>Withdraw this Release</Button>
+                    </form>
+                  )}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
