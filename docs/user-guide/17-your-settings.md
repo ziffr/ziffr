@@ -227,6 +227,7 @@ At the bottom of your profile, **Delete your account** removes your sign-in and 
 - If nothing you are in is shared, deleting happens as soon as you confirm. If a Workspace is shared, it happens 7 days after you confirm; until then everything works, and every page shows the day and **Keep my account**.
 - **Confirming** takes a code Ziffr emails to your address (six digits, good for 30 minutes, five tries), even in a fresh session. Only you can ask: no Admin and no key.
 - **Erased:** your name, address, phone number, chat handles, sign-in, keys and connections. **Stays:** the values, comments and approvals you gave, shown as "Deleted person"; the Audit Log keeps your name for 730 days; text that copied your name, such as Snapshots and messages already sent.
+- **Emails to your own address:** one when you confirm (the day, **Keep my account**, and a reminder to ask the Owner for a Workspace Export of numbers you want to keep), a reminder the day before, a short note if the deletion could not go ahead because you own a Workspace, and a last note once everything is erased. The last note says only that your account and data are deleted and what remains; your address is kept sealed for it alone and removed once it is sent, or after 7 days. A Ziffr without email sends none.
 - The only Installation Admin of an Installation other people use must name another first. The demo has no such card.
 
 ## Appearance
