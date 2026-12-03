@@ -794,9 +794,6 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
 
 /** The approver of an approval task approves; the next approver is asked, or the value is published. */
 export async function approve(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP) {
-  // The one rule for every route (screen, API, MCP, Thread reply from Slack or email): a note is required, at most 1000 characters.
-  comment = String(comment ?? "").trim().slice(0, 1000);
-  if (!comment) throw new Error("Say what they should check.");
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   const state = await getState(a.metric_id, a.period_start);
@@ -843,6 +840,9 @@ export async function approve(ws: string, actionId: number, by: string, source: 
 
 /** Sends the value back to the submitter with what to check; the value stays, marked as not approved. */
 export async function sendBack(ws: string, actionId: number, by: string, comment: string, source: ChangeSource = FROM_APP) {
+  // The one rule for every route (screen, API, MCP, Thread reply from Slack or email): a note is required, at most 1000 characters.
+  comment = String(comment ?? "").trim().slice(0, 1000);
+  if (!comment) throw new Error("Say what they should check.");
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   const current = await getState(a.metric_id, a.period_start);

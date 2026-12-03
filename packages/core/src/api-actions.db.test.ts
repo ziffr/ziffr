@@ -175,6 +175,10 @@ describe("Approvals", () => {
     for (const comment of ["", "   \n\t "]) await expect(decideApprovalWithKey(key, approval, { decision: "send_back", comment }, API)).rejects.toThrow("Say what they should check.");
     const { data } = await db().from("period_states").select("state").eq("metric_id", revenue.id).eq("period_start", month()).single();
     expect(data?.state).toBe("approval");
+    // A normal approve is not affected by the note rule.
+    await decideApprovalWithKey(key, approval, { decision: "approve" }, API);
+    const { data: after } = await db().from("period_states").select("state").eq("metric_id", revenue.id).eq("period_start", month()).single();
+    expect(after?.state).toBe("published");
   });
 
   it("cuts a long note at 1000 characters and keeps a valid note as written (trimmed)", async () => {
