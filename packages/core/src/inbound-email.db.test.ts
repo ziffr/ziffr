@@ -215,6 +215,21 @@ describe("replies by email", () => {
   });
 });
 
+describe("a mailbox reply's sender check (#1830)", () => {
+  it("is not vouched for by the forwarding provider's name, only by a name set for the mailbox", async () => {
+    const raw = reply({ from: "ann@example.test", token: "t".repeat(32), text: "5" }).replace(`reply+${"t".repeat(32)}@${DOMAIN}`, `ziffr+${"t".repeat(32)}@mail.example.test`);
+    // Authentication-Results by ZIFFR_INBOUND_AUTHSERV_ID (mx.provider.test) is the signed forward's: it vouches there, not for the mailbox.
+    expect((await parseInbound(raw)).verified).toBe(false);
+    expect((await parseInbound(raw, "ziffr@mail.example.test")).verified).toBe(false);
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test";
+    try {
+      expect((await parseInbound(raw, "ziffr@mail.example.test")).verified).toBe(true);
+    } finally {
+      delete process.env.ZIFFR_MAILBOX_AUTHSERV_ID;
+    }
+  });
+});
+
 describe("a flood of mail", () => {
   const unknownFrom = (from: string, verified: boolean, n: number): InboundEmail => ({ tokens: ["x".repeat(31) + String(n % 10)], from, text: "1", messageId: null, automatic: false, verified });
   it("takes at most INBOUND_PER_SENDER messages an hour from one sender, before any reply token is looked up", async () => {

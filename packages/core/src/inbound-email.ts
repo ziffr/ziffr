@@ -23,6 +23,7 @@ import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
 import { confirmedMailServerName, mailboxTokens } from "./mailbox";
+import type { Settings } from "./settings-in-effect";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
 
 export { newText };
@@ -89,8 +90,10 @@ export function senderVerified(headers: { key: string; value: string }[], from: 
  * refused and no one is emailed about it, so a forger cannot make Ziffr send the person a link to confirm. */
 export function senderFailed(headers: { key: string; value: string }[], from: string | null, authservId: string | undefined): boolean {
   if (!authservId || !from) return false;
-  const top = headers.find((h) => h.key.toLowerCase() === "authentication-results");
-  if (!top) return false;
+  // Found the way senderVerified finds it, with the key trimmed, and a topmost one whose name has space around it
+  // names no provider's verdict.
+  const top = headers.find((h) => h.key.trim().toLowerCase() === "authentication-results");
+  if (top?.key.toLowerCase() !== "authentication-results") return false;
   const [id, ...results] = authResults(top.value);
   if (id.split(/\s+/)[0] !== authservId.toLowerCase()) return false;
   const fromDomain = from.split("@")[1] ?? "";
@@ -107,6 +110,12 @@ export async function inboundSigned(timestamp: string, signature: string, body: 
   const mac = createHmac("sha256", secret).update(`${timestamp}.`).update(body).digest();
   const given = Buffer.from(sig, "hex");
   return given.length === mac.length && timingSafeEqual(given, mac);
+}
+
+/** The server name whose Authentication-Results vouches for a message's sender: for the mailbox path only a name confirmed
+ * for that mailbox or set by the server's environment (never the forwarding provider's), for the signed forward its own setting. */
+export function authservFor(settings: Settings, mailboxAddress?: string): string | undefined {
+  return mailboxAddress ? confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) : settings.ZIFFR_INBOUND_AUTHSERV_ID;
 }
 
 /** Reads a raw message (RFC 5322). Throws for anything that cannot be parsed. With `mailboxAddress` the reply token is read the Mailbox's way (spec 0083). */
@@ -129,9 +138,10 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   const text = newText(email.text ?? stripHtml(email.html ?? ""));
   const parts = email.headers.map((h) => ({ key: h.key, value: h.value }));
   // Vouched only for a message that names one sender: otherwise `from` is just the first one it names.
-  // Read from the Mailbox, the name is the one an Installation Admin confirmed from the test message (spec 0083, decision 6);
-  // without one, the setting of the signed forward, as before. Neither: nobody vouches and the reply is held.
-  const authserv = mailboxAddress ? confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) || settings.ZIFFR_INBOUND_AUTHSERV_ID : settings.ZIFFR_INBOUND_AUTHSERV_ID;
+  // Read from the Mailbox, the name is the one an Installation Admin confirmed from the test message (spec 0083, decision 6)
+  // or the server's environment sets; the signed forward's own setting is never used for it, as nothing shows the
+  // mailbox's server writes headers under the forwarding provider's name (#1830). No name: nobody vouches, the reply is held.
+  const authserv = authservFor(settings, mailboxAddress);
   const verified = oneSender(parts) && senderVerified(parts, from, authserv);
   const failed = !verified && senderFailed(parts, from, authserv);
   // A message to a Quick add address is parsed again, its own way.

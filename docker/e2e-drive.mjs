@@ -335,8 +335,9 @@ const settingOk = (r, what) => must(r.value && !r.value.error, `${what}: ${JSON.
 const saveSmtp = (url) => action("/installation", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
 
 /** Step 3, after the mail: the mailbox on the settings page, a wrong password named in plain words, then the right one; and the
- * provider name that vouches for senders. GreenMail writes no Authentication-Results of its own, so the test's vouched-for
- * message carries one by that name (as a real mail server's would) and the page names the same server. */
+ * inbound domain and secret. GreenMail writes no Authentication-Results of its own, so the test's vouched-for message carries
+ * one by VOUCHING_SERVER (as a real mail server's would); that name is confirmed to the app by ZIFFR_MAILBOX_AUTHSERV_ID in the
+ * app container's environment (docker/e2e-test.sh), the only way a mailbox reply is vouched for without a confirmation on the page. */
 async function mailboxSettings() {
   let r = await action("/installation", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_ADDRESS: BOX_ADDRESS, ZIFFR_MAILBOX_HOST: IMAP_HOST, ZIFFR_MAILBOX_PORT: "3993", ZIFFR_MAILBOX_USER: BOX_USER, ZIFFR_MAILBOX_PASSWORD: "wrong-password" }]);
   settingOk(r, "saving the mailbox on the settings page was refused");
@@ -345,8 +346,8 @@ async function mailboxSettings() {
   say('wrong mailbox password: Receive a test email says "The mailbox did not accept the user or password."');
   r = await action("/installation", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_PASSWORD: BOX_PASSWORD }]);
   settingOk(r, "putting the right mailbox password back was refused");
-  r = await action("/installation", "saveInstallationSettings", ["replies", { ZIFFR_INBOUND_AUTHSERV_ID: VOUCHING_SERVER, ZIFFR_INBOUND_DOMAIN: "e2e.test", ZIFFR_INBOUND_SECRET: INBOUND_SECRET }]);
-  settingOk(r, "saving the provider that vouches for senders was refused");
+  r = await action("/installation", "saveInstallationSettings", ["replies", { ZIFFR_INBOUND_DOMAIN: "e2e.test", ZIFFR_INBOUND_SECRET: INBOUND_SECRET }]);
+  settingOk(r, "saving the inbound domain and secret was refused");
 }
 
 /** Step 4b, first: Receive a test email, sent through the test's own SMTP port into the mailbox; its message is deleted again. */
