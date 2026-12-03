@@ -130,3 +130,4 @@ It only reads. Fix what it finds. Where a rule cannot hold, [`allowed.ts`](../..
 - It measures sizes and widths only. Reading order, words and whether a thumb reaches the main button take a person's look.
 - It does not walk Phone-OK or Desktop-first pages, nor the pages `walk.ts` skips.
 - A resized browser does not show the keyboard covering a field, the safe areas at the top and bottom, input zoom or the installed app. Check these in the iOS Simulator before a release that changes the app shell, and note the result in the pull request.
+- The phone notice answers with `Cache-Control: private, no-store`. Next replaces the middleware's `Vary` header on a rewrite, so a shared cache must not cache it; `no-store` makes this harmless.
