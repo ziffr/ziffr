@@ -9,6 +9,7 @@ import type { PublisherDomainView, ReleaseListDetail, RecipientView, ReleaseNoti
 import { SettingsSection } from "@/components/page-templates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -255,7 +256,7 @@ function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; li
             {asking === r.id && (
               <Alert role="status" className="space-y-2 text-sm">
                 <p>This ends their access. They keep what was published up to now, unless you hide it.</p>
-                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5" checked={hideNow} onChange={(e) => setHideNow(e.target.checked)} />Also hide everything now</label>
+                <label className="flex min-h-11 items-center gap-2"><Checkbox checked={hideNow} onCheckedChange={(v) => setHideNow(v === true)} />Also hide everything now</label>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" className="h-11" disabled={pending} onClick={() => run(async () => { unwrap(await revokeAccess(r.id, hideNow)); setAsking(null); }, "Access ended")}>Yes, revoke access</Button>
                   <Button type="button" variant="ghost" className="h-11" onClick={() => setAsking(null)}>Cancel</Button>
