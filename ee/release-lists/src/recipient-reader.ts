@@ -45,8 +45,8 @@ export type LinkAsked = { nonce: string; problem: "invalid" | "limited" | null }
 /** Asks for a sign-in link. The answer is the same for an address that is on a list and one that is not, and comes before any
  * work that depends on it: a link is made and sent afterwards (`ctx.defer`, e.g. Next's `after`; without it a task that is not
  * awaited, its errors logged), so the time it takes tells nothing. Counted per address and per network address like every
- * sign-in link (sign-in-limits.ts), which also bounds the mail. A new request ends the links still waiting for the address and
- * makes a new one, so nobody can lock a Recipient out by asking for it. The link goes only to the address typed, which is the
+ * sign-in link (sign-in-limits.ts), which also bounds the mail. A new request makes a new link and leaves the ones still waiting
+ * alone, so nobody can lock a Recipient out by asking for it. The link goes only to the address typed, which is the
  * address invited: a Recipient is the exact address. `base` is this site's address, from the request. */
 export async function requestRecipientLink(address: unknown, ctx: { network: string | null; base: string; transport?: MailTransport; defer?: (task: () => Promise<void>) => void }): Promise<LinkAsked> {
   const nonce = newSecret();
@@ -70,9 +70,8 @@ async function makeAndSendLink(to: string, nonce: string, ctx: { base: string; t
   const readable = rows.filter((r) => access.get(r.list_id)?.kind !== "none").sort((x, y) => x.id.localeCompare(y.id));
   const anchor = readable[0];
   if (!anchor) return;
-  // The links still waiting, of every row of the address, end here: the new one replaces them.
-  const ended = await db().from("recipient_sign_ins").update({ used_at: new Date().toISOString() }).in("recipient_id", rows.map((r) => r.id)).is("used_at", null);
-  if (ended.error) throw new Error("The link could not be made.");
+  // Links still waiting are NOT ended: each is bound to the browser that asked, so a stranger's link is useless to them, while ending it
+  // would let a stranger cancel a real Recipient's link just by asking. How many can wait is bounded by the sign-in limits and the expiry.
   const code = newSecret();
   const { error } = await db().from("recipient_sign_ins").insert({
     id: randomUUID(), workspace_id: anchor.workspace_id, recipient_id: anchor.id, code_hash: secretHash(code), nonce_hash: secretHash(nonce), expires_at: new Date(Date.now() + LINK_MINUTES * 60_000).toISOString(),

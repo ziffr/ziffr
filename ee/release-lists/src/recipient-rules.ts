@@ -64,7 +64,7 @@ export const LINK_MINUTES = 30;
 export const SESSION_DAYS = 14;
 /** Invitation emails an Owner may cause in an hour (counted in a ledger that erasing a Recipient never touches). */
 export const INVITES_PER_HOUR = 20;
-/** Invitation emails one mailbox may get in 24 hours, from every kind of invitation together. */
+/** Invitation emails one mailbox may get in 24 hours, from Recipient invitations and its own ledger (person Invitations count separately). */
 export const INVITES_PER_ADDRESS_PER_DAY = 3;
 /** Expired sign-in links and sessions are deleted once they are this old, in days. */
 export const EXPIRED_KEPT_DAYS = 1;

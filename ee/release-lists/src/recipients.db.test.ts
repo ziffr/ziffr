@@ -245,7 +245,7 @@ describe("who a Recipient is", () => {
 });
 
 describe("asking for links", () => {
-  it("replaces the waiting links, so nobody can lock a Recipient out by asking", async () => {
+  it("keeps the waiting links, so nobody can lock a Recipient out by asking", async () => {
     const s = await setup();
     await inviteRecipient(s.actor, s.list.id, "a@x.com", s.deps);
     const asks = [];
@@ -255,7 +255,7 @@ describe("asking for links", () => {
     }
     const codes = sent.filter((m) => m.to === "a@x.com" && m.text.includes("/r/in#")).map((m) => m.text.match(/#([A-Za-z0-9_-]{43})/)![1]!);
     expect(codes.length).toBeGreaterThanOrEqual(3);
-    expect(await redeemRecipientLink(codes.at(-3)!, asks[0]!.nonce)).toBeNull();
+    expect(await redeemRecipientLink(codes.at(-3)!, asks[0]!.nonce)).not.toBeNull();
     expect(await redeemRecipientLink(codes.at(-1)!, asks[2]!.nonce)).not.toBeNull();
   });
 
