@@ -483,7 +483,15 @@ _Avoid_: Copy, freeze, archived copy, export data
 
 **Workspace**:
 One team's own space in Ziffr, with its people, metrics, dashboards, decks, themes and connectors. A person can belong to several and switches between them; nothing is shared across workspaces. The word "account" means a person's sign-in and details, never a Workspace.
-_Avoid_: Tenant, organisation, account, company
+_Avoid_: Tenant, account, company
+
+**Organisation**:
+What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed for its life (a Workspace is never moved to another). One person with one Workspace is the normal case; nothing marks it as "personal". On a hosted Installation an Organisation is made on the spot with the first Workspace of someone who has none, and goes with its last one. It is a roster and a rule-setter, never a reader: it holds no Metric, value, note, comment, dashboard or Thread, and no content is shared across its Workspaces. It has its Organisation Admins. A self-hosted Installation has one implicit Organisation for everything, and its operator (an Installation Admin) is that Organisation's Admin. Not a Microsoft Teams organisation (a tenant of that system), and not a company or a customer: the word names the grouping of Workspaces in Ziffr, nothing about who the people are.
+_Avoid_: Company, tenant, account, team, customer, group
+
+**Organisation Admin**:
+A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation.
+_Avoid_: Owner, Org Owner, super admin
 
 **Trial Workspace**:
 A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. At its end it is subscribed to (a Size, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Pack or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
