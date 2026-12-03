@@ -187,6 +187,20 @@ describe("the job", () => {
     expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
   });
 
+  it("a run that lost its lease to a second runner neither erases nor clears the second's lease", async () => {
+    const w = await ws("Lost lease"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    const theirs = new Date(Date.now() + 1000).toISOString();
+    // The second runner claims after the first one's lease lapsed, while the first is between steps.
+    beforeRemoval.run = async () => { await db().from("account_deletions").update({ run_started_at: theirs }).eq("person_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("none");
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    const row = await wait(me);
+    expect(new Date(row?.run_started_at as string).getTime()).toBe(new Date(theirs).getTime());
+    expect(row?.confirmed_at).not.toBeNull();
+  });
+
   it("is not run before its day, and only one run holds a request at a time", async () => {
     const w = await ws("Waits"); const me = await w.person("member"); await w.person("owner");
     await confirmed(me, "later");
