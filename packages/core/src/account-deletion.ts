@@ -186,7 +186,7 @@ export async function myAccountDeletion(actor: Actor): Promise<{ runAt: string; 
  * job holds the request (it signs people out and removes them from Workspaces) it cannot be kept: saying "stays" then
  * would be untrue, so it is refused plainly. */
 export async function keepMyAccount(actor: Actor): Promise<void> {
-  // Also in the demo: it changes only the acting person's own row (a made-up person has none), so there is nothing to refuse.
+  refuseInDemo(actor);
   const personId = personOnly(actor);
   // The row stays: it holds the day's count of codes, so asking, keeping and asking again cannot flood codes. Only the
   // confirmation and the code end. The update itself checks that no run holds the lease, so a run claimed in between
