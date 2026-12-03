@@ -49,6 +49,12 @@ describe("the words", () => {
     const w = words([line({ stillMissing: true }), line({ metric: "NPS", stillMissing: true })]);
     expect(w.body).toContain("1. Revenue, October 2026, still missing, due 4 Nov");
   });
+  it("words a reminder, when everything listed was asked before, with the earliest Due Date and the Workspace", () => {
+    const w = combinedWords({ via: "email", firstName: "Rio", lines: numbered([line({ stillMissing: true, due: "2026-12-04" }), line({ metric: "NPS", stillMissing: true, due: "2026-12-02" })]), link: "https://ziffr.example/f/x", today: "2026-12-05", workspace: "Acme Sales" });
+    expect(w.subject).toBe("Reminder: 2 numbers due 2 Dec for Acme Sales");
+    expect(w.body).toContain("Hi Rio,\nthese are still open:");
+    expect(w.body).toContain("Or enter them on one page: https://ziffr.example/f/x");
+  });
   it("sets apart what only the form takes, and offers no link while there is none", () => {
     const w = words([line(), line({ metric: "Costs", replyHere: false })], "email", null);
     expect(w.body).toContain("Only on the form\n2. Costs");

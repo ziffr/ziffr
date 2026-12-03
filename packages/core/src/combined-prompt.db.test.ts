@@ -119,6 +119,7 @@ describe("a run's Prompts", () => {
     expect(await runWorkspaceIfDue(clock, new Date("2026-12-02T09:00:00Z"))).toBe("ran");
     const all = (await sentTo(w.id, ann)).sort((a, b) => (a.id as number) - (b.id as number));
     expect(all).toHaveLength(2);
+    expect(all[1].subject).toMatch(/^Reminder: 2 numbers due /);
     expect(all[1].body).toContain("still missing");
     for (const name of ["Revenue", "Costs"]) expect(all[1].body).toContain(name);
   });
