@@ -52,10 +52,10 @@ const plain = (s: unknown, what: string, max: number): string => {
   return s.trim();
 };
 
-/** Only an Owner's own sign-in passes: an Access Key (which carries `key`) and every other role are refused. A Stand-in is
+/** Throws unless this is an Owner's own sign-in (exported for the publisher domain). Only an Owner's own sign-in passes: an Access Key (which carries `key`) and every other role are refused. A Stand-in is
  * not an Actor at all: it is a Token on a form link (stand-in-words.ts), so no Actor can be one; any Actor that still says
  * it stands in for somebody, or is a Feed or a Webhook, is refused all the same, so no later change can let one through. */
-function assertOwner(actor: Actor): void {
+export function assertOwner(actor: Actor): void {
   const a = actor as unknown as Record<string, unknown>;
   if (a.key || a.standsIn || a.stands_in_for || a.feed || a.webhook || typeof a.personId !== "string" || actor.role !== "owner") throw new Forbidden("Only an Owner can do this.");
 }
