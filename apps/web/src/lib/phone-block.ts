@@ -60,3 +60,20 @@ export function noticeFor(path: string): { title: string; advice: string; name: 
 export function phoneByScreen(width: number, coarsePointer: boolean): boolean {
   return width < 768 && coarsePointer;
 }
+
+/** Whether a menu entry for this path is left out: the block is on, the viewer is a phone and the page is Desktop-first.
+ * The same decision as the notice, so no phone is offered a link that ends in "This page needs a larger screen". A path may
+ * carry a query or a fragment. This changes what is listed, never who may see anything: a computer lists everything. */
+export function phoneHidesRoute(path: string, isPhoneViewer: boolean, blockOn: boolean): boolean {
+  if (!blockOn || !isPhoneViewer) return false;
+  return mayDifferOnPhone("GET", path.split(/[?#]/)[0] || "/");
+}
+
+/** The entries a viewer is offered: with the block off or on a computer the list as it is; on a phone with the block on,
+ * without Desktop-first pages and with phone-first pages ahead of the rest (the sort is stable). */
+export function phoneMenu<T extends { href: string }>(items: readonly T[], isPhoneViewer: boolean, blockOn: boolean): T[] {
+  if (!blockOn || !isPhoneViewer) return [...items];
+  const kept = items.filter((i) => !phoneHidesRoute(i.href, true, true));
+  const rank = (i: T) => (tierOfPath(i.href.split(/[?#]/)[0] || "/") === "phone-first" ? 0 : 1);
+  return kept.map((item, n) => ({ item, n })).sort((a, b) => rank(a.item) - rank(b.item) || a.n - b.n).map((x) => x.item);
+}
