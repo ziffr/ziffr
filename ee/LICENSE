@@ -1,0 +1,5 @@
+Ziffr Business License (placeholder)
+
+Everything under ee/ is licensed under the Ziffr Business License, not under the Business Source License of the rest
+of this repository (ADR 0002). The text of that license is to be added by the licensor before the first release that
+contains this folder; until then no right to use the code in this folder is granted beyond reading it.
