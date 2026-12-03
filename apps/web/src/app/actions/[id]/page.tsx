@@ -101,7 +101,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
         )}
         {!deciding && noteBlock}
         {deciding && m && (
-          <ApprovalBar actionId={a.id} current={obs?.value ?? null} start={openPanel}>
+          <ApprovalBar actionId={a.id} current={obs?.value ?? null} opensWith={openPanel}>
             {obs ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 <dt className="text-muted-foreground">Value</dt><dd className="fig text-base font-semibold">{formatValue(m, obs.value, numberStyle)}</dd>

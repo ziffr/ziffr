@@ -13,7 +13,8 @@ import { formatValue } from "../format";
 import { withQuotedNote } from "../note-quote";
 import { periodLabel } from "../periods";
 import { restsOnTotal } from "../totals";
-import { getMetrics } from "../workspace-data";
+import { getMetrics, mustRead } from "../workspace-data";
+import { NOT_FINAL_STATES } from "../value-state";
 import { numberStyleOf } from "../workspace-settings";
 import type { Actor } from "../actor";
 import type { ConnectorId } from "../connectors/index";
@@ -41,7 +42,9 @@ async function approvalFacts(actor: Actor, metricId: number | null, period: stri
   if (!visible.has(m.id)) return null;
   const [shown, style, ys] = await Promise.all([seriesFor(ws, metrics, visible, [m.id]), numberStyleOf(ws), yearStartFor(ws, m.period as Period)]);
   const fmt = (v: number) => formatValue(m, v, style);
-  const before = (shown.series[m.slug] ?? []).filter((p) => p.period < period).at(-1);
+  // Only a published value is "the period before": one still waiting for Approval is not yet a number to compare with.
+  const waiting = new Set(((await mustRead<{ period_start: string }>(db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).lt("period_start", period).in("state", [...NOT_FINAL_STATES]), "Approvals could not be read. Try again in a moment.")).data ?? []).map((r) => r.period_start));
+  const before = (shown.series[m.slug] ?? []).filter((p) => p.period < period && !waiting.has(p.period)).at(-1);
   const t = targetFor(m, period, shown.targets[m.id]);
   const goal = targetWords(t.min === null ? null : Number(t.min), t.max === null ? null : Number(t.max), fmt);
   const parts = [before ? `Period before (${periodLabel(before.period, m.period as Period, ys)}): ${fmt(before.value)}.` : null, goal ? `Target: ${goal}.` : null].filter(Boolean);

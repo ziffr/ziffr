@@ -156,6 +156,7 @@ describe("an Approval's message", () => {
   it("adds the period before and a send-back link for an Approver who sees the Metric, and nothing for one who does not", async () => {
     const s = await setup();
     await s.send(40, undefined, BEFORE);
+    await db().from("series_values").insert({ metric_id: s.m.id, kind: "target", period_start: P, value: 50, workspace_id: s.w.id });
     await s.send(45);
     const body = "Approve it.\n\nOpen it: https://ziffr.example.test/actions/1?do=approve";
     const asApprover = async (assignee: string) => {
@@ -165,11 +166,14 @@ describe("an Approval's message", () => {
     const seen = await asApprover(s.ben);
     expect(seen).toContain("Period before (");
     expect(seen).toContain("40");
+    expect(seen).toContain("Target:");
+    expect(seen).toContain("50");
     expect(seen).toMatch(/Send it back instead: https:\/\/ziffr\.example\.test\/actions\/\d+\?do=send-back/);
     expect(seen.trimEnd().split("\n").at(-1)).toBe("Open it: https://ziffr.example.test/actions/1?do=approve");
     // Cleo is not shown the Metric: no number of it goes to her (the link names the task only).
     const unseen = await asApprover(s.cleo);
     expect(unseen).not.toContain("Period before");
+    expect(unseen).not.toContain("Target");
     expect(unseen).not.toContain("40");
   });
 });
