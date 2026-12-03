@@ -68,6 +68,11 @@ const PHONE_VARY = "User-Agent, Sec-CH-UA-Mobile";
 
 /** Runs for every request; the phone block (spec 0055, #1915) is the first thing it decides and the headers it needs are the last. */
 export async function middleware(req: NextRequest) {
+  return handleAdmin(req, phoneAware);
+}
+
+/** The phone block, then the page. */
+async function phoneAware(req: NextRequest) {
   const on = phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK);
   const path = req.nextUrl.pathname;
   // Off, nothing below runs: no rewrite and no header.
@@ -91,15 +96,15 @@ export async function middleware(req: NextRequest) {
     res.headers.append("vary", PHONE_VARY);
     return res;
   }
-  return handleAdmin(req);
+  return handle(req);
 }
 
 /** At the Admin Address (spec 0084, Security 5 and 6): a change must come from its own origin, and every answer carries the
  * strict headers. The nonce goes to Next in the request's own CSP header, so its inline scripts carry it. Elsewhere this
- * only calls handle(). */
-async function handleAdmin(req: NextRequest) {
+ * only calls next(). It wraps the phone block too, so the phone notice and every page there carry the headers. */
+async function handleAdmin(req: NextRequest, next: (req: NextRequest) => Promise<NextResponse>) {
   const address = adminAddress();
-  if (address.state !== "on" || requestSide(req.headers, address) !== "admin") return handle(req);
+  if (address.state !== "on" || requestSide(req.headers, address) !== "admin") return next(req);
   const safe = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
   const nonce = btoa(crypto.randomUUID());
   let connectTo: string[] = [];
@@ -113,7 +118,7 @@ async function handleAdmin(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set("content-security-policy", own["content-security-policy"]);
   headers.set("x-nonce", nonce);
-  return stamp(await handle(new NextRequest(req, { headers })));
+  return stamp(await next(new NextRequest(req, { headers })));
 }
 
 async function handle(req: NextRequest) {

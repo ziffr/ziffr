@@ -158,6 +158,22 @@ describe("the Admin Address (spec 0084 B2)", () => {
     expect((await middleware(at("app.example.com", "/installation"))).status).toBe(404);
   });
 
+  it("sends the strict headers on the phone notice and on a computer's page with the phone block on", async () => {
+    on();
+    vi.stubEnv("ZIFFR_PHONE_BLOCK", "1");
+    try {
+      const mk = (ua: string) => new NextRequest("https://admin.example.com/installation/users", { headers: { host: "admin.example.com", cookie: "sb-x-auth-token=abc", "user-agent": ua } });
+      const phone = await middleware(mk("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"));
+      const computer = await middleware(mk("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15"));
+      for (const res of [phone, computer]) {
+        expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+        expect(res.headers.get("cache-control")).toBe("no-store");
+        expect(res.headers.get("x-robots-tag")).toContain("noindex");
+        expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      }
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("does not let the browser choose the nonce", async () => {
     on();
     const res = await middleware(at("admin.example.com", "/installation", { nonce: "evil" }));
