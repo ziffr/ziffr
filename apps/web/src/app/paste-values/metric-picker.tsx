@@ -18,6 +18,14 @@ export type PickerMetric = { id: number; name: string };
 
 const NONE = "no Metric (name it in the cells)";
 
+/** cmdk's own match is loose ("re" matches most names); this one keeps the list short: the typed text starts the name or one of its words. */
+function startsAWord(value: string, search: string): number {
+  const q = search.trim().toLowerCase();
+  if (!q) return 1;
+  const v = value.toLowerCase();
+  return v.startsWith(q) || v.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q)) ? 1 : 0;
+}
+
 /** The picker: a button showing the choice that opens a search field over the Metrics. */
 export function MetricPicker({ metrics, value, onChange }: { metrics: PickerMetric[]; value: number | null; onChange: (id: number | null) => void }) {
   const [open, setOpen] = useState(false);
@@ -48,7 +56,7 @@ export function MetricPicker({ metrics, value, onChange }: { metrics: PickerMetr
         <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[calc(100vw-1rem)] gap-0 p-0 sm:w-96">
-        <Command>
+        <Command filter={startsAWord}>
           <CommandInput placeholder="Search your Metrics" value={query} onValueChange={setQuery} />
           <CommandList>
             <CommandEmpty>No Metric you can paste into matches.</CommandEmpty>

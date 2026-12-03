@@ -10,7 +10,7 @@ import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { periodStart, JANUARY } from "./periods";
 import { workspace } from "./test/db-fixtures";
-import { getState, onValue } from "./workflow-engine";
+import { approve, getState, onValue } from "./workflow-engine";
 import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflows";
 import type { WorkflowStep } from "./types";
 
@@ -229,6 +229,14 @@ describe("an Approval link", () => {
     expect(await openActionLink(link!.code, ADDR)).toEqual(gone);
   });
 
+  it("marks the value approved only when the approval was won", async () => {
+    const { w, ada, m, actionId } = await approval();
+    const marked = async () => (await db().from("value_recordings").select("approved_at").eq("workspace_id", w.id).eq("metric_id", m.id).neq("sender_id", ada)).data ?? [];
+    await db().from("actions").update({ status: "closed" }).eq("id", actionId);
+    await expect(approve(w.id, actionId, ada)).rejects.toThrow(/not yours, or it is done/);
+    expect((await marked()).every((r) => r.approved_at === null)).toBe(true);
+  });
+
   it("stops when the value moved on, and gives the link back when the person may not approve it", async () => {
     const a = await approval();
     await opens(a.link!.code);
@@ -333,6 +341,18 @@ describe("the hardening of part 1 (#1877)", () => {
     expect((await db().from("actions").select("status").eq("id", actionId).single()).data).toMatchObject({ status: "open" });
     const { data: told } = await db().from("deliveries").select("recipient_id").eq("workspace_id", w.id).eq("recipient_id", sara);
     expect(told!.length).toBeGreaterThan(0);
+  });
+
+  it("tells the Owners only when a press ended a link", async () => {
+    const { w, sara, ben, actionId, link } = await question();
+    const page = await opens(link.code);
+    await actOnActionLink(link.code, page.token, { kind: "answer", text: "Not Ben" }, ADDR);
+    const count = async () => ((await db().from("deliveries").select("id").eq("workspace_id", w.id).eq("recipient_id", sara)).data ?? []).length;
+    expect(await reportLinkNotMe(w.actor(ben, "member"), actionId)).toBeGreaterThanOrEqual(0);
+    const after = await count();
+    // A second press ends nothing, so tells nobody.
+    expect(await reportLinkNotMe(w.actor(ben, "member"), actionId)).toBe(0);
+    expect(await count()).toBe(after);
   });
 
   it("falls back to the per-link counter without an address, and prunes the counters of a minute", async () => {

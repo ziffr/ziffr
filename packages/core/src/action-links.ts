@@ -28,12 +28,10 @@ const ACTION_LINK_DAYS = { approval: 3, question: 7 } as const;
 const GRACE_DAYS = 3;
 /** The limits: opens and acts per network address a minute, acts per link in all (spec 0085). */
 const ACTION_LINK_LIMITS = { opensPerAddress: 20, actsPerAddress: 5, actsPerLink: 10, opensPerLinkWithoutAddress: 20 } as const;
-/** The longest answer to a Question and the longest comment sent back with a value. */
+/** The longest answer to a Question. */
 const ACTION_LINK_ANSWER_MAX = 5000;
-export /**
- *
- */
-const ACTION_LINK_COMMENT_MAX = 1000;
+/** The longest comment sent back with a value. */
+export const ACTION_LINK_COMMENT_MAX = 1000;
 
 /** A code as the address carries it: 32 random bytes, base64url. */
 const CODE = /^[A-Za-z0-9_-]{43}$/;
@@ -264,7 +262,8 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
   const { data } = await query.select("id");
   const n = data?.length ?? 0;
   await recordAudit(ws, actor.personId, { kind: "action_link.revoked", object: { type: "person", id: "personId" in scope ? scope.personId : actor.personId }, details: { count: n, reason: opts.notMe ? "not me" : "by hand" } });
-  if (opts.notMe) {
+  // Only when something ended: a press that changed nothing tells nobody.
+  if (opts.notMe && n > 0) {
     const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner");
     for (const o of owners ?? []) await deliverNotice(ws, { recipientId: String(o.user_id), senderId: actor.personId, subject: "A link was used that was not theirs", text: "Someone says a link in a message from Ziffr was used by somebody else. Their links are ended; look at what was answered or approved and, for a Question, reopen it if needed.", link: opts.about ? `/actions/${Number(opts.about)}` : "/actions" }).catch(() => undefined);
   }

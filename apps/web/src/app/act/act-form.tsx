@@ -2,7 +2,7 @@
 // The form of an Action link's page (spec 0085, GLOSSARY: Action link): a Question takes a typed answer; an Approval is
 // approved only after a second, deliberate step ("Yes, approve") and sent back only with a typed comment. Nothing is
 // chosen at the start, so a scanner or a stray tap decides nothing.
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { actOnLink, openLink } from "./action-link-actions";
 import { FormBones } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
@@ -27,8 +27,16 @@ function Gone({ limited = false }: { limited?: boolean }) {
 export function ActLink() {
   const [opened, setOpened] = useState<OpenedActionLink | "loading">("loading");
   const [code, setCode] = useState("");
+  const started = useRef(false);
   useEffect(() => {
+    // Once only (a development re-run would find the hash already cleared).
+    if (started.current) return;
+    started.current = true;
     const c = window.location.hash.replace(/^#/, "");
+    // Clear the code from the address at once, on every path, so it stays out of history, a shared screen and a
+    // copied address. It lives only in this state: a reload shows "This link no longer works"; the person opens the
+    // link from the mail again.
+    window.history.replaceState(null, "", "/act");
     setCode(c);
     if (!c) { setOpened({ status: "gone" }); return; }
     openLink(c).then(setOpened, () => setOpened({ status: "gone" }));
