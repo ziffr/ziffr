@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/asked-view.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/changes/** -->
-<!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts; terms: Action, Thread -->
+<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/asked-view.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
+<!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts, packages/core/src/action-links.ts; terms: Action, Thread, Action link -->
 # Actions and Changes
 
 When a number looks odd, ask the person who knows. An **Action** is a question or a job about one value of a Metric, which one person gives to another. It is either a **Question**, done once it is answered, or a **Task**, done once someone has carried it out. The person it is given to is the **Assignee**. The replies about it form its **Thread**, and the answer stays with the value for anyone who looks later.
@@ -177,6 +177,10 @@ People answer by replying to that email, Slack or Telegram message. In Telegram,
 #### Replying from outside Ziffr
 
 Replies to a request for a number are described under [Answering by reply](10-metrics.md#answering-by-reply). When the Installation has no email provider that vouches for senders, a reply by email is **held** first: Ziffr emails you a link, a page shows your reply (up to 5,000 characters) and what it would do, and pressing **Confirm** records it. For each value that comes without a note the page has an optional note field above **Confirm**, with the question [Anything behind it?](10-metrics.md#asking-for-a-note) where the Metric asks. When your reply is a note that offers a change of the value, a second button saves the note and makes the change. The link works once and for 48 hours. If you did not send the reply, ignore the email and nothing happens.
+
+#### Answering or approving from a link
+
+A message about a Question or an Approval can carry an **Action link**, which opens one page with that one item and no sign-in, so you can answer or approve from a phone at once. It works once, for you only, and only while the item is still waiting for you: it stops when the Question is answered elsewhere, the Approval is decided or moves on, you leave the Workspace, you lose sight of the Metric or it expires (7 days for a Question, 3 for an Approval). A value flagged as an Unusual Value is never approved this way; sign in for that. To approve you press **Approve** and then **Yes, approve**; to send back you type what should be checked. Ziffr tells you, and the Owners, when your link was used. A link opened by mistake or by somebody else does nothing until a button is pressed.
 
 A Prompt asking you for a number is not an Action, but it can come by several ways at once (see [Your settings](17-your-settings.md#where-you-get-what)). Answer on whichever is handiest: the first value Ziffr accepts counts. The other messages are then updated where the app allows it, on Slack and Telegram to "Answered on Telegram: 3" and so on, while an email cannot be changed, so its form link says **Already answered**. If you answer a second time on another way, Ziffr does not drop it: it follows the Metric's Submission Rule, as a second value always does (it may replace the first, be added to it, or be refused), and the reply tells you which and that the request was already answered.
 

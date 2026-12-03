@@ -75,6 +75,7 @@ const READS: readonly string[] = [
 /** Server actions that act outside the demo Workspace (signing in, the Installation, a trial's guide) or only choose
  * whose view is shown: a visit does not reach them. */
 const OUTSIDE: readonly string[] = [
+  "act/action-link-actions:actOnLink",
   "actions:setViewer",
   "auth-actions:acceptInvite",
   "auth-actions:askToJoin",

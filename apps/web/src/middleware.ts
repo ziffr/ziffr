@@ -37,7 +37,7 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 // The slide editor's license key is read there too: the browser gets it anyway, and View Links need it.
-const OPEN = [/^\/api\/slide-license$/, /^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/guide(\/|$)/];
+const OPEN = [/^\/api\/slide-license$/, /^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act\//, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
 const OAUTH_OPEN = new Set(["/oauth/register", "/oauth/token", "/oauth/revoke", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"]);
