@@ -123,6 +123,7 @@ const OUTSIDE: readonly string[] = [
   "use-pack/actions:changeHolder",
   "installation-actions:addInstallationAdmin",
   "installation-actions:blockUser",
+  "installation-actions:endAccessAgain",
   "installation-actions:extendTrial",
   "installation-actions:signOutUser",
   "installation-actions:unblockUser",
