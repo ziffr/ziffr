@@ -18,4 +18,6 @@ export const SEALED_LABELS: Record<string, string> = {
   "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts",
   "remembered_choices.words": "Words of remembered choices",
   "kept_messages.words": "Kept messages",
+  "release_lists.name": "Names of Release Lists", "release_list_recipients.email": "Addresses of Release List Recipients",
+  "releases.metric_name": "Metric names in Releases", "releases.reason": "Reasons of Releases", "releases.withdrawn_reason": "Reasons Releases were withdrawn", "releases.value": "Values of Releases",
 };
