@@ -258,6 +258,21 @@ export const SubmittersChanged = z.object({ items: z.array(ApiSubmitter).describ
 /** GET /api/v1/feeds answers this: the workspace's live Feeds, to name one as a Submitter. */
 export const FeedList = z.object({ items: z.array(z.object({ id: z.string(), name: z.string() })) });
 
+/** POST /api/v1/feeds takes this: the name of the new Feed, such as the system it brings values from. */
+export const CreateFeed = z.object({ name: z.string().trim().min(1).max(200).describe("The Feed's name, such as the system it brings values from; at most 80 characters after cleaning.") }).strict();
+
+/** PATCH /api/v1/feeds/{id} takes this: the Feed's new name. */
+export const RenameFeed = z.object({ name: z.string().trim().min(1).max(200).describe("The Feed's new name, at most 80 characters after cleaning.") }).strict();
+
+/** What making a Feed answers: its id and name, and that it has no key yet (a person makes the key in the app). */
+export const CreatedFeed = z.object({ id: z.string(), name: z.string(), note: z.string() });
+
+/** What renaming a Feed answers. */
+export const RenamedFeed = z.object({ id: z.string(), name: z.string() });
+
+/** What deleting a Feed answers: its id. */
+export const RemovedFeed = z.object({ removed: z.string() });
+
 /** POST /api/v1/metrics/{slug}/observations takes this. */
 export const SubmitObservation = z.object({
   value: z.number().describe("The value. With a breakdown, the total; the rows need not add up to it."),
@@ -1007,7 +1022,7 @@ export const SelfCheckDecision = z.discriminatedUnion("decision", [
 /** POST /actions/{id}/approval takes this: approve the value, or send it back with what to check. */
 export const ApprovalDecision = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("approve") }),
-  z.object({ decision: z.literal("send_back"), comment: z.string().trim().max(1000).default("").describe("What the submitter should check.") }),
+  z.object({ decision: z.literal("send_back"), comment: z.string().trim().min(1, "Say what they should check.").max(1000).describe("What the submitter should check (required).") }),
 ]);
 
 /** A Snapshot in a list (GLOSSARY: Snapshot; ticket #435): no author and no words. */

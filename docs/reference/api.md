@@ -1219,6 +1219,98 @@ The workspace's live Feeds by id and name, to name one as a Submitter. Not /feed
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Create a Feed
+
+`POST /feeds` · scope `feeds:write`
+
+Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, on the Team page. The answer says so. The Audit Log records it.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 200 characters | yes | The Feed's name, such as the system it brings values from; at most 80 characters after cleaning. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+| `note` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin, or this is the demo.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: No name, or a limit of the plan (a Trial) is reached.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Rename a Feed
+
+`PATCH /feeds/{id}` · scope `feeds:write`
+
+Renames a Feed; its values show the new name. Only for a program's key whose creator is an Owner or Admin; never for an assistant. A Feed that does not exist, is deleted or belongs to another Workspace is not found.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Feed's id, as GET /feeds lists it. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 200 characters | yes | The Feed's new name, at most 80 characters after cleaning. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see. No such Feed.
+- 422: No name.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Delete a Feed
+
+`DELETE /feeds/{id}` · scope `feeds:write`
+
+Deletes a Feed, as in Settings: its keys stop at once, it is no longer a Submitter of any Metric, and the values it already sent stay with its name. This cannot be undone through the API. Only for a program's key whose creator is an Owner or Admin; never for an assistant.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Feed's id, as GET /feeds lists it. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `removed` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see. No such Feed.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Describe a Metric's Unusual Value check
 
 `GET /metrics/{slug}/unusual-value-check` · scope `metrics:read`

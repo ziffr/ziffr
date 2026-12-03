@@ -31,6 +31,7 @@ export const MCP_TOOLS = [
   "list_dashboards", "get_dashboard", "list_templates", "create_dashboard_from_template", "create_dashboard", "add_widget", "update_widget", "remove_widget", "update_dashboard",
   "list_view_links", "revoke_view_link",
   "add_finding", "update_finding",
+  "create_feed", "rename_feed", "delete_feed",
 ] as const;
 /** The tool of an MCP call as it may be sent: a name on the fixed list, else "other". */
 export const mcpToolWord = (name: unknown): string => (typeof name === "string" && (MCP_TOOLS as readonly string[]).includes(name) ? name : "other");

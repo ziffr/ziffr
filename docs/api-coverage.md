@@ -271,6 +271,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `makeCalendarLink` (calendar-links.ts): one's own Calendar Link
 - `setCalendarNoNames` (calendar-links.ts): one's own Calendar Link
 - `revokeCalendarLink` (calendar-links.ts): one's own Calendar Link
+- `revokeActionLinks` (action-links.ts): ends a person's or an Action's links to answer without signing in; a person's own call in the app
+- `reportLinkNotMe` (action-links.ts): "This wasn't me" on an Action where one's own link was used; a person's own call in the app
+- `reopenAfterLink` (action-links.ts): an Owner reopens a Question that was answered through a link; a call in the app
 - `feedbackPromptFor` (feedback-prompt.ts): the card in the app that asks a signed-in person whether they like Ziffr (ticket #722); a program has no screen to show it on
 - `markFeedbackPromptShown` (feedback-prompt.ts): the same card, noting that it was shown
 - `stopFeedbackPrompt` (feedback-prompt.ts): the same card, "Star on GitHub" and "Don't ask again"
@@ -349,9 +352,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `setAutoSnapshots` (auto-snapshots.ts): Workspace settings
-- `createFeed` (feeds.ts): Feeds and their keys are set up by a person in Settings
-- `renameFeed` (feeds.ts): Feeds and their keys are set up by a person in Settings
-- `deleteFeed` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `automationTemplateFor` (feed-template-download.ts): the n8n workflow for a Feed is made by an Owner or Admin at the screen (it makes a Feed and its key, set up by a person in Settings, and puts the Feed among Submitters)
 - `createFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
@@ -540,6 +540,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pastedValueIds` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteMetrics` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `pasteReasons` (paste-values.ts): the Paste values page's Metric picker in the app; a program sends values through a Feed or its own key
 - `snapshotAccess` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `restorableWords` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `listFeeds` (feeds.ts): reads Metric names, which opening needs the Workspace's key for (spec 0028); the API has its own list (`listFeedsWithKey`)

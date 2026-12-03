@@ -87,7 +87,7 @@ Ziffr recognises three layouts and says above the preview which one it read, suc
   | Revenue | 2026-09 | 1,350 |
   | Signups | 2026-09 | 14 |
 
-- **Two columns, period and value**, for one Metric. **Paste history** opens the page with its Metric chosen; on the other page, pick it under **Only a period and a value? They are for**.
+- **Two columns, period and value**, for one Metric. **Paste history** opens the page with its Metric chosen; on the other page, choose **Only a period and a value? Choose the Metric** and search for it by name. The search lists only Metrics you can paste into. When what you type matches a Metric you can see but not paste into, one sentence says why: it gets its values from a Feed or Slack, it is archived or derived, or you are not named to send values for it (with a link to its settings).
 
 A cell names a Metric by its name or its slug, without regard to capitals or extra spaces. When two Metrics you see share a name, the preview asks you to write the slug of the one you mean.
 
@@ -447,7 +447,7 @@ The Settings tab has four boxes: the Metric Description, the Retention, the Work
 
 ### Description
 
-The box lists the **Metric Description**: owner, Tags, **How it is calculated** (the formula of a Derived Metric, written with the names of the Metrics it uses, and the **Calculation Note**; if the formula reads a Metric that is not shared with you, a line says so instead of naming it; "Not written down yet." when there is neither), period, format and decimals, which way is good and target. For other than Derived Metrics it also shows how values arrive and what happens to a second value.
+The box, titled **Details**, lists the **Metric Description**: owner, Tags, **Other names** (everyone who sees the Metric sees them; the row is left out when there are none), **How it is calculated** (the formula of a Derived Metric, written with the names of the Metrics it uses, and the **Calculation Note**; if the formula reads a Metric that is not shared with you, a line says so instead of naming it; "Not written down yet." when there is neither), period, format and decimals, which way is good and target. For other than Derived Metrics it also shows how values arrive and what happens to a second value.
 
 **Values arrive by** can be changed right here by the owner and Editors: tick or untick **Web form**, **Mail**, **Slack**, **Telegram** and **API and Feeds**, then **Save**. At least one must stay ticked. From then on, values arriving another way are refused. The note under it says it is about the ways an answer is accepted: a request for a value goes only by one of them, and which of them a person gets is their own choice under **Who gets what, where**.
 

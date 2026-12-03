@@ -25,6 +25,7 @@ export const ROUTE_TIERS = {
   "/metrics/[slug]/[period]": "phone-first",
   "/submit/[code]": "phone-first",
   "/submit/all/[code]": "phone-first",
+  "/act": "phone-first",
   "/schedule/submit/[slug]": "phone-first",
   "/paste-values": "phone-first",
   "/send": "phone-first",

@@ -216,8 +216,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
   const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
-  // Other Names go to the browser only for the Edit details form of someone who may change them.
-  const otherNames = canEdit && tab === "settings" ? (await otherNamesOfMetrics(actor, [metric.id])).get(metric.id) ?? [] : [];
+  // Other Names are shared by everyone who sees the Metric (the core refuses one it hides), read only for the Settings tab: they show there, and fill the Edit details form of someone who may change them. Never on a View Link or in a Snapshot.
+  const otherNames = tab === "settings" ? (await otherNamesOfMetrics(actor, [metric.id])).get(metric.id) ?? [] : [];
   const createdNote = await createdNoteFor(sp.created, canEdit, actor, metric.id);
   const tagsLeftOff = sp.created && canEdit ? await tagsLeftOffEntry(actor, metric.id) : [];
 
@@ -292,10 +292,12 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {/* On a phone the questions come before the comparisons; from 768 px they are in the aside. */}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
+          <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
           <PageCard title="Comparisons" action={<SegmentLinks label="Comparison mode" items={[{ label: "To date", href: view({ full: null }), on: !sp.full }, { label: "Full periods", href: view({ full: "1" }), on: Boolean(sp.full) }]} />}>
             {/* Worked out on the server (it takes a function), from the formula as it is. */}
             <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolve} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} figures={false} />
           </PageCard>
+          </Suspense>
         </>
       )}
 
@@ -314,6 +316,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "history" && (
+        <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <CalculatedValues notes={notes} metric={shown} numberStyle={numberStyle} yearStart={yearStart} />
           {!metric.formula && (
@@ -359,14 +362,16 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             )}
           </PageCard>
         </div>
+        </Suspense>
       )}
 
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Description" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
               <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
+              {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
               <div className="col-span-2">
                 <dt className="text-muted-foreground">{CALCULATION_NOTE_LABEL}</dt>
                 <dd className="mt-1">

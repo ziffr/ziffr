@@ -19,7 +19,7 @@ import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type 
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { tokenValid, type TokenRow } from "./tokens";
-import type { Metric } from "./types";
+import type { Metric, SourceId } from "./types";
 import { valueOutlook, type ValueOutlook } from "./workflow-engine";
 import { unusualReasons } from "./workflow-rules";
 import { getLatestObservations, getMetrics } from "./workspace-data";
@@ -219,16 +219,27 @@ const metricYearStart = (m: Metric, s: Setting): YearStart => (m.period === "qua
 function refusalOf(v: PasteValue, s: Setting): string | null {
   if (v.problem) return pasteProblemText(v.problem, v.metricId === null ? undefined : s.visible.get(v.metricId)?.period);
   const m = s.visible.get(v.metricId!)!;
-  if (!s.tokens.has(m.id)) return `${m.name} is not a Metric you submit for.`;
+  if (!s.tokens.has(m.id)) return notSender(m);
   return takesPaste(m);
 }
+
+/** The sentence for a Metric the person sees but is not named to send values for. With takesPaste, the one source of
+ * the words, for the refusal of a value and for pasteReasons, so they never differ. */
+const notSender = (m: Metric) => `You are not named to send values for ${m.name}.`;
+
+/** How each way into a Metric reads in "gets its values from …". */
+const VIA: Record<SourceId, string> = { api: "a Feed", slack: "Slack", mail: "email", telegram: "Telegram", teams: "Teams", web_form: "the web form" };
 
 /** Why a Metric takes no pasted values whoever asks, or null: archived, derived, or the web form turned off. The one
  * rule both the refusal of a value and the page's offer of Metrics use, so they never differ. */
 function takesPaste(m: Metric): string | null {
   if (m.archived_at) return `${m.name} is archived. Bring it back to paste values for it.`;
   if (m.formula) return `${m.name} is a Derived Metric: it is computed, never submitted.`;
-  if (!m.sources.includes("web_form")) return `${m.name} does not take values from the web form, so it takes no pasted values.`;
+  if (!m.sources.includes("web_form")) {
+    const via = m.sources.map((x) => VIA[x]);
+    const from = via.length === 0 ? "elsewhere" : via.length === 1 ? via[0] : `${via.slice(0, -1).join(", ")} or ${via[via.length - 1]}`;
+    return `${m.name} gets its values from ${from}, so nothing can be pasted into it.`;
+  }
   return null;
 }
 
@@ -439,4 +450,32 @@ export async function pasteMetrics(actor: Actor): Promise<{ id: number; slug: st
     .filter((m) => takesPaste(m) === null)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((m) => ({ id: m.id, slug: m.slug, name: m.name }));
+}
+
+/** Why a Metric cannot be pasted into: the person is not named to send for it, or it is archived, derived or fed
+ * another way. */
+export type PasteReason = { id: number; slug: string; name: string; kind: "not_sender" | "closed"; text: string };
+
+/** The most reasons one query returns, and the longest query read. */
+const REASONS_MAX = 5;
+const QUERY_MAX = 100;
+
+/** For the Metric picker: the Metrics the actor may SEE, whose name or slug holds the typed text, that cannot be
+ * pasted into, each with one sentence why. A Metric the actor cannot see is never matched, so nothing about it (that
+ * it exists, its name, its sources) leaves here; the sentence names only the Metric, how it is fed and whether it is
+ * archived or derived, which anyone who sees it already sees. At most REASONS_MAX, the query cut to QUERY_MAX letters. */
+export async function pasteReasons(actor: Actor, query: unknown): Promise<PasteReason[]> {
+  if (typeof query !== "string") throw new Error("Type a name to look for.");
+  const q = query.trim().slice(0, QUERY_MAX).toLowerCase();
+  const s = await settingFor(actor);
+  if (!q) return [];
+  const out: PasteReason[] = [];
+  for (const m of [...s.visible.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (out.length >= REASONS_MAX) break;
+    if (!m.name.toLowerCase().includes(q) && !m.slug.toLowerCase().includes(q)) continue;
+    const closed = takesPaste(m);
+    const text = closed ?? (s.tokens.has(m.id) ? null : notSender(m));
+    if (text) out.push({ id: m.id, slug: m.slug, name: m.name, kind: closed ? "closed" : "not_sender", text });
+  }
+  return out;
 }

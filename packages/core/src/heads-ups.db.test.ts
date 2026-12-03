@@ -618,7 +618,7 @@ describe("Heads-ups about one Metric by message (spec 0041, ticket 15)", () => {
       for (const n of ["Signups", "Revenue", "Visits", "Quiet 0"]) await r.w.share(r.ids[n], r.ben);
       await setHeadsUpSettings(r.w.actor(r.ben, "member"), { byMessage: true });
       await deliverHeadsUpsTo(r.w.id, r.ben);
-      return (await r.messages(r.ben)).map((m) => m.body.replace(/\d+ checks/, "")).sort();
+      return (await r.messages(r.ben)).map((m) => m.body.replace(/\d+ checks/, "").replace(/\/metrics\/m-[0-9a-f]+/g, "/metrics/m-ID")).sort();
     };
     const [a, b] = [await run(plain), await run(crowded)];
     expect(b).toEqual(a);

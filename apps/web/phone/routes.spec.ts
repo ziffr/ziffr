@@ -12,7 +12,7 @@ async function open(page: Page, address: string) {
   const response = await page.goto(address);
   expect(response?.status(), address).toBeLessThan(400);
   // A page that sends the walk elsewhere (sign-in, home) would otherwise pass for the one asked for.
-  expect(new URL(page.url()).pathname, address).toBe(address.split("?")[0]);
+  expect(new URL(page.url()).pathname, address).toBe(address.split(/[?#]/)[0]);
   await settle(page);
 }
 

@@ -362,6 +362,7 @@ describe("every reader of actions.metric_id", () => {
     const handled: Record<string, string> = {
       "access.ts": "getCanvasData leaves them out of a Metric's open count; readableActions and threadReader decide who reads them (no Metric: role and Group)",
       "action-state.ts": "changeActionState and announceNewAction tell no Webhook of an Action with no Metric (queueWebhookEvent)",
+      "action-links.ts": "opens an Action by its sealed id and refuses one with no Metric (metric_id null)",
       "api-actions.ts": "metric: null and workflow: { id, name }; readable through threadReader with the key's role",
       "api.ts": "reads the Threads of one Metric's periods: a Checklist Task has no Metric",
       "checklist-tasks.ts": "writes and steps them",
