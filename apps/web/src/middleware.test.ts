@@ -120,7 +120,7 @@ describe("the Admin Address (spec 0084 B2)", () => {
     const res = await middleware(at("admin.example.com"));
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("x-robots-tag")).toContain("noindex");
-    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("referrer-policy")).toBe("same-origin");
     expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(res.headers.get("content-security-policy")).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
   });
@@ -169,7 +169,7 @@ describe("the Admin Address (spec 0084 B2)", () => {
         expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
         expect(res.headers.get("cache-control")).toBe("no-store");
         expect(res.headers.get("x-robots-tag")).toContain("noindex");
-        expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+        expect(res.headers.get("referrer-policy")).toBe("same-origin");
       }
     } finally { vi.unstubAllEnvs(); }
   });

@@ -109,7 +109,7 @@ async function handleAdmin(req: NextRequest, next: (req: NextRequest) => Promise
   const nonce = btoa(crypto.randomUUID());
   let connectTo: string[] = [];
   try { connectTo = [new URL(authSettings().url).origin]; } catch { /* no sign-in service address: nothing more to allow */ }
-  const own = adminResponseHeaders(nonce, connectTo, process.env.NODE_ENV !== "production");
+  const own = adminResponseHeaders(nonce, connectTo, process.env.NODE_ENV !== "production", req.nextUrl.pathname === "/login");
   const stamp = (res: NextResponse) => {
     for (const [k, v] of Object.entries(own)) res.headers.set(k, v);
     return res;

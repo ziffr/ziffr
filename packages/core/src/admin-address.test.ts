@@ -140,9 +140,15 @@ describe("the admin response headers (spec 0084, Security 6)", () => {
     expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(h["content-security-policy"]).toContain("connect-src 'self' https://auth.example.com");
   });
+  it("opens Cloudflare's address for framing only when asked (the sign-in page)", () => {
+    expect(h["content-security-policy"]).not.toContain("challenges.cloudflare.com");
+    const t = adminResponseHeaders("N0NCE", [], false, true)["content-security-policy"];
+    expect(t).toContain("frame-src https://challenges.cloudflare.com");
+    expect(t).toContain("'strict-dynamic' https://challenges.cloudflare.com");
+  });
   it("forbid caching, indexing and the referrer", () => {
     expect(h["cache-control"]).toBe("no-store");
     expect(h["x-robots-tag"]).toContain("noindex");
-    expect(h["referrer-policy"]).toBe("no-referrer");
+    expect(h["referrer-policy"]).toBe("same-origin");
   });
 });

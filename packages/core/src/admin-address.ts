@@ -118,20 +118,22 @@ export function adminOriginOk(origin: string | null | undefined, address: AdminA
 }
 
 /** The headers every answer of the Admin Address carries (spec 0084, Security 6): a Content-Security-Policy that lets
- * script run only with the request's nonce and lets nobody frame the page, no caching, no indexing, no referrer.
- * `connectTo` are the other origins the page's own script may call (the sign-in service). */
-export function adminResponseHeaders(nonce: string, connectTo: string[] = [], dev = false): Record<string, string> {
+ * script run only with the request's nonce and lets nobody frame the page, no caching, no indexing, a referrer only to itself ("no-referrer" makes browsers send `Origin: null` on form posts).
+ * `connectTo` are the other origins the page's own script may call (the sign-in service). `turnstile` (the sign-in page, where
+ * a check against bots may show) also lets that one Cloudflare address be framed and loaded as script; nothing else is opened. */
+export function adminResponseHeaders(nonce: string, connectTo: string[] = [], dev = false, turnstile = false): Record<string, string> {
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${turnstile ? " https://challenges.cloudflare.com" : ""}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     `connect-src 'self'${connectTo.length ? ` ${connectTo.join(" ")}` : ""}`,
+    ...(turnstile ? ["frame-src https://challenges.cloudflare.com"] : []),
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
-  return { "content-security-policy": csp, "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" };
+  return { "content-security-policy": csp, "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "same-origin", "x-content-type-options": "nosniff" };
 }

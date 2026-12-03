@@ -17,10 +17,15 @@ export const TYPED_NAME_REFUSED_KIND = "admin.name_refused";
 export async function typedNameMatches(actor: InstallationActor, expected: string, typed: unknown, what: string): Promise<boolean> {
   await assertInstallationAdmin(actor);
   const since = new Date(Date.now() - 3_600_000).toISOString();
+  const ok = typeof typed === "string" && typed.length <= 300 && typed.trim() === expected.trim() && expected.trim() !== "";
+  // A wrong name is recorded before the count is read, so parallel guesses each count themselves and cannot all pass the cap;
+  // when the line cannot be written the answer is a refusal (closed, never open). A right name leaves no line.
+  if (!ok) {
+    try { await recordInstallationEvent(actor.personId, TYPED_NAME_REFUSED_KIND, what.replace(/[^a-z_ ]/gi, "").slice(0, 40)); } catch { throw new Error("That did not work. Try again."); }
+  }
   const { count, error } = await db().from("installation_audit_events").select("id", { count: "exact", head: true }).eq("actor_id", String(actor.personId).slice(0, 64)).eq("kind", TYPED_NAME_REFUSED_KIND).gte("at", since);
   if (error) throw new Error("That did not work. Try again.");
-  if ((count ?? 0) >= TYPED_NAME_REFUSALS_PER_HOUR) throw new Error(`Too many names refused. Try again in an hour.`);
-  if (typeof typed === "string" && typed.length <= 300 && typed.trim() === expected.trim() && expected.trim() !== "") return true;
-  await recordInstallationEvent(actor.personId, TYPED_NAME_REFUSED_KIND, what.replace(/[^a-z_ ]/gi, "").slice(0, 40));
+  if ((count ?? 0) > TYPED_NAME_REFUSALS_PER_HOUR - (ok ? 1 : 0)) throw new Error(`Too many names refused. Try again in an hour.`);
+  if (ok) return true;
   return false;
 }
