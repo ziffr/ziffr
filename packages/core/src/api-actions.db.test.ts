@@ -184,7 +184,7 @@ describe("Approvals", () => {
   it("cuts a long note at 1000 characters and keeps a valid note as written (trimmed)", async () => {
     const { w, ada, approval } = await setup();
     await decideApprovalWithKey(await keyOf(w, ada, "admin", ALL), approval, { decision: "send_back", comment: `  ${"x".repeat(1200)}  ` }, API);
-    const { data: stored } = await db().from("thread_messages").select("workspace_id, body").eq("action_id", approval);
+    const { data: stored } = await db().from("thread_messages").select("id, workspace_id, body").eq("action_id", approval);
     const bodies = (await opened("thread_messages", String(stored?.[0]?.workspace_id), stored)).map((r) => String(r.body));
     expect(bodies.some((b) => b === `Sent back: ${"x".repeat(1000)}`)).toBe(true);
   });
