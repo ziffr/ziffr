@@ -447,7 +447,7 @@ The Settings tab has four boxes: the Metric Description, the Retention, the Work
 
 ### Description
 
-The box lists the **Metric Description**: owner, Tags, **How it is calculated** (the formula of a Derived Metric, written with the names of the Metrics it uses, and the **Calculation Note**; if the formula reads a Metric that is not shared with you, a line says so instead of naming it; "Not written down yet." when there is neither), period, format and decimals, which way is good and target. For other than Derived Metrics it also shows how values arrive and what happens to a second value.
+The box, titled **Details**, lists the **Metric Description**: owner, Tags, **Other names** (everyone who sees the Metric sees them; the row is left out when there are none), **How it is calculated** (the formula of a Derived Metric, written with the names of the Metrics it uses, and the **Calculation Note**; if the formula reads a Metric that is not shared with you, a line says so instead of naming it; "Not written down yet." when there is neither), period, format and decimals, which way is good and target. For other than Derived Metrics it also shows how values arrive and what happens to a second value.
 
 **Values arrive by** can be changed right here by the owner and Editors: tick or untick **Web form**, **Mail**, **Slack**, **Telegram** and **API and Feeds**, then **Save**. At least one must stay ticked. From then on, values arriving another way are refused. The note under it says it is about the ways an answer is accepted: a request for a value goes only by one of them, and which of them a person gets is their own choice under **Who gets what, where**.
 
