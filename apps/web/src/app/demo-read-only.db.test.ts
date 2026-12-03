@@ -424,7 +424,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setMyBusinessFunction": { blocked: () => ["sales"] },
   "settings-actions:requestAccountDeletion": { blocked: () => [] },
   "settings-actions:confirmAccountDeletion": { blocked: () => ["123456"] },
-  "settings-actions:keepMyAccount": { blocked: () => [] },
+  "settings-actions:keepMyAccount": { nothing: "the demo person has no account deletion to keep; Keep changes only the person's own deletion row", open: () => [] },
   "settings-actions:requestWorkspaceDeletion": { blocked: () => ["Visitor company"] },
   "settings-actions:cancelWorkspaceDeletion": { blocked: () => [] },
   "settings-actions:setAppearance": { outside: "in the demo the choice is a cookie of the visitor's browser, no row" },
