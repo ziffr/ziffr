@@ -10,6 +10,8 @@ Ziffr was written desktop-first. More and more first visits arrive on a phone: s
 
 Ziffr stays **one app**: one core, one permission model, one vocabulary and the same addresses. A link shared from a phone opens on a laptop and the other way round, with the same words and the same visibility (AGENTS.md rules 2 and 3).
 
+**Amended 2026-12-03 (owner decision, #1915): a phone sees only pages that work well on a phone.** A link to a Desktop-first page opened on a phone no longer shows that page with a note above it; it shows a notice, "This page needs a larger screen. Open it on a computer.", with **Copy link** and **Home**, at the same address (a rewrite, not a redirect). Phone-first and Phone-OK pages are shown as before, and so is every page on a computer. The block is usability, not access control: nobody sees more or less data, and it runs only where the Installation Setting `phone_block` (environment `ZIFFR_PHONE_BLOCK=1`) is on, which it is not by default. The desktop-only message below stays for the dashboard's Edit mode and for anywhere the block is off.
+
 **Two apps, one for desktop and one for mobile, are rejected.** It would double the work for every feature, and every Share, Group and Stand-in rule would have to be right in two places: two places for a visibility bug is the opposite of "visibility is the product". A native app is not built now either (see Decision below).
 
 What differs between a phone and a desktop is the **shell** (how you move around) and the **layout** of a screen, chosen by the device class. It is done in a few shared building blocks, not by a hack on each screen.

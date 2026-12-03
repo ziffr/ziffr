@@ -1,6 +1,6 @@
 # Screens on a phone
 
-Read this before you add or change a page, or anything that opens over one. Which component to take is in [the component guide](components.md). Ziffr is **one app** for phone and desktop: one core, one permission model, the same words and the same addresses. A link opened on a phone shows the same page as on a laptop. A phone is for looking and for quick actions, a desktop for building.
+Read this before you add or change a page, or anything that opens over one. Which component to take is in [the component guide](components.md). Ziffr is **one app** for phone and desktop: one core, one permission model, the same words and the same addresses. A link opened on a phone shows the same page as on a laptop, except a [Desktop-first](#route-tiers) page where the [phone block](#the-phone-block) is on: a phone sees only pages that work well on a phone. A phone is for looking and for quick actions, a desktop for building.
 
 These rules come from [spec 0055](../specs/0055-one-app-for-phone-and-desktop.md), which also names what is still planned. This page describes what the code does today. A change to a shared part, a breakpoint or the check changes this page in the same pull request.
 
@@ -89,6 +89,10 @@ A tab strip never widens the page. A Metric's page (`app/metrics/[slug]/metric-t
 ### One question per screen
 
 A flow that asks one question per screen, such as First Steps, takes its frame from `components/guided-frame.tsx`. From 768 px the steps and the answers so far stand beside the screen and stay in view; below that, a bar above the screen says "Step 2 of 5" and holds the ways out. The question and choice cards are in `app/first-steps/parts.tsx`; each step's heading takes the focus.
+
+### The phone block
+
+Where the Installation switches it on (`ZIFFR_PHONE_BLOCK=1`, off by default), a phone that opens a Desktop-first page gets the notice "This page needs a larger screen. Open it on a computer." with **Copy link** and **Home**, at the same address. The route table decides, so a new Desktop-first page is blocked without more work. A phone is told by `Sec-CH-UA-Mobile`, else by its User-Agent (an iPhone, or an Android with "Mobile"); a tablet counts as a computer. A small check in the browser covers "request desktop site". Pages for programs and for people without a login (`/api`, `/mcp`, Feeds, `/act`, `/submit`, `/r`, `/v`) are never blocked. It is usability, not access control: the same person sees the same data everywhere. The logic is `apps/web/src/lib/phone-block.ts`.
 
 ### The desktop-only note
 
