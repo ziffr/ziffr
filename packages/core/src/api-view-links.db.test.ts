@@ -6,6 +6,7 @@ import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { createViewLinkWithKey, listViewLinksWithKey, revokeViewLinkWithKey } from "./api-view-links";
 import { createDashboard } from "./dashboards";
+import { createViewLink } from "./view-links";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -70,8 +71,22 @@ describe("listing and revoking View Links with a key", () => {
     await expect(revokeViewLinkWithKey(t.adamKey, 999_999_999)).rejects.toMatchObject({ message: "Forbidden" });
     const { data } = await db().from("view_links").select("revoked_at").eq("id", t.saraLink.id).single();
     expect(data?.revoked_at).toBeNull();
-    // A deck's link is not reachable from the API, not even by its owner.
-    const { data: deckLink } = await db().from("view_links").select("id").eq("workspace_id", t.w.id).eq("object_type", "deck").limit(1);
-    for (const l of deckLink ?? []) await expect(revokeViewLinkWithKey(t.saraKey, l.id)).rejects.toBeInstanceOf(Forbidden);
+    // A deck's link is not reachable from the API, not even by its owner: the test makes one, it does not hope for one.
+    const deckId = ((await db().from("decks").insert({ name: "Deck", owner_id: t.sara, workspace_id: t.w.id }).select("id").single()).data as { id: number }).id;
+    await createViewLink(t.w.actor(t.sara, "owner"), "deck", deckId, { label: "Deck", expires: inDays(10), frozen: false });
+    const { data: deckLinks } = await db().from("view_links").select("id").eq("workspace_id", t.w.id).eq("object_type", "deck");
+    expect(deckLinks).toHaveLength(1);
+    const deckLinkId = deckLinks![0].id as number;
+    await expect(revokeViewLinkWithKey(t.saraKey, deckLinkId)).rejects.toMatchObject({ message: "Forbidden" });
+    await expect(revokeViewLinkWithKey(t.saraKey, deckLinkId)).rejects.toBeInstanceOf(Forbidden);
+    const { data: still } = await db().from("view_links").select("revoked_at").eq("id", deckLinkId).single();
+    expect(still?.revoked_at).toBeNull();
+    // Listing takes a dashboard's id: the deck's id is no dashboard of Sara's (ids of the two tables can coincide, so
+    // when it does, the list is her dashboard's and must still not carry the deck's link).
+    if (deckId !== t.saraDash.id && deckId !== t.adamDash.id) {
+      await expect(listViewLinksWithKey(t.saraKey, deckId)).rejects.toBeInstanceOf(Forbidden);
+    } else {
+      expect((await listViewLinksWithKey(t.saraKey, deckId)).map((l) => l.id)).not.toContain(deckLinkId);
+    }
   });
 });
