@@ -21,15 +21,20 @@ const cleanups: (() => Promise<void>)[] = [];
 let size: string;
 // The stop link of an invitation is signed with a key from the Installation (the job secret where there is no secrets key); without one no mail goes out.
 let savedJobSecret: string | undefined;
+// sendMail refuses unless mail is set up, even with a test transport (as in the other database tests that send).
+const MAIL_ENV = { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
+const savedMail: Record<string, string | undefined> = {};
 beforeEach(() => {
   delete process.env.ZIFFR_CLOUD_KEY;
   savedJobSecret = process.env.ZIFFR_JOB_SECRET;
   process.env.ZIFFR_JOB_SECRET = randomBytes(32).toString("base64url");
+  for (const [k, v] of Object.entries(MAIL_ENV)) { savedMail[k] = process.env[k]; process.env[k] = v; }
   size = `Size ${crypto.randomUUID().slice(0, 8)}`;
 });
 afterEach(async () => {
   delete process.env.ZIFFR_CLOUD_KEY;
   if (savedJobSecret === undefined) delete process.env.ZIFFR_JOB_SECRET; else process.env.ZIFFR_JOB_SECRET = savedJobSecret;
+  for (const [k, v] of Object.entries(savedMail)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   await db().from("feature_access_sizes").delete().eq("size", size);
   for (const c of cleanups.splice(0)) await c();
 });
