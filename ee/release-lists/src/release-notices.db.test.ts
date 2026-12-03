@@ -130,7 +130,7 @@ describe("what a notice contains", () => {
     const hrefs = [...(m.html ?? "").matchAll(/(?:href|src)="([^"]+)"/g)].map((x) => x[1]!.replace(/&amp;/g, "&"));
     expect(hrefs.filter((h) => !h.startsWith("cid:") && h !== "https://ziffr.test/r" && h !== m.unsubscribe)).toEqual([]);
     expect(m.unsubscribe).toMatch(/^https:\/\/ziffr\.test\/api\/unsubscribe\/invitations\//);
-    const links = (m.text.match(/https?:\/\/\S+/g) ?? []).filter((l) => l !== "https://ziffr.test/r" && l !== m.unsubscribe);
+    const links = (m.text.match(/https?:\/\/[^\s<>)]+/g) ?? []).filter((l) => l !== "https://ziffr.test/r" && l !== m.unsubscribe);
     expect(links).toEqual([]);
     expect(m.text).not.toMatch(/\b12\b|Surcharge|#[A-Za-z0-9_-]{43}|confirm\?/);
   });
