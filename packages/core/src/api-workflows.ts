@@ -8,6 +8,10 @@
 // in the database); any other key sends those steps back exactly as it read them, or leaves them out when making a
 // Workflow. Deleting a Workflow that has such a step needs the same scope, since it would drop the Approvals. A Send Snapshot step
 // is no program's to read or change at all (spec 0045): steps a key sends keep the stored one as it is.
+// Making one from a Workflow Template and running one now are the last two (spec 0082, ticket #1730). A template that
+// asks for Approvers needs "workflows:people" like any Approve step. Running one now SENDS Prompts and reminders to people,
+// so it is its own scope, "workflows:run": a program's key only, never an assistant's, and only while its creator is an
+// Owner or Admin, for a Workflow they own; the app's once-a-day claim limits it, as the clock's run and the button share it.
 // The Asking Schedule (spec 0035, when the Workflow asks: an hour and the days) is a field of the Workflow like the
 // others and is checked by the same function as in the editor; it names nobody, so it needs no scope of its own.
 import { openWorkflowRow } from "./workflow-rows";
@@ -15,7 +19,10 @@ import { assertCan, assertScope, Forbidden, type Actor, type KeyActor } from "./
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";
-import { deleteWorkflow, saveWorkflow, WorkflowRefused } from "./workflows";
+import { auditedAsKey } from "./audit-log";
+import { deleteWorkflow, runTodayNow, saveWorkflow, WorkflowRefused } from "./workflows";
+import { createWorkflowFromTemplate, listWorkflowTemplates } from "./workflow-templates";
+import type { RunCounts } from "./scheduled-runs";
 import type { ApprovalScope, AskingSchedule, NobodyElse, TellCondition, WorkflowConfig, WorkflowStep } from "./types";
 
 export { WorkflowRefused };
@@ -172,4 +179,45 @@ export async function deleteWorkflowWithKey(actor: KeyActor, id: number): Promis
   await load(actor, id);
   const people = await mayNamePeople(actor);
   await refusing(() => deleteWorkflow(creatorOf(actor), id, { keepPeople: !people }));
+}
+
+/** A Workflow Template as a program sees it: its id, name, what it is for, and how many Approvers it asks to be named. It
+ * names no person (a template never does), so the team's whole list is shown to a key whose creator may create. */
+export type ApiWorkflowTemplate = { id: number; name: string; description: string; approvers: number; steps: number };
+
+/** The team's Workflow Templates (scope metrics:read), to pick one for `createWorkflowFromTemplateWithKey`. Empty for a Guest. */
+export async function listWorkflowTemplatesWithKey(actor: KeyActor): Promise<ApiWorkflowTemplate[]> {
+  assertScope(actor, "metrics:read");
+  return (await listWorkflowTemplates(creatorOf(actor))).map((t) => ({ id: t.id, name: t.name, description: t.description ?? "", approvers: t.body.steps.reduce((n, s) => (s.type === "approve" ? n + s.approvers : n), 0), steps: t.body.steps.length }));
+}
+
+/** Makes a Workflow owned by the key's creator from a Workflow Template (scope workflows:write); its history names the key.
+ * Approvers (in order, each a member) are named only with the scope workflows:people, a program's key: a template that asks
+ * for Approvers is refused without it, as an Approve step would be. `name` left out takes the template's. */
+export async function createWorkflowFromTemplateWithKey(actor: KeyActor, input: { template: number; name?: string; approvers?: string[] }): Promise<ApiWorkflowDetail> {
+  assertScope(actor, "workflows:write");
+  assertCan(creatorOf(actor), "create");
+  const { count } = await db().from("workflows").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId);
+  if ((count ?? 0) >= MAX_OWN_WORKFLOWS) throw new WorkflowRefused(`You already own ${MAX_OWN_WORKFLOWS} Workflows; delete one you do not use first.`);
+  const approvers = input.approvers ?? [];
+  if (approvers.length && !(await mayNamePeople(actor))) throw new WorkflowRefused("Naming Approvers needs the scope \"Name who approves and who is told\" (workflows:people), which only a program's Access Key can hold.");
+  const id = await auditedAsKey(Number(actor.key.id), () => refusing(() => createWorkflowFromTemplate(creatorOf(actor), { template: input.template, name: input.name ?? "", approvers }, String(actor.key.id))));
+  return detail(actor, id);
+}
+
+/** What running a Workflow now did: the Prompts, reminders and escalations sent, or `ran: false` when today's run was
+ * done already (the clock's or an earlier press), which sends nothing. */
+export type ApiWorkflowRun = { ran: boolean; prompts: number; reminders: number; escalations: number };
+
+/** Runs a Workflow of the key's creator now (scope workflows:run): sends today's Prompts, reminders and escalations to the
+ * people it asks, once a day (the same claim as the Workflow's own schedule, so it cannot be pressed twice). Only a program's
+ * key whose creator is an Owner or Admin and owns the Workflow; the Workflow must have its own Asking Schedule. */
+export async function runWorkflowNowWithKey(actor: KeyActor, id: number): Promise<ApiWorkflowRun> {
+  assertScope(actor, "workflows:run");
+  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins run a Workflow now.");
+  const { data: key } = await db().from("access_keys").select("kind, revoked_at").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!key || key.kind !== "program" || key.revoked_at) throw new Forbidden();
+  await load(actor, id);
+  const counts: RunCounts | null = await auditedAsKey(Number(actor.key.id), () => runTodayNow(creatorOf(actor), id));
+  return counts ? { ran: true, ...counts } : { ran: false, prompts: 0, reminders: 0, escalations: 0 };
 }

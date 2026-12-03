@@ -387,6 +387,12 @@ export type AskingSchedule = { hour: number | null; days: { kind: "every_day" } 
 
 /** A Workflow of the key's creator with its steps. */
 export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string };
+/** A Workflow Template: how many Approvers it asks to be named, in order, and how many steps it has. It names no person. */
+export type WorkflowTemplate = { id: number; name: string; description: string; approvers: number; steps: number };
+/** What running a Workflow now sent; `ran` is false when today's run was done already (nothing was sent). */
+export type WorkflowRun = { ran: boolean; prompts: number; reminders: number; escalations: number };
+/** What to say to make a Workflow from a template: `name` defaults to the template's; `approvers` (member ids, in order) are for a template that asks for them. */
+export type NewWorkflowFromTemplate = { template: number; name?: string; approvers?: string[] };
 /** What to say to make a Workflow. */
 export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null };
 /** What to change in one; each part left out stays, `steps` replaces all of them. */
@@ -817,6 +823,12 @@ export class Ziffr {
     create: async (input: NewWorkflow): Promise<WorkflowDetail> => (await this.request<WorkflowDetail>("POST", "/workflows", undefined, input)).body,
     /** Changes a Workflow the key's creator owns (scope workflows:write). Without workflows:people, send Approve and Tell steps back as read. */
     update: async (id: number, patch: WorkflowPatch): Promise<WorkflowDetail> => (await this.request<WorkflowDetail>("PATCH", `/workflows/${id}`, undefined, patch)).body,
+    /** The team's Workflow Templates, to pick one for `createFromTemplate` (scope metrics:read). */
+    templates: async (): Promise<WorkflowTemplate[]> => (await this.get<{ items: WorkflowTemplate[] }>("/workflow-templates")).items,
+    /** Makes a Workflow from a template (scope workflows:write). A template that asks for Approvers needs them named, and workflows:people, which only a program's key can hold. */
+    createFromTemplate: async (input: NewWorkflowFromTemplate): Promise<WorkflowDetail> => (await this.request<WorkflowDetail>("POST", "/workflows/from-template", undefined, input)).body,
+    /** Runs a Workflow of the key's creator now (scope workflows:run, a program's key of an Owner or Admin). It SENDS Prompts and reminders to the people it asks, at most once a day: `ran` is false when today's run was done already. */
+    run: async (id: number): Promise<WorkflowRun> => (await this.request<WorkflowRun>("POST", `/workflows/${id}/run`)).body,
     /** Deletes a Workflow the key's creator owns (scope workflows:write). */
     remove: async (id: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/workflows/${id}`)).body,
     /** How a Workflow's period is going, as the key's creator may see it (scope metrics:read): `period` is a period's

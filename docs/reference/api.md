@@ -2022,6 +2022,103 @@ Deletes a Workflow the creator owns; the Metrics that used it have none then. A 
 - 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## List Workflow Templates
+
+`GET /workflow-templates` · scope `metrics:read`
+
+The team's Workflow Templates by id and name, with how many Approvers each asks to be named, to make a Workflow from one with POST /workflows/from-template. They name no person. A Guest sees none.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | integer | yes | The template's id, to make a Workflow from it. |
+| `items[].name` | string | yes |  |
+| `items[].description` | string | yes |  |
+| `items[].approvers` | integer | yes | How many Approvers it asks to be named, in order; 0 means none. |
+| `items[].steps` | integer | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Make a Workflow from a template
+
+`POST /workflows/from-template` · scope `workflows:write`
+
+Makes a Workflow owned by the key's creator from a Workflow Template, through the same function as the Workflow editor's "start from a template"; its history names the key. A template that asks for Approvers needs them named in order (`approvers`, members of the Workspace) and the scope Name who approves and who is told, which only a program's Access Key can hold, never an assistant: without it such a template is refused.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `template` | integer | yes | A template's id from GET /workflow-templates. |
+| `name` | string, at most 80 characters | no | The Workflow's name. Default: the template's. |
+| `approvers` | array of string, at most 100 characters (at most 3) | no | The Approvers the template asks for, in order, each a member (ids from GET /people). Needs the scope workflows:people; leave out for a template that asks for none. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `name` | string | yes |  |
+| `due_working_days` | integer | yes | Working days after a period ends by which its values are due. |
+| `lock_summary` | boolean | yes | Tell the owner when a period locks. |
+| `steps` | array of any | yes |  |
+| `asking` | object or null | yes | When it runs on its own; null: with the Workspace's daily run. |
+| `metrics` | integer | yes | How many Metrics use it. |
+| `used_by` | array of object | yes | The Metrics of those that use it which the key's creator sees, at most 50: a change to the Workflow applies to all of them, to the ones they do not see too. |
+| `used_by[].slug` | string | yes |  |
+| `used_by[].name` | string | yes |  |
+| `updated_at` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. The template is not one of the Workspace's.
+- 422: The number of Approvers is not the number the template asks for, an Approver is not a member, or the key may not name Approvers.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Run a Workflow now
+
+`POST /workflows/{id}/run` · scope `workflows:run`
+
+Runs a Workflow now instead of at its next scheduled time: it sends today's Prompts, reminders and escalations to the people it asks, so it needs the scope Run Workflows now, which only a program's Access Key of an Owner or Admin can hold, never an assistant. Only a Workflow the creator owns, and only one with its own Asking Schedule. It runs at most once a day, the same run the schedule makes: when today's run was done already it answers `ran: false` and sends nothing. The Audit Log names the key.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The Workflow's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `ran` | boolean | yes | False when today's run was done already (the schedule's or an earlier call): nothing was sent. |
+| `prompts` | integer | yes |  |
+| `reminders` | integer | yes |  |
+| `escalations` | integer | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin, or the key is an assistant's.
+- 404: `not_found`: nothing here the key's creator may see. The Workflow is not one of the creator's.
+- 422: The Workflow has no Asking Schedule of its own: it runs with the Workspace's daily run.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## How a Workflow's period is going
 
 `GET /workflows/{id}/period-status` · scope `metrics:read`

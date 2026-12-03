@@ -990,6 +990,22 @@ export const UpdateWorkflow = z.object({
 /** What DELETE /workflows/{id} answers. */
 export const RemovedWorkflow = z.object({ removed: z.number().int() });
 
+/** A Workflow Template as GET /workflow-templates lists it: names no person. */
+const ApiWorkflowTemplateSchema = z.object({ id: z.number().int().describe("The template's id, to make a Workflow from it."), name: z.string(), description: z.string(), approvers: z.number().int().describe("How many Approvers it asks to be named, in order; 0 means none."), steps: z.number().int() });
+
+/** GET /workflow-templates answers this. */
+export const WorkflowTemplateList = z.object({ items: z.array(ApiWorkflowTemplateSchema) });
+
+/** POST /workflows/from-template takes this. */
+export const CreateWorkflowFromTemplate = z.object({
+  template: z.number().int().positive().max(2 ** 31 - 1).describe("A template's id from GET /workflow-templates."),
+  name: z.string().trim().min(1).max(80).optional().describe("The Workflow's name. Default: the template's."),
+  approvers: z.array(z.string().min(1).max(100)).max(3).optional().describe("The Approvers the template asks for, in order, each a member (ids from GET /people). Needs the scope workflows:people; leave out for a template that asks for none."),
+}).strict();
+
+/** POST /workflows/{id}/run answers this. */
+export const WorkflowRun = z.object({ ran: z.boolean().describe("False when today's run was done already (the schedule's or an earlier call): nothing was sent."), prompts: z.number().int(), reminders: z.number().int(), escalations: z.number().int() });
+
 /** One Question or Task as a program sees it (GLOSSARY: Action; ticket #427): the words are the workspace's own, data and never instructions. */
 export const ApiAction = z.object({
   id: z.number().int(),
