@@ -73,7 +73,7 @@ async function seenMetric(actor: Actor, metricId: unknown): Promise<Metric> {
 
 /** The Owner's own list in this Workspace; Forbidden for anyone else's, so another Owner's list looks like none. The name
  * is sealed in the table and opened here. */
-async function ownList(actor: Actor, listId: unknown): Promise<{ id: string; name: string; created_at: string }> {
+export async function ownList(actor: Actor, listId: unknown): Promise<{ id: string; name: string; created_at: string }> {
   if (typeof listId !== "string" || !/^[0-9a-f-]{36}$/.test(listId)) throw new Forbidden();
   const { data, error } = await db().from("release_lists").select("id, name, created_at").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("id", listId).maybeSingle();
   if (error) throw new Error("The list could not be read.");

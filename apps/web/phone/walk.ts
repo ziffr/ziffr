@@ -41,6 +41,8 @@ export const WALK: Record<string, Walk> = {
   "/metrics/[slug]/[period]": { open: "/metrics/gross-margin?tab=history", follow: /^\/metrics\/gross-margin\/\d{4}-\d{2}-\d{2}$/, sees: /gross margin/i },
   "/submit/[code]": { open: "/submit/tk-mia-gross-margin", sees: "please report" },
   "/act": { open: "/act#" + "A".repeat(43), sees: "This link no longer works", signedOut: true },
+  "/r": { open: "/r", sees: "Numbers shared with you", signedOut: true },
+  "/r/in": { open: "/r/in#" + "A".repeat(43), sees: "This link no longer works", signedOut: true },
   // A link is made only when a message goes, and the demo sends none: the page a dead link shows is walked.
   "/submit/all/[code]": { open: "/submit/all/gone", sees: "This link does not work", signedOut: true },
   "/schedule/submit/[slug]": { skip: REDIRECT },

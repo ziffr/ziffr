@@ -180,6 +180,24 @@ export async function assertPublisherDomainVerified(actor: Actor): Promise<strin
   return claim.domain;
 }
 
+/** Like assertPublisherDomainVerified, and looks the TXT record up again: DNS is checked only when a domain is verified, so
+ * whoever lets the record go (or loses the domain) must not keep inviting people on the strength of an old check. Used before
+ * every invitation (spec 0081, ticket #1711). A lookup that fails or takes too long refuses too, in words that say to try
+ * again; the answer of DNS is only compared with the challenge and never shown. Owner only. */
+export async function assertPublisherDomainLive(actor: Actor, deps: { resolveTxt?: TxtResolver } = {}): Promise<string> {
+  const domain = await assertPublisherDomainVerified(actor);
+  const claim = await ownClaim(actor);
+  if (!claim || !claim.verified_at || claim.domain !== domain) throw new Refused("Verify your company's domain first. Nobody can be invited before that.");
+  let records: string[][];
+  try {
+    records = await (deps.resolveTxt ?? dnsTxt)(recordName(claim.domain));
+  } catch {
+    throw new Refused("Your domain's record could not be looked up just now. Try inviting again in a few minutes.");
+  }
+  if (!Array.isArray(records) || !txtProves(records, claim.challenge)) throw new Refused(`The record on ${recordName(claim.domain)} is gone or has changed. Put it back, verify your domain again, then invite.`);
+  return domain;
+}
+
 /** Lets go of the claim, which frees the domain for another Workspace. Owner only; never needs the feature. Nothing already
  * published changes; inviting needs a new verification. */
 export async function removePublisherDomain(actor: Actor): Promise<void> {
