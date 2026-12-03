@@ -5,6 +5,7 @@
 // confirmation and the Calendar Link (ticket #243). It shows the core's Schedule as it is; every entry links to where
 // it is done (spec 0027, ticket #242; GLOSSARY: Due Date, Stand-in, Approval, Task, Question).
 import Link from "next/link";
+import { LinkPressed } from "@/components/link-pressed";
 import { addDays, format, parseISO } from "date-fns";
 import { entryTitle, schedule, type ScheduleEntry } from "@ziffr/core/schedule";
 import { localTime, workspaceClock } from "@ziffr/core/workspace-clock";
@@ -53,9 +54,10 @@ function Entries({ list }: { list: ScheduleEntry[] }) {
     <ul className="overflow-hidden stock rounded-[var(--radius-card)]">
       {list.map((e, i) => (
         <li key={`${e.kind}-${e.metric?.id ?? `w${e.workflow?.id}`}-${e.period.start}-${e.actionId ?? ""}-${e.standingInFor?.id ?? ""}-${i}`} className="border-b border-border last:border-0">
-          <Link href={e.path} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]">
+          <Link href={e.path} className="relative flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]">
             <span className="min-w-[12rem] flex-1 font-medium">{entryTitle(e)}</span>
             <span className="text-xs text-muted-foreground">{notes(e).join(" · ")}</span>
+            <LinkPressed />
           </Link>
           {/* An Escalation says a value is missing: its Metric's owner may enter it for the submitter from the Period Record, where the core shows the button only if filling in is open (spec 0046). */}
           {e.mayFillIn && e.metric && <Link href={`${periodRecordUrl(e.metric.slug, e.period.start)}#fill-in`} className="mb-3 ml-4 inline-block text-xs underline">Fill in the value…</Link>}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
 import { ClipboardPaste, Plus, Sigma } from "lucide-react";
@@ -183,7 +184,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                     {!demo && <TableCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></TableCell>}
                     <TableCell className={cn("min-w-0 whitespace-normal px-4 py-3 max-sm:w-full max-sm:p-0 sm:min-w-56", !demo && "max-sm:pr-12 sm:pl-2")}>
                       <Link href={`/metrics/${m.slug}`} className="font-medium no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 group-hover:underline">
-                        {m.name}
+                        {m.name}<LinkPressed />
                       </Link>
                       {kindOf(m) === "calculated" && (
                         // Above the row's stretched link, so the word shows on hover.
