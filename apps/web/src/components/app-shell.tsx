@@ -27,6 +27,7 @@ import { setViewer } from "@/app/actions";
 import type { Profile } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { MenuRow, TabBar, TabBarItem } from "@/components/ui/tab-bar";
+import { PhoneMenuProvider, usePhoneMenu } from "@/components/phone-menu";
 
 /** An icon for each page; anything not listed gets the settings icon. */
 const ICONS: Record<string, React.ReactNode> = {
@@ -85,10 +86,17 @@ function Resolved({ due, children }: { due: Promise<number>; children: (n: numbe
   return <>{children(use(due))}</>;
 }
 
-/** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. */
-export function AppShell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+/** The whole frame. `demo` holds the demo's controls, `banners` the notes that sit above every page. `phoneBlock` is the server's
+ * reading of the request (spec 0055): where it is on and the viewer is a phone, menus list only phone pages. */
+export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBlock?: { on: boolean; phone: boolean } }) {
+  const { phoneBlock = { on: false, phone: false }, ...rest } = props;
+  return <PhoneMenuProvider on={phoneBlock.on} serverPhone={phoneBlock.phone}><Shell {...rest} /></PhoneMenuProvider>;
+}
+
+function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
+  const phone = usePhoneMenu();
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
   const pinned: Pinned[] = useShownPins(pinnedByServer);
   return (
@@ -109,7 +117,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, das
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
                 <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
-                {TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!).map((l) => (
+                {phone.list(TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!)).map((l) => (
                   <Fragment key={l.href}>
                     {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
                     <SidebarItem render={<Link href={l.href === "/dashboards" ? dashboardsHref : l.href} onClick={() => go(l.href === "/dashboards" ? dashboardsHref : l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href === "/dashboards" ? dashboardsHref : l.href, (isOn(path, l.href) || (l.href === "/schedule" && path.startsWith("/actions"))) && !(l.href === "/dashboards" && pinned.some((p) => path === `/dashboards/${p.id}`)))} />
@@ -117,7 +125,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, das
                   </Fragment>
                 ))}
               </SidebarGroup>
-              <WorkspaceGroup workspace={workspace} settings={settings} path={path} />
+              <WorkspaceGroup workspace={phone.list(workspace)} settings={settings.map((g) => ({ ...g, links: phone.list(g.links) })).filter((g) => g.links.length > 0)} path={path} />
             </nav>
           </SidebarContent>
           <SidebarFooter>
@@ -146,7 +154,7 @@ export function AppShell({ workspace, settings, pinned: pinnedByServer, due, das
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={Boolean(people)} />
+        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
@@ -234,6 +242,7 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
 
 /** The bottom of the sidebar: the signed-in person and their menu (their pages, Installation settings, sign out). */
 function UserMenu({ account }: { account: Account }) {
+  const phone = usePhoneMenu();
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const panel = useSlideOver();
@@ -260,8 +269,8 @@ function UserMenu({ account }: { account: Account }) {
       <DropdownMenuContent align="start" side={collapsed ? "right" : "top"} className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Your settings</DropdownMenuLabel>
-          {yourPages(account).map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
-          {account.installationAdmin && <DropdownMenuItem render={<Link href={account.installationHref ?? INSTALLATION.href} />}><ShieldCheck aria-hidden /> {INSTALLATION.label}</DropdownMenuItem>}
+          {phone.list(yourPages(account)).map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
+          {account.installationAdmin && !phone.hides(account.installationHref ?? INSTALLATION.href) && <DropdownMenuItem render={<Link href={account.installationHref ?? INSTALLATION.href} />}><ShieldCheck aria-hidden /> {INSTALLATION.label}</DropdownMenuItem>}
           {/* Reopens the Setup Guide (and its line) for this person, where it applies to them (spec 0052). */}
           {setup.applies && <DropdownMenuItem onClick={() => openSetup(true)}><ListChecks aria-hidden /> Setup Guide</DropdownMenuItem>}
         </DropdownMenuGroup>
@@ -279,6 +288,7 @@ function UserMenu({ account }: { account: Account }) {
 /** The demo's "View as" person, where the signed-in app shows the user menu: their initial, name and role, opening the
  * picker of the demo's made-up people and "Leave the demo". Nothing is saved; the core checks the person again. */
 function DemoMenu({ people }: { people: { profiles: Profile[]; current: string } }) {
+  const phone = usePhoneMenu();
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const me = people.profiles.find((p) => p.id === people.current);
@@ -302,7 +312,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>Your settings</DropdownMenuLabel>
-          {DEMO_PAGES.map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
+          {phone.list(DEMO_PAGES).map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
@@ -317,14 +327,16 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
   const path = usePathname();
   const { on, go } = usePressed(path);
   const [more, setMore] = useState(false);
+  // The bar lists only pages a phone reaches (spec 0055): each tab below is phone-first, and one that were not would be left out.
+  const phone = usePhoneMenu();
   // A page change closes More.
   useEffect(() => setMore(false), [path]);
   return (
     <>
       <TabBar aria-label="Tabs">
         <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
-        <TabBarItem render={<Link href={dashboardsHref} onClick={() => go(dashboardsHref)} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on(dashboardsHref, isOn(path, "/dashboards"))} />
-        <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />
+        {!phone.hides(dashboardsHref) && <TabBarItem render={<Link href={dashboardsHref} onClick={() => go(dashboardsHref)} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on(dashboardsHref, isOn(path, "/dashboards"))} />}
+        {!phone.hides("/metrics") && <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />}
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />
         <TabBarItem icon={<MoreHorizontal aria-hidden />} label="More" aria-haspopup="dialog" selected={more} onClick={() => setMore(true)} />
       </TabBar>
@@ -346,10 +358,15 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
   const setup = useSetupState();
   const openSetup = useOpenSetup();
   const [pages, setPages] = useState(false);
+  // Where the block is on and this is a phone: only phone pages, phone-first ahead of phone-ok, and no group without a row (spec 0055).
+  const phone = usePhoneMenu();
   const link = (l: NavItem, icon?: React.ReactNode) => (
     <li key={l.href}><MenuRow render={<Link href={l.href} />} icon={icon} active={isOn(path, l.href)}>{l.label}</MenuRow></li>
   );
-  const yours = [...(account ? yourPages(account) : YOUR_PAGES), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])];
+  const yours = phone.list([...(account ? yourPages(account) : YOUR_PAGES), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])]);
+  const shownWorkspace = phone.list(workspace);
+  const shownPages = phone.list([{ href: "/schedule", label: "Schedule" }, { href: "/decks", label: "Decks" }, { href: "/analyze", label: "Analyze" }]);
+  const shownDemo = phone.list(DEMO_PAGES);
   return (
     <>
       {pinned.length > 0 && (
@@ -359,15 +376,13 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         </>
       )}
       <ul>
-        {link({ href: "/schedule", label: "Schedule" }, ICONS["/schedule"])}
-        {link({ href: "/decks", label: "Decks" }, ICONS["/decks"])}
-        {link({ href: "/analyze", label: "Analyze" }, ICONS["/analyze"])}
-        {workspace.length > 0 && (
+        {shownPages.map((l) => link(l, ICONS[l.href]))}
+        {shownWorkspace.length > 0 && (
           <li>
             <MenuRow icon={<Building2 aria-hidden />} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>
               Workspace<ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", pages && "rotate-90")} />
             </MenuRow>
-            {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{workspace.map((l) => link(l))}</ul>}
+            {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{shownWorkspace.map((l) => link(l))}</ul>}
           </li>
         )}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
@@ -378,7 +393,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         <>
           <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">Your settings</h2>
           <ul>
-            {DEMO_PAGES.map((l) => link(l))}
+            {shownDemo.map((l) => link(l))}
             {/* The guided tour is Home's card now; Leave the demo lives here so nothing floats over the page. */}
             {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
             <li><MenuRow render={<a href="/demo/leave" />} icon={<LogOut aria-hidden />}>Leave the demo</MenuRow></li>
@@ -387,8 +402,8 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
       )}
       {account && (
         <>
-          <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">{account.name}</h2>
-          <ul>{yours.map((l) => link(l))}</ul>
+          {yours.length > 0 && <><h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">{account.name}</h2>
+          <ul>{yours.map((l) => link(l))}</ul></>}
           <PhoneAccount account={account} />
         </>
       )}

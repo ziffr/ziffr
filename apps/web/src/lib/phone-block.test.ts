@@ -1,7 +1,7 @@
 // The phone block (spec 0055, #1915): every Desktop-first page is blocked on a phone and nothing else is.
 import { describe, expect, it } from "vitest";
 import { ROUTE_TIERS } from "./route-tiers";
-import { isPhone, mayDifferOnPhone, noticeFor, phoneBlocked, phoneByScreen, tierOfPath } from "./phone-block";
+import { isPhone, mayDifferOnPhone, noticeFor, phoneBlocked, phoneByScreen, phoneHidesRoute, phoneMenu, tierOfPath } from "./phone-block";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36";
@@ -80,5 +80,27 @@ describe("phone block: the notice and the client check", () => {
     expect(phoneByScreen(390, true)).toBe(true);
     expect(phoneByScreen(390, false)).toBe(false);
     expect(phoneByScreen(1024, true)).toBe(false);
+  });
+});
+
+describe("phone sees only phone pages: the menu rule", () => {
+  it("hides exactly the Desktop-first routes on a phone with the block on, and nothing otherwise", () => {
+    for (const [route, tier] of Object.entries(ROUTE_TIERS)) {
+      const path = concrete(route);
+      expect(phoneHidesRoute(path, true, true), route).toBe(tier === "desktop-first" && mayDifferOnPhone("GET", path));
+      expect(phoneHidesRoute(path, true, false), route).toBe(false);
+      expect(phoneHidesRoute(path, false, true), route).toBe(false);
+    }
+  });
+  it("ignores a query or a fragment, and keeps an unknown path", () => {
+    expect(phoneHidesRoute("/settings/packs?x=1", true, true)).toBe(true);
+    expect(phoneHidesRoute("/settings/workspace#billing", true, true)).toBe(false);
+    expect(phoneHidesRoute("/nowhere", true, true)).toBe(false);
+  });
+  it("phoneMenu changes nothing off a phone, drops Desktop-first entries and puts phone-first first", () => {
+    const items = [{ href: "/decks" }, { href: "/analyze" }, { href: "/schedule" }, { href: "/team" }, { href: "/workflows" }, { href: "/metrics" }];
+    expect(phoneMenu(items, false, true)).toEqual(items);
+    expect(phoneMenu(items, true, false)).toEqual(items);
+    expect(phoneMenu(items, true, true).map((i) => i.href)).toEqual(["/schedule", "/metrics", "/decks", "/team"]);
   });
 });
