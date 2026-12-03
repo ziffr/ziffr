@@ -11,6 +11,8 @@ import { decideCorrection, replyToAction, setActionStatus } from "@/app/actions"
 import { markTaskDone } from "@/app/canvas-actions";
 import { AnsweredButton } from "@/components/answered-form";
 import { ActionChart } from "./action-chart";
+import { LinkUsed } from "./link-used";
+import { linkUseOn } from "@ziffr/core/action-links";
 import { Avatar } from "@/components/avatar";
 import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
   const [thread0, people, viewer, yearStart, numberStyle, demo] = await Promise.all([actionThread(actor, id), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), isDemo()]);
   if (!thread0) notFound();
   const { action: a, metric: m, about, chartMetric, observation: obs, late, chart: window, seesMetric, messages: msgs, deliveries: sent, externalLinks } = thread0;
+  const linkUse = await linkUseOn(actor, a.id);
   const isAsker = viewer === a.asker_id;
   // A Self-check is decided only by Confirm or Correct: closed or reopened by hand, it would decide nothing and leave
   // the value waiting (the core refuses it too).
@@ -156,6 +159,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
         ))}
       </ol>
 
+      {(linkUse.mine || linkUse.canReopen) && <LinkUsed actionId={a.id} mine={linkUse.mine} canReopen={linkUse.canReopen} />}
       {a.status !== "closed" && (isAsker || isAssignee || isOwner) ? (
         <form action={replyToAction.bind(null, a.id)} className="mt-4 stock rounded-[var(--radius-card)] p-4 max-md:sticky max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:p-3">
           {/* On a phone the reply bar stays above the tab bar, like a chat (phone-first 11). */}

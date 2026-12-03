@@ -271,6 +271,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setCalendarNoNames` (calendar-links.ts): one's own Calendar Link
 - `revokeCalendarLink` (calendar-links.ts): one's own Calendar Link
 - `revokeActionLinks` (action-links.ts): ends a person's or an Action's links to answer without signing in; a person's own call in the app
+- `reportLinkNotMe` (action-links.ts): "This wasn't me" on an Action where one's own link was used; a person's own call in the app
+- `reopenAfterLink` (action-links.ts): an Owner reopens a Question that was answered through a link; a call in the app
 - `feedbackPromptFor` (feedback-prompt.ts): the card in the app that asks a signed-in person whether they like Ziffr (ticket #722); a program has no screen to show it on
 - `markFeedbackPromptShown` (feedback-prompt.ts): the same card, noting that it was shown
 - `stopFeedbackPrompt` (feedback-prompt.ts): the same card, "Star on GitHub" and "Don't ask again"

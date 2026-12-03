@@ -45,9 +45,10 @@ const nextConfig: NextConfig = {
       source: "/submit/all/:path*",
       headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "same-origin" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }, {
-      // An Action link's page (spec 0085): the code is the credential. No cache keeps it, no search engine lists it and
-      // no other site is told its address. "same-origin", as above: "no-referrer" can make a browser send a post with Origin null.
-      source: "/act/:path*",
+      // An Action link's page (spec 0085): `/act#<code>`, the code after the `#` that a browser never sends, so no address,
+      // Referer or log of ours holds it. No cache keeps the page, no search engine lists it and no other site is told its
+      // address. "same-origin", as above: "no-referrer" can make a browser send a post with Origin null; the page's links out carry no Referer themselves.
+      source: "/act",
       headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "same-origin" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }, {
       // The service worker (#143): always asked of the server, so a fixed worker reaches everyone at once.

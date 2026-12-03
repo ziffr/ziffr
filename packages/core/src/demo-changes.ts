@@ -76,6 +76,9 @@ const READS: readonly string[] = [
  * whose view is shown: a visit does not reach them. */
 const OUTSIDE: readonly string[] = [
   "act/action-link-actions:actOnLink",
+  "act/action-link-actions:openLink",
+  "act/action-link-actions:reportNotMe",
+  "act/action-link-actions:reopenLinkedQuestion",
   "actions:setViewer",
   "auth-actions:acceptInvite",
   "auth-actions:askToJoin",

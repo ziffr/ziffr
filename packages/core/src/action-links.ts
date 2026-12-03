@@ -5,7 +5,8 @@
 // Workspace is live, the person still belongs to it and is no Guest, may see the Metric, still holds this open Action,
 // and, for an Approval, the value still waits at the step the link was made for and is not flagged as an Unusual Value.
 // Only then are the existing operations called (postReply, approve, sendBack) with the person as the acting one. Only
-// the code's SHA-256 is stored, and the code is never logged or audited.
+// the code's SHA-256 is stored, and the code is never logged or audited. The link is `/act#<code>`: a browser never sends
+// the part after `#`, so the code is in no request address or Referer; the page posts it in a body.
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { recordAudit } from "./audit-log";
@@ -18,6 +19,7 @@ import { isPracticeWorkspace } from "./practice";
 import { personBlocked } from "./user-block";
 import { postReply } from "./threads";
 import { approve, getState, sendBack } from "./workflow-engine";
+import { changeActionState } from "./action-state";
 import type { ChangeSource } from "./webhook-events";
 
 /** How long a link works, at most: Approval links 3 days, Question links 7 (spec 0085). */
@@ -25,10 +27,13 @@ const ACTION_LINK_DAYS = { approval: 3, question: 7 } as const;
 /** Days a link outlives its Action's Due Date, when that comes first. */
 const GRACE_DAYS = 3;
 /** The limits: opens and acts per network address a minute, acts per link in all (spec 0085). */
-const ACTION_LINK_LIMITS = { opensPerAddress: 20, actsPerAddress: 5, actsPerLink: 10, perMinuteWithoutAddress: 200 } as const;
+const ACTION_LINK_LIMITS = { opensPerAddress: 20, actsPerAddress: 5, actsPerLink: 10, opensPerLinkWithoutAddress: 20 } as const;
 /** The longest answer to a Question and the longest comment sent back with a value. */
 const ACTION_LINK_ANSWER_MAX = 5000;
-export const ACTION_LINK_COMMENT_MAX = 1000;
+export /**
+ *
+ */
+const ACTION_LINK_COMMENT_MAX = 1000;
 
 /** A code as the address carries it: 32 random bytes, base64url. */
 const CODE = /^[A-Za-z0-9_-]{43}$/;
@@ -67,6 +72,10 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   if (!(await actionLinksAllowed(ws)) || (await isPracticeWorkspace(ws))) return null;
   // A Guest signs in; a Blocked User does nothing.
   if (!member || member.role === "guest" || (await personBlocked(person).catch(() => true))) return null;
+  // Someone who is Away has a Stand-in taking over (spec 0085, the stricter rule): their links wait for them to be back.
+  const today = now.toISOString().slice(0, 10);
+  const { data: away } = await db().from("away").select("user_id").eq("user_id", person).lte("starts", today).gte("ends", today).limit(1);
+  if ((away ?? []).length > 0) return null;
   const { data: sealed } = await db().from("actions").select("id, workspace_id, metric_id, period_start, asker_id, assignee_id, question, kind, purpose, status").eq("id", l.action_id).eq("workspace_id", ws).maybeSingle();
   if (!sealed || sealed.status !== "open" || sealed.assignee_id !== person || sealed.metric_id === null) return null;
   const purpose = l.purpose === "approval" ? "approval" : "question";
@@ -104,18 +113,19 @@ async function within(key: string, limit: number, seconds: number): Promise<bool
   return !error && data === true;
 }
 
-/** The counter of a network address (hashed: the address itself is never stored). Without a trusted address everybody
- * shares one counter with a larger limit, so a flood is slowed but a real person is not locked out by one other. */
-function addressKey(kind: "open" | "act", address: string | null): { key: string; limit: number } {
+/** The counter of a network address (hashed: the address itself is never stored), or null without a trusted address (no
+ * `ZIFFR_PROXY_HOPS`). One counter shared by "no address" would let one client lock every link out, so then only the
+ * counters of the link itself hold. */
+function addressKey(kind: "open" | "act", address: string | null): { key: string; limit: number } | null {
   const own = kind === "open" ? ACTION_LINK_LIMITS.opensPerAddress : ACTION_LINK_LIMITS.actsPerAddress;
-  return address ? { key: `${kind}:${sha(address).slice(0, 40)}`, limit: own } : { key: `${kind}:none`, limit: ACTION_LINK_LIMITS.perMinuteWithoutAddress };
+  return address ? { key: `${kind}:${sha(address).slice(0, 40)}`, limit: own } : null;
 }
 
 /** Makes a link for the person an open Question or Approval waits for, or null when it may have none (the Action is not
  * open or not theirs, a Guest, an Approval flagged as an Unusual Value, a Workspace that may not have links). It
  * returns the code, to be put in the message: it cannot be read back. A reminder makes a new one; older ones work until
  * their own end. */
-export async function makeActionLink(workspaceId: string, actionId: number, madeBy: string | null, now = new Date()): Promise<{ code: string; expiresAt: string } | null> {
+export async function makeActionLink(workspaceId: string, actionId: number, madeBy: string | null, now = new Date()): Promise<{ code: string; path: string; expiresAt: string } | null> {
   if (!(await actionLinksAllowed(workspaceId)) || (await isPracticeWorkspace(workspaceId))) return null;
   const { data: a } = await db().from("actions").select("id, assignee_id, kind, purpose, status, due_date, metric_id, period_start").eq("id", Number(actionId)).eq("workspace_id", workspaceId).maybeSingle();
   if (!a || a.status !== "open" || a.metric_id === null || (a.purpose === "approval" ? false : a.kind !== "question" || a.purpose !== null)) return null;
@@ -145,7 +155,8 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
   if (error) throw new Error("The link could not be made.");
   // Whose and for what: never the code.
   await recordAudit(workspaceId, madeBy, { kind: "action_link.created", object: { type: "person", id: String(a.assignee_id) }, details: { action_id: Number(a.id), purpose } });
-  return { code, expiresAt: expiresAt.toISOString() };
+  // The code goes after `#`: a browser never sends that part, so no request address, log or Referer carries it.
+  return { code, path: `/act#${code}`, expiresAt: expiresAt.toISOString() };
 }
 
 /** What opening a link answers: the one item and the one-time token its page posts back, or that the link no longer
@@ -155,9 +166,11 @@ export type OpenedActionLink = { status: "ok"; view: ActionLinkView; token: stri
 /** Opens a link: shows the one item, as the link's person may see it now. Opening is free and repeatable; acting is once. */
 export async function openActionLink(code: unknown, address: string | null, now = new Date()): Promise<OpenedActionLink> {
   const gate = addressKey("open", address);
-  if (!(await within(gate.key, gate.limit, 60))) return { status: "limited" };
+  if (gate && !(await within(gate.key, gate.limit, 60))) return { status: "limited" };
   const ctx = await linkContext(code, now);
   if (!ctx) return { status: "gone" };
+  // Without a trusted address, the link's own counter (pruned after minutes, as the address ones are).
+  if (!gate && !(await within(`open:link${ctx.link.id}`, ACTION_LINK_LIMITS.opensPerLinkWithoutAddress, 60))) return { status: "limited" };
   // A new token for each page shown; the latest one is the one that works.
   const token = randomBytes(16).toString("base64url");
   await db().from("action_links").update({ form_nonce_hash: sha(token), ...(ctx.link.openedAt ? {} : { opened_at: now.toISOString() }) }).eq("id", ctx.link.id).is("used_at", null);
@@ -171,20 +184,28 @@ export type ActionLinkAct = { kind: "answer"; text: unknown } | { kind: "approve
 /** What an act answers: done (the words to show), refused with words to show (the link stays), or gone or limited as on opening. */
 export type ActedActionLink = { status: "done"; message: string } | { status: "refused"; message: string } | { status: "gone" } | { status: "limited" };
 
+/** The refusals of `approve` and `sendBack` that change nothing and say so in plain words: only these give a link back. */
+const KNOWN_REFUSAL = /^(Nobody approves|This (approval|value))/;
+
 /** Takes the one act of a link. The checks are those of opening, made again against the live state, then the page's
  * one-time token and the link's single use are taken in one statement; the existing operation runs as the link's
  * person; if it refuses (nobody approves their own value) the link is given back. The person is told their link was
  * used, and the Owners with them. */
 export async function actOnActionLink(code: unknown, token: unknown, act: ActionLinkAct, address: string | null, now = new Date()): Promise<ActedActionLink> {
   const gate = addressKey("act", address);
-  if (!(await within(gate.key, gate.limit, 60))) return { status: "limited" };
+  if (gate && !(await within(gate.key, gate.limit, 60))) return { status: "limited" };
   const ctx = await linkContext(code, now);
   if (!ctx) return { status: "gone" };
   if (!(await within(`link:${ctx.link.id}`, ACTION_LINK_LIMITS.actsPerLink, 7 * 86_400))) return { status: "limited" };
-  // What each kind of link may do, and the words, cut to their limits here and not in the page.
-  const text = act.kind === "answer" ? String(act.text ?? "").trim().slice(0, ACTION_LINK_ANSWER_MAX) : act.kind === "send_back" ? String(act.comment ?? "").trim().slice(0, ACTION_LINK_COMMENT_MAX) : "";
+  // Anything but the three acts is refused (never read as an approval); no act at all is a link that does not work.
+  if (!act || typeof act !== "object") return { status: "gone" };
+  const kind: unknown = (act as { kind?: unknown }).kind;
+  if (kind !== "answer" && kind !== "approve" && kind !== "send_back") return { status: "refused", message: "This link does that no more." };
+  // What each kind of link may do, and the words: an answer is cut to its limit, a longer comment is refused, here and not in the page.
+  const text = act.kind === "answer" ? String(act.text ?? "").trim().slice(0, ACTION_LINK_ANSWER_MAX) : act.kind === "send_back" ? String(act.comment ?? "").trim() : "";
   if ((act.kind === "answer") !== (ctx.link.purpose === "question")) return { status: "refused", message: "This link does that no more." };
   if ((act.kind === "answer" || act.kind === "send_back") && !text) return { status: "refused", message: act.kind === "answer" ? "Write your answer first." : "Say what to check." };
+  if (act.kind === "send_back" && text.length > ACTION_LINK_COMMENT_MAX) return { status: "refused", message: `Keep it to ${ACTION_LINK_COMMENT_MAX} characters.` };
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(token)) return { status: "gone" };
   const { data: taken } = await db().rpc("use_action_link", { p_id: ctx.link.id, p_nonce_hash: sha(token) });
   if (taken !== true) return { status: "gone" };
@@ -195,9 +216,13 @@ export async function actOnActionLink(code: unknown, token: unknown, act: Action
     else if (act.kind === "approve") { await approve(ws, actionId, personId, VIA_LINK); message = "Approved."; }
     else { await sendBack(ws, actionId, personId, text, VIA_LINK); message = "Sent back."; }
   } catch (e) {
-    await db().rpc("release_action_link", { p_id: ctx.link.id });
+    // Only a refusal we know of gives the link back (nothing was changed). Any other failure may have changed something
+    // before it threw, so the link stays used and the person is still told it was used.
+    const known = e instanceof Error && KNOWN_REFUSAL.test(e.message);
+    if (known) await db().rpc("release_action_link", { p_id: ctx.link.id });
+    else await tellLinkWasUsed(ctx, act.kind);
     // The operations' own words are plain ("Nobody approves their own value."); anything else is not shown.
-    return { status: "refused", message: e instanceof Error && /^(Nobody approves|This (approval|value))/.test(e.message) ? e.message : "That could not be saved. Sign in to do it." };
+    return { status: "refused", message: known ? (e as Error).message : "That could not be saved. Sign in to do it." };
   }
   await recordAudit(ws, personId, { kind: "action_link.acted", object: { type: "person", id: personId }, details: { action_id: actionId, what: act.kind, via: "link" } });
   await tellLinkWasUsed(ctx, act.kind);
@@ -215,7 +240,7 @@ async function tellLinkWasUsed(ctx: Context, what: ActionLinkAct["kind"]): Promi
     await deliverNotice(ctx.link.workspaceId, {
       recipientId: id, senderId: null, quiet: false,
       subject: you ? "Your link was used" : `A link of ${ctx.view.person} was used`,
-      text: `${you ? "Your" : `${ctx.view.person}'s`} link in a message from Ziffr was used to open it and ${did}, on ${ctx.view.metricName}. ${you ? "If this was not you, open Ziffr and say so: your links are ended and the Owners are told." : `If it was not them, they can say so in Ziffr, or you can end their links.`}`,
+      text: `${you ? "Your" : `${ctx.view.person}'s`} link in a message from Ziffr was used to open it and ${did}, on ${ctx.view.metricName}. ${you ? "If this was not you, open this item in Ziffr and press “This wasn’t me”: your links are ended and the Owners are told." : `If it was not them, they can say so in Ziffr, or you can end their links and, for a Question, reopen it.`}`,
       link: `/actions/${ctx.link.actionId}`,
     }).catch((e) => console.error("The notice of a used link was not sent:", e instanceof Error ? e.message : e));
   }
@@ -223,7 +248,7 @@ async function tellLinkWasUsed(ctx: Context, what: ActionLinkAct["kind"]): Promi
 
 /** Ends links at once: all of a person's open links (their own call, "This was not me" also telling the Owners) or all
  * of one Action's (its asker, an Owner or an Admin). Returns how many ended. */
-export async function revokeActionLinks(actor: Actor, scope: { personId: string } | { actionId: number }, opts: { notMe?: boolean } = {}): Promise<number> {
+export async function revokeActionLinks(actor: Actor, scope: { personId: string } | { actionId: number }, opts: { notMe?: boolean; about?: number } = {}): Promise<number> {
   if (actor.key) throw new Forbidden();
   const ws = actor.workspaceId;
   let query = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: "revoked by hand" }).eq("workspace_id", ws).is("revoked_at", null).is("used_at", null);
@@ -241,7 +266,47 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
   await recordAudit(ws, actor.personId, { kind: "action_link.revoked", object: { type: "person", id: "personId" in scope ? scope.personId : actor.personId }, details: { count: n, reason: opts.notMe ? "not me" : "by hand" } });
   if (opts.notMe) {
     const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner");
-    for (const o of owners ?? []) await deliverNotice(ws, { recipientId: String(o.user_id), senderId: actor.personId, subject: "A link was used that was not theirs", text: "Someone says a link in a message from Ziffr was used by somebody else. Their links are ended; look at what was answered or approved and reopen it if needed.", link: "/actions" }).catch(() => undefined);
+    for (const o of owners ?? []) await deliverNotice(ws, { recipientId: String(o.user_id), senderId: actor.personId, subject: "A link was used that was not theirs", text: "Someone says a link in a message from Ziffr was used by somebody else. Their links are ended; look at what was answered or approved and, for a Question, reopen it if needed.", link: opts.about ? `/actions/${Number(opts.about)}` : "/actions" }).catch(() => undefined);
   }
   return n;
+}
+
+/** Ends every open link of a person, at once and with no Actor: a Stand-in taking over or an Away that starts (the
+ * stricter rule of spec 0085). In one Workspace, or in all of them for Away, which is global. */
+export async function endLinksOf(personId: string, reason: "stand-in" | "away", workspaceId?: string): Promise<void> {
+  let q = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: reason }).eq("person_id", personId).is("revoked_at", null).is("used_at", null);
+  if (workspaceId) q = q.eq("workspace_id", workspaceId);
+  await q;
+}
+
+/** What the signed-in person may do about a link used on one Action: say it was not them (their own link was used), and,
+ * for an Owner, reopen a Question that was answered through a link. */
+export async function linkUseOn(actor: Actor, actionId: number): Promise<{ mine: boolean; canReopen: boolean }> {
+  if (actor.key) return { mine: false, canReopen: false };
+  const used = await usedLinks(actor.workspaceId, actionId);
+  if (used.length === 0) return { mine: false, canReopen: false };
+  const { data: a } = await db().from("actions").select("status, kind, purpose").eq("id", Number(actionId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  return { mine: used.some((p) => p === actor.personId), canReopen: actor.role === "owner" && a?.status === "answered" && a.kind === "question" && a.purpose === null };
+}
+
+/** The people whose links were used on an Action. */
+async function usedLinks(workspaceId: string, actionId: number): Promise<string[]> {
+  const { data } = await db().from("action_links").select("person_id").eq("workspace_id", workspaceId).eq("action_id", Number(actionId)).not("used_at", "is", null);
+  return (data ?? []).map((l) => String(l.person_id));
+}
+
+/** "This wasn't me": the person whose link was used on this Action says so. Signed in only. Their open links end and the
+ * Owners are told, with where to look; the Owner can then reopen a Question (`reopenAfterLink`). */
+export async function reportLinkNotMe(actor: Actor, actionId: number): Promise<number> {
+  if (actor.key || !(await usedLinks(actor.workspaceId, actionId)).includes(actor.personId)) throw new Forbidden();
+  return revokeActionLinks(actor, { personId: actor.personId }, { notMe: true, about: Number(actionId) });
+}
+
+/** An Owner reopens a Question that was answered through a link, so the right person can answer it. Not an Approval:
+ * a decided value is looked at and corrected in Ziffr. */
+export async function reopenAfterLink(actor: Actor, actionId: number): Promise<void> {
+  if (actor.key || actor.role !== "owner" || (await usedLinks(actor.workspaceId, actionId)).length === 0) throw new Forbidden();
+  const r = await changeActionState(actor.workspaceId, Number(actionId), { to: "open", from: ["answered"], guard: { kind: "question", purpose: "plain" } });
+  if (!r.changed) throw new Error("This Question cannot be reopened here.");
+  await recordAudit(actor.workspaceId, actor.personId, { kind: "action_link.reopened", object: { type: "person", id: actor.personId }, details: { action_id: Number(actionId) } });
 }

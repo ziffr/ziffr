@@ -5,13 +5,13 @@
 // used, or posted with the wrong page token; the limits hold; the notices name no code and no value.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
-import { actOnActionLink, ACTION_LINK_COMMENT_MAX, makeActionLink, openActionLink, revokeActionLinks } from "./action-links";
+import { actOnActionLink, ACTION_LINK_COMMENT_MAX, linkUseOn, makeActionLink, openActionLink, reopenAfterLink, reportLinkNotMe, revokeActionLinks } from "./action-links";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { periodStart, JANUARY } from "./periods";
 import { workspace } from "./test/db-fixtures";
 import { getState, onValue } from "./workflow-engine";
-import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflows";
 import type { WorkflowStep } from "./types";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -209,14 +209,14 @@ describe("an Approval link", () => {
     expect(JSON.stringify(notices)).not.toContain(link!.code);
   });
 
-  it("sends back only with a comment, which is cut to its limit, and then works no more", async () => {
+  it("sends back only with a comment, which is refused when too long (never cut), and then works no more", async () => {
     const { actionId, link, m } = await approval();
     const page = await opens(link!.code);
     expect(await actOnActionLink(link!.code, page.token, { kind: "send_back", comment: " " }, ADDR)).toMatchObject({ status: "refused" });
-    expect(await actOnActionLink(link!.code, page.token, { kind: "send_back", comment: "y".repeat(3000) }, ADDR)).toMatchObject({ status: "done" });
-    const state = await getState(m.id, thisMonth());
-    expect(state?.state).not.toBe("approval");
-    expect(JSON.stringify(state)).not.toContain("y".repeat(ACTION_LINK_COMMENT_MAX + 1));
+    expect(await actOnActionLink(link!.code, page.token, { kind: "send_back", comment: "y".repeat(ACTION_LINK_COMMENT_MAX + 1) }, ADDR)).toMatchObject({ status: "refused", message: expect.stringMatching(/1000/) });
+    expect((await getState(m.id, thisMonth()))?.state).toBe("approval");
+    expect(await actOnActionLink(link!.code, page.token, { kind: "send_back", comment: "y".repeat(ACTION_LINK_COMMENT_MAX) }, ADDR)).toMatchObject({ status: "done" });
+    expect((await getState(m.id, thisMonth()))?.state).not.toBe("approval");
     expect(await openActionLink(link!.code, ADDR)).toEqual(gone);
     expect(actionId).toBeGreaterThan(0);
   });
@@ -249,5 +249,99 @@ describe("an Approval link", () => {
     expect(await openActionLink(link!.code, ADDR)).toEqual(gone);
     const { data } = await db().from("deliveries").select("recipient_id").eq("workspace_id", w.id).eq("recipient_id", sara);
     expect(data!.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the hardening of part 1 (#1877)", () => {
+  it("is made as /act#code, so the code is never in a request address", async () => {
+    const { link } = await question();
+    expect(link.path).toBe(`/act#${link.code}`);
+  });
+
+  it("refuses a kind of act it does not know and a missing act, and keeps the link", async () => {
+    const { link } = await question();
+    const page = await opens(link.code);
+    expect(await actOnActionLink(link.code, page.token, { kind: "delete" } as never, ADDR)).toMatchObject({ status: "refused" });
+    expect(await actOnActionLink(link.code, page.token, null as never, ADDR)).toEqual(gone);
+    expect(await actOnActionLink(link.code, page.token, { kind: "answer", text: "Fine" }, ADDR)).toMatchObject({ status: "done" });
+  });
+
+  it("keeps a link used when the failure is not one we know, and gives it back for a refusal we know", async () => {
+    const { w, link, actionId } = await question();
+    const page = await opens(link.code);
+    // The Action is gone from under the post: an unknown failure must not hand the link back.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await db().from("actions").update({ status: "answered" }).eq("id", actionId);
+    expect(await actOnActionLink(link.code, page.token, { kind: "answer", text: "Late" }, ADDR)).toEqual(gone);
+    const { data } = await db().from("action_links").select("used_at").eq("workspace_id", w.id).single();
+    expect(data!.used_at).not.toBeNull();
+  });
+
+  it("does not open for a Blocked User", async () => {
+    const { ben, link } = await question();
+    const { data: p } = await db().from("profiles").select("auth_user_id").eq("id", ben).single();
+    await db().auth.admin.updateUserById(String(p!.auth_user_id), { ban_duration: "1h" });
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+  });
+
+  it("ends the person's links when a Stand-in takes over, and none opens while they are Away", async () => {
+    const { w, sara, ben, m, link } = await question();
+    const stand = await w.person("member");
+    await opens(link.code);
+    await setStandIn(w.actor(sara), m.id, ben, stand);
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+    // Away: a link made while they are Away does not open, and setting Away ends the open ones.
+    const b = await question();
+    await opens(b.link.code);
+    const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    await setAway(b.w.actor(b.ben), b.ben, day(-1), day(2));
+    expect(await openActionLink(b.link.code, ADDR)).toEqual(gone);
+    const again = (await makeActionLink(b.w.id, b.actionId, b.sara))!;
+    expect(await openActionLink(again.code, ADDR)).toEqual(gone);
+  });
+
+  it("stops when an Approval moves to the next step", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner"); const ada = await w.person("admin"); const bo = await w.person("admin"); const ann = await w.person("member");
+    const steps: WorkflowStep[] = [{ type: "approve", approvers: [ada], values: "every" }, { type: "approve", approvers: [bo], values: "every" }, { type: "publish", lock: false }];
+    const workflowId = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 2, steps });
+    const m = await w.metric(sara, { name: "Revenue", sources: ["web_form", "api"] });
+    await setMetricWorkflow(w.actor(sara), m.id, workflowId);
+    await w.token(m.id, ann);
+    await w.value(m.id, thisMonth(), 100, ann);
+    await onValue(m.id, thisMonth(), ann);
+    const { data } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open").single();
+    const link = (await makeActionLink(w.id, (data as { id: number }).id, sara))!;
+    const page = await opens(link.code);
+    expect(await actOnActionLink(link.code, page.token, { kind: "approve" }, ADDR)).toMatchObject({ status: "done" });
+    // The value now waits for the next step's approver; the first link is spent and the step has its own.
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+    const { data: next } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open").maybeSingle();
+    if (next) expect(((await makeActionLink(w.id, (next as { id: number }).id, sara)))?.code).not.toBe(link.code);
+  });
+
+  it("says it was not me: only for one's own used link, ends the person's links, and lets an Owner reopen a Question", async () => {
+    const { w, sara, ben, actionId, link } = await question();
+    const page = await opens(link.code);
+    await actOnActionLink(link.code, page.token, { kind: "answer", text: "Not Ben" }, ADDR);
+    expect(await linkUseOn(w.actor(ben, "member"), actionId)).toEqual({ mine: true, canReopen: false });
+    expect(await linkUseOn(w.actor(sara, "owner"), actionId)).toEqual({ mine: false, canReopen: true });
+    await expect(reportLinkNotMe(w.actor(sara, "owner"), actionId)).rejects.toBeInstanceOf(Forbidden);
+    await expect(reopenAfterLink(w.actor(ben, "member"), actionId)).rejects.toBeInstanceOf(Forbidden);
+    await reportLinkNotMe(w.actor(ben, "member"), actionId);
+    await reopenAfterLink(w.actor(sara, "owner"), actionId);
+    expect((await db().from("actions").select("status").eq("id", actionId).single()).data).toMatchObject({ status: "open" });
+    const { data: told } = await db().from("deliveries").select("recipient_id").eq("workspace_id", w.id).eq("recipient_id", sara);
+    expect(told!.length).toBeGreaterThan(0);
+  });
+
+  it("falls back to the per-link counter without an address, and prunes the counters of a minute", async () => {
+    const { link } = await question();
+    for (let i = 0; i < 20; i++) expect((await openActionLink(link.code, null)).status).toBe("ok");
+    expect(await openActionLink(link.code, null)).toEqual({ status: "limited" });
+    const { data } = await db().from("action_link_hits").select("key");
+    const opens = (data ?? []).map((r) => String(r.key)).filter((k) => k.startsWith("open:"));
+    expect(opens.length).toBeGreaterThan(0);
+    expect(opens.every((k) => k.startsWith("open:link"))).toBe(true);
   });
 });

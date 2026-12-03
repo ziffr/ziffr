@@ -44,8 +44,10 @@ create or replace function action_link_hit(p_key text, p_limit int, p_seconds in
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  -- Old counters are dropped as new ones come, a few at a time.
-  delete from action_link_hits where key in (select key from action_link_hits where window_started_at < now() - interval '8 days' limit 20);
+  -- Old counters are dropped as new ones come, a few at a time: the per-minute ones (`open:`, `act:`) after five
+  -- minutes, the per-link ones (`link:`, a window of 7 days) after 8 days.
+  delete from action_link_hits where key in (select key from action_link_hits
+    where window_started_at < now() - (case when key like 'link:%' then interval '8 days' else interval '5 minutes' end) limit 20);
   insert into action_link_hits as h (key, window_started_at, hits) values (p_key, now(), 1)
   on conflict (key) do update set
     hits = case when h.window_started_at > now() - make_interval(secs => p_seconds) then h.hits + 1 else 1 end,

@@ -840,8 +840,8 @@ export async function approve(ws: string, actionId: number, by: string, source: 
 
 /** Sends the value back to the submitter with what to check; the value stays, marked as not approved. */
 export async function sendBack(ws: string, actionId: number, by: string, comment: string, source: ChangeSource = FROM_APP) {
-  // The comment goes to the asker and into the period's note: cut here too, whichever way it arrives (spec 0085).
-  comment = String(comment ?? "").slice(0, 1000);
+  // The comment goes to the asker and into the period's note: too long is refused, not cut (spec 0085).
+  if (String(comment ?? "").length > 1000) throw new Error("Keep what to check to 1000 characters.");
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   const current = await getState(a.metric_id, a.period_start);

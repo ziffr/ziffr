@@ -2,16 +2,44 @@
 // The form of an Action link's page (spec 0085, GLOSSARY: Action link): a Question takes a typed answer; an Approval is
 // approved only after a second, deliberate step ("Yes, approve") and sent back only with a typed comment. Nothing is
 // chosen at the start, so a scanner or a stray tap decides nothing.
-import { useState, useTransition } from "react";
-import { actOnLink } from "../action-link-actions";
+import { useEffect, useState, useTransition } from "react";
+import { actOnLink, openLink } from "./action-link-actions";
+import { FormBones } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { ActionLinkView } from "@ziffr/core/action-links";
+import type { ActionLinkView, OpenedActionLink } from "@ziffr/core/action-links";
 
 type Step = "choose" | "confirm" | "send_back" | "done";
 
+/** The words when a link does not open, alike for every reason. It links out with no Referer. */
+function Gone({ limited = false }: { limited?: boolean }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h1 className="text-xl font-semibold">{limited ? "Too many tries" : "This link no longer works"}</h1>
+      <p className="text-sm text-muted-foreground">{limited ? "Wait a minute and open the link again." : "Sign in to see what is waiting."}</p>
+      <a href="/login" rel="noreferrer" referrerPolicy="no-referrer" className="inline-flex h-12 items-center justify-center rounded-lg border px-4 text-base font-medium">Sign in</a>
+    </div>
+  );
+}
+
+/** The page's content: reads the code from the fragment (a browser never sends it to a server), asks for the item by a
+ * post and shows it. A page without a code shows the words of a link that does not work. */
+export function ActLink() {
+  const [opened, setOpened] = useState<OpenedActionLink | "loading">("loading");
+  const [code, setCode] = useState("");
+  useEffect(() => {
+    const c = window.location.hash.replace(/^#/, "");
+    setCode(c);
+    if (!c) { setOpened({ status: "gone" }); return; }
+    openLink(c).then(setOpened, () => setOpened({ status: "gone" }));
+  }, []);
+  if (opened === "loading") return <FormBones label="Loading" />;
+  if (opened.status !== "ok") return <Gone limited={opened.status === "limited"} />;
+  return <ActForm code={code} token={opened.token} view={opened.view} />;
+}
+
 /** The item and what may be done with it. */
-export function ActForm({ code, token, view }: { code: string; token: string; view: ActionLinkView }) {
+function ActForm({ code, token, view }: { code: string; token: string; view: ActionLinkView }) {
   const [step, setStep] = useState<Step>("choose");
   const [text, setText] = useState("");
   const [said, setSaid] = useState<string | null>(null);
@@ -58,7 +86,7 @@ export function ActForm({ code, token, view }: { code: string; token: string; vi
         </div>
       )}
       {said && <p role="alert" className="text-sm text-destructive">{said}</p>}
-      <a href="/login" rel="noreferrer" className="text-center text-sm text-muted-foreground underline">Sign in to see more</a>
+      <a href="/login" rel="noreferrer" referrerPolicy="no-referrer" className="text-center text-sm text-muted-foreground underline">Sign in to see more</a>
     </div>
   );
 }
