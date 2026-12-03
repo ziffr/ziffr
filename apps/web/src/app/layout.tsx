@@ -64,6 +64,7 @@ import { PracticeBar } from "@/components/practice-bar";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
 import { installationHref } from "@ziffr/core/admin-address";
+import { panelHref } from "@/lib/panel-routes";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
@@ -123,7 +124,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     const lines = user ? fromInstallation(await activeInstallationAnnouncements({ demo: false })) : [];
     // A Practice Workspace says so on every page (spec 0063), also in this frame; First Steps never runs in one.
     const practice = usesPack && (await isPracticeWorkspace(await currentWorkspaceId()).catch(() => false));
-    const startOver = practice && person && (await isInstallationAdmin({ personId: person })) ? installationHref("/installation#practice") : null;
+    const startOver = practice && person && (await isInstallationAdmin({ personId: person })) ? panelHref("practice") : null;
     return (
       <Plain bare appearance={await appearanceForPerson(person)} actions={null}
         lines={<>
@@ -217,7 +218,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ) : null;
   const banners = (
     <>
-      {practice && <PracticeBar startOver={installationAdmin ? installationHref("/installation#practice") : null} />}
+      {practice && <PracticeBar startOver={installationAdmin ? panelHref("practice") : null} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} />

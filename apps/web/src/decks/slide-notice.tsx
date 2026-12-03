@@ -10,7 +10,7 @@ export function SlideNotice({ heading, words, admin, settings, missing }: { head
       <div className="m-auto max-w-[48ch] space-y-1">
         <p className="font-medium">{heading}</p>
         <p>{words}</p>
-        {admin === true && <p><Link href={settings ?? "/installation#slides"} className="inline-flex min-h-11 items-center underline underline-offset-2">{missing ? "Add the license key" : "Check the license key"}</Link></p>}
+        {admin === true && <p><Link href={settings ?? "/installation/feature-access#slides"} className="inline-flex min-h-11 items-center underline underline-offset-2">{missing ? "Add the license key" : "Check the license key"}</Link></p>}
         {admin === false && <p className="text-muted-foreground">The person who runs this Ziffr can {missing ? "add one" : "change it"}.</p>}
       </div>
     </div>
