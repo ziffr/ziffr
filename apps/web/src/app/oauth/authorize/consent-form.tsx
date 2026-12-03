@@ -50,7 +50,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
       <fieldset className="space-y-1.5">
         <legend className="text-xs text-muted-foreground">It may</legend>
         {shown.map((s) => (
-          <label key={s} className="flex items-start gap-2 text-sm">
+          <label key={s} className="flex items-start gap-2 py-1 text-sm max-md:min-h-11">
             <NativeCheckbox name="scope" value={s} checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5" />
             <span>
               {SCOPE_LABEL[s]}

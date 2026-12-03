@@ -67,9 +67,9 @@ export default async function TryItPage() {
               <WayLine way={w} className="mt-1" />
               {/* Steps only for what really works here: otherwise the reason above says enough. */}
               {w.state === "real" && <p className="mt-2">{step.how}</p>}
-              {w.state === "real" && step.link && <Link href={step.link.href} className="mt-2 inline-block text-xs underline">Go to {step.link.label}</Link>}
-              {w.state === "real" && w.way === "feeds" && <a href={FEEDS_GUIDE} className="ml-3 mt-2 inline-block text-xs underline">The Feeds guide, with a ready n8n automation</a>}
-              {w.state === "real" && w.way === "feeds" && n8n && <Link href="/try/n8n" className="ml-3 mt-2 inline-block text-xs underline">A key for n8n</Link>}
+              {w.state === "real" && step.link && <Link href={step.link.href} className="mt-2 inline-block text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center">Go to {step.link.label}</Link>}
+              {w.state === "real" && w.way === "feeds" && <a href={FEEDS_GUIDE} className="ml-3 mt-2 inline-block text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center">The Feeds guide, with a ready n8n automation</a>}
+              {w.state === "real" && w.way === "feeds" && n8n && <Link href="/try/n8n" className="ml-3 mt-2 inline-block text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center">A key for n8n</Link>}
             </li>
           );
         })}
