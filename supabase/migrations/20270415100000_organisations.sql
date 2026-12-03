@@ -1,0 +1,165 @@
+-- Organisations (spec 0086 step 1, ticket #1960; GLOSSARY: Organisation, Organisation Admin): the foundation, invisible.
+-- Every Workspace belongs to exactly one Organisation, fixed for its life. An Organisation is a roster and a rule-setter,
+-- never a reader: it has no Metric, value, note, dashboard or Thread, and being one of its Admins makes nobody a member of
+-- a Workspace. Nothing in the app reads these tables yet and no behaviour changes.
+--
+-- `workspaces.organisation_id` is required, but filled by a BEFORE INSERT trigger when an insert does not name one (an
+-- Organisation made on the spot), so every existing insert (core, test helpers, seeds, demo and trial functions) works as it did.
+--   organisations.implicit     the Organisation of everything no person pays for (the demo, a Workspace without an Owner,
+--                              a self-hosted Installation's own): it has no Admins in the table; the Installation's operator
+--                              is its Admin by being the operator, so nothing is stored for it and it is never removed
+--   organisation_admins        who administers it; the first is the creator (the first Owner of its first Workspace)
+-- Both tables: service role only (nothing is granted to anon or authenticated), so no member can read them by any route
+-- but the core.
+
+create table organisations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  implicit boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table organisations enable row level security;
+revoke all on table organisations from public, anon, authenticated;
+
+create table organisation_admins (
+  organisation_id uuid not null references organisations(id) on delete cascade,
+  person_id text not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (organisation_id, person_id)
+);
+create index on organisation_admins (person_id);
+alter table organisation_admins enable row level security;
+revoke all on table organisation_admins from public, anon, authenticated;
+
+-- Erasing a person removes their rows here. The rule "the last Admin of an Organisation that still has Workspaces cannot be
+-- deleted" belongs to the deletion flow (spec 0086 step 6, spec 0071) and is not enforced by this step.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('organisation_admins', 'person_id', 'erased', 'row');
+
+-- The tables have no workspace_id, so the demo's lists do not ask for them; they are listed closed all the same, so the
+-- classification is complete and a visitor to the interactive demo (spec 0051) can never write them.
+insert into demo_closed_tables (table_name, reason) values
+  ('organisations', 'An Organisation holds the roster above Workspaces; the demo has one implicit Organisation nobody changes (spec 0086).'),
+  ('organisation_admins', 'Who administers an Organisation; nobody becomes one in the demo (spec 0086).')
+on conflict (table_name) do nothing;
+
+alter table workspaces add column organisation_id uuid references organisations(id);
+
+-- Backfill (decision "Migration" of the spec): one Organisation per Billing Owner holding all their Workspaces; a Workspace
+-- with no recorded Billing Owner goes to its earliest Owner; the demo and a Workspace without any Owner go to the one
+-- implicit Organisation. The person becomes its first Admin. People are never mass-created: only who pays or owns gets one.
+do $$
+begin
+  perform set_config('ziffr.demo_seed', 'on', true);
+
+  create temp table _ws_person on commit drop as
+  select w.id as ws,
+    case when w.id = 'd3e00000-0000-4000-8000-000000000001' then null else coalesce(
+      b.billing_owner_id,
+      (select m.user_id from memberships m where m.workspace_id = w.id and m.role = 'owner' order by m.created_at, m.user_id limit 1)
+    ) end as person
+  from workspaces w left join workspace_billing b on b.workspace_id = w.id;
+
+  create temp table _org on commit drop as
+  select p.person, gen_random_uuid() as id from (select distinct person from _ws_person where person is not null) p;
+
+  insert into organisations (id, name)
+  select o.id, coalesce(nullif(btrim(pr.name), ''), 'Organisation') from _org o join profiles pr on pr.id = o.person;
+  insert into organisation_admins (organisation_id, person_id) select id, person from _org;
+  update workspaces w set organisation_id = o.id from _ws_person p join _org o on o.person = p.person where w.id = p.ws;
+
+  if exists (select 1 from workspaces where organisation_id is null) then
+    declare implicit_id uuid := gen_random_uuid();
+    begin
+      insert into organisations (id, name, implicit) values (implicit_id, 'Installation', true);
+      update workspaces set organisation_id = implicit_id where organisation_id is null;
+    end;
+  end if;
+
+  perform set_config('ziffr.demo_seed', 'off', true);
+end $$;
+
+alter table workspaces alter column organisation_id set not null;
+create index on workspaces (organisation_id);
+
+-- A Workspace that is inserted without an Organisation gets one made on the spot (named after the Workspace until it is
+-- renamed); the demo Workspace joins the implicit one. An insert that names an Organisation keeps it.
+create function workspace_organisation_default() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare found_id uuid;
+begin
+  if new.organisation_id is not null then return new; end if;
+  if new.id = 'd3e00000-0000-4000-8000-000000000001' then
+    select id into found_id from organisations where implicit order by created_at, id limit 1;
+    if found_id is null then
+      insert into organisations (name, implicit) values ('Installation', true) returning id into found_id;
+    end if;
+  else
+    insert into organisations (name) values (coalesce(nullif(btrim(new.name), ''), 'Organisation')) returning id into found_id;
+  end if;
+  new.organisation_id := found_id;
+  return new;
+end $$;
+revoke execute on function workspace_organisation_default() from public, anon, authenticated;
+create trigger workspace_organisation_default before insert on workspaces
+  for each row execute function workspace_organisation_default();
+
+-- The link is fixed: a Workspace is never moved between Organisations.
+create function workspace_organisation_fixed() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.organisation_id is distinct from old.organisation_id then
+    raise exception 'A Workspace never moves to another Organisation.' using errcode = 'ZF0O1';
+  end if;
+  return new;
+end $$;
+create trigger workspace_organisation_fixed before update of organisation_id on workspaces
+  for each row execute function workspace_organisation_fixed();
+
+-- An Organisation made on the spot goes with its last Workspace (it is made lazily, so it is not kept empty); the implicit
+-- one stays.
+create function workspace_organisation_emptied() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from organisations o where o.id = old.organisation_id and not o.implicit
+    and not exists (select 1 from workspaces w where w.organisation_id = o.id);
+  return null;
+end $$;
+revoke execute on function workspace_organisation_emptied() from public, anon, authenticated;
+create trigger workspace_organisation_emptied after delete on workspaces
+  for each row execute function workspace_organisation_emptied();
+
+-- The first Owner of a Workspace is its creator, and the first Admin of an Organisation that has none (one made on the spot).
+-- Only an insert of an Owner does it, and never for the implicit Organisation; a later Owner never becomes an Admin.
+create function organisation_first_admin() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare org uuid;
+begin
+  if new.role = 'owner' then
+    select w.organisation_id into org from workspaces w join organisations o on o.id = w.organisation_id
+      where w.id = new.workspace_id and not o.implicit;
+    if org is not null and not exists (select 1 from organisation_admins a where a.organisation_id = org) then
+      insert into organisation_admins (organisation_id, person_id) values (org, new.user_id) on conflict do nothing;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function organisation_first_admin() from public, anon, authenticated;
+create trigger organisation_first_admin after insert on memberships
+  for each row execute function organisation_first_admin();
+
+-- An Admin leaves, unless they are the last: the Organisation row is locked first, so two Admins leaving at once cannot
+-- both succeed. Answers 'left', 'not_admin' or 'last'.
+create function organisation_admin_leave(p_organisation uuid, p_person text) returns text
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  perform 1 from organisations where id = p_organisation for update;
+  if not exists (select 1 from organisation_admins where organisation_id = p_organisation and person_id = p_person) then return 'not_admin'; end if;
+  select count(*) into n from organisation_admins where organisation_id = p_organisation;
+  if n <= 1 then return 'last'; end if;
+  delete from organisation_admins where organisation_id = p_organisation and person_id = p_person;
+  return 'left';
+end $$;
+revoke all on function organisation_admin_leave(uuid, text) from public, anon, authenticated;
+grant execute on function organisation_admin_leave(uuid, text) to service_role;
