@@ -166,7 +166,7 @@ With it set:
 - the pages and their actions answer only a request whose `Host` header names that host; on `ZIFFR_SITE_URL` they are "not found";
 - unusual host spellings of either name, such as one with a closing dot, are refused;
 - the Admin Address serves signing in and those pages, and nothing else of Ziffr;
-- sign-in links asked for there lead back there. You sign in there separately, as the session belongs to the address.
+- sign-in links asked for there lead back there. You sign in there separately, as the session belongs to the address; signing in returns you to the Admin Address (after an upgrade, restart the stack so the sign-in service learns it).
 
 A value that is not an address (a path, no `https://`) or that names the same host as `ZIFFR_SITE_URL` closes the pages everywhere and leaves the rest of Ziffr as it is. Unset it to go back. It is read from the server only, never from the page.
 

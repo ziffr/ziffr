@@ -11,6 +11,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { demoSettingsForClock } from "./clock-schedule.mjs";
+import { authAllowList } from "./auth-allow-list.mjs";
 
 const DIR = process.env.ZIFFR_KEYS_DIR || "/keys";
 const env = process.env;
@@ -182,7 +183,7 @@ const files = {
     GOTRUE_DB_DATABASE_URL: `postgresql://supabase_auth_admin:${encodeURIComponent(authPassword)}@db:5432/postgres`,
     GOTRUE_SITE_URL: siteUrl,
     // Sign-in links and providers may also come back to the Admin Address, where one is set (spec 0066).
-    GOTRUE_URI_ALLOW_LIST: [siteUrl, adminOrigin].filter(Boolean).map((o) => `${o}/auth/callback`).join(","),
+    GOTRUE_URI_ALLOW_LIST: authAllowList(siteUrl, adminOrigin),
     GOTRUE_JWT_SECRET: jwtSecret,
     GOTRUE_JWT_ISSUER: `${siteUrl}/auth/v1`,
     GOTRUE_MAILER_URLPATHS_CONFIRMATION: `${siteUrl}/auth/v1/verify`,
