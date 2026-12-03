@@ -91,17 +91,11 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
             <h1 className="mt-0.5 text-lg font-semibold">{a.purpose === "approval" ? approvalQuestionForWeb(a.question) : a.question}</h1>
           </div>
         </div>
-        {chartMetric && window.length > 1 && <ActionChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} />}
-        {externalLinks.length > 0 && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Also in {externalLinks.map((l, i) => <span key={`${l.system}-${i}`}>{i > 0 && ", "}{l.url ? <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{l.system}</a> : l.system}</span>)}
-          </p>
-        )}
-        {!deciding && noteBlock}
+        {/* The decision comes before the chart, so on a phone it is on the first screen (phone-first 9). */}
         {deciding && m && (
           <ApprovalBar actionId={a.id} current={obs?.value ?? null}>
             {obs ? (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 [&_dd]:[overflow-wrap:anywhere]">
                 <dt className="text-muted-foreground">Value</dt><dd className="fig text-base font-semibold">{formatValue(m, obs.value, numberStyle)}</dd>
                 <dt className="text-muted-foreground">Period</dt><dd>{periodLabel(a.period_start, m.period, yearStart)}</dd>
                 {before && <><dt className="text-muted-foreground">Period before</dt><dd><span className="fig">{formatValue(m, before.value, numberStyle)}</span>{change !== null && <span className="ml-2 text-muted-foreground">{change >= 0 ? "up" : "down"} {Math.abs(change * 100).toFixed(1)} %</span>}</dd></>}
@@ -111,6 +105,13 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
             {noteBlock}
           </ApprovalBar>
         )}
+        {chartMetric && window.length > 1 && <ActionChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} />}
+        {externalLinks.length > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Also in {externalLinks.map((l, i) => <span key={`${l.system}-${i}`}>{i > 0 && ", "}{l.url ? <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{l.system}</a> : l.system}</span>)}
+          </p>
+        )}
+        {!deciding && noteBlock}
         {a.purpose === "self_check" && isAssignee && a.status === "open" && <SelfCheckBar actionId={a.id} value={obs?.value ?? null} />}
         {sent.length > 0 && (
           <details className="mt-3 text-xs text-muted-foreground">
@@ -157,8 +158,8 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
       </ol>
 
       {a.status !== "closed" && (isAsker || isAssignee || isOwner) ? (
-        <form action={replyToAction.bind(null, a.id)} className="mt-4 stock rounded-[var(--radius-card)] p-4 max-md:sticky max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:p-3">
-          {/* On a phone the reply bar stays above the tab bar, like a chat (phone-first 11). */}
+        <form action={replyToAction.bind(null, a.id)} className={`mt-4 stock rounded-[var(--radius-card)] p-4 max-md:p-3${deciding ? "" : " max-md:sticky max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] max-md:z-10"}`}>
+          {/* On a phone the reply bar stays above the tab bar, like a chat (phone-first 11), except while the person is deciding an Approval: there it would cover the buttons. */}
           {isAsker && !isAssignee && a.status === "open" && (
             <p className="mb-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
               Waiting for {people[a.assignee_id]?.name.split(" ")[0]}.{demo && <> To answer as {people[a.assignee_id]?.name.split(" ")[0]}, switch “Viewing as” (at the bottom of the sidebar).</>}
