@@ -3,15 +3,18 @@
 // Workspace until it is reopened, its members can be told, and a deletion is refused while the person belongs to a Workspace.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { actorForKey, createAccessKey } from "./access-keys";
+import { actorForKey, actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { createFeed, createFeedKey } from "./feeds";
+import { createDashboard } from "./dashboards";
+import { createViewLink, openViewLink } from "./view-links";
 import { installationEvents } from "./installation-admins";
 import { deleteUserAccount } from "./installation-account-deletion";
 import { closeWorkspace, reopenWorkspace } from "./installation-workspace-closing";
 import { installationWorkspaces } from "./installation-workspaces";
-import { sendingHeldBack } from "./trials";
-import { closedWorkspacesOf, workspaceClosed } from "./workspace-closed";
+import { sendingHeldBack } from "./user-block";
+import { CLOSED_HOLDS_BACK, closedWorkspacesOf, workspaceClosed } from "./workspace-closed";
 import { webhookRules } from "./webhook-trial";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 
@@ -63,7 +66,7 @@ describe("closing a Workspace", () => {
     await closeWorkspace(admin.actor, w.id, "  Dana,\n dana@example.test ");
     expect(await workspaceClosed(w.id)).toBe(true);
     expect(await actorForKey(secret)).toBeNull();
-    expect(await sendingHeldBack(w.id)).not.toBeNull();
+    expect(await sendingHeldBack(w.id, ben)).toBe(CLOSED_HOLDS_BACK);
     expect((await webhookRules(w.id)).allowed).toBe(false);
     expect(await closedWorkspacesOf(ben)).toEqual([{ id: w.id, name: expect.any(String), contact: "Dana, dana@example.test" }]);
     const row = (await installationWorkspaces(admin.actor, { search: "" })).rows.find((r) => r.workspaceId === w.id);
@@ -78,6 +81,22 @@ describe("closing a Workspace", () => {
     await expect(reopenWorkspace(admin.actor, w.id)).rejects.toThrow(/not closed/);
     const kinds = (await installationEvents(admin.actor, 10)).filter((e) => e.subject === w.id).map((e) => e.kind);
     expect(kinds).toEqual(expect.arrayContaining(["workspace.closed", "workspace.reopened"]));
+  });
+
+  it("ends a View Link and a Feed Key of the Workspace while it is closed, and both work again on reopening", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const feed = await createFeed(w.actor(sara), "Billing");
+    const { secret } = await createFeedKey(w.actor(sara), feed.id, { name: "Billing key", expiresOn: inDays(30) });
+    const dash = await createDashboard(w.actor(sara), "Board");
+    const token = await createViewLink(w.actor(sara), "dashboard", dash, { label: "x", expires: inDays(30), frozen: false });
+    expect(await actorForSecret(secret)).not.toBeNull();
+    expect(await openViewLink(token)).not.toBeNull();
+    await closeWorkspace(admin.actor, w.id, "Dana");
+    expect(await actorForSecret(secret)).toBeNull();
+    expect(await openViewLink(token)).toBeNull();
+    await reopenWorkspace(admin.actor, w.id);
+    expect(await actorForSecret(secret)).not.toBeNull();
+    expect(await openViewLink(token)).not.toBeNull();
   });
 
   it("needs words for whom to ask, and never closes the demo or something that is not a Workspace", async () => {
@@ -101,16 +120,14 @@ describe("deleting an account", () => {
     const w = await ws(); const sara = await w.person("owner"); const a = await account(sara);
     await expect(deleteUserAccount(admin.actor, a.userId, "someone-else@example.test")).rejects.toThrow(/Type the User's email/);
     await expect(deleteUserAccount(admin.actor, a.userId, a.email)).rejects.toThrow(/only Owner.*Transfer ownership first, or close the Workspace/);
-    const ben = await w.person("owner"); const b = await account(ben);
-    await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", sara);
-    // Ben is now the only Owner and sara is out: sara has no place left, ben is refused.
-    await expect(deleteUserAccount(admin.actor, b.userId, b.email)).rejects.toThrow(/only Owner/);
+    // Sara is the only Owner; a plain Member is refused too, as one who still belongs to a Workspace.
     const eve = await w.person("member"); const e = await account(eve);
     await expect(deleteUserAccount(admin.actor, e.userId, e.email)).rejects.toThrow(/still belongs to a Workspace/);
   });
 
   it("deletes a person who belongs to no Workspace, is audited, and never deletes yourself", async () => {
     const w = await ws(); const sara = await w.person("owner"); const a = await account(sara);
+    await w.person("owner"); // a Workspace keeps one Owner, so another one first, then sara leaves
     await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", sara);
     await deleteUserAccount(admin.actor, a.userId, a.email.toUpperCase());
     expect((await db().auth.admin.getUserById(a.userId)).data.user).toBeNull();
