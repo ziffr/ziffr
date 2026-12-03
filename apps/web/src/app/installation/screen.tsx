@@ -12,7 +12,7 @@ import { RelativeTime } from "@/components/relative-time";
 import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, confirmMailServerName, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
 import type { MxView, ReplyTestStatus } from "@ziffr/core/installation-replies";
 import type { TelegramTestStatus } from "@ziffr/core/installation-telegram-test";
-import type { InstallationAdminRow, InstallationEvent } from "@ziffr/core/installation-admins";
+import type { InstallationAdminRow } from "@ziffr/core/installation-admins";
 import type { InstallationSettingsView, MailServerNameView, SectionView, SettingView, SlackSetupView } from "@ziffr/core/installation-settings";
 import type { WorkspaceLimitRow } from "@ziffr/core/workspace-limits-admin";
 import type { UsageDay, UsageKeyInfo } from "@ziffr/core/installation-usage";
@@ -30,43 +30,6 @@ const INSTALLATION_ANNOUNCEMENTS: AnnouncementsKind = {
   intro: "One plain line above every screen, for a maintenance window or anything else everyone should read.",
   create: createInstallationAnnouncement, update: updateInstallationAnnouncement, setActive: setInstallationAnnouncementActive, remove: deleteInstallationAnnouncement,
 };
-
-/** The words the page uses for each kind of event of the Installation's audit. */
-const EVENT_WORDS: Record<string, string> = {
-  "user.blocked": "blocked the User",
-  "user.unblocked": "unblocked the User",
-  "user.items_ended": "ended for good the View Links, keys and Webhooks made by the User",
-  "user.signed_out": "signed out everywhere the User",
-  "workspace.trial_extended": "gave more days to the trial of a Workspace:",
-  "workspace.closed": "closed the Workspace",
-  "workspace.reopened": "opened the closed Workspace again",
-  "user.deleted": "deleted the account of a User",
-  "user.deleting": "started deleting the account of a User",
-  "user.delete_failed": "tried to delete the account of a User, which did not work",
-  "installation.claimed": "claimed the Installation with the setup code",
-  "installation_admin.added": "made an Installation Admin:",
-  "installation_admin.removed": "removed the Installation Admin",
-  "setting.set": "set",
-  "setting.removed": "removed",
-  "setting.test_email": "sent a test email with",
-  "setting.test_mailbox": "received a test email with",
-  "setting.test_telegram": "tested Telegram with",
-  "setting.test_replies": "tested replies by email with",
-  "workspace.key_destroyed": "destroyed the key of a Workspace it is deleting:",
-  "workspace.key_changed": "changed the key of a Workspace:",
-  "practice_workspace.made": "made a Practice Workspace:",
-  "practice_workspace.removed": "deleted their Practice Workspace:",
-  "usage_key.made": "made a Usage Key",
-  "usage_key.revoked": "revoked the Usage Key",
-  "workspace_limit.set": "set the Workspace Limit of",
-  "workspace_limit.removed": "gave the default limit back to",
-  "announcement.created": "added the Announcement",
-  "announcement.changed": "changed the Announcement",
-  "announcement.switched_on": "switched on the Announcement",
-  "announcement.switched_off": "switched off the Announcement",
-  "announcement.deleted": "deleted the Announcement",
-};
-
 type Result = { error: string } | { ok: true; message?: string; warning?: string };
 
 /** Runs an action and says how it went; true when it worked, also when part of it needs attention. */
@@ -103,28 +66,6 @@ export function SettingsSections({ ids, view, limits, replies, usage, feedback }
 /** The Announcements editor on its own page. */
 export function InstallationAnnouncements({ rows }: { rows: InstallationAnnouncementRow[] }) {
   return <AnnouncementsSection rows={rows} kind={INSTALLATION_ANNOUNCEMENTS} />;
-}
-
-/** The latest changes to the Installation: who changed what, by the setting's name, never a value. */
-export function ChangesSection({ events }: { events: InstallationEvent[] }) {
-  return (
-    <section id="changes" aria-labelledby="changes-heading" className="scroll-mt-20 space-y-3">
-      <h2 id="changes-heading" className="text-lg font-medium">Changes</h2>
-      <p className="text-sm text-muted-foreground">Who changed what here, by the setting&apos;s name. Values are never recorded.</p>
-      {events.length ? (
-        <ul className="divide-y divide-border text-sm">
-          {events.map((e, i) => (
-            <li key={i} className="flex flex-wrap gap-x-2 py-2">
-              <span className="font-medium">{e.actorName}</span>
-              <span>{EVENT_WORDS[e.kind] ?? e.kind}</span>
-              {e.subject && <span className={e.kind.startsWith("setting.") || e.kind.startsWith("practice_workspace.") || e.kind === "workspace.key_destroyed" || e.kind === "workspace.key_changed" || e.kind === "workspace.trial_extended" ? "min-w-0 break-all font-mono text-xs leading-5" : ""}>{e.subject}</span>}
-              <RelativeTime at={e.at} className="ml-auto text-muted-foreground" />
-            </li>
-          ))}
-        </ul>
-      ) : <p className="text-sm">Nothing yet.</p>}
-    </section>
-  );
 }
 
 /** The Installation Admins: who they are, adding one by address, removing one added here. */
