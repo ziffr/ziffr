@@ -23,7 +23,7 @@ type Run = (f: () => Promise<unknown>, ok?: string) => void;
 const shownValue = (r: ReleaseView) => `${r.value.toLocaleString("en-US", { minimumFractionDigits: r.decimals, maximumFractionDigits: r.decimals })}${r.unit ? ` ${r.unit}` : ""}`;
 
 /** What happened to the notices of one Release, in words. */
-export function noticeWords(s: ReleaseNoticeStatus): string {
+function noticeWords(s: ReleaseNoticeStatus): string {
   if (s.lapsed === "access") return "Nobody was told: your plan no longer includes Release Lists.";
   if (s.lapsed === "domain") return "Nobody was told: your domain is no longer verified. Check it under Your domain.";
   const told = `${s.sent} told`;
