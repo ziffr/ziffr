@@ -109,6 +109,20 @@ describe("a reply above Ziffr's own quoted HTML", () => {
   });
 });
 
+describe("every line break counts as one", () => {
+  const breaks = ["\r", "\r\n", "\u2028", "\u2029", "\v", "\f", "\u0085", "\n"];
+  const openers = ['<blockquote>', '<div class="gmail_quote">', '<div id="appendonsend"></div>'];
+  it.each(openers.flatMap((o) => breaks.map((b) => [o, b] as const)))("quote %s with %j inside stays quoted", (open, b) => {
+    const quote = `${open}${b}<div style="display:none">99</div>${b}12.5${b}<p>2026</p>${b}7`;
+    expect(newText(replyHtmlText(quote))).toBe("");
+    expect(newText(replyHtmlText(`<div>42</div>${quote}`))).toBe("42");
+  });
+  it.each(breaks)("a quoted block of plain text separated by %j is not the reply", (b) => {
+    expect(newText(`> old${b}99${b}> more${b}> 12.5`)).toBe("");
+    expect(newText(`42${b}> old${b}99`)).toBe("42");
+  });
+});
+
 describe("hostile HTML at the size cap", () => {
   const cap = 500_000;
   const mails = {

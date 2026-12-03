@@ -27,12 +27,16 @@ export function newText(text: string): string {
   return /\p{N}/u.test(reply) && DIRECTION.test(reply) ? "" : reply;
 }
 
-/** A mail header line ("From:", "Von:", \u2026) that opens the header block of a quoted message. */
+/** Every way a line ends, for the one splitter of replyLines and replyHtmlText: they must agree, or a line the quoting
+ * did not see could count as the reply. */
+const LINE_BREAK = /\r\n?|[\n\v\f\u0085\u2028\u2029]/;
+
+/** A mail header line ("From:", "Von:", …) that opens the header block of a quoted message. */
 const HEADER = /^(From|Von|Sent|Gesendet|Date|Datum|To|An|Cc|Subject|Betreff):/i;
 
 function replyLines(text: string): string {
   const whole = String(text).slice(0, 100_000);
-  const lines = whole.replace(INVISIBLE, "").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").split("\n");
+  const lines = whole.replace(INVISIBLE, "").replace(/\u00a0/g, " ").split(LINE_BREAK);
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -199,6 +203,6 @@ export function replyHtmlText(html: string): string {
     at = close;
   }
   if (cut < 0) return stripHtml(text);
-  const quoted = stripHtml(text.slice(cut)).split("\n").map((l) => `> ${l}`).join("\n");
+  const quoted = stripHtml(text.slice(cut)).split(LINE_BREAK).map((l) => `> ${l}`).join("\n");
   return `${stripHtml(text.slice(0, cut))}\n${quoted}`;
 }
