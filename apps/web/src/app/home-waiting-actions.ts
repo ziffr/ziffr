@@ -2,7 +2,6 @@
 // Home's rows (spec 0080, ticket #1672; GLOSSARY: Home, Approval, Token): thin calls into the core's `home-waiting`. The
 // browser sends only slugs, a period's first day and the text typed, or an Approval's number; the core checks each against
 // what the person is asked for. Approving itself is the existing `approveValue` of workflow-actions.ts.
-import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { inDemoVisit } from "@/lib/demo-visit-action";
@@ -27,7 +26,9 @@ export async function giveAllValues(entries: { slug: string; period: string; val
     if (Array.isArray(entries) && entries.length > 50) throw new Error("Those numbers could not be read.");
     const clean = Array.isArray(entries) ? entries.map((e) => ({ slug: String(e?.slug ?? ""), period: String(e?.period ?? ""), value: demoTextForVisit(visiting, String(e?.value ?? ""), "name") })) : entries;
     const rows = await giveAll(await currentActor(), clean);
-    revalidatePath("/", "layout");
+    // No revalidation here: it would re-render Home at once and the row, with its answer and Undo, would leave while the
+    // person reads it. The row's client refreshes Home once the Undo window is over (row-actions.tsx); nothing is cached
+    // on the server between requests, so that refresh shows the new state.
     return rows;
   }));
 }
