@@ -71,6 +71,14 @@ async function seenMetric(actor: Actor, metricId: unknown): Promise<Metric> {
   return metric;
 }
 
+/** On an ended list the reader is another Owner than the one who published, so a Release is theirs to see or withdraw only for a
+ * Metric they see now; one whose Metric was deleted (metric_id empty) is nobody's to read. A live list is its Owner's own: no check. */
+export async function assertMaySeeRelease(actor: Actor, list: { ended: boolean }, metricId: unknown): Promise<void> {
+  if (!list.ended) return;
+  if (metricId === null || metricId === undefined) throw new Forbidden();
+  await seenMetric(actor, metricId);
+}
+
 /** The Owner's own list in this Workspace, or a list that has ended because its Owner was erased (any Owner of the Workspace
  * may read it and withdraw a Release); Forbidden for anyone else's, so another Owner's list looks like none. An ended list
  * publishes and tells no more: unless `allowEnded`, it is refused. The name is sealed in the table and opened here. */
@@ -206,10 +214,11 @@ export async function withdrawRelease(actor: Actor, releaseId: string, reason: s
   assertOwner(actor);
   const why = plain(reason, "A reason", REASON_MAX);
   if (typeof releaseId !== "string" || !/^[0-9a-f-]{36}$/.test(releaseId)) throw new Forbidden();
-  const found = await db().from("releases").select("id, list_id, withdrawn_at").eq("workspace_id", actor.workspaceId).eq("id", releaseId).maybeSingle();
+  const found = await db().from("releases").select("id, list_id, metric_id, withdrawn_at").eq("workspace_id", actor.workspaceId).eq("id", releaseId).maybeSingle();
   if (found.error) throw new Error("The Release could not be read.");
   if (!found.data) throw new Forbidden();
-  await ownList(actor, found.data.list_id as string, { allowEnded: true });
+  const list = await ownList(actor, found.data.list_id as string, { allowEnded: true });
+  await assertMaySeeRelease(actor, list, found.data.metric_id);
   if (found.data.withdrawn_at) throw new Refused("This Release is already withdrawn.");
   const sealed = await sealRow("releases", actor.workspaceId, { id: releaseId, withdrawn_reason: why });
   const { data, error } = await db().from("releases").update({ withdrawn_at: new Date().toISOString(), withdrawn_by: actor.personId, withdrawn_reason: sealed.withdrawn_reason }).eq("id", releaseId).is("withdrawn_at", null).select("id");
@@ -255,11 +264,11 @@ export async function getReleaseList(actor: Actor, listId: string): Promise<Rele
   ]);
   if (items.error) throw new Error("The list could not be read.");
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  // SECURITY (AGENTS.md rule 3): a Release is shown only for a Metric the Owner still sees, as the list's Metrics are. One whose
-  // Metric was deleted (metric_id empty) is the Owner's own published record and stays; the Release names the Metric as it
-  // was, which the Owner published themselves.
+  // SECURITY (AGENTS.md rule 3): a Release is shown only for a Metric the Owner still sees, as the list's Metrics are. On the
+  // Owner's own live list one whose Metric was deleted (metric_id empty) stays: the Release names the Metric as it was, which
+  // they published themselves. On an ended list the reader is another Owner, who may never have seen that Metric: it is dropped.
   const opened = await openRows("releases", actor.workspaceId, rows);
-  const releases = opened.filter((r) => r.metric_id === null || r.metric_id === undefined || seen.has(r.metric_id as number)).map(toRelease);
+  const releases = opened.filter((r) => (r.metric_id === null || r.metric_id === undefined ? !list.ended : seen.has(r.metric_id as number))).map(toRelease);
   const views: ReleaseListItemView[] = [];
   for (const item of items.data ?? []) {
     const metric = metrics.find((m) => m.id === item.metric_id);

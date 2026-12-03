@@ -3,7 +3,7 @@
 // with its only member takes its lists with it, as before.
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { Refused } from "@ziffr/core/actor";
+import { Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { mailboxKey } from "@ziffr/core/mail";
 import { sealRow } from "@ziffr/core/sealed-columns";
@@ -11,7 +11,8 @@ import { workspace } from "@ziffr/core/test/db-fixtures";
 import { exactHashOf } from "./recipient-rules";
 import { recipientLists } from "./recipient-reader";
 import { getReleaseList, listReleaseLists, publishRelease, withdrawRelease, addMetricToReleaseList } from "./release-lists";
-import { sendReleaseNotices } from "./release-notices";
+import { getReleaseNoticeStatus, sendReleaseNotices } from "./release-notices";
+import { eraseRecipientData } from "./recipients";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -91,6 +92,72 @@ describe("erasing an Owner while another Owner remains", () => {
     await s.erase();
     const back = await db().from("release_lists").update({ owner_id: s.second!, ended_at: null }).eq("id", s.listId);
     expect(back.error).not.toBeNull();
+  });
+});
+
+describe("an ended list and the other Owner", () => {
+  it("erases a Recipient's data on an ended list, and the Recipient can read nothing after", async () => {
+    const s = await setup(true);
+    await s.erase();
+    const other = s.w.actor(s.second!);
+    const wsId = s.w.id;
+    const inserts = [
+      db().from("release_confirmations").insert({ workspace_id: wsId, release_id: s.releaseId, recipient_id: s.recipientId }),
+      db().from("recipient_sign_ins").insert({ workspace_id: wsId, recipient_id: s.recipientId, code_hash: "a".repeat(64), nonce_hash: "b".repeat(64), expires_at: new Date(Date.now() + 60_000).toISOString() }),
+      db().from("recipient_sessions").insert({ workspace_id: wsId, recipient_id: s.recipientId, token_hash: "c".repeat(64), expires_at: new Date(Date.now() + 60_000).toISOString() }),
+    ];
+    for (const i of inserts) await i.throwOnError();
+    expect(await eraseRecipientData(other, s.recipientId)).toBe(1);
+    for (const t of ["release_list_recipients", "release_confirmations", "recipient_sign_ins", "recipient_sessions"] as const) {
+      expect((await db().from(t).select("*").eq(t === "release_list_recipients" ? "id" : "recipient_id", s.recipientId)).data).toHaveLength(0);
+    }
+    expect(await recipientLists({ recipient: true, addressHash: exactHashOf(s.reader), anchorId: s.recipientId })).toEqual([]);
+    // Nothing left to erase is no success.
+    await expect(eraseRecipientData(other, s.recipientId)).rejects.toThrow();
+  });
+
+  it("shows and withdraws a Release only for a Metric the other Owner sees", async () => {
+    const s = await setup(true);
+    await s.erase();
+    const other = s.w.actor(s.second!);
+    expect((await getReleaseList(other, s.listId)).releases).toHaveLength(0);
+    await expect(withdrawRelease(other, s.releaseId, "No")).rejects.toThrow(Forbidden);
+    await expect(getReleaseNoticeStatus(other, s.releaseId)).rejects.toThrow(Forbidden);
+    await s.w.share(s.metricId, s.second!);
+    expect((await getReleaseList(other, s.listId)).releases).toHaveLength(1);
+    await expect(getReleaseNoticeStatus(other, s.releaseId)).resolves.toBeDefined();
+    await withdrawRelease(other, s.releaseId, "Wrong number");
+  });
+
+  it("hides and cannot withdraw a Release of a deleted Metric", async () => {
+    const s = await setup(true);
+    await s.w.share(s.metricId, s.second!);
+    await s.erase();
+    await db().from("metrics").delete().eq("id", s.metricId).throwOnError();
+    const rel = await db().from("releases").select("metric_id, withdrawn_at").eq("id", s.releaseId).single();
+    expect(rel.data!.metric_id).toBeNull();
+    const other = s.w.actor(s.second!);
+    expect((await getReleaseList(other, s.listId)).releases).toHaveLength(0);
+    await expect(withdrawRelease(other, s.releaseId, "No")).rejects.toThrow(Forbidden);
+    await expect(getReleaseNoticeStatus(other, s.releaseId)).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("deleting a profile", () => {
+  it("ends the list and keeps its Releases instead of deleting them", async () => {
+    const w = await workspace("Delete a profile");
+    cleanups.push(w.cleanup);
+    const lone = await w.person("owner");
+    const listId = crypto.randomUUID();
+    await db().from("release_lists").insert(await sealRow("release_lists", w.id, { id: listId, workspace_id: w.id, owner_id: lone, name: "Mine" })).throwOnError();
+    await w.person("owner");
+    await w.dropMember(lone);
+    await db().from("profiles").delete().eq("id", lone).throwOnError();
+    const list = await db().from("release_lists").select("owner_id, ended_at").eq("id", listId).single();
+    expect(list.data!.owner_id).toBeNull();
+    expect(list.data!.ended_at).not.toBeNull();
+    // A list with no Owner and not ended cannot exist.
+    expect((await db().from("release_lists").insert({ workspace_id: w.id, owner_id: null, name: "x" })).error).not.toBeNull();
   });
 });
 
