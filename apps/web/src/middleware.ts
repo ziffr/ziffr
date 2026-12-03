@@ -20,11 +20,11 @@
 //   answers only signing in and those pages. Asked first, before anything lets a path pass.
 // - Everyone else: keep the sign-in session fresh and send anyone without one to sign in. The sign-in pages,
 //   View Links, the personal submission form (used by Contacts, who have no login) and the user guide stay open.
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { authSettings } from "@/lib/auth-settings";
 import { ownOrigins } from "@/lib/own-origins";
-import { adminRoute } from "@ziffr/core/admin-address";
+import { adminAddress, adminOriginOk, adminResponseHeaders, adminRoute, requestSide } from "@ziffr/core/admin-address";
 import { mayDifferOnPhone, phoneBlockOn, phoneBlocked } from "@/lib/phone-block";
 import { countsAsSignedIn, staleSessionCookies } from "@/lib/demo-only-session";
 import { DEMO_VISIT_COOKIE, newVisitId, visitCookieOptions, visitFromCookie, withCookie } from "@/lib/demo-visit-cookie";
@@ -91,7 +91,29 @@ export async function middleware(req: NextRequest) {
     res.headers.append("vary", PHONE_VARY);
     return res;
   }
-  return handle(req);
+  return handleAdmin(req);
+}
+
+/** At the Admin Address (spec 0084, Security 5 and 6): a change must come from its own origin, and every answer carries the
+ * strict headers. The nonce goes to Next in the request's own CSP header, so its inline scripts carry it. Elsewhere this
+ * only calls handle(). */
+async function handleAdmin(req: NextRequest) {
+  const address = adminAddress();
+  if (address.state !== "on" || requestSide(req.headers, address) !== "admin") return handle(req);
+  const safe = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  const nonce = btoa(crypto.randomUUID());
+  let connectTo: string[] = [];
+  try { connectTo = [new URL(authSettings().url).origin]; } catch { /* no sign-in service address: nothing more to allow */ }
+  const own = adminResponseHeaders(nonce, connectTo, process.env.NODE_ENV !== "production");
+  const stamp = (res: NextResponse) => {
+    for (const [k, v] of Object.entries(own)) res.headers.set(k, v);
+    return res;
+  };
+  if (!safe && !adminOriginOk(req.headers.get("origin"), address)) return stamp(new NextResponse("Not from this site.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } }));
+  const headers = new Headers(req.headers);
+  headers.set("content-security-policy", own["content-security-policy"]);
+  headers.set("x-nonce", nonce);
+  return stamp(await handle(new NextRequest(req, { headers })));
 }
 
 async function handle(req: NextRequest) {

@@ -98,3 +98,40 @@ export function adminRoute(path: string, headers: { get(name: string): string | 
 export function installationHref(path: string, address: AdminAddress = adminAddress()): string {
   return address.state === "on" ? `${address.origin}${path}` : path;
 }
+
+/** An origin as a browser sends it, in one spelling (scheme and host in lower case, no closing dot, no default port), or
+ * null when it is not an http(s) origin. "null" (a sandboxed page) and anything with a path or credentials give null. */
+export function normalOrigin(value: string | null | undefined): string | null {
+  if (!value) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+  return `${url.protocol}//${withoutDots(url.hostname.toLowerCase())}${url.port ? `:${url.port}` : ""}`;
+}
+
+/** Whether a change (a POST, a server action) at the Admin Address comes from the Admin Address's own pages: its `Origin`
+ * header, normalised, must be the Admin Address's origin. A missing, "null" or other origin is refused (spec 0084, Security 5). */
+export function adminOriginOk(origin: string | null | undefined, address: AdminAddress = adminAddress()): boolean {
+  if (address.state !== "on") return false;
+  const given = normalOrigin(origin);
+  return given !== null && given === normalOrigin(address.origin);
+}
+
+/** The headers every answer of the Admin Address carries (spec 0084, Security 6): a Content-Security-Policy that lets
+ * script run only with the request's nonce and lets nobody frame the page, no caching, no indexing, no referrer.
+ * `connectTo` are the other origins the page's own script may call (the sign-in service). */
+export function adminResponseHeaders(nonce: string, connectTo: string[] = [], dev = false): Record<string, string> {
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self'${connectTo.length ? ` ${connectTo.join(" ")}` : ""}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  return { "content-security-policy": csp, "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" };
+}
