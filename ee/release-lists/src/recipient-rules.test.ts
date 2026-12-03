@@ -1,6 +1,6 @@
 // The cutoff rules and the secrets of the Recipient reader (spec 0081, ticket #1711): pure, no database.
 import { describe, expect, it } from "vitest";
-import { addressHashOf, isSecret, listAccess, mayRead, newSecret, secretHash } from "./recipient-rules";
+import { addressHashOf, exactAddress, exactHashOf, isSecret, listAccess, mayRead, newSecret, secretHash } from "./recipient-rules";
 
 const row = (o: Partial<Parameters<typeof listAccess>[0][number]>) => ({ status: "active" as const, activatedAt: "2026-01-01T00:00:00Z", revokedAt: null, hiddenAt: null, ...o });
 
@@ -37,5 +37,11 @@ describe("secrets and addresses", () => {
   });
   it("finds one mailbox by any spelling of its address", () => {
     expect(addressHashOf("Ann@Example.com")).toBe(addressHashOf("ann@example.com"));
+    expect(exactHashOf(" Ann@Example.com. ")).toBe(exactHashOf("ann@example.com"));
+  });
+  it("keeps a +tag as part of who a Recipient is", () => {
+    expect(exactAddress("ann+news@example.com")).toBe("ann+news@example.com");
+    expect(exactHashOf("ann+news@example.com")).not.toBe(exactHashOf("ann@example.com"));
+    expect(addressHashOf("ann+news@example.com")).toBe(addressHashOf("ann@example.com"));
   });
 });

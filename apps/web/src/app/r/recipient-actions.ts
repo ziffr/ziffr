@@ -5,6 +5,7 @@
 // httpOnly cookies the page's script cannot read. A Recipient is nobody of a Workspace: nothing here uses currentActor().
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { confirmRelease, endRecipientSession, recipientFromSession, redeemRecipientLink, requestRecipientLink } from "@ziffr/ee-release-lists";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
@@ -30,7 +31,7 @@ const cookieOptions = (maxAgeSeconds: number) => ({ httpOnly: true, sameSite: "l
 export async function askForLink(address: string): Promise<{ status: "sent" | "invalid" | "limited" | "gone" }> {
   const h = await fromOwnPage();
   if (!h) return { status: "gone" };
-  const asked = await requestRecipientLink(address, { network: networkAddress(h), base: SITE_URL });
+  const asked = await requestRecipientLink(address, { network: networkAddress(h), base: SITE_URL, defer: (task) => after(task) });
   if (asked.problem) return { status: asked.problem };
   (await cookies()).set(NONCE, asked.nonce, cookieOptions(30 * 60));
   return { status: "sent" };

@@ -15,18 +15,18 @@ import { isAddress, sendMail, type MailTransport } from "@ziffr/core/mail";
 import { neverRouted } from "@ziffr/core/practice";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { claimSignInLink } from "@ziffr/core/sign-in-limits";
-import { addressHashOf, isSecret, LINK_MINUTES, LINKS_WAITING_MAX, listAccess, mayRead, newSecret, secretHash, SESSION_DAYS, type ListAccess, type RecipientRowState, type RecipientStatus } from "./recipient-rules";
+import { EXPIRED_KEPT_DAYS, exactAddress, exactHashOf, isSecret, LINK_MINUTES, listAccess, mayRead, newSecret, secretHash, SESSION_DAYS, type ListAccess, type RecipientRowState, type RecipientStatus } from "./recipient-rules";
 
 const UUID = /^[0-9a-f-]{36}$/;
-const COLUMNS = "id, workspace_id, list_id, email, status, activated_at, revoked_at, hidden_at";
+const COLUMNS = "id, workspace_id, list_id, status, activated_at, revoked_at, hidden_at";
 
-type Row = { id: string; workspace_id: string; list_id: string; email: unknown; status: RecipientStatus; activated_at: string | null; revoked_at: string | null; hidden_at: string | null };
+type Row = { id: string; workspace_id: string; list_id: string; status: RecipientStatus; activated_at: string | null; revoked_at: string | null; hidden_at: string | null };
 
 const state = (r: Row): RecipientRowState => ({ status: r.status, activatedAt: r.activated_at, revokedAt: r.revoked_at, hiddenAt: r.hidden_at });
 
-/** Every row of an address, in any Workspace, that still means something (an erased one is gone). */
+/** Every row of an exact address (see exactHashOf), in any Workspace, that still means something (an erased one is gone). */
 async function rowsOf(addressHash: string): Promise<Row[]> {
-  const { data, error } = await db().from("release_list_recipients").select(COLUMNS).eq("address_hash", addressHash).in("status", ["pending", "active", "revoked"]);
+  const { data, error } = await db().from("release_list_recipients").select(COLUMNS).eq("exact_hash", addressHash).in("status", ["pending", "active", "revoked"]);
   if (error) throw new Error("The lists could not be read.");
   return (data ?? []) as unknown as Row[];
 }
@@ -42,39 +42,47 @@ function accessByList(rows: Row[]): Map<string, ListAccess> {
  * only for an address that cannot be a mailbox or has asked too often a note saying so. */
 export type LinkAsked = { nonce: string; problem: "invalid" | "limited" | null };
 
-/** Asks for a sign-in link. The answer is the same for an address that is on a list and one that is not; a link is made and
- * sent only for the first. Counted per address and per network address like every sign-in link (sign-in-limits.ts), and an
- * address may have only a few links waiting. `base` is this site's address, from the request. */
-export async function requestRecipientLink(address: unknown, ctx: { network: string | null; base: string; transport?: MailTransport }): Promise<LinkAsked> {
+/** Asks for a sign-in link. The answer is the same for an address that is on a list and one that is not, and comes before any
+ * work that depends on it: a link is made and sent afterwards (`ctx.defer`, e.g. Next's `after`; without it a task that is not
+ * awaited, its errors logged), so the time it takes tells nothing. Counted per address and per network address like every
+ * sign-in link (sign-in-limits.ts), which also bounds the mail. A new request ends the links still waiting for the address and
+ * makes a new one, so nobody can lock a Recipient out by asking for it. The link goes only to the address typed, which is the
+ * address invited: a Recipient is the exact address. `base` is this site's address, from the request. */
+export async function requestRecipientLink(address: unknown, ctx: { network: string | null; base: string; transport?: MailTransport; defer?: (task: () => Promise<void>) => void }): Promise<LinkAsked> {
   const nonce = newSecret();
-  const to = String(address ?? "").trim().toLowerCase();
-  if (!isAddress(to) || neverRouted(to)) return { nonce, problem: "invalid" };
+  const typed = String(address ?? "").trim().toLowerCase();
+  if (!isAddress(typed) || neverRouted(typed)) return { nonce, problem: "invalid" };
+  const to = exactAddress(typed);
   if (!(await claimSignInLink(to, ctx.network))) return { nonce, problem: "limited" };
-  const rows = await rowsOf(addressHashOf(to));
+  const task = () => makeAndSendLink(to, nonce, ctx).catch((e) => { console.error("Recipient sign-in link failed:", (e as Error)?.message ?? "error"); });
+  if (ctx.defer) ctx.defer(task); else void task();
+  return { nonce, problem: null };
+}
+
+/** The work behind a link request for a known address; nothing for an unknown one. */
+async function makeAndSendLink(to: string, nonce: string, ctx: { base: string; transport?: MailTransport }): Promise<void> {
+  // Expired links and sessions are not kept: cleaned here, where every new sign-in passes.
+  const old = new Date(Date.now() - EXPIRED_KEPT_DAYS * 86_400_000).toISOString();
+  await db().from("recipient_sign_ins").delete().lt("expires_at", old);
+  await db().from("recipient_sessions").delete().lt("expires_at", old);
+  const rows = await rowsOf(exactHashOf(to));
   const access = accessByList(rows);
-  const anchor = rows.find((r) => access.get(r.list_id)?.kind !== "none");
-  if (!anchor) return { nonce, problem: null };
-  const since = new Date(Date.now() - LINK_MINUTES * 60_000).toISOString();
-  const waiting = await db().from("recipient_sign_ins").select("id", { count: "exact", head: true }).eq("recipient_id", anchor.id).is("used_at", null).gte("created_at", since);
-  if (waiting.error) throw new Error("The link could not be made.");
-  if ((waiting.count ?? 0) >= LINKS_WAITING_MAX) return { nonce, problem: null };
+  const readable = rows.filter((r) => access.get(r.list_id)?.kind !== "none").sort((x, y) => x.id.localeCompare(y.id));
+  const anchor = readable[0];
+  if (!anchor) return;
+  // The links still waiting, of every row of the address, end here: the new one replaces them.
+  const ended = await db().from("recipient_sign_ins").update({ used_at: new Date().toISOString() }).in("recipient_id", rows.map((r) => r.id)).is("used_at", null);
+  if (ended.error) throw new Error("The link could not be made.");
   const code = newSecret();
   const { error } = await db().from("recipient_sign_ins").insert({
     id: randomUUID(), workspace_id: anchor.workspace_id, recipient_id: anchor.id, code_hash: secretHash(code), nonce_hash: secretHash(nonce), expires_at: new Date(Date.now() + LINK_MINUTES * 60_000).toISOString(),
   });
   if (error) throw new Error("The link could not be made.");
-  // The link goes to the address the Owner invited, as stored. The code sits after the `#`, which a browser never sends, so no
-  // request address, Referer or log has it; the page posts it.
-  const [opened] = await openRows("release_list_recipients", anchor.workspace_id, [anchor as unknown as Record<string, unknown>]);
-  const sendTo = typeof opened?.email === "string" && isAddress(opened.email) ? opened.email : null;
-  if (sendTo) {
-    // Not awaited: how long the answer takes must not tell a known address from an unknown one.
-    void sendMail({
-      to: sendTo, subject: "Your Ziffr sign-in link",
-      text: `Open this link in the same browser you asked from, within ${LINK_MINUTES} minutes. It works once.\n\n${ctx.base}/r/in#${code}\n\nIf you did not ask for it, ignore this message.`,
-    }, anchor.workspace_id, ctx.transport).catch(() => undefined);
-  }
-  return { nonce, problem: null };
+  // The code sits after the `#`, which a browser never sends, so no request address, Referer or log has it; the page posts it.
+  await sendMail({
+    to, subject: "Your Ziffr sign-in link",
+    text: `Open this link in the same browser you asked from, within ${LINK_MINUTES} minutes. It works once.\n\n${ctx.base}/r/in#${code}\n\nIf you did not ask for it, ignore this message.`,
+  }, anchor.workspace_id, ctx.transport);
 }
 
 /** Uses a sign-in link: valid once, before it expires, and only with the one-time value of the browser that asked. Returns
@@ -87,13 +95,13 @@ export async function redeemRecipientLink(code: unknown, nonce: unknown): Promis
     .eq("code_hash", secretHash(code)).eq("nonce_hash", secretHash(nonce)).is("used_at", null).gt("expires_at", new Date().toISOString()).select("recipient_id, workspace_id");
   if (used.error || !used.data?.length) return null;
   const { recipient_id: anchorId, workspace_id: workspaceId } = used.data[0] as { recipient_id: string; workspace_id: string };
-  const anchor = await db().from("release_list_recipients").select("id, address_hash").eq("id", anchorId).maybeSingle();
+  const anchor = await db().from("release_list_recipients").select("id, exact_hash").eq("id", anchorId).maybeSingle();
   if (anchor.error || !anchor.data) return null;
-  const hash = anchor.data.address_hash as string;
+  const hash = anchor.data.exact_hash as string;
   // An address whose access ended with nothing left to see signs in to nothing.
   const rows = await rowsOf(hash);
   if (![...accessByList(rows).values()].some((a) => a.kind !== "none")) return null;
-  await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("address_hash", hash).eq("status", "pending");
+  await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("exact_hash", hash).eq("status", "pending");
   const session = newSecret();
   const { error } = await db().from("recipient_sessions").insert({ token_hash: secretHash(session), workspace_id: workspaceId, recipient_id: anchorId, expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString() });
   if (error) return null;
@@ -105,9 +113,9 @@ export async function recipientFromSession(session: unknown): Promise<RecipientA
   if (!isSecret(session)) return null;
   const found = await db().from("recipient_sessions").select("recipient_id").eq("token_hash", secretHash(session)).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (found.error || !found.data) return null;
-  const anchor = await db().from("release_list_recipients").select("id, address_hash").eq("id", found.data.recipient_id as string).maybeSingle();
+  const anchor = await db().from("release_list_recipients").select("id, exact_hash").eq("id", found.data.recipient_id as string).maybeSingle();
   if (anchor.error || !anchor.data) return null;
-  return { recipient: true, addressHash: anchor.data.address_hash as string, anchorId: anchor.data.id as string };
+  return { recipient: true, addressHash: anchor.data.exact_hash as string, anchorId: anchor.data.id as string };
 }
 
 /** Ends a session (signing out). Whatever the value is, nothing is said about it. */
@@ -133,7 +141,7 @@ const EARLIER_MAX = 20;
 export async function recipientLists(actor: RecipientActor): Promise<RecipientList[]> {
   if (actor?.recipient !== true || typeof actor.addressHash !== "string") throw new Forbidden();
   const rows = await rowsOf(actor.addressHash);
-  await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("address_hash", actor.addressHash).eq("status", "pending");
+  await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("exact_hash", actor.addressHash).eq("status", "pending");
   const access = accessByList(rows);
   const readable = [...access].filter(([, a]) => a.kind !== "none");
   if (readable.length === 0) return [];
@@ -203,7 +211,9 @@ export async function confirmRelease(actor: RecipientActor, releaseId: unknown):
   const live = rows.find((r) => r.status === "pending" || r.status === "active");
   if (!live) throw new Forbidden();
   if (release.withdrawn_at) throw new Refused("This number was withdrawn.");
-  if (release.metric_id !== null) {
+  // A Release whose Metric was deleted has no "newest" to compare with: it cannot be confirmed.
+  if (release.metric_id === null) throw new Refused("This number is no longer kept up to date, so it cannot be confirmed.");
+  {
     const newer = await db().from("releases").select("id", { count: "exact", head: true }).eq("list_id", release.list_id).eq("metric_id", release.metric_id).gt("version", release.version).is("withdrawn_at", null);
     if (newer.error) throw new Error("The Release could not be read.");
     if ((newer.count ?? 0) > 0) throw new Refused("There is a newer number. Confirm that one.");

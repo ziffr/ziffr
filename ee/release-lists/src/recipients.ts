@@ -9,12 +9,14 @@ import { randomUUID } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
-import { isAddress, sendMail, type MailTransport } from "@ziffr/core/mail";
+import { signInvitationStopToken } from "@ziffr/core/invitation-stop";
+import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core/mail";
 import { neverRouted } from "@ziffr/core/practice";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
+import { sendingLimit } from "@ziffr/core/sending-limit";
 import { assertOwner, ownList } from "./release-lists";
 import { assertPublisherDomainLive, type TxtResolver } from "./publisher-domain";
-import { addressHashOf, INVITES_PER_HOUR } from "./recipient-rules";
+import { addressHashOf, exactAddress, exactHashOf, INVITES_PER_ADDRESS_PER_DAY, INVITES_PER_HOUR } from "./recipient-rules";
 
 const UNIQUE_VIOLATION = "23505";
 const UUID = /^[0-9a-f-]{36}$/;
@@ -30,47 +32,48 @@ async function ownerListIds(actor: Actor): Promise<string[]> {
 }
 
 /** The Recipient's row, if it is on a list of this Owner; Forbidden otherwise, the same for one that does not exist. */
-async function ownRecipient(actor: Actor, recipientId: unknown): Promise<{ id: string; list_id: string; address_hash: string; status: string }> {
+async function ownRecipient(actor: Actor, recipientId: unknown): Promise<{ id: string; list_id: string; exact_hash: string; status: string }> {
   if (typeof recipientId !== "string" || !UUID.test(recipientId)) throw new Forbidden();
-  const { data, error } = await db().from("release_list_recipients").select("id, list_id, address_hash, status").eq("workspace_id", actor.workspaceId).eq("id", recipientId).maybeSingle();
+  const { data, error } = await db().from("release_list_recipients").select("id, list_id, exact_hash, status").eq("workspace_id", actor.workspaceId).eq("id", recipientId).maybeSingle();
   if (error) throw new Error("The Recipient could not be read.");
   if (!data) throw new Forbidden();
   await ownList(actor, data.list_id);
-  return data as { id: string; list_id: string; address_hash: string; status: string };
+  return data as { id: string; list_id: string; exact_hash: string; status: string };
 }
 
 /** Invites an address to one of the Owner's lists and tells it, by email, where to ask for its sign-in link. Needs the Release
  * Lists feature, a verified Publisher Domain (its DNS record is looked up again here) and room among the Recipients the
- * Owner may tell. Returns whether the message could be sent: the invitation stands either way. */
+ * Owner may tell. The mail goes the way an Invitation of a person does: an address that asked not to be invited again gets
+ * none, every mail carries the one-click stop link, and the mail is counted in a ledger that erasing never deletes (the
+ * Owner's hourly limit, and the Workspace's and the address's daily limits). Cap and limits are checked and the Recipient made
+ * in one database step, so invitations at once cannot pass them. Returns whether a message went out: the invitation stands
+ * either way, and a stopped address is answered like a limit, so nothing says who asked to be left alone. */
 export async function inviteRecipient(actor: Actor, listId: string, address: string, deps: { base: string; resolveTxt?: TxtResolver; transport?: MailTransport }): Promise<{ id: string; sent: boolean }> {
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const list = await ownList(actor, listId);
-  const to = String(address ?? "").trim().toLowerCase();
+  const to = exactAddress(String(address ?? ""));
   if (!isAddress(to) || neverRouted(to)) throw new Refused("Enter one email address.");
   const domain = await assertPublisherDomainLive(actor, { resolveTxt: deps.resolveTxt });
-  const hash = addressHashOf(to);
-  const since = new Date(Date.now() - 3_600_000).toISOString();
-  const recent = await db().from("release_list_recipients").select("id", { count: "exact", head: true }).eq("invited_by", actor.personId).gte("created_at", since);
-  if (recent.error) throw new Error("The invitations could not be counted.");
-  if ((recent.count ?? 0) >= INVITES_PER_HOUR) throw new Refused("Too many invitations for now. Wait a while, then invite again.");
-  const ids = await ownerListIds(actor);
-  const live = await db().from("release_list_recipients").select("list_id, address_hash").in("list_id", ids).in("status", ["pending", "active"]);
-  if (live.error) throw new Error("The Recipients could not be read.");
-  if ((live.data ?? []).some((r) => r.list_id === list.id && r.address_hash === hash)) throw new Refused("This address is already on the list.");
-  // The cap counts distinct addresses across all the Owner's lists; an address already counted costs nothing more.
   const room = await assertFeature(actor, "release_list_recipients");
-  const distinct = new Set((live.data ?? []).map((r) => r.address_hash as string));
-  if (typeof room.value === "number" && !distinct.has(hash) && distinct.size >= room.value) throw new Refused(`Your plan allows ${room.value} Recipients. Revoke one, or ask for more.`);
   const id = randomUUID();
-  const row = await sealRow("release_list_recipients", actor.workspaceId, { id, workspace_id: actor.workspaceId, list_id: list.id, email: to, address_hash: hash, status: "pending", invited_by: actor.personId });
-  const { error } = await db().from("release_list_recipients").insert(row);
+  const row = await sealRow("release_list_recipients", actor.workspaceId, { id, workspace_id: actor.workspaceId, list_id: list.id, email: to, address_hash: addressHashOf(to), exact_hash: exactHashOf(to), status: "pending", invited_by: actor.personId });
+  const stopToken = signInvitationStopToken(mailboxKey(to));
+  const { data: claim, error } = await db().rpc("claim_recipient_invitation", {
+    p_row: row, p_owner: actor.personId, p_mailbox_hash: addressHashOf(to), p_stop_key: mailboxKey(to), p_may_mail: stopToken !== null,
+    p_cap: typeof room.value === "number" ? room.value : null, p_per_hour: INVITES_PER_HOUR, p_per_workspace: await sendingLimit("invitationsPerWorkspace"), p_per_address: INVITES_PER_ADDRESS_PER_DAY,
+  });
   if (error?.code === UNIQUE_VIOLATION) throw new Refused("This address is already on the list.");
   if (error) throw new Error("The Recipient could not be invited.");
+  if (claim === "duplicate") throw new Refused("This address is already on the list.");
+  if (claim === "cap") throw new Refused(`Your plan allows ${room.value} Recipients. Revoke one, or ask for more.`);
+  if (claim === "hourly") throw new Refused("Too many invitations for now. Wait a while, then invite again.");
+  if (claim !== "ok" || !stopToken) return { id, sent: false };
+  const stopUrl = `${deps.base}/api/unsubscribe/invitations/${stopToken}`;
   try {
     await sendMail({
-      to, subject: `${domain} shares numbers with you`,
-      text: `${domain} (verified) shares numbers with you on Ziffr, in the list "${list.name}".\n\nTo see them, open ${deps.base}/r and ask for a sign-in link for this address. Open the link in the same browser you asked from.\n\nIf you did not expect this, ignore this message: nothing happens until you ask for the link.`,
+      to, subject: `${domain} shares numbers with you`, unsubscribe: stopUrl,
+      text: `${domain} (verified) shares numbers with you on Ziffr, in the list "${list.name}".\n\nTo see them, open ${deps.base}/r and ask for a sign-in link for this address. Open the link in the same browser you asked from.\n\nIf you did not expect this, ignore this message: nothing happens until you ask for the link.\n\nDo not invite me again (from any workspace on this Ziffr): ${stopUrl}`,
     }, actor.workspaceId, deps.transport);
     return { id, sent: true };
   } catch {
@@ -89,6 +92,15 @@ export async function revokeRecipient(actor: Actor, recipientId: string, opts: {
     .eq("id", row.id).in("status", ["pending", "active"]).select("id");
   if (error) throw new Error("The Recipient could not be revoked.");
   if (!data?.length) throw new Refused("This Recipient's access has ended already.");
+  // "Hide everything" is for the address on this list, not for one row of it: an earlier, revoked invitation of the same address stays readable otherwise.
+  if (opts.hideEverything === true) await hideRevokedRowsOf(row, now);
+}
+
+/** Hides every revoked row of this address on this list (it may have been invited and revoked more than once). Returns how many were newly hidden. */
+async function hideRevokedRowsOf(row: { list_id: string; exact_hash: string }, at: string): Promise<number> {
+  const { data, error } = await db().from("release_list_recipients").update({ hidden_at: at }).eq("list_id", row.list_id).eq("exact_hash", row.exact_hash).eq("status", "revoked").is("hidden_at", null).select("id");
+  if (error) throw new Error("The Recipient could not be hidden.");
+  return data?.length ?? 0;
 }
 
 /** Hides everything from a Recipient whose access ended: they keep nothing, not even what they saw. Owner only; never needs
@@ -96,9 +108,7 @@ export async function revokeRecipient(actor: Actor, recipientId: string, opts: {
 export async function hideRecipientView(actor: Actor, recipientId: string): Promise<void> {
   assertOwner(actor);
   const row = await ownRecipient(actor, recipientId);
-  const { data, error } = await db().from("release_list_recipients").update({ hidden_at: new Date().toISOString() }).eq("id", row.id).eq("status", "revoked").is("hidden_at", null).select("id");
-  if (error) throw new Error("The Recipient could not be hidden.");
-  if (!data?.length) throw new Refused("Only a Recipient whose access has ended can be hidden, and once.");
+  if (row.status !== "revoked" || (await hideRevokedRowsOf(row, new Date().toISOString())) === 0) throw new Refused("Only a Recipient whose access has ended can be hidden, and once.");
 }
 
 /** Erases a Recipient's data from this Owner's lists: their address, their confirmations and their links and sessions go, and
@@ -107,7 +117,7 @@ export async function eraseRecipientData(actor: Actor, recipientId: string): Pro
   assertOwner(actor);
   const row = await ownRecipient(actor, recipientId);
   const ids = await ownerListIds(actor);
-  const { data, error } = await db().from("release_list_recipients").delete().eq("address_hash", row.address_hash).in("list_id", ids).select("id");
+  const { data, error } = await db().from("release_list_recipients").delete().eq("exact_hash", row.exact_hash).in("list_id", ids).select("id");
   if (error) throw new Error("The Recipient's data could not be erased.");
   return data?.length ?? 0;
 }

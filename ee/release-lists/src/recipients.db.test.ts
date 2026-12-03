@@ -10,7 +10,8 @@ import { startPublisherDomain, verifyPublisherDomain } from "./publisher-domain"
 import { addMetricToReleaseList, createReleaseList, publishRelease } from "./release-lists";
 import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink } from "./recipient-reader";
 import { eraseRecipientData, hideRecipientView, inviteRecipient, listRecipients, revokeRecipient } from "./recipients";
-import { secretHash } from "./recipient-rules";
+import { mailboxKey } from "@ziffr/core/mail";
+import { INVITES_PER_HOUR, secretHash } from "./recipient-rules";
 
 // A key made at run time: nothing here looks like a secret, and the value is never read as one.
 const KEY = "k".repeat(40);
@@ -183,5 +184,120 @@ describe("the cutoff", () => {
     const a = await signedIn(s, "a@x.com");
     await revokeRecipient(s.actor, a.inv.id, { hideEverything: true });
     expect(await recipientLists(a.actor)).toEqual([]);
+  });
+});
+
+describe("the invitation mail to strangers", () => {
+  it("is limited per hour by a ledger that erasing a Recipient never frees", async () => {
+    const s = await setup(100);
+    for (let i = 0; i < INVITES_PER_HOUR; i++) {
+      const inv = await inviteRecipient(s.actor, s.list.id, `erase-${i}@x.com`, s.deps);
+      await eraseRecipientData(s.actor, inv.id);
+    }
+    await expect(inviteRecipient(s.actor, s.list.id, "one-more@x.com", s.deps)).rejects.toBeInstanceOf(Refused);
+    expect((await listRecipients(s.actor, s.list.id))).toEqual([]);
+  });
+
+  it("carries the one-click stop link, and sends nothing to an address that asked not to be invited again", async () => {
+    const s = await setup();
+    const before = sent.length;
+    await inviteRecipient(s.actor, s.list.id, "stop-me@x.com", s.deps);
+    expect(sent.at(-1)!.text).toContain("/api/unsubscribe/invitations/");
+    await db().from("invitation_stops").insert({ address_key: mailboxKey("stopped@x.com") }).throwOnError();
+    const sentBefore = sent.length;
+    // A +tag variant is the same mailbox for a stop; the answer says no more than a mail that did not go out.
+    await expect(inviteRecipient(s.actor, s.list.id, "stopped+a@x.com", s.deps)).resolves.toMatchObject({ sent: false });
+    expect(sent.length).toBe(sentBefore);
+    expect(sent.length).toBe(before + 1);
+    await db().from("invitation_stops").delete().eq("address_key", mailboxKey("stopped@x.com"));
+  });
+
+  it("counts the mail in a ledger that holds no readable address", async () => {
+    const s = await setup();
+    const inv = await inviteRecipient(s.actor, s.list.id, "ledger@x.com", s.deps);
+    await eraseRecipientData(s.actor, inv.id);
+    const rows = await db().from("recipient_invitation_emails").select("*").eq("workspace_id", s.actor.workspaceId);
+    expect(rows.data).toHaveLength(1);
+    expect(JSON.stringify(rows.data)).not.toContain("ledger@x.com");
+  });
+
+  it("cannot be pushed past the cap by invitations at once", async () => {
+    const s = await setup(2);
+    const results = await Promise.allSettled(["p1", "p2", "p3", "p4", "p5"].map((n) => inviteRecipient(s.actor, s.list.id, `${n}@x.com`, s.deps)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect((await listRecipients(s.actor, s.list.id))).toHaveLength(2);
+  });
+});
+
+describe("who a Recipient is", () => {
+  it("is the exact address: a +tag variant is another Recipient, and the link goes to the address typed", async () => {
+    const s = await setup();
+    await inviteRecipient(s.actor, s.list.id, "ann@x.com", s.deps);
+    await requestRecipientLink("ann+news@x.com", { network: null, base: s.deps.base, transport });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sent.filter((m) => m.to === "ann+news@x.com" && m.text.includes("/r/in#"))).toHaveLength(0);
+    await inviteRecipient(s.actor, s.list.id, "ann+news@x.com", s.deps);
+    expect((await listRecipients(s.actor, s.list.id))).toHaveLength(2);
+    await requestRecipientLink("ann+news@x.com", { network: null, base: s.deps.base, transport });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sent.filter((m) => m.to === "ann+news@x.com" && m.text.includes("/r/in#"))).toHaveLength(1);
+  });
+});
+
+describe("asking for links", () => {
+  it("replaces the waiting links, so nobody can lock a Recipient out by asking", async () => {
+    const s = await setup();
+    await inviteRecipient(s.actor, s.list.id, "a@x.com", s.deps);
+    const asks = [];
+    for (let i = 0; i < 3; i++) {
+      asks.push(await requestRecipientLink("a@x.com", { network: null, base: s.deps.base, transport }));
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    const codes = sent.filter((m) => m.to === "a@x.com" && m.text.includes("/r/in#")).map((m) => m.text.match(/#([A-Za-z0-9_-]{43})/)![1]!);
+    expect(codes.length).toBeGreaterThanOrEqual(3);
+    expect(await redeemRecipientLink(codes.at(-3)!, asks[0]!.nonce)).toBeNull();
+    expect(await redeemRecipientLink(codes.at(-1)!, asks[2]!.nonce)).not.toBeNull();
+  });
+
+  it("deletes sign-in links and sessions that expired more than a day ago", async () => {
+    const s = await setup();
+    const a = await signedIn(s, "a@x.com");
+    const long = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    await db().from("recipient_sessions").update({ expires_at: long }).eq("token_hash", secretHash(a.session));
+    await requestRecipientLink("a@x.com", { network: null, base: s.deps.base, transport });
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await db().from("recipient_sessions").select("token_hash").eq("token_hash", secretHash(a.session))).data).toEqual([]);
+  });
+});
+
+describe("hiding everything", () => {
+  it("hides every revoked invitation of the address on the list, also an earlier one", async () => {
+    const s = await setup();
+    const first = await signedIn(s, "a@x.com");
+    await revokeRecipient(s.actor, first.inv.id);
+    const again = await inviteRecipient(s.actor, s.list.id, "a@x.com", s.deps);
+    await revokeRecipient(s.actor, again.id, { hideEverything: true });
+    const rows = await db().from("release_list_recipients").select("hidden_at").eq("list_id", s.list.id);
+    expect(rows.data!.every((r) => r.hidden_at !== null)).toBe(true);
+    expect(await recipientLists(first.actor)).toEqual([]);
+  });
+
+  it("hides them all from the one hide button too", async () => {
+    const s = await setup();
+    const first = await signedIn(s, "a@x.com");
+    await revokeRecipient(s.actor, first.inv.id);
+    const again = await inviteRecipient(s.actor, s.list.id, "a@x.com", s.deps);
+    await revokeRecipient(s.actor, again.id);
+    await hideRecipientView(s.actor, again.id);
+    expect(await recipientLists(first.actor)).toEqual([]);
+  });
+});
+
+describe("confirming a number whose Metric is gone", () => {
+  it("is refused", async () => {
+    const s = await setup();
+    const a = await signedIn(s, "a@x.com");
+    await db().from("metrics").delete().eq("id", s.metric.id);
+    await expect(confirmRelease(a.actor, s.release.id)).rejects.toBeInstanceOf(Refused);
   });
 });

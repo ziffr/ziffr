@@ -33,8 +33,21 @@ export function mayRead(access: ListAccess, publishedAt: string): boolean {
   return new Date(publishedAt).getTime() <= new Date(access.at).getTime();
 }
 
-/** The hash of the mailbox an address reaches: what a Recipient's rows are found by without opening any sealed address. */
+/** The hash of the mailbox an address reaches (+tags dropped): what erasing a person finds rows by, and what the invitation
+ * ledger counts per address. It is not a Recipient's identity: see exactHashOf. */
 export const addressHashOf = (address: string): string => createHash("sha256").update(mailboxKey(address)).digest("hex");
+
+/** An address as typed, as one spelling: trimmed, lowercase, the domain in its plain form (no trailing dot, international names
+ * as punycode). A +tag is kept: it is part of who the address is. */
+export function exactAddress(address: string): string {
+  const [local = "", raw = ""] = String(address).toLowerCase().trim().split("@");
+  let domain = raw.replace(/\.+$/, "");
+  try { domain = new URL(`http://${domain}`).hostname; } catch { /* kept as typed; isAddress refuses most such */ }
+  return `${local}@${domain}`;
+}
+
+/** The identity of a Recipient: the hash of its exact address. Two mailboxes that differ only by a +tag are two Recipients. */
+export const exactHashOf = (address: string): string => createHash("sha256").update(exactAddress(address)).digest("hex");
 
 /** SHA-256 of a secret, hex: only this is stored of a link's code, its one-time value and a session. */
 export const secretHash = (secret: string): string => createHash("sha256").update(secret, "utf8").digest("hex");
@@ -49,7 +62,9 @@ export const isSecret = (s: unknown): s is string => typeof s === "string" && /^
 export const LINK_MINUTES = 30;
 /** How long a Recipient's session lasts, in days. */
 export const SESSION_DAYS = 14;
-/** Invitations an Owner may send in an hour. */
+/** Invitation emails an Owner may cause in an hour (counted in a ledger that erasing a Recipient never touches). */
 export const INVITES_PER_HOUR = 20;
-/** Sign-in links one address may have waiting at once. */
-export const LINKS_WAITING_MAX = 3;
+/** Invitation emails one mailbox may get in 24 hours, from every kind of invitation together. */
+export const INVITES_PER_ADDRESS_PER_DAY = 3;
+/** Expired sign-in links and sessions are deleted once they are this old, in days. */
+export const EXPIRED_KEPT_DAYS = 1;
