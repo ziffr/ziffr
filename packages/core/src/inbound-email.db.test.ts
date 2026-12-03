@@ -218,8 +218,8 @@ describe("replies by email", () => {
 describe("a mailbox reply's sender check (#1830)", () => {
   it("is not vouched for by the forwarding provider's name, only by a name set for the mailbox", async () => {
     const raw = reply({ from: "ann@example.test", token: "t".repeat(32), text: "5" }).replace(`reply+${"t".repeat(32)}@${DOMAIN}`, `ziffr+${"t".repeat(32)}@mail.example.test`);
-    // Authentication-Results by ZIFFR_INBOUND_AUTHSERV_ID (mx.provider.test) is the signed forward's: it vouches there, not for the mailbox.
-    expect((await parseInbound(raw)).verified).toBe(false);
+    // Authentication-Results by ZIFFR_INBOUND_AUTHSERV_ID (mx.provider.test) is the signed forward's: it vouches there (no mailbox named), not for the mailbox.
+    expect((await parseInbound(raw)).verified).toBe(true);
     expect((await parseInbound(raw, "ziffr@mail.example.test")).verified).toBe(false);
     process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test";
     try {

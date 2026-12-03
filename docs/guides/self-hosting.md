@@ -248,13 +248,13 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_INBOUND_DOMAIN` | Domain for replies | `in.ziffr.example.com` | The domain replies go to; its MX record points at your inbound mail provider. |
 | `ZIFFR_INBOUND_SECRET` | Signing secret | secret | Signs what the provider forwards to Ziffr; 32 characters or more. |
-| `ZIFFR_INBOUND_AUTHSERV_ID` | Provider that vouches for senders | `mx.example.com` | The name your provider writes in Authentication-Results; with it, replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link. |
+| `ZIFFR_INBOUND_AUTHSERV_ID` | Provider that vouches for senders | `mx.example.com` | The name your provider writes in Authentication-Results; with it, forwarded replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link. Replies by mailbox use the confirmed mail server name instead. |
 
 **Mailbox for replies**
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_MAILBOX_AUTHSERV_ID` | Mail server that vouches for senders |  | The name the mailbox's mail server wrote in the test message, confirmed with a button, or set here. Without one, mailbox replies are held (the forwarding provider's name never counts for the mailbox). Cleared when the mailbox host or address changes. |
+| `ZIFFR_MAILBOX_AUTHSERV_ID` | Mail server that vouches for senders |  | The name the mailbox's mail server wrote in the test message, confirmed with a button. Cleared when the mailbox host or address changes. |
 | `ZIFFR_MAILBOX_AUTHSERV_FOR` | Mailbox the confirmed name belongs to |  | A fingerprint of the host and address the confirmed name was found on. Not shown. |
 | `ZIFFR_MAILBOX_ADDRESS` | Mailbox address | `ziffr@company.com` | The address of the mailbox, one plain address. It must accept addresses with a plus, such as ziffr+anything@company.com. |
 | `ZIFFR_MAILBOX_HOST` | IMAP host | `imap.company.com` | The host name of the IMAP server, nothing else: no port, user or ?options. Never inside this server's own network unless the server allows it. |

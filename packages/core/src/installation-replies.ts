@@ -8,8 +8,10 @@ import { resolveMx } from "node:dns/promises";
 import { db } from "./db";
 import type { InboundEmail } from "./inbound-email";
 import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
 import { saveInstallationSettings } from "./installation-settings";
 import { composed, inboundEnabled, isAddress, replyAddress, smtpTransportWith, type MailTransport } from "./mail";
+import { confirmedMailServerName, mailboxConfigured } from "./mailbox";
 import { settingSources, settingsInEffect } from "./settings-in-effect";
 
 /** Tests one Installation Admin may start in an hour. */
@@ -92,7 +94,9 @@ export async function replyTestStatus(actor: InstallationActor): Promise<ReplyTe
     .eq("person_id", actor.personId).order("id", { ascending: false }).limit(1).maybeSingle();
   if (!t) return { state: "none", at: null };
   if (t.received_at) {
-    const vouchingAsked = Boolean((await settingsInEffect()).ZIFFR_INBOUND_AUTHSERV_ID);
+    // With a mailbox the name that counts is the one confirmed for it, not the forwarding provider's (#1830).
+    const settings = await settingsInEffect();
+    const vouchingAsked = Boolean(mailboxConfigured(settings) ? confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) : settings.ZIFFR_INBOUND_AUTHSERV_ID);
     return { state: "received", at: t.received_at as string, fromAdmin: Boolean(t.from_admin), vouched: Boolean(t.vouched), vouchingAsked };
   }
   if (!t.sent_at || Date.now() - new Date(t.created_at as string).getTime() > REPLY_TEST_MINUTES * 60_000) return { state: "expired", at: t.created_at as string };

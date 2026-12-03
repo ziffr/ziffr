@@ -93,7 +93,7 @@ async function prompted() {
 
 describe("repliesJob", () => {
   it("records a reply, then deletes it from the mailbox, and the mailbox is empty of it", async () => {
-    process.env.ZIFFR_INBOUND_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
     const p = await prompted();
     const box = fakeMailbox([{ uid: 1, raw: p.raw("one"), to: [p.to], from: p.annMail, messageId: "<one@client.test>" }]);
     const run = await repliesJob({ ...deps(), connect: box.connect });
@@ -168,7 +168,7 @@ describe("repliesJob", () => {
   });
 
   it("deletes a message seen twice without recording it again", async () => {
-    process.env.ZIFFR_INBOUND_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
     const p = await prompted();
     const box = fakeMailbox([
       { uid: 1, raw: p.raw("twice"), to: [p.to], from: p.annMail, messageId: "<twice@client.test>" },
@@ -477,7 +477,7 @@ describe("repliesJob, limits and recovery", () => {
   });
 
   it("deletes a copy of a message only when the poller's own key matched", async () => {
-    process.env.ZIFFR_INBOUND_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
+    process.env.ZIFFR_MAILBOX_AUTHSERV_ID = "mx.provider.test"; forgetStoredSettings();
     const p = await prompted();
     const receive = vi.fn((e: InboundEmail) => receiveEmail(e));
     const box = fakeMailbox([
