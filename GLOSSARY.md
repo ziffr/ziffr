@@ -591,7 +591,11 @@ _Avoid_: Subscription, mailing list, channel, feed
 
 **Release**:
 The Owner's act of telling a Release List's Recipients that a number is new or changed, with a reason. Only the Owner makes one: a value that is submitted, imported or changed never reaches a Recipient until then. Each Release stays in the record and cannot be edited. Not a Ziffr release, which is a new version of the software.
-_Avoid_: Publication, update, broadcast, notice
+_Avoid_: Publication, update, broadcast
+
+**Notice**:
+The one email a Recipient gets when an Owner publishes a Release: it says "from acme.com, verified" (an international domain in its plain form), names the list and the period and links to the Recipient's page, and holds no number, no sign-in link and no confirm link (a confirm is a button on that page). One per Recipient per Release, never a second on a retry, sent only to a Recipient who has signed in and whose invitation mail was really sent, and with a one-click link that stops it for the address. It is not tracked in any way. Notices have a daily budget of their own, worked out from the Owner's Recipients and counted in a record that erasing never resets; the Workspace's Sending Limit does not apply to them. One address gets at most 5 notices a day in all, from every Owner together (a shared allowance). A notice that a limit holds is shown to the Owner as waiting. An Owner whose Feature Access lapsed, or whose Publisher Domain is no longer verified, sends none and is told so.
+_Avoid_: Alert, heads-up, newsletter, broadcast
 
 **Publisher Domain**:
 The domain an Owner proves they control, by adding a DNS TXT record Ziffr gives them (`_ziffr-verify.<domain>`, value `ziffr-verify=<challenge>`), so that notices can say "from acme.com, verified". The Owner's own sign-in address must be on exactly that domain, and a free mail provider's domain cannot be claimed. A domain is verified by one Workspace at a time. Until it is verified nobody can be invited to a Release List. Needs Feature Access to claim and verify.
