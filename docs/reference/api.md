@@ -951,7 +951,7 @@ Takes a table, periods down and Metrics across, of up to 500 filled cells (at mo
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `metrics` | array of string (at most 50) | yes | The Metrics' slugs, one per column, each named once: 1 to 50. |
+| `metrics` | array of string, at most 100 characters (at most 50) | yes | The Metrics' slugs, one per column, each named once: 1 to 50. |
 | `rows` | array of object (at most 500) | yes | 1 to 500 periods; at most 500 filled cells in the whole table. |
 | `rows[].period` | string | yes | The period's first day, YYYY-MM-DD, as the Metrics' periods start; each day once. |
 | `rows[].values` | array of number or null (at most 50) | yes | One value per Metric, in the order of `metrics`; null leaves that cell alone, nothing is sent for it. |
