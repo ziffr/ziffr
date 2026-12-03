@@ -127,7 +127,7 @@ describe("who may claim what", () => {
   it("is for an Owner only", async () => {
     const d = unique();
     const { w, actor } = await setup(`ann@${d}`);
-    const member = w.actor(await w.person("member"));
+    const member = w.actor(await w.person("member"), "member");
     await expect(startPublisherDomain(member, { domain: d })).rejects.toBeInstanceOf(Forbidden);
     await expect(verifyPublisherDomain(member)).rejects.toBeInstanceOf(Forbidden);
     await expect(getPublisherDomain(member)).rejects.toBeInstanceOf(Forbidden);
