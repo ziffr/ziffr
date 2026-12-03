@@ -8,7 +8,7 @@ import { db } from "./db";
 import { closedByAdmin } from "./installation-workspace-closing";
 import { actingAdmin, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { DAY_MS, daysSetting, hostedByCloud } from "./installation-days";
-import { ADMIN_ACTIONS_PER_HOUR, panelPage, type PanelPage } from "./installation-users";
+import { ADMIN_ACTIONS_PER_HOUR, knownFilters, noRoles, panelPage, type PanelPage, type RoleCounts } from "./installation-users";
 import { settingsInEffect } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialThen } from "./trials";
@@ -27,7 +27,7 @@ export type WorkspaceKind = "workspace" | "size" | "trial" | "trial_ended" | "cl
 /** One Workspace as the panel lists it: the limit's row, with its kind, Owners, counts and dates. `deletedAt` is the
  * day an ended or closed one is deleted; `extendable` says whether its trial may be given more days now. */
 export type InstallationWorkspace = WorkspaceLimitRow & {
-  kind: WorkspaceKind; owners: { name: string; email: string | null }[]; people: number; dashboards: number;
+  kind: WorkspaceKind; roles: RoleCounts; owners: { name: string; email: string | null }[]; people: number; dashboards: number;
   createdAt: string; lastUsedAt: string | null; trialEndsAt: string | null; daysLeft: number | null; deletedAt: string | null; extendable: boolean;
   /** Closed by an Installation Admin (nobody signs in, nothing acts; data kept), and whom its members are told to ask. */
   closedByAdmin: boolean; closedContact: string | null;
@@ -54,20 +54,42 @@ async function ownersOf(ids: string[]): Promise<Map<string, { name: string; emai
   return owners;
 }
 
+/** The filters the Workspaces list takes, each a fixed word: a running trial, a running trial ending within 7 days. */
+export const WORKSPACE_FILTERS = ["trial", "trial_ending"] as const;
+/** One of WORKSPACE_FILTERS. */
+export type WorkspaceFilter = (typeof WORKSPACE_FILTERS)[number];
+
+/** For each Workspace, how many people hold each Role. Counts only, no names. */
+export async function rolesOfWorkspaces(ids: string[]): Promise<Map<string, RoleCounts>> {
+  const out = new Map<string, RoleCounts>();
+  if (!ids.length) return out;
+  const { data, error } = await db().from("memberships").select("workspace_id, role").in("workspace_id", ids);
+  if (error) throw new Error("The Roles could not be read.");
+  for (const m of data ?? []) {
+    const c = out.get(m.workspace_id as string) ?? noRoles();
+    if (m.role in c) c[m.role as keyof RoleCounts] += 1;
+    out.set(m.workspace_id as string, c);
+  }
+  return out;
+}
+
 /** One page of Workspaces by name, found by a part of their name or of an Owner's name or address, and whether their
  * limits are Ziffr Cloud's to set. Installation Admins only. */
-export async function installationWorkspaces(actor: InstallationActor, query: { search?: unknown; page?: unknown } = {}, now = new Date()): Promise<PanelPage<InstallationWorkspace> & { limitsPinned: boolean }> {
+export async function installationWorkspaces(actor: InstallationActor, query: { search?: unknown; page?: unknown; filter?: unknown; workspaceId?: string } = {}, now = new Date()): Promise<PanelPage<InstallationWorkspace> & { limitsPinned: boolean; filters: WorkspaceFilter[] }> {
   await assertInstallationAdmin(actor);
   await syncDefaultLimit();
   const settings = await settingsInEffect();
   const keeps = trialThen(settings) === "keep";
   const graceNow = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
+  const filters = knownFilters(WORKSPACE_FILTERS, query.filter);
+  // `workspaceId` is for the detail page: one row by id. It must be a UUID before it reaches the database.
+  if (query.workspaceId !== undefined && !UUID.test(query.workspaceId)) throw new Forbidden();
   const page = await panelPage<WorkspaceRow, InstallationWorkspace>(
     query, WORKSPACES_PER_PAGE,
-    (search, offset) => db().rpc("installation_workspaces", { p_search: search, p_limit: WORKSPACES_PER_PAGE, p_offset: offset }),
+    (search, offset) => db().rpc("installation_workspaces", { p_search: search, p_filters: filters, p_limit: WORKSPACES_PER_PAGE, p_offset: offset, p_workspace_id: query.workspaceId ?? null }),
     async (found) => {
       const ids = found.map((w) => w.workspace_id);
-      const [limits, owners, shut] = await Promise.all([limitRows(found), ownersOf(ids), closedByAdmin(ids)]);
+      const [limits, owners, shut, roles] = await Promise.all([limitRows(found), ownersOf(ids), closedByAdmin(ids), rolesOfWorkspaces(ids)]);
       return found.map((w, i) => {
         const ends = w.trial_ends_at ? new Date(w.trial_ends_at) : null;
         const over = ends !== null && ends.getTime() <= now.getTime();
@@ -75,7 +97,7 @@ export async function installationWorkspaces(actor: InstallationActor, query: { 
         // As the cleanup counts it: never fewer days than were promised when it closed.
         const grace = w.trial_grace_days === null ? graceNow : Math.max(w.trial_grace_days, graceNow);
         return {
-          ...limits[i], kind, owners: owners.get(w.workspace_id) ?? [], people: Number(w.people), dashboards: Number(w.dashboards),
+          ...limits[i], kind, roles: roles.get(w.workspace_id) ?? noRoles(), owners: owners.get(w.workspace_id) ?? [], people: Number(w.people), dashboards: Number(w.dashboards),
           createdAt: w.created_at, lastUsedAt: w.last_used_at, trialEndsAt: w.trial_ends_at,
           daysLeft: kind === "trial" && ends ? Math.max(0, Math.ceil((ends.getTime() - now.getTime()) / DAY_MS)) : null,
           deletedAt: ends && (kind === "closed" || (kind === "trial_ended" && !keeps)) ? new Date(ends.getTime() + grace * DAY_MS).toISOString() : null,
@@ -86,7 +108,7 @@ export async function installationWorkspaces(actor: InstallationActor, query: { 
     },
     "The Workspaces could not be read.",
   );
-  return { ...page, limitsPinned: hostedByCloud(process.env) };
+  return { ...page, limitsPinned: hostedByCloud(process.env), filters };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
