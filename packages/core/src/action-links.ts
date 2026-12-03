@@ -72,9 +72,7 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   // A Guest signs in; a Blocked User does nothing.
   if (!member || member.role === "guest" || (await personBlocked(person).catch(() => true))) return null;
   // Someone who is Away has a Stand-in taking over (spec 0085, the stricter rule): their links wait for them to be back.
-  const today = await workspaceToday(ws, now);
-  const { data: away } = await db().from("away").select("user_id").eq("user_id", person).lte("starts", today).gte("ends", today).limit(1);
-  if ((away ?? []).length > 0) return null;
+  if (await isAway(person, ws, now)) return null;
   const { data: sealed } = await db().from("actions").select("id, workspace_id, metric_id, period_start, asker_id, assignee_id, question, kind, purpose, status").eq("id", l.action_id).eq("workspace_id", ws).maybeSingle();
   if (!sealed || sealed.status !== "open" || sealed.assignee_id !== person || sealed.metric_id === null) return null;
   const purpose = l.purpose === "approval" ? "approval" : "question";
@@ -112,6 +110,13 @@ async function within(key: string, limit: number, seconds: number): Promise<bool
   return !error && data === true;
 }
 
+/** Whether the person is Away today, by their Workspace's day. */
+async function isAway(personId: string, workspaceId: string, now: Date): Promise<boolean> {
+  const today = await workspaceToday(workspaceId, now);
+  const { data: away } = await db().from("away").select("user_id").eq("user_id", personId).lte("starts", today).gte("ends", today).limit(1);
+  return (away ?? []).length > 0;
+}
+
 /** The counter of a network address (hashed: the address itself is never stored), or null without a trusted address (no
  * `ZIFFR_PROXY_HOPS`). One counter shared by "no address" would let one client lock every link out, so then only the
  * counters of the link itself hold. */
@@ -121,9 +126,9 @@ function addressKey(kind: "open" | "act", address: string | null): { key: string
 }
 
 /** Makes a link for the person an open Question or Approval waits for, or null when it may have none (the Action is not
- * open or not theirs, a Guest, an Approval flagged as an Unusual Value, a Workspace that may not have links). It
- * returns the code, to be put in the message: it cannot be read back. A reminder makes a new one; older ones work until
- * their own end. */
+ * open or not theirs, a Guest, Blocked or Away, an Approval flagged as an Unusual Value, a Workspace that may not have
+ * links, a person who said "This wasn't me" and has not allowed links again). It returns the code, to be put in the
+ * message: it cannot be read back. A reminder makes a new one, which ends the person's earlier unused one for the Action. */
 export async function makeActionLink(workspaceId: string, actionId: number, madeBy: string | null, now = new Date()): Promise<{ code: string; path: string; expiresAt: string } | null> {
   if (!(await actionLinksAllowed(workspaceId)) || (await isPracticeWorkspace(workspaceId))) return null;
   const { data: a } = await db().from("actions").select("id, assignee_id, kind, purpose, status, due_date, metric_id, period_start").eq("id", Number(actionId)).eq("workspace_id", workspaceId).maybeSingle();
@@ -137,9 +142,13 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
   }
   const [{ data: w }, { data: member }] = await Promise.all([
     db().from("workspaces").select("trial_ends_at, trial_closed_at, closed_because").eq("id", workspaceId).maybeSingle(),
-    db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", a.assignee_id).maybeSingle(),
+    db().from("memberships").select("role, action_links_off_at").eq("workspace_id", workspaceId).eq("user_id", a.assignee_id).maybeSingle(),
   ]);
   if (!w || w.trial_closed_at || w.closed_because || !member || member.role === "guest" || (await personBlocked(String(a.assignee_id)).catch(() => true))) return null;
+  // Someone who said "This wasn't me" gets no new link until they, or an Owner, allow links again; nor someone who is Away
+  // (a Stand-in takes over, and an Away person's links do not work anyway).
+  if (member.action_links_off_at) return null;
+  if (await isAway(String(a.assignee_id), workspaceId, now)) return null;
   // The shortest of: the kind's days, the Due Date and three days, the end of a trial.
   const ends = [now.getTime() + ACTION_LINK_DAYS[purpose] * 86_400_000];
   if (a.due_date) ends.push(new Date(`${String(a.due_date).slice(0, 10)}T00:00:00Z`).getTime() + (1 + GRACE_DAYS) * 86_400_000);
@@ -147,11 +156,17 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
   const expiresAt = new Date(Math.min(...ends));
   if (expiresAt <= now) return null;
   const code = randomBytes(32).toString("base64url");
-  const { error } = await db().from("action_links").insert({
+  const { data: made, error } = await db().from("action_links").insert({
     workspace_id: workspaceId, person_id: a.assignee_id, action_id: a.id, purpose, step, code_hash: sha(code), code_prefix: sha(code).slice(0, 8),
     expires_at: expiresAt.toISOString(), created_by: madeBy,
-  });
-  if (error) throw new Error("The link could not be made.");
+  }).select("id").single();
+  // The database refuses a link for a person whose links are off (the flag set between the read above and this insert).
+  if (error?.code === "23514") return null;
+  if (error || !made) throw new Error("The link could not be made.");
+  // One live link per person per Action: the earlier unused ones end now. A used link stays as the record of its use.
+  const { data: replaced } = await db().from("action_links").update({ revoked_at: now.toISOString(), revoked_reason: "replaced" })
+    .eq("workspace_id", workspaceId).eq("person_id", a.assignee_id).eq("action_id", a.id).is("used_at", null).is("revoked_at", null).neq("id", made.id).select("id");
+  if ((replaced ?? []).length > 0) await recordAudit(workspaceId, madeBy, { kind: "action_link.revoked", object: { type: "person", id: String(a.assignee_id) }, details: { count: replaced!.length, reason: "replaced" } });
   // Whose and for what: never the code.
   await recordAudit(workspaceId, madeBy, { kind: "action_link.created", object: { type: "person", id: String(a.assignee_id) }, details: { action_id: Number(a.id), purpose } });
   // The code goes after `#`: a browser never sends that part, so no request address, log or Referer carries it.
@@ -273,7 +288,7 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
 
 /** Ends every open link of a person, at once and with no Actor: a Stand-in taking over or an Away that starts (the
  * stricter rule of spec 0085). In one Workspace, or in all of them for Away, which is global. */
-export async function endLinksOf(personId: string, reason: "stand-in" | "away", workspaceId?: string): Promise<void> {
+export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me", workspaceId?: string): Promise<void> {
   let q = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: reason }).eq("person_id", personId).is("revoked_at", null).is("used_at", null);
   if (workspaceId) q = q.eq("workspace_id", workspaceId);
   await q;
@@ -281,12 +296,13 @@ export async function endLinksOf(personId: string, reason: "stand-in" | "away", 
 
 /** What the signed-in person may do about a link used on one Action: say it was not them (their own link was used), and,
  * for an Owner, reopen a Question that was answered through a link. */
-export async function linkUseOn(actor: Actor, actionId: number): Promise<{ mine: boolean; canReopen: boolean }> {
-  if (actor.key) return { mine: false, canReopen: false };
+export async function linkUseOn(actor: Actor, actionId: number): Promise<{ mine: boolean; canReopen: boolean; off: boolean }> {
+  if (actor.key) return { mine: false, canReopen: false, off: false };
   const used = await usedLinks(actor.workspaceId, actionId);
-  if (used.length === 0) return { mine: false, canReopen: false };
+  if (used.length === 0) return { mine: false, canReopen: false, off: false };
+  const { data: m } = await db().from("memberships").select("action_links_off_at").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
   const { data: a } = await db().from("actions").select("status, kind, purpose").eq("id", Number(actionId)).eq("workspace_id", actor.workspaceId).maybeSingle();
-  return { mine: used.some((p) => p === actor.personId), canReopen: actor.role === "owner" && a?.status === "answered" && a.kind === "question" && a.purpose === null };
+  return { mine: used.some((p) => p === actor.personId), off: !!m?.action_links_off_at, canReopen: actor.role === "owner" && a?.status === "answered" && a.kind === "question" && a.purpose === null };
 }
 
 /** The people whose links were used on an Action. */
@@ -299,7 +315,24 @@ async function usedLinks(workspaceId: string, actionId: number): Promise<string[
  * Owners are told, with where to look; the Owner can then reopen a Question (`reopenAfterLink`). */
 export async function reportLinkNotMe(actor: Actor, actionId: number): Promise<number> {
   if (actor.key || !(await usedLinks(actor.workspaceId, actionId)).includes(actor.personId)) throw new Forbidden();
-  return revokeActionLinks(actor, { personId: actor.personId }, { notMe: true, about: Number(actionId) });
+  // From now on no new link is made for them here, until they or an Owner allow links again.
+  // It fails closed: if the flag cannot be set, nothing is ended and the person is told, so they can press again.
+  const { error } = await db().from("memberships").update({ action_links_off_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId);
+  if (error) throw new Error("Your links could not be switched off. Nothing was changed; please try again.");
+  const ended = await revokeActionLinks(actor, { personId: actor.personId }, { notMe: true, about: Number(actionId) });
+  // Belt and braces: a link made while the flag was being set ends too (the database refuses new ones now).
+  await endLinksOf(actor.personId, "not me", actor.workspaceId);
+  return ended;
+}
+
+/** Allows Action links for a person again after "This wasn't me": the person themself, or an Owner. Returns whether the
+ * flag was set. */
+export async function allowActionLinksAgain(actor: Actor, personId: string): Promise<boolean> {
+  if (actor.key || (personId !== actor.personId && actor.role !== "owner")) throw new Forbidden();
+  const { data } = await db().from("memberships").update({ action_links_off_at: null }).eq("workspace_id", actor.workspaceId).eq("user_id", personId).not("action_links_off_at", "is", null).select("user_id");
+  const was = (data ?? []).length > 0;
+  if (was) await recordAudit(actor.workspaceId, actor.personId, { kind: "action_link.allowed", object: { type: "person", id: personId }, details: {} });
+  return was;
 }
 
 /** An Owner reopens a Question that was answered through a link, so the right person can answer it. Not an Approval:

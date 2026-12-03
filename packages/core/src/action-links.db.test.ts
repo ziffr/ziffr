@@ -314,8 +314,8 @@ describe("the hardening of part 1 (#1877)", () => {
     const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     await setAway(b.w.actor(b.ben), b.ben, day(-1), day(2));
     expect(await openActionLink(b.link.code, ADDR)).toEqual(gone);
-    const again = (await makeActionLink(b.w.id, b.actionId, b.sara))!;
-    expect(await openActionLink(again.code, ADDR)).toEqual(gone);
+    // No new link is made for someone who is Away, either.
+    expect(await makeActionLink(b.w.id, b.actionId, b.sara)).toBeNull();
   });
 
   it("stops when an Approval moves to the next step", async () => {
@@ -342,8 +342,8 @@ describe("the hardening of part 1 (#1877)", () => {
     const { w, sara, ben, actionId, link } = await question();
     const page = await opens(link.code);
     await actOnActionLink(link.code, page.token, { kind: "answer", text: "Not Ben" }, ADDR);
-    expect(await linkUseOn(w.actor(ben, "member"), actionId)).toEqual({ mine: true, canReopen: false });
-    expect(await linkUseOn(w.actor(sara, "owner"), actionId)).toEqual({ mine: false, canReopen: true });
+    expect(await linkUseOn(w.actor(ben, "member"), actionId)).toEqual({ mine: true, canReopen: false, off: false });
+    expect(await linkUseOn(w.actor(sara, "owner"), actionId)).toEqual({ mine: false, canReopen: true, off: false });
     await expect(reportLinkNotMe(w.actor(sara, "owner"), actionId)).rejects.toBeInstanceOf(Forbidden);
     await expect(reopenAfterLink(w.actor(ben, "member"), actionId)).rejects.toBeInstanceOf(Forbidden);
     await reportLinkNotMe(w.actor(ben, "member"), actionId);
@@ -351,6 +351,39 @@ describe("the hardening of part 1 (#1877)", () => {
     expect((await db().from("actions").select("status").eq("id", actionId).single()).data).toMatchObject({ status: "open" });
     const { data: told } = await db().from("deliveries").select("recipient_id").eq("workspace_id", w.id).eq("recipient_id", sara);
     expect(told!.length).toBeGreaterThan(0);
+  });
+
+  it("fails closed when the flag cannot be set: it throws and ends no link", async () => {
+    const { w, ben, actionId, link } = await question();
+    const page = await opens(link.code);
+    await actOnActionLink(link.code, page.token, { kind: "answer", text: "Not Ben" }, ADDR);
+    const second = await makeActionLink(w.id, actionId, null);
+    const real = db().from.bind(db());
+    const chain: unknown = new Proxy(() => chain, { get: (_t, p) => (p === "then" ? (res: (v: unknown) => void) => res({ data: null, error: { message: "boom" } }) : chain) });
+    const spy = vi.spyOn(db(), "from").mockImplementation(((t: string) => (t === "memberships" ? { update: () => chain } : real(t as never))) as never);
+    await expect(reportLinkNotMe(w.actor(ben, "member"), actionId)).rejects.toThrow(/could not be switched off/);
+    spy.mockRestore();
+    const { data: m } = await db().from("memberships").select("action_links_off_at").eq("workspace_id", w.id).eq("user_id", ben).single();
+    expect(m!.action_links_off_at).toBeNull();
+    const { data: live } = await db().from("action_links").select("id").eq("workspace_id", w.id).eq("person_id", ben).is("revoked_at", null).is("used_at", null);
+    expect(live!.length).toBe(second ? 1 : 0);
+  });
+
+  it("the database refuses a link for a person whose links are off, and makeActionLink answers no link", async () => {
+    const { w, ben, actionId, link } = await question();
+    const page = await opens(link.code);
+    await actOnActionLink(link.code, page.token, { kind: "answer", text: "Not Ben" }, ADDR);
+    await reportLinkNotMe(w.actor(ben, "member"), actionId);
+    const { error } = await db().from("action_links").insert({ workspace_id: w.id, person_id: ben, action_id: actionId, purpose: "question", code_hash: "a".repeat(64), code_prefix: "a".repeat(8), expires_at: new Date(Date.now() + 3600_000).toISOString() });
+    expect(error?.code).toBe("23514");
+    // A stale read of the flag in makeActionLink: the insert still ends in "no link".
+    const real = db().from.bind(db());
+    const spy = vi.spyOn(db(), "from").mockImplementation(((t: string) => {
+      if (t !== "memberships") return real(t as never);
+      return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "member", action_links_off_at: null }, error: null }) }) }) }) };
+    }) as never);
+    expect(await makeActionLink(w.id, actionId, null)).toBeNull();
+    spy.mockRestore();
   });
 
   it("tells the Owners only when a press ended a link", async () => {

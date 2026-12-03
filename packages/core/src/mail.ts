@@ -9,6 +9,7 @@ import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { archivedMetricHolds, failForGood, FORM_LINK, hashed, mayAskToResume, RESUME_NOT_SENT, RESUME_REF, withFormLink, withResumeLink } from "./internal/delivery-send";
+import { withActionLink } from "./internal/action-link-mail";
 import { withApprovalNote } from "./internal/approval-note";
 import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
@@ -326,6 +327,8 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   }
   // An Approval's task quotes the note its value has now (spec 0064), in both parts of the email.
   text = await withApprovalNote(text, claimed, "email", String(settings.ZIFFR_SITE_URL));
+  // A Question or Approval for this person may carry a link that answers it without signing in: made now, never stored.
+  text = await withActionLink(text, claimed, String(settings.ZIFFR_SITE_URL));
   // The same words again as HTML in the Workspace's Theme; the plain text below is sent with it, always.
   const words = text;
   // The button is the link Ziffr put there: the Usage page for the digest, else the one appended to the words.

@@ -162,7 +162,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
         ))}
       </ol>
 
-      {(linkUse.mine || linkUse.canReopen) && <LinkUsed actionId={a.id} mine={linkUse.mine} canReopen={linkUse.canReopen} />}
+      {(linkUse.mine || linkUse.canReopen) && <LinkUsed actionId={a.id} mine={linkUse.mine} canReopen={linkUse.canReopen} off={linkUse.off} />}
       {a.status !== "closed" && (isAsker || isAssignee || isOwner) ? (
         <form action={replyToAction.bind(null, a.id)} className={`mt-4 stock rounded-[var(--radius-card)] p-4 max-md:p-3${deciding ? "" : " max-md:sticky max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))] max-md:z-10"}`}>
           {/* On a phone the reply bar stays above the tab bar, like a chat (phone-first 11), except while the person is deciding an Approval: there it would cover the buttons. */}

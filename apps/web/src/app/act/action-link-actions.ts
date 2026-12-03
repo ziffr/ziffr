@@ -6,7 +6,7 @@
 // signed-in person on an Action's page ("This wasn't me", an Owner's reopen), and so have no code at all.
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { actOnActionLink, openActionLink, reopenAfterLink, reportLinkNotMe, type ActedActionLink, type OpenedActionLink } from "@ziffr/core/action-links";
+import { actOnActionLink, allowActionLinksAgain, openActionLink, reopenAfterLink, reportLinkNotMe, type ActedActionLink, type OpenedActionLink } from "@ziffr/core/action-links";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { currentActor } from "@/lib/viewer";
 
@@ -45,7 +45,15 @@ export async function actOnLink(code: string, token: string, act: { kind: "answe
 export async function reportNotMe(actionId: number): Promise<string> {
   await reportLinkNotMe(await currentActor(), Number(actionId));
   revalidatePath("/", "layout");
-  return "Your links are ended and the Owners are told.";
+  return "Your links are ended and the Owners are told. You get no new links until you allow them again.";
+}
+
+/** The signed-in person allows links in messages to them again, after "This wasn't me"; the words to show. */
+export async function allowLinksAgain(): Promise<string> {
+  const actor = await currentActor();
+  await allowActionLinksAgain(actor, actor.personId);
+  revalidatePath("/", "layout");
+  return "Messages to you can carry a link again.";
 }
 
 /** An Owner reopens a Question that was answered through a link. */
