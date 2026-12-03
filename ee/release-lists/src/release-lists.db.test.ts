@@ -42,7 +42,7 @@ async function cloud(owner: string, on: boolean) {
 }
 /** A Recipient as the later tickets will write one: the address sealed for the row, and its mailbox beside it. */
 async function recipient(workspaceId: string, listId: string, email: string, status: string) {
-  const row = await sealRow("release_list_recipients", workspaceId, { id: crypto.randomUUID(), workspace_id: workspaceId, list_id: listId, email, address_hash: createHash("sha256").update(mailboxKey(email), "utf8").digest("hex"), exact_hash: exactHashOf(email), status });
+  const row = await sealRow("release_list_recipients", workspaceId, { id: crypto.randomUUID(), workspace_id: workspaceId, list_id: listId, email, address_hash: createHash("sha256").update(mailboxKey(email), "utf8").digest("hex"), exact_hash: exactHashOf(email), status, ...(status === "revoked" ? { revoked_at: new Date().toISOString() } : {}) });
   await db().from("release_list_recipients").insert(row).throwOnError();
 }
 /** Seals what is written from here on, as an Installation with a secrets key does (a key made at run time). */

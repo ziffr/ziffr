@@ -1,6 +1,7 @@
 // The Recipient reader against the real database (spec 0081, ticket #1711): inviting (domain, cap, count), the link (once,
 // expiring, browser-bound), reading only Releases, the cutoff at revocation, hiding, erasing, confirming, and that no person's
 // function accepts a Recipient. Written for CI; not run where it was written.
+import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
@@ -18,9 +19,17 @@ const KEY = "k".repeat(40);
 const caller = { cloud: true } as const;
 const cleanups: (() => Promise<void>)[] = [];
 let size: string;
-beforeEach(() => { delete process.env.ZIFFR_CLOUD_KEY; size = `Size ${crypto.randomUUID().slice(0, 8)}`; });
+// The stop link of an invitation is signed with a key from the Installation (the job secret where there is no secrets key); without one no mail goes out.
+let savedJobSecret: string | undefined;
+beforeEach(() => {
+  delete process.env.ZIFFR_CLOUD_KEY;
+  savedJobSecret = process.env.ZIFFR_JOB_SECRET;
+  process.env.ZIFFR_JOB_SECRET = randomBytes(32).toString("base64url");
+  size = `Size ${crypto.randomUUID().slice(0, 8)}`;
+});
 afterEach(async () => {
   delete process.env.ZIFFR_CLOUD_KEY;
+  if (savedJobSecret === undefined) delete process.env.ZIFFR_JOB_SECRET; else process.env.ZIFFR_JOB_SECRET = savedJobSecret;
   await db().from("feature_access_sizes").delete().eq("size", size);
   for (const c of cleanups.splice(0)) await c();
 });
