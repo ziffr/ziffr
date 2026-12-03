@@ -114,7 +114,9 @@ async function handle(req: NextRequest) {
   if (path === "/first-steps") headers.set("x-ziffr-first-steps", "1");
   // So has "Use this pack" (spec 0068).
   if (path.startsWith("/use-pack/")) headers.set("x-ziffr-use-pack", "1");
-  if (path.startsWith("/v/")) {
+  // /v/ (a View Link) and /r (a Recipient's page, spec 0081) get the page and nothing of the app around it: the Recipient is no
+  // member, the page draws its own <main>, and a signed-in Owner must not see their navigation on it.
+  if (path.startsWith("/v/") || path === "/r" || path.startsWith("/r/")) {
     headers.set("x-ziffr-view-link", "1");
     return NextResponse.next({ request: { headers } });
   }

@@ -238,8 +238,8 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   // Only the Billing Owner's account pays, so only they change the Size or open billing (owner decision 2026-12-03). With
   // none (never recorded, or they stopped being an Owner) nobody may, until an Owner takes billing over by consent.
   const payer = await billingOwnerOf(actor.workspaceId);
-  if (!payer) throw new Forbidden("This Workspace has no Billing Owner. An Owner must first take billing over: open Settings, General, Billing, choose Take over billing and accept it.");
-  if (payer !== actor.personId) throw new Forbidden("Only the Billing Owner changes the Size or opens billing. Ask them, or ask them to offer billing to you.");
+  if (!payer) throw new Forbidden("This Workspace has no Billing Owner. An Owner must first take billing over: open Workspace, General, Billing and press Take over billing.");
+  if (payer !== actor.personId) throw new Forbidden("Only the Billing Owner changes the Size or opens billing. Ask them, or ask them to offer billing to you. If they cannot be reached, another Owner can change their role under Workspace, Members and Groups; then take over billing under Workspace, General, Billing.");
   // Only an address a way of signing in proved: Ziffr Cloud sends invoices there.
   if (!p?.auth_user_id || !p.email) throw new Forbidden("Sign in with your email address to change the Size.");
   const aud = siteOrigin(env);

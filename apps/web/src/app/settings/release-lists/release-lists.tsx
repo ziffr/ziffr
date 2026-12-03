@@ -36,7 +36,8 @@ function noticeWords(s: ReleaseNoticeStatus, lookup: boolean): string {
   if (s.lapsed === "domain") return s.sent > 0 ? `${s.sent} told. Your domain is not verified now, so nobody else will be told.` : "Nobody was told: your domain is no longer verified. Check it under Your domain.";
   if (lookup) return `${s.sent > 0 ? `${s.sent} told. ` : ""}Your domain's record could not be looked up just now, so nobody else was told. Try again in a few minutes.`;
   const parts = [s.sent > 0 || (s.waiting === 0 && s.failed === 0 && !waitingToSignIn) ? `${s.sent} told` : "", s.waiting > 0 ? `${s.waiting} not told yet` : "", s.failed > 0 ? `${s.failed} failed` : "", waitingToSignIn].filter(Boolean);
-  return `${parts.join(", ")}.`;
+  // This line is all a reloaded page has: the "could not be looked up" reason lives only in the browser that tried, so the way on is named here.
+  return `${parts.join(", ")}.${s.waiting > 0 ? " If this keeps happening, press Tell the others again or check your domain." : ""}`;
 }
 
 /** What a send said, for the toast; null when it went out as it should (the counts are then the toast). */

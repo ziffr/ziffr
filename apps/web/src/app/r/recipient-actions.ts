@@ -6,7 +6,7 @@
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { confirmRelease, endRecipientSession, recipientFromSession, redeemRecipientLink, requestRecipientLink, whyLinkFailed } from "@ziffr/ee-release-lists";
+import { confirmRelease, endRecipientSession, recipientFromSession, requestRecipientLink, signInWithRecipientLink } from "@ziffr/ee-release-lists";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { SITE_URL } from "@/lib/sign-in";
@@ -46,10 +46,10 @@ export async function redeemLink(code: string): Promise<{ status: "ok" | LinkFai
   // No value of this browser: the link was asked for elsewhere. Said without touching the link, which stays valid for the browser
   // that asked, and without looking anything up, so it tells nobody whether an address is known.
   if (!nonce) return { status: "other-browser" };
-  const session = await redeemRecipientLink(code, nonce);
+  const r = await signInWithRecipientLink(code, nonce);
   jar.delete({ name: NONCE, path: "/r" });
-  if (!session) return { status: await whyLinkFailed(code, nonce) };
-  jar.set(SESSION, session, cookieOptions(14 * 86_400));
+  if ("failed" in r) return { status: r.failed };
+  jar.set(SESSION, r.session, cookieOptions(14 * 86_400));
   return { status: "ok" };
 }
 
