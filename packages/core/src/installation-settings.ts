@@ -192,12 +192,15 @@ function problemOf(check: () => unknown): string | null {
 /** The warning while replies by email work without a provider that vouches for senders (ticket #513). */
 export const AUTHSERV_WARNING = "Replies by email need confirmation until a provider vouches for senders: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Set the provider that vouches for senders to take vouched-for replies at once. Approvals are never taken by email without it.";
 
+/** The same warning where replies come from a mailbox: the name that counts is the one confirmed for the mailbox (#1830). */
+export const MAILBOX_AUTHSERV_WARNING = "Replies by email need confirmation until the mailbox's mail server is named: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Send the test message and press Confirm this name under Mailbox for replies (or set ZIFFR_MAILBOX_AUTHSERV_ID on the server) to take vouched-for replies at once. Approvals are never taken by email without it.";
+
 /** Whether a section works with these settings, for the dot next to its title. */
 async function sectionWorks(id: SettingsSectionId, settings: Record<string, string | undefined>): Promise<{ working: boolean; detail: string | null }> {
   if (id === "mail") return { working: mailEnabled(settings), detail: null };
   if (id === "replies") {
     if (inboundEnabled(settings)) {
-      return { working: true, detail: settings.ZIFFR_INBOUND_AUTHSERV_ID ? null : AUTHSERV_WARNING };
+      return { working: true, detail: mailboxConfigured(settings) ? (confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ? null : MAILBOX_AUTHSERV_WARNING) : settings.ZIFFR_INBOUND_AUTHSERV_ID ? null : AUTHSERV_WARNING };
     }
     const some = ["ZIFFR_INBOUND_DOMAIN", "ZIFFR_INBOUND_SECRET"].some((n) => settings[n]);
     if (!some) return { working: false, detail: null };

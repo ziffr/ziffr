@@ -248,7 +248,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_INBOUND_DOMAIN` | Domain for replies | `in.ziffr.example.com` | The domain replies go to; its MX record points at your inbound mail provider. |
 | `ZIFFR_INBOUND_SECRET` | Signing secret | secret | Signs what the provider forwards to Ziffr; 32 characters or more. |
-| `ZIFFR_INBOUND_AUTHSERV_ID` | Provider that vouches for senders | `mx.example.com` | The name your provider writes in Authentication-Results; with it, replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link. |
+| `ZIFFR_INBOUND_AUTHSERV_ID` | Provider that vouches for senders | `mx.example.com` | The name your provider writes in Authentication-Results; with it, forwarded replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link. Replies by mailbox use the confirmed mail server name instead. |
 
 **Mailbox for replies**
 

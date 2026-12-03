@@ -54,7 +54,7 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: "ZIFFR_INBOUND_SECRET", section: "replies", label: "Signing secret", secret: true,
     help: "Signs what the provider forwards to Ziffr; 32 characters or more." },
   { name: "ZIFFR_INBOUND_AUTHSERV_ID", section: "replies", label: "Provider that vouches for senders", secret: false, placeholder: "mx.example.com",
-    help: "The name your provider writes in Authentication-Results; with it, replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link." },
+    help: "The name your provider writes in Authentication-Results; with it, forwarded replies from vouched-for senders are taken at once; any other reply waits for the person to confirm it by a link. Replies by mailbox use the confirmed mail server name instead." },
   // Confirmed with a button after Receive a test email shows the name (spec 0083, decision 6); never typed (confirmedOnly).
   { name: MAILBOX_AUTHSERV_SETTING, section: "mailbox", label: "Mail server that vouches for senders", secret: false, confirmedOnly: true,
     help: "The name the mailbox's mail server wrote in the test message, confirmed with a button. Cleared when the mailbox host or address changes." },

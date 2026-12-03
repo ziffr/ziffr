@@ -101,6 +101,10 @@ services:
   app:
     environment:
       NODE_EXTRA_CA_CERTS: /greenmail/cert.pem
+      # GreenMail writes no Authentication-Results, so the test's vouched message could never be vouched for by it. The name
+      # the mailbox's server writes is set here, on the server, as an operator may (spec 0083, #1830); the product rule
+      # (no confirmed name, no vouching) is not weakened, and the forwarding provider's name never stands in for it.
+      ZIFFR_MAILBOX_AUTHSERV_ID: mx.e2e.test
     volumes: ["./greenmail/cert.pem:/greenmail/cert.pem:ro"]
 EOF
 }
