@@ -319,6 +319,22 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "It has an Approve or Tell step and the key lacks the scope workflows:people." }],
   },
   {
+    method: "get", path: "/workflow-templates", scope: "metrics:read", ok: { status: 200, name: "WorkflowTemplateList", schema: S.WorkflowTemplateList },
+    summary: "List Workflow Templates", description: "The team's Workflow Templates by id and name, with how many Approvers each asks to be named, to make a Workflow from one with POST /workflows/from-template. They name no person. A Guest sees none.",
+  },
+  {
+    method: "post", path: "/workflows/from-template", scope: "workflows:write", body: S.CreateWorkflowFromTemplate, ok: { status: 201, name: "WorkflowDetail", schema: S.ApiWorkflowDetail },
+    summary: "Make a Workflow from a template",
+    description: "Makes a Workflow owned by the key's creator from a Workflow Template, through the same function as the Workflow editor's \"start from a template\"; its history names the key. A template that asks for Approvers needs them named in order (`approvers`, members of the Workspace) and the scope Name who approves and who is told, which only a program's Access Key can hold, never an assistant: without it such a template is refused.",
+    errors: [{ status: 404, description: "The template is not one of the Workspace's." }, { status: 422, description: "The number of Approvers is not the number the template asks for, an Approver is not a member, or the key may not name Approvers." }],
+  },
+  {
+    method: "post", path: "/workflows/{id}/run", scope: "workflows:run", ok: { status: 200, name: "WorkflowRun", schema: S.WorkflowRun },
+    summary: "Run a Workflow now",
+    description: "Runs a Workflow now instead of at its next scheduled time: it sends today's Prompts, reminders and escalations to the people it asks, so it needs the scope Run Workflows now, which only a program's Access Key of an Owner or Admin can hold, never an assistant. Only a Workflow the creator owns, and only one with its own Asking Schedule. It runs at most once a day, the same run the schedule makes: when today's run was done already it answers `ran: false` and sends nothing. The Audit Log names the key.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin, or the key is an assistant's." }, { status: 404, description: "The Workflow is not one of the creator's." }, { status: 422, description: "The Workflow has no Asking Schedule of its own: it runs with the Workspace's daily run." }],
+  },
+  {
     method: "get", path: "/workflows/{id}/period-status", scope: "metrics:read", query: S.periodStatusQuery, ok: { status: 200, name: "PeriodStatus", schema: S.PeriodStatus },
     summary: "How a Workflow's period is going",
     description: "A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline): how many of the values it asks for are in (`in` of `of`), how many are published and locked, and what happened, oldest first: who was asked and reminded and by which Connectors, which values came in, Approvals and Actions about them, what published and locked, and the Snapshots made. Events of one kind close together are one line. A Metric the key's creator does not see appears only as a count (\"1 value\"), never by name, value or sender; a Thread's words appear only as their first words and only for a Thread the creator may read. `period` is a period's first day; the newest period that has anything when left out. Every call is in the Access Log.",

@@ -51,6 +51,8 @@ import * as people from "@/app/api/v1/people/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
 import * as templates from "@/app/api/v1/templates/route";
 import * as workflows from "@/app/api/v1/workflows/route";
+import * as workflowFromTemplate from "@/app/api/v1/workflows/from-template/route";
+import * as workflowTemplates from "@/app/api/v1/workflow-templates/route";
 import * as workflow from "@/app/api/v1/workflows/[id]/route";
 import * as periodStatus from "@/app/api/v1/workflows/[id]/period-status/route";
 import * as workspace from "@/app/api/v1/workspace/route";
@@ -111,14 +113,16 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["schedule", scheduleRoute],
   ["templates", templates],
   ["workflows", workflows],
+  ["workflows/from-template", workflowFromTemplate],
+  ["workflow-templates", workflowTemplates],
   ["workflows/[id]", workflow],
   ["workflows/[id]/period-status", periodStatus],
   ["workspace", workspace],
 ];
 
 /** Route folders under /api/v1 that are deliberately not reachable from inside: Approvals (a person's check, never an
- * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), a Feed's own endpoints, what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
-export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "installation/usage", "usage", "openapi.json", "[...rest]",
+ * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), a Feed's own endpoints, running a Workflow now (it sends messages to people: ticket #1730, a program's key only), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
+export const NOT_IN_PROCESS = ["actions/[id]/approval", "workflows/[id]/run", "feed", "feed/observations", "installation/usage", "usage", "openapi.json", "[...rest]",
   "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]"];
 
 /** The handler and path parameters for a path under /api/v1, or null. Segments are matched as given, never decoded
