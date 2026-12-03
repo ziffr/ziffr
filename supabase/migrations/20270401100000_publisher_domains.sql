@@ -14,6 +14,8 @@ create table publisher_domains (
   -- Sealed: the random value the TXT record must carry. Made per claim in the core, shown to the Owner until verified.
   challenge text not null check (char_length(challenge) between 1 and 4000),
   verified_at timestamptz,
+  -- Set when the Owner lets go: the row stays so that its attempt count survives, the claim is gone for every other purpose.
+  removed_at timestamptz,
   created_at timestamptz not null default now(),
   -- Attempts (starting a claim and checking it) in the current hour, so that DNS lookups cannot be used as a flood.
   check_window_start timestamptz not null default now(),
@@ -21,7 +23,7 @@ create table publisher_domains (
   unique (workspace_id, owner_id)
 );
 -- A domain is verified by one Workspace at a time, whoever asks second is refused (the core says so without naming the holder).
-create unique index publisher_domains_one_verified on publisher_domains (domain_hash) where verified_at is not null;
+create unique index publisher_domains_one_verified on publisher_domains (domain_hash) where verified_at is not null and removed_at is null;
 create index publisher_domains_hash on publisher_domains (domain_hash);
 
 alter table publisher_domains enable row level security;

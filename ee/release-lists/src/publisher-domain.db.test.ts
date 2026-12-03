@@ -74,6 +74,28 @@ describe("proving a domain", () => {
     await startPublisherDomain(actor, { domain: d });
     expect((await verifyPublisherDomain(actor, { resolveTxt: answers([[first.record!.value]]) })).verified).toBe(false);
   });
+
+  it("does not verify a claim that was let go and started again while the lookup ran", async () => {
+    const d = unique();
+    const { actor } = await setup(`ann@${d}`);
+    const first = await startPublisherDomain(actor, { domain: d });
+    const result = await verifyPublisherDomain(actor, { resolveTxt: async () => {
+      await removePublisherDomain(actor);
+      await startPublisherDomain(actor, { domain: d });
+      return [[first.record!.value]];
+    } });
+    expect(result.verified).toBe(false);
+    expect(await getPublisherDomain(actor)).toMatchObject({ verified: false });
+  });
+
+  it("does not say verified when the claim was let go while the lookup ran", async () => {
+    const d = unique();
+    const { actor } = await setup(`ann@${d}`);
+    const started = await startPublisherDomain(actor, { domain: d });
+    const result = await verifyPublisherDomain(actor, { resolveTxt: async () => { await removePublisherDomain(actor); return [[started.record!.value]]; } });
+    expect(result.verified).toBe(false);
+    expect(await getPublisherDomain(actor)).toBeNull();
+  });
 });
 
 describe("who may claim what", () => {
@@ -153,6 +175,18 @@ describe("limits and Feature Access", () => {
     await expect(startPublisherDomain(actor, { domain: d })).rejects.toThrow(/Too many/);
     await db().from("publisher_domains").update({ check_window_start: new Date(Date.now() - 2 * 3_600_000).toISOString() }).eq("workspace_id", actor.workspaceId);
     await expect(verifyPublisherDomain(actor, { resolveTxt: answers([]) })).resolves.toMatchObject({ verified: false });
+  });
+
+  it("keeps the count when the claim is let go and started again", async () => {
+    const d = unique();
+    const { actor } = await setup(`ann@${d}`);
+    await startPublisherDomain(actor, { domain: d }); // 1
+    for (let i = 0; i < 4; i++) await verifyPublisherDomain(actor, { resolveTxt: answers([]) }); // 5
+    await removePublisherDomain(actor); // 6
+    for (let i = 0; i < DOMAIN_ATTEMPTS_PER_HOUR - 6; i++) await startPublisherDomain(actor, { domain: d }); // up to the limit
+    await expect(startPublisherDomain(actor, { domain: d })).rejects.toThrow(/Too many/);
+    await removePublisherDomain(actor); // letting go is never refused
+    expect(await getPublisherDomain(actor)).toBeNull();
   });
 
   it("needs the feature to claim and to verify, but not to read or let go", async () => {

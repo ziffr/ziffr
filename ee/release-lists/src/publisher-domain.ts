@@ -46,18 +46,24 @@ export type VerifyResult = { verified: boolean; message: string };
 
 const domainHash = (domain: string) => createHash("sha256").update(`ziffr-publisher-domain:${domain}`, "utf8").digest("hex");
 
-type Claim = { id: string; domain: string; challenge: string; verified_at: string | null; check_window_start: string; check_count: number };
+type Claim = { id: string; domain: string; challenge: string; verified_at: string | null; check_window_start: string; check_count: number; removed: boolean; sealedChallenge: string };
 
-/** The Owner's own claim in this Workspace, opened, or null. */
-async function ownClaim(actor: Actor): Promise<Claim | null> {
-  const { data, error } = await db().from("publisher_domains").select("id, domain, challenge, verified_at, check_window_start, check_count").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).maybeSingle();
+/** The Owner's own row in this Workspace, opened, removed ones included (a removed claim keeps its attempt count for the hour), or null. */
+async function ownRow(actor: Actor): Promise<Claim | null> {
+  const { data, error } = await db().from("publisher_domains").select("id, domain, challenge, verified_at, check_window_start, check_count, removed_at").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).maybeSingle();
   if (error) throw new Error("The domain could not be read.");
   if (!data) return null;
   const [row] = await openRows("publisher_domains", actor.workspaceId, [data as Record<string, unknown>]);
   const domain = typeof row.domain === "string" ? row.domain : "";
   const challenge = typeof row.challenge === "string" ? row.challenge : "";
   if (!domain || !challenge) return null;
-  return { id: row.id as string, domain, challenge, verified_at: (row.verified_at as string | null) ?? null, check_window_start: row.check_window_start as string, check_count: row.check_count as number };
+  return { id: row.id as string, domain, challenge, verified_at: (row.verified_at as string | null) ?? null, check_window_start: row.check_window_start as string, check_count: row.check_count as number, removed: Boolean(data.removed_at), sealedChallenge: (data as { challenge: string }).challenge };
+}
+
+/** The Owner's own claim in this Workspace, opened, or null (also when it was let go). */
+async function ownClaim(actor: Actor): Promise<Claim | null> {
+  const row = await ownRow(actor);
+  return row && !row.removed ? row : null;
 }
 
 const view = (c: Claim): PublisherDomainView => ({
@@ -103,15 +109,15 @@ export async function startPublisherDomain(actor: Actor, input: { domain: string
   } catch (e) {
     return plainRefusal(e);
   }
-  const existing = await ownClaim(actor);
-  // Counted before anything is written, and kept when the claim is replaced, so changing domains is no way round the limit.
+  const existing = await ownRow(actor);
+  // Counted before anything is written, and kept when the claim is replaced or was let go, so changing domains or removing is no way round the limit.
   await countAttempt(existing);
-  if (existing && existing.domain === domain) return view(existing);
+  if (existing && !existing.removed && existing.domain === domain) return view(existing);
   const challenge = randomBytes(24).toString("hex");
   const id = existing?.id ?? randomUUID();
   const sealed = await sealRow("publisher_domains", actor.workspaceId, { id, workspace_id: actor.workspaceId, owner_id: actor.personId, domain, domain_hash: domainHash(domain), challenge, verified_at: null });
   const { error } = existing
-    ? await db().from("publisher_domains").update({ domain: sealed.domain, domain_hash: sealed.domain_hash, challenge: sealed.challenge, verified_at: null }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId)
+    ? await db().from("publisher_domains").update({ domain: sealed.domain, domain_hash: sealed.domain_hash, challenge: sealed.challenge, verified_at: null, removed_at: null }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId)
     : await db().from("publisher_domains").insert({ ...sealed, check_count: 1 });
   if (error) throw new Error("The domain could not be saved.");
   return { domain, verified: false, verifiedAt: null, record: { type: "TXT", name: recordName(domain), value: recordValue(challenge) } };
@@ -142,10 +148,13 @@ export async function verifyPublisherDomain(actor: Actor, deps: { resolveTxt?: T
   if (!Array.isArray(records) || !txtProves(records, claim.challenge)) {
     return { verified: false, message: `The record on ${recordName(claim.domain)} does not match. It must be exactly ${recordValue(claim.challenge)}.` };
   }
-  const { error } = await db().from("publisher_domains").update({ verified_at: new Date().toISOString() }).eq("id", claim.id).eq("workspace_id", actor.workspaceId).is("verified_at", null);
+  // Tied to the claim as it was read: if it was let go or swapped for another during the lookup, nothing is written.
+  const { data: done, error } = await db().from("publisher_domains").update({ verified_at: new Date().toISOString() })
+    .eq("id", claim.id).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("domain_hash", domainHash(claim.domain)).eq("challenge", claim.sealedChallenge).is("removed_at", null).is("verified_at", null).select("id");
   // The unique index says a domain is verified by one Workspace at a time; the answer does not say who holds it.
   if (error?.code === UNIQUE_VIOLATION) return { verified: false, message: "This domain cannot be verified for your Workspace." };
   if (error) throw new Error("The domain could not be verified.");
+  if (!done || done.length === 0) return { verified: false, message: "Your claim changed while it was being checked. Check again." };
   return { verified: true, message: `${claim.domain} is verified.` };
 }
 
@@ -156,7 +165,8 @@ export async function getPublisherDomain(actor: Actor): Promise<PublisherDomainV
   return claim ? view(claim) : null;
 }
 
-/** Throws unless the Owner has a verified domain and still signs in on it; returns the domain. The invitation of a Recipient
+/** Throws unless the Owner has a verified domain and still signs in on it; returns the domain. DNS is checked only when the
+ * domain is verified, not here: the invitation ticket should check the record again before it invites.  The invitation of a Recipient
  * and a notice's "from <domain>, verified" depend on this (later tickets). Owner only. */
 export async function assertPublisherDomainVerified(actor: Actor): Promise<string> {
   assertOwner(actor);
@@ -174,6 +184,14 @@ export async function assertPublisherDomainVerified(actor: Actor): Promise<strin
  * published changes; inviting needs a new verification. */
 export async function removePublisherDomain(actor: Actor): Promise<void> {
   assertOwner(actor);
-  const { error } = await db().from("publisher_domains").delete().eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId);
+  const row = await ownRow(actor);
+  if (!row || row.removed) return;
+  // The row stays, marked removed, so that its attempt count survives (remove, start again is no way round the limit). Letting
+  // go counts as an attempt but is never refused. verified_at is cleared so that the domain is free for another Workspace.
+  const fresh = Date.now() - new Date(row.check_window_start).getTime() >= HOUR_MS;
+  const count = Math.min((fresh ? 0 : row.check_count) + 1, DOMAIN_ATTEMPTS_PER_HOUR);
+  const { data, error } = await db().from("publisher_domains").update({ removed_at: new Date().toISOString(), verified_at: null, check_count: count, check_window_start: fresh ? new Date().toISOString() : row.check_window_start })
+    .eq("id", row.id).eq("check_count", row.check_count).eq("check_window_start", row.check_window_start).select("id");
   if (error) throw new Error("The domain could not be removed.");
+  if (!data || data.length === 0) throw new Refused("Something else changed this at the same time. Try again.");
 }
