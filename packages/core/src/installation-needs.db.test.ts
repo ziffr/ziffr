@@ -2,13 +2,25 @@
 // them, and they are numbers.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
-import { installationNeeds } from "./installation-needs";
+import { failingAccountDeletions, installationNeeds } from "./installation-needs";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 import { db } from "./db";
 
 let admin: Awaited<ReturnType<typeof installationAdmin>>;
 beforeAll(async () => { delete process.env.ZIFFR_INSTALLATION_ADMINS; admin = await installationAdmin(); });
 afterAll(async () => { await admin.cleanup(); });
+
+describe("failingAccountDeletions", () => {
+  it("lists refused deletions by id and reason only, to an Installation Admin only", async () => {
+    const w = await workspace("Failing");
+    try {
+      const o = await w.person("owner");
+      await db().from("account_deletions").insert({ person_id: o, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), refused: "owns_workspace" }).throwOnError();
+      expect(await failingAccountDeletions(admin.actor)).toContainEqual({ personId: o, reason: "owns_workspace", since: expect.any(String) });
+      await expect(failingAccountDeletions({ personId: o })).rejects.toBeInstanceOf(Forbidden);
+    } finally { await w.cleanup(); }
+  });
+});
 
 describe("installationNeeds", () => {
   it("gives nothing to someone who is not an Installation Admin", async () => {

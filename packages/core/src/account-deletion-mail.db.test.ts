@@ -82,7 +82,7 @@ describe("the emails", () => {
 
   it("the last email goes once after the erasing, says nothing personal, and the address is not kept", async () => {
     const w = await ws("Shared"); await w.person("owner"); const me = await w.person("member"); const email = await signsIn(me);
-    await db().from("account_deletions").insert({ person_id: me, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "now", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+    await db().from("account_deletions").insert({ person_id: me, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "later", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
     // Sealed, not readable in the table, and not sendable before the person is erased.
     expect(await runAccountDeletion(me)).toBe("erased");
     // runAccountDeletion alone leaves the sending to the job; the job sends it once even when it runs twice.
@@ -100,7 +100,7 @@ describe("the emails", () => {
 
   it("a last email that cannot be sent is kept sealed and tried again; after seven days the address is removed", async () => {
     const w = await ws("Shared"); await w.person("owner"); const me = await w.person("member"); const email = await signsIn(me);
-    await db().from("account_deletions").insert({ person_id: me, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "now", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+    await db().from("account_deletions").insert({ person_id: me, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "later", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
     expect(await runAccountDeletion(me)).toBe("erased");
     const id = noticeId(me);
     expect((await db().from("account_deletion_notices").select("sealed_address").eq("id", id)).data?.[0]?.sealed_address).not.toContain(email);
