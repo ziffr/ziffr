@@ -1,7 +1,7 @@
 // Deleting a Workspace on request (spec 0084 decision 6, ticket B10; spec 0071; GLOSSARY: Workspace Deletion Request). An
 // Owner of the Workspace (from its settings), or an Installation Admin (core only for now), types the Workspace's name and
 // asks. The request waits seven days, which no one shortens (the table forbids it); every Owner is emailed at once and a
-// day before, with how to take the Workspace Export and how to cancel, and any Owner or Admin may cancel. The job decides
+// day before, with how to take the Workspace Export and how to cancel, and any Owner may cancel. The job decides
 // again on the day (still requested, not the demo or a Practice Workspace, no Size paid through Ziffr Cloud) and then
 // destroys the Workspace Key first and deletes the Workspace. The Installation's audit keeps its id, never its name, and
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
@@ -119,13 +119,17 @@ export async function workspaceDeletionNotice(actor: Actor): Promise<{ runAt: st
   return data ? { runAt: data.run_at as string } : null;
 }
 
-/** Cancels a waiting deletion: any Owner, or an Admin of the Workspace. Nothing to cancel is not an error. */
+/** Cancels a waiting deletion: any Owner (an Admin sees the day, not the button). Nothing to cancel is not an error. */
 export async function cancelWorkspaceDeletion(actor: Actor): Promise<void> {
   refuseInDemo(actor);
-  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only Owners and Admins cancel a deletion.");
-  const { data, error } = await db().from("workspace_deletions").delete().eq("workspace_id", actor.workspaceId).is("run_started_at", null).select("workspace_id");
+  if (actor.key || actor.role !== "owner") throw new Forbidden("Only Owners cancel a deletion.");
+  // Whatever the run state: the database step locks the request row, so a cancel at the same time either wins or waits.
+  const { data, error } = await db().from("workspace_deletions").delete().eq("workspace_id", actor.workspaceId).select("workspace_id");
   if (error) throw new ServerFault(FAILED);
-  if (data?.length) await recordInstallationEvent(actor.personId, "workspace.deletion_cancelled", actor.workspaceId);
+  if (data?.length) { await recordInstallationEvent(actor.personId, "workspace.deletion_cancelled", actor.workspaceId); return; }
+  // Nothing removed: either nothing waited, or a run got there first and the Workspace is gone.
+  const { data: still } = await db().from("workspaces").select("id").eq("id", actor.workspaceId).maybeSingle();
+  if (!still) throw new Refused("It is already being deleted.");
 }
 
 /** Reminds every Owner a day before. The claim is made in the update itself, so two runs never send two. */
@@ -160,7 +164,7 @@ export async function runWorkspaceDeletion(workspaceId: string): Promise<Workspa
       await db().from("installation_audit_events").insert({ actor_id: null, actor_name: "Ziffr", kind: "workspace.deletion_refused", subject: workspaceId });
       return "refused";
     }
-    const done = await deleteWorkspaceWith(workspaceId, () => db().rpc("delete_requested_workspace", { p_workspace: workspaceId }));
+    const done = await deleteWorkspaceWith(workspaceId, () => db().rpc("delete_requested_workspace", { p_workspace: workspaceId }), true);
     return done ? "deleted" : "refused";
   } catch {
     await db().from("workspace_deletions").update({ run_started_at: null }).eq("workspace_id", workspaceId);

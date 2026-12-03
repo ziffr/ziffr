@@ -48,12 +48,25 @@ describe("an Owner's request", () => {
     await expect(requestWorkspaceDeletion(w.actor(owner), "Acme Ltd")).rejects.toThrow(/Too many/);
   });
 
-  it("any Owner or Admin cancels; a Member may not", async () => {
-    const w = await ws(); const o1 = await w.person("owner"); const o2 = await w.person("owner"); const m = await w.person("member");
+  it("any Owner cancels; an Admin or a Member may not", async () => {
+    const w = await ws(); const o1 = await w.person("owner"); const o2 = await w.person("owner"); const m = await w.person("member"); const a = await w.person("admin");
     await requestWorkspaceDeletion(w.actor(o1), "Acme Ltd");
     await expect(cancelWorkspaceDeletion(w.actor(m, "member"))).rejects.toThrow();
+    await expect(cancelWorkspaceDeletion(w.actor(a, "admin"))).rejects.toThrow(/Only Owners/);
+    expect(await row(w.id)).not.toBeNull();
     await cancelWorkspaceDeletion(w.actor(o2));
     expect(await row(w.id)).toBeNull();
+  });
+
+  it("cancels even after a run started (it lapsed or failed), and refuses once the Workspace is gone", async () => {
+    const w = await ws(); const owner = await w.person("owner");
+    await requestWorkspaceDeletion(w.actor(owner), "Acme Ltd");
+    await db().from("workspace_deletions").update({ run_started_at: new Date().toISOString() }).eq("workspace_id", w.id).throwOnError();
+    await cancelWorkspaceDeletion(w.actor(owner));
+    expect(await row(w.id)).toBeNull();
+    expect(await runWorkspaceDeletion(w.id)).toBe("none");
+    const { data } = await db().rpc("delete_requested_workspace", { p_workspace: w.id });
+    expect(data).toBe(false);
   });
 });
 
@@ -75,6 +88,7 @@ describe("the run", () => {
     expect(await runWorkspaceDeletion(w.id)).toBe("busy");
     await due(w.id);
     expect(await runWorkspaceDeletion(w.id)).toBe("deleted");
+    expect((await db().from("profiles").select("id").eq("id", owner).maybeSingle()).data).not.toBeNull();
     expect((await db().from("workspaces").select("id").eq("id", w.id).maybeSingle()).data).toBeNull();
     const { data: audit } = await db().from("installation_audit_events").select("*").eq("subject", w.id);
     expect(JSON.stringify(audit)).not.toContain("Secret Name");
@@ -88,6 +102,16 @@ describe("the run", () => {
     await due(w.id);
     expect(await runWorkspaceDeletion(w.id)).toBe("refused");
     expect(await row(w.id)).toBeNull();
+    expect((await db().from("workspaces").select("id").eq("id", w.id).maybeSingle()).data).not.toBeNull();
+  });
+
+  it("the database step itself refuses a paid Size, under its lock", async () => {
+    const w = await ws(); const owner = await w.person("owner");
+    await requestWorkspaceDeletion(w.actor(owner), "Acme Ltd");
+    await db().from("workspace_limits").upsert({ workspace_id: w.id, set_by: "cloud" }).throwOnError();
+    await due(w.id);
+    const { data } = await db().rpc("delete_requested_workspace", { p_workspace: w.id });
+    expect(data).toBe(false);
     expect((await db().from("workspaces").select("id").eq("id", w.id).maybeSingle()).data).not.toBeNull();
   });
 

@@ -117,8 +117,9 @@ async function deleteUnused(workspaceId: string, days: number): Promise<boolean>
 
 /** Deletes a Workspace by the database step `decide` (which locks it, checks it may go, destroys its key first and deletes it),
  * then the person rows of its Contacts and Feeds, and each member whose only Workspace it was, with their sign-in (never an
- * Installation Admin). Shared by the unused-Workspace job and the deletion on request. True when it was deleted. */
-export async function deleteWorkspaceWith(workspaceId: string, decide: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<boolean> {
+ * Installation Admin). Shared by the unused-Workspace job and the deletion on request, which passes `keepPeople`: only the
+ * Workspace and its memberships go, never a member's own account. True when it was deleted. */
+export async function deleteWorkspaceWith(workspaceId: string, decide: () => PromiseLike<{ data: unknown; error: unknown }>, keepPeople = false): Promise<boolean> {
   const [{ data: members }, { data: contacts }, { data: feeds }] = await Promise.all([
     db().from("memberships").select("user_id").eq("workspace_id", workspaceId),
     db().from("contacts").select("person_id").eq("workspace_id", workspaceId),
@@ -135,7 +136,7 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
     if (e2) console.error(`Workspace ${workspaceId}: its Contacts and Feeds could not be deleted (${(e2 as { code?: string }).code ?? "error"})`);
   }
   // A member goes only when they belong nowhere else, decided in the statement that deletes them (as with trials).
-  for (const m of members ?? []) {
+  for (const m of keepPeople ? [] : members ?? []) {
     const { data: authUser, error: e3 } = await db().rpc("delete_lone_person", { p_person: m.user_id });
     if (e3) throw new Error("A member of the Workspace could not be deleted.");
     if (typeof authUser === "string") await db().auth.admin.deleteUser(authUser);

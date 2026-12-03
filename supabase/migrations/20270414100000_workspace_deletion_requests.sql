@@ -23,14 +23,21 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
   ('workspace_deletions', 'requested_by', 'erased', 'value');
 
 -- Deletes a Workspace whose request is due, in one step under its row lock, only while it still may be: the demo, a
--- Practice Workspace and a request that is not yet due or was cancelled are left as they are. First the key (spec 0028), with
+-- Practice Workspace, a paid Size and a request that is not yet due or was cancelled are left as they are. First the key (spec 0028), with
 -- the audit line by id, then the Workspace, whose rows go with it, and one line that it was deleted on request.
 create function delete_requested_workspace(p_workspace uuid) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
   perform 1 from workspaces where id = p_workspace and id <> 'd3e00000-0000-4000-8000-000000000001'::uuid and practice_for is null for update;
   if not found then return false; end if;
-  if not exists (select 1 from workspace_deletions where workspace_id = p_workspace and run_at <= now()) then return false; end if;
+  -- The request row is locked too, so a cancel at the same moment either comes first (nothing is found here) or waits.
+  perform 1 from workspace_deletions where workspace_id = p_workspace and run_at <= now() for update;
+  if not found then return false; end if;
+  -- A Size paid through Ziffr Cloud ends the request; checked here, under the lock, not only before.
+  if exists (select 1 from workspace_limits where workspace_id = p_workspace and set_by = 'cloud') then
+    delete from workspace_deletions where workspace_id = p_workspace;
+    return false;
+  end if;
   update workspaces set keyed_at = coalesce(keyed_at, now()) where id = p_workspace;
   delete from workspace_keys where workspace_id = p_workspace;
   if not exists (select 1 from installation_audit_events where kind = 'workspace.key_destroyed' and subject = p_workspace::text) then

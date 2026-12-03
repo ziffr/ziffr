@@ -506,7 +506,7 @@ The file a Workspace's Owner downloads that holds the Workspace as the Owner may
 _Avoid_: Backup, dump, archive
 
 **Workspace Deletion Request**:
-The request, made by an Owner of the Workspace (typing its name) or by an Installation Admin, to delete the Workspace. It waits seven days, which no one shortens; every Owner is emailed at once and the day before, with how to take the Workspace Export and a way to cancel, and any Owner or Admin may cancel. On the day the job decides again (still requested, not the demo or a Practice Workspace, no Size paid through Ziffr Cloud) and then destroys the Workspace Key first and deletes the Workspace; the Installation's audit keeps its id, never its name. The operator receives no export.
+The request, made by an Owner of the Workspace (typing its name) or by an Installation Admin, to delete the Workspace. It waits seven days, which no one shortens; every Owner is emailed at once and the day before, with how to take the Workspace Export and a way to cancel, and any Owner may cancel (an Admin sees the day, not the button). On the day the job decides again (still requested, not the demo or a Practice Workspace, no Size paid through Ziffr Cloud) and then destroys the Workspace Key first and deletes the Workspace and its memberships; every member's own account stays, and they can delete it in their profile. The Installation's audit keeps its id, never its name. The operator receives no export.
 _Avoid_: Close account, remove company
 
 **Values Download**:
