@@ -2,7 +2,7 @@
 // one, made on the spot when an insert names none; the link is fixed; the first Owner is the first Admin; the last Admin
 // cannot leave; and an Organisation Admin reads no Workspace content.
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -77,7 +77,8 @@ describe("a self-hosted Installation has one implicit Organisation (spec 0086 de
     const metrics = await getMetrics(w.id);
     expect((await visibleMetricIds(w.id, op, metrics)).size).toBe(0);
     // Being an Installation Admin does not make the operator an Admin of a hosted-style Organisation.
-    const hostedStyle = await anOrganisation(owner);
+    const hostedStyle = (await db().from("organisations").insert({ name: "Hosted style" }).select("id").single().throwOnError()).data!;
+    cleanups.push(async () => { await db().from("organisations").delete().eq("id", hostedStyle.id); });
     await expect(organisationActor({ personId: op }, hostedStyle.id)).rejects.toBeInstanceOf(Forbidden);
   });
 
@@ -90,6 +91,50 @@ describe("a self-hosted Installation has one implicit Organisation (spec 0086 de
       await expect(saveInstallationSettings({ personId: op }, section, { ZIFFR_HOSTED: "true" })).rejects.toThrow();
     }
     expect((await db().from("installation_settings").select("name").eq("name", "ZIFFR_HOSTED")).data).toEqual([]);
+  });
+});
+
+describe("the hosted flag and what depends on it (spec 0086 decision 11)", () => {
+  it("makes no Organisation on a self-hosted Installation", async () => {
+    const p = await somebody();
+    await expect(createOrganisation({ personId: p }, "Nope")).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("makes one once the Installation is hosted", async () => {
+    await hostedMode();
+    const o = await anOrganisation(await somebody());
+    expect(o.name).toBe("Test Organisation");
+  });
+
+  it("a Ziffr Cloud deployment without the stored flag refuses to place a Workspace", async () => {
+    vi.stubEnv("ZIFFR_CLOUD_KEY", "k".repeat(32));
+    try {
+      await expect(organisationForNewWorkspace({ personId: await somebody() }, "Fresh")).rejects.toThrow(/ZIFFR_HOSTED is not set/);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("ZIFFR_HOSTED is written once; with Organisations of its own it cannot be deleted or switched off", async () => {
+    await db().from("installation_settings").insert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED"); });
+    // Only the implicit Organisation so far: a change is harmless.
+    await db().from("installation_settings").update({ value: "yes" }).eq("name", "ZIFFR_HOSTED").throwOnError();
+    await anOrganisation(await somebody());
+    expect((await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED")).error).not.toBeNull();
+    expect((await db().from("installation_settings").update({ value: "false" }).eq("name", "ZIFFR_HOSTED")).error).not.toBeNull();
+    expect((await db().from("installation_settings").update({ value: "1" }).eq("name", "ZIFFR_HOSTED")).error).toBeNull();
+    expect((await db().from("installation_settings").select("value").eq("name", "ZIFFR_HOSTED").single()).data?.value).toBe("1");
+  });
+
+  it("the migration guard sees a trace only Ziffr Cloud writes when the flag is missing", async () => {
+    const trace = async () => (await db().rpc("hosted_trace_without_flag")).data;
+    expect(await trace()).toBe(false);
+    await db().from("installation_settings").insert({ name: "ZIFFR_TRIAL_LIMIT_FEEDS", value: "3", set_by: "cloud" }).throwOnError();
+    expect(await trace()).toBe(true);
+    await db().from("installation_settings").insert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
+    expect(await trace()).toBe(false);
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED").throwOnError();
+    await db().rpc("set_cloud_trial_limits", { p_values: { ZIFFR_TRIAL_LIMIT_FEEDS: null }, p_env: {} }).throwOnError();
+    expect(await trace()).toBe(false);
   });
 });
 

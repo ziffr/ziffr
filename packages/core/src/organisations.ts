@@ -5,6 +5,7 @@
 // no API and no existing operation reads this yet. The tables are service role only.
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
+import { hostedByCloud } from "./installation-days";
 import { isInstallationAdmin } from "./installation-admins";
 
 /** Whether this Installation is told it is hosted (installation_settings ZIFFR_HOSTED, read by the database too; absent means
@@ -41,6 +42,8 @@ export type OrganisationWorkspaceRow = { id: string; name: string };
 export async function createOrganisation(person: { personId: string }, name: string): Promise<OrganisationSummary> {
   const clean = name.trim().slice(0, 120);
   if (!clean) throw new Refused("An Organisation needs a name.");
+  // A self-hosted Installation has its one implicit Organisation and no others.
+  if (!(await installationIsHosted())) throw new Refused("This Installation has one Organisation; more are made only on a hosted Installation.");
   const { data, error } = await db().from("organisations").insert({ name: clean }).select("id, name").single();
   if (error || !data) throw new Error("The Organisation could not be made.");
   const { error: e2 } = await db().from("organisation_admins").insert({ organisation_id: data.id, person_id: person.personId });
@@ -75,8 +78,11 @@ export async function organisationsAdministeredBy(person: { personId: string }):
 /** The Organisation a new Workspace made by this person goes to: on a self-hosted Installation the implicit one; on a hosted one the one they chose when they administer it, else the oldest
  * they administer, else a new one made on the spot (named `fallbackName`). Does not make the Workspace; pass the id to it. */
 export async function organisationForNewWorkspace(person: { personId: string }, fallbackName: string, chosenId?: string): Promise<string> {
+  const hosted = await installationIsHosted();
+  // The two signals must agree: a Ziffr Cloud deployment whose stored flag is missing would put customers into the implicit Organisation for good.
+  if (!hosted && hostedByCloud(process.env as Record<string, string | undefined>)) throw new Error("This is a hosted Installation but ZIFFR_HOSTED is not set; write it first.");
   // Self-hosted: there is only the implicit Organisation, whoever creates the Workspace.
-  if (!(await installationIsHosted())) {
+  if (!hosted) {
     const implicit = await implicitOrganisation();
     if (chosenId && chosenId !== implicit.id) throw new Forbidden("You do not administer that Organisation.");
     return implicit.id;

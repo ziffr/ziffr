@@ -63,11 +63,26 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function installation_hosted() from public, anon, authenticated;
 
+-- Whether something only Ziffr Cloud writes is already here (a Trial Limit or a Workspace Limit with set_by 'cloud': a self-hosted
+-- Installation never writes either) while ZIFFR_HOSTED is not set. Workspaces never move between Organisations, so migrating such
+-- an Installation would silently put every customer Workspace into the one implicit Organisation for good: the backfill refuses.
+-- workspace_billing.billing_owner_id is no such trace: the first Owner of any Workspace becomes its Billing Owner, self-hosted too.
+create function hosted_trace_without_flag() returns boolean
+language sql stable security definer set search_path = public as $$
+  select not installation_hosted() and (
+    exists (select 1 from installation_settings where set_by = 'cloud')
+    or exists (select 1 from workspace_limits where set_by = 'cloud'))
+$$;
+revoke execute on function hosted_trace_without_flag() from public, anon, authenticated;
+
 -- Backfill. Self-hosted (default): every Workspace goes to the one implicit Organisation. Hosted (decision "Migration" of the spec): one Organisation per Billing Owner holding all their Workspaces; a Workspace
 -- with no recorded Billing Owner goes to its earliest Owner; the demo and a Workspace without any Owner go to the one
 -- implicit Organisation. The person becomes its first Admin. People are never mass-created: only who pays or owns gets one.
 do $$
 begin
+  if hosted_trace_without_flag() then
+    raise exception 'This looks like a hosted Installation but ZIFFR_HOSTED is not set; write it first (spec 0086)';
+  end if;
   perform set_config('ziffr.demo_seed', 'on', true);
 
   create temp table _ws_person on commit drop as
@@ -96,6 +111,23 @@ begin
 
   perform set_config('ziffr.demo_seed', 'off', true);
 end $$;
+
+-- Once an Installation is hosted and has per-payer Organisations, ZIFFR_HOSTED stays: it cannot be deleted or changed away from a
+-- hosted value (modelled on trial_limits_of_cloud_only). The first insert is free, and so is a change while only the implicit
+-- Organisation exists. A default and a product boundary, not a lock against competing offers.
+create function hosted_flag_stays() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.name = 'ZIFFR_HOSTED' and lower(btrim(old.value)) in ('true', '1', 'yes')
+    and (tg_op = 'DELETE' or new.name is distinct from old.name or lower(btrim(new.value)) not in ('true', '1', 'yes'))
+    and exists (select 1 from organisations where not implicit) then
+    raise exception 'ZIFFR_HOSTED cannot be removed or switched off while this Installation has Organisations of its own';
+  end if;
+  return coalesce(new, old);
+end $$;
+revoke execute on function hosted_flag_stays() from public, anon, authenticated;
+create trigger hosted_flag_stays before update or delete on installation_settings
+  for each row execute function hosted_flag_stays();
 
 alter table workspaces alter column organisation_id set not null;
 create index on workspaces (organisation_id);
