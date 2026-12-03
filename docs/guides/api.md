@@ -175,7 +175,7 @@ A key acts on the **Actions** (Questions and Tasks, including the Approvals and 
 | `PATCH /api/v1/actions/{id}` | `actions:write` | `{ "status": "closed" }` or `"open"`: the asker closes or reopens. Never a Self-check. |
 | `POST /api/v1/actions/{id}/done` | `actions:write` | The assignee marks their open Task done, with an optional `{ "note": "..." }` of at most 2,000 characters kept as the Thread's last reply. A Workflow's checklist Task (`purpose: "checklist"`, `metric: null`, `workflow: { id, name }`) is closed by it. |
 | `POST /api/v1/actions/{id}/self-check` | `values:submit` | `{ "decision": "confirm" }` or `{ "decision": "correct", "value": 12 }` on the creator's own value. |
-| `POST /api/v1/actions/{id}/approval` | `values:approve` | `{ "decision": "approve" }` or `{ "decision": "send_back", "comment": "..." }` as the Approver the Workflow names. |
+| `POST /api/v1/actions/{id}/approval` | `values:approve` | `{ "decision": "approve" }` or `{ "decision": "send_back", "comment": "..." }` (the comment is required, at most 1000 characters) as the Approver the Workflow names. |
 
 Each change goes through the one place an Action's state changes, so it sends one **Webhook** event, with the source `api` (or `mcp`).
 

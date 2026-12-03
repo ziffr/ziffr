@@ -394,7 +394,7 @@ export async function correctOwnValue(actor: Actor, actionId: number, value: num
 
 /** The approver sends a value back with what to check. */
 export async function sendValueBack(actor: Actor, actionId: number, comment: string, source: ChangeSource = FROM_APP) {
-  await sendBack(actor.workspaceId, Number(actionId), actor.personId, String(comment ?? "").slice(0, 1000), source);
+  await sendBack(actor.workspaceId, Number(actionId), actor.personId, comment, source);
 }
 
 /** The Metric owner locks or unlocks a period; unlocking needs a reason. */
