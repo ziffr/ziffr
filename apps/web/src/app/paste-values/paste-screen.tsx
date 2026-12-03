@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { MetricPicker } from "./metric-picker";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isActionError } from "@/lib/action-error";
@@ -78,6 +79,8 @@ function approvalWords(rep: PasteReport, done: boolean): string[] {
 export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoice[]; metricId: number | null }) {
   const [text, setText] = useState("");
   const [metricId, setMetricId] = useState<number | null>(opened);
+  // The picker stays out of the way until asked for, and open once a Metric is chosen or the page was opened for one.
+  const [picking, setPicking] = useState(opened !== null);
   const [layout, setLayout] = useState<PasteLayout | null>(null);
   const [leaveOut, setLeaveOut] = useState<Set<string>>(new Set());
   const [asHistory, setAsHistory] = useState<Set<number>>(new Set());
@@ -184,13 +187,14 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
             onPaste={(e) => { const pasted = e.clipboardData.getData("text/plain"); if (!pasted) return; e.preventDefault(); setText(pasted); setLeaveOut(new Set()); read({ text: pasted, leaveOut: new Set() }); }}
           />
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <label className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-2">
-              <span>Only a period and a value? They are for</span>
-              <NativeSelect className="min-w-0 w-full sm:w-auto sm:max-w-xs" value={metricId ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setMetricId(id); read({ metricId: id }); }}>
-                <option value="">no Metric (name it in the cells)</option>
-                {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </NativeSelect>
-            </label>
+            {picking ? (
+              <div className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-2">
+                <span>Only a period and a value? They are for</span>
+                <MetricPicker metrics={metrics} value={metricId} onChange={(id) => { setMetricId(id); read({ metricId: id }); }} />
+              </div>
+            ) : (
+              <Button variant="link" className="h-auto justify-start px-0 text-left whitespace-normal max-sm:min-h-11" onClick={() => setPicking(true)}>Only a period and a value? Choose the Metric</Button>
+            )}
             <Button variant="outline" className={PHONE_BUTTON} disabled={pending || !text.trim()} onClick={() => read()}>Read the paste</Button>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm">

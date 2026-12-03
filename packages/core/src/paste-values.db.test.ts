@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
-import { PASTED_VALUES_PER_DAY, PASTED_VALUES_PER_DAY_IN_DEMO, pastedValueIds, pasteMetrics, previewValues, recordPastedValues, type PasteReport, type PasteRow } from "./paste-values";
+import { PASTED_VALUES_PER_DAY, PASTED_VALUES_PER_DAY_IN_DEMO, pastedValueIds, pasteMetrics, pasteReasons, previewValues, recordPastedValues, type PasteReport, type PasteRow } from "./paste-values";
 import { sourcesView } from "./page-data";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -56,7 +56,7 @@ describe("whose Metrics", () => {
     const text = `\t${cell(ago(2))}\t${cell(ago(1))}\nSignups\t10\t12\nRevenue\t100\t110\nSecret margin\t1\t2`;
     const preview = ok(await previewValues(w.actor(ann, "member"), { text }));
     expect(brief(preview.rows)).toEqual([["B2", "recorded", null], ["C2", "recorded", null], ["B3", "refused", null], ["C3", "refused", null], ["B4", "refused", null], ["C4", "refused", null]]);
-    expect(preview.rows[2]).toMatchObject({ metric: { name: "Revenue" }, detail: "Revenue is not a Metric you submit for." });
+    expect(preview.rows[2]).toMatchObject({ metric: { name: "Revenue" }, detail: "You are not named to send values for Revenue." });
     expect(preview.rows[4]).toMatchObject({ metric: null, detail: "“Secret margin” is not a Metric you can see here." });
     expect(preview.counts).toMatchObject({ recorded: 2, refused: 4 });
     // The unseen Metric's slug and id appear nowhere in what goes back.
@@ -212,7 +212,7 @@ describe("the Metric's rules", () => {
     const derived = await w.metric(sara, { name: "Ratio", formula: "{a} / {b}", sources: [] }); await w.token(derived.id, sara);
     const r = ok(await recordPastedValues(w.actor(sara), { text: `Calls\t${cell(ago(1))}\t1\nRatio\t${cell(ago(1))}\t2` }, quiet()));
     expect(r.rows.map((x) => [x.outcome, x.detail])).toEqual([
-      ["refused", "Calls does not take values from the web form, so it takes no pasted values."],
+      ["refused", "Calls gets its values from Slack, so nothing can be pasted into it."],
       ["refused", "Ratio is a Derived Metric: it is computed, never submitted."],
     ]);
     expect(await valuesOf(slack.id)).toEqual([]);
@@ -369,4 +369,28 @@ describe("the preview and the recording agree", () => {
       { numRuns: 6 },
     );
   }, 900_000);
+});
+
+describe("reasons for the Metric picker", () => {
+  it("explains only Metrics the person sees and cannot paste into, and caps and checks the query", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
+    const mine = await w.metric(sara, { name: "Zeta visits" }); await w.token(mine.id, ann);
+    const fed = await w.metric(sara, { name: "Zeta calls", sources: ["api", "slack"] }); await w.token(fed.id, ann);
+    const seen = await w.metric(sara, { name: "Zeta revenue" }); await w.share(seen.id, ann);
+    const old = await w.metric(sara, { name: "Zeta cash", archived_at: new Date().toISOString() }); await w.token(old.id, ann);
+    await w.metric(sara, { name: "Zeta secret" });
+    const as = w.actor(ann, "member");
+    const r = await pasteReasons(as, "  ZETA ");
+    expect(r.map((x) => [x.name, x.kind, x.text])).toEqual([
+      ["Zeta calls", "closed", "Zeta calls gets its values from a Feed or Slack, so nothing can be pasted into it."],
+      ["Zeta cash", "closed", "Zeta cash is archived. Bring it back to paste values for it."],
+      ["Zeta revenue", "not_sender", "You are not named to send values for Zeta revenue."],
+    ]);
+    expect(JSON.stringify(r)).not.toContain("secret");
+    expect(await pasteReasons(as, "secret")).toEqual([]);
+    expect(await pasteReasons(as, "   ")).toEqual([]);
+    await expect(pasteReasons(as, 5)).rejects.toThrow();
+    for (let i = 0; i < 7; i++) { const m = await w.metric(sara, { name: `Many ${i}`, sources: ["api"] }); await w.share(m.id, ann); }
+    expect(await pasteReasons(as, "many")).toHaveLength(5);
+  });
 });
