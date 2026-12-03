@@ -9,9 +9,9 @@ test("median ignores missing numbers", () => {
 });
 
 test("a job is over budget when first paint or finish is too slow, or unmeasured", () => {
-  const budget = { first: 100, done: 1000 };
+  const budget = { first: 300, done: 1000 };
   assert.equal(judge("glance", { first: 90, done: 900 }, budget).ok, true);
-  assert.deepEqual(judge("metric", { first: 228, done: 397 }, budget).reasons, ["first paint 228 ms is over 100 ms"]);
+  assert.deepEqual(judge("metric", { first: 328, done: 397 }, budget).reasons, ["first paint 328 ms is over 300 ms"]);
   assert.equal(judge("give", { first: 50, done: 1200 }, budget).ok, false);
   assert.equal(judge("thread", { first: null, done: null }, budget).ok, false);
 });

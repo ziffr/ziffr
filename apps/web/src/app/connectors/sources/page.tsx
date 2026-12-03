@@ -33,7 +33,7 @@ export default async function SourcesPage() {
   return (
     <>
       <DesktopOnly path="/connectors/sources" />
-      <p className="mb-6 max-w-prose text-sm text-muted-foreground">Where values come from: a reply in Slack or by mail, a personal form link, or a program through the API. Ziffr checks who sent each one and whether they may submit it.</p>
+      <p className="mb-6 max-w-prose text-sm text-muted-foreground">Where values come from: a reply in Slack or by mail, a form link, or a program through the API. Ziffr checks who sent each one and whether they may submit it.</p>
       {demo && (
         <DemoControls className="mb-6" hint={changes ? "Slack and Mail are played here: send a message as anyone. It goes through the same checks as a real one and is recorded, shared with every visitor until the demo starts fresh. Nothing is sent." : "Slack and Mail are played here: send a message as anyone. It goes through the same checks as a real one, so you can see whether a value would be accepted, rejected or added up. Nothing is saved."}>
           <div className="grid gap-6 lg:grid-cols-2">
@@ -45,7 +45,7 @@ export default async function SourcesPage() {
       <WebFormLog log={by("web_form").log} metricNames={metricNames} />
       <section className="stock rounded-[var(--radius-card)] p-5">
         <h2 className="mb-1 flex items-center gap-2 font-medium"><FileInput className="size-4" /> Form links</h2>
-        <p className="mb-3 text-sm text-muted-foreground">Everyone who submits a metric has a personal form link for it. The link itself is the permission, so nobody needs to sign in.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Everyone who submits a metric has a form link for it. The link itself is the permission, so nobody needs to sign in.</p>
         {forms.length === 0 && <p className="text-sm text-muted-foreground">No form links for you yet. A metric gets them when its owner picks the web form as a source and names who submits.</p>}
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {forms.map((t) => (
@@ -74,7 +74,7 @@ function WebFormLog({ log, metricNames }: { log: IntakeEntry[]; metricNames: Rec
   return (
     <section className="stock mb-6 rounded-[var(--radius-card)] p-5">
       <h2 className="mb-1 font-medium">From the web form</h2>
-      <p className="mb-3 text-sm text-muted-foreground">The latest values sent with a personal form link or pasted from a spreadsheet, newest first.</p>
+      <p className="mb-3 text-sm text-muted-foreground">The latest values sent with a form link or pasted from a spreadsheet, newest first.</p>
       <div className="overflow-x-auto">
         <Table className="w-full text-sm">
           <TableHeader className="whitespace-normal text-left text-xs text-muted-foreground">

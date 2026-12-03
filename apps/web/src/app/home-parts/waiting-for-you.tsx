@@ -27,9 +27,11 @@ function Action({ r, codes }: { r: WaitingRow; codes: Record<string, string> }) 
   const approval = r.kind === "approval" ? /^\/actions\/(\d{1,15})$/.exec(r.path) : null;
   if (r.kind === "values" && r.numbers.length > 1 && r.numbers.length === r.items) return <GiveAllButton numbers={r.numbers.map((n) => ({ slug: n.slug, period: n.period }))} label={r.button} primary={r.overdue} title={r.title} />;
   if (approval) return <ApproveRow actionId={Number(approval[1])} path={r.path} title={r.title} />;
-  // One number: straight to the person's own form link, for this period (no redirect through the Schedule).
-  const code = r.kind === "values" && r.numbers.length === 1 ? codes[r.numbers[0].slug] : undefined;
-  const href = code ? `/submit/${code}?period=${r.numbers[0].period}` : r.path;
+  // One number the person has an own form link for: the same inline field as "Give both", no page change. The server
+  // action behind it is the combined form's (the core's `giveAll`), which sends through that same link and its rules.
+  const code = r.kind === "values" && r.numbers.length === 1 && r.items === 1 ? codes[r.numbers[0].slug] : undefined;
+  if (code) return <GiveAllButton numbers={[{ slug: r.numbers[0].slug, period: r.numbers[0].period }]} label={r.button} primary={r.overdue} title={r.title} />;
+  const href = r.path;
   return (
     <Link href={href} className={cn(buttonVariants({ variant: r.overdue || r.kind !== "values" ? "default" : "outline" }), "max-sm:h-11 max-sm:w-full")}>
       {r.button}<span className="sr-only">: {r.title}</span>

@@ -17,7 +17,7 @@ export function addingWords({ name, contact, webForm, ways }: Adding): string[] 
     ? `${name} does not sign in.${webForm ? " Their form link shows this Metric’s name and description and the current value, and takes theirs." : ""}`
     : `${name} will see this Metric, with its values and history, and can send in its values.`;
   const gets = webForm
-    ? "Ziffr makes them a personal form link for this Metric."
+    ? "Ziffr makes them a form link for this Metric."
     : `This Metric takes no values by Web form: they send them by ${ways.join(" or ") || "no way yet"}.`;
   return [sees, gets];
 }

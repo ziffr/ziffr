@@ -114,7 +114,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
         {a.purpose === "self_check" && isAssignee && a.status === "open" && <SelfCheckBar actionId={a.id} value={obs?.value ?? null} />}
         {sent.length > 0 && (
           <details className="mt-3 text-xs text-muted-foreground">
-            <summary className="cursor-pointer">Sent {sent.length} time{sent.length === 1 ? "" : "s"} through connectors</summary>
+            <summary className="cursor-pointer">Sent {sent.length} time{sent.length === 1 ? "" : "s"}</summary>
             <ul className="mt-1.5 space-y-0.5">
               {sent.map((d) => (
                 <li key={d.id}>{d.kind} to {people[d.recipient_id]?.name.split(" ")[0]} via {CONNECTORS[d.connector as ConnectorId]?.label}{d.external_ref ? ` (${d.external_ref})` : ""}, {formatDistanceToNow(new Date(d.created_at), { addSuffix: true })}</li>

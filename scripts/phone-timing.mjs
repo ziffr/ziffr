@@ -2,11 +2,11 @@
 // The phone timing budget (phone-first ticket #1836; GLOSSARY: Metric, Workspace): the five jobs of the phone walk
 // (docs/guides/phone-screens.md) timed on a PRODUCTION build with a throttled phone: 390x844, touch, 4x CPU, Fast 4G
 // (170 ms, 9 Mbit/s). Dev timings are only relative and are not the gate. A release checklist runs it (CONTRIBUTING.md,
-// "Versions and releases"); it is not part of CI, because a shared runner is too noisy for a 100 ms budget.
+// "Versions and releases"); it is not part of CI, because a shared runner is too noisy for a tight budget.
 //
 //   pnpm --filter @ziffr/web build && pnpm --filter @ziffr/web start        (a production build, with a Workspace that has data)
 //   node scripts/phone-timing.mjs --state owner.json [--url http://localhost:3000] [--runs 5]
-//        [--first 100] [--done 1000] [--glance /] [--give /submit/<code>] [--approve /actions/<id>]
+//        [--first 300] [--done 1000] [--glance /] [--give /submit/<code>] [--approve /actions/<id>]
 //        [--thread /actions/<id>] [--metric /metrics/<id>]
 //
 // --state is a Playwright storage state of a signed-in person (page.context().storageState({ path })); use one who
@@ -15,8 +15,10 @@
 // rather than passing unmeasured. Per job it reports the median of --runs loads (the first, cold one is dropped):
 //   first = first contentful paint (the first visible response), done = the page has stopped changing (a skeleton or
 //   aria-busy region gone, and no change to the page for 800 ms).
-// Exit code 1 when any job's first or done median is over its budget (defaults: 100 ms and 1000 ms, the targets of the
-// phone-first plan), or a page could not be measured. The URL must be localhost or https, and only that origin is visited.
+// Exit code 1 when any job's first or done median is over its budget (defaults: 300 ms and 1000 ms), or a page could
+// not be measured. The first-paint default is 300 ms, not the 100 ms target of the phone-first plan: the emulated Fast 4G
+// adds ~170 ms of latency to every request, so 100 ms can never pass here. 100 ms stays the target for a real phone;
+// pass --first 100 to check against it. The URL must be localhost or https, and only that origin is visited.
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -68,7 +70,7 @@ async function main() {
   if (!args.state || !existsSync(args.state)) throw new Error("--state <storage state file of a signed-in person> is required");
   const base = args.url || "http://localhost:3000";
   const runs = Math.max(2, Number(args.runs || 5));
-  const budget = { first: Number(args.first || 100), done: Number(args.done || 1000) };
+  const budget = { first: Number(args.first || 300), done: Number(args.done || 1000) };
   const { chromium, devices } = createRequire(`${ROOT}apps/web/package.json`)("@playwright/test");
 
   const browser = await chromium.launch();
@@ -87,10 +89,11 @@ async function main() {
 
   /** One load: first contentful paint, and the time the page stopped changing. */
   async function load(path) {
+    // Only a shown placeholder in view counts as busy: a lazy chart below the fold or in a hidden box waits on purpose.
     await page.goto(safeUrl(base, path), { waitUntil: "commit" });
     for (let i = 0; i < 120; i++) {
       await page.waitForTimeout(100);
-      const r = await page.evaluate(() => ({ now: performance.now(), last: window.__last, busy: !!document.querySelector('[aria-busy="true"],[data-slot="skeleton"]'), ready: document.readyState === "complete" })).catch(() => null);
+      const r = await page.evaluate(() => ({ now: performance.now(), last: window.__last, busy: [...document.querySelectorAll('[aria-busy="true"],[data-slot="skeleton"]')].some((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight; }), ready: document.readyState === "complete" })).catch(() => null);
       if (r?.ready && !r.busy && r.now - r.last > QUIET_MS) {
         const first = await page.evaluate(() => Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? NaN));
         return { first: Number.isFinite(first) ? first : null, done: Math.round(r.last) };
@@ -112,7 +115,7 @@ async function main() {
     found.approve ||= actions[0];
     found.thread ||= actions[1] || actions[0];
   }
-  if (!found.metric) found.metric = (await firstLinks("/metrics", "/metrics/")).find((h) => /^\/metrics\/[^/?#]+$/.test(h));
+  if (!found.metric) found.metric = (await firstLinks("/metrics", "/metrics/")).find((h) => /^\/metrics\/(?!new(?:[?#]|$))[^/?#]+$/.test(h));
 
   const results = [];
   for (const job of JOBS) {

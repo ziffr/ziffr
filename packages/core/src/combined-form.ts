@@ -12,7 +12,7 @@ import { COMBINED_MAX } from "./combined-words";
 import { db } from "./db";
 import { noteFieldsOn, submitFormLink } from "./form-submit";
 import { yearStartOf } from "./fiscal-year";
-import { formatValue, RULE_LABEL, SOURCE_LABEL } from "./format";
+import { formatValue, RULE_PLAIN, SOURCE_LABEL } from "./format";
 import { combinedCodeHash } from "./internal/combined-delivery";
 import { normalizeMetric } from "./metric-row";
 import { periodLabel, periodStart, type YearStart } from "./periods";
@@ -149,7 +149,7 @@ async function rowOf(m: Message, f: Figure, style: NumberStyle): Promise<Combine
   }
   return {
     position: f.position, open: true, name: metric.name, description: metric.description ?? "", periodLabel: label, has,
-    rule: RULE_LABEL[metric.submission_rule].toLowerCase(),
+    rule: RULE_PLAIN[metric.submission_rule],
     placeholder: metric.unit || (metric.format === "currency" ? "€" : metric.format === "percent" ? "%" : "Value"),
     standingInFor: await standingInWords(m.ws, f.token),
     answeredOn: f.answeredOn && f.answeredOn !== "web_form" && f.answeredOn in SOURCE_LABEL ? SOURCE_LABEL[f.answeredOn as SourceId] : null,
@@ -208,7 +208,7 @@ async function submitRow(f: Figure | undefined, entry: Entry, effects: Submissio
     const r = await submitFormLink(f.token.code, { value: entry.value, breakdown: entry.breakdown, period: f.period, note: entry.note }, effects);
     // The intake's words for another period speak of a list of periods, which this form does not have, and its words
     // for how a value came speak of a personal link, which this one is not.
-    const detail = r.outcome === "rejected_other_period" ? "Not recorded: type the number alone." : r.detail.replace(" (via personal form link)", "");
+    const detail = r.outcome === "rejected_other_period" ? "Not recorded: type the number alone." : r.detail.replace(" (via web form)", "");
     return { ok: !r.outcome.startsWith("rejected"), detail, ...(r.valueNote?.saved === false || (r.outcome.startsWith("rejected") && entry.note) ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}) };
   } catch (e) {
     // The error's own words only, never what was typed; the other rows go on.

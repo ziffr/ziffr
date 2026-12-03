@@ -243,3 +243,17 @@ describe("SOURCE_LABEL", () => {
     expect(SOURCE_LABEL).toEqual({ slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams" });
   });
 });
+
+describe("RULE_PLAIN", () => {
+  it("says in plain words what a second value for the same period does", async () => {
+    // Imported afresh inside the test so the table counts as covered by it (as the SOURCE_LABEL test above).
+    vi.resetModules();
+    const { RULE_PLAIN } = await import("./format");
+    expect(RULE_PLAIN).toEqual({
+      reject: "a second value is not taken",
+      overwrite: "a new value replaces it",
+      add: "a new value is added to it",
+      keep_both: "a new value is kept next to it",
+    });
+  });
+});
