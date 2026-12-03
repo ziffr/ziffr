@@ -152,6 +152,8 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
+    // Action links end with it too (their hits keep no Workspace and go with the link rows).
+    await db().from("action_links").delete().eq("workspace_id", w.id);
     track({ personId: null, workspaceId: w.id as string }, "trial_ended", { outcome: "expired" });
   }
   return data?.length ?? 0;

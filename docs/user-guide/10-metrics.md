@@ -292,7 +292,7 @@ Under the figures stands the newest [Value Note](#value-notes) of the latest val
 
 The chart draws the Metric's values over time. It opens on the **last 12 months** of a monthly or weekly Metric and on the **last 90 days** of a daily one; where there is older history, **All** above the chart shows every value, and **12 months** or **90 days** goes back. A quarterly or yearly Metric shows all its values. The shaded band is the Target Range, a dashed line is Ziffr's forecast, and a ringed point marks a period that has a question or task.
 
-**Click (on a phone, tap) a point to ask someone about it.** A small box opens, "New Action about" that period, with the value:
+**Click (on a phone, tap) a point to ask someone about it.** On a phone the same words sit under the chart: "Tap a point on the chart to ask someone about it". A small box opens, "New Action about" that period, with the value:
 
 | Option | What it does |
 | --- | --- |

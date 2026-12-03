@@ -335,6 +335,14 @@ export async function allowActionLinksAgain(actor: Actor, personId: string): Pro
   return was;
 }
 
+/** The people in the Workspace whose Action links are off after "This wasn't me": an Owner's list, so the Owner can
+ * allow them again. Only ids of people the Owner already sees on the Members page, no times and no reasons. */
+export async function peopleWithActionLinksOff(actor: Actor): Promise<string[]> {
+  if (actor.key || actor.role !== "owner") throw new Forbidden();
+  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).not("action_links_off_at", "is", null);
+  return (data ?? []).map((m) => String(m.user_id));
+}
+
 /** An Owner reopens a Question that was answered through a link, so the right person can answer it. Not an Approval:
  * a decided value is looked at and corrected in Ziffr. */
 export async function reopenAfterLink(actor: Actor, actionId: number): Promise<void> {

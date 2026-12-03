@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { db } from "./db";
+import { makeActionLink } from "./action-links";
 import { createFeed } from "./feeds";
 import { closeEndedTrials, deleteExpiredTrials, endTrialNow, remindEndingTrials, trialCleanup, trialValuesCsv } from "./trial-end";
 import { forgetStoredSettings } from "./settings-in-effect";
@@ -82,6 +83,25 @@ describe("the end of a trial", () => {
     await closeEndedTrials();
     const { data } = await db().from("access_keys").select("revoked_at").eq("workspace_id", t.id);
     expect(data!.every((k) => k.revoked_at)).toBe(true);
+  });
+
+  it("ends the Action links of a trial when it closes, and no other Workspace's", async () => {
+    const mk = async (hours: number) => {
+      const w = await trial(hours);
+      const m = await w.metric(w.owner);
+      const ben = await w.person("member");
+      await w.token(m.id, ben);
+      const actionId = await w.action({ metric_id: m.id, period_start: "2026-10-01", asker_id: w.owner, assignee_id: ben, question: "Why?" });
+      expect(await makeActionLink(w.id, actionId, w.owner)).not.toBeNull();
+      return w;
+    };
+    const t = await mk(2);
+    const other = await mk(100);
+    await t.setEnd(-1);
+    await closeEndedTrials();
+    const count = async (ws: string) => (await db().from("action_links").select("id", { count: "exact", head: true }).eq("workspace_id", ws)).count;
+    expect(await count(t.id)).toBe(0);
+    expect(await count(other.id)).toBe(1);
   });
 
   it("deletes a trial a week after its end, with its rows, its Contacts and Feeds, and its Owner's sign-in", async () => {
