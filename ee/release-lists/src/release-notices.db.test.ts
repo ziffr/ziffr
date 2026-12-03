@@ -79,6 +79,30 @@ async function active(s: Awaited<ReturnType<typeof setup>>, address: string) {
   return inv;
 }
 
+describe("what the Owner is told", () => {
+  it("counts invited Recipients who have not signed in on their own, and names a failed lookup", async () => {
+    const s = await setup();
+    await active(s, addr("a"));
+    await inviteRecipient(s.actor, s.list.id, addr("p1"), s.deps);
+    await inviteRecipient(s.actor, s.list.id, addr("p2"), s.deps);
+    expect(await getReleaseNoticeStatus(s.actor, s.release.id)).toMatchObject({ sent: 0, waiting: 1, unsignedIn: 2, lapsed: null });
+    const broken = { ...s.deps, resolveTxt: async () => { throw new Error("timeout"); } };
+    forgetLiveDomainChecks();
+    expect(await sendReleaseNotices(s.actor, s.release.id, broken)).toMatchObject({ lapsed: "lookup", sent: 0 });
+    forgetLiveDomainChecks();
+    expect(await sendReleaseNotices(s.actor, s.release.id, { ...s.deps, resolveTxt: async () => [] })).toMatchObject({ lapsed: "domain", sent: 0 });
+  });
+
+  it("publishing the same number for the same period again returns the Release unchanged and tells nobody", async () => {
+    const s = await setup();
+    await active(s, addr("a"));
+    await sendReleaseNotices(s.actor, s.release.id, s.deps);
+    const again = await publishReleaseAndNotify(s.actor, s.list.id, s.metric.id, "Same", s.deps);
+    expect(again).toMatchObject({ id: s.release.id, version: 1, unchanged: true, notices: null });
+    expect(noticesTo(addr("a"))).toHaveLength(1);
+  });
+});
+
 describe("one notice per Recipient per Release", () => {
   it("tells each active Recipient once, however often it runs, and never a pending or revoked one", async () => {
     const s = await setup();
