@@ -4,6 +4,7 @@
 // the ⋯ menu, so the page does not show eight equal buttons (ticket #521). On a phone Edit is in the menu too. The dialogs and slide-overs the menu opens live here, so they outlive it.
 import { useState } from "react";
 import Link from "next/link";
+import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, Bell, Copy, History, LayoutDashboard, PencilLine, Send, Sigma, Trash2 } from "lucide-react";
@@ -55,6 +56,8 @@ export function MetricToolbar(p: MetricToolbarProps) {
   const bringBack = useBringBack(p.metric.id, p.metric.name);
   // A phone's header has no room for another button, so Edit is a menu entry there.
   const phone = useMedia("(max-width: 639px)");
+  // Analyze and Duplicate lead to Desktop-first pages, which a phone is not offered (#1937).
+  const { hides } = usePhoneMenu();
   // Opened from a menu item: wait until the menu has closed and returned focus.
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
   const menu: MenuEntry[] = [
@@ -63,9 +66,9 @@ export function MetricToolbar(p: MetricToolbarProps) {
     ...(p.alert ? [{ label: "Alert me…", icon: <Bell aria-hidden />, onSelect: () => { setTimeout(() => setAlertOpen(true), 0); } }] : []),
     // For someone who submits the Metric: every way to bring its past values in, in one place (paste, template, assistant, system).
     ...(p.record || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
-    { label: "Analyze", icon: <Sigma aria-hidden />, onSelect: () => router.push(`/analyze?add=${p.metric.id}`) },
+    ...(hides("/analyze") ? [] : [{ label: "Analyze", icon: <Sigma aria-hidden />, onSelect: () => router.push(`/analyze?add=${p.metric.id}`) }]),
     // Duplicating creates a Metric, which Guests may not; a Derived Metric's formula does not carry over.
-    ...(p.canDuplicate ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
+    ...(p.canDuplicate && !hides("/metrics/new") ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
     ...(p.dashboards.length || p.canCreateDashboard ? [{ label: "Add to dashboard", icon: <LayoutDashboard aria-hidden />, sub: [
       ...p.dashboards.map((d) => ({ key: d.id, label: d.name, onSelect: () => { void addTo(d); } })),
       ...(p.canCreateDashboard ? [{ key: "new", label: "New dashboard with this Metric", separated: p.dashboards.length > 0, onSelect: () => { void addToNew(); } }] : []),

@@ -1,5 +1,6 @@
 // First Steps, "Set up your Workspace" (spec 0067; GLOSSARY: First Steps, Workspace, Trial Workspace, Workspace Export):
 // the name, and what the browser says about the day and the money, changeable before anything is made.
+import { PhoneAwareLink } from "@/components/phone-menu";
 import { useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { FIRST_STEPS_NAME_FIELD, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
@@ -98,8 +99,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
       {!made && context.importOffered && (
         <p className="mt-4 text-center text-sm">
           {/* A plain link: leaving First Steps loads the page anew, with its own frame. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/welcome/import" className="inline-flex min-h-11 items-center underline underline-offset-4">Coming from another Ziffr? Start from a Workspace Export</a>
+          <PhoneAwareLink full href="/welcome/import" className="inline-flex min-h-11 items-center underline underline-offset-4">Coming from another Ziffr? Start from a Workspace Export</PhoneAwareLink>
         </p>
       )}
     </form>

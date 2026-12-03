@@ -2,7 +2,6 @@
 // A metric's Workflow on its page (GLOSSARY: Workflow, Stand-in, Lock): which one, where the last period is,
 // who stands in for whom, and locking by hand.
 import { shown, unwrap } from "@/lib/action-error";
-import Link from "next/link";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { GitPullRequestArrow, Lock, LockOpen } from "lucide-react";
@@ -17,6 +16,7 @@ import type { FillInOffer } from "@ziffr/core/fill-in-offer";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { FillIn } from "@/app/metrics/[slug]/fill-in";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 const STATE: Record<PeriodState["state"], string> = { asked: "asked, waiting for the value", submitted: "in, not approved yet", approval: "waiting for approval", published: "published", locked: "published and locked" };
 
@@ -43,7 +43,7 @@ export function MetricWorkflow({ metric, workflowId, workflows, period, state, t
         <div className="mt-3 space-y-1 text-xs">
           <p><span className="font-medium">{periodLabel(period, metric.period, yearStart)}</span>, due {formatDate(dueDate(period, metric.period, wf.config))}: {state ? (state.state === "submitted" && state.so_far ? "so far, final after the due date" : STATE[state.state]) : "not started"}.</p>
           {state?.note && <p className="text-muted-foreground">{state.note}</p>}
-          <Link href={`/workflows?id=${wf.id}`} className="underline">Open {wf.name}</Link>
+          <PhoneAwareLink instead={<span>{wf.name}</span>} href={`/workflows?id=${wf.id}`} className="underline">Open {wf.name}</PhoneAwareLink>
         </div>
       )}
       {fillIn && (

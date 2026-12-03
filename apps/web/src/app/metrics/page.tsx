@@ -32,6 +32,7 @@ import { offeredWays } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
 import type { MetricListMark } from "@ziffr/core/metric-list-marks";
 import { format, parseISO } from "date-fns";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What the chip says: "Late" for a value past its Due Date, "Due today", else "Due 4 Dec".
 const dueWords = (d: { date: string; late: boolean }, today: string) => (d.late ? "Late" : d.date === today ? "Due today" : `Due ${format(parseISO(d.date), "d MMM")}`);
@@ -106,12 +107,12 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       sub="Each metric is described once. Its values then arrive by chat, mail, a form link or the API."
       actions={creates ? (
         <>
-          <Link href="/paste-values" className={buttonVariants({ variant: "outline" })}>
+          <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "outline" })}>
             <ClipboardPaste aria-hidden /> Paste values
-          </Link>
-          <Link href="/metrics/new" className={buttonVariants()}>
+          </PhoneAwareLink>
+          <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>
             <Plus aria-hidden /> New metric
-          </Link>
+          </PhoneAwareLink>
         </>
       ) : undefined}
     >
@@ -144,7 +145,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
               <EmptyDescription>{creates ? "Describe your first one, or ask a colleague to share theirs." : "Ask whoever invited you."}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="empty:hidden">
-              {creates && <Link href="/metrics/new" className={buttonVariants()}>New metric</Link>}
+              {creates && <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>New metric</PhoneAwareLink>}
               <FromAPack start />
             </EmptyContent>
           </Empty>

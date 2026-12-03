@@ -4,7 +4,6 @@ import { tellApart } from "@ziffr/core/metric-names";
 import { useEnsure, useSeriesReady } from "@/canvas/series-store";
 import { inUse } from "@ziffr/core/metric-row";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
-import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkCheck, ChartLine, Check, GripVertical, Info, LayoutTemplate, Plus, Search, Sigma, X } from "lucide-react";
@@ -29,6 +28,7 @@ import { BROWSE_TEMPLATES, TemplateBrowser } from "./template-browser";
 import { useSlideOver } from "./slide-over-host";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 import { useFreeLayouts } from "@/decks/slide-license";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 /** What a Preview in the Pool shows: a drawing with the name and a line under it, or (`whole`) a body of its own. */
 type Shown = { key: string; draw: () => React.ReactNode; name: string; blurb?: string; whole?: boolean };
@@ -197,7 +197,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
           ))}
           {metrics.length === 0 && (
             <p className="px-2 py-1 text-xs text-muted-foreground">
-              {q ? "No metric matches." : <>No metrics yet. <Link href="/metrics/new" className="underline">Describe your first one</Link>; metrics teammates share with you show up here too.</>}
+              {q ? "No metric matches." : <>No metrics yet. <PhoneAwareLink plain href="/metrics/new" className="underline">Describe your first one</PhoneAwareLink>; metrics teammates share with you show up here too.</>}
             </p>
           )}
         </Section>

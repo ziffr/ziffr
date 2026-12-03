@@ -3,6 +3,7 @@
 // Metric's past values in, easiest first, so nobody has to know which page or tool does it: paste or upload a spreadsheet,
 // fill in a template, ask their own assistant, or have another system send them. Each card says in a sentence what it is and
 // does one thing; the dialog holds no data and records nothing itself.
+import { usePhoneMenu } from "@/components/phone-menu";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bot, ClipboardPaste, Download, FileSpreadsheet, Plug } from "lucide-react";
@@ -34,9 +35,12 @@ function Way({ icon, title, children, action }: { icon: React.ReactNode; title: 
 /** The dialog opened by the ⋯ menu's "Fill past periods…". `onAssistant` opens the text for the person's own assistant. */
 export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }: { metric: { id: number; name: string; slug: string }; ways: FillPastWays; /** Where it was opened from, so the paste page leads back there. */ from?: "analyze"; open: boolean; onOpenChange: (open: boolean) => void; onAssistant: () => void }) {
   const router = useRouter();
+  // A phone is not offered the ways that end on a Desktop-first page (#1937); a computer sees them all.
+  const { hides } = usePhoneMenu();
   const [pending, start] = useTransition();
   const [downloaded, setDownloaded] = useState(false);
   const pasteHref = `/paste-values?metric=${encodeURIComponent(metric.slug)}${from ? `&from=${from}` : ""}`;
+  const offer = { ...ways, paste: ways.paste && !hides(pasteHref), system: ways.system && !hides("/connectors/send") };
   const download = () => start(async () => {
     try {
       const r = unwrap(await pasteTemplateFile({ kind: "history", metricId: metric.id })) as { fileName: string; text: string; periods: number };
@@ -57,13 +61,13 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
         <div className={SCROLLING_DIALOG_BODY}>
           <p className="text-sm text-muted-foreground">Pick the way that suits where your numbers are. Whichever you choose, Ziffr checks every value as it checks any other, and shows what each would do before it records.</p>
           <ul className="space-y-2">
-            {ways.paste && (
+            {offer.paste && (
               <Way icon={<ClipboardPaste className="size-5" />} title="Paste or upload a spreadsheet"
                 action={<Button size="sm" onClick={() => router.push(pasteHref)}>Open Paste history</Button>}>
                 Copy the cells from Excel or Google Sheets, or drop a CSV or Excel file. Ziffr reads the layout for you.
               </Way>
             )}
-            {ways.paste && (
+            {offer.paste && (
               <Way icon={<FileSpreadsheet className="size-5" />} title="Fill in a template"
                 action={downloaded
                   ? <Button size="sm" onClick={() => router.push(pasteHref)}>Bring it back</Button>
@@ -71,13 +75,13 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
                 {downloaded ? "Fill in the numbers in your spreadsheet, then paste or upload them in Paste history." : "A file that already lists the periods without a value, to fill in your spreadsheet and bring back."}
               </Way>
             )}
-            {ways.assistant && (
+            {offer.assistant && (
               <Way icon={<Bot className="size-5" />} title="Ask my assistant"
                 action={<Button size="sm" variant="outline" onClick={() => { onOpenChange(false); setTimeout(onAssistant, 0); }}>Get the text</Button>}>
                 A text for an assistant that is connected to Ziffr and can read where your numbers are. It shows you a table first.
               </Way>
             )}
-            {ways.system && (
+            {offer.system && (
               <Way icon={<Plug className="size-5" />} title="Send from another system"
                 action={<Button size="sm" variant="outline" onClick={() => router.push("/connectors/send")}>See how</Button>}>
                 Keep it filled from Google Sheets, Excel, Stripe or HubSpot, or send values from a program.
