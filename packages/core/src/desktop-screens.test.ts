@@ -7,7 +7,7 @@ import { SCREEN_LINK_SUBJECT, screenLinkLimitWords, screenLinkText } from "./scr
 describe("desktopScreen", () => {
   it.each([
     "/dashboards/12", "/decks/3", "/workflows", "/workflows?id=4", "/connectors/send", "/connectors/sources", "/connectors/who-gets-what",
-    "/settings/packs", "/settings/packs/new", "/settings/packs/drafts/0f8fad5b-d9cb-469f-a165-70867728950e", "/settings/library/playground", "/installation", "/installation/feedback", "/analyze", "/metrics/new",
+    "/settings/packs", "/settings/packs/new", "/settings/packs/drafts/0f8fad5b-d9cb-469f-a165-70867728950e", "/settings/library/playground", "/installation", "/installation/feedback", "/installation/users", "/installation/security/keys", "/paste-values", "/sources", "/analyze", "/metrics/new",
     "/welcome/import", "/welcome/import/0f8fad5b-d9cb-469f-a165-70867728950e",
   ])("knows %s", (path) => {
     expect(desktopScreen(path)?.name).toBeTruthy();

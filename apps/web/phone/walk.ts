@@ -46,7 +46,6 @@ export const WALK: Record<string, Walk> = {
   // A link is made only when a message goes, and the demo sends none: the page a dead link shows is walked.
   "/submit/all/[code]": { open: "/submit/all/gone", sees: "This link does not work", signedOut: true },
   "/schedule/submit/[slug]": { skip: REDIRECT },
-  "/paste-values": { open: "/paste-values", sees: /paste/i },
   "/send": { open: "/send", sees: "Send a value" },
   "/schedule": { open: "/schedule", sees: "Schedule" },
   "/actions": { skip: REDIRECT },

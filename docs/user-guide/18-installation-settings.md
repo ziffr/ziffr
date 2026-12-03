@@ -18,7 +18,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
-Old links such as `/installation#mail` still work: the Overview sends them to the page that now holds that section. Every page answers "not found" to everyone who is not an Installation Admin. The pages are made for a larger screen; they only need not break on a phone.
+Old links such as `/installation#mail` still work: the Overview sends them to the page that now holds that section. Every page answers "not found" to everyone who is not an Installation Admin. The pages are made for a larger screen: with the phone block on, a phone says "This page needs a larger screen." for each.
 
 The lists on these pages are tables in Ziffr's common look, and the choices are the same selects as in a Workspace.
 
@@ -34,7 +34,7 @@ This is more than an Installation Admin saw before these pages: the list of User
 
 ## Becoming the first Installation Admin
 
-On a phone the Installation settings and the Feedback review say at the top that they are easier on a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
+With the phone block on, every Installation page says on a phone that it needs a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
 A new Ziffr has no Installation Admin. Until it has one, it writes a **setup code** to its server log each time it starts, such as `K7Q2-M9XD-4HRT-BW3N`.
 
