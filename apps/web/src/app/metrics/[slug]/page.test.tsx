@@ -43,8 +43,10 @@ vi.mock("@ziffr/core/undo-offer", () => ({ undoOffers: async () => [] }));
 vi.mock("./alert-me", () => ({ alertMeData: async () => null }));
 vi.mock("@ziffr/core/fill-in-offer", () => ({ fillInOffer: async () => null, guestStandIns: async () => [] }));
 vi.mock("@ziffr/core/paste-values", () => ({ pastedValueIds: async () => [] }));
-vi.mock("@ziffr/core/metrics", () => ({ canEditMetric: async () => true }));
-vi.mock("@ziffr/core/submitted-names", () => ({ otherNamesOfMetrics: async () => new Map() }));
+const canEditMetric = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@ziffr/core/metrics", () => ({ canEditMetric }));
+const otherNamesOfMetrics = vi.hoisted(() => vi.fn(async (_actor: unknown, ids: number[]) => new Map(ids.map((id) => [id, ["Ergebnis"]]))));
+vi.mock("@ziffr/core/submitted-names", () => ({ otherNamesOfMetrics }));
 vi.mock("@ziffr/core/prompt-preview", () => ({ nextPromptWays: async () => ({}), askingStops: async () => ({ mine: [], people: [], nobody: false }) }));
 vi.mock("@ziffr/core/metric-owner", () => ({ handOverChoices: async () => [] }));
 vi.mock("@ziffr/core/feed-template-download", () => ({ feedTemplates: () => [] }));
@@ -67,6 +69,19 @@ function given(node: unknown, out: string[] = [], met = new Set<unknown>()): str
   else for (const [k, v] of Object.entries(node)) { out.push(k); given(v, out, met); }
   return out;
 }
+
+describe("the Other names of a Metric", () => {
+  it("show on the Settings tab for a viewer who may not edit, and are read on no other tab", async () => {
+    const draw = (tab: string) => MetricPage({ params: Promise.resolve({ slug: "result" }), searchParams: Promise.resolve({ tab }) });
+    canEditMetric.mockResolvedValue(false);
+    otherNamesOfMetrics.mockClear();
+    for (const tab of ["overview", "analysis", "targets", "history"]) await draw(tab);
+    expect(otherNamesOfMetrics).not.toHaveBeenCalled();
+    expect(given(await draw("settings")).join("\n")).toContain("Ergebnis");
+    expect(otherNamesOfMetrics).toHaveBeenCalledTimes(1);
+    canEditMetric.mockResolvedValue(true);
+  });
+});
 
 describe("the Metric page of a Derived Metric with an input the viewer does not see", () => {
   it.each(["overview", "analysis", "targets", "history", "settings"])("hands its parts nothing that names it (%s tab)", async (tab) => {

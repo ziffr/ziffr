@@ -216,8 +216,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
   const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
-  // Other Names go to the browser only for the Edit details form of someone who may change them.
-  const otherNames = canEdit && tab === "settings" ? (await otherNamesOfMetrics(actor, [metric.id])).get(metric.id) ?? [] : [];
+  // Other Names are shared by everyone who sees the Metric (the core refuses one it hides), read only for the Settings tab: they show there, and fill the Edit details form of someone who may change them. Never on a View Link or in a Snapshot.
+  const otherNames = tab === "settings" ? (await otherNamesOfMetrics(actor, [metric.id])).get(metric.id) ?? [] : [];
   const createdNote = await createdNoteFor(sp.created, canEdit, actor, metric.id);
   const tagsLeftOff = sp.created && canEdit ? await tagsLeftOffEntry(actor, metric.id) : [];
 
@@ -363,10 +363,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <PageCard title="Description" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title="Details" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
               <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
+              {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
               <div className="col-span-2">
                 <dt className="text-muted-foreground">{CALCULATION_NOTE_LABEL}</dt>
                 <dd className="mt-1">
