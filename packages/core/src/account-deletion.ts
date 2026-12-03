@@ -10,6 +10,8 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
 import { isInstallationAdmin, serverAdminAddresses } from "./installation-admins";
+import { erasePerson } from "./erase-person";
+import { removeMember } from "./handover";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { ServerFault } from "./server-fault";
 
@@ -21,6 +23,10 @@ export const DELETION_CODE_MINUTES = 30;
 export const DELETION_CODE_TRIES = 5;
 /** Seconds before another code may be asked for. */
 const CODE_GAP_SECONDS = 60;
+/** Codes one person may ask for in a day. */
+export const DELETION_CODES_PER_DAY = 5;
+/** Minutes a started run holds the request, so two runs at once do not both erase. */
+const RUN_LEASE_MINUTES = 10;
 
 const FAILED = "Ziffr could not do that. Try again.";
 const codeHash = (personId: string, code: string) => createHash("sha256").update(`ziffr-delete-account:${personId}:${code}`).digest("hex");
@@ -54,8 +60,8 @@ function personOnly(actor: Actor): string {
 }
 
 /** The only Installation Admin of an Installation other people use is refused: they name another first. */
-async function onlyAdminOthersUse(actor: Actor, personId: string): Promise<boolean> {
-  if (!(await isInstallationAdmin(actor))) return false;
+async function onlyAdminOthersUse(personId: string): Promise<boolean> {
+  if (!(await isInstallationAdmin({ personId }))) return false;
   const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
   const mine = ((me?.email as string | null) ?? "").toLowerCase();
   if (serverAdminAddresses().some((a) => a !== mine)) return false;
@@ -69,7 +75,11 @@ async function onlyAdminOthersUse(actor: Actor, personId: string): Promise<boole
  * their own Memberships and the Workspace names they already see. Refused in the demo. */
 export async function planAccountDeletion(actor: Actor): Promise<AccountDeletionPlan> {
   refuseInDemo(actor);
-  const personId = personOnly(actor);
+  return planFor(personOnly(actor));
+}
+
+/** The plan for one person: the same rules for the page and for the job that runs the deletion, which decides again. */
+async function planFor(personId: string): Promise<AccountDeletionPlan> {
   const { data: mine, error } = await db().from("memberships").select("workspace_id, role, workspaces(name)").eq("user_id", personId);
   if (error) throw new ServerFault(FAILED);
   const ids = (mine ?? []).map((m) => m.workspace_id as string);
@@ -87,7 +97,7 @@ export async function planAccountDeletion(actor: Actor): Promise<AccountDeletion
   }).sort((a, b) => a.name.localeCompare(b.name));
   const owned = rows.filter((r) => r.role === "owner");
   const base = { waitDays: DELETION_WAIT_DAYS, owned, leaving: rows.filter((r) => r.role !== "owner") };
-  if (await onlyAdminOthersUse(actor, personId)) return { ...base, path: null, blocked: "You are the only Installation Admin and other people use this Installation. Add another Installation Admin first." };
+  if (await onlyAdminOthersUse(personId)) return { ...base, path: null, blocked: "You are the only Installation Admin and other people use this Installation. Add another Installation Admin first." };
   if (owned.length) return { ...base, path: null, blocked: "You own a Workspace. Make someone else its Owner or delete it first." };
   return { ...base, path: rows.some((r) => r.shared) ? "later" : "now", blocked: null };
 }
@@ -102,20 +112,36 @@ export async function requestAccountDeletion(actor: Actor, transport?: MailTrans
   const { data: who } = await db().from("profiles").select("email, auth_user_id").eq("id", personId).maybeSingle();
   const address = (who?.email as string | null) ?? null;
   if (!address || !who?.auth_user_id) throw new Refused("Ziffr has no address to send the code to.");
-  const { data: last } = await db().from("account_deletions").select("asked_at, confirmed_at").eq("person_id", personId).maybeSingle();
-  if (last?.confirmed_at) throw new Refused("Your account is already waiting to be deleted. Keep it first if you changed your mind.");
-  if (last && Date.now() - new Date(last.asked_at as string).getTime() < CODE_GAP_SECONDS * 1000) throw new Refused("A code was just sent. Wait a minute before asking for another.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const { error } = await db().from("account_deletions").upsert({
-    person_id: personId, asked_at: new Date().toISOString(), code_hash: codeHash(personId, code),
-    code_expires_at: new Date(Date.now() + DELETION_CODE_MINUTES * 60_000).toISOString(), tries: 0,
-    path: null, confirmed_at: null, run_at: null,
-  });
-  if (error) throw new ServerFault(FAILED);
+  const now = new Date();
+  const fresh = {
+    asked_at: now.toISOString(), code_hash: codeHash(personId, code),
+    code_expires_at: new Date(now.getTime() + DELETION_CODE_MINUTES * 60_000).toISOString(), tries: 0,
+  };
+  const { data: last } = await db().from("account_deletions").select("asked_at, confirmed_at, codes_sent, codes_since").eq("person_id", personId).maybeSingle();
+  if (last?.confirmed_at) throw new Refused("Your account is already waiting to be deleted. Keep it first if you changed your mind.");
+  const JUST_SENT = "A code was just sent. Wait a minute before asking for another.";
+  if (!last) {
+    // A second request at the same moment hits the primary key, and is refused like one inside the minute.
+    const { error } = await db().from("account_deletions").insert({ person_id: personId, ...fresh, codes_sent: 1, codes_since: now.toISOString() });
+    if (error) throw error.code === "23505" ? new Refused(JUST_SENT) : new ServerFault(FAILED);
+  } else {
+    const dayOver = now.getTime() - new Date(last.codes_since as string).getTime() >= 86_400_000;
+    if (!dayOver && (last.codes_sent as number) >= DELETION_CODES_PER_DAY) throw new Refused("Too many codes today. Try again tomorrow.");
+    // The minute is claimed in the update itself (only a row asked for before the gap, and still as read, is changed), so two
+    // requests at once cannot both send a code.
+    const { data: claimed, error } = await db().from("account_deletions")
+      .update({ ...fresh, codes_sent: dayOver ? 1 : (last.codes_sent as number) + 1, codes_since: dayOver ? now.toISOString() : last.codes_since })
+      .eq("person_id", personId).is("confirmed_at", null).eq("asked_at", last.asked_at as string)
+      .lt("asked_at", new Date(now.getTime() - CODE_GAP_SECONDS * 1000).toISOString()).select("person_id");
+    if (error) throw new ServerFault(FAILED);
+    if (!claimed?.length) throw new Refused(JUST_SENT);
+  }
   try {
     await sendMail({ to: address, subject: "Your code to delete your Ziffr account", text: `Your code is ${code}. It works for ${DELETION_CODE_MINUTES} minutes.\n\nType it where you asked to delete your account. If this was not you, ignore this email: nothing is deleted without the code.` }, null, transport);
   } catch {
-    await db().from("account_deletions").delete().eq("person_id", personId).is("confirmed_at", null);
+    // The row stays, so the day's count does; the code that was never delivered ends.
+    await db().from("account_deletions").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", personId).is("confirmed_at", null);
     throw new Refused("The code could not be sent. Try again later.");
   }
 }
@@ -129,18 +155,19 @@ export async function confirmAccountDeletion(actor: Actor, typed: string): Promi
   const { data: row } = await db().from("account_deletions").select("code_hash, code_expires_at, tries, confirmed_at").eq("person_id", personId).maybeSingle();
   if (!row || row.confirmed_at) throw new Refused("Ask for a code first.");
   if (row.tries >= DELETION_CODE_TRIES || new Date(row.code_expires_at as string).getTime() < Date.now()) {
-    await db().from("account_deletions").delete().eq("person_id", personId).is("confirmed_at", null);
+    // The row stays (it holds the day's count of codes); the code is no use, and a new one replaces it.
     throw new Refused("That code has ended. Ask for a new one.");
   }
-  // Spend the try first, on the value read, so two guesses at once cannot both count as one.
-  const { data: spent, error } = await db().from("account_deletions").update({ tries: row.tries + 1 }).eq("person_id", personId).eq("tries", row.tries).is("confirmed_at", null).select("person_id");
+  // Spend the try first, on the value read and on the code it belongs to, so two guesses at once cannot both count as one
+  // and a code sent just now is never checked against an old hash.
+  const { data: spent, error } = await db().from("account_deletions").update({ tries: row.tries + 1 }).eq("person_id", personId).eq("tries", row.tries).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
   if (error) throw new ServerFault(FAILED);
   if (!spent?.length) throw new Refused("Try again.");
   const given = Buffer.from(codeHash(personId, String(typed ?? "").replace(/\D/g, "").slice(0, 6)));
   const real = Buffer.from(row.code_hash as string);
   if (given.length !== real.length || !timingSafeEqual(given, real)) throw new Refused("That code is not right.");
   const runAt = new Date(Date.now() + (plan.path === "later" ? DELETION_WAIT_DAYS * 86_400_000 : 0)).toISOString();
-  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt }).eq("person_id", personId).is("confirmed_at", null).select("person_id");
+  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
   if (e2 || !done?.length) throw new ServerFault(FAILED);
   return { path: plan.path, runAt };
 }
@@ -156,6 +183,92 @@ export async function myAccountDeletion(actor: Actor): Promise<{ runAt: string; 
 export async function keepMyAccount(actor: Actor): Promise<void> {
   refuseInDemo(actor);
   const personId = personOnly(actor);
-  const { error } = await db().from("account_deletions").delete().eq("person_id", personId);
+  // The row stays: it holds the day's count of codes, so asking, keeping and asking again cannot flood codes. Only the
+  // confirmation and the code end.
+  const { error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", personId);
   if (error) throw new ServerFault(FAILED);
+}
+
+/** What one run of the job did. */
+export type DeletionRun = "erased" | "refused" | "failed" | "busy" | "none";
+
+/** One line in the Installation's audit: the kind and the ids, never a name or an address. */
+async function auditIds(kind: string, personId: string): Promise<void> {
+  const { error } = await db().from("installation_audit_events").insert({ actor_id: personId.slice(0, 64), actor_name: "Ziffr", kind, subject: personId });
+  if (error) console.error(`Installation audit: could not record ${kind}`);
+}
+
+/** The longest-standing Owner of a Workspace besides the person: who takes over what they leave. Null when there is none. */
+async function takingOver(workspaceId: string, personId: string): Promise<string | null> {
+  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", personId).order("created_at").limit(1);
+  if (error) throw new ServerFault(FAILED);
+  return (data?.[0]?.user_id as string | undefined) ?? null;
+}
+
+/**
+ * Runs one confirmed deletion (spec 0071). It decides again, as the plan does: a person who owns a Workspace is never
+ * erased (no automatic succession, spec 0084 decision 19), so the request ends with its reason recorded and nothing is
+ * erased. Otherwise it signs them out everywhere, removes them from each Workspace through the hand-over of removing a
+ * member, and calls `erasePerson`. Each step can run twice; a failed run is retried by the next one (the request stays),
+ * and the audit line names ids only. Called by the job; it is never reachable by a person or a key.
+ */
+export async function runAccountDeletion(personId: string): Promise<DeletionRun> {
+  const { data: row, error } = await db().from("account_deletions").select("person_id").eq("person_id", personId).not("confirmed_at", "is", null).maybeSingle();
+  if (error) throw new ServerFault(FAILED);
+  if (!row) return "none";
+  // One run at a time: the lease is claimed in the update itself.
+  const now = Date.now();
+  const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();
+  const { data: claimed, error: e1 } = await db().from("account_deletions").update({ run_started_at: new Date(now).toISOString() })
+    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
+  if (e1) throw new ServerFault(FAILED);
+  if (!claimed?.length) return "busy";
+  const stop = async (why: "owns_workspace" | "only_admin" | "failed", ends: boolean): Promise<DeletionRun> => {
+    // A refusal ends the confirmation (nothing is erased and the job does not come back); a failure keeps it for the next run.
+    await db().from("account_deletions").update(ends ? { refused: why, path: null, confirmed_at: null, run_at: null, run_started_at: null } : { refused: why, run_started_at: null }).eq("person_id", personId);
+    await auditIds(`account_deletion.${why === "failed" ? "failed" : "refused"}`, personId);
+    return why === "failed" ? "failed" : "refused";
+  };
+  try {
+    const plan = await planFor(personId);
+    if (plan.owned.length) return await stop("owns_workspace", true);
+    if (plan.blocked) return await stop("only_admin", true);
+    const { data: who } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
+    if (who?.auth_user_id) {
+      const { error: out } = await db().rpc("sign_out_everywhere", { p_user: who.auth_user_id as string });
+      if (out) throw new ServerFault(FAILED);
+    }
+    for (const w of plan.leaving) {
+      // The plan was read a moment ago: if they became an Owner here since, they are not removed and not erased.
+      const { data: nowRole, error: er } = await db().from("memberships").select("role").eq("workspace_id", w.workspaceId).eq("user_id", personId).maybeSingle();
+      if (er) throw new ServerFault(FAILED);
+      if (!nowRole) continue; // already out of this Workspace: nothing to remove
+      if (nowRole.role === "owner") return await stop("owns_workspace", true);
+      const successor = await takingOver(w.workspaceId, personId);
+      if (!successor) throw new ServerFault(FAILED);
+      // The successor acts as an Admin, never as an Owner: the hand-over then refuses, inside its own row lock, to remove
+      // someone who became an Owner after the re-read above (a promotion in between changes nothing).
+      try {
+        await removeMember({ personId: successor, workspaceId: w.workspaceId, role: "admin" }, personId, successor);
+      } catch (e) {
+        // Only the database's own Owner refusal means "owns a Workspace"; any other Forbidden is a failure to retry.
+        if (e instanceof Forbidden && /Only Owners remove an Owner/.test(e.message)) return await stop("owns_workspace", true);
+        throw e;
+      }
+    }
+    await erasePerson({ personId });
+  } catch {
+    return await stop("failed", false);
+  }
+  await auditIds("account_deletion.done", personId);
+  return "erased";
+}
+
+/** The job: runs every confirmed deletion whose day has come, one after another. Answers only the counts. */
+export async function runDueAccountDeletions(): Promise<Record<DeletionRun, number>> {
+  const counts: Record<DeletionRun, number> = { erased: 0, refused: 0, failed: 0, busy: 0, none: 0 };
+  const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).order("refused", { ascending: true, nullsFirst: true }).order("run_at", { ascending: true }).limit(50);
+  if (error) throw new ServerFault(FAILED);
+  for (const r of data ?? []) counts[await runAccountDeletion(r.person_id as string).catch(() => "failed" as const)]++;
+  return counts;
 }

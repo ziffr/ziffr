@@ -21,7 +21,7 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/settings/packs/new", "Create a Pack", "A Pack is picked from many dashboards, decks and Metrics, which needs room."),
   screen(`/settings/packs/drafts/${UUID}(/(about|questions|preview|publish(/send)?))?`, "a Pack Draft", "A Pack is put together from many things, which needs room."),
   screen("/settings/library/playground", "the Playground", "A View Design is written beside its drawing, which needs room."),
-  screen("/installation(/(users|workspaces|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|security/(administrators|keys|practice)))?", "the Installation settings", "Installation admin pages need a larger screen: they are long, with addresses and keys to copy in."),
+  screen("/installation(/((users|workspaces)(/[^/?#]+)?|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|security/(administrators|keys|practice)))?", "the Installation settings", "Installation admin pages need a larger screen: they are long, with addresses and keys to copy in."),
   screen("/paste-values", "Paste values", "Pasting values copies cells from a spreadsheet, which is done on a computer."),
   screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),
   screen("/metrics/new", "New metric", "A new Metric has many fields to fill in."),

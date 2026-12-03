@@ -71,6 +71,8 @@ export const ROUTE_TIERS = {
   "/settings/your-webhooks": "phone-ok",
   "/installation/users": "desktop-first",
   "/installation/workspaces": "desktop-first",
+  "/installation/users/[id]": "desktop-first",
+  "/installation/workspaces/[id]": "desktop-first",
   "/installation/health": "desktop-first",
   "/installation/feature-access": "desktop-first",
   "/installation/announcements": "desktop-first",
