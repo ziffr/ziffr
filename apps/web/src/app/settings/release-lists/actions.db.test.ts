@@ -10,7 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }
 // The signed-in person stands in: sessions are proven in sign-in's own tests.
 const acting: { actor: Actor | null } = { actor: null };
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => acting.actor }));
-import { addMetric, checkDomain, makeList, previewAddMetric, publish, releaseDomain, sendNoticesAgain, startDomain, withdraw } from "./actions";
+import { addMetric, checkDomain, eraseRecipient, hideEverything, invite, revokeAccess, makeList, previewAddMetric, publish, releaseDomain, sendNoticesAgain, startDomain, withdraw } from "./actions";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -26,6 +26,7 @@ describe("Release Lists actions", () => {
       const answers = [
         await startDomain("example.test"), await checkDomain(), await releaseDomain(), await makeList("Board"),
         await previewAddMetric(ID, 1), await addMetric(ID, 1, true), await publish(ID, 1, "New"), await withdraw(ID, "Wrong"), await sendNoticesAgain(ID),
+        await invite(ID, "reader@example.test"), await revokeAccess(ID, true), await hideEverything(ID), await eraseRecipient(ID),
       ];
       for (const a of answers) expect(a).toEqual({ error: "Only an Owner can do this." });
     }
@@ -43,5 +44,14 @@ describe("Release Lists actions", () => {
     refused(await publish(ID, 1, "r".repeat(501)));
     refused(await withdraw("../etc", "Wrong"));
     refused(await sendNoticesAgain("not-an-id"));
+    refused(await invite("not-an-id", "reader@example.test"));
+    refused(await invite(ID, ""));
+    refused(await invite(ID, `${"a".repeat(250)}@example.test`));
+    refused(await invite(ID, "a@example.test, b@example.test"));
+    refused(await invite(ID, "a@example.test\nBcc: b@example.test"));
+    refused(await invite(ID, "no-at-sign"));
+    refused(await revokeAccess("../etc", false));
+    refused(await hideEverything("not-an-id"));
+    refused(await eraseRecipient("not-an-id"));
   });
 });

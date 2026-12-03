@@ -164,6 +164,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   "reaches-outside": [
     "settings/release-lists/actions:addMetric",
     "settings/release-lists/actions:checkDomain",
+    "settings/release-lists/actions:revokeAccess",
+    "settings/release-lists/actions:hideEverything",
+    "settings/release-lists/actions:eraseRecipient",
     "settings/release-lists/actions:makeList",
     "settings/release-lists/actions:releaseDomain",
     "settings/release-lists/actions:startDomain",
@@ -247,6 +250,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // Messages: email, Slack, Telegram, an invitation, a Webhook.
   sends: [
     "settings/release-lists/actions:publish",
+    "settings/release-lists/actions:invite",
     "settings/release-lists/actions:sendNoticesAgain",
     "connector-actions:connectSlack",
     "submitter-actions:addSubmitter",
