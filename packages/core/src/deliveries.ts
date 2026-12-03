@@ -95,7 +95,7 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   // A Task or Question given to someone is also told to the Webhooks, even to oneself: it is in the Workspace either way.
   if (input.kind === "question" || input.kind === "task") await announceNewAction(input.actionId, input.source ?? FROM_APP);
   if (input.senderId === input.recipientId) return;
-  const { data: found } = await db().from("actions").select("id, kind, question, period_start, due_date, workspace_id, metric_id, workflow_id").eq("id", input.actionId).single();
+  const { data: found } = await db().from("actions").select("id, kind, question, period_start, due_date, workspace_id, metric_id, workflow_id, purpose, assignee_id").eq("id", input.actionId).single();
   if (!found) return;
   const [a] = await openRows("actions", found.workspace_id, [found]);
   // A question that does not open (changed in the database, or under a destroyed key) is not sent at all.
@@ -127,7 +127,8 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
     kind: input.kind,
     action: { id: a.id, kind: a.kind, question: a.question, metric: about.name, period: about.period, due: a.due_date },
     sender, recipient, text: input.text, correction: input.correction == null ? null : String(input.correction),
-    link: linkTo(`/actions/${a.id}`), ref, repliesReturn: repliesReturn(via, a.workspace_id, await settingsInEffect()),
+    // An open Approval's task goes to its Approver with the Approve panel open; the id is the only thing in the path, and opening it acts on nothing.
+    link: linkTo(`/actions/${a.id}${a.purpose === "approval" && input.kind === "task" && a.assignee_id === recipient.id ? "?do=approve" : ""}`), ref, repliesReturn: repliesReturn(via, a.workspace_id, await settingsInEffect()),
   });
   const mail_state = await initialDeliveryState(via, a.workspace_id, recipient.id);
   const d = await insertDelivery(a.workspace_id, {

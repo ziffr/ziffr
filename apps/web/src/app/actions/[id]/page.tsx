@@ -36,8 +36,10 @@ function whatAccepting(does: { refused: string | null; change: { before: number 
   return <>Accepting adds it: <span className="fig">{fv(c.before)}</span> becomes <span className="fig font-semibold">{fv(c.after)}</span>.</>;
 }
 
-export default async function ActionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ActionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ do?: string }> }) {
   const id = Number((await params).id);
+  // "?do=send-back" (from a message) opens the Send back panel; any other value opens nothing. Reading it acts on nothing.
+  const openPanel = (await searchParams).do === "send-back" ? "back" : "choose";
   // Only an Action the viewer may read, with its Thread (GLOSSARY: Thread), decided in the core: the value it is
   // about, and the periods around it only for a viewer who sees the Metric (ticket 323).
   // "View as" exists only in the demo: elsewhere nobody can answer as someone else, so the hint is left out.
@@ -99,7 +101,7 @@ export default async function ActionPage({ params }: { params: Promise<{ id: str
         )}
         {!deciding && noteBlock}
         {deciding && m && (
-          <ApprovalBar actionId={a.id} current={obs?.value ?? null}>
+          <ApprovalBar actionId={a.id} current={obs?.value ?? null} start={openPanel}>
             {obs ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 <dt className="text-muted-foreground">Value</dt><dd className="fig text-base font-semibold">{formatValue(m, obs.value, numberStyle)}</dd>
