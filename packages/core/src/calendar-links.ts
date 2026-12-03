@@ -104,13 +104,13 @@ export async function fetchCalendar(secret: unknown, origin: string, now = new D
   // The person must still belong to the Workspace; their role now is the one they act with.
   const [{ data: member }, { data: ws }] = await Promise.all([
     db().from("memberships").select("role").eq("workspace_id", link.workspace_id).eq("user_id", link.person_id).maybeSingle(),
-    db().from("workspaces").select("name, trial_ends_at").eq("id", link.workspace_id).maybeSingle(),
+    db().from("workspaces").select("name, trial_ends_at, closed_by_admin_at").eq("id", link.workspace_id).maybeSingle(),
   ]);
   if (!member || !ws || link.workspace_id === DEMO_WORKSPACE_ID) return { status: "not_found" };
   // A Blocked User's Calendar Link shows nothing (spec 0066).
   if (await personBlocked(link.person_id)) return { status: "not_found" };
   // An ended trial shows nothing more, as its keys do not work either.
-  if (ws.trial_ends_at && new Date(String(ws.trial_ends_at)) <= now) return { status: "not_found" };
+  if ((ws.trial_ends_at && new Date(String(ws.trial_ends_at)) <= now) || ws.closed_by_admin_at) return { status: "not_found" };
   if (!link.allowed) return { status: "rate_limited" };
   const actor: Actor = { personId: link.person_id, workspaceId: link.workspace_id, role: member.role as WorkspaceRoleName };
   const { timeZone, entries } = await calendarEntries(actor, now);

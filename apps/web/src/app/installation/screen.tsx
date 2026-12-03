@@ -45,6 +45,8 @@ const EVENT_WORDS: Record<string, string> = {
   "workspace.closed": "closed the Workspace",
   "workspace.reopened": "opened the closed Workspace again",
   "user.deleted": "deleted the account of a User",
+  "user.deleting": "started deleting the account of a User",
+  "user.delete_failed": "tried to delete the account of a User, which did not work",
   "installation.claimed": "claimed the Installation with the setup code",
   "installation_admin.added": "made an Installation Admin:",
   "installation_admin.removed": "removed the Installation Admin",

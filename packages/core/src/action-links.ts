@@ -64,10 +64,10 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   const ws = String(l.workspace_id);
   const person = String(l.person_id);
   const [{ data: w }, { data: member }] = await Promise.all([
-    db().from("workspaces").select("trial_ends_at, trial_closed_at, closed_because").eq("id", ws).maybeSingle(),
+    db().from("workspaces").select("trial_ends_at, trial_closed_at, closed_because, closed_by_admin_at").eq("id", ws).maybeSingle(),
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle(),
   ]);
-  if (!w || w.trial_closed_at || w.closed_because || (w.trial_ends_at && new Date(String(w.trial_ends_at)) <= now)) return null;
+  if (!w || w.trial_closed_at || w.closed_because || w.closed_by_admin_at || (w.trial_ends_at && new Date(String(w.trial_ends_at)) <= now)) return null;
   if (!(await actionLinksAllowed(ws)) || (await isPracticeWorkspace(ws))) return null;
   // A Guest signs in; a Blocked User does nothing.
   if (!member || member.role === "guest" || (await personBlocked(person).catch(() => true))) return null;
@@ -141,10 +141,10 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
     step = state.approval_step;
   }
   const [{ data: w }, { data: member }] = await Promise.all([
-    db().from("workspaces").select("trial_ends_at, trial_closed_at, closed_because").eq("id", workspaceId).maybeSingle(),
+    db().from("workspaces").select("trial_ends_at, trial_closed_at, closed_because, closed_by_admin_at").eq("id", workspaceId).maybeSingle(),
     db().from("memberships").select("role, action_links_off_at").eq("workspace_id", workspaceId).eq("user_id", a.assignee_id).maybeSingle(),
   ]);
-  if (!w || w.trial_closed_at || w.closed_because || !member || member.role === "guest" || (await personBlocked(String(a.assignee_id)).catch(() => true))) return null;
+  if (!w || w.trial_closed_at || w.closed_because || w.closed_by_admin_at || !member || member.role === "guest" || (await personBlocked(String(a.assignee_id)).catch(() => true))) return null;
   // Someone who said "This wasn't me" gets no new link until they, or an Owner, allow links again; nor someone who is Away
   // (a Stand-in takes over, and an Away person's links do not work anyway).
   if (member.action_links_off_at) return null;

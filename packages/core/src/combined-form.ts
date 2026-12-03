@@ -10,6 +10,7 @@ import { askedPeriods } from "./asked-periods";
 import { publicLook } from "./brand-logo";
 import { COMBINED_MAX } from "./combined-words";
 import { db } from "./db";
+import { workspaceClosed } from "./workspace-closed";
 import { noteFieldsOn, submitFormLink } from "./form-submit";
 import { yearStartOf } from "./fiscal-year";
 import { formatValue, RULE_PLAIN, SOURCE_LABEL } from "./format";
@@ -80,6 +81,8 @@ async function messageOf(code: unknown): Promise<Message | null> {
   if (error) throw new Error("The form could not be read. Try again in a moment.");
   if (!link || link.workspace_id === DEMO_WORKSPACE_ID) return null;
   const ws = link.workspace_id as string;
+  // A closed Workspace opens and takes nothing (GLOSSARY: Closed Workspace); fails closed when unreadable.
+  if (await workspaceClosed(ws)) return null;
   const { data: d } = await db().from("deliveries").select("recipient_id, kind, combined").eq("id", link.delivery_id as number).eq("workspace_id", ws).maybeSingle();
   if (!d?.combined || d.kind !== "prompt") return null;
   const person = d.recipient_id as string;

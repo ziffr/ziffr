@@ -2,7 +2,11 @@
 // (GLOSSARY: Closed Workspace, Installation Admin; specs 0066, 0071): only Installation Admins, nothing acts for a closed
 // Workspace until it is reopened, its members can be told, and a deletion is refused while the person belongs to a Workspace.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { makeActionLink, openActionLink } from "./action-links";
+import { fetchCalendar, makeCalendarLink } from "./calendar-links";
+import { submitFormLink } from "./form-submit";
+import { JANUARY, periodStart } from "./periods";
 import { actorForKey, actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -17,6 +21,13 @@ import { sendingHeldBack } from "./user-block";
 import { CLOSED_HOLDS_BACK, closedWorkspacesOf, workspaceClosed } from "./workspace-closed";
 import { webhookRules } from "./webhook-trial";
 import { installationAdmin, workspace } from "./test/db-fixtures";
+
+// The erasure can be made to fail, to see what the audit says then.
+const erase = vi.hoisted(() => ({ fail: false }));
+vi.mock("./erase-person", async (original) => {
+  const real = await original<typeof import("./erase-person")>();
+  return { ...real, erasePerson: (...a: Parameters<typeof real.erasePerson>) => (erase.fail ? Promise.reject(new Error("boom")) : real.erasePerson(...a)) };
+});
 
 const cleanups: (() => Promise<unknown>)[] = [];
 const accounts: string[] = [];
@@ -109,7 +120,73 @@ describe("closing a Workspace", () => {
   });
 });
 
+describe("links of a closed Workspace", () => {
+  it("an Action link, a Calendar Link and a form link or Token code refuse while it is closed, and work again on reopening", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara, { name: "Revenue", sources: ["web_form", "api"] });
+    const code = await w.token(m.id, ben);
+    const actionId = await w.action({ metric_id: m.id, period_start: periodStart(new Date(), "month", JANUARY), asker_id: sara, assignee_id: ben, question: "Why?" });
+    const link = (await makeActionLink(w.id, actionId, sara))!;
+    const cal = await makeCalendarLink(w.actor(sara));
+    const address = `203.0.113.${Math.floor(Math.random() * 200) + 1}-${Date.now()}`;
+    expect((await openActionLink(link.code, address)).status).toBe("ok");
+    expect((await fetchCalendar(cal.secret, "https://ziffr.example.test")).status).toBe("ok");
+
+    await closeWorkspace(admin.actor, w.id, "Dana");
+    expect((await openActionLink(link.code, address)).status).not.toBe("ok");
+    expect(await makeActionLink(w.id, actionId, sara)).toBeNull();
+    expect((await fetchCalendar(cal.secret, "https://ziffr.example.test")).status).toBe("not_found");
+    const refused = await submitFormLink(code, { value: "7" });
+    expect(refused.ok).toBe(false);
+    expect((await db().from("observations").select("id").eq("metric_id", m.id)).data).toEqual([]);
+
+    await reopenWorkspace(admin.actor, w.id);
+    expect((await openActionLink(link.code, address)).status).toBe("ok");
+    expect((await fetchCalendar(cal.secret, "https://ziffr.example.test")).status).toBe("ok");
+    expect((await submitFormLink(code, { value: "7" })).ok).toBe(true);
+  });
+});
+
 describe("deleting an account", () => {
+  it("refuses another Installation Admin, on the page's list and on the server's", async () => {
+    const other = await installationAdmin(); const a = await account(other.actor.personId);
+    try {
+      await expect(deleteUserAccount(admin.actor, a.userId, a.email)).rejects.toThrow(/Installation Admin/);
+      expect((await db().auth.admin.getUserById(a.userId)).data.user).not.toBeNull();
+      await db().from("installation_admins").delete().eq("person_id", other.actor.personId);
+      process.env.ZIFFR_INSTALLATION_ADMINS = a.email;
+      await expect(deleteUserAccount(admin.actor, a.userId, a.email)).rejects.toThrow(/Installation Admin/);
+    } finally { delete process.env.ZIFFR_INSTALLATION_ADMINS; await other.cleanup(); }
+  });
+
+  /** A person with a sign-in who belongs to no Workspace. */
+  async function loose() { const w = await ws(); const p = await w.person("owner"); await w.person("owner"); await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", p); return account(p); }
+
+  it("two calls at the limit cannot both pass it", async () => {
+    const boss = await installationAdmin();
+    try {
+      const rows = Array.from({ length: 9 }, () => ({ actor_id: boss.actor.personId, actor_name: "Boss", kind: "user.deleting" }));
+      await db().from("installation_audit_events").insert(rows).throwOnError();
+      const [a, b] = [await loose(), await loose()];
+      const results = await Promise.allSettled([deleteUserAccount(boss.actor, a.userId, a.email), deleteUserAccount(boss.actor, b.userId, b.email)]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+      const { count } = await db().from("installation_audit_events").select("id", { count: "exact", head: true }).eq("actor_id", boss.actor.personId).eq("kind", "user.deleting");
+      expect(count).toBe(10);
+    } finally { await boss.cleanup(); }
+  });
+
+  it("leaves its audit row, marked as failed, when the erasure fails", async () => {
+    const boss = await installationAdmin(); const a = await loose();
+    try {
+      erase.fail = true;
+      await expect(deleteUserAccount(boss.actor, a.userId, a.email)).rejects.toThrow("boom");
+      const { data } = await db().from("installation_audit_events").select("kind").eq("actor_id", boss.actor.personId);
+      expect(data?.map((r) => r.kind).sort()).toEqual(["user.delete_failed", "user.deleting"]);
+      expect((await db().auth.admin.getUserById(a.userId)).data.user).not.toBeNull();
+    } finally { erase.fail = false; await boss.cleanup(); }
+  });
+
   it("is for Installation Admins only", async () => {
     const w = await ws(); const owner = await w.person("owner"); const other = await w.person("member"); const a = await account(other);
     await expect(deleteUserAccount({ personId: owner }, a.userId, a.email)).rejects.toThrow(Forbidden);
