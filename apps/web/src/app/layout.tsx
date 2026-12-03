@@ -9,6 +9,7 @@ import { demoEnabled } from "@/lib/demo-mode";
 import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
 import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { mayAddPack } from "@ziffr/core/packs";
+import { featureAccess } from "@ziffr/core/feature-access";
 import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
 import { AppShell } from "@/components/app-shell";
@@ -171,7 +172,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
   const demoChanges = demo && demoChangesInEffect(settings);
-  const [usageRows, setup, firstSteps, feedback, resetLine, switchable] = await Promise.all([
+  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, releaseLists] = await Promise.all([
     trial && !trial.ended ? trialUsage(actor) : null,
     // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
     // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
@@ -184,6 +185,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // Where visitors may change the demo (spec 0051), the line also says when it starts fresh; elsewhere it stays as it was.
     demoChanges ? demoLineFacts().catch(() => null) : null,
     demoChanges ? switchableDashboardsOnce(actor) : null,
+    // Release Lists (spec 0081) have a row in Settings for an Owner where Feature Access has them on; nobody else, never the demo.
+    !demo && role === "owner" ? featureAccess(actor, "release_lists").then((a) => a.value === true, () => false) : false,
   ]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
@@ -226,7 +229,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-screen bg-background font-sans antialiased">
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
-        <AppShell workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
+        <AppShell workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, releaseLists)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>

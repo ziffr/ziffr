@@ -27,6 +27,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Connectors** | Everyone | Below |
 | **Workflows** | Everyone but Guests | In [Workflows](11-workflows.md) |
 | **Packs** | Members without My Packs, and the demo; for everyone else it is a row of the sidebar | In [Packs](19-packs.md) |
+| **Release Lists** | Owners, where the feature is on | In [Release Lists](20-release-lists.md) |
 | **Themes** | Everyone but Guests | In [Decks and Themes](14-decks-and-themes.md#the-themes-page) |
 | **Library** | Everyone but Guests | Below |
 | **Tags** | Everyone but Guests | In [Metrics](10-metrics.md) |

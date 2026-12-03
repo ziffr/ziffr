@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "settings/release-lists/actions:previewAddMetric",
   "access-actions:whoCanSee",
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
@@ -161,6 +162,12 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // A person, key, address, file or fetch outside the demo: a profile, a Feed or Access Key, a View Link, a Calendar
   // Link, a Pack, a View Design, a Theme file, feedback filed on GitHub.
   "reaches-outside": [
+    "settings/release-lists/actions:addMetric",
+    "settings/release-lists/actions:checkDomain",
+    "settings/release-lists/actions:makeList",
+    "settings/release-lists/actions:releaseDomain",
+    "settings/release-lists/actions:startDomain",
+    "settings/release-lists/actions:withdraw",
     "assistant-actions:disconnectAssistant",
     "calendar-link-actions:makeCalendarLink",
     "calendar-link-actions:revokeCalendarLink",
@@ -239,6 +246,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   ],
   // Messages: email, Slack, Telegram, an invitation, a Webhook.
   sends: [
+    "settings/release-lists/actions:publish",
+    "settings/release-lists/actions:sendNoticesAgain",
     "connector-actions:connectSlack",
     "submitter-actions:addSubmitter",
     "submitter-actions:askToGetEmailsAgain",

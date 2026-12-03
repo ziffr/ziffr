@@ -1,7 +1,21 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/r/** -->
-<!-- covers: ee/release-lists/src/recipient*.ts; terms: Recipient, Release -->
-# Numbers shared with you
+<!-- screens: apps/web/src/app/r/**, apps/web/src/app/settings/release-lists/** -->
+<!-- covers: ee/release-lists/src/recipient*.ts, ee/release-lists/src/release-lists.ts, ee/release-lists/src/publisher-domain.ts, ee/release-lists/src/release-notices.ts; terms: Recipient, Release -->
+# Release Lists
+
+A **Release List** is a list of Metrics that an Owner tells named people outside the Workspace about. This chapter has two parts: the Owner's screen, then what a Recipient sees.
+
+## For Owners: Settings, Release Lists
+
+Only an Owner has this page, and only where your plan includes Release Lists; otherwise the page says so in one sentence. It is under Settings, in the Programs group.
+
+**Your domain.** Enter your company's domain and press **Claim domain**. Your own sign-in address has to be on that domain. Ziffr shows one TXT record, a name and a value, each with a copy button. Add it where the domain's DNS is managed, wait a few minutes and press **Check now**. The answer says verified, not found yet, or that you tried too often and should wait. **Release the domain** lets it go; what you published stays, and inviting again needs a new check.
+
+**Lists.** Give a new list a name and press **Make list**. Each list shows its Metrics in order and its Releases. To add a Metric, choose it and press **Add to this list**. If people are already on the list, Ziffr first names them and asks you to confirm, because they would see the Metric.
+
+**Publish a Release.** Under a Metric, say why the number is new or changed (the reason is required) and press **Publish and tell people**. The Release is a copy of the latest value as it is now. Under each Release you see who was told: how many were told, how many are waiting (a send limit, a stop request or a failed send held them) and whether nothing went because your plan or your domain check lapsed. **Tell the others again** tries the waiting ones. **Withdraw** takes a Release back, with a reason.
+
+## For Recipients: numbers shared with you
 
 A **Recipient** is someone outside your Workspace whom an Owner invited, by email address, to read the numbers of a Release List. This chapter is for that person. They need no Ziffr account and no password.
 

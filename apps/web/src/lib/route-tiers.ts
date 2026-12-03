@@ -59,6 +59,7 @@ export const ROUTE_TIERS = {
   "/settings/keys": "phone-ok",
   "/settings/library": "phone-ok",
   "/settings/profile": "phone-ok",
+  "/settings/release-lists": "phone-ok",
   "/settings/schedule": "phone-ok",
   "/settings/size/make-room": "phone-ok",
   "/settings/tags": "phone-ok",
