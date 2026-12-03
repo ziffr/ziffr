@@ -9,6 +9,13 @@
 --                              a self-hosted Installation's own): it has no Admins in the table; the Installation's operator
 --                              is its Admin by being the operator, so nothing is stored for it and it is never removed
 --   organisation_admins        who administers it; the first is the creator (the first Owner of its first Workspace)
+--
+-- Two modes (spec 0086 decision 11). A SELF-HOSTED Installation, the default, has ONE implicit Organisation for everything:
+-- every Workspace, existing and new, goes into it, nobody is made an Organisation Admin by creating a Workspace, and the
+-- operator (an Installation Admin) is its Admin by derivation in the core. Only a HOSTED Installation, one whose
+-- installation_settings holds ZIFFR_HOSTED = 'true' (set by Ziffr Cloud before this migration runs), groups Workspaces
+-- per Billing Owner / creator, makes an Organisation on the spot per creator and makes the creator its first Admin. A Workspace
+-- never moves between Organisations, so the mode is read once for the backfill and for each new Workspace.
 -- Both tables: service role only (nothing is granted to anon or authenticated), so no member can read them by any route
 -- but the core.
 
@@ -48,7 +55,15 @@ on conflict (table_name) do nothing;
 
 alter table workspaces add column organisation_id uuid references organisations(id);
 
--- Backfill (decision "Migration" of the spec): one Organisation per Billing Owner holding all their Workspaces; a Workspace
+-- Whether this Installation is told it is hosted: a ZIFFR_HOSTED setting of true/1/yes in installation_settings. The database
+-- cannot see the server's environment (ZIFFR_CLOUD_KEY), so the mode is a stored setting; absent means self-hosted.
+create function installation_hosted() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select lower(btrim(value)) in ('true', '1', 'yes') from installation_settings where name = 'ZIFFR_HOSTED'), false)
+$$;
+revoke execute on function installation_hosted() from public, anon, authenticated;
+
+-- Backfill. Self-hosted (default): every Workspace goes to the one implicit Organisation. Hosted (decision "Migration" of the spec): one Organisation per Billing Owner holding all their Workspaces; a Workspace
 -- with no recorded Billing Owner goes to its earliest Owner; the demo and a Workspace without any Owner go to the one
 -- implicit Organisation. The person becomes its first Admin. People are never mass-created: only who pays or owns gets one.
 do $$
@@ -57,7 +72,7 @@ begin
 
   create temp table _ws_person on commit drop as
   select w.id as ws,
-    case when w.id = 'd3e00000-0000-4000-8000-000000000001' then null else coalesce(
+    case when w.id = 'd3e00000-0000-4000-8000-000000000001' or not installation_hosted() then null else coalesce(
       b.billing_owner_id,
       (select m.user_id from memberships m where m.workspace_id = w.id and m.role = 'owner' order by m.created_at, m.user_id limit 1)
     ) end as person
@@ -85,14 +100,15 @@ end $$;
 alter table workspaces alter column organisation_id set not null;
 create index on workspaces (organisation_id);
 
--- A Workspace that is inserted without an Organisation gets one made on the spot (named after the Workspace until it is
--- renamed); the demo Workspace joins the implicit one. An insert that names an Organisation keeps it.
+-- A Workspace that is inserted without an Organisation joins the implicit one (self-hosted, and always the demo Workspace), or
+-- on a hosted Installation gets one made on the spot (named after the Workspace until it is renamed). An insert that names an
+-- Organisation keeps it.
 create function workspace_organisation_default() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare found_id uuid;
 begin
   if new.organisation_id is not null then return new; end if;
-  if new.id = 'd3e00000-0000-4000-8000-000000000001' then
+  if new.id = 'd3e00000-0000-4000-8000-000000000001' or not installation_hosted() then
     select id into found_id from organisations where implicit order by created_at, id limit 1;
     if found_id is null then
       insert into organisations (name, implicit) values ('Installation', true) returning id into found_id;
@@ -133,7 +149,7 @@ revoke execute on function workspace_organisation_emptied() from public, anon, a
 create trigger workspace_organisation_emptied after delete on workspaces
   for each row execute function workspace_organisation_emptied();
 
--- The first Owner of a Workspace whose Organisation was made on the spot for it is the creator, and that Organisation's first
+-- Hosted only: the first Owner of a Workspace whose Organisation was made on the spot for it is the creator, and that Organisation's first
 -- Admin. Nobody else ever becomes an Admin here: not a later Owner, not a new Owner of a backfilled Organisation, and not
 -- anyone when an Organisation has dropped to no Admins (an erased account, a Workspace handed on): those need a person who is
 -- already an Admin. The marker is consumed by the first Owner, so it cannot fire twice.
@@ -141,7 +157,7 @@ create function organisation_first_admin() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare org uuid;
 begin
-  if new.role = 'owner' then
+  if new.role = 'owner' and installation_hosted() then
     update organisations o set created_for_workspace_id = null
       where o.created_for_workspace_id = new.workspace_id and not o.implicit
       returning o.id into org;

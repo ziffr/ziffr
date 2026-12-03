@@ -2,7 +2,7 @@
 // one, made on the spot when an insert names none; the link is fixed; the first Owner is the first Admin; the last Admin
 // cannot leave; and an Organisation Admin reads no Workspace content.
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -10,11 +10,18 @@ import {
   addOrganisationAdmin, createOrganisation, leaveOrganisation, listOrganisationAdmins, listOrganisationWorkspaces,
   organisationActor, organisationForNewWorkspace, organisationOfWorkspace, organisationsAdministeredBy,
 } from "./organisations";
+import { INSTALLATION_SETTINGS } from "./installation-catalogue";
+import { saveInstallationSettings } from "./installation-settings";
 import { workspace } from "./test/db-fixtures";
 import { getMetrics } from "./workspace-data";
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
+/** Tells the Installation it is hosted (ZIFFR_HOSTED), for the rest of the test; removed again afterwards. */
+async function hostedMode() {
+  await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
+  cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED"); });
+}
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const orgOf = async (workspaceId: string) => (await db().from("workspaces").select("organisation_id").eq("id", workspaceId).single().throwOnError()).data!.organisation_id as string;
 /** A person with a profile, removed with the test. */
@@ -30,7 +37,64 @@ async function anOrganisation(personId: string) {
   return o;
 }
 
+describe("a self-hosted Installation has one implicit Organisation (spec 0086 decision 11)", () => {
+  const implicitId = async () => (await db().from("organisations").select("id").eq("implicit", true).order("created_at").limit(1).single().throwOnError()).data!.id as string;
+
+  it("puts every new Workspace in the implicit Organisation and makes its creator no Admin", async () => {
+    const w = await ws();
+    const creator = await w.person("owner");
+    const org = await orgOf(w.id);
+    expect(org).toBe(await implicitId());
+    expect((await db().from("organisation_admins").select("person_id").eq("organisation_id", org)).data).toEqual([]);
+    expect(await organisationsAdministeredBy({ personId: creator })).toEqual([]);
+    expect((await db().from("organisations").select("id").eq("implicit", true)).data).toHaveLength(1);
+  });
+
+  it("the Workspace helper for new Workspaces answers the implicit Organisation", async () => {
+    const p = await somebody();
+    expect(await organisationForNewWorkspace({ personId: p }, "Fresh")).toBe(await implicitId());
+    await expect(organisationForNewWorkspace({ personId: p }, "x", randomUUID())).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("an Installation Admin counts as its Admin and reads no Workspace content; others are Forbidden", async () => {
+    const w = await ws();
+    const owner = await w.person("owner");
+    const metric = await w.metric(owner, { name: "Secret revenue" });
+    await w.value(metric.id, "2026-10-01", 1234, owner);
+    const op = await somebody(); const other = await somebody();
+    await db().from("installation_admins").insert({ person_id: op }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", op); });
+    const org = await implicitId();
+    const actor = await organisationActor({ personId: op }, org);
+    expect(actor.organisationId).toBe(org);
+    await expect(organisationActor({ personId: other }, org)).rejects.toBeInstanceOf(Forbidden);
+    const admins = await listOrganisationAdmins(actor);
+    expect(admins.map((a) => a.personId)).toContain(op);
+    const rows = await listOrganisationWorkspaces(actor);
+    expect(rows.some((r) => r.id === w.id)).toBe(true);
+    expect(JSON.stringify([rows, admins])).not.toContain("Secret revenue");
+    expect(JSON.stringify([rows, admins])).not.toContain("1234");
+    const metrics = await getMetrics(w.id);
+    expect((await visibleMetricIds(w.id, op, metrics)).size).toBe(0);
+    // Being an Installation Admin does not make the operator an Admin of a hosted-style Organisation.
+    const hostedStyle = await anOrganisation(owner);
+    await expect(organisationActor({ personId: op }, hostedStyle.id)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("ZIFFR_HOSTED cannot be set on the Installation Settings page or by any core operation", async () => {
+    expect(INSTALLATION_SETTINGS.some((d) => d.name === "ZIFFR_HOSTED")).toBe(false);
+    const op = await somebody();
+    await db().from("installation_admins").insert({ person_id: op }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", op); });
+    for (const section of ["trials", "trial_limits", "feedback", "mail", "general", "usage"]) {
+      await expect(saveInstallationSettings({ personId: op }, section, { ZIFFR_HOSTED: "true" })).rejects.toThrow();
+    }
+    expect((await db().from("installation_settings").select("name").eq("name", "ZIFFR_HOSTED")).data).toEqual([]);
+  });
+});
+
 describe("a Workspace always has an Organisation", () => {
+  beforeEach(hostedMode);
   it("makes one on the spot when an insert names none, so every older insert still works", async () => {
     const w = await ws();
     const org = await orgOf(w.id);
@@ -76,6 +140,7 @@ describe("a Workspace always has an Organisation", () => {
 });
 
 describe("the first Owner is the first Organisation Admin", () => {
+  beforeEach(hostedMode);
   it("makes the creator an Admin of the Organisation made on the spot, and a later Owner none", async () => {
     const w = await ws();
     const first = await w.person("owner"); const second = await w.person("owner");
@@ -135,6 +200,7 @@ describe("the first Owner is the first Organisation Admin", () => {
 });
 
 describe("creation and the Admins", () => {
+  beforeEach(hostedMode);
   it("creates an Organisation with its creator as the first Admin; a stranger is Forbidden", async () => {
     const p = await somebody(); const stranger = await somebody();
     const o = await anOrganisation(p);
@@ -185,6 +251,7 @@ describe("creation and the Admins", () => {
 });
 
 describe("an Organisation Admin reads no Workspace content", () => {
+  beforeEach(hostedMode);
   it("sees no Metric of a Workspace they hold no role in, and the roster lists names only", async () => {
     const w = await ws();
     const owner = await w.person("owner");

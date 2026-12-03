@@ -5,6 +5,25 @@
 // no API and no existing operation reads this yet. The tables are service role only.
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
+import { isInstallationAdmin } from "./installation-admins";
+
+/** Whether this Installation is told it is hosted (installation_settings ZIFFR_HOSTED, read by the database too; absent means
+ * self-hosted, which has one implicit Organisation and the operator as its Admin: spec 0086 decision 11). */
+export async function installationIsHosted(): Promise<boolean> {
+  const { data, error } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_HOSTED").maybeSingle();
+  if (error) throw new Error("The Installation could not be read.");
+  return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
+}
+
+/** The one implicit Organisation (the demo's, and on a self-hosted Installation everything's), made if missing. */
+async function implicitOrganisation(): Promise<OrganisationSummary> {
+  const { data, error } = await db().from("organisations").select("id, name").eq("implicit", true).order("created_at").order("id").limit(1).maybeSingle();
+  if (error) throw new Error("The Organisation could not be read.");
+  if (data) return { id: data.id as string, name: data.name as string };
+  const made = await db().from("organisations").insert({ name: "Installation", implicit: true }).select("id, name").single();
+  if (made.error || !made.data) throw new Error("The Organisation could not be made.");
+  return { id: made.data.id as string, name: made.data.name as string };
+}
 
 /** A signed-in person acting for one Organisation. Made only by `organisationActor`, which has checked they administer it. */
 export type OrganisationActor = { personId: string; organisationId: string };
@@ -36,7 +55,13 @@ export async function createOrganisation(person: { personId: string }, name: str
 export async function organisationActor(person: { personId: string }, organisationId: string): Promise<OrganisationActor> {
   const { data, error } = await db().from("organisation_admins").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
-  if (!data) throw new Forbidden("Only an Organisation Admin may do that.");
+  if (!data) {
+    // The operator (an Installation Admin) administers the implicit Organisation by being the operator: derived, nothing stored.
+    // It gives them no Workspace Role, so they read no Workspace content through it either.
+    const { data: org, error: e2 } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
+    if (e2) throw new Error("The Organisation could not be read.");
+    if (!org?.implicit || !(await isInstallationAdmin(person))) throw new Forbidden("Only an Organisation Admin may do that.");
+  }
   return { personId: person.personId, organisationId };
 }
 
@@ -47,9 +72,15 @@ export async function organisationsAdministeredBy(person: { personId: string }):
   return (data ?? []).flatMap((r: Record<string, unknown>) => { const o = r.organisations as unknown as { id: string; name: string } | null; return o ? [{ id: o.id, name: o.name }] : []; });
 }
 
-/** The Organisation a new Workspace made by this person goes to: the one they chose when they administer it, else the oldest
+/** The Organisation a new Workspace made by this person goes to: on a self-hosted Installation the implicit one; on a hosted one the one they chose when they administer it, else the oldest
  * they administer, else a new one made on the spot (named `fallbackName`). Does not make the Workspace; pass the id to it. */
 export async function organisationForNewWorkspace(person: { personId: string }, fallbackName: string, chosenId?: string): Promise<string> {
+  // Self-hosted: there is only the implicit Organisation, whoever creates the Workspace.
+  if (!(await installationIsHosted())) {
+    const implicit = await implicitOrganisation();
+    if (chosenId && chosenId !== implicit.id) throw new Forbidden("You do not administer that Organisation.");
+    return implicit.id;
+  }
   const mine = await organisationsAdministeredBy(person);
   if (chosenId) {
     if (!mine.some((o) => o.id === chosenId)) throw new Forbidden("You do not administer that Organisation.");
@@ -73,7 +104,15 @@ export async function listOrganisationAdmins(actor: OrganisationActor): Promise<
   await organisationActor(actor, actor.organisationId);
   const { data, error } = await db().from("organisation_admins").select("person_id, created_at, profiles(name)").eq("organisation_id", actor.organisationId).order("created_at");
   if (error) throw new Error("The Admins could not be read.");
-  return (data ?? []).map((r: Record<string, unknown>) => ({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.created_at as string }));
+  const rows = (data ?? []).map((r: Record<string, unknown>) => ({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.created_at as string }));
+  const { data: org } = await db().from("organisations").select("implicit").eq("id", actor.organisationId).maybeSingle();
+  if (!org?.implicit) return rows;
+  // The implicit Organisation's Admins also include the operators (Installation Admins who have an account), by derivation.
+  const { data: ops, error: e2 } = await db().from("installation_admins").select("person_id, added_at, profiles(name)").order("added_at");
+  if (e2) throw new Error("The Admins could not be read.");
+  const have = new Set(rows.map((r) => r.personId));
+  for (const r of ops ?? []) if (!have.has(r.person_id as string)) rows.push({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.added_at as string });
+  return rows;
 }
 
 /** The Organisation's Workspaces, for an Admin: id and name, nothing of what is inside (counts come with the roster screen, step 4). */
