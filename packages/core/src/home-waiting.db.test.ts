@@ -14,7 +14,9 @@ afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 
 const LONG_AGO = "2026-01-01T00:00:00Z";
-const NOTHING = { notifyCorrection: async () => {}, afterValue: async () => [] as string[] };
+/** The first day of last month: due on any test day and inside the Schedule's 90 days back (January 2026 fell out of it as time moved on). */
+const LAST_MONTH = (() => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 1, 1)).toISOString().slice(0, 10); })();
+const NOTHING ={ notifyCorrection: async () => {}, afterValue: async () => [] as string[] };
 type W = Awaited<ReturnType<typeof ws>>;
 
 /** Two monthly numbers Ben is asked for, long overdue (October 2026 and earlier are all due by any test day), and one of Ann's. */
@@ -63,11 +65,13 @@ describe("Give all", () => {
 
   it("answers a sent number in plain words, without the Workflow, and offers Undo for it", async () => {
     const w = await ws(); const s = await setup(w);
-    const [row] = await giveAll(s.me, [{ slug: s.a.slug, period: "2026-01-01", value: "7" }], { ...NOTHING, afterValue: async () => ["published"] });
+    // A form link records a past period only when Ziffr asked Ben for it: that is a Prompt not yet answered.
+    await db().from("prompts").insert({ workspace_id: w.id, metric_id: s.a.id, submitter_id: s.ben, source: "web_form", text: "Pipeline value?", period_start: LAST_MONTH });
+    const [row] = await giveAll(s.me, [{ slug: s.a.slug, period: LAST_MONTH, value: "7" }], { ...NOTHING, afterValue: async () => ["published"] });
     expect(row).toMatchObject({ ok: true, detail: expect.stringMatching(/^Recorded 7 for /) });
     expect(row!.detail).not.toContain("Workflow");
     expect(row!.detail).not.toContain("Pipeline value");
-    expect(row!.undo).toMatchObject({ metric: s.a.slug, period: "2026-01-01" });
+    expect(row!.undo).toMatchObject({ metric: s.a.slug, period: LAST_MONTH });
   });
 
   it("refuses a Feed or a key, which are no person", async () => {
