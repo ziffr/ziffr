@@ -87,10 +87,11 @@ async function main() {
 
   /** One load: first contentful paint, and the time the page stopped changing. */
   async function load(path) {
+    // Only a shown placeholder in view counts as busy: a lazy chart below the fold or in a hidden box waits on purpose.
     await page.goto(safeUrl(base, path), { waitUntil: "commit" });
     for (let i = 0; i < 120; i++) {
       await page.waitForTimeout(100);
-      const r = await page.evaluate(() => ({ now: performance.now(), last: window.__last, busy: !!document.querySelector('[aria-busy="true"],[data-slot="skeleton"]'), ready: document.readyState === "complete" })).catch(() => null);
+      const r = await page.evaluate(() => ({ now: performance.now(), last: window.__last, busy: [...document.querySelectorAll('[aria-busy="true"],[data-slot="skeleton"]')].some((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight; }), ready: document.readyState === "complete" })).catch(() => null);
       if (r?.ready && !r.busy && r.now - r.last > QUIET_MS) {
         const first = await page.evaluate(() => Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? NaN));
         return { first: Number.isFinite(first) ? first : null, done: Math.round(r.last) };
@@ -112,7 +113,7 @@ async function main() {
     found.approve ||= actions[0];
     found.thread ||= actions[1] || actions[0];
   }
-  if (!found.metric) found.metric = (await firstLinks("/metrics", "/metrics/")).find((h) => /^\/metrics\/[^/?#]+$/.test(h));
+  if (!found.metric) found.metric = (await firstLinks("/metrics", "/metrics/")).find((h) => /^\/metrics\/(?!new(?:[?#]|$))[^/?#]+$/.test(h));
 
   const results = [];
   for (const job of JOBS) {
