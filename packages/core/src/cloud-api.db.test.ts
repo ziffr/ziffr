@@ -4,6 +4,7 @@
 import { createHmac, hkdfSync } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
+import { acceptBilling, offerBilling } from "./billing-owner";
 import { checkCloudCall, cloudLimits, CloudNotFound, cloudWorkspace, handover, setCloudLimit, signCloudCall, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -125,5 +126,30 @@ describe("the handover", () => {
     await expect(handover({ personId: sara, workspaceId: DEMO_WORKSPACE_ID, role: "owner" }, "size", env)).rejects.toThrow(Forbidden);
     await expect(handover(w.actor(sara), "size", { ZIFFR_CLOUD_KEY: KEY })).rejects.toThrow(Forbidden);
     await expect(handover(w.actor(sara), "size", { ZIFFR_CLOUD_KEY: KEY, ZIFFR_CLOUD_URL: "http://cloud.example.test" })).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("the handover and the Billing Owner (owner decision 2026-12-03)", () => {
+  it("is for the Billing Owner only, and follows billing when it moves by consent", async () => {
+    const w = await ws(); const sara = await w.person("owner", { email: "sara@acme.test" }); const ola = await w.person("owner", { email: "ola@acme.test" });
+    for (const [id, tag] of [[sara, "sara"], [ola, "ola"]] as const) {
+      const { data: auth } = await db().auth.admin.createUser({ email: `${tag}-${w.id.slice(0, 8)}@acme.test`, email_confirm: true });
+      cleanups.push(async () => { await db().auth.admin.deleteUser(auth.user!.id); });
+      await db().from("profiles").update({ auth_user_id: auth.user!.id }).eq("id", id);
+    }
+    // Sara created the Workspace, so she pays; a second Owner may not change the Size or open billing.
+    for (const purpose of ["size", "billing"] as const) {
+      await expect(handover(w.actor(sara), purpose, env)).resolves.toMatchObject({ url: "https://cloud.example.test/handover" });
+      await expect(handover(w.actor(ola), purpose, env)).rejects.toThrow("Only the Billing Owner");
+    }
+    // After the handover of billing by consent, the new Billing Owner may and the old one may not.
+    await offerBilling(w.actor(sara), ola); await acceptBilling(w.actor(ola));
+    await expect(handover(w.actor(ola), "size", env)).resolves.toBeDefined();
+    await expect(handover(w.actor(sara), "size", env)).rejects.toThrow("Only the Billing Owner");
+    // With none recorded (the Billing Owner stopped being an Owner) nobody may, and the refusal says what to do.
+    await db().from("workspace_billing").update({ billing_owner_id: null, pending_billing_owner_id: null }).eq("workspace_id", w.id);
+    await expect(handover(w.actor(sara), "size", env)).rejects.toThrow("take billing over");
+    await offerBilling(w.actor(sara), sara); await acceptBilling(w.actor(sara));
+    await expect(handover(w.actor(sara), "size", env)).resolves.toBeDefined();
   });
 });

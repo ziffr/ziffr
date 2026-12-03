@@ -1,6 +1,6 @@
 // Size and usage in Workspace settings (spec 0029, ticket #266; GLOSSARY: Size, Workspace Limit): for Owners and
 // Admins, the Size's name, how many Metrics the Workspace holds of how many, the 14 days over the limit if they run,
-// and a coming change. Without a limit, only the count. No price and no payment detail: Ziffr holds none. Owners get
+// and a coming change. Without a limit, only the count. No price and no payment detail: Ziffr holds none. The Billing Owner gets
 // Change Size and Billing and invoices where Ziffr Cloud is set up.
 import Link from "next/link";
 import { SettingsSection } from "@/components/page-templates";
@@ -38,7 +38,7 @@ export function SizeAndUsage({ usage: u, cloud = false }: { usage: Usage; cloud?
       )}
       {/* The values of the Metrics this Owner or Admin sees, as CSV (spec 0029): what an unused Workspace's warning offers. */}
       <p className="text-sm"><a href="/settings/workspace/download" className="relative underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-['']">Download the values</a> of every Metric you see, as a CSV file.</p>
-      {/* Owners only, where Ziffr Cloud is set up: a form post hands them over with a token (spec 0029). */}
+      {/* The Billing Owner only (the page passes `cloud` for them), where Ziffr Cloud is set up: a form post hands them over with a token (spec 0029). */}
       {cloud && (
         <div className="flex flex-wrap gap-2 pt-1">
           <form method="post" action="/settings/size/handover"><input type="hidden" name="to" value="size" /><Button type="submit" size="sm">Change Size</Button></form>

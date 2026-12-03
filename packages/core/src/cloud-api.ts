@@ -8,6 +8,7 @@
 import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
+import { billingOwnerOf } from "./billing-owner";
 import { db } from "./db";
 import { recordServiceEvent } from "./installation-admins";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -216,7 +217,7 @@ export async function reopenCloudWorkspace(caller: CloudCaller, workspaceId: str
 /** Where an Owner is handed over to: changing the Size, or billing and invoices. */
 export type HandoverPurpose = "size" | "billing";
 
-/** A handover for an Owner: the address to post to and the signed token. Only an Owner of the Workspace, signed in as
+/** A handover for an Owner: the address to post to and the signed token. Only the Billing Owner of the Workspace, signed in as
  * themselves (never with a key, never in the demo), with a proven email address. The token holds the Workspace's id
  * and name (so the Owner sees which Workspace they book for), the person's id and address, the role, the purpose, a
  * random nonce (Ziffr Cloud takes each once) and an expiry five minutes ahead. */
@@ -234,6 +235,11 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   ]);
   // Checked against the database too: the role an Actor carries is the one the session found a moment ago.
   if (m?.role !== "owner" || !w) throw new Forbidden("Only Owners change the Size.");
+  // Only the Billing Owner's account pays, so only they change the Size or open billing (owner decision 2026-12-03). With
+  // none (never recorded, or they stopped being an Owner) nobody may, until an Owner takes billing over by consent.
+  const payer = await billingOwnerOf(actor.workspaceId);
+  if (!payer) throw new Forbidden("This Workspace has no Billing Owner. An Owner must first take billing over: open Settings, General, Billing, choose Take over billing and accept it.");
+  if (payer !== actor.personId) throw new Forbidden("Only the Billing Owner changes the Size or opens billing. Ask them, or ask them to offer billing to you.");
   // Only an address a way of signing in proved: Ziffr Cloud sends invoices there.
   if (!p?.auth_user_id || !p.email) throw new Forbidden("Sign in with your email address to change the Size.");
   const aud = siteOrigin(env);

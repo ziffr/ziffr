@@ -45,6 +45,20 @@ export async function billingState(actor: Actor): Promise<BillingState> {
   return { billingOwnerId: b.billing_owner_id, billingOwnerIsOwner: b.billing_owner_id ? await isOwner(actor.workspaceId, b.billing_owner_id) : false, pendingId: b.pending_billing_owner_id };
 }
 
+/** What the Billing screen shows an Owner: the names, and the Owners who could be offered billing. */
+export type BillingScreen = { billingOwner: { id: string; name: string } | null; pending: { id: string; name: string } | null; owners: { id: string; name: string }[] };
+
+/** The Billing section's data for an Owner: who pays (a name), the open offer, and this Workspace's Owners. Only names of
+ * Owners of this Workspace, which an Owner already sees; nothing else leaves. */
+export async function billingScreen(actor: Actor): Promise<BillingScreen> {
+  const s = await billingState(actor);
+  const { data, error } = await db().from("memberships").select("user_id, profiles(name)").eq("workspace_id", actor.workspaceId).eq("role", "owner");
+  if (error) throw new Error("The Owners could not be read.");
+  const owners = (data ?? []).map((r) => ({ id: r.user_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone" })).sort((a, b) => a.name.localeCompare(b.name));
+  const find = (id: string | null) => (id ? owners.find((o) => o.id === id) ?? null : null);
+  return { billingOwner: s.billingOwnerIsOwner ? find(s.billingOwnerId) : null, pending: find(s.pendingId), owners };
+}
+
 function assertSignedInOwner(actor: Actor): void {
   if (actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Billing is not changed in the demo.");
   if (actor.key || actor.role !== "owner") throw new Forbidden("Only an Owner handles billing.");

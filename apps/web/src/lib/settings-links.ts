@@ -67,7 +67,7 @@ export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, 
   if (role === "guest") return [];
   const admin = role === "owner" || role === "admin";
   return [
-    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin ? [{ href: "/settings/workspace#size", label: "Size and Retention" }] : []), { href: "/themes", label: "Themes" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }]), { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
+    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin ? [{ href: "/settings/workspace#size", label: "Size and Retention" }] : []), ...(role === "owner" ? [{ href: "/settings/workspace#billing", label: "Billing" }] : []), { href: "/themes", label: "Themes" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }]), { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
     { label: "Programs", links: [{ href: "/settings/keys", label: "Access Keys" }, ...(admin ? [{ href: "/settings/feeds", label: "Feeds" }, { href: "/settings/webhooks", label: "Webhooks" }] : []), ...(role === "owner" && releaseLists ? [{ href: "/settings/release-lists", label: "Release Lists" }] : [])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];

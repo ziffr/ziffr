@@ -26,6 +26,8 @@ import { QuickAddForm } from "./quick-add";
 import { WorkspaceRetention } from "@/components/retention-form";
 import { defaultRetention } from "@ziffr/core/retention-setting";
 import { SizeAndUsage } from "./size-usage";
+import { BillingSection } from "./billing";
+import { billingScreen } from "@ziffr/core/billing-owner";
 import { sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { handoverOffered } from "@ziffr/core/cloud-api";
 import { workspaceSettableLimits } from "@ziffr/core/limits";
@@ -51,6 +53,8 @@ export default async function WorkspaceSettingsPage() {
   const limits = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceSettableLimits(actor) : null;
   // The Workspace's Announcements are for Owners and Admins to manage (spec 0054); the demo has none.
   const announcements = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceAnnouncements(actor) : null;
+  // Billing is the Owners' (spec 0081): who pays, an open offer, the Owners who could take it; the demo has none.
+  const billing = actor.role === "owner" && !demo ? await billingScreen(actor) : null;
   const countryName = (c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
@@ -60,7 +64,8 @@ export default async function WorkspaceSettingsPage() {
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
         {/* Size and usage: Owners and Admins only (spec 0029); the demo has no limit to show. */}
-        {usage && !demo && <SizeAndUsage usage={usage} cloud={handoverOffered(actor)} />}
+        {usage && !demo && <SizeAndUsage usage={usage} cloud={handoverOffered(actor) && billing?.billingOwner?.id === actor.personId} />}
+        {billing && <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />}
         {/* The demo is never scheduled: its clock is the pretend date on the Workflows page. */}
         {!demo && <WorkspaceClock timeZone={time.timeZone} runHour={time.runHour} weekStart={time.weekStart} canEdit={canEdit} />}
         {!demo && (
