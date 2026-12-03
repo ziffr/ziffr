@@ -112,6 +112,16 @@ describe("whose Metrics", () => {
     expect(await pasteMetrics(w.actor(ann, "member"))).toEqual([{ id: visits.id, slug: visits.slug, name: "Visits" }]);
   });
 
+  it("neither offers nor accepts an archived Metric, and offers a new one the person submits for", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const fresh = await w.metric(sara, { name: "Excel Paste" }); await w.token(fresh.id, sara);
+    const old = await w.metric(sara, { name: "Cash", archived_at: new Date().toISOString() }); await w.token(old.id, sara);
+    expect(await pasteMetrics(w.actor(sara))).toEqual([{ id: fresh.id, slug: fresh.slug, name: "Excel Paste" }]);
+    const r = ok(await recordPastedValues(w.actor(sara), { text: `Cash\t${cell(ago(1))}\t5` }, quiet()));
+    expect(r.rows.map((x) => [x.outcome, x.detail])).toEqual([["refused", "Cash is archived. Bring it back to paste values for it."]]);
+    expect(await valuesOf(old.id)).toEqual([]);
+  });
+
   it("refuses an Access Key, and anything a browser sends in another shape", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const key = { ...w.actor(sara), key: { id: "1", scopes: ["values:submit"] } } as unknown as Actor;

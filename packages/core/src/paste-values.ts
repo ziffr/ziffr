@@ -220,6 +220,13 @@ function refusalOf(v: PasteValue, s: Setting): string | null {
   if (v.problem) return pasteProblemText(v.problem, v.metricId === null ? undefined : s.visible.get(v.metricId)?.period);
   const m = s.visible.get(v.metricId!)!;
   if (!s.tokens.has(m.id)) return `${m.name} is not a Metric you submit for.`;
+  return takesPaste(m);
+}
+
+/** Why a Metric takes no pasted values whoever asks, or null: archived, derived, or the web form turned off. The one
+ * rule both the refusal of a value and the page's offer of Metrics use, so they never differ. */
+function takesPaste(m: Metric): string | null {
+  if (m.archived_at) return `${m.name} is archived. Bring it back to paste values for it.`;
   if (m.formula) return `${m.name} is a Derived Metric: it is computed, never submitted.`;
   if (!m.sources.includes("web_form")) return `${m.name} does not take values from the web form, so it takes no pasted values.`;
   return null;
@@ -423,13 +430,13 @@ export async function pastedValueIds(actor: Actor, metricId: number, observation
   return [...new Set((data ?? []).map((r) => Number(r.observation_id)))];
 }
 
-/** The Metrics the actor may paste values for: those they see and submit for on the web form, through their own Token
+/** The Metrics the actor may paste values for: those they see and submit for on the web form, not archived, through their own Token
  * or one they hold as a Stand-in. For the page's choice of Metric for a two-column paste. */
 export async function pasteMetrics(actor: Actor): Promise<{ id: number; slug: string; name: string }[]> {
   const s = await settingFor(actor);
   return [...s.tokens.keys()]
     .map((id) => s.visible.get(id)!)
-    .filter((m) => !m.formula && m.sources.includes("web_form"))
+    .filter((m) => takesPaste(m) === null)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((m) => ({ id: m.id, slug: m.slug, name: m.name }));
 }
