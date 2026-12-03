@@ -72,6 +72,9 @@ describe("runWorkflowNowWithKey", () => {
   it("runs the creator's own Workflow once a day, names the key in the Audit Log, and answers ran false the second time", async () => {
     const { w, ada } = await setup();
     const id = await saveWorkflow(w.actor(ada, "admin"), null, "Daily", { dueWorkingDays: 1, steps: [{ type: "publish", lock: false }], asking });
+    // Saving a schedule after its hour records today as skipped (skipPassedAskingDay), so the test would pass only before 09:00
+    // in the Workspace's time zone. Clear that record: what is checked is the run now, whatever the time of day.
+    await db().from("workflow_asking_runs").delete().eq("workflow_id", id).eq("state", "skipped");
     const key = await keyOf(w, ada, "admin", ["workflows:run"]);
     expect(await runWorkflowNowWithKey(key, id)).toMatchObject({ ran: true });
     const { data: audit } = await db().from("audit_events").select("access_key_id").eq("workspace_id", w.id).eq("kind", "workflow.run_now");
