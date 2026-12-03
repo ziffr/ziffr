@@ -14,7 +14,7 @@ import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core
 import { neverRouted } from "@ziffr/core/practice";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
-import { assertPublisherDomainLive, assertPublisherDomainVerified, type TxtResolver } from "./publisher-domain";
+import { assertPublisherDomainLive, assertPublisherDomainVerified, DomainLookupFailed, type TxtResolver } from "./publisher-domain";
 import { assertOwner, ownList, publishRelease } from "./release-lists";
 import { cleanNoticeBase, NOTICE_FLOOR, NOTICES_PER_ADDRESS_PER_DAY, NOTICES_PER_RECIPIENT, noticeSubject, noticeText } from "./notice-rules";
 import { addressHashOf } from "./recipient-rules";
@@ -25,11 +25,11 @@ const UUID = /^[0-9a-f-]{36}$/;
  * the configured site address (ZIFFR_SITE_URL), never taken from a request header; left out, it is read from the settings. */
 export type NoticeDeps = { base?: string; resolveTxt?: TxtResolver; transport?: MailTransport };
 
-/** What the Owner sees of the notices of one Release. `lapsed` says why nothing goes: the feature access lapsed, or the domain is no longer verified. `waiting` are active Recipients not yet told: a limit, a stop or a failure held them. */
-export type ReleaseNoticeStatus = { sent: number; failed: number; waiting: number; lapsed: "access" | "domain" | null };
+/** What the Owner sees of the notices of one Release. `lapsed` says why nothing goes: the feature access lapsed, or the domain is no longer verified. `waiting` are active Recipients not yet told: a limit, a stop or a failure held them. `unsignedIn` are Recipients invited who have not signed in: they are neither told nor held. */
+export type ReleaseNoticeStatus = { sent: number; failed: number; waiting: number; unsignedIn: number; lapsed: "access" | "domain" | null };
 
-/** What one run of sending did. A lapsed Owner sends nothing. */
-export type NoticeRun = { lapsed: "access" | "domain" | null; sent: number; held: number; failed: number };
+/** What one run of sending did. A lapsed Owner sends nothing; "lookup" means the domain's record could not be looked up just now (not that it is wrong). */
+export type NoticeRun = { lapsed: "access" | "domain" | "lookup" | null; sent: number; held: number; failed: number };
 
 /** The Release, if it is on a list of this Owner and not withdrawn; Forbidden otherwise, the same for one that does not exist. */
 async function ownRelease(actor: Actor, releaseId: unknown): Promise<{ id: string; list_id: string; period_start: string; published_at: string; withdrawn: boolean }> {
@@ -92,6 +92,7 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
   try {
     domain = await publisherDomainLive(actor, deps.resolveTxt);
   } catch (e) {
+    if (e instanceof DomainLookupFailed) return { lapsed: "lookup", sent: 0, held: 0, failed: 0 };
     if (e instanceof Refused) return { lapsed: "domain", sent: 0, held: 0, failed: 0 };
     throw e;
   }
@@ -126,23 +127,26 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
 export async function getReleaseNoticeStatus(actor: Actor, releaseId: string): Promise<ReleaseNoticeStatus> {
   assertOwner(actor);
   const release = await ownRelease(actor, releaseId);
-  const [rows, recipients, access] = await Promise.all([
+  const [rows, recipients, access, pending] = await Promise.all([
     db().from("release_notices").select("state").eq("release_id", release.id),
     activeRecipients(actor, release.list_id),
     featureAccess(actor, "release_lists"),
+    db().from("release_list_recipients").select("exact_hash").eq("workspace_id", actor.workspaceId).eq("list_id", release.list_id).eq("status", "pending"),
   ]);
-  if (rows.error) throw new Error("The notices could not be read.");
+  if (rows.error || pending.error) throw new Error("The notices could not be read.");
   const count = (s: string) => (rows.data ?? []).filter((r) => r.state === s).length;
   let lapsed: ReleaseNoticeStatus["lapsed"] = null;
   if (access.value === false || access.value === 0) lapsed = "access";
   else { try { await assertPublisherDomainVerified(actor); } catch (e) { if (e instanceof Refused) lapsed = "domain"; else throw e; } }
-  return { sent: count("sent"), failed: count("failed"), waiting: Math.max(0, recipients.length - count("sent")), lapsed };
+  return { sent: count("sent"), failed: count("failed"), waiting: Math.max(0, recipients.length - count("sent")), unsignedIn: new Set((pending.data ?? []).map((r) => r.exact_hash)).size, lapsed };
 }
 
 /** Publishes a Release (publishRelease) and then tells the list's active Recipients, once each. The Release stands whatever
  * happens to the notices: they are tried again by calling sendReleaseNotices, and the Owner sees their status. Owner only. */
-export async function publishReleaseAndNotify(actor: Actor, listId: string, metricId: number, reason: string, deps: NoticeDeps): Promise<{ id: string; version: number; notices: NoticeRun | null }> {
+export async function publishReleaseAndNotify(actor: Actor, listId: string, metricId: number, reason: string, deps: NoticeDeps): Promise<{ id: string; version: number; unchanged?: true; notices: NoticeRun | null }> {
   const release = await publishRelease(actor, listId, metricId, reason);
+  // The same number again: nothing new was published, so nobody is told again (tell the others again is on the Release).
+  if (release.unchanged) return { ...release, notices: null };
   try {
     return { ...release, notices: await sendReleaseNotices(actor, release.id, deps) };
   } catch {
