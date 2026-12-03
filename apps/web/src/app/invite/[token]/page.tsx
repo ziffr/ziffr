@@ -29,7 +29,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         {info.trial ? `${info.trial.words} You are invited as ${ROLE[info.role]}.` : `${info.invitedBy ? `${info.invitedBy} invited you` : "You are invited"} as ${ROLE[info.role]}.`}
       </AuthHeading>
       {wrongAddress ? (
-        <p className="mt-6 text-sm">This invitation is for {info.forEmail}. Sign out and sign in with that address to accept it.</p>
+        <p className="mt-6 text-sm [overflow-wrap:anywhere]">This invitation is for {info.forEmail}. Sign out and sign in with that address to accept it.</p>
       ) : (
         <JoinButton token={token} />
       )}
