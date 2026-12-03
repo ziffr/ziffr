@@ -93,6 +93,20 @@ describe("replies by email", () => {
     expect(log![0].detail).toContain("“2” and “1”");
     expect(log![1].detail).toMatch(/^This Prompt asks for \w+ \d{4}, but “last month” is \w+ \d{4}\./);
   });
+  it("answers a reply with no number in words, with the same reply address so that a second try arrives", async () => {
+    const { w, m, d, annMail } = await promptFor();
+    expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "two thousand" })), { submission: quiet() })).toBe("refused");
+    expect(await valuesOf(m.id)).toEqual([]);
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:"Not recorded"`)}`)).json() as { messages: { ID: string; Snippet: string }[] };
+    expect(messages).toHaveLength(1);
+    expect(messages[0].Snippet).toContain("Answer with just the number");
+    const headers = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}/headers`)).json() as Record<string, string[]>;
+    expect(headers["Reply-To"]).toEqual([`reply+${d.reply_token}@${DOMAIN}`]);
+    // The second try, a bare year-like number beside a greeting and a signature, is recorded.
+    expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "Hi,\r\n\r\n2000\r\n\r\nSent from my iPhone" })), { submission: quiet() })).toBe("recorded");
+    expect(await valuesOf(m.id)).toMatchObject([{ value: 2000, source: "mail" }]);
+    expect(w.id).toBeTruthy();
+  });
   it("holds a reply, for the person to confirm, unless it reads as one sender", async () => {
     const { m, d, annMail } = await promptFor();
     const other = address("other");

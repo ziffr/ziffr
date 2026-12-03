@@ -654,7 +654,7 @@ function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearSt
   switch (a.reason) {
     case "no_number":
       // The form link shows this at its field, so it says how to fix it; a chat reply speaks of the message.
-      return { outcome: "rejected_no_value", detail: formStyle ? `Type a number, such as ${numberExample(formStyle)}.` : "Couldn’t find a number in the message." };
+      return { outcome: "rejected_no_value", detail: formStyle ? `Type a number, such as ${numberExample(formStyle)}.` : "I could not find a number in your reply. Nothing was recorded. Answer with just the number, for example 12.5." };
     case "unreadable_number":
       return { outcome: "rejected_no_value", detail: formStyle ? `${listed([a.text])} is not a number. Type one, such as ${numberExample(formStyle)}.` : `Couldn’t read ${listed([a.text])} as a number. Nothing was recorded.` };
     case "several_numbers":

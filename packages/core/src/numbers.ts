@@ -139,7 +139,10 @@ export function readAnswer(text: string, ctx: AnswerContext): AnswerReading {
 
   // A year on its own is the value when it is the whole answer: "2026" in reply to "How many visitors?". Nothing
   // else is left, so there is no other number either.
-  if (words.length === 1 && lone(words[0]) && !/[\p{L}\p{N}]/u.test(rest)) {
+  // Also when words stand beside it ("about 2000", "2000 EUR", a signature) and the year is not this year's or a
+  // neighbour's: nobody names a year that far from today, so it is the number they meant ("2000" saved).
+  const far = words.length === 1 && lone(words[0]) && Math.abs(Number(words[0].text) - Number(today.slice(0, 4))) > 1;
+  if (words.length === 1 && lone(words[0]) && (far ? numbers.length === 0 : !/[\p{L}\p{N}]/u.test(rest))) {
     const value = readNumber(words[0].text, ctx.style)!;
     return { ok: true, value, period: ctx.promptPeriod ?? current, named: null };
   }

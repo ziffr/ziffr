@@ -425,7 +425,7 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
   const ask = await question(r, without);
   return {
     outcome, subject: recorded ? "Recorded" : noted && !reading.unread.length ? "Your note" : "Not recorded", bare: outcome === "noted",
-    text: [text.join(r.combined ? "\n" : " "), ...(ask ? [ask.text] : [])].join("\n\n"), invites: invites || Boolean(ask), noEmail: quiet, changes: recorded || proposed || noted,
+    text: [text.join(r.combined ? "\n" : " "), ...(ask ? [ask.text] : [])].join("\n\n"), invites: invites || Boolean(ask) || reading.unread.length > 0, noEmail: quiet, changes: recorded || proposed || noted,
     ...(ask ? { asked: ask.asked } : {}), ...(noteFields.length ? { noteFields } : {}),
   };
 }
@@ -454,7 +454,9 @@ async function report(r: Run): Promise<PromptReplyReport> {
     case "values": return valuesReport(r, reading);
     case "not_read": {
       const result = await intake(r, r.figures[reading.figure], { text: r.text, unread: reading.reading });
-      return { outcome: "refused", subject: "Not recorded", text: result.detail, changes: false };
+      // `invites`: the answer asks for a better reply, so the mail carries the same reply address; without it the person's
+      // second try went to Ziffr's own sending address and nowhere.
+      return { outcome: "refused", subject: "Not recorded", text: result.detail, invites: true, changes: false };
     }
     case "note": return noteReport(r, reading.figure, reading);
     case "which_figure": {
