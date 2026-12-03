@@ -70,6 +70,9 @@ services:
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      # The Second Factor's lock inside the sign-in service (spec 0084 B3), so calling it directly meets the same limit.
+      GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_ENABLED: "true"
+      GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/second_factor_verification_hook"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_MAILER_OTP_EXP: "3600"
       GOTRUE_JWT_AUD: authenticated

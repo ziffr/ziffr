@@ -286,6 +286,12 @@ max_frequency = "5s"
 # enabled = true
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
+# Counts and limits code attempts of the Second Factor inside the authentication service (spec 0084 B3), so calling the
+# service directly meets the same lock as the web app. Hosted Supabase: switch it on by hand in Authentication > Hooks.
+[auth.hook.mfa_verification_attempt]
+enabled = true
+uri = "pg-functions://postgres/public/second_factor_verification_hook"
+
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]
 enabled = false

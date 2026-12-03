@@ -121,3 +121,41 @@ describe("the network address of the audit", () => {
     expect(data?.find((l) => l.kind === "t.new")?.network_address).toBe("203.0.113.20");
   });
 });
+
+describe("the hook of the authentication service", () => {
+  const signUps: string[] = [];
+  afterEach(async () => { for (const u of signUps.splice(0)) await db().auth.admin.deleteUser(u); });
+  /** An admin with a sign-in, as the service knows them (the hook gets the sign-in's id). */
+  async function signedIn() {
+    const id = await admin();
+    const { data } = await db().auth.admin.createUser({ email: `${id.slice(2, 10)}@example.test`, email_confirm: true });
+    signUps.push(data.user!.id);
+    expect((await db().from("profiles").update({ auth_user_id: data.user!.id }).eq("id", id)).error).toBeNull();
+    return { id, authId: data.user!.id };
+  }
+  const hook = async (authId: string, valid: boolean) => (await db().rpc("second_factor_verification_hook", { event: { user_id: authId, factor_id: randomUUID(), factor_type: "totp", valid } })).data as { decision: string };
+  const tried = async (id: string) => (await db().from("installation_audit_events").select("kind").eq("actor_id", id).eq("kind", "second_factor.tried")).data;
+
+  it("lets a code within the limits continue and locks after five wrong ones, a right one too", async () => {
+    const { id, authId } = await signedIn();
+    expect((await hook(authId, true)).decision).toBe("continue");
+    for (let i = 0; i < 4; i++) expect((await hook(authId, false)).decision).toBe("continue");
+    // The fifth wrong code makes the lock, and a right code is then refused.
+    expect((await hook(authId, false)).decision).toBe("reject");
+    expect((await hook(authId, true)).decision).toBe("reject");
+    expect(await tried(id)).toHaveLength(5);
+  });
+  it("counts one attempt through the app once, and refuses while the app's own count has locked", async () => {
+    const { authId, id } = await signedIn();
+    for (let i = 0; i < 2; i++) {
+      expect(await beginSecondFactorAttempt({ personId: id, assurance: aal1 }, null)).toBe("ok");
+      expect((await hook(authId, false)).decision).toBe("continue");
+    }
+    expect(await tried(id)).toHaveLength(2);
+    for (let i = 0; i < 3; i++) await beginSecondFactorAttempt({ personId: id, assurance: aal1 }, null);
+    expect((await hook(authId, true)).decision).toBe("reject");
+  });
+  it("continues for a sign-in without a profile", async () => {
+    expect((await hook(randomUUID(), false)).decision).toBe("continue");
+  });
+});
