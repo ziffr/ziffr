@@ -13,7 +13,7 @@ import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import type { SubmissionRule, WorkflowStep } from "./types";
-import { undoOffers } from "./undo-offer";
+import { undoOfferList, undoOffers } from "./undo-offer";
 import { undoValue, UNDO_REFUSALS } from "./undo-value";
 import { approve, getState, onValue, runWorkflows, sendBack } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -433,3 +433,32 @@ describe("Where Undo is offered, and what stays in the record", () => {
   });
 });
 
+
+describe("The list of what may be undone after a bulk upload", () => {
+  it("offers every period sent, newest period first, and counts what is cut off", async () => {
+    const t = await setup();
+    // Thirteen periods, the newest sent first, as one upload does.
+    for (let i = 0; i < 13; i++) {
+      const p = shiftPeriod(period, "month", -i);
+      expect(await submitObservation(t.ann_, t.m.slug, { value: 100 + i, period: p }, quiet())).toMatchObject({ ok: true });
+    }
+    const list = await undoOfferList(t.ann_, t.m.id);
+    expect(list.offers).toHaveLength(13);
+    expect(list.more).toBe(0);
+    expect(list.offers.map((o) => o.period)).toEqual(list.offers.map((o) => o.period).sort().reverse());
+    expect(list.offers[0]?.period).toBe(period);
+    expect(list.offers.every((o) => Boolean(o.recordedAt))).toBe(true);
+  });
+
+  it("undoes the whole upload one period at a time, each decided by the database", async () => {
+    const t = await setup();
+    const periods = [0, 1, 2].map((i) => shiftPeriod(period, "month", -i));
+    for (const p of periods) await submitObservation(t.ann_, t.m.slug, { value: 5, period: p }, quiet());
+    // Someone else's value arrives for one period: that one is refused, the others are undone.
+    await t.w.value(t.m.id, periods[1]!, 99, t.owner);
+    const { offers } = await undoOfferList(t.ann_, t.m.id);
+    const results = await Promise.allSettled(offers.map((o) => undoValue(t.ann_, { metric: t.m.slug, period: o.period, recording: o.recording })));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+  });
+});

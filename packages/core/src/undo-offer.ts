@@ -27,11 +27,18 @@ export type UndoOffer = {
   value: string | null;
   /** Until when it may be undone. */
   until: string;
+  /** When it was recorded (the recording's created_at): values recorded seconds apart by one upload are shown as one. */
+  recordedAt: string;
 };
 
+/** What a Metric's page shows: the offers, newest period first, and how many more values were recorded than are offered. */
+export type UndoList = { offers: UndoOffer[]; more: number; moreAtLeast: boolean };
+
 const WINDOW_MS = 24 * 3600_000;
-/** The most periods offered at once, the latest recorded first. */
-const MOST_OFFERS = 12;
+/** The most periods offered at once: each costs a few queries. Beyond it the page says "and N more", truthfully. */
+export const MOST_OFFERS = 50;
+/** The most recordings read to count the periods. */
+const MOST_READ = 500;
 
 type Row = Record<string, unknown>;
 
@@ -42,7 +49,7 @@ function rows({ data, error }: { data: unknown; error: unknown }): Row[] {
 }
 
 /** The value of one period that the person may undo now, or null. */
-async function offerFor(ws: string, person: string, metric: Metric, period: string, now: Date): Promise<{ recording: number; value: number | null; until: string } | null> {
+async function offerFor(ws: string, person: string, metric: Metric, period: string, now: Date): Promise<{ recording: number; value: number | null; until: string; recordedAt: string } | null> {
   const [r] = rows(await db().from("value_recordings")
     .select("id, observation_id, op, sender_id, refusal, history_mark, value_count, value_created_at, approved_at, created_at, undone_at")
     .eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id", { ascending: false }).limit(1));
@@ -76,36 +83,52 @@ async function offerFor(ws: string, person: string, metric: Metric, period: stri
 
   const [opened] = await openRows("observations", ws, [latest]);
   if (typeof opened?.value !== "number") return null;
-  return { recording: Number(r.id), value: r.op === "add" ? null : opened.value, until: new Date(until).toISOString() };
+  return { recording: Number(r.id), value: r.op === "add" ? null : opened.value, until: new Date(until).toISOString(), recordedAt: new Date(String(r.created_at)).toISOString() };
+}
+
+/** What the actor may undo of a Metric now, for one `period` or for all (see {@link undoOfferList}). */
+export async function undoOffers(actor: Actor, metricId: number, period?: string, now: Date = new Date()): Promise<UndoOffer[]> {
+  return (await undoOfferList(actor, metricId, period, now)).offers;
 }
 
 /**
- * What the actor may undo of a Metric now, for one `period` or for all, the latest recorded first. Empty for a Metric
+ * How many recorded periods are not offered: `more` counts periods the person recorded that are cut off here (not
+ * necessarily undoable), `moreAtLeast` when even the count was cut at `limit` recordings read.
+ */
+export function moreThanOffered(periods: number, read: number, limit: number = MOST_READ): { more: number; moreAtLeast: boolean } {
+  return { more: Math.max(0, periods - MOST_OFFERS), moreAtLeast: read >= limit };
+}
+
+/**
+ * What the actor may undo of a Metric now, newest period first, and how many more they recorded. Empty for a Metric
  * they do not see, for whoever holds no Token of their own for it, for an Access Key and in a demo.
  */
-export async function undoOffers(actor: Actor, metricId: number, period?: string, now: Date = new Date()): Promise<UndoOffer[]> {
+export async function undoOfferList(actor: Actor, metricId: number, period?: string, now: Date = new Date()): Promise<UndoList> {
+  const none: UndoList = { offers: [], more: 0, moreAtLeast: false };
   const ws = actor.workspaceId, person = actor.personId;
-  if (actor.key || !person || ws === DEMO_WORKSPACE_ID) return [];
-  if (period !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(period))) return [];
+  if (actor.key || !person || ws === DEMO_WORKSPACE_ID) return none;
+  if (period !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(period))) return none;
   const metrics = await getMetrics(ws);
   const metric = metrics.find((m) => m.id === metricId);
-  if (!metric || metric.archived_at || !(await visibleMetricIds(ws, person, metrics)).has(metric.id)) return [];
+  if (!metric || metric.archived_at || !(await visibleMetricIds(ws, person, metrics)).has(metric.id)) return none;
 
   const since = new Date(now.getTime() - WINDOW_MS).toISOString();
   const recent = db().from("value_recordings").select("id, period_start").eq("workspace_id", ws).eq("metric_id", metric.id).eq("sender_id", person)
     .is("undone_at", null).is("refusal", null).gt("created_at", since);
-  const mine = rows(await (period === undefined ? recent : recent.eq("period_start", period)).order("id", { ascending: false }).limit(200));
-  const periods = [...new Set(mine.map((r) => String(r.period_start)))].slice(0, MOST_OFFERS);
-  if (!periods.length) return [];
+  const mine = rows(await (period === undefined ? recent : recent.eq("period_start", period)).order("id", { ascending: false }).limit(MOST_READ));
+  // Newest period first, so a bulk upload reads in the page's own order whatever order it was sent in.
+  const all = [...new Set(mine.map((r) => String(r.period_start)))].sort().reverse();
+  const periods = all.slice(0, MOST_OFFERS);
+  if (!periods.length) return none;
   const tokens = rows(await db().from("tokens").select("metric_id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("submitter_id", person).is("stands_in_for", null).limit(1));
-  if (!tokens.length) return [];
+  if (!tokens.length) return none;
 
   const yearStart: YearStart = metric.period === "quarter" || metric.period === "year" ? await yearStartOf(ws) : JANUARY;
   const style = await numberStyleOf(ws);
   const offers = await Promise.all(periods.map(async (start): Promise<UndoOffer[]> => {
     const found = await offerFor(ws, person, metric, start, now);
     if (!found) return [];
-    return [{ metric: metric.slug, period: start, periodLabel: periodLabel(start, metric.period, yearStart), recording: found.recording, value: found.value === null ? null : formatValue(metric, found.value, style), until: found.until }];
+    return [{ metric: metric.slug, period: start, periodLabel: periodLabel(start, metric.period, yearStart), recording: found.recording, value: found.value === null ? null : formatValue(metric, found.value, style), until: found.until, recordedAt: found.recordedAt }];
   }));
-  return offers.flat();
+  return { offers: offers.flat(), ...moreThanOffered(all.length, mine.length) };
 }
