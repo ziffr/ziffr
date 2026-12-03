@@ -72,7 +72,7 @@ function lineWords(l: CombinedLine & { position: number }, parts: boolean, today
 }
 
 /** What a Combined Prompt's words are written from. */
-type WordsFor = { via: ConnectorId; firstName: string; lines: (CombinedLine & { position: number })[]; link: string | null; today: string };
+type WordsFor = { via: ConnectorId; firstName: string; lines: (CombinedLine & { position: number })[]; link: string | null; today: string; workspace?: string };
 
 /** The subject and text of a Combined Prompt. The lines come numbered and in order; `link` is the combined form's
  * address, left out while there is none. */
@@ -90,7 +90,10 @@ function wordsListing(i: WordsFor, most: number): { subject: string; body: strin
   const open = lines.filter((l) => !l.closed);
   const parts = open.some((l) => l.stillMissing) && open.some((l) => !l.stillMissing);
   const listed = lines.slice(0, most);
+  // A reminder: everything still open was asked for before (spec 0080). It says so, and its subject says the earliest Due Date.
+  const reminder = open.length > 0 && open.every((l) => l.stillMissing);
   const out = [`Hi ${i.firstName},`];
+  if (reminder) out.push("these are still open:");
   let heading: string | null = null;
   for (const l of listed) {
     const under = !l.replyHere ? "Only on the form" : parts ? (l.stillMissing ? "Still missing" : "New") : "";
@@ -110,6 +113,8 @@ function wordsListing(i: WordsFor, most: number): { subject: string; body: strin
   if (how.length) out.push("", ...how);
   const first = (open[0] ?? lines[0])?.metric ?? "";
   const count = open.length;
-  const subject = !count ? "All answered" : count === 1 ? `1 number due: ${first}` : `${count} numbers due: ${first} and ${count - 1} more`;
+  const dues = open.map((l) => l.due).filter((d): d is string => Boolean(d)).sort();
+  const reminderSubject = `Reminder: ${count === 1 ? "1 number" : `${count} numbers`}${dues.length ? ` due ${dayWords(dues[0])}` : ""}${i.workspace ? ` for ${i.workspace}` : ""}`;
+  const subject = reminder ? reminderSubject : !count ? "All answered" : count === 1 ? `1 number due: ${first}` : `${count} numbers due: ${first} and ${count - 1} more`;
   return { subject, body: out.join("\n") };
 }
