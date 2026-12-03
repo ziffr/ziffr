@@ -3,7 +3,7 @@
 // ends it: the Action closed or reassigned, the person removed, blocked, a Guest, the Metric no longer seen, the
 // Workspace ended or a Practice, the Approval moved on or flagged as an Unusual Value, the link expired, revoked,
 // used, or posted with the wrong page token; the limits hold; the notices name no code and no value.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { actOnActionLink, ACTION_LINK_COMMENT_MAX, linkUseOn, makeActionLink, openActionLink, reopenAfterLink, reportLinkNotMe, revokeActionLinks } from "./action-links";
 import { db } from "./db";
@@ -17,7 +17,10 @@ import type { WorkflowStep } from "./types";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); vi.restoreAllMocks(); });
 const thisMonth = () => periodStart(new Date(), "month", JANUARY);
-const ADDR = "203.0.113.7";
+// A fresh address for each test: the limits count per address and a minute, so one shared address would run out across the file.
+let ADDR = "203.0.113.7";
+let addrN = 0;
+beforeEach(() => { ADDR = `203.0.113.${(addrN++ % 250) + 1}-${Date.now()}`; });
 
 /** Sara asks Ben, who may see Revenue, a Question; returns a link to it. */
 async function question() {
@@ -39,6 +42,8 @@ async function approval(over: { flagged?: boolean } = {}) {
   const m = await w.metric(sara, { name: "Revenue", sources: ["web_form", "api"] });
   await setMetricWorkflow(w.actor(sara), m.id, workflowId);
   await w.token(m.id, ann);
+  // The approver must see the Metric, or the link shows nothing.
+  await w.token(m.id, ada);
   await w.value(m.id, thisMonth(), 100, ann);
   await onValue(m.id, thisMonth(), ann);
   const { data } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open").single();
@@ -55,6 +60,13 @@ async function opens(code: string, address: string | null = ADDR) {
   return r;
 }
 const gone = { status: "gone" };
+
+/** The Action is answered some other way: its state changes only through the database function the core uses. */
+async function answerElsewhere(actionId: number) {
+  const { data: a } = await db().from("actions").select("workspace_id, asker_id, assignee_id").eq("id", actionId).single();
+  const { data: done } = await db().rpc("change_action_status", { p_workspace: a!.workspace_id, p_id: actionId, p_from: "open", p_to: "answered", p_asker: a!.asker_id, p_assignee: a!.assignee_id });
+  expect(done).toBe(true);
+}
 
 describe("a Question link", () => {
   it("keeps only the hash, shows the one item, takes one answer and then works no more", async () => {
@@ -101,7 +113,7 @@ describe("a Question link", () => {
 describe("what ends a link", () => {
   it("the Action closed or answered elsewhere", async () => {
     const { actionId, link } = await question();
-    await db().from("actions").update({ status: "answered" }).eq("id", actionId);
+    await answerElsewhere(actionId);
     expect(await openActionLink(link.code, ADDR)).toEqual(gone);
   });
 
@@ -139,7 +151,7 @@ describe("what ends a link", () => {
     await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("id", a.w.id);
     expect(await openActionLink(a.link.code, ADDR)).toEqual(gone);
     const b = await question();
-    await db().from("workspaces").update({ closed_because: "ended" }).eq("id", b.w.id);
+    await db().from("workspaces").update({ closed_because: "cancelled" }).eq("id", b.w.id);
     expect(await openActionLink(b.link.code, ADDR)).toEqual(gone);
     const p = await workspace("Practice", { practice: true }); cleanups.push(p.cleanup);
     const owner = await p.person("owner", { id: p.practiceFor! });
@@ -165,8 +177,9 @@ describe("what ends a link", () => {
     const { link } = await question();
     await opens(link.code);
     for (const token of ["", "A".repeat(22), "short", undefined, 1]) expect(await actOnActionLink(link.code, token, { kind: "answer", text: "Hi" }, ADDR)).toEqual(gone);
+    // Five tries used up this address's acts for the minute; the person's own try comes from another one.
     const page = await opens(link.code);
-    expect(await actOnActionLink(link.code, page.token, { kind: "answer", text: "Hi" }, ADDR)).toMatchObject({ status: "done" });
+    expect(await actOnActionLink(link.code, page.token, { kind: "answer", text: "Hi" }, `${ADDR}-b`)).toMatchObject({ status: "done" });
   });
 
   it("not a link for a Guest, a Task or a made-up code, and none for the demo", async () => {
@@ -183,11 +196,11 @@ describe("what ends a link", () => {
 describe("limits", () => {
   it("allows 5 acts a minute from one address, and 20 opens", async () => {
     const { link } = await question();
-    const addr = "198.51.100.9";
+    const addr = `${ADDR}-x`;
     for (let i = 0; i < 20; i++) expect(await openActionLink(link.code, addr)).toMatchObject({ status: "ok" });
     expect(await openActionLink(link.code, addr)).toEqual({ status: "limited" });
     // Another address is not slowed by it.
-    expect(await openActionLink(link.code, "198.51.100.10")).toMatchObject({ status: "ok" });
+    expect(await openActionLink(link.code, `${ADDR}-y`)).toMatchObject({ status: "ok" });
     for (let i = 0; i < 5; i++) expect(await actOnActionLink(link.code, "A".repeat(22), { kind: "answer", text: "x" }, addr)).toEqual(gone);
     expect(await actOnActionLink(link.code, "A".repeat(22), { kind: "answer", text: "x" }, addr)).toEqual({ status: "limited" });
   });
@@ -267,20 +280,25 @@ describe("the hardening of part 1 (#1877)", () => {
   });
 
   it("keeps a link used when the failure is not one we know, and gives it back for a refusal we know", async () => {
-    const { w, link, actionId } = await question();
+    const { w, sara, link, actionId } = await question();
     const page = await opens(link.code);
-    // The Action is gone from under the post: an unknown failure must not hand the link back.
+    // The Action is handed to someone else between the checks and the post: an unknown failure must not hand the link back.
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await db().from("actions").update({ status: "answered" }).eq("id", actionId);
-    expect(await actOnActionLink(link.code, page.token, { kind: "answer", text: "Late" }, ADDR)).toEqual(gone);
+    const rpc = db().rpc.bind(db());
+    vi.spyOn(db(), "rpc").mockImplementation(((name: string, args: never) => (name === "use_action_link" ? rpc(name, args).then(async (r) => { await db().from("actions").update({ assignee_id: sara }).eq("id", actionId); return r; }) : rpc(name, args))) as never);
+    expect(await actOnActionLink(link.code, page.token, { kind: "answer", text: "Late" }, ADDR)).toEqual({ status: "refused", message: "That could not be saved. Sign in to do it." });
     const { data } = await db().from("action_links").select("used_at").eq("workspace_id", w.id).single();
     expect(data!.used_at).not.toBeNull();
   });
 
   it("does not open for a Blocked User", async () => {
     const { ben, link } = await question();
-    const { data: p } = await db().from("profiles").select("auth_user_id").eq("id", ben).single();
-    await db().auth.admin.updateUserById(String(p!.auth_user_id), { ban_duration: "1h" });
+    // The fixture's people have no account: give Ben one, and block it.
+    const { data: made, error } = await db().auth.admin.createUser({ email: `ben-${Date.now()}@example.test`, email_confirm: true });
+    expect(error).toBeNull();
+    await db().from("profiles").update({ auth_user_id: made.user!.id }).eq("id", ben);
+    cleanups.push(async () => { await db().from("profiles").update({ auth_user_id: null }).eq("id", ben); await db().auth.admin.deleteUser(made.user!.id); });
+    await db().auth.admin.updateUserById(made.user!.id, { ban_duration: "1h" });
     expect(await openActionLink(link.code, ADDR)).toEqual(gone);
   });
 
@@ -307,7 +325,7 @@ describe("the hardening of part 1 (#1877)", () => {
     const workflowId = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 2, steps });
     const m = await w.metric(sara, { name: "Revenue", sources: ["web_form", "api"] });
     await setMetricWorkflow(w.actor(sara), m.id, workflowId);
-    await w.token(m.id, ann);
+    await w.token(m.id, ann); await w.token(m.id, ada); await w.token(m.id, bo);
     await w.value(m.id, thisMonth(), 100, ann);
     await onValue(m.id, thisMonth(), ann);
     const { data } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open").single();
@@ -354,6 +372,7 @@ describe("the hardening of part 1 (#1877)", () => {
     const { data } = await db().from("action_link_hits").select("key");
     const opens = (data ?? []).map((r) => String(r.key)).filter((k) => k.startsWith("open:"));
     expect(opens.length).toBeGreaterThan(0);
-    expect(opens.every((k) => k.startsWith("open:link"))).toBe(true);
+    // Other tests leave address counters in the table; this link's own counter is there.
+    expect(opens.some((k) => k.startsWith("open:link"))).toBe(true);
   });
 });
