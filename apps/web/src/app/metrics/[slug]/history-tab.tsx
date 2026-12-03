@@ -23,6 +23,7 @@ import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { periodRecordUrl } from "@/lib/period-record-url";
 import { CalculatedValues, NoteHead, RowWithNote, metricNotes, noteSpan } from "./metric-notes";
 import { EnteredBy, ValueMarks } from "./value-marks";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 /** Reads the latest values, who sent them, their Value Notes and which were pasted, and draws the tab. */
 export async function HistoryTab({ once, actor, metric, tokens, people: known, actions, points, pending, soFar, yearStart, numberStyle, demo, paste }: {
@@ -112,7 +113,7 @@ function HistoryLinks({ slug, download, paste }: { slug: string; download: boole
   return (
     <span className="flex flex-wrap gap-x-4 text-sm">
       {download && <a href={`/metric-values${q}`} className={link}>Download values</a>}
-      {paste && <Link href={`/paste-values${q}`} className={link}>Paste history</Link>}
+      {paste && <PhoneAwareLink href={`/paste-values${q}`} className={link}>Paste history</PhoneAwareLink>}
     </span>
   );
 }

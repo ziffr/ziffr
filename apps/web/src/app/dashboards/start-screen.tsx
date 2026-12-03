@@ -3,13 +3,13 @@
 // start?", shown while a person has nothing but an untouched example, or nothing at all. The core decides which choices
 // the person may use; this screen only draws them.
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Coffee, ListChecks, Package, Plus } from "lucide-react";
 import { tryExample } from "@/app/home-actions";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import type { StartChoices } from "@ziffr/core/trial-example";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 const CHOICE = "stock flex min-h-11 w-full items-start gap-3 rounded-[var(--radius-card)] p-4 text-left no-underline transition-[transform,box-shadow] hover:-translate-y-px disabled:opacity-60";
 
@@ -44,15 +44,15 @@ export function StartScreen({ choices }: { choices: StartChoices }) {
       <h1 className="text-xl font-semibold">Where would you like to start?</h1>
       <ul className="mt-5 space-y-3">
         <li>
-          <Link href="/metrics/new" className={CHOICE}>
+          <PhoneAwareLink instead={<span className="text-sm text-muted-foreground">Create your first figure: open this on a computer.</span>} href="/metrics/new" className={CHOICE}>
             <Words icon={<Plus />} title="Create your first figure">Name what you want to keep track of, and Ziffr asks for it over time.</Words>
-          </Link>
+          </PhoneAwareLink>
         </li>
         {choices.pack && (
           <li>
-            <Link href="/settings/packs" className={CHOICE}>
+            <PhoneAwareLink plain href="/settings/packs" className={CHOICE}>
               <Words icon={<Package />} title="Install a Pack">Ready-made Metrics, Dashboards and Workflows for your kind of work.</Words>
-            </Link>
+            </PhoneAwareLink>
           </li>
         )}
         {choices.example && (

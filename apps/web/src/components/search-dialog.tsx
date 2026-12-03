@@ -17,6 +17,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { Account } from "@/components/nav-parts";
+import { usePhoneMenu } from "@/components/phone-menu";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
 import { matchEntries, type Entry } from "@/lib/search-entries";
@@ -92,6 +93,7 @@ function browserCommands(account: Account | null | undefined, toggleSidebar: (()
  * Switch Workspace and Open the demo; `toggleSidebar` adds Toggle sidebar. */
 export function SearchDialog({ className, hideButton, account, toggleSidebar }: { className?: string; hideButton?: boolean; account?: Account | null; toggleSidebar?: () => void }) {
   const router = useRouter();
+  const phone = usePhoneMenu();
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState("");
   const [rows, setRows] = useState<Item[]>([]);
@@ -162,7 +164,8 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
   const wanted: Item[] = typed
     ? [...matchEntries(here.map((c) => c.entry), typed, 3).map(withRun), ...(status === "done" ? rows : [])]
     : [...recent, ...(start?.commands ?? []).map(withRun), ...here.map((c) => withRun(c.entry))];
-  const items = GROUPS.flatMap((g) => wanted.filter((i) => i.group === g));
+  // On a phone with the block on, a result or command that leads to a Desktop-first page is not offered (spec 0055).
+  const items = GROUPS.flatMap((g) => wanted.filter((i) => i.group === g && !(i.href && phone.hides(i.href))));
   const at = Math.min(active, Math.max(items.length - 1, 0));
 
   const go = (item: Item) => {

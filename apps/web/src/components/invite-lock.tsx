@@ -14,6 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { isActionError } from "@/lib/action-error";
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import type { InviteGate, InviteMetric } from "@ziffr/core/invite-gate";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 /** How often a closed gate that can open by itself is read again, while the page is in view. Not more often: an Owner's
  * read looks for a Metric to offer, which costs many queries. */
@@ -86,7 +87,7 @@ export function InviteLock({ gate, was, id, onMembers, look }: SeenGate & { id: 
               <div className="flex flex-wrap gap-2">
                 {/* A plain link: First Steps draws its own frame, so the page is loaded anew. */}
                 {gate.firstSteps && <a href={`${FIRST_STEPS_PATH}?step=value`} className={buttonVariants({ size: "sm", className: tall })}>Send your first value</a>}
-                <Link href="/metrics/new" className={buttonVariants({ variant: gate.firstSteps ? "outline" : "default", size: "sm", className: tall })}>Make a Metric</Link>
+                <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: gate.firstSteps ? "outline" : "default", size: "sm", className: tall })}>Make a Metric</PhoneAwareLink>
                 {!gate.firstSteps && <Link href="/metrics" className={buttonVariants({ variant: "outline", size: "sm", className: tall })}>See Metrics</Link>}
               </div>
             </>
