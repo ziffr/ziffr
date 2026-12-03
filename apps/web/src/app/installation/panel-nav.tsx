@@ -7,7 +7,7 @@ import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { cn } from "@/lib/utils";
 
 /** A page of the panel. */
-type PanelPageId = "settings" | "users" | "workspaces" | "health" | "feedback";
+type PanelPageId = "settings" | "users" | "workspaces" | "health" | "feature-access" | "feedback";
 
 /** The panel's navigation, with the page being read marked. Announcements are a section of Settings, and the feedback
  * review exists only in the central version. */
@@ -18,6 +18,7 @@ export async function PanelNav({ current }: { current: PanelPageId }) {
     { id: "users", href: "/installation/users", label: "Users" },
     { id: "workspaces", href: "/installation/workspaces", label: "Workspaces" },
     { id: "health", href: "/installation/health", label: "Health" },
+    { id: "feature-access", href: "/installation/feature-access", label: "Feature access" },
     { id: "announcements", href: "/installation#announcements", label: "Announcements" },
     ...(central ? [{ id: "feedback" as const, href: "/installation/feedback", label: "Feedback" }] : []),
   ];

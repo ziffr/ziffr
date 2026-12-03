@@ -15,10 +15,11 @@ A row of links at the top of each page leads to the others:
 - [**Users**](#users): everyone who signed up, and blocking or signing them out.
 - [**Workspaces**](#workspaces): every Workspace with its kind, limit and counts, and giving a trial more days.
 - [**Health**](#health): whether this Ziffr does its own work.
+- [**Feature access**](#feature-access): which features that are not in every Size this Ziffr offers.
 - [**Announcements**](#announcements): the lines above every screen, such as before maintenance.
 - **Feedback**: only in the central version (ziffr.net), [the review queue](#feedback).
 
-All of them answer "not found" to everyone who is not an Installation Admin. The Settings page and the feedback review are made for a larger screen; Users, Workspaces and Health work on a phone too.
+All of them answer "not found" to everyone who is not an Installation Admin. The Settings page and the feedback review are made for a larger screen; Users, Workspaces, Health and Feature access work on a phone too.
 
 The lists on these pages are tables in Ziffr's common look, and the choices are the same selects as in a Workspace. On a phone the Settings page swaps its row of sections for one **Section** choice at the top.
 
@@ -93,6 +94,14 @@ Once all of address, host, user and password are saved, the section says "Workin
 **App passwords.** Gmail and Microsoft 365 ask for an app password instead of the account's password when you sign in over IMAP: make one for Ziffr in the account's security settings and enter it as the password. Signing in with Google or Microsoft is not built.
 
 The password is a secret. Once saved, the page never shows it again, not even its last characters. To change it, type a new one; to keep it, leave the field empty. A host inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it, as for the mail server. A value set on the server wins and cannot be changed here.
+
+## Feature access
+
+**Feature access** lists the features that are not part of every Size, such as Release Lists, and where each one's value comes from.
+
+- Without Ziffr Cloud, every feature is on for every account, and the page says so.
+- With Ziffr Cloud, the page shows what each Size gives and the overrides of single accounts, each with its reason and end date. An override replaces the Size's value. Ziffr Cloud sets all of it; nothing can be changed on this page.
+- The gate checks the account that owns a Workspace, so all of its Workspaces share one answer. When access ends, what exists keeps working; only what adds reach, such as inviting a new Recipient or publishing a Release, waits.
 
 ## Health
 

@@ -1,0 +1,263 @@
+// Feature Access (spec 0081, ticket #1708; GLOSSARY: Feature Access, Size, Ziffr Cloud): the one gate that says whether
+// an account may use a feature that is not in every Size, and how much of it. The keys are defined here, in a registry;
+// Ziffr Cloud pushes a value for each Size and, with a reason and an end date, for one account (the override replaces
+// the Size's value). The check is made for the account that owns the Workspace, so every Workspace of that account
+// shares it. An Installation without Ziffr Cloud has every feature on. A key that is read but not defined is an error.
+// Lapse: when access is missing or has ended, what exists keeps working; callers refuse only what adds reach or updates.
+import { Forbidden, type Actor } from "./actor";
+import { recordServiceEvent, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { cloudEnabled, CloudNotFound, type CloudCaller } from "./cloud-api";
+import { db } from "./db";
+
+/** How a key is read: on or off, or a number (such as the Recipients an Owner may tell). */
+export type FeatureKind = "flag" | "number";
+
+/** One key of the registry: what it is called, its kind, how an override and a Size combine, and what it guards. */
+export type FeatureDefinition = { kind: FeatureKind; combine: "override_replaces_size"; description: string };
+
+/** The registry. A key that is not here cannot be read, set or pushed. Prices and Sizes are data, never code. */
+export const FEATURES = {
+  release_lists: { kind: "flag", combine: "override_replaces_size", description: "Release Lists: publish a number to named Recipients, who confirm a change." },
+  release_list_recipients: { kind: "number", combine: "override_replaces_size", description: "The distinct Recipients an Owner may tell across all their lists; pending invitations count." },
+} as const satisfies Record<string, FeatureDefinition>;
+
+/** A key the registry defines. */
+export type FeatureKey = keyof typeof FEATURES;
+
+/** The biggest number a number key may hold. */
+export const FEATURE_NUMBER_MAX = 1_000_000_000;
+
+/** Thrown when a key is read or set that the registry does not define: a mistake in the code, found by a check. */
+export class UnknownFeatureKey extends Error {
+  constructor(key: string) {
+    super(`The feature "${key.slice(0, 60)}" is not defined in the registry.`);
+    this.name = "UnknownFeatureKey";
+  }
+}
+
+/** Thrown when an account may not use a feature (it is off, or its number is 0). */
+export class FeatureUnavailable extends Forbidden {
+  constructor(public key: FeatureKey) {
+    super("This is not part of your plan.");
+    this.name = "FeatureUnavailable";
+  }
+}
+
+/** Thrown when Ziffr Cloud pushes something that is not valid (a key twice, a blank reason, a value that does not fit):
+ * the route answers 400. */
+export class InvalidFeatureInput extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidFeatureInput";
+  }
+}
+
+/** The definition of a key, or UnknownFeatureKey. */
+export function featureDefinition(key: string): FeatureDefinition {
+  if (!Object.prototype.hasOwnProperty.call(FEATURES, key)) throw new UnknownFeatureKey(key);
+  return FEATURES[key as FeatureKey];
+}
+
+/** Whether `value` fits the key: a boolean for a flag, a whole number from 0 up for a number. */
+export function featureValueFits(key: string, value: unknown): value is boolean | number {
+  const def = featureDefinition(key);
+  return def.kind === "flag" ? typeof value === "boolean" : typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= FEATURE_NUMBER_MAX;
+}
+
+/** Where a key's value comes from: the Installation (no Ziffr Cloud, everything on), an account's override, its Size, or
+ * nothing (off). */
+export type FeatureSource = "installation" | "override" | "size" | "none";
+
+/** An account's access to one key. `value` is true or false for a flag; for a number its limit, null meaning no limit.
+ * `lapsed` is set when an override that once gave access has ended and nothing else does. */
+export type FeatureAccess = { key: FeatureKey; kind: FeatureKind; value: boolean | number | null; source: FeatureSource; endsAt: string | null; lapsed: boolean };
+
+/** What the pure rule reads: the Size's value, the account's override (kept after it ended, so a lapse is told). */
+export type FeatureInputs = { size: boolean | number | null; override: { value: boolean | number; endsAt: string | null } | null };
+
+/** The rule: a live override replaces the Size's value; else the Size's; else off (false, or 0). */
+export function resolveFeature(key: string, inputs: FeatureInputs, now = new Date()): FeatureAccess {
+  const def = featureDefinition(key);
+  const off = def.kind === "flag" ? false : 0;
+  const k = key as FeatureKey;
+  const o = inputs.override;
+  const live = o !== null && (o.endsAt === null || new Date(o.endsAt).getTime() > now.getTime());
+  if (live) return { key: k, kind: def.kind, value: o.value, source: "override", endsAt: o.endsAt, lapsed: false };
+  const sized = inputs.size !== null;
+  const value = sized ? inputs.size : off;
+  const had = o !== null && o.value !== off;
+  return { key: k, kind: def.kind, value, source: sized ? "size" : "none", endsAt: null, lapsed: had && value === off };
+}
+
+/** Who pays for an account: the account itself today. A real organisation with a shared pool is its own spec; every
+ * check goes through here so it can be added in one place. */
+export async function payerOf(accountId: string): Promise<string> {
+  return accountId;
+}
+
+/** The account that owns a Workspace: its earliest Owner, or null. */
+async function accountOf(workspaceId: string): Promise<string | null> {
+  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").order("created_at").order("user_id").limit(1);
+  if (error) throw new Error("The Owner could not be read.");
+  return (data?.[0]?.user_id as string | undefined) ?? null;
+}
+
+type Raw = boolean | number;
+const asRaw = (v: unknown): Raw | null => (typeof v === "boolean" || typeof v === "number" ? v : null);
+
+/** One account's access to a key, as Ziffr Cloud pushed it. Without Ziffr Cloud every feature is on. */
+export async function accountFeatureAccess(accountId: string, key: string, now = new Date()): Promise<FeatureAccess> {
+  const def = featureDefinition(key);
+  if (!cloudEnabled()) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "installation", endsAt: null, lapsed: false };
+  const payer = await payerOf(accountId);
+  const [acct, over] = await Promise.all([
+    db().from("feature_access_accounts").select("size").eq("person_id", payer).maybeSingle(),
+    db().from("feature_access_overrides").select("value, ends_at").eq("person_id", payer).eq("key", key).maybeSingle(),
+  ]);
+  if (acct.error || over.error) throw new Error("Feature access could not be read.");
+  const size = (acct.data?.size as string | null | undefined) ?? null;
+  let sized: Raw | null = null;
+  if (size) {
+    const r = await db().from("feature_access_sizes").select("value").eq("size", size).eq("key", key).maybeSingle();
+    if (r.error) throw new Error("Feature access could not be read.");
+    sized = asRaw(r.data?.value);
+  }
+  const ov = over.data ? asRaw(over.data.value) : null;
+  return resolveFeature(key, { size: sized, override: ov === null ? null : { value: ov, endsAt: (over.data?.ends_at as string | null) ?? null } }, now);
+}
+
+/** What the Workspace's account may use of a key. The Actor must belong to the Workspace; the answer carries no other
+ * person's data. */
+export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
+  const def = featureDefinition(key);
+  // Without Ziffr Cloud every feature is on, whether or not the Workspace has an Owner.
+  if (!cloudEnabled()) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "installation", endsAt: null, lapsed: false };
+  const account = await accountOf(actor.workspaceId);
+  // A Workspace without an Owner has no account: nothing is on.
+  if (!account) return resolveFeature(key, { size: null, override: null }, now);
+  return accountFeatureAccess(account, key, now);
+}
+
+/** Refuses (FeatureUnavailable) unless the key is on, or a number above 0. Call it before whatever adds reach or updates
+ * something; never before reading, withdrawing, revoking, removing or erasing. */
+export async function assertFeature(actor: Actor, key: string): Promise<FeatureAccess> {
+  const a = await featureAccess(actor, key);
+  if (a.value === false || a.value === 0) throw new FeatureUnavailable(key as FeatureKey);
+  return a;
+}
+
+// ---- Ziffr Cloud pushes ----
+
+const KEY_SIZE_MAX = 60;
+const sizeName = (s: unknown): string => {
+  if (typeof s !== "string" || s.trim().length < 1 || s.length > KEY_SIZE_MAX || /[\u0000-\u001f\u007f<>]/.test(s)) throw new Error("A Size is a plain name of 1 to 60 characters.");
+  return s.trim();
+};
+const MAX_KEYS = 50;
+
+/** What Ziffr Cloud sets for a Size: the value of each key it names. */
+export type CloudFeatureSizeInput = { size: string; values: Record<string, boolean | number> };
+
+/** Ziffr Cloud sets what a Size gives: the Size's values are replaced by exactly these. Unknown keys or values that do
+ * not fit are refused, nothing saved. */
+export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeatureSizeInput): Promise<void> {
+  const size = sizeName(input.size);
+  const entries = Object.entries(input.values);
+  if (entries.length > MAX_KEYS) throw new Error("Too many keys.");
+  for (const [k, v] of entries) if (!featureValueFits(k, v)) throw new InvalidFeatureInput(`The value of ${k} does not fit.`);
+  // One transaction (a function in the database): the Size is never left half replaced.
+  const { error } = await db().rpc("feature_access_set_size", { p_size: size, p_values: input.values });
+  if (error) throw new Error("The Size could not be saved.");
+  await recordServiceEvent("Ziffr Cloud", "feature_access.size_set", size);
+}
+
+/** What Ziffr Cloud sets for one account: its Size (or none) and its overrides, each with a reason and an end. */
+export type CloudFeatureAccountInput = { account: string; size: string | null; overrides: { key: string; value: boolean | number; reason: string; endsAt: string | null }[] };
+
+/** Ziffr Cloud sets one account's Size and overrides; both are replaced. An account that does not exist is
+ * CloudNotFound. Unknown keys or values that do not fit are refused, nothing saved. */
+export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudFeatureAccountInput): Promise<void> {
+  const size = input.size === null ? null : sizeName(input.size);
+  if (input.overrides.length > MAX_KEYS) throw new Error("Too many overrides.");
+  const seen = new Set<string>();
+  for (const o of input.overrides) {
+    if (!featureValueFits(o.key, o.value)) throw new InvalidFeatureInput(`The value of ${o.key} does not fit.`);
+    if (seen.has(o.key)) throw new InvalidFeatureInput(`${o.key} is named twice.`);
+    seen.add(o.key);
+    if (!o.reason.trim() || o.reason.length > 200 || /[\u0000-\u001f\u007f<>]/.test(o.reason)) throw new InvalidFeatureInput("A reason is plain text of 1 to 200 characters.");
+    if (o.endsAt !== null && Number.isNaN(Date.parse(o.endsAt))) throw new InvalidFeatureInput("endsAt is a time or null.");
+  }
+  const person = await db().from("profiles").select("id").eq("id", input.account).maybeSingle();
+  if (person.error) throw new Error("The account could not be read.");
+  if (!person.data) throw new CloudNotFound();
+  // One transaction (a function in the database): the account is never left half replaced.
+  const { error } = await db().rpc("feature_access_set_account", {
+    p_person: input.account, p_size: size,
+    p_overrides: input.overrides.map((o) => ({ key: o.key, value: o.value, reason: o.reason.trim(), endsAt: o.endsAt })),
+  });
+  if (error) throw new Error("The account could not be saved.");
+  await recordServiceEvent("Ziffr Cloud", "feature_access.account_set", input.account);
+}
+
+/** One page of what Ziffr Cloud set, for reconciling: every Size's values and, by account, its Size and overrides. */
+export type CloudFeatureAccessPage = {
+  sizes: Record<string, Record<string, boolean | number>>;
+  items: { account: string; size: string | null; overrides: { key: string; value: boolean | number; reason: string; endsAt: string | null }[] }[];
+  next: string | null;
+};
+
+/** Reads what Ziffr Cloud set, a page of accounts at a time by id. */
+export async function cloudFeatureAccess(_caller: CloudCaller, page: { after?: string | null; limit: number }): Promise<CloudFeatureAccessPage> {
+  const size = Math.min(Math.max(Math.trunc(page.limit) || 1, 1), 100);
+  let q = db().from("feature_access_accounts").select("person_id, size").order("person_id").limit(size + 1);
+  if (page.after) q = q.gt("person_id", page.after.slice(0, 200));
+  const [accts, sizes] = await Promise.all([q, db().from("feature_access_sizes").select("size, key, value")]);
+  if (accts.error || sizes.error) throw new Error("Feature access could not be read.");
+  const rows = accts.data ?? [];
+  const ids = rows.slice(0, size).map((r) => r.person_id as string);
+  const overs = ids.length ? await db().from("feature_access_overrides").select("person_id, key, value, reason, ends_at").in("person_id", ids).order("key") : { data: [], error: null };
+  if (overs.error) throw new Error("Feature access could not be read.");
+  const bySize: CloudFeatureAccessPage["sizes"] = {};
+  for (const r of sizes.data ?? []) (bySize[r.size as string] ??= {})[r.key as string] = r.value as Raw;
+  return {
+    sizes: bySize,
+    items: rows.slice(0, size).map((r) => ({
+      account: r.person_id as string, size: (r.size as string | null) ?? null,
+      overrides: (overs.data ?? []).filter((o) => o.person_id === r.person_id).map((o) => ({ key: o.key as string, value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null })),
+    })),
+    next: rows.length > size ? ids[size - 1] : null,
+  };
+}
+
+// ---- The Admin screen ----
+
+/** What the Installation Admin screen shows of one key: where it comes from here, the Size values, and the live and ended
+ * overrides (with the account's name, which an Installation Admin sees on the Users page too). */
+export type FeatureAccessRow = {
+  key: FeatureKey; kind: FeatureKind; description: string; source: "installation" | "cloud";
+  sizes: { size: string; value: boolean | number }[];
+  overrides: { person: string; value: boolean | number; reason: string; endsAt: string | null; ended: boolean }[];
+};
+
+/** The registry with each key's source on this Installation: every feature on without Ziffr Cloud, else what Ziffr Cloud
+ * pushed. Installation Admins only. */
+export async function featureAccessOverview(actor: InstallationActor, now = new Date()): Promise<FeatureAccessRow[]> {
+  await assertInstallationAdmin(actor);
+  const cloud = cloudEnabled();
+  const [sizes, overs] = cloud
+    ? await Promise.all([db().from("feature_access_sizes").select("size, key, value").order("size"), db().from("feature_access_overrides").select("person_id, key, value, reason, ends_at").order("key")])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  if (sizes.error || overs.error) throw new Error("Feature access could not be read.");
+  const ids = [...new Set((overs.data ?? []).map((o) => o.person_id as string))];
+  const names = ids.length ? await db().from("profiles").select("id, name").in("id", ids) : { data: [], error: null };
+  if (names.error) throw new Error("Feature access could not be read.");
+  const nameOf = new Map((names.data ?? []).map((p) => [p.id as string, p.name as string]));
+  return (Object.keys(FEATURES) as FeatureKey[]).map((key) => ({
+    key, kind: FEATURES[key].kind, description: FEATURES[key].description, source: cloud ? "cloud" : "installation",
+    sizes: (sizes.data ?? []).filter((s) => s.key === key).map((s) => ({ size: s.size as string, value: s.value as Raw })),
+    overrides: (overs.data ?? []).filter((o) => o.key === key).map((o) => ({
+      person: nameOf.get(o.person_id as string) ?? "Unknown", value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null,
+      ended: o.ends_at !== null && new Date(o.ends_at as string).getTime() <= now.getTime(),
+    })),
+  }));
+}

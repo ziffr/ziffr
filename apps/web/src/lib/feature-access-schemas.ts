@@ -1,0 +1,25 @@
+// Feature Access (spec 0081; GLOSSARY: Feature Access): the shapes Ziffr Cloud may push, checked with zod. Kept out of the
+// route file so they can be tested. Only registry keys, values of the key's kind, plain-text reasons, no repeated key.
+import { z } from "zod";
+import { FEATURES } from "@ziffr/core/feature-access";
+
+const plain = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\u0000-\u001f\u007f<>]+$/, "Plain text only.");
+const keys = Object.keys(FEATURES) as [keyof typeof FEATURES, ...(keyof typeof FEATURES)[]];
+const Key = z.enum(keys);
+const Value = z.union([z.boolean(), z.number().int().min(0).max(1_000_000_000)]);
+// A key's value must be of the key's kind: a flag takes true or false, a number a whole number.
+const fits = (key: keyof typeof FEATURES, value: boolean | number) => (FEATURES[key].kind === "flag" ? typeof value === "boolean" : typeof value === "number");
+
+/** PUT body for one Size: its name and the values it gives (any subset of the keys). */
+export const Size = z.object({
+  size: plain(60),
+  values: z.partialRecord(Key, Value).refine((v) => Object.entries(v).every(([k, x]) => fits(k as keyof typeof FEATURES, x as boolean | number)), "A value does not fit its key.").refine((v) => Object.keys(v).length <= 50),
+}).strict();
+
+/** PUT body for one account: its Size and its overrides (each key at most once). */
+export const Account = z.object({
+  account: z.string().min(1).max(200),
+  size: plain(60).nullable(),
+  overrides: z.array(z.object({ key: Key, value: Value, reason: plain(200), endsAt: z.string().datetime().nullable() }).strict().refine((o) => fits(o.key, o.value), "A value does not fit its key.")).max(50).refine((l) => new Set(l.map((o) => o.key)).size === l.length, "A key is named twice."),
+}).strict();
+
