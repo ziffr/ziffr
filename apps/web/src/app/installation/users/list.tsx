@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { InstallationUser } from "@ziffr/core/installation-users";
-import { blockUser, signOutUser, unblockUser } from "@/app/installation-actions";
+import { blockUser, endAccessAgain, signOutUser, unblockUser } from "@/app/installation-actions";
 import { useConfirm, type ConfirmOptions } from "@/components/confirm-dialog";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
@@ -65,12 +65,16 @@ function UserRow({ user: u, confirm }: { user: InstallationUser; confirm: (o: Co
           }, signOutUser)}>
           Sign out everywhere
         </Button>
-        {u.status === "blocked" ? (
+        {u.status === "blocked" ? (<>
+          <Button type="button" variant="outline" size="sm" disabled={pending} aria-label={`End access of ${who} again`}
+            onClick={() => ask({ title: `End ${who}'s access again?`, description: "Use this if blocking said it could not end everything they made, or if they were blocked before blocking ended what they made. It ends what is still open, in all their Workspaces, and ends nothing twice.", confirmLabel: "End their access again", destructive: false }, endAccessAgain)}>
+            End their access again
+          </Button>
           <Button type="button" variant="outline" size="sm" disabled={pending} aria-label={`Unblock ${who}`}
             onClick={() => ask({ title: `Unblock ${who}?`, description: "They can sign in again. What blocking ended stays ended: their View Links, keys, connected assistants, Webhooks and Calendar Links are not brought back, and they make new ones if they need them.", confirmLabel: "Unblock", destructive: false }, unblockUser)}>
             Unblock
           </Button>
-        ) : mayBlock && (
+        </>) : mayBlock && (
           <Button type="button" variant="destructive" size="sm" disabled={pending} aria-label={`Block ${who}`}
             onClick={() => ask({
               title: `Block ${who}?`,

@@ -451,6 +451,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `blockUser` (installation-users.ts): Installation administration at the screen; a key never blocks a person (spec 0066)
 - `unblockUser` (installation-users.ts): Installation administration at the screen; a key never unblocks a person (spec 0066)
+- `endBlockedAccessAgain` (installation-users.ts): Installation administration at the screen; a key never ends what a blocked person made (spec 0066)
 - `signOutUser` (installation-users.ts): Installation administration at the screen; a key never signs a person out (spec 0066)
 - `changeWorkspaceKey` (workspace-key-change.ts): Installation encryption (#250)
 - `renameWorkspace` (workspace-settings.ts): Workspace settings
