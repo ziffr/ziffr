@@ -4,24 +4,60 @@
 import { wordsFor } from "./numbers/period-words";
 import type { AnswerWords } from "./numbers/languages";
 
-/** What the person wrote now: the text above the quoted message ("On … wrote:", "> …", "-----Original Message-----",
- * the German "Am … schrieb") and above a signature ("-- "), at most 5,000 characters. */
-export function newText(text: string): string {
-  const out: string[] = [];
-  for (const line of String(text).replace(/\r\n?/g, "\n").split("\n")) {
-    if (/^>/.test(line) || /^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || namesTheQuoted(line) || /^From: .+/i.test(line) && out.length > 0) break;
-    out.push(line);
-  }
-  return out.join("\n").trim().slice(0, 5000);
+/** Characters that show nothing and so hide a number from its reader: zero-width space, direction marks, the word joiner,
+ * the byte order mark. A non-breaking space is a space. A mail app can put any of them around what a person typed. */
+const INVISIBLE = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
+
+/** Whether a line opens a signature or says where the quoted message begins. */
+function endsTheReply(line: string, next: string[]): boolean {
+  return /^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || namesTheQuoted(line, next);
 }
 
-/** Whether a line says whose message is quoted below: "On … wrote … :" or the German "Am … schrieb … :". */
-function namesTheQuoted(line: string): boolean {
+/** What the person wrote now: the text above the quoted message ("On … wrote:", "> …", "-----Original Message-----",
+ * the German "Am … schrieb") and above a signature ("-- "), at most 5,000 characters. A message that begins with the
+ * quoted one (an app that answers below it) has its words after the quoted block instead. */
+export function newText(text: string): string {
+  const lines = String(text).slice(0, 100_000).replace(INVISIBLE, "").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^>/.test(line) || endsTheReply(line, lines.slice(i + 1, i + 3)) || /^From: .+/i.test(line) && out.length > 0) break;
+    out.push(line);
+  }
+  const above = out.join("\n").trim();
+  if (above) return above.slice(0, 5000);
+  // Nothing above the quote: the reply may stand below it, as in Thunderbird or an interleaved reply. Quoted lines
+  // and the line naming the quoted sender are skipped; a signature or a new header ends it.
+  const below: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^>/.test(line)) continue;
+    if (namesTheQuoted(line, lines.slice(i + 1, i + 3))) { i += wrapped(line, lines.slice(i + 1, i + 3)); continue; }
+    if (/^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || /^From: .+/i.test(line)) break;
+    below.push(line);
+  }
+  return below.join("\n").trim().slice(0, 5000);
+}
+
+/** How many of the next lines belong to an attribution line that a mail app broke (0 when it is one line). */
+function wrapped(line: string, next: string[]): number {
+  if (attribution(line)) return 0;
+  return attribution(`${line} ${next[0] ?? ""}`) ? 1 : 2;
+}
+
+/** Whether a line, or the line and the one or two after it (a mail app wraps a long one, "On Thu … <a@b>" and "wrote:"),
+ * says whose message is quoted below: "On … wrote … :" or the German "Am … schrieb … :". */
+function namesTheQuoted(line: string, next: string[] = []): boolean {
   if (!/^(On|Am) /i.test(line)) return false;
-  const said = line.trimEnd();
+  return attribution(line) || attribution(`${line} ${next[0] ?? ""}`) || attribution(`${line} ${next[0] ?? ""} ${next[1] ?? ""}`);
+}
+
+function attribution(joined: string): boolean {
+  const said = joined.trim();
+  if (said.length > 300) return false;
   const before = said.slice(0, -1);
   // At least one character stands between the opening word and the verb.
-  return said.endsWith(":") && !/[\u2028\u2029]/.test(before) && / (wrote|schrieb)\b/i.test(before.slice(4));
+  return said.endsWith(":") && !/[\u2028\u2029\n]/.test(before) && / (wrote|schrieb)\b/i.test(before.slice(4));
 }
 
 /** HTML as plain text, for replies that have no text part. */

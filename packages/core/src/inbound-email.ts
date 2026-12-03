@@ -17,6 +17,8 @@ import { createHash } from "node:crypto";
 import { takeReplyTest } from "./installation-replies";
 import { holdReply } from "./held-replies";
 import { newText, stripHtml } from "./reply-cleaning";
+import { replyFacts, replyFactsLine, type ReplyFacts } from "./reply-facts";
+import { insertSealed } from "./sealed-columns";
 import { repliesAllowed } from "./prompt-reply";
 import { isPracticeWorkspace } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
@@ -48,6 +50,8 @@ export const INBOUND_TOTAL = 1000;
 export type InboundEmail = { tokens: string[]; from: string | null; text: string; messageId: string | null; automatic: boolean; verified: boolean;
   /** The named provider said, in its own topmost Authentication-Results, that DMARC failed for the sender's domain: a positive sign of forgery (see senderFailed). */
   failed?: boolean;
+  /** Counts and names of the message's parts, no words (reply-facts.ts): written to the intake log when the reply is refused. */
+  facts?: ReplyFacts;
   /** What a message to a person's own Quick add address holds (mail-capture-read.ts). Never logged: it carries that address's secret. */
   unasked?: UnaskedMail };
 
@@ -135,7 +139,9 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   const header = (name: string) => email.headers.find((h) => h.key === name)?.value?.toLowerCase() ?? "";
   // RFC 3834 and the usual markers of auto-replies: answering those would start a loop.
   const automatic = (header("auto-submitted") !== "" && header("auto-submitted") !== "no") || /^(auto_reply|bulk|junk|list)$/.test(header("precedence")) || header("x-autoreply") !== "" || header("x-autorespond") !== "";
-  const text = newText(email.text ?? stripHtml(email.html ?? ""));
+  // A text part with nothing in it (some apps send one beside the HTML) leaves the HTML to be read.
+  const text = newText(email.text?.trim() ? email.text : stripHtml(email.html ?? ""));
+  const facts = replyFacts(email, text);
   const parts = email.headers.map((h) => ({ key: h.key, value: h.value }));
   // Vouched only for a message that names one sender: otherwise `from` is just the first one it names.
   // Read from the Mailbox, the name is the one an Installation Admin confirmed from the test message (spec 0083, decision 6)
@@ -146,7 +152,7 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   const failed = !verified && senderFailed(parts, from, authserv);
   // A message to a Quick add address is parsed again, its own way.
   const unasked = readUnaskedMail(email, domain) && readUnaskedMail(await PostalMime.parse(raw, CAPTURE_PARSE), domain);
-  return { tokens, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, ...(unasked ? { unasked } : {}) };
+  return { tokens, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, facts, ...(unasked ? { unasked } : {}) };
 }
 
 /** Whether one more message may be counted against this key this hour, and counts it if so. A database that does not
@@ -207,6 +213,8 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   if (email.verified) {
     const outcome = await routeReply(d, email.text, { source: "mail", sender: address, answer: say }, effects.submission);
     await db().from("inbound_emails").update({ outcome }).eq("id", claim.id);
+    // A refused reply leaves the facts of its make-up (no words), so the cause shows without reading what was written.
+    if (outcome === "refused" && email.facts) await noteFacts(d.workspace_id, address, email.facts);
     return outcome;
   }
   // Nobody vouched for the sender, who may be a forger holding a forwarded copy: the person is emailed only the
@@ -215,6 +223,15 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId);
   await db().from("inbound_emails").update({ outcome: outcome === "held" ? "held" : "unverified" }).eq("id", claim.id);
   return outcome;
+}
+
+/** Records, in the Workspace's intake log, what a refused message was made of: counts and names, never its words. A failure here changes nothing. */
+async function noteFacts(workspaceId: string, sender: string, facts: ReplyFacts): Promise<void> {
+  try {
+    await insertSealed("intake_log", workspaceId, [{ source: "mail", sender, sender_id: null, raw: "", metric_id: null, token_code: null, outcome: "reply_facts", detail: replyFactsLine(facts), observation_id: null, marks: [] }]);
+  } catch {
+    // Diagnostics only: the refusal itself stands.
+  }
 }
 
 // A Self-check decides whether a value counts just as an Approval does, so it needs a verified sender too.

@@ -89,9 +89,12 @@ describe("replies by email", () => {
     expect(await send("this month we had 12,5 visits")).toBe("recorded");
     expect(await valuesOf(m.id)).toMatchObject([{ value: 12.5, source: "mail" }]);
     const log = await opened("intake_log", w.id, (await db().from("intake_log").select("id, outcome, detail").eq("workspace_id", w.id).order("id")).data, { dropId: true });
-    expect(log!.map((l) => l.outcome)).toEqual(["rejected_several_numbers", "rejected_other_period", "recorded"]);
+    expect(log!.map((l) => l.outcome)).toEqual(["rejected_several_numbers", "reply_facts", "rejected_other_period", "reply_facts", "recorded"]);
     expect(log![0].detail).toContain("“2” and “1”");
-    expect(log![1].detail).toMatch(/^This Prompt asks for \w+ \d{4}, but “last month” is \w+ \d{4}\./);
+    // A refused reply also leaves what the message was made of, with none of its words.
+    expect(log![1].detail).toMatch(/^No words are kept here\. Parts: text\/plain \d+ chars/);
+    expect(log![1].detail).not.toMatch(/visits|cancellation/);
+    expect(log![2].detail).toMatch(/^This Prompt asks for \w+ \d{4}, but “last month” is \w+ \d{4}\./);
   });
   it("holds a reply, for the person to confirm, unless it reads as one sender", async () => {
     const { m, d, annMail } = await promptFor();

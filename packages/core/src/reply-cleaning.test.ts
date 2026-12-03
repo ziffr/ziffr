@@ -43,6 +43,12 @@ describe("newText", () => {
     ["12\n--  Original Message\nold", "12"],
     ["12\nFrom: Ziffr", "12"],
     ["From: the shop, 12", "From: the shop, 12"],
+    ["12\nOn Thu, Dec 3, 2026 at 9:00 AM Ziffr <z@x>\nwrote:\n> 7", "12"],
+    ["12\nAm Do., 3. Dez. 2026 um 09:00 Uhr schrieb Ziffr\n<z@x>:\n> 7", "12"],
+    ["> old\n\n12", "12"],
+    ["On Tue Ziffr wrote:\n> old\n\n12\n-- \nAnn", "12"],
+    ["​12 ", "12"],
+    ["> old\n", ""],
   ])("of %j is %j", (text, now) => {
     expect(newText(text)).toBe(now);
   });
