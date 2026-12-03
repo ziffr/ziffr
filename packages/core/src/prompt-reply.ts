@@ -450,9 +450,6 @@ async function openOffer(r: Run): Promise<{ figure: number; value: number; words
 }
 
 async function report(r: Run): Promise<PromptReplyReport> {
-  // Only a greeting or a signature (a bare "Sent from my iPhone"): the person wrote nothing of their own.
-  const langs = r.context.languages ?? ["en"];
-  if (r.from.source === "mail" && r.text.split("\n").every((l) => !l.trim() || isGreeting(l.trim(), langs) || isSignature(l.trim(), langs))) return noWords(r.from, r.mode.dry);
   const offer = await openOffer(r);
   const reading = readReply(r.text, {
     ...r.context, figures: r.figures.map((f) => readerFigure(f, r.combined)), email: r.from.source === "mail", numbered: r.combined,
@@ -462,6 +459,9 @@ async function report(r: Run): Promise<PromptReplyReport> {
   switch (reading.kind) {
     case "values": return valuesReport(r, reading);
     case "not_read": {
+      // Only a greeting or a signature (a bare "Sent from my iPhone"): the person wrote nothing of their own.
+      const langs = r.context.languages ?? ["en"];
+      if (r.from.source === "mail" && r.text.split("\n").every((l) => !l.trim() || isGreeting(l.trim(), langs) || isSignature(l.trim(), langs))) return noWords(r.from, r.mode.dry);
       const result = await intake(r, r.figures[reading.figure], { text: r.text, unread: reading.reading });
       // `invites`: the answer asks for a better reply, so the mail carries the same reply address; without it the person's
       // second try went to Ziffr's own sending address and nowhere.

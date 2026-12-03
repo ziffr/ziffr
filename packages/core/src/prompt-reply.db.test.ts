@@ -78,7 +78,7 @@ describe("the first reply", () => {
 
   it("takes words alone as no note, as before, and a number refused saves none", async () => {
     const s = await setup("reject");
-    expect(await s.reply("Next week, sorry")).toMatchObject({ outcome: "refused", said: expect.stringContaining("Couldn’t find a number") });
+    expect(await s.reply("Next week, sorry")).toMatchObject({ outcome: "refused", said: expect.stringContaining("find a number in your reply") });
     expect((await s.reply("45")).outcome).toBe("recorded");
     expect((await s.reply("46\r\nA second try")).outcome).toBe("refused");
     expect(await s.notes()).toEqual([]);
