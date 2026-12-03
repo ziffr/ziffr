@@ -20,6 +20,7 @@ import { personBlocked } from "./user-block";
 import { postReply } from "./threads";
 import { approve, getState, sendBack } from "./workflow-engine";
 import { changeActionState } from "./action-state";
+import { workspaceToday } from "./workspace-clock";
 import type { ChangeSource } from "./webhook-events";
 
 /** How long a link works, at most: Approval links 3 days, Question links 7 (spec 0085). */
@@ -71,7 +72,7 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   // A Guest signs in; a Blocked User does nothing.
   if (!member || member.role === "guest" || (await personBlocked(person).catch(() => true))) return null;
   // Someone who is Away has a Stand-in taking over (spec 0085, the stricter rule): their links wait for them to be back.
-  const today = now.toISOString().slice(0, 10);
+  const today = await workspaceToday(ws, now);
   const { data: away } = await db().from("away").select("user_id").eq("user_id", person).lte("starts", today).gte("ends", today).limit(1);
   if ((away ?? []).length > 0) return null;
   const { data: sealed } = await db().from("actions").select("id, workspace_id, metric_id, period_start, asker_id, assignee_id, question, kind, purpose, status").eq("id", l.action_id).eq("workspace_id", ws).maybeSingle();
