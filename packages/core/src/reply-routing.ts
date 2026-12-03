@@ -7,6 +7,7 @@ import { parseReply } from "./connectors/index";
 import { db } from "./db";
 import { questionsSentAs } from "./note-question";
 import { takePromptReply, withoutFormLinks, type OfferChoice, type PromptReplyOutcome } from "./prompt-reply";
+import { isSentFrom } from "./reply-cleaning";
 import { offerAnsweredAs } from "./reply-offers";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { postReply } from "./threads";
@@ -84,7 +85,12 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
   }
   if (d.action_id) {
     const { body, correction } = parseReply(text);
-    if (!body && correction === null) return "empty";
+    if ((!body || body.split("\n").every((l) => !l.trim() || isSentFrom(l.trim()))) && correction === null) {
+      // A mailed reply that was taken is always answered, with the reply address so the next try works the same. Automatic
+      // mail never gets here (receiveEmail drops it first) and the reply limits still count.
+      if (via.source === "mail" && !via.onPage) await via.answer("Nothing was added", "Nothing was added: your reply had no text above the quoted message.", undefined, { invites: true });
+      return "empty";
+    }
     await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source });
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
     return correction === null ? "replied" : "corrected";

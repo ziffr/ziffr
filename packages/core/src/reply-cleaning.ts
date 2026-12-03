@@ -2,7 +2,7 @@
 // was written now, which lines are a greeting or a signature, and a note's words as they may be kept. Pure. The words
 // are in the Answer Languages' word files, so a language is data.
 import { wordsFor } from "./numbers/period-words";
-import type { AnswerWords } from "./numbers/languages";
+import { ANSWER_LANGUAGES, type AnswerWords } from "./numbers/languages";
 
 /** Characters that show nothing and so hide a number from its reader: zero-width space, left-to-right and right-to-left
  * marks, the word joiner, the byte order mark. A non-breaking space is a space. */
@@ -145,9 +145,20 @@ export function isSignature(line: string, languages: readonly string[], senderNa
   if (names.includes(plain)) return true;
   // A closing alone, or followed by the sender's name ("Best regards, Anna").
   if (replyWords(languages, "closings").some((c) => plain === c || names.some((n) => plain === `${c} ${n}` || plain === `${c}, ${n}`))) return true;
-  return replyWords(languages, "sentFrom").some((pattern) => {
+  return isSentFrom(line);
+}
+
+/** Whether a line is a mail app's own "Sent from my …", in any language: it is in the language of the phone, not of the
+ * Workspace. */
+export function isSentFrom(line: string): boolean {
+  // A real sentence that merely starts like the line ("Sent from my laptop: yes") has a digit or a colon.
+  if (line.length > SHORT || /[\p{N}:]/u.test(line)) return false;
+  const plain = plainLine(line);
+  return replyWords(Object.keys(ANSWER_LANGUAGES), "sentFrom").some((pattern) => {
     const [before, after] = pattern.split("…").map((p) => p.trim());
-    return plain.startsWith(`${before} `) && plain.endsWith(after);
+    if (!plain.startsWith(`${before} `) || !plain.endsWith(after)) return false;
+    // With no ending to the pattern, only the device's name may follow: at most three words.
+    return after !== "" || plain.slice(before.length).split(" ").filter(Boolean).length <= 3;
   });
 }
 
