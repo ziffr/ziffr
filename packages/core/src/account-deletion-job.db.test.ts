@@ -1,0 +1,102 @@
+// The deletion job and the limits on codes (spec 0071 ticket 3; GLOSSARY: Deleted person), against the real database: the
+// owner rule is decided again when the job runs (no automatic succession), the person is signed out, removed and erased, the
+// audit line holds ids only, and codes are capped per person with the minute claimed atomically.
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { confirmAccountDeletion, DELETION_CODES_PER_DAY, requestAccountDeletion, runAccountDeletion, runDueAccountDeletions } from "./account-deletion";
+import { db } from "./db";
+import { workspace } from "./test/db-fixtures";
+
+const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
+const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
+const saved: Record<string, string | undefined> = {};
+beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
+afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+async function ws(name?: string) { const w = await workspace(name); cleanups.push(w.cleanup); return w; }
+async function signsIn(personId: string) {
+  const email = `zora-${randomUUID().slice(0, 8)}@example.test`;
+  const { data, error } = await db().auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  cleanups.push(async () => { await db().auth.admin.deleteUser(data.user.id); });
+  await db().from("profiles").update({ auth_user_id: data.user.id, email }).eq("id", personId).throwOnError();
+  return { email, userId: data.user.id };
+}
+async function codeIn(to: string): Promise<string> {
+  const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json() as { messages: { ID: string }[] };
+  const mail = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json() as { Text: string };
+  return /code is (\d{6})/.exec(mail.Text)![1];
+}
+const wait = async (personId: string) => (await db().from("account_deletions").select("*").eq("person_id", personId).maybeSingle()).data;
+const letItAgeOut = async (personId: string) => { await db().from("account_deletions").update({ asked_at: new Date(Date.now() - 120_000).toISOString() }).eq("person_id", personId).throwOnError(); };
+async function confirmed(personId: string, path: "now" | "later" = "now") {
+  await db().from("account_deletions").insert({ person_id: personId, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path, confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+}
+
+describe("the limits on codes", () => {
+  it("allows five codes a day, and two requests at once send one", async () => {
+    const w = await ws("Alone"); const me = await w.person("member"); await signsIn(me);
+    const both = await Promise.allSettled([requestAccountDeletion(w.actor(me)), requestAccountDeletion(w.actor(me))]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    for (let i = 1; i < DELETION_CODES_PER_DAY; i++) { await letItAgeOut(me); await requestAccountDeletion(w.actor(me)); }
+    await letItAgeOut(me);
+    await expect(requestAccountDeletion(w.actor(me))).rejects.toThrow(/Too many codes/);
+    // A day later it works again.
+    await db().from("account_deletions").update({ codes_since: new Date(Date.now() - 90_000_000).toISOString() }).eq("person_id", me).throwOnError();
+    await requestAccountDeletion(w.actor(me));
+    expect(await wait(me)).toMatchObject({ codes_sent: 1 });
+  });
+
+  it("an old code no longer works once a new one was sent", async () => {
+    const w = await ws("Alone"); const me = await w.person("member"); const { email } = await signsIn(me);
+    await requestAccountDeletion(w.actor(me));
+    const first = await codeIn(email);
+    await letItAgeOut(me);
+    await requestAccountDeletion(w.actor(me));
+    const second = await codeIn(email);
+    if (first !== second) await expect(confirmAccountDeletion(w.actor(me), first)).rejects.toThrow();
+    expect(await wait(me)).toMatchObject({ confirmed_at: null });
+  });
+});
+
+describe("the job", () => {
+  it("removes the person from their Workspaces, signs them out, erases them, and writes an audit line with ids only", async () => {
+    const w = await ws("Shared"); const owner = await w.person("owner"); const me = await w.person("member");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    expect(await runAccountDeletion(me)).toBe("erased");
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(0);
+    expect((await db().from("memberships").select("role").eq("user_id", owner)).data).toHaveLength(1);
+    const { data: gone } = await db().auth.admin.getUserById(userId);
+    expect(gone.user).toBeNull();
+    expect(await wait(me)).toBeNull();
+    const { data: lines } = await db().from("installation_audit_events").select("kind, subject, actor_name").eq("subject", me);
+    expect(lines).toEqual([{ kind: "account_deletion.done", subject: me, actor_name: "Ziffr" }]);
+    expect(await runAccountDeletion(me)).toBe("none");
+  });
+
+  it("re-runs the plan and refuses while the person owns a Workspace: nothing is erased, the reason is recorded", async () => {
+    const w = await ws("Became owner"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    // Between confirming and the day, they were made an Owner.
+    await db().from("memberships").update({ role: "owner" }).eq("workspace_id", w.id).eq("user_id", me).throwOnError();
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toEqual([{ role: "owner" }]);
+    expect(await wait(me)).toMatchObject({ refused: "owns_workspace", confirmed_at: null, run_at: null });
+    expect((await db().from("installation_audit_events").select("kind").eq("subject", me)).data).toEqual([{ kind: "account_deletion.refused" }]);
+    await runDueAccountDeletions();
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+  });
+
+  it("is not run before its day, and only one run holds a request at a time", async () => {
+    const w = await ws("Waits"); const me = await w.person("member"); await w.person("owner");
+    await confirmed(me, "later");
+    await db().from("account_deletions").update({ run_at: new Date(Date.now() + 86_400_000).toISOString(), run_started_at: new Date().toISOString() }).eq("person_id", me).throwOnError();
+    await runDueAccountDeletions();
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+    expect(await runAccountDeletion(me)).toBe("busy");
+  });
+});
