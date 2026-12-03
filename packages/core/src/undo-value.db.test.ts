@@ -454,9 +454,10 @@ describe("The list of what may be undone after a bulk upload", () => {
     const t = await setup();
     const periods = [0, 1, 2].map((i) => shiftPeriod(period, "month", -i));
     for (const p of periods) await submitObservation(t.ann_, t.m.slug, { value: 5, period: p }, quiet());
-    // Someone else's value arrives for one period: that one is refused, the others are undone.
-    await t.w.value(t.m.id, periods[1]!, 99, t.owner);
+    // The page listed all three; then someone else's value arrives for one period: that one is refused, the others are undone.
     const { offers } = await undoOfferList(t.ann_, t.m.id);
+    expect(offers).toHaveLength(3);
+    await t.w.value(t.m.id, periods[1]!, 99, t.owner);
     const results = await Promise.allSettled(offers.map((o) => undoValue(t.ann_, { metric: t.m.slug, period: o.period, recording: o.recording })));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
