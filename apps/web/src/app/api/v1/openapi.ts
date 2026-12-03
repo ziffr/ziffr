@@ -206,6 +206,22 @@ const ENDPOINTS: Endpoint[] = [
     summary: "List Feeds", description: "The workspace's live Feeds by id and name, to name one as a Submitter. Not /feed, which a Feed Key uses.",
   },
   {
+    method: "post", path: "/feeds", scope: "feeds:write", body: S.CreateFeed, ok: { status: 201, name: "CreatedFeed", schema: S.CreatedFeed },
+    summary: "Create a Feed",
+    description: "Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, on the Team page. The answer says so. The Audit Log records it.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin, or this is the demo." }, { status: 422, description: "No name, or a limit of the plan (a Trial) is reached." }],
+  },
+  {
+    method: "patch", path: "/feeds/{id}", scope: "feeds:write", body: S.RenameFeed, ok: { status: 200, name: "RenamedFeed", schema: S.RenamedFeed },
+    summary: "Rename a Feed", description: "Renames a Feed; its values show the new name. Only for a program's key whose creator is an Owner or Admin; never for an assistant. A Feed that does not exist, is deleted or belongs to another Workspace is not found.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 404, description: "No such Feed." }, { status: 422, description: "No name." }],
+  },
+  {
+    method: "delete", path: "/feeds/{id}", scope: "feeds:write", ok: { status: 200, name: "RemovedFeed", schema: S.RemovedFeed },
+    summary: "Delete a Feed", description: "Deletes a Feed, as in Settings: its keys stop at once, it is no longer a Submitter of any Metric, and the values it already sent stay with its name. This cannot be undone through the API. Only for a program's key whose creator is an Owner or Admin; never for an assistant.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 404, description: "No such Feed." }],
+  },
+  {
     method: "get", path: "/metrics/{slug}/unusual-value-check", scope: "metrics:read", ok: { status: 200, name: "UnusualValueCheck", schema: S.UnusualValueCheck },
     summary: "Describe a Metric's Unusual Value check",
     description: "What makes a value unusual in the Metric's Workflow: a change beyond a per cent on the period before, and whether a value outside the Target Range is too. With the Workflow's name, whether the key's creator owns it, and how many Metrics they see share it.",
@@ -660,7 +676,7 @@ const PATH_PARAMS: Record<string, { description: string; schema: z.ZodType }> = 
 };
 
 /** What the `id` in a path names, by the path's first part. */
-const ID_TEXT: Record<string, string> = { "/alerts": "The Alert's id.", "/actions": "The Action's id.", "/workflows": "The Workflow's id.", "/snapshots": "The Snapshot's id.", "/view-links": "The View Link's id.", "/groups": "The Group's id.", "/invitations": "The invitation's id.", "/join-requests": "The request's id.", "/shares": "The request's id.", "/people": "The person's id, as GET /people lists them." };
+const ID_TEXT: Record<string, string> = { "/feeds": "The Feed's id, as GET /feeds lists it.", "/alerts": "The Alert's id.", "/actions": "The Action's id.", "/workflows": "The Workflow's id.", "/snapshots": "The Snapshot's id.", "/view-links": "The View Link's id.", "/groups": "The Group's id.", "/invitations": "The invitation's id.", "/join-requests": "The request's id.", "/shares": "The request's id.", "/people": "The person's id, as GET /people lists them." };
 
 /** Answers every endpoint may give. */
 const COMMON_ERRORS = [
@@ -685,7 +701,7 @@ export function openApiDocument() {
   for (const e of ENDPOINTS) {
     schemas[e.ok.name] = json(e.ok.schema);
     const parameters: unknown[] = [];
-    for (const [, name] of e.path.matchAll(/\{(\w+)\}/g)) parameters.push({ name, in: "path", required: true, description: (name === "id" && ID_TEXT["/" + e.path.split("/")[1]]) || PATH_PARAMS[name].description, schema: json(name === "id" && e.path.startsWith("/people") ? S.personIdParam : PATH_PARAMS[name].schema, "input") });
+    for (const [, name] of e.path.matchAll(/\{(\w+)\}/g)) parameters.push({ name, in: "path", required: true, description: (name === "id" && ID_TEXT["/" + e.path.split("/")[1]]) || PATH_PARAMS[name].description, schema: json(name === "id" && (e.path.startsWith("/people") || e.path.startsWith("/feeds")) ? S.personIdParam : PATH_PARAMS[name].schema, "input") });
     if (e.query) {
       const q = json(e.query, "input") as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
       for (const [name, schema] of Object.entries(q.properties ?? {})) {
