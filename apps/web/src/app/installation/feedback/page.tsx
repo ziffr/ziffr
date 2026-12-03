@@ -4,9 +4,8 @@
 import { notFound } from "next/navigation";
 import { Forbidden } from "@ziffr/core/actor";
 import { listFeedbackQueue } from "@ziffr/core/feedback-review";
-import { PageHeader } from "@/components/page-header";
 import { atAdminAddress, panelPageActor } from "@/lib/installation";
-import { PanelNav } from "../panel-nav";
+import { PanelShell } from "../panel-nav";
 import { ReviewQueue } from "./queue";
 import { DesktopOnly } from "@/components/desktop-only";
 
@@ -20,11 +19,9 @@ export default async function FeedbackQueuePage() {
     throw e;
   }
   return (
-    <>
-      <PageHeader title="Feedback waiting for review" sub="With review first, each feedback waits here until you approve it, edit it or reject it. Approved feedback is filed on GitHub without the person's name. The people who wrote it are not shown." />
-      <PanelNav current="feedback" />
+    <PanelShell current="feedback" title="Feedback waiting for review" sub="With review first, each feedback waits here until you approve it, edit it or reject it. Approved feedback is filed on GitHub without the person's name. The people who wrote it are not shown.">
       {!(await atAdminAddress()) && <DesktopOnly path="/installation/feedback" />}
       <ReviewQueue items={waiting} />
-    </>
+    </PanelShell>
   );
 }

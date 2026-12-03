@@ -40,7 +40,7 @@ async function run(f: (actor: admins.InstallationActor) => Promise<string | void
   if (!actor) return { error: "Sign in first." };
   try {
     const said = await f(actor);
-    revalidatePath("/installation");
+    revalidatePath("/installation", "layout");
     if (said && typeof said === "object") return { ok: true, ...(said.notice ? { message: said.notice } : {}), ...(said.warning ? { warning: said.warning } : {}) };
     return said ? { ok: true, message: said } : { ok: true };
   } catch (e) {
@@ -130,7 +130,7 @@ async function secretOnce(make: (a: admins.InstallationActor) => Promise<{ secre
   if (!actor) return { error: "Sign in first." };
   try {
     const r = await make(actor);
-    revalidatePath("/installation");
+    revalidatePath("/installation", "layout");
     return r;
   } catch (e) {
     if (e instanceof Forbidden) return { error: "Not found." };

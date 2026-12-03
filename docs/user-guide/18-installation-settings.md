@@ -9,19 +9,18 @@ An **Installation** is one running Ziffr, with all its Workspaces. Its **Install
 
 ## The pages
 
-A row of links at the top of each page leads to the others:
+A list on the left of every page, in groups, leads to the others. On a phone it is one **Installation** menu above the page. The old single Settings page is split into short pages, and its sections below keep their names:
 
-- **Settings**: what this Ziffr talks to, its limits, its [Changes](#changes) and the rest of this chapter.
-- [**Users**](#users): everyone who signed up, and blocking or signing them out.
-- [**Workspaces**](#workspaces): every Workspace with its kind, limit and counts, and giving a trial more days.
-- [**Health**](#health): whether this Ziffr does its own work.
-- [**Feature access**](#feature-access): which features that are not in every Size this Ziffr offers.
-- [**Announcements**](#announcements): the lines above every screen, such as before maintenance.
-- **Feedback**: only in the central version (ziffr.net), [the review queue](#feedback).
+- **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed), each item opening the exact field or page, then a few headline numbers from the [Usage](#usage) totals and a line on [Health](#health).
+- People: [**Users**](#users), everyone who signed up, and [**Workspaces**](#workspaces), with giving a trial more days.
+- Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
+- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), the [Mailbox](#mailbox-for-replies), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo) and the Feedback prompt.
+- Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
+- [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
-All of them answer "not found" to everyone who is not an Installation Admin. The Settings page and the feedback review are made for a larger screen; Users, Workspaces, Health and Feature access work on a phone too.
+Old links such as `/installation#mail` still work: the Overview sends them to the page that now holds that section. Every page answers "not found" to everyone who is not an Installation Admin. The pages are made for a larger screen; they only need not break on a phone.
 
-The lists on these pages are tables in Ziffr's common look, and the choices are the same selects as in a Workspace. On a phone the Settings page swaps its row of sections for one **Section** choice at the top.
+The lists on these pages are tables in Ziffr's common look, and the choices are the same selects as in a Workspace.
 
 ## What an Installation Admin can see
 
