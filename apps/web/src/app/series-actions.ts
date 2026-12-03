@@ -13,6 +13,7 @@ import { recordOwnValue } from "@ziffr/core/record-own-value";
 import { undoOffers, type UndoOffer } from "@ziffr/core/undo-offer";
 import { undoValue } from "@ziffr/core/undo-value";
 import { Refused } from "@ziffr/core/actor";
+import { DemoReadOnly, DemoStale } from "@ziffr/core/demo";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { archiveMetric as coreArchiveMetric, restoreMetric as coreRestoreMetric } from "@ziffr/core/archived-metrics";
 import { sameNamedMetrics as coreSameNamedMetrics } from "@ziffr/core/metric-name-check";
@@ -142,6 +143,8 @@ export async function undoRecordedValues(metric: string, values: { period: strin
       } catch (e) {
         // The undo was made and only reading it back failed (core words): it is undone, so it is counted so.
         if (e instanceof Error && e.message.startsWith("The value is undone")) { undone++; continue; }
+        // The demo refuses the whole action with its one sentence, as a single Undo does, not once per period.
+        if (e instanceof DemoReadOnly || e instanceof DemoStale) throw e;
         failed++;
         // Only a refusal says why in plain words; anything else is kept in the log.
         if (e instanceof Refused) reason ??= e.message; else { console.error("Undo all:", e); reason ??= "Something went wrong. Try again."; }
