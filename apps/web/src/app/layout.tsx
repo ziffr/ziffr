@@ -31,6 +31,8 @@ import { reachedWords, trialUsage, usageLine } from "@ziffr/core/trial-usage";
 import { setupLine } from "@ziffr/core/setup-guide";
 import { SetupLine } from "@/components/setup-line";
 import { OverLimitBar } from "@/components/over-limit-bar";
+import { AccountDeletionBar } from "@/components/account-deletion-bar";
+import { myAccountDeletion } from "@ziffr/core/account-deletion";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
@@ -172,7 +174,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
   const demoChanges = demo && demoChangesInEffect(settings);
-  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, releaseLists] = await Promise.all([
+  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, releaseLists, deletion] = await Promise.all([
     trial && !trial.ended ? trialUsage(actor) : null,
     // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
     // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
@@ -187,6 +189,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demoChanges ? switchableDashboardsOnce(actor) : null,
     // Release Lists (spec 0081) have a row in Settings for an Owner where Feature Access has them on; nobody else, never the demo.
     !demo && role === "owner" ? featureAccess(actor, "release_lists").then((a) => a.value === true, () => false) : false,
+    // A waiting deletion of this person's own account (spec 0071): its day and "Keep my account" on every page; never the demo.
+    demo ? null : myAccountDeletion(actor).catch(() => null),
   ]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
@@ -215,6 +219,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
       {overLimit && <OverLimitBar words={overLimit} />}
+      {deletion && <AccountDeletionBar now={deletion.path === "now"} day={new Date(deletion.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       {/* After signing in, once, on a phone (spec 0055): the demo is no sign-in, and an ended trial has nothing to come back
           to. It waits while the Setup line or the First Steps line asks for something. */}
       {!demo && !trial?.ended && <HomeScreenHint wait={setup.shown || firstSteps?.hidden === false} />}

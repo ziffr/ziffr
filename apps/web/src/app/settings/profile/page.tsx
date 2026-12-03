@@ -10,6 +10,8 @@ import { BusinessFunctionForm } from "./business-function-form";
 import { mySettableLimits } from "@ziffr/core/limits";
 import { LimitsForm } from "@/components/limits-form";
 import { setMySettableLimit } from "@/app/settings-actions";
+import { myAccountDeletion, planAccountDeletion } from "@ziffr/core/account-deletion";
+import { DeleteAccountForm } from "./delete-account-form";
 
 export default async function ProfilePage() {
   const actor = await currentActor();
@@ -19,12 +21,15 @@ export default async function ProfilePage() {
   const limits = demo ? null : await mySettableLimits(actor);
   // Your own function only; a Guest has none to give and the demo holds none.
   const fn = demo || actor.role === "guest" ? undefined : await myBusinessFunction(actor);
+  // Deleting your account (spec 0071): not in the demo, whose people are made up.
+  const [plan, waiting] = demo ? [null, null] : await Promise.all([planAccountDeletion(actor), myAccountDeletion(actor)]);
   const email = demo ? me.email : ((await signedIn())?.verifiedEmail ?? null);
   return (
     <FormPage title="Your profile" sub="How others see you in every workspace you belong to.">
       <ProfileForm name={me.name} color={me.color} colors={[...PERSON_COLORS]} email={email} demo={demo} />
       {fn !== undefined && <BusinessFunctionForm value={fn} />}
       {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
+      {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>
   );
 }

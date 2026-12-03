@@ -219,6 +219,16 @@ Under your profile, **Your limits** lets you choose how much of this Workspace y
 
 Your changes show in the Workspace's Audit Log, which Owners and Admins read. The demo has no limits to set.
 
+### Delete your account
+
+At the bottom of your profile, **Delete your account** removes your sign-in and your details. "Account" here is you, never a Workspace. The card first lists each Workspace you are in and what happens: you leave it, and one where nobody else is an Owner, Admin or Member goes with you.
+
+- **If you own a Workspace**, you cannot delete your account yet: the card names it and asks you to make another Member an Owner (Transfer ownership, in the Workspace's members list) or delete the Workspace first. Ziffr never picks a new Owner for you.
+- If nothing you are in is shared, deleting happens as soon as you confirm. If a Workspace is shared, it happens 7 days after you confirm; until then everything works, and every page shows the day and **Keep my account**.
+- **Confirming** takes a code Ziffr emails to your address (six digits, good for 30 minutes, five tries), even in a fresh session. Only you can ask: no Admin and no key.
+- **Erased:** your name, address, phone number, chat handles, sign-in, keys and connections. **Stays:** the values, comments and approvals you gave, shown as "Deleted person"; the Audit Log keeps your name for 730 days; text that copied your name, such as Snapshots and messages already sent.
+- The only Installation Admin of an Installation other people use must name another first. The demo has no such card.
+
 ## Appearance
 
 Open it from your own menu at the bottom of the sidebar. It decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four in the **Look** card, each shown as a small preview; the page changes at once.

@@ -17,6 +17,7 @@ import * as fiscalYear from "@ziffr/core/fiscal-year";
 import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
 import * as announcements from "@ziffr/core/workspace-announcements";
+import * as accountDeletion from "@ziffr/core/account-deletion";
 
 /** Changes your own name and colour. */
 export async function updateMyProfile(input: { name?: string; color?: string }) {
@@ -212,5 +213,27 @@ export async function deleteWorkspaceAnnouncement(id: string) {
     await announcements.deleteWorkspaceAnnouncement(await currentActor(), String(id ?? ""));
     revalidatePath("/settings/workspace");
     return { ok: true as const, message: "Announcement deleted." };
+  });
+}
+
+/** Emails you the code that confirms deleting your account (spec 0071). Only you can ask; the core refuses an owner. */
+export async function requestAccountDeletion() {
+  return attempt(async () => { await accountDeletion.requestAccountDeletion(await currentActor()); });
+}
+
+/** Confirms deleting your account with the emailed code; the core decides the way and the day. */
+export async function confirmAccountDeletion(code: string) {
+  return attempt(async () => {
+    const done = await accountDeletion.confirmAccountDeletion(await currentActor(), String(code ?? "").slice(0, 16));
+    revalidatePath("/", "layout");
+    return done;
+  });
+}
+
+/** Keeps your account: ends a deletion that is waiting. Needs only your signed-in session. */
+export async function keepMyAccount() {
+  return attempt(async () => {
+    await accountDeletion.keepMyAccount(await currentActor());
+    revalidatePath("/", "layout");
   });
 }
