@@ -55,6 +55,8 @@ Anyone who signs in can download the values of the Metrics they may see, a Guest
 
 Nothing is recorded until you confirm. Ziffr first shows what each value would do.
 
+**Watch out.** Only people named under **Who submits** on a Metric can paste values for it, Owners too. If a Metric you expect is missing from the list, type its name: the page says why it is left out and, if you may change it, links to its settings, where you add yourself under **Who submits**. Metrics that get their values from a Feed or another source, and Derived Metrics, never appear.
+
 ### From a file
 
 Instead of pasting, drop a file on the box or choose **Or choose a file**: a CSV file (.csv, .tsv or .txt), an Excel workbook (.xlsx, .xls) or an OpenDocument one (.ods). The file is read in your browser, and only its cells are sent, exactly as if you had pasted them, so the preview and the limits are the same. A workbook's first sheet is read, cells as they are shown (a cell formatted as 2.5 % reads as 2.5 %); with several sheets, pick another under **sheet**. A CSV file may hold at most 256 KB and a workbook at most 10 MB.

@@ -132,6 +132,8 @@ function check(input: unknown): Checked {
 type Setting = {
   ws: string;
   actorId: string;
+  /** An Owner or Admin of the Workspace. */
+  elevated: boolean;
   style: NumberStyle;
   yearStart: YearStart;
   reading: { languages: string[]; monthFirst: boolean };
@@ -174,7 +176,7 @@ async function settingFor(actor: Actor): Promise<Setting> {
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));
-  return { ws, actorId: actor.personId, style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws) };
+  return { ws, actorId: actor.personId, elevated, style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws) };
 }
 
 /** How many more values the person may paste today, in any of their Workspaces: the limit less what their pastes
@@ -219,13 +221,19 @@ const metricYearStart = (m: Metric, s: Setting): YearStart => (m.period === "qua
 function refusalOf(v: PasteValue, s: Setting): string | null {
   if (v.problem) return pasteProblemText(v.problem, v.metricId === null ? undefined : s.visible.get(v.metricId)?.period);
   const m = s.visible.get(v.metricId!)!;
-  if (!s.tokens.has(m.id)) return notSender(m);
+  if (!s.tokens.has(m.id)) return notSender(m, mayNameSelf(m, s));
   return takesPaste(m);
 }
 
 /** The sentence for a Metric the person sees but is not named to send values for. With takesPaste, the one source of
  * the words, for the refusal of a value and for pasteReasons, so they never differ. */
-const notSender = (m: Metric) => `You are not named to send values for ${m.name}.`;
+const notSender = (m: Metric, mayEdit: boolean) =>
+  `You are not named to send values for ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
+
+/** Whether the person may add themselves under Who submits: an Owner or Admin, or the Metric's own owner (the same
+ * people the paste's "record as history" already trusts). Decides only which hint they read; nothing about the Metric
+ * beyond what they already see. */
+const mayNameSelf = (m: Metric, s: Setting) => s.elevated || m.owner_id === s.actorId;
 
 /** How each way into a Metric reads in "gets its values from …". */
 const VIA: Record<SourceId, string> = { api: "a Feed", slack: "Slack", mail: "email", telegram: "Telegram", teams: "Teams", web_form: "the web form" };
@@ -454,7 +462,7 @@ export async function pasteMetrics(actor: Actor): Promise<{ id: number; slug: st
 
 /** Why a Metric cannot be pasted into: the person is not named to send for it, or it is archived, derived or fed
  * another way. */
-export type PasteReason = { id: number; slug: string; name: string; kind: "not_sender" | "closed"; text: string };
+export type PasteReason = { id: number; slug: string; name: string; kind: "not_sender" | "closed"; text: string; mayEdit: boolean };
 
 /** The most reasons one query returns, and the longest query read. */
 const REASONS_MAX = 5;
@@ -474,8 +482,8 @@ export async function pasteReasons(actor: Actor, query: unknown): Promise<PasteR
     if (out.length >= REASONS_MAX) break;
     if (!m.name.toLowerCase().includes(q) && !m.slug.toLowerCase().includes(q)) continue;
     const closed = takesPaste(m);
-    const text = closed ?? (s.tokens.has(m.id) ? null : notSender(m));
-    if (text) out.push({ id: m.id, slug: m.slug, name: m.name, kind: closed ? "closed" : "not_sender", text });
+    const text = closed ?? (s.tokens.has(m.id) ? null : notSender(m, mayNameSelf(m, s)));
+    if (text) out.push({ id: m.id, slug: m.slug, name: m.name, kind: closed ? "closed" : "not_sender", text, mayEdit: mayNameSelf(m, s) });
   }
   return out;
 }
