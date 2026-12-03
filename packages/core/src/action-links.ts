@@ -160,6 +160,8 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
     workspace_id: workspaceId, person_id: a.assignee_id, action_id: a.id, purpose, step, code_hash: sha(code), code_prefix: sha(code).slice(0, 8),
     expires_at: expiresAt.toISOString(), created_by: madeBy,
   }).select("id").single();
+  // The database refuses a link for a person whose links are off (the flag set between the read above and this insert).
+  if (error?.code === "23514") return null;
   if (error || !made) throw new Error("The link could not be made.");
   // One live link per person per Action: the earlier unused ones end now. A used link stays as the record of its use.
   const { data: replaced } = await db().from("action_links").update({ revoked_at: now.toISOString(), revoked_reason: "replaced" })
@@ -286,7 +288,7 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
 
 /** Ends every open link of a person, at once and with no Actor: a Stand-in taking over or an Away that starts (the
  * stricter rule of spec 0085). In one Workspace, or in all of them for Away, which is global. */
-export async function endLinksOf(personId: string, reason: "stand-in" | "away", workspaceId?: string): Promise<void> {
+export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me", workspaceId?: string): Promise<void> {
   let q = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: reason }).eq("person_id", personId).is("revoked_at", null).is("used_at", null);
   if (workspaceId) q = q.eq("workspace_id", workspaceId);
   await q;
@@ -314,8 +316,13 @@ async function usedLinks(workspaceId: string, actionId: number): Promise<string[
 export async function reportLinkNotMe(actor: Actor, actionId: number): Promise<number> {
   if (actor.key || !(await usedLinks(actor.workspaceId, actionId)).includes(actor.personId)) throw new Forbidden();
   // From now on no new link is made for them here, until they or an Owner allow links again.
-  await db().from("memberships").update({ action_links_off_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId);
-  return revokeActionLinks(actor, { personId: actor.personId }, { notMe: true, about: Number(actionId) });
+  // It fails closed: if the flag cannot be set, nothing is ended and the person is told, so they can press again.
+  const { error } = await db().from("memberships").update({ action_links_off_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId);
+  if (error) throw new Error("Your links could not be switched off. Nothing was changed; please try again.");
+  const ended = await revokeActionLinks(actor, { personId: actor.personId }, { notMe: true, about: Number(actionId) });
+  // Belt and braces: a link made while the flag was being set ends too (the database refuses new ones now).
+  await endLinksOf(actor.personId, "not me", actor.workspaceId);
+  return ended;
 }
 
 /** Allows Action links for a person again after "This wasn't me": the person themself, or an Owner. Returns whether the
