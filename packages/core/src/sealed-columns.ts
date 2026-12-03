@@ -66,6 +66,11 @@ export const SEALED_COLUMNS = {
   remembered_choices: ["words"],
   // The words of a Kept Message (spec 0077), written by kept-messages.ts with its id (a uuid) made first.
   kept_messages: ["words"],
+  // Release Lists (spec 0081, ee/release-lists): a list's name, a Recipient's address (found by its mailbox, `address_key`, which
+  // is not sealed) and the words of a Release, written with the row's uuid made first; its value is in SEALED_NUMBERS.
+  release_lists: ["name"],
+  release_list_recipients: ["email"],
+  releases: ["metric_name", "reason", "withdrawn_reason"],
 } as const;
 
 /** Columns sealed together with a blind index, beside the table above on purpose: the re-encryption job seals every
@@ -89,6 +94,7 @@ export const SEALED_NUMBERS = {
   metrics: ["target_min", "target_max"],
   thread_messages: ["correction_value"],
   value_notes: ["said_of"],
+  releases: ["value"],
 } as const;
 
 /** A table with sealed numbers. */
@@ -124,7 +130,7 @@ const COLUMNS: Record<string, readonly string[]> = ALL_SEALED_COLUMNS;
 const NUMBERS: Record<string, readonly string[] | undefined> = SEALED_NUMBERS;
 
 /** The column that names a row of each table, which a sealed value is bound to. */
-export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id" };
+export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id" };
 
 /** The name of a row that its sealed values are bound to: the row's key column, which a period's state has only as the
  * generated `row_key`, made here from its Metric and period when the row is not read from the table yet; a Slack

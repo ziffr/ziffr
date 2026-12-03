@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { FeatureUnavailable, setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature-access";
+import { mailboxKey } from "@ziffr/core/mail";
+import { sealRow } from "@ziffr/core/sealed-columns";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { addMetricToReleaseList, ConfirmationNeeded, createReleaseList, getReleaseList, listReleaseLists, previewAddMetricToReleaseList, publishRelease, withdrawRelease } from "./release-lists";
 
@@ -36,8 +38,16 @@ async function cloud(owner: string, on: boolean) {
   await setCloudFeatureSize(caller, { size, values: { release_lists: on, release_list_recipients: 10 } });
   await setCloudFeatureAccount(caller, { account: owner, size, overrides: [] });
 }
+/** A Recipient as the later tickets will write one: the address sealed for the row, and its mailbox beside it. */
 async function recipient(workspaceId: string, listId: string, email: string, status: string) {
-  await db().from("release_list_recipients").insert({ workspace_id: workspaceId, list_id: listId, email, status }).throwOnError();
+  const row = await sealRow("release_list_recipients", workspaceId, { id: crypto.randomUUID(), workspace_id: workspaceId, list_id: listId, email, address_key: mailboxKey(email), status });
+  await db().from("release_list_recipients").insert(row).throwOnError();
+}
+/** Seals what is written from here on, as an Installation with a secrets key does (a key made at run time). */
+function sealing() {
+  const saved = process.env.ZIFFR_SECRETS_KEY;
+  process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 61).toString("base64");
+  cleanups.push(async () => { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; });
 }
 
 describe("creating a list", () => {
@@ -206,5 +216,104 @@ describe("Feature Access lapse", () => {
     // Access returns: publishing works again.
     await cloud(owner, true);
     await expect(publishRelease(actor, list.id, metric.id, "Again")).resolves.toMatchObject({ version: 2 });
+  });
+});
+
+describe("sealing", () => {
+  it("keeps a list's name, a Recipient's address and a Release's words and value sealed at rest, and reads them back", async () => {
+    sealing();
+    const { w, actor, metric } = await setup();
+    const words = `marker-${crypto.randomUUID().slice(0, 8)}`;
+    const list = await createReleaseList(actor, { name: `List ${words}`, metricId: metric.id });
+    await recipient(w.id, list.id, `${words}@acme.test`, "active");
+    const release = await publishRelease(actor, list.id, metric.id, `Why ${words}`);
+    await withdrawRelease(actor, release.id, `Wrong ${words}`);
+    const stored = (await db().from("release_lists").select("name").eq("id", list.id).single().throwOnError()).data!;
+    const mail = (await db().from("release_list_recipients").select("email").eq("list_id", list.id).single().throwOnError()).data!;
+    const rel = (await db().from("releases").select("metric_name, reason, withdrawn_reason, value, value_sealed").eq("id", release.id).single().throwOnError()).data!;
+    for (const text of [stored.name, mail.email, rel.metric_name, rel.reason, rel.withdrawn_reason, rel.value_sealed]) expect(text).toMatch(/^w1\./);
+    expect(rel.value).toBeNull();
+    expect(JSON.stringify([stored, mail, rel])).not.toContain(words);
+    const detail = await getReleaseList(actor, list.id);
+    expect(detail.name).toBe(`List ${words}`);
+    expect(detail.recipients).toEqual([`${words}@acme.test`]);
+    expect(detail.releases[0]).toMatchObject({ metricName: "Surcharge", value: 12, reason: `Why ${words}`, withdrawn: { reason: `Wrong ${words}` } });
+  });
+
+  it("lets the re-encryption job seal a Release written in clear, and nothing else change it", async () => {
+    const { actor, metric } = await setup();
+    const list = await createReleaseList(actor, { name: "L", metricId: metric.id });
+    const release = await publishRelease(actor, list.id, metric.id, "First");
+    sealing();
+    const sealed = await sealRow("releases", (await db().from("releases").select("workspace_id").eq("id", release.id).single().throwOnError()).data!.workspace_id as string, { id: release.id, metric_name: "Surcharge", reason: "First" });
+    expect((await db().from("releases").update({ metric_name: sealed.metric_name, reason: sealed.reason }).eq("id", release.id)).error).toBeNull();
+    expect((await db().from("releases").update({ reason: "Plain words again" }).eq("id", release.id)).error?.message).toMatch(/cannot be edited/);
+  });
+});
+
+describe("what a Release shows the Owner", () => {
+  it("hides the Releases of a Metric the Owner no longer sees, and keeps those of a Metric that was deleted", async () => {
+    const { w, owner, actor, metric, other } = await setup();
+    const list = await createReleaseList(actor, { name: "L", metricId: metric.id });
+    await addMetricToReleaseList(actor, list.id, other.id);
+    await publishRelease(actor, list.id, metric.id, "One");
+    await publishRelease(actor, list.id, other.id, "Two");
+    // The Metric passes to somebody else, and a Workspace Role grants the Owner no sight of it.
+    const member = await w.person("member");
+    await db().from("metrics").update({ owner_id: member }).eq("id", other.id).throwOnError();
+    const seen = await getReleaseList(actor, list.id);
+    expect(seen.items.map((i) => i.metricId)).toEqual([metric.id]);
+    expect(seen.releases.map((r) => r.metricName)).toEqual(["Surcharge"]);
+    // A deleted Metric leaves the Owner's own record, still named as it was published.
+    await db().from("metrics").update({ owner_id: owner }).eq("id", other.id).throwOnError();
+    await db().from("metrics").delete().eq("id", other.id).throwOnError();
+    const after = await getReleaseList(actor, list.id);
+    expect(after.releases.map((r) => [r.metricId, r.metricName]).sort()).toEqual([[null, "Factor"], [metric.id, "Surcharge"]]);
+  });
+});
+
+describe("only a final value is published", () => {
+  it("refuses a value that waits for Approval, was sent back, or is a running total, and a Metric worked out from others", async () => {
+    const { w, owner, actor, metric } = await setup();
+    const list = await createReleaseList(actor, { name: "L", metricId: metric.id });
+    for (const [state, so_far] of [["approval", false], ["submitted", false], ["submitted", true]] as const) {
+      await db().from("period_states").delete().eq("metric_id", metric.id).throwOnError();
+      await db().from("period_states").insert({ metric_id: metric.id, period_start: "2026-01-01", state, so_far, workspace_id: w.id }).throwOnError();
+      await expect(publishRelease(actor, list.id, metric.id, "x")).rejects.toThrow(/not final/);
+    }
+    await db().from("period_states").delete().eq("metric_id", metric.id).throwOnError();
+    await db().from("period_states").insert({ metric_id: metric.id, period_start: "2026-01-01", state: "locked", workspace_id: w.id }).throwOnError();
+    await expect(publishRelease(actor, list.id, metric.id, "x")).resolves.toMatchObject({ version: 1 });
+    const derived = await w.metric(owner, { name: "Double", formula: `{${metric.slug}} * 2` });
+    await addMetricToReleaseList(actor, list.id, derived.id);
+    await expect(publishRelease(actor, list.id, derived.id, "x")).rejects.toBeInstanceOf(Refused);
+  });
+});
+
+describe("a Release is not deleted or emptied by hand", () => {
+  it("refuses to delete one, or to empty its Metric by an update, but lets the Metric's deletion and the list's cascade through", async () => {
+    const { actor, metric, other } = await setup();
+    const list = await createReleaseList(actor, { name: "L", metricId: metric.id });
+    await addMetricToReleaseList(actor, list.id, other.id);
+    const one = await publishRelease(actor, list.id, metric.id, "One");
+    await publishRelease(actor, list.id, other.id, "Two");
+    expect((await db().from("releases").delete().eq("id", one.id)).error?.message).toMatch(/cannot be deleted/);
+    expect((await db().from("releases").update({ metric_id: null }).eq("id", one.id)).error?.message).toMatch(/cannot be edited/);
+    await db().from("metrics").delete().eq("id", other.id).throwOnError();
+    expect((await db().from("releases").select("id, metric_id").eq("list_id", list.id).throwOnError()).data).toHaveLength(2);
+    // The cascade from the list (as from its Owner or Workspace) is allowed.
+    await db().from("release_lists").delete().eq("id", list.id).throwOnError();
+    expect((await db().from("releases").select("id").eq("list_id", list.id).throwOnError()).data).toEqual([]);
+  });
+
+  // TRUNCATE is refused by a statement trigger; PostgREST cannot issue one, so it is checked by the upgrade test's SQL.
+});
+
+describe("who counts as an Owner", () => {
+  it("refuses an Actor that says it stands in for somebody", async () => {
+    const { actor } = await setup();
+    const standIn = { ...actor, standsIn: "someone" } as unknown as typeof actor;
+    await expect(createReleaseList(standIn, { name: "x" })).rejects.toBeInstanceOf(Forbidden);
+    await expect(listReleaseLists(standIn)).rejects.toBeInstanceOf(Forbidden);
   });
 });

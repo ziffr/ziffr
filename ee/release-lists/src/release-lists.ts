@@ -6,10 +6,14 @@
 // sees only their own lists. Lapse (spec 0081, decision 7): creating a list, adding a Metric and publishing a Release call
 // assertFeature("release_lists") and stop when access is missing; reading and withdrawing never do. Nothing here is sent to
 // a Recipient; the Recipient reader and the notices are later tickets.
+import { randomUUID } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { visibleMetricIds } from "@ziffr/core/access";
+import { openRows, sealRow } from "@ziffr/core/sealed-columns";
+import { restsOnTotal } from "@ziffr/core/totals";
+import { isFinalState } from "@ziffr/core/value-state";
 import { allRows, getLatestObservations, getMetrics } from "@ziffr/core/workspace-data";
 import type { Metric } from "@ziffr/core/types";
 
@@ -48,9 +52,12 @@ const plain = (s: unknown, what: string, max: number): string => {
   return s.trim();
 };
 
-/** Only an Owner's own sign-in passes: an Access Key (which carries `key`) and every other role are refused. */
+/** Only an Owner's own sign-in passes: an Access Key (which carries `key`) and every other role are refused. A Stand-in is
+ * not an Actor at all: it is a Token on a form link (stand-in-words.ts), so no Actor can be one; any Actor that still says
+ * it stands in for somebody, or is a Feed or a Webhook, is refused all the same, so no later change can let one through. */
 function assertOwner(actor: Actor): void {
-  if ((actor as { key?: unknown }).key || actor.role !== "owner") throw new Forbidden("Only an Owner can do this.");
+  const a = actor as unknown as Record<string, unknown>;
+  if (a.key || a.standsIn || a.stands_in_for || a.feed || a.webhook || typeof a.personId !== "string" || actor.role !== "owner") throw new Forbidden("Only an Owner can do this.");
 }
 
 /** The Metric, if the Owner sees it; Forbidden otherwise, the same for one that does not exist or is in another Workspace. */
@@ -64,20 +71,24 @@ async function seenMetric(actor: Actor, metricId: unknown): Promise<Metric> {
   return metric;
 }
 
-/** The Owner's own list in this Workspace; Forbidden for anyone else's, so another Owner's list looks like none. */
+/** The Owner's own list in this Workspace; Forbidden for anyone else's, so another Owner's list looks like none. The name
+ * is sealed in the table and opened here. */
 async function ownList(actor: Actor, listId: unknown): Promise<{ id: string; name: string; created_at: string }> {
   if (typeof listId !== "string" || !/^[0-9a-f-]{36}$/.test(listId)) throw new Forbidden();
   const { data, error } = await db().from("release_lists").select("id, name, created_at").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("id", listId).maybeSingle();
   if (error) throw new Error("The list could not be read.");
   if (!data) throw new Forbidden();
-  return data as { id: string; name: string; created_at: string };
+  const [opened] = await openRows("release_lists", actor.workspaceId, [data as Record<string, unknown>]);
+  return { id: opened.id as string, name: typeof opened.name === "string" ? opened.name : "", created_at: opened.created_at as string };
 }
 
 /** The people a list tells who have not lost access: pending invitations and active Recipients. */
 async function tolds(actor: Actor, listId: string): Promise<string[]> {
-  const { data, error } = await db().from("release_list_recipients").select("email").eq("workspace_id", actor.workspaceId).eq("list_id", listId).in("status", ["pending", "active"]).order("email");
+  const { data, error } = await db().from("release_list_recipients").select("id, email").eq("workspace_id", actor.workspaceId).eq("list_id", listId).in("status", ["pending", "active"]);
   if (error) throw new Error("The Recipients could not be read.");
-  return (data ?? []).map((r) => r.email as string);
+  // The addresses are sealed, so they are put in order once opened; one that does not open is left out, never shown as ciphertext.
+  const rows = await openRows("release_list_recipients", actor.workspaceId, (data ?? []) as Record<string, unknown>[]);
+  return rows.map((r) => r.email).filter((e): e is string => typeof e === "string" && e !== "").sort();
 }
 
 const UNIQUE_VIOLATION = "23505";
@@ -103,9 +114,11 @@ export async function createReleaseList(actor: Actor, input: { name: string; met
   await assertFeature(actor, "release_lists");
   const name = plain(input.name, "A list's name", NAME_MAX);
   if (input.metricId !== undefined) await seenMetric(actor, input.metricId);
-  const { data, error } = await db().from("release_lists").insert({ workspace_id: actor.workspaceId, owner_id: actor.personId, name }).select("id").single();
-  if (error || !data) throw new Error("The list could not be made.");
-  const id = data.id as string;
+  // The row's id is made first so that the name is sealed for it.
+  const id = randomUUID();
+  const row = await sealRow("release_lists", actor.workspaceId, { id, workspace_id: actor.workspaceId, owner_id: actor.personId, name });
+  const { error } = await db().from("release_lists").insert(row);
+  if (error) throw new Error("The list could not be made.");
   if (input.metricId !== undefined) {
     try {
       await insertItem(actor, id, input.metricId);
@@ -155,18 +168,29 @@ export async function publishRelease(actor: Actor, listId: string, metricId: num
   const there = await db().from("release_list_items").select("id").eq("list_id", list.id).eq("metric_id", metricId).maybeSingle();
   if (there.error) throw new Error("The list could not be read.");
   if (!there.data) throw new Refused("This Metric is not in the list.");
+  // A Release is a number the Owner stands behind: one that is worked out from others, or a Total, is not released from here.
+  if (metric.formula || restsOnTotal(metric)) throw new Refused("A Metric that is worked out from other Metrics, or a Total, cannot be released.");
   const latest = (await getLatestObservations(actor.workspaceId, { metricIds: [metricId] })).reduce<{ period_start: string; value: number } | null>((best, o) => (!best || o.period_start > best.period_start ? o : best), null);
   if (!latest) throw new Refused("This Metric has no value to release yet.");
+  // SECURITY (AGENTS.md rule 3): only a final value is published. One that waits for Approval, was sent back, or is a running
+  // total ("so far") has not been vouched for and would go to people outside the Workspace as if it had. Same rule as an
+  // Alert's (isFinalState; alert-firing.ts).
+  const states = await db().from("period_states").select("state, so_far").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).eq("period_start", latest.period_start);
+  if (states.error) throw new Error("The period could not be read.");
+  if ((states.data ?? []).some((st) => !isFinalState(st.state as string) || st.so_far === true)) throw new Refused("The latest value is not final yet: it waits for approval, was sent back, or is still a running total. Release it once it is final.");
   const last = await db().from("releases").select("version").eq("list_id", list.id).eq("metric_id", metricId).order("version", { ascending: false }).limit(1);
   if (last.error) throw new Error("The Releases could not be read.");
   const version = ((last.data?.[0]?.version as number | undefined) ?? 0) + 1;
-  const { data, error } = await db().from("releases").insert({
-    workspace_id: actor.workspaceId, list_id: list.id, metric_id: metricId, version, metric_name: metric.name, unit: metric.unit ?? "", format: metric.format,
-    decimals: metric.decimals ?? 0, period_start: latest.period_start, value: latest.value, reason: why, published_by: actor.personId,
-  }).select("id").single();
+  // The id is made first: the Metric's name, the reason and the value are sealed for this row.
+  const id = randomUUID();
+  const row = await sealRow("releases", actor.workspaceId, {
+    id, workspace_id: actor.workspaceId, list_id: list.id, metric_id: metricId, version, metric_name: metric.name, unit: metric.unit ?? "", format: metric.format,
+    decimals: metric.decimals ?? 0, period_start: latest.period_start, value: Number(latest.value), reason: why, published_by: actor.personId,
+  });
+  const { error } = await db().from("releases").insert(row);
   if (error?.code === UNIQUE_VIOLATION) throw new Refused("Another Release was published at the same time. Try again.");
-  if (error || !data) throw new Error("The Release could not be published.");
-  return { id: data.id as string, version };
+  if (error) throw new Error("The Release could not be published.");
+  return { id, version };
 }
 
 /** Withdraws a Release: it stays in the record, marked withdrawn with the reason. Owner only. Never needs the feature, so an
@@ -180,7 +204,8 @@ export async function withdrawRelease(actor: Actor, releaseId: string, reason: s
   if (!found.data) throw new Forbidden();
   await ownList(actor, found.data.list_id as string);
   if (found.data.withdrawn_at) throw new Refused("This Release is already withdrawn.");
-  const { data, error } = await db().from("releases").update({ withdrawn_at: new Date().toISOString(), withdrawn_by: actor.personId, withdrawn_reason: why }).eq("id", releaseId).is("withdrawn_at", null).select("id");
+  const sealed = await sealRow("releases", actor.workspaceId, { id: releaseId, withdrawn_reason: why });
+  const { data, error } = await db().from("releases").update({ withdrawn_at: new Date().toISOString(), withdrawn_by: actor.personId, withdrawn_reason: sealed.withdrawn_reason }).eq("id", releaseId).is("withdrawn_at", null).select("id");
   if (error) throw new Error("The Release could not be withdrawn.");
   if (!data?.length) throw new Refused("This Release is already withdrawn.");
 }
@@ -190,7 +215,8 @@ export async function listReleaseLists(actor: Actor): Promise<ReleaseListSummary
   assertOwner(actor);
   const { data, error } = await db().from("release_lists").select("id, name, created_at").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).order("created_at", { ascending: false }).order("id");
   if (error) throw new Error("The lists could not be read.");
-  const ids = (data ?? []).map((l) => l.id as string);
+  const lists = await openRows("release_lists", actor.workspaceId, (data ?? []) as Record<string, unknown>[]);
+  const ids = lists.map((l) => l.id as string);
   if (ids.length === 0) return [];
   const [items, recipients] = await Promise.all([
     db().from("release_list_items").select("list_id").in("list_id", ids),
@@ -198,13 +224,13 @@ export async function listReleaseLists(actor: Actor): Promise<ReleaseListSummary
   ]);
   if (items.error || recipients.error) throw new Error("The lists could not be read.");
   const count = (rows: { list_id: unknown }[] | null, id: string) => (rows ?? []).filter((r) => r.list_id === id).length;
-  return (data ?? []).map((l) => ({ id: l.id as string, name: l.name as string, createdAt: l.created_at as string, metrics: count(items.data, l.id as string), recipients: count(recipients.data, l.id as string) }));
+  return lists.map((l) => ({ id: l.id as string, name: typeof l.name === "string" ? l.name : "", createdAt: l.created_at as string, metrics: count(items.data, l.id as string), recipients: count(recipients.data, l.id as string) }));
 }
 
 const toRelease = (r: Record<string, unknown>): ReleaseView => ({
-  id: r.id as string, metricId: (r.metric_id as number | null) ?? null, version: r.version as number, metricName: r.metric_name as string, unit: r.unit as string, format: r.format as string,
-  decimals: r.decimals as number, periodStart: r.period_start as string, value: Number(r.value), reason: r.reason as string, publishedAt: r.published_at as string,
-  withdrawn: r.withdrawn_at ? { at: r.withdrawn_at as string, reason: r.withdrawn_reason as string } : null,
+  id: r.id as string, metricId: (r.metric_id as number | null) ?? null, version: r.version as number, metricName: typeof r.metric_name === "string" ? r.metric_name : "", unit: r.unit as string, format: r.format as string,
+  decimals: r.decimals as number, periodStart: r.period_start as string, value: Number(r.value), reason: typeof r.reason === "string" ? r.reason : "", publishedAt: r.published_at as string,
+  withdrawn: r.withdrawn_at ? { at: r.withdrawn_at as string, reason: typeof r.withdrawn_reason === "string" ? r.withdrawn_reason : "" } : null,
 });
 
 /** One of the Owner's lists: its Metrics in order (only those the Owner still sees), its Releases newest first, and who it
@@ -220,7 +246,11 @@ export async function getReleaseList(actor: Actor, listId: string): Promise<Rele
   ]);
   if (items.error) throw new Error("The list could not be read.");
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  const releases = rows.map(toRelease);
+  // SECURITY (AGENTS.md rule 3): a Release is shown only for a Metric the Owner still sees, as the list's Metrics are. One whose
+  // Metric was deleted (metric_id empty) is the Owner's own published record and stays; the Release names the Metric as it
+  // was, which the Owner published themselves.
+  const opened = await openRows("releases", actor.workspaceId, rows);
+  const releases = opened.filter((r) => r.metric_id === null || r.metric_id === undefined || seen.has(r.metric_id as number)).map(toRelease);
   const views: ReleaseListItemView[] = [];
   for (const item of items.data ?? []) {
     const metric = metrics.find((m) => m.id === item.metric_id);
