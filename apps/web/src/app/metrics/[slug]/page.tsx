@@ -1,11 +1,10 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
-import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Lock, MessageSquare, Sigma } from "lucide-react";
+import { Lock, Sigma } from "lucide-react";
 import { getAllSeries, getAttainmentMethod, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { CompareTable } from "@/components/compare-table";
@@ -15,7 +14,8 @@ import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
 import { CalculationDisclosure, CalculationWords } from "@/components/calculation-note";
 import { TargetsEditor } from "./series-form";
 import { MetricTabs } from "./metric-tabs";
-import { CalculatedValues, LatestNote, NoteHead, RowWithNote, metricNotes, noteSpan } from "./metric-notes";
+import { LatestNote, metricNotes } from "./metric-notes";
+import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
@@ -35,13 +35,10 @@ import { EditDetails } from "./edit-details";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { metricExtras } from "@ziffr/core/page-data";
-import { pastedValueIds } from "@ziffr/core/paste-values";
-import { EnteredBy, ValueMarks } from "./value-marks";
 import { can } from "@ziffr/core/actor";
-import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedChoices, feedNames } from "@ziffr/core/feeds";
 import { mcpAddress } from "@/lib/remote-mcp";
-import { formatValue, POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
+import { POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
 import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
@@ -52,7 +49,6 @@ import { readyFor } from "@ziffr/core/analysis-picker";
 import { DetailPage, PageCard } from "@/components/page-templates";
 import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
 import { OpenQuestions, OverviewAside } from "./overview-aside";
@@ -75,13 +71,11 @@ import type { PeriodState, Workflow } from "@ziffr/core/types";
 import { getGroups, getRawShares, readableActions, visibleDashboards, visibleMetricIds } from "@/lib/access";
 import { isDemo } from "@/lib/auth";
 import { visitorsMayChangeDemo } from "@/lib/demo-visit-action";
-import { StatusDot } from "@/components/status";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { moneyUnit } from "@ziffr/core/units";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
-import { periodRecordUrl } from "@/lib/period-record-url";
 import { teamsPreview } from "@ziffr/core/teams-api";
 
 // What the forecast and the analyses of a daily Metric work from.
@@ -169,15 +163,13 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   void countView(actor, { kind: "metric", id: metric.id });
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
-  // Only the History tab shows which program sent a value, only Description the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, keyNames, choices, askable, profile, archivable, record, alertMe] = await once(() => Promise.all([
+  // Only Description shows the Feeds, the currency and what is asked next.
+  const [actions, extras, dashboards, shares, groups, choices, askable, profile, archivable, record, alertMe] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
     getRawShares(),
     getGroups(),
-    // Which program sent a value: the names of the Access Keys behind this Metric's values (spec 0002).
-    tab === "history" ? submittingKeyNames(actor, metric.id) : Promise.resolve({} as Record<number, string>),
     tab === "settings" ? feedChoices(actor) : Promise.resolve([] as { id: string; name: string }[]),
     // Ask me now is for the owner who also submits it (spec 0021).
     canAskNow(actor, metric.id),
@@ -198,14 +190,13 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
   const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
-  // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026).
-  // Only History lists them and only Description asks whether any exist.
-  const rowsShown = tab === "history" || tab === "settings";
+  // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026),
+  // which reads its own rows (HistoryTab); only Description asks here whether any exist.
+  const rowsShown = tab === "settings";
   const obs = rowsShown ? (await getLastValues(metric.id, 12)).reverse() : [];
-  const pasted = new Set(rowsShown ? await pastedValueIds(actor, metric.id, obs.map((o) => o.id)) : []);
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
   // the senders of its values, so both say where a value came from.
-  const feeds = await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
+  const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
   const isOwner = metric.owner_id === viewer;
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
@@ -221,8 +212,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const createdNote = await createdNoteFor(sp.created, canEdit, actor, metric.id);
   const tagsLeftOff = sp.created && canEdit ? await tagsLeftOffEntry(actor, metric.id) : [];
 
-  // Value Notes as the core gives them to this person (spec 0064).
-  const notes = await metricNotes(actor, metric, { history: tab === "history", rows: obs, points: all });
+  // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
+  const notes = tab === "overview" ? await metricNotes(actor, metric, { history: false, rows: obs, points: all }) : null;
 
   // The links that switch one card of the Overview keep what the other cards show.
   const kept: Record<string, string> = { ...(sp.range === "all" ? { range: "all" } : {}), ...(sp.full ? { full: "1" } : {}), ...(sp.bp ? { bp: sp.bp } : {}) };
@@ -283,7 +274,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       {tab === "overview" && (
         <>
           <LatestFigures metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
-          <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />
+          {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
             <NoValues metric={metric} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
@@ -317,51 +308,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "history" && (
         <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <CalculatedValues notes={notes} metric={shown} numberStyle={numberStyle} yearStart={yearStart} />
-          {!metric.formula && (
-            // Paste history is offered to whoever submits for the Metric on the web form; the core checks again when they paste.
-            <PageCard title="Latest values" className={noteSpan(notes)} action={<HistoryLinks slug={metric.slug} download={!demo} paste={mayPaste(metric, tokens, actor.personId)} />}>
-              {obs.length === 0 ? <p className="text-sm text-muted-foreground">No values yet.</p> : (
-                <Table>
-                  <TableHeader>
-                    <TableRow><TableHead>Period</TableHead><TableHead className="text-right">Value</TableHead><TableHead>From</TableHead><TableHead>Submitted by</TableHead><NoteHead notes={notes} /></TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {obs.map((o) => (
-                      <RowWithNote key={o.id} notes={notes} row={o} metric={shown} numberStyle={numberStyle}>
-                        <TableCell><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{pending.includes(o.period_start) && <> {soFar.includes(o.period_start) ? <SoFarMark /> : <NotApprovedMark short />}</>}</TableCell>
-                        <TableCell className="text-right">
-                          <span className="fig">{formatValue(metric, o.value, numberStyle)}</span>
-                          {o.original_value !== null && <span className="block text-xs text-muted-foreground"><span className="line-through">{formatValue(metric, o.original_value, numberStyle)}</span> corrected</span>}
-                          <ValueMarks pastedBy={pasted.has(o.id) ? (peopleById[o.submitter_id ?? ""]?.name ?? "someone") : null} imported={Boolean(o.imported)} />
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}{o.access_key_id && keyNames[o.access_key_id] ? ` · ${keyNames[o.access_key_id]}` : null}</TableCell>
-                        <TableCell>{actor.role !== "guest" && !o.submitter_id && o.submitted_by_name ? <span>{o.submitted_by_name} <span className="text-muted-foreground">(imported)</span></span> : <Person p={o.submitter_id ? peopleById[o.submitter_id] : undefined} />}<EnteredBy by={o.entered_by && actor.role !== "guest" ? (peopleById[o.entered_by]?.name ?? "Someone") : null} importedName={o.entered_by_name} guest={actor.role === "guest"} /></TableCell>
-                      </RowWithNote>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </PageCard>
-          )}
-          <PageCard title={<span className="flex items-center gap-2"><MessageSquare aria-hidden className="size-4" /> Questions and tasks</span>}>
-            {actions.length === 0 ? <p className="text-sm text-muted-foreground">None yet. Click or tap a point on the chart in Overview to ask about it.</p> : (
-              <ul className="divide-y">
-                {[...actions].sort((a, b) => a.period_start.localeCompare(b.period_start)).map((a) => (
-                  <li key={a.id}>
-                    <Link href={`/actions/${a.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm max-sm:min-h-11 hover:bg-muted/40">
-                      <StatusDot status={a.status} />
-                      <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-1.5rem)]">{approvalQuestionForWeb(a.question)}{a.breakdown_label && <span className="ml-1.5 text-xs text-muted-foreground">on {a.breakdown_label}</span>}</span>
-                      <span className="text-xs text-muted-foreground max-sm:ml-6">{periodLabel(a.period_start, metric.period, yearStart, true)}</span>
-                      <span className="whitespace-nowrap"><Person p={peopleById[a.assignee_id]} /></span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </PageCard>
-        </div>
+          {/* Reads its own rows, so the rest of the page is already on screen while the table loads. */}
+          <HistoryTab once={once} actor={actor} metric={shown} tokens={tokens} people={peopleById} actions={actions} points={all} pending={pending} soFar={soFar} yearStart={yearStart} numberStyle={numberStyle} demo={demo} paste={mayPaste(metric, tokens, actor.personId)} />
         </Suspense>
       )}
 
@@ -416,20 +364,6 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
 /** The basis choice of a page's Correlation and the parameter that keeps it in a link. */
 function basisOf(byValue: boolean): ["values" | "auto", Record<string, string>] {
   return byValue ? ["values", { basis: "values" }] : ["auto", {}];
-}
-
-/** The links above a Metric's latest values: the download of this Metric's values (spec 0056: the file holds only what
- * this person sees, and the demo does not offer it) and, for who may paste, "Paste history". */
-function HistoryLinks({ slug, download, paste }: { slug: string; download: boolean; paste: boolean }) {
-  const q = `?${new URLSearchParams({ metric: slug })}`;
-  const link = "inline-flex items-center max-md:min-h-11 pointer-coarse:min-h-11";
-  // A plain link without `download`: the server names the file, and a refusal is read as a sentence, not saved as one.
-  return (
-    <span className="flex flex-wrap gap-x-4 text-sm">
-      {download && <a href={`/metric-values${q}`} className={link}>Download values</a>}
-      {paste && <Link href={`/paste-values${q}`} className={link}>Paste history</Link>}
-    </span>
-  );
 }
 
 /** Whether the person may paste or upload values for the Metric: it takes the web form, is not computed, and they submit it. The core checks again when they paste. */
