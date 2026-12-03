@@ -24,9 +24,9 @@ const UUID = /^[0-9a-f-]{36}$/;
 /** What the Owner sees of one Recipient of a list. */
 export type RecipientView = { id: string; email: string; status: "pending" | "active" | "revoked"; invitedAt: string; activatedAt: string | null; revokedAt: string | null; hidden: boolean; confirmations: number; invitationSent: boolean };
 
-/** Every list of this Owner, in any Workspace they own: the Recipients are counted across all of them (decision 8). */
+/** Every list of this Owner in this Workspace. Erasing is scoped to the Workspace it is asked in: the same address on the Owner's lists in another Workspace stays. */
 async function ownerListIds(actor: Actor): Promise<string[]> {
-  const { data, error } = await db().from("release_lists").select("id").eq("owner_id", actor.personId);
+  const { data, error } = await db().from("release_lists").select("id").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId);
   if (error) throw new Error("The lists could not be read.");
   return (data ?? []).map((l) => l.id as string);
 }
