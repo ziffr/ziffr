@@ -105,7 +105,7 @@ function UndoItemNote({ item }: { item: UndoItem }) {
 /** "and N more" when the core cut the list: said truthfully, with "at least" when even the count was cut. */
 function MoreNote({ more, moreAtLeast }: { more: number; moreAtLeast: boolean }) {
   if (more <= 0) return null;
-  return <p className="text-sm text-muted-foreground">and {moreAtLeast ? "at least " : ""}{more} more you sent in the last 24 hours,, not listed here.</p>;
+  return <p className="text-sm text-muted-foreground">and {moreAtLeast ? "at least " : ""}{more} more you sent in the last 24 hours, not listed here.</p>;
 }
 
 /** How many lines show at once from 768 px: after many lines the rest wait behind one fold, so the page stays in reach. */

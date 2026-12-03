@@ -140,6 +140,8 @@ export async function undoRecordedValues(metric: string, values: { period: strin
         await undoValue(actor, { metric: String(metric), period: String(v?.period), recording: Number(v?.recording) });
         undone++;
       } catch (e) {
+        // The undo was made and only reading it back failed (core words): it is undone, so it is counted so.
+        if (e instanceof Error && e.message.startsWith("The value is undone")) { undone++; continue; }
         failed++;
         // Only a refusal says why in plain words; anything else is kept in the log.
         if (e instanceof Refused) reason ??= e.message; else { console.error("Undo all:", e); reason ??= "Something went wrong. Try again."; }
