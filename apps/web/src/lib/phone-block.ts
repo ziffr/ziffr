@@ -9,9 +9,9 @@ import { desktopScreen } from "@ziffr/core/desktop-screens";
 import { ROUTE_TIERS, type RouteTier } from "./route-tiers";
 
 /** The sentence every notice starts with, on the server and in the browser. */
-export const PHONE_NOTICE_TITLE = "This page needs a larger screen.";
+const PHONE_NOTICE_TITLE = "This page needs a larger screen.";
 /** What to do about it. */
-export const PHONE_NOTICE_ADVICE = "Open it on a computer.";
+const PHONE_NOTICE_ADVICE = "Open it on a computer.";
 
 /** Whether the block is switched on: the environment variable ZIFFR_PHONE_BLOCK=1 (default off). */
 export const phoneBlockOn = (value: string | undefined): boolean => value === "1";
