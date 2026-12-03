@@ -1,6 +1,6 @@
 # Release notes
 
-Every pull request that changes what people use or run adds one file here (ADR 0004). `pnpm changeset` writes it for you; agents write it directly:
+Every pull request that changes what people use or run adds one file here (ADR 0004). `pnpm changeset` writes it for you; agents write it directly. Changes only to tests, docs, specs or comments need none (`scripts/release-note-files.mjs` decides):
 
 ```md
 ---

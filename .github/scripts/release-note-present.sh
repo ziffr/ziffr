@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A pull request that changes what people use or run must add a release note under .changeset/ (ADR 0004).
-# Changes only to docs, CI, agent settings or the changelog's own files need none. The label "no-release-note" lets
+# Changes only to tests, docs, specs, CI, agent settings, the changelog's own files or comments need none (scripts/release-note-files.mjs). The label "no-release-note" lets
 # a maintainer say a change really needs none.
 set -euo pipefail
 base="origin/${GITHUB_BASE_REF:-main}"
@@ -12,13 +12,13 @@ labels=""
 [ -n "$pr" ] && [ -n "${GH_TOKEN:-}" ] && labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/labels" --jq '.[].name' 2>/dev/null || true)
 [ -z "$labels" ] && labels=$(jq -r '.pull_request.labels[]?.name' "${GITHUB_EVENT_PATH:-/dev/null}" 2>/dev/null || true)
 grep -qx "no-release-note" <<<"$labels" && { echo "Label no-release-note set."; exit 0; }
-product=$(grep -vE '^(docs/|\.github/|\.claude/|\.vale/|\.changeset/|[^/]+\.md$)' <<<"$changed" || true)
+product=$(node scripts/release-note-files.mjs "$base")
 [ -z "$product" ] && { echo "Nothing people use or run changed."; exit 0; }
 added=$(git diff --name-only --diff-filter=A "$base"...HEAD -- .changeset | grep -vx '.changeset/README.md' | grep -E '\.md$' || true)
 if [ -z "$added" ]; then
   echo "These change what people use or run:"; echo "$product"
   echo "Add a release note: pnpm changeset (or write .changeset/<name>.md, see .changeset/README.md)."
-  echo "If it really needs none, ask a maintainer for the label no-release-note."
+  echo "Or, if it really needs none, ask for the label no-release-note."
   exit 1
 fi
 for f in $added; do node -e '
