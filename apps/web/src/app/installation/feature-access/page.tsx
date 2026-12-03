@@ -2,9 +2,9 @@
 // this Installation has, and where each key's value comes from: every feature on (no Ziffr Cloud), or what Ziffr Cloud
 // pushed for each Size and for single accounts. Installation Admins only; names of accounts are the ones the Users page shows.
 import { featureAccessOverview } from "@ziffr/core/feature-access";
-import { PageHeader } from "@/components/page-header";
 import { panelPageActor } from "@/lib/installation";
-import { PanelNav } from "../panel-nav";
+import { PanelShell } from "../panel-nav";
+import { SettingsBody } from "../settings-body";
 
 const show = (v: boolean | number) => (typeof v === "boolean" ? (v ? "On" : "Off") : v.toLocaleString("en-US"));
 
@@ -12,9 +12,7 @@ export default async function FeatureAccessPage() {
   const actor = await panelPageActor("/installation/feature-access");
   const rows = await featureAccessOverview(actor);
   return (
-    <>
-      <PageHeader title="Feature access" sub="Which features that are not in every Size this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page." />
-      <PanelNav current="feature-access" />
+    <PanelShell current="feature-access" title="Feature access" sub="Which features that are not in every Size this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page.">
       <ul className="max-w-2xl space-y-4 text-sm">
         {rows.map((r) => (
           <li key={r.key} className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
@@ -36,6 +34,9 @@ export default async function FeatureAccessPage() {
           </li>
         ))}
       </ul>
-    </>
+      <div className="mt-12">
+        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "feedback"]} />
+      </div>
+    </PanelShell>
   );
 }

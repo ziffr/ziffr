@@ -4,11 +4,11 @@
 import Link from "next/link";
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
 import { installationSettingsView } from "@ziffr/core/installation-settings";
-import { PageHeader } from "@/components/page-header";
 import { RelativeTime } from "@/components/relative-time";
 import { panelPageActor, ziffrVersion } from "@/lib/installation";
 import { PanelBadge } from "../panel-list";
-import { PanelNav } from "../panel-nav";
+import { PanelShell } from "../panel-nav";
+import { panelPath, sectionPath } from "@/lib/panel-routes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const CHANNEL: Record<string, string> = { email: "Email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
@@ -21,9 +21,7 @@ export default async function HealthPage() {
   const [health, view] = await Promise.all([installationHealth(actor), installationSettingsView(actor)]);
   const version = ziffrVersion();
   return (
-    <>
-      <PageHeader title="Health" sub="Whether this Ziffr does its own work: counts and times from what it records, nothing of any Workspace. Only Installation Admins see this page." />
-      <PanelNav current="health" />
+    <PanelShell current="health" title="Health" sub="Whether this Ziffr does its own work: counts and times from what it records, nothing of any Workspace. Only Installation Admins see this page.">
       <div className="max-w-2xl space-y-10 text-sm">
         <section aria-labelledby="release-heading" className="space-y-2">
           <h2 id="release-heading" className="text-lg font-medium">Release</h2>
@@ -35,7 +33,7 @@ export default async function HealthPage() {
           <ul className="space-y-1">
             {view.sections.filter((s) => CONNECTIONS.includes(s.id)).map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2">
-                <Link href={`/installation#${s.id}`} className={LINK}>{s.title}</Link>
+                <Link href={sectionPath(s.id) ?? panelPath("connections")} className={LINK}>{s.title}</Link>
                 <PanelBadge>{s.id === "mailbox" ? (s.working ? "Set up" : "Not set up") : s.working ? "Working" : "Not set up or not working"}</PanelBadge>
               </li>
             ))}
@@ -70,9 +68,9 @@ export default async function HealthPage() {
               </li>
             ))}
           </ul>
-          <p className="text-muted-foreground">How far Workspaces are encrypted is under <Link href="/installation#encryption" className={LINK}>Encryption of Workspaces</Link>.</p>
+          <p className="text-muted-foreground">How far Workspaces are encrypted is under <Link href={panelPath("keys")} className={LINK}>Encryption of Workspaces</Link>.</p>
         </section>
       </div>
-    </>
+    </PanelShell>
   );
 }
