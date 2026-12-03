@@ -29,8 +29,8 @@ export function ApprovalBar({ actionId, children, current }: { actionId: number;
       {mode === "choose" && (
         <div className="mt-3 flex flex-wrap gap-2">
           <Button className="max-sm:h-11 max-sm:w-full" disabled={pending} onClick={() => run(() => approveValue(actionId), (r) => String(r))}><CheckCheck aria-hidden /> Approve</Button>
-          <Button variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => setMode("back")}><Undo2 aria-hidden /> Send back</Button>
-          <Button variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => setMode("correct")}><PencilLine aria-hidden /> Correct the value</Button>
+          <Button variant="outline" className="max-sm:h-auto max-sm:min-h-11 max-sm:flex-1 max-sm:whitespace-normal max-sm:py-1" disabled={pending} onClick={() => setMode("back")}><Undo2 aria-hidden /> Send back</Button>
+          <Button variant="outline" className="max-sm:h-auto max-sm:min-h-11 max-sm:flex-1 max-sm:whitespace-normal max-sm:py-1" disabled={pending} onClick={() => setMode("correct")}><PencilLine aria-hidden /> Correct the value</Button>
         </div>
       )}
       {mode === "back" && (
