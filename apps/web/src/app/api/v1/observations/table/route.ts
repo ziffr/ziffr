@@ -3,8 +3,8 @@
 // as one value, with one result per cell. The cells are claimed against the key's day in one locked step before any is taken, a
 // call that would cross the limit is refused whole, and an Idempotency-Key covers the call.
 import { claimValues, once, settleValues, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { submitValueTable } from "@ziffr/core/api-value-table";
-import { errorBody, jsonBody, keyRoute } from "@/lib/api";
+import { cellsOf, submitValueTable, TableRefused } from "@ziffr/core/api-value-table";
+import { ApiError, errorBody, jsonBody, keyRoute } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { SubmitValueTable, ValueTableAnswer } from "../../schemas";
 
@@ -16,11 +16,17 @@ const MAX_BODY = 1024 * 1024;
 export const POST = keyRoute("values:submit", async (actor, req) => {
   const idem = idempotencyKey(req);
   const input = SubmitValueTable.parse(await jsonBody(req, MAX_BODY));
-  const filled = input.rows.reduce((n, r) => n + r.values.filter((v) => v !== null).length, 0);
+  // Shape, repeats and size are checked before anything is claimed, so a table that is too big near the limit gets the
+  // size refusal (422), not 429, and a refused table costs the day nothing.
+  let filled: number;
+  try {
+    filled = cellsOf(input).length;
+  } catch (e) {
+    if (e instanceof TableRefused) throw new ApiError("unprocessable", e.message);
+    throw e;
+  }
   let retryAfter: number | null = null;
   const answer = async (): Promise<StoredAnswer> => {
-    // Checked whole before any claim: a table that cannot be read costs the key's day nothing. submitValueTable checks again.
-    if (!filled) return { ...errorBody("unprocessable", "The table holds no value."), keep: false };
     const claimed = await claimValues(actor, filled);
     if (!claimed.ok) {
       retryAfter = claimed.retryAfter;
@@ -32,6 +38,7 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
     } catch (e) {
       // Refused whole before any cell was taken (a shape the core will not read): the claim is given back, and the answer is not stored.
       await settleValues(actor, claimed.claim, 0);
+      if (e instanceof TableRefused) throw new ApiError("unprocessable", e.message);
       throw e;
     }
     const { results, untouched } = table;

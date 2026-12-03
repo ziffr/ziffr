@@ -5,7 +5,7 @@
 // Outside data: shapes, sizes and periods are checked whole and first, so a table that is refused wrote nothing; after
 // that one cell is refused on its own and never stops or changes the others.
 import { assertScope, type Actor, type KeyActor } from "./actor";
-import { submitObservations, VALUES_PER_CALL, type ApiItemResult } from "./api-submissions";
+import { submitObservations, type ApiItemResult } from "./api-submissions";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 
 /** The most Metrics (columns) one table may name. */
@@ -25,32 +25,35 @@ export type ValueTable = { metrics: string[]; rows: { period: string; values: (n
 export type TableCellResult = ApiItemResult & { row: number; column: number; period_sent: string };
 
 /** Whether the text is a real calendar day, YYYY-MM-DD. */
+/** A table that cannot be read; the API answers it 422 with these words, before anything is claimed or written. */
+export class TableRefused extends Error {}
+
 function isDay(s: unknown): s is string {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-/** Checks the table's shape and size and returns its filled cells; throws a plain Error (the API answers 422 with its words), writing nothing, for anything else.
+/** Checks the table's shape and size and returns its filled cells; throws a `TableRefused` (the API answers 422 with its words), writing nothing, for anything else.
  * Cells with a value that is no finite number stay in, to be refused one by one. */
-function cellsOf(table: ValueTable): { row: number; column: number; slug: string; period: string; value: unknown }[] {
-  if (!table || !Array.isArray(table.metrics) || !Array.isArray(table.rows)) throw new Error("Send the Metrics and the rows of the table.");
+export function cellsOf(table: ValueTable): { row: number; column: number; slug: string; period: string; value: unknown }[] {
+  if (!table || !Array.isArray(table.metrics) || !Array.isArray(table.rows)) throw new TableRefused("Send the Metrics and the rows of the table.");
   const { metrics, rows } = table;
-  if (!metrics.length || metrics.length > TABLE_COLUMNS_MAX) throw new Error(`Name 1 to ${TABLE_COLUMNS_MAX} Metrics.`);
-  if (!rows.length || rows.length > TABLE_ROWS_MAX) throw new Error(`Send 1 to ${TABLE_ROWS_MAX} rows.`);
-  if (!metrics.every((m) => typeof m === "string" && m.length > 0 && m.length <= 100)) throw new Error("Each Metric is named by its slug.");
-  if (new Set(metrics).size !== metrics.length) throw new Error("Each Metric may be named once.");
+  if (!metrics.length || metrics.length > TABLE_COLUMNS_MAX) throw new TableRefused(`Name 1 to ${TABLE_COLUMNS_MAX} Metrics.`);
+  if (!rows.length || rows.length > TABLE_ROWS_MAX) throw new TableRefused(`Send 1 to ${TABLE_ROWS_MAX} rows.`);
+  if (!metrics.every((m) => typeof m === "string" && m.length > 0 && m.length <= 100)) throw new TableRefused("Each Metric is named by its slug.");
+  if (new Set(metrics).size !== metrics.length) throw new TableRefused("Each Metric may be named once.");
   const days = new Set<string>();
   const cells: { row: number; column: number; slug: string; period: string; value: unknown }[] = [];
   rows.forEach((r, row) => {
-    if (!r || !isDay(r.period)) throw new Error(`Row ${row + 1}: the period must be a day, YYYY-MM-DD: the first day of the period.`);
-    if (days.has(r.period)) throw new Error(`Row ${row + 1}: ${r.period} is in the table twice.`);
+    if (!r || !isDay(r.period)) throw new TableRefused(`Row ${row + 1}: the period must be a day, YYYY-MM-DD: the first day of the period.`);
+    if (days.has(r.period)) throw new TableRefused(`Row ${row + 1}: ${r.period} is in the table twice.`);
     days.add(r.period);
-    if (!Array.isArray(r.values) || r.values.length !== metrics.length) throw new Error(`Row ${row + 1}: send one value or null for each of the ${metrics.length} Metrics.`);
+    if (!Array.isArray(r.values) || r.values.length !== metrics.length) throw new TableRefused(`Row ${row + 1}: send one value or null for each of the ${metrics.length} Metrics.`);
     r.values.forEach((value, column) => { if (value !== null && value !== undefined) cells.push({ row, column, slug: metrics[column]!, period: r.period, value }); });
   });
-  if (!cells.length) throw new Error("The table holds no value.");
-  if (cells.length > TABLE_CELLS_MAX) throw new Error(`A table may hold at most ${TABLE_CELLS_MAX} values; this one holds ${cells.length}. Send it in several calls.`);
+  if (!cells.length) throw new TableRefused("The table holds no value.");
+  if (cells.length > TABLE_CELLS_MAX) throw new TableRefused(`A table may hold at most ${TABLE_CELLS_MAX} values; this one holds ${cells.length}. Send it in several calls.`);
   return cells;
 }
 
@@ -65,18 +68,24 @@ export async function submitValueTable(actor: Actor | KeyActor, table: ValueTabl
   const cells = cellsOf(table).sort((a, b) => a.column - b.column || a.period.localeCompare(b.period));
   const results: TableCellResult[] = [];
   let untouched = true;
-  for (let at = 0; at < cells.length; at += VALUES_PER_CALL) {
-    const chunk = cells.slice(at, at + VALUES_PER_CALL);
+  // A Metric that answers not_found or forbidden for one cell answers the same for all its cells, without another lookup:
+  // a hidden Metric and a missing one then cost the same one lookup per column, whatever the table holds (no timing oracle).
+  const unreachable = new Map<number, ApiItemResult>();
+  for (const c of cells) {
+    const place = { row: c.row, column: c.column, period_sent: c.period };
     // A value that is no finite number is refused here, as the one-value route's schema refuses it.
-    const sendable = chunk.filter((c) => typeof c.value === "number" && Number.isFinite(c.value));
-    const done = sendable.length ? await submitObservations(actor, sendable.map((c) => ({ metric: c.slug, value: c.value as number, period: c.period })), effects) : { results: [], untouched: true };
-    if (!done.untouched) untouched = false;
-    let next = 0;
-    for (const c of chunk) {
-      const place = { row: c.row, column: c.column, period_sent: c.period };
-      if (sendable.includes(c)) results.push({ ...done.results[next++]!, ...place });
-      else results.push({ metric: c.slug, status: "refused", code: "unprocessable", detail: "The value is not a number.", ...place });
+    if (typeof c.value !== "number" || !Number.isFinite(c.value)) {
+      results.push({ metric: c.slug, status: "refused", code: "unprocessable", detail: "The value is not a number.", ...place });
+      continue;
     }
+    const known = unreachable.get(c.column);
+    if (known) { results.push({ ...known, ...place }); continue; }
+    // One value per call: the cells are taken one after the other either way.
+    const done = await submitObservations(actor, [{ metric: c.slug, value: c.value, period: c.period }], effects);
+    if (!done.untouched) untouched = false;
+    const result = done.results[0]!;
+    if (result.status === "refused" && (result.code === "not_found" || result.code === "forbidden")) unreachable.set(c.column, result);
+    results.push({ ...result, ...place });
   }
   return { results: results.sort((a, b) => a.row - b.row || a.column - b.column), untouched };
 }

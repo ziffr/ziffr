@@ -1,6 +1,6 @@
 // A table of values: what is refused before anything is read or written (spec 0082, #1731). No database: every case stops first.
 import { describe, expect, it } from "vitest";
-import { submitValueTable, TABLE_CELLS_MAX, TABLE_COLUMNS_MAX } from "./api-value-table";
+import { cellsOf, submitValueTable, TableRefused, TABLE_CELLS_MAX, TABLE_COLUMNS_MAX } from "./api-value-table";
 
 const actor = { workspaceId: "w", personId: "p", key: { id: "1", scopes: ["values:submit"] } } as never;
 const day = (n: number) => new Date(Date.UTC(2020, 0, 1 + n)).toISOString().slice(0, 10);
@@ -24,5 +24,13 @@ describe("submitValueTable before it writes", () => {
       [{ metrics: ["a"], rows: Array.from({ length: TABLE_CELLS_MAX + 1 }, (_, i) => ({ period: day(i), values: [1] })) }, /rows|at most/],
     ];
     for (const [table, why] of cases) await expect(submitValueTable(actor, table as never)).rejects.toThrow(why);
+  });
+});
+
+describe("a table that cannot be read", () => {
+  it("is a TableRefused, which the route answers 422", () => {
+    expect(() => cellsOf({ metrics: ["a", "a"], rows: [{ period: day(0), values: [1, 2] }] })).toThrow(TableRefused);
+    expect(() => cellsOf({ metrics: ["a"], rows: [{ period: day(0), values: [1] }, { period: day(0), values: [2] }] })).toThrow(TableRefused);
+    expect(() => cellsOf({ metrics: ["a"], rows: Array.from({ length: TABLE_CELLS_MAX + 1 }, (_, i) => ({ period: day(i), values: [1] })) })).toThrow(TableRefused);
   });
 });
