@@ -67,7 +67,9 @@ describe("createWorkflowFromTemplateWithKey", () => {
 });
 
 describe("runWorkflowNowWithKey", () => {
-  const asking = { hour: 9, days: { kind: "every_day" as const } };
+  // Days that begin tomorrow or later: saving a schedule whose day and hour have already come today records today as
+  // skipped (skipPassedAskingDay), which made "run now" answer ran false whenever the test ran after 9:00 (#1925).
+  const asking = { hour: 9, days: { kind: "every_n_days" as const, n: 7, from: inDays(2) } };
 
   it("runs the creator's own Workflow once a day, names the key in the Audit Log, and answers ran false the second time", async () => {
     const { w, ada } = await setup();
