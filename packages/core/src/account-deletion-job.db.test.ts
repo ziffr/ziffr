@@ -112,6 +112,25 @@ describe("the job", () => {
     expect(await wait(me)).toMatchObject({ refused: "owns_workspace", confirmed_at: null });
   });
 
+  it("a promotion between the re-read and the removal is refused by the database itself, and nothing is erased", async () => {
+    const w = await ws("Late promotion"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    beforeRemoval.run = async () => { await db().from("memberships").update({ role: "owner" }).eq("workspace_id", w.id).eq("user_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await db().from("memberships").select("role").eq("workspace_id", w.id).eq("user_id", me)).data).toEqual([{ role: "owner" }]);
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    expect(await wait(me)).toMatchObject({ refused: "owns_workspace", confirmed_at: null });
+  });
+
+  it("runs requests that never failed before those that did, then by day", async () => {
+    const w = await ws("Order"); const bad = await w.person("member"); const good = await w.person("member"); await w.person("owner");
+    await confirmed(bad, "later"); await confirmed(good, "later");
+    await db().from("account_deletions").update({ refused: "failed", run_at: new Date(Date.now() - 86_400_000).toISOString() }).eq("person_id", bad).throwOnError();
+    const { data } = await db().from("account_deletions").select("person_id").in("person_id", [bad, good]).order("refused", { ascending: true, nullsFirst: true }).order("run_at", { ascending: true });
+    expect(data?.map((r) => r.person_id)).toEqual([good, bad]);
+  });
+
   it("does not claim a request before its day, even when run directly", async () => {
     const w = await ws("Early"); const me = await w.person("member"); await w.person("owner");
     await confirmed(me, "later");

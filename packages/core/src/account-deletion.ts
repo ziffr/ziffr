@@ -245,8 +245,14 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       if (nowRole?.role === "owner") return await stop("owns_workspace", true);
       const successor = await takingOver(w.workspaceId, personId);
       if (!successor) throw new ServerFault(FAILED);
-      // The Owner who takes over acts for the removal, as when an Owner removes a member.
-      await removeMember({ personId: successor, workspaceId: w.workspaceId, role: "owner" }, personId, successor);
+      // The successor acts as an Admin, never as an Owner: the hand-over then refuses, inside its own row lock, to remove
+      // someone who became an Owner after the re-read above (a promotion in between changes nothing).
+      try {
+        await removeMember({ personId: successor, workspaceId: w.workspaceId, role: "admin" }, personId, successor);
+      } catch (e) {
+        if (e instanceof Forbidden) return await stop("owns_workspace", true);
+        throw e;
+      }
     }
     await erasePerson({ personId });
   } catch {
@@ -259,7 +265,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
 /** The job: runs every confirmed deletion whose day has come, one after another. Answers only the counts. */
 export async function runDueAccountDeletions(): Promise<Record<DeletionRun, number>> {
   const counts: Record<DeletionRun, number> = { erased: 0, refused: 0, failed: 0, busy: 0, none: 0 };
-  const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).order("run_started_at", { ascending: true, nullsFirst: true }).limit(50);
+  const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).order("refused", { ascending: true, nullsFirst: true }).order("run_at", { ascending: true }).limit(50);
   if (error) throw new ServerFault(FAILED);
   for (const r of data ?? []) counts[await runAccountDeletion(r.person_id as string).catch(() => "failed" as const)]++;
   return counts;
