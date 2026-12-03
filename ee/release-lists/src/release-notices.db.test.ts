@@ -132,7 +132,7 @@ describe("what a notice contains", () => {
     expect(m.unsubscribe).toMatch(/^https:\/\/ziffr\.test\/api\/unsubscribe\/invitations\//);
     const links = (m.text.match(/https?:\/\/[^\s<>)]+/g) ?? []).filter((l) => l !== "https://ziffr.test/r" && l !== m.unsubscribe);
     expect(links).toEqual([]);
-    expect(m.text).not.toMatch(/\b12\b|Surcharge|#[A-Za-z0-9_-]{43}|confirm\?/);
+    expect(m.text).not.toMatch(/(?<![\d-])12(?![\d-])|Surcharge|#[A-Za-z0-9_-]{43}|confirm\?/);
   });
 });
 
