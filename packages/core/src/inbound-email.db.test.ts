@@ -93,6 +93,39 @@ describe("replies by email", () => {
     expect(log![0].detail).toContain("“2” and “1”");
     expect(log![1].detail).toMatch(/^This Prompt asks for \w+ \d{4}, but “last month” is \w+ \d{4}\./);
   });
+  it("answers a reply with no number in words, with the same reply address so that a second try arrives", async () => {
+    const { w, m, d, annMail } = await promptFor();
+    expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "two thousand" })), { submission: quiet() })).toBe("refused");
+    expect(await valuesOf(m.id)).toEqual([]);
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:"Not recorded"`)}`)).json() as { messages: { ID: string; Snippet: string }[] };
+    expect(messages).toHaveLength(1);
+    expect(messages[0].Snippet).toContain("Answer with just the number");
+    const headers = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}/headers`)).json() as Record<string, string[]>;
+    expect(headers["Reply-To"]).toEqual([`reply+${d.reply_token}@${DOMAIN}`]);
+    // The second try, a bare year-like number beside a greeting and a signature, is recorded.
+    expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "Hi,\r\n\r\n2000\r\n\r\nSent from my iPhone" })), { submission: quiet() })).toBe("recorded");
+    expect(await valuesOf(m.id)).toMatchObject([{ value: 2000, source: "mail" }]);
+    expect(w.id).toBeTruthy();
+  });
+  it("says a reply with no text of its own had none, with the reply address, and takes the number sent to that answer", async () => {
+    const { m, d, annMail } = await promptFor();
+    const quote = "On Thu, 3 Dec 2026 at 12:00, Ziffr wrote:\r\n> How much money did you save?";
+    // The quoted refusal carries its own example "12.5"; the quoted Prompt carries its Period's digits. Neither is the person's answer.
+    const refusal = "On Thu, 3 Dec 2026 at 12:05, Ziffr wrote:\r\n> I couldn't find a number in your reply. Answer with just the number, for example 12.5.";
+    const prompt = "On Mon, 30 Nov 2026 at 09:00, Ziffr wrote:\r\n> How much money did you save in the week of 2026-11-30 (week 49)?";
+    const shapes = ["", "   \r\n \r\n", quote, `> How much money did you save?`, "Sent from my iPhone", `Sent from my iPhone\r\n\r\n${quote}`, refusal, `\r\n${refusal}`, prompt, `\r\n${prompt}`];
+    for (const text of shapes) expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text })), { submission: quiet() })).toBe("empty");
+    expect(await valuesOf(m.id)).toEqual([]);
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:"Not recorded"`)}`)).json() as { messages: { ID: string; Snippet: string }[] };
+    expect(messages).toHaveLength(shapes.length);
+    for (const mail of messages) {
+      expect(mail.Snippet).toContain("it had no text above the quoted message");
+      const headers = await (await fetch(`${MAILPIT}/api/v1/message/${mail.ID}/headers`)).json() as Record<string, string[]>;
+      expect(headers["Reply-To"]).toEqual([`reply+${d.reply_token}@${DOMAIN}`]);
+    }
+    expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "12.5" })), { submission: quiet() })).toBe("recorded");
+    expect(await valuesOf(m.id)).toMatchObject([{ value: 12.5, source: "mail" }]);
+  });
   it("holds a reply, for the person to confirm, unless it reads as one sender", async () => {
     const { m, d, annMail } = await promptFor();
     const other = address("other");
