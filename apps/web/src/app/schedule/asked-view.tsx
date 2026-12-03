@@ -2,6 +2,7 @@
 // waiting for them to close, open ones waiting for a reply, and Done, folded, grey and ticked, never red. The core
 // decides what this person may read; this only draws it.
 import Link from "next/link";
+import { LinkPressed } from "@/components/link-pressed";
 import { Check } from "lucide-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
@@ -16,7 +17,7 @@ type People = Record<string, Profile | undefined>;
 function Row({ a, people, quiet }: { a: AskedRow; people: People; quiet?: boolean }) {
   return (
     <li className="border-b border-border last:border-0">
-      <Link href={`/actions/${a.id}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]", quiet && "text-muted-foreground")}>
+      <Link href={`/actions/${a.id}`} className={cn("relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-[var(--muted)]", quiet && "text-muted-foreground")}>
         <StatusBadge status={a.status} kind={a.kind} />
         {a.kind === "task" && <span className="rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]">Task{a.dueDate ? `, due ${format(parseISO(a.dueDate), "d MMM")}` : ""}</span>}
         <span className="min-w-[14rem] flex-1">
@@ -30,6 +31,7 @@ function Row({ a, people, quiet }: { a: AskedRow; people: People; quiet?: boolea
           </span>
         )}
         <span className="flex flex-wrap items-center gap-1 text-xs"><Person p={people[a.askerId]} /> asked <Person p={people[a.assigneeId]} /><span className="text-muted-foreground">, {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</span></span>
+        <LinkPressed />
       </Link>
     </li>
   );
