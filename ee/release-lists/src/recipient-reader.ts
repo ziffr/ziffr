@@ -98,8 +98,9 @@ export async function redeemRecipientLink(code: unknown, nonce: unknown): Promis
  * the asking browser's value learns more than "gone". */
 export async function signInWithRecipientLink(code: unknown, nonce: unknown): Promise<{ session: string } | { failed: "used" | "expired" | "gone" }> {
   const r = await redeem(code, nonce);
+  if (r === "refused") return { failed: "gone" };
   if (typeof r === "string") return { session: r };
-  return { failed: r === "refused" ? "gone" : await whyLinkFailed(code, nonce) };
+  return { failed: await whyLinkFailed(code, nonce) };
 }
 
 /** The session, "refused" when this call used the link up and then refused to sign in, null when the link was not usable. */
