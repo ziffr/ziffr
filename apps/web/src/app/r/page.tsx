@@ -30,15 +30,16 @@ export default async function RecipientReaderPage() {
         <section key={l.id} className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{l.name}</h2>
           {l.from && <p className="text-sm text-muted-foreground">From {l.from}</p>}
-          {l.frozenAt && <p className="text-sm text-muted-foreground">Your access ended on {new Date(l.frozenAt).toISOString().slice(0, 10)}. This is what you could see until then.</p>}
+          {l.frozenAt && <p className="text-sm text-muted-foreground">Your access ended on <span className="whitespace-nowrap">{new Date(l.frozenAt).toISOString().slice(0, 10)}</span>. This is what you could see until then.</p>}
+          {l.numbers.length === 0 && !l.frozenAt && <p className="rounded-lg border p-3 text-sm text-muted-foreground">Nothing has been released on this list yet. New numbers show here when {l.from ?? "the sender"} releases them.</p>}
           {l.numbers.map((n) => (
             <article key={n.name} className="flex flex-col gap-2 rounded-lg border p-3">
               <h3 className="text-base font-medium">{n.name}</h3>
               {n.current ? (
                 <>
-                  <p className="text-2xl font-semibold tabular-nums">{n.current.value.toLocaleString("en", { maximumFractionDigits: n.current.decimals })} <span className="text-base font-normal text-muted-foreground">{n.current.unit}</span></p>
-                  <p className="text-sm text-muted-foreground">Period starting {n.current.periodStart}, released {new Date(n.current.publishedAt).toISOString().slice(0, 10)} (version {n.current.version}). {n.current.reason}</p>
-                  {n.current.confirmedAt ? <p className="text-sm">You confirmed this on {new Date(n.current.confirmedAt).toISOString().slice(0, 10)}.</p> : n.canConfirm ? <ConfirmButton releaseId={n.current.id} /> : null}
+                  <p className="text-2xl font-semibold tabular-nums">{n.current.value.toLocaleString("en-US", { minimumFractionDigits: n.current.decimals, maximumFractionDigits: n.current.decimals })} <span className="text-base font-normal text-muted-foreground">{n.current.unit}</span></p>
+                  <p className="text-sm text-muted-foreground">Period starting <span className="whitespace-nowrap">{n.current.periodStart}</span>, released <span className="whitespace-nowrap">{new Date(n.current.publishedAt).toISOString().slice(0, 10)}</span> (version {n.current.version}). {n.current.reason}</p>
+                  {n.current.confirmedAt ? <p className="text-sm">You confirmed this on <span className="whitespace-nowrap">{new Date(n.current.confirmedAt).toISOString().slice(0, 10)}</span>.</p> : n.canConfirm ? <ConfirmButton releaseId={n.current.id} /> : null}
                 </>
               ) : <p className="text-sm text-muted-foreground">This number was withdrawn.</p>}
             </article>

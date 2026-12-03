@@ -28,12 +28,12 @@ A **Recipient** is someone outside your Workspace whom an Owner invited, by emai
 ## Signing in
 
 1. Open the invitation email and go to the address it names, or open `/r` on the same site.
-2. Enter the address you were invited with and press **Send me a link**. The page says the same whether or not the address was invited.
-3. Open the link in the same browser you asked from, within 30 minutes. It works once. A link opened in another browser, a second time, or late shows "This link no longer works": ask for a new one.
+2. Enter the address you were invited with and press **Send me a link**. The page then says "Link sent to" your address, and reminds you to check your spam folder; **Use another address** takes you back to the form. It says the same whether or not the address was invited.
+3. Open the link in the same browser you asked from, within 30 minutes. It works once. In another browser it says "This link does not work in this browser": open it in the browser where you asked (the link in the email still works there), or ask for a new link. A link used a second time says it was already used, a late one says it has expired, and one that is cut off says it no longer works: ask for a new one.
 
 ## What you see
 
-The page shows each list you were invited to, the Owner's verified domain, and for each number its current value, its period, when it was released and why. It shows only what the Owner released: never a draft, a Metric, a Workspace or another Recipient. A number that was withdrawn is marked as withdrawn.
+The page shows each list you were invited to, the Owner's verified domain, and for each number its current value, its period, when it was released and why. It shows only what the Owner released: never a draft, a Metric, a Workspace or another Recipient. A number that was withdrawn is marked as withdrawn. A list with nothing released yet says so.
 
 ## Confirming a number
 

@@ -6,10 +6,11 @@
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { confirmRelease, endRecipientSession, recipientFromSession, redeemRecipientLink, requestRecipientLink } from "@ziffr/ee-release-lists";
+import { confirmRelease, endRecipientSession, recipientFromSession, redeemRecipientLink, requestRecipientLink, whyLinkFailed } from "@ziffr/ee-release-lists";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { SITE_URL } from "@/lib/sign-in";
+import type { LinkFailure } from "./in/link-messages";
 
 const NONCE = "zr_nonce";
 const SESSION = "zr_session";
@@ -37,13 +38,17 @@ export async function askForLink(address: string): Promise<{ status: "sent" | "i
   return { status: "sent" };
 }
 
-/** Uses a link's code from the page's fragment, together with this browser's one-time value; starts the session. One answer for every failure. */
-export async function redeemLink(code: string): Promise<{ status: "ok" | "gone" }> {
+/** Uses a link's code from the page's fragment, together with this browser's one-time value; starts the session. Says used, expired or gone; only the holder of both values hears which. */
+export async function redeemLink(code: string): Promise<{ status: "ok" | LinkFailure }> {
   if (!(await fromOwnPage())) return { status: "gone" };
   const jar = await cookies();
-  const session = await redeemRecipientLink(code, jar.get(NONCE)?.value);
+  const nonce = jar.get(NONCE)?.value;
+  // No value of this browser: the link was asked for elsewhere. Said without touching the link, which stays valid for the browser
+  // that asked, and without looking anything up, so it tells nobody whether an address is known.
+  if (!nonce) return { status: "other-browser" };
+  const session = await redeemRecipientLink(code, nonce);
   jar.delete({ name: NONCE, path: "/r" });
-  if (!session) return { status: "gone" };
+  if (!session) return { status: await whyLinkFailed(code, nonce) };
   jar.set(SESSION, session, cookieOptions(14 * 86_400));
   return { status: "ok" };
 }
