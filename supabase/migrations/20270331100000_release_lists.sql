@@ -38,15 +38,15 @@ create table release_list_recipients (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
   list_id uuid not null references release_lists(id) on delete cascade,
-  -- Sealed. `address_key` is the mailbox the address reaches (mailboxKey in the core), so that erasing a person with this
-  -- address finds the row without opening any sealed text.
+  -- Sealed. `address_hash` is the hex SHA-256 of the mailbox the address reaches (mailboxKey in the core), so that erasing a
+  -- person with this address finds the row without opening any sealed text; the mailbox itself is not kept unsealed.
   email text not null check (char_length(email) between 3 and 4000),
-  address_key text not null check (char_length(address_key) between 3 and 254),
+  address_hash text not null check (char_length(address_hash) = 64),
   status text not null check (status in ('pending', 'active', 'revoked', 'erased')),
   created_at timestamptz not null default now()
 );
 create index release_list_recipients_list on release_list_recipients (list_id);
-create index release_list_recipients_address on release_list_recipients (address_key);
+create index release_list_recipients_address on release_list_recipients (address_hash);
 
 -- One published version of one number in one list. Never edited: the trigger below refuses every change but withdrawing it
 -- (once), the Metric row really being deleted (metric_id becomes null), a person's erasure (published_by or withdrawn_by
@@ -86,6 +86,7 @@ create index releases_list on releases (list_id, metric_id, version);
 create function releases_never_edited() returns trigger language plpgsql security definer set search_path = public as $$
 declare sealing_value boolean := coalesce(current_setting('ziffr.sealing_values', true) = 'on', false);
 begin
+  -- The sealing-values exception guards against code bugs, not against a server holding the Workspace Key.
   -- The Metric's own row going away is the only reason metric_id may be emptied: an update that merely says so is refused.
   -- A sealed text may change only into another sealed text (the re-encryption job moves it to a newer key version, or seals
   -- one written before); any other words are refused. seal_number sets ziffr.sealing_values for the value alone.
@@ -111,10 +112,11 @@ revoke all on function releases_never_edited() from public, anon, authenticated;
 create trigger releases_never_edited before update on releases for each row execute function releases_never_edited();
 
 -- Nor is a Release deleted by itself: only with its list (which goes with its Owner or its Workspace). Inside a cascade the
--- list row is already gone when this runs; a delete aimed at the Release alone finds the list still there.
+-- list row (or its Workspace) is already gone when this runs; a delete aimed at the Release alone finds the list still there.
 create function releases_never_deleted() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if exists (select 1 from release_lists where id = old.list_id) then
+  -- A Workspace delete cascades to releases and to lists in no fixed order, so the Workspace being gone also lets it through.
+  if exists (select 1 from release_lists where id = old.list_id) and exists (select 1 from workspaces where id = old.workspace_id) then
     raise exception 'A Release cannot be deleted.' using errcode = 'P0001';
   end if;
   return old;
@@ -144,14 +146,14 @@ select attach_demo_guard('releases');
 -- table that is only a person's own). A Recipient who relied on a Release loses it. Whether the published record should
 -- outlive its Owner (kept, shown as published by a Deleted person) is for the owner to decide; this migration does not.
 -- Who added a Metric, who published and who withdrew are emptied, the Release itself stays while its list does. A
--- Recipient's address is erased with the person it belongs to, found by its mailbox (`address_key`), as invitations are.
+-- Recipient's address is erased with the person it belongs to, found by the hash of its mailbox (`address_hash`), as trial_spent is.
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('release_lists', 'owner_id', 'erased', 'row'),
   ('release_list_items', 'added_by', 'erased', 'value'),
   ('releases', 'published_by', 'erased', 'value'),
   ('releases', 'withdrawn_by', 'erased', 'value'),
   ('release_list_recipients', 'email', 'erased', 'statement'),
-  ('release_list_recipients', 'address_key', 'erased', 'statement');
+  ('release_list_recipients', 'address_hash', 'erased', 'statement');
 
 -- The demo never has Release Lists: a visitor may not make any, and nothing is seeded.
 insert into demo_closed_tables (table_name, reason) values
@@ -203,7 +205,7 @@ begin
     delete from held_replies where address_hash = encode(sha256(convert_to(address, 'UTF8')), 'hex');
     delete from sign_in_requests where address_key = p_sign_in_key;
     -- A Release List's Recipient at this address (spec 0081); the address itself is sealed, the mailbox is not.
-    delete from release_list_recipients where address_key = p_mailbox;
+    delete from release_list_recipients where address_hash = encode(sha256(convert_to(p_mailbox, 'UTF8')), 'hex');
   end if;
   perform erase_person_rows(p_person);
   update profiles set name = 'Deleted person', email = null, phone = null, slack_handle = null, role = '', color = '#8a8f98',

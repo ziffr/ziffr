@@ -1,6 +1,7 @@
 // Release Lists and the Release against the real database (spec 0081, ticket #1709): each operation, Owner only, a value that
 // changes reaching nobody before a Release, Releases that cannot be edited, and what stops and what never stops when
 // Feature Access has lapsed.
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
@@ -40,7 +41,7 @@ async function cloud(owner: string, on: boolean) {
 }
 /** A Recipient as the later tickets will write one: the address sealed for the row, and its mailbox beside it. */
 async function recipient(workspaceId: string, listId: string, email: string, status: string) {
-  const row = await sealRow("release_list_recipients", workspaceId, { id: crypto.randomUUID(), workspace_id: workspaceId, list_id: listId, email, address_key: mailboxKey(email), status });
+  const row = await sealRow("release_list_recipients", workspaceId, { id: crypto.randomUUID(), workspace_id: workspaceId, list_id: listId, email, address_hash: createHash("sha256").update(mailboxKey(email), "utf8").digest("hex"), status });
   await db().from("release_list_recipients").insert(row).throwOnError();
 }
 /** Seals what is written from here on, as an Installation with a secrets key does (a key made at run time). */
@@ -303,6 +304,14 @@ describe("a Release is not deleted or emptied by hand", () => {
     expect((await db().from("releases").select("id, metric_id").eq("list_id", list.id).throwOnError()).data).toHaveLength(2);
     // The cascade from the list (as from its Owner or Workspace) is allowed.
     await db().from("release_lists").delete().eq("id", list.id).throwOnError();
+    expect((await db().from("releases").select("id").eq("list_id", list.id).throwOnError()).data).toEqual([]);
+  });
+
+  it("lets a Workspace's deletion through, whichever of its lists and Releases the cascade reaches first", async () => {
+    const { w, actor, metric } = await setup();
+    const list = await createReleaseList(actor, { name: "L", metricId: metric.id });
+    await publishRelease(actor, list.id, metric.id, "One");
+    await db().from("workspaces").delete().eq("id", w.id).throwOnError();
     expect((await db().from("releases").select("id").eq("list_id", list.id).throwOnError()).data).toEqual([]);
   });
 
