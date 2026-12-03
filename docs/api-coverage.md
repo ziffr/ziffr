@@ -574,8 +574,6 @@ To come through the API only, behind a scope of their own, never ticked by defau
 Ticketed. MCP follows where the ticket says so.
 
 - `ask` (questions.ts): Questions and Tasks for programs, #427
-- `createWorkflowFromTemplate` (workflow-templates.ts): Workflows for programs, #433
-- `runTodayNow` (workflows.ts): running a Workflow now, with Workflows for programs, #433
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
