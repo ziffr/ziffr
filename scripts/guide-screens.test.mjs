@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { badAllow, labelsOf, missingLabels } from "./guide-labels.mjs";
 import { noGuideReason } from "./guide-reason.mjs";
-import { badNotScreens, chaptersToUpdate, coveredChanges, coversOf, globToRegExp, readChapters, screensOf, staleScreens, uncoveredPages } from "./guide-screens.mjs";
+import { badNotScreens, chaptersToUpdate, commentOnlyDiff, coveredChanges, coversOf, globToRegExp, readChapters, screensOf, staleScreens, uncoveredPages } from "./guide-screens.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -81,8 +81,20 @@ test("label extraction is conservative", () => {
   assert.deepEqual(labelsOf(md).sort(), ["Open", "Save draft", "Settings", "Share"]);
 });
 
-test("no-guide-change needs a reason", () => {
+test("no-guide-change reason is found anywhere, in any case, with 2 words", () => {
   assert.equal(noGuideReason("Refactor.\n\nNo guide change: only moves code between files"), "only moves code between files");
+  assert.equal(noGuideReason("- no guide change: spec only"), "spec only");
+  assert.equal(noGuideReason("Done. > NO-GUIDE-CHANGE: tooling here"), "tooling here");
+  assert.equal(noGuideReason("x", ["fix\n\nNo guide change: behind the scenes"]), "behind the scenes");
+  assert.equal(noGuideReason("No guide change: one"), null);
   assert.equal(noGuideReason("No guide change:"), null);
-  assert.equal(noGuideReason("nothing"), null);
+  assert.equal(noGuideReason(null, undefined, "nothing"), null);
+});
+
+test("tests, generated files and comment-only changes ask for no chapter", () => {
+  const chapters = [{ file: "docs/user-guide/10-metrics.md", screens: ["apps/web/src/app/metrics/**"] }];
+  assert.deepEqual(chaptersToUpdate(["apps/web/src/app/metrics/generated/x.ts", "apps/web/src/app/metrics/a.spec.ts", "apps/web/src/app/metrics/b.gen.ts"], chapters), []);
+  assert.deepEqual(chaptersToUpdate(["apps/web/src/app/metrics/page.tsx"], chapters, () => true), []);
+  assert.ok(commentOnlyDiff("--- a\n+++ b\n@@ -1 +1 @@\n-// old\n+// new why\n+"));
+  assert.ok(!commentOnlyDiff("@@ -1 +1 @@\n-const a = 1;\n+const a = 2;"));
 });

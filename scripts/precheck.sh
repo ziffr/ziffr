@@ -2,7 +2,7 @@
 # The quick pull-request checks of CI's `hygiene` job, in seconds, against origin/main: a missing release note, guide chapter or docs
 # change, a client component importing the database, an edited migration, a name missing from the glossary. Run it before every push:
 # these mistakes are the commonest reason a pull request goes red, and CI finds them only after you pushed. Labels such as
-# no-release-note, no-docs-needed and no-guide-change exist only on GitHub, so a message that offers one may be answered there.
+# no-release-note and no-docs-needed exist only on GitHub, so a message that offers one may be answered there.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 git fetch -q origin main 2>/dev/null || true

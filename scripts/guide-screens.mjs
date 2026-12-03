@@ -100,10 +100,21 @@ export function staleScreens(root, chapters = readChapters(root)) {
   return chapters.flatMap((c) => c.screens.filter((g) => !files.some((f) => globToRegExp(g).test(f))).map((g) => `${c.file}: ${g}`));
 }
 
+/** Whether a file describes no screen: tests, generated files and snapshots. */
+export const describesNoScreen = (f) =>
+  /\.(test|spec)\.[cm]?[jt]sx?$/.test(f) || /(^|\/)(__tests__|__snapshots__|generated)\//.test(f) || /\.(generated|gen)\.[cm]?[jt]sx?$/.test(f);
+
+/** Whether a unified diff (`git diff -U0`) of one file changes only comments and blank lines. */
+export function commentOnlyDiff(diff) {
+  const lines = diff.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l)).map((l) => l.slice(1).trim());
+  return lines.length > 0 && lines.every((l) => l === "" || /^(\/\/|\/\*|\*)/.test(l));
+}
+
 /** For a change to the files `changed`, each chapter that describes one of them but was not changed with it. Tests
- * describe no screen, so a change to a test alone asks for nothing. */
-export function chaptersToUpdate(changed, chapters) {
-  const screens = changed.filter((f) => !/\.test\.tsx?$/.test(f));
+ * and generated files describe no screen, so a change to those alone asks for nothing; `ignore(file)` may drop more
+ * (a file whose diff is only comments). */
+export function chaptersToUpdate(changed, chapters, ignore = () => false) {
+  const screens = changed.filter((f) => !describesNoScreen(f) && !ignore(f));
   return chapters
     .filter((c) => !changed.includes(c.file))
     .map((c) => ({ chapter: c.file, files: screens.filter((f) => covers(c, f)) }))
@@ -114,7 +125,7 @@ export function chaptersToUpdate(changed, chapters) {
  * (the files changed since that chapter last changed). Used by the docs audit; guide-touched.mjs still asks only for `screens`. */
 export function coveredChanges(chapters, changedSince, glossaryDiff = () => "") {
   return chapters.flatMap((c) => {
-    const changed = changedSince(c.file).filter((f) => !/\.test\.tsx?$/.test(f));
+    const changed = changedSince(c.file).filter((f) => !describesNoScreen(f));
     const files = changed.filter((f) => c.covers.paths.some((g) => globToRegExp(g).test(f)));
     const diff = c.covers.terms.length ? glossaryDiff(c.file) : "";
     const terms = c.covers.terms.filter((t) => diff.includes(`**${t}**`));
