@@ -88,12 +88,15 @@ export function MetricChart({
       else rows.push({ period: f.period, fc: f.value, band: [f.lo, f.hi] });
     }
   }
-  const values = rows.flatMap((r) => [r.value, r.partial, r.target, ...(r.band ?? [])]).filter((v): v is number => v !== undefined);
+  // The axis follows what was recorded, the forecast line and the Target Range, never the forecast's range: that fans out wide from few points and
+  // would squash the real values into a line. The range is clipped to the axis below.
+  const values = rows.flatMap((r) => [r.value, r.partial, r.target, r.fc]).filter((v): v is number => v !== undefined);
   const lo = Math.min(...values, metric.target_min ?? Infinity);
   const hi = Math.max(...values, metric.target_max ?? -Infinity);
   // Nice steps in one notation (ticket #184): never 92.35, 3,592.35, 10.6k on one axis.
   const axis = niceAxis(values.length ? lo : 0, values.length ? hi : 1);
   const domain = axis.domain;
+  for (const r of rows) if (r.band) r.band = [Math.min(Math.max(r.band[0], domain[0]), domain[1]), Math.min(Math.max(r.band[1], domain[0]), domain[1])];
   const axisText = new Map(axis.ticks.map((t, i) => [t, axisLabels(metric, axis.ticks, axis.step, numberStyle)[i]]));
   const byPeriod = new Map(rows.map((r) => [r.period, r]));
   const mp = by ?? metric.period;
