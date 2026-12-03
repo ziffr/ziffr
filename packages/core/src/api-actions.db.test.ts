@@ -169,6 +169,26 @@ describe("Approvals", () => {
     expect(data?.state).toBe("submitted");
   });
 
+  it("refuses a blank or whitespace-only note, the same words everywhere, and the value keeps waiting", async () => {
+    const { w, ada, approval, revenue } = await setup();
+    const key = await keyOf(w, ada, "admin", ALL);
+    for (const comment of ["", "   \n\t "]) await expect(decideApprovalWithKey(key, approval, { decision: "send_back", comment }, API)).rejects.toThrow("Say what they should check.");
+    const { data } = await db().from("period_states").select("state").eq("metric_id", revenue.id).eq("period_start", month()).single();
+    expect(data?.state).toBe("approval");
+    // A normal approve is not affected by the note rule.
+    await decideApprovalWithKey(key, approval, { decision: "approve" }, API);
+    const { data: after } = await db().from("period_states").select("state").eq("metric_id", revenue.id).eq("period_start", month()).single();
+    expect(after?.state).toBe("published");
+  });
+
+  it("cuts a long note at 1000 characters and keeps a valid note as written (trimmed)", async () => {
+    const { w, ada, approval } = await setup();
+    await decideApprovalWithKey(await keyOf(w, ada, "admin", ALL), approval, { decision: "send_back", comment: `  ${"x".repeat(1200)}  ` }, API);
+    const { data: stored } = await db().from("thread_messages").select("id, workspace_id, body").eq("action_id", approval);
+    const bodies = (await opened("thread_messages", String(stored?.[0]?.workspace_id), stored)).map((r) => String(r.body));
+    expect(bodies.some((b) => b === `Sent back: ${"x".repeat(1000)}`)).toBe(true);
+  });
+
   it("refuses without the scope, for someone who is not the Approver, and for an assistant's connection", async () => {
     const { w, sara, ada, ann, approval } = await setup();
     await expect(decideApprovalWithKey(await keyOf(w, ada, "admin", ["actions:read", "actions:write", "values:submit"]), approval, { decision: "approve" }, API)).rejects.toThrow(/Approve values/);

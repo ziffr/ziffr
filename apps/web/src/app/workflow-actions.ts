@@ -85,8 +85,8 @@ export async function correctOwnValue(actionId: number, value: number) {
 /** The approver sends a value back. */
 export async function sendValueBack(actionId: number, comment: string) {
   return attempt(() => inDemoVisit("workflow-actions:sendValueBack", async (visiting) => {
-    // Input from a browser: a note is required and at most 1000 characters (the core cuts again).
-    if (typeof comment !== "string" || !comment.trim()) throw new Error("Say what they should check.");
+    // The core requires the note and cuts it at 1000 characters; only the type of browser input is checked here.
+    if (typeof comment !== "string") throw new Error("Say what they should check.");
     await wf.sendValueBack(await currentActor(), Number(actionId), demoTextForVisit(visiting, String(comment ?? ""), "message"));
     done();
   }));
