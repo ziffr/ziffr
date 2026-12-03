@@ -3,7 +3,8 @@
 // audit line holds ids only, and codes are capped per person with the minute claimed atomically.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { confirmAccountDeletion, DELETION_CODES_PER_DAY, requestAccountDeletion, runAccountDeletion, runDueAccountDeletions } from "./account-deletion";
+import { Refused } from "./actor";
+import { confirmAccountDeletion, DELETION_CODES_PER_DAY, keepMyAccount, requestAccountDeletion, runAccountDeletion, runDueAccountDeletions } from "./account-deletion";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
 
@@ -138,6 +139,66 @@ describe("the job", () => {
     expect(await runAccountDeletion(me)).not.toBe("erased");
     expect(await wait(me)).toMatchObject({ run_started_at: null });
     expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+  });
+
+  it("Keep is refused while a run holds the request, and the person is then erased, not told the account stays", async () => {
+    const w = await ws("Running"); const me = await w.person("member"); await w.person("owner");
+    await signsIn(me);
+    await confirmed(me, "later");
+    let answer: unknown = null;
+    beforeRemoval.run = async () => { answer = await keepMyAccount(w.actor(me)).then(() => "kept", (e: Error) => e); };
+    expect(await runAccountDeletion(me)).toBe("erased");
+    expect(answer).toBeInstanceOf(Refused);
+    expect((answer as Error).message).toBe("Your account is already being deleted and cannot be kept.");
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).maybeSingle()).data?.auth_user_id ?? null).toBeNull(); // erased
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(0);
+  });
+
+  it("Keep works when no run holds the request or the lease has lapsed", async () => {
+    const w = await ws("Lapsed"); const me = await w.person("member"); await w.person("owner");
+    await confirmed(me, "later");
+    await db().from("account_deletions").update({ run_started_at: new Date(Date.now() - 3_600_000).toISOString() }).eq("person_id", me).throwOnError();
+    await keepMyAccount(w.actor(me));
+    expect(await wait(me)).toMatchObject({ confirmed_at: null, run_started_at: null });
+  });
+
+  it("a request kept between steps stops the job before the next removal and before erasing, and changes nothing more", async () => {
+    const a = await ws("Cancel A"); const b = await ws("Cancel B");
+    const me = await a.person("member"); await a.person("owner");
+    await db().from("memberships").insert({ workspace_id: b.id, user_id: me, role: "member" }).throwOnError();
+    await b.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    // The first removal happens; then the request is cancelled (as a Keep after a lapsed lease would) before the second.
+    beforeRemoval.run = async () => { await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null }).eq("person_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("none");
+    expect((await db().from("memberships").select("workspace_id").eq("user_id", me)).data).toHaveLength(1);
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    // Nothing is left to run.
+    expect(await runAccountDeletion(me)).toBe("none");
+  });
+
+  it("a request kept after the last removal stops the job before erasePerson", async () => {
+    const w = await ws("Cancel last"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    beforeRemoval.run = async () => { await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null }).eq("person_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("none");
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+  });
+
+  it("a run that lost its lease to a second runner neither erases nor clears the second's lease", async () => {
+    const w = await ws("Lost lease"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    const theirs = new Date(Date.now() + 1000).toISOString();
+    // The second runner claims after the first one's lease lapsed, while the first is between steps.
+    beforeRemoval.run = async () => { await db().from("account_deletions").update({ run_started_at: theirs }).eq("person_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("none");
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    const row = await wait(me);
+    expect(new Date(row?.run_started_at as string).getTime()).toBe(new Date(theirs).getTime());
+    expect(row?.confirmed_at).not.toBeNull();
   });
 
   it("is not run before its day, and only one run holds a request at a time", async () => {
