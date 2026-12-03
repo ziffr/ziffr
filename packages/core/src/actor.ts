@@ -28,6 +28,12 @@ export type FeedActor = { feedId: string; workspaceId: string; feed: true; key: 
  * Actor, so nothing else accepts it, and the person's sight and role are read again at every request. */
 export type WebhookActor = { webhookId: string; workspaceId: string; webhook: true; name: string; owner?: string };
 
+/** A Recipient signed in with an email link (GLOSSARY: Recipient; spec 0081). It is nobody of a Workspace: no person, no
+ * role, no Workspace of its own (it may be invited by Owners of several), so it is a different type from Actor and no
+ * function written for people accepts it (they need `personId`, `workspaceId` and `role`); a function that takes it says so
+ * and lives in ee/release-lists. `addressHash` is the hash of the exact address it signed in with (no +tag stripping), `anchorId` one of its rows. */
+export type RecipientActor = { recipient: true; addressHash: string; anchorId: string };
+
 /** The only thing a Feed Key may do: record values for its Feed's Metrics. Never given to a person's key. */
 export const FEED_SCOPE = "feed:submit";
 
