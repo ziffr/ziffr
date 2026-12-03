@@ -205,6 +205,7 @@ export async function recordInstallationEventStrict(by: string, kind: string, su
   if (error) throw error;
 }
 
+/** The latest events of the Installation's own audit, newest first, for an Installation Admin. */
 export async function installationEvents(actor: InstallationActor, limit = 30): Promise<InstallationEvent[]> {
   await assertInstallationAdmin(actor);
   const { data } = await db().from("installation_audit_events").select("at, actor_name, kind, subject").order("id", { ascending: false }).limit(Math.min(Math.max(1, Math.floor(limit) || 30), 200));
