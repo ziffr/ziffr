@@ -21,18 +21,29 @@ function endsTheReply(line: string, next: string[]): boolean {
  * the German "Am … schrieb") and above a signature ("-- "), at most 5,000 characters. A message that begins with the
  * quoted one (an app that answers below it) has its words after the quoted block instead. */
 export function newText(text: string): string {
-  const whole = String(text).slice(0, 100_000);
+  const reply = replyLines(text);
   // A number with a direction override beside it may read differently to the sender: nothing is taken, so the person is asked.
-  if (/\p{N}/u.test(whole) && DIRECTION.test(whole)) return "";
+  // Only the words kept are tested: a mail app may put such marks around an address in the line it quotes.
+  return /\p{N}/u.test(reply) && DIRECTION.test(reply) ? "" : reply;
+}
+
+/** A mail header line ("From:", "Von:", \u2026) that opens the header block of a quoted message. */
+const HEADER = /^(From|Von|Sent|Gesendet|Date|Datum|To|An|Cc|Subject|Betreff):/i;
+
+function replyLines(text: string): string {
+  const whole = String(text).slice(0, 100_000);
   const lines = whole.replace(INVISIBLE, "").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^>/.test(line) || endsTheReply(line, lines.slice(i + 1, i + 3)) || /^From: .+/i.test(line) && out.length > 0) break;
+    // "From: \u2026" with words above it, or followed by another header line (Outlook's block), opens the quoted message.
+    const header = /^(From|Von): .+/i.test(line) && (out.length > 0 || HEADER.test(lines[i + 1] ?? ""));
+    if (/^>/.test(line) || endsTheReply(line, lines.slice(i + 1, i + 3)) || header) break;
     out.push(line);
   }
   const above = out.join("\n").trim();
-  if (above) return above.slice(0, 5000);
+  // Ziffr's own Prompt or refusal above the cut is the quote, not a reply.
+  if (above) return OWN_WORDS.test(above) ? "" : above.slice(0, 5000);
   // Nothing above the quote: the reply may stand below a real quoted block (">" lines), as in Thunderbird. Only the lines after
   // the block's last ">" line count; with no such block, or words of Ziffr's own below it, nothing is taken.
   let last = lines.length - 1;
@@ -40,7 +51,7 @@ export function newText(text: string): string {
   if (last < 0) return "";
   const below: string[] = [];
   for (let i = last + 1; i < lines.length; i++) {
-    if (endsTheReply(lines[i], lines.slice(i + 1, i + 3)) || /^From: .+/i.test(lines[i])) break;
+    if (endsTheReply(lines[i], lines.slice(i + 1, i + 3)) || /^(From|Von): .+/i.test(lines[i])) break;
     below.push(lines[i]);
   }
   const reply = below.join("\n").trim();
@@ -159,17 +170,35 @@ export function noteFrom(lines: readonly string[]): ReplyNote | null {
 }
 
 /** The tags of a message that hide their content from the eye. */
-const HIDING = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d])|opacity\s*:\s*0(?![.\d])|aria-hidden\s*=\s*["']?true|(?:^|\s)hidden(?:\s|=|$)/i;
+const HIDING = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d])|opacity\s*:\s*0(?![.\d])|aria-hidden\s*=\s*["']?true|(?:^|\s)hidden(?=[\s=/]|$)/i;
 
 /** A reply's HTML as plain text, in which everything quoted (from the first blockquote or quote container on) has each line
  * marked with "> ", as in a text part, so newText cuts it. Empty when any element is hidden: what the eye does not see
- * must not become the value. At most 1 MiB is read. */
+ * must not become the value. At most 100,000 characters are read, in one pass over the tags that never searches a stretch twice. */
 export function replyHtmlText(html: string): string {
-  const html1 = html.slice(0, 1024 * 1024);
-  const tags = html1.match(/<[a-z][^>]{0,2000}>/gi) ?? [];
-  if (tags.some((t) => HIDING.test(t.slice(1)))) return "";
-  const cut = html1.search(/<blockquote\b|<[a-z]+\b[^>]{0,2000}(?:gmail_quote|divRplyFwdMsg|type\s*=\s*["']?cite)/i);
-  if (cut < 0) return stripHtml(html1);
-  const quoted = stripHtml(html1.slice(cut)).split("\n").map((l) => `> ${l}`).join("\n");
-  return `${stripHtml(html1.slice(0, cut))}\n${quoted}`;
+  const text = html.slice(0, 100_000);
+  let cut = -1;
+  let close = -1;
+  for (let at = text.indexOf("<"); at >= 0; at = text.indexOf("<", at + 1)) {
+    // The next ">" is found once and kept while later "<" lie before it, so no stretch is searched twice.
+    if (close < at) {
+      close = text.indexOf(">", at + 1);
+      if (close < 0) break;
+    }
+    // A tag is at most 2,000 characters and starts with a letter; anything else is text.
+    if (close - at > 2000 || !/[a-z]/i.test(text[at + 1] ?? "")) continue;
+    const tag = text.slice(at + 1, close).toLowerCase();
+    // The quote opens here: what follows is marked as quoted and never read, so Ziffr's own hidden wordmark in the
+    // quoted Prompt is no reason to refuse; only the tags above the quote are checked.
+    if (tag.startsWith("blockquote") || tag.includes("gmail_quote") || tag.includes("divrplyfwdmsg") || tag.includes("appendonsend") || /type\s*=\s*["']?cite/.test(tag)) {
+      cut = at;
+      break;
+    }
+    if (HIDING.test(tag)) return "";
+    // A "<" inside this tag starts nothing.
+    at = close;
+  }
+  if (cut < 0) return stripHtml(text);
+  const quoted = stripHtml(text.slice(cut)).split("\n").map((l) => `> ${l}`).join("\n");
+  return `${stripHtml(text.slice(0, cut))}\n${quoted}`;
 }

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({ ZIFFR_INBOUND_DOMAIN: "in.example.test" }) }));
 import { parseInbound } from "./inbound-email";
 import { replyFacts, replyFactsLine } from "./reply-facts";
+import { newText, replyHtmlText } from "./reply-cleaning";
+import { ziffrEmailHtml } from "./branded-email";
 
 const TOKEN = "A".repeat(32);
 const H = (extra: string) => `From: Ann <ann@example.com>\r\nTo: reply+${TOKEN}@in.example.test\r\nSubject: Re: Money saved\r\nMessage-ID: <a@b>\r\n${extra}`;
@@ -77,5 +79,56 @@ describe("what is no reply", () => {
   it("still reads a reply written under a real quoted block, and an HTML reply above a Gmail quote", async () => {
     expect(await emptyIn(html(`<div dir="ltr">42</div><div class="gmail_quote"><blockquote>${prompt}</blockquote></div>`))).toBe("42");
     expect(await emptyIn(html('<div style="font-size:14px">42</div>'))).toBe("42");
+  });
+});
+
+describe("a reply above Ziffr's own quoted HTML", () => {
+  const ziffr = ziffrEmailHtml({ text: `What was money saved for December 2026?\nReply with just the number, for example 12.5.` });
+  const html = (body: string) => H(`Content-Type: text/html; charset=utf-8\r\n\r\n<html><body>${body}</body></html>\r\n`);
+  it.each([
+    ["Gmail", `<div dir="ltr">42</div><br><div class="gmail_quote"><div>On Thu Ziffr wrote:</div><blockquote class="gmail_quote">${ziffr}</blockquote></div>`],
+    ["Apple Mail", `<div>42</div><div><br><blockquote type="cite"><div>On 3 Dec, at 09:00, Ziffr wrote:</div>${ziffr}</blockquote></div>`],
+    ["Outlook", `<div>42</div><div id="appendonsend"></div><hr><div id="divRplyFwdMsg"><b>From:</b> Ziffr</div>${ziffr}`],
+  ])("%s reads 42", async (_n, body) => {
+    expect(ziffr).toContain("display:none");
+    expect((await parseInbound(html(body))).text).toBe("42");
+  });
+  it.each([
+    ["Outlook plain", "From: Ziffr\nSent: Thursday\nTo: Ann\nSubject: Money\n\nWhat was money saved for December 2026?\nReply with just the number, for example 12.5."],
+    ["German Outlook plain", "Von: Ziffr\nGesendet: Donnerstag\nAn: Ann\nBetreff: Geld\n\nWhat was money saved for December 2026?\nfor example 12.5"],
+    ["the Prompt alone", "What was money saved for December 2026?\nReply with just the number, for example 12.5."],
+  ])("%s with nothing above gives no text", (_n, text) => {
+    expect(newText(text)).toBe("");
+  });
+  it("ends at a German header line, and ignores direction marks in the quoted line", () => {
+    expect(newText("42\n\nVon: Ziffr\nGesendet: x\nWhat was money saved for December 2026?")).toBe("42");
+    expect(newText("42\n\nOn Thu ‪ziffr@x.z‬ wrote:\n> old 7")).toBe("42");
+  });
+  it("does not read a hidden element written as <span hidden/>", () => {
+    expect(replyHtmlText("<span hidden/>99<div>42</div>")).toBe("");
+  });
+});
+
+describe("hostile HTML at the size cap", () => {
+  const cap = 500_000;
+  const mails = {
+    "<a x 50,000": "<a".repeat(cap / 2),
+    "<a x 50,000 and one >": `${"<a".repeat(cap / 2 - 1)}>`,
+    "open style attributes": '<div style="'.repeat(8000),
+    "open blockquotes": "<blockquote".repeat(9000),
+    "only <": "<".repeat(cap),
+    "unclosed quotes": `<div title="${"'\"".repeat(cap / 2)}`,
+    "unclosed script and style": "<script<style".repeat(7000),
+    "many short tags": "<b>".repeat(cap / 3),
+  };
+  it.each(Object.entries(mails))("%s is read at once", (_n, body) => {
+    const t = Date.now();
+    replyHtmlText(`${body}<div>42</div>`);
+    newText(replyHtmlText(body));
+    expect(Date.now() - t).toBeLessThan(800);
+  });
+  it("reads a normal reply as before", () => {
+    expect(newText(replyHtmlText("<div>42</div><blockquote>old</blockquote>"))).toBe("42");
+    expect(replyHtmlText('<p style="margin:0">42</p>')).toContain("42");
   });
 });
