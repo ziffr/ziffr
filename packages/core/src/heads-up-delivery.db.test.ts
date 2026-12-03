@@ -214,7 +214,9 @@ describe("telling people by message", () => {
     await db().from("heads_up_told").delete().eq("person_id", full.ben);
     expect(await deliverHeadsUpsTo(full.w.id, full.ben)).toBe(1);
     const second = await full.messages(full.ben);
-    expect([second[0].subject, second[0].body]).toEqual([first[0].subject, first[0].body]);
+    // The link carries the Metric's own id, which differs between Workspaces; the words are what must match.
+    const words = (b: string) => b.replace(/\/metrics\/m-[0-9a-f]+/g, "/metrics/m-ID");
+    expect([second[0].subject, words(second[0].body)]).toEqual([first[0].subject, words(first[0].body)]);
 
     // And a Workspace that has none of the hidden Metrics at all.
     const small = await setup(["p0a", "p0b", "p1a"]);
@@ -222,7 +224,7 @@ describe("telling people by message", () => {
     await small.on(small.ben);
     expect(await deliverHeadsUpsTo(small.w.id, small.ben)).toBe(1);
     const alone = await small.messages(small.ben);
-    expect([alone[0].subject, alone[0].body]).toEqual([first[0].subject, first[0].body]);
+    expect([alone[0].subject, words(alone[0].body)]).toEqual([first[0].subject, words(first[0].body)]);
   });
 
   it("makes one message for each person who asked, each about their own Heads-ups, and says each once", async () => {
