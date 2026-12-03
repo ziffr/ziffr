@@ -86,6 +86,45 @@ describe("the first Owner is the first Organisation Admin", () => {
     expect(await organisationsAdministeredBy({ personId: first })).toHaveLength(1);
   });
 
+  const adminsOf = async (org: string) => (await db().from("organisation_admins").select("person_id").eq("organisation_id", org)).data!.map((r) => r.person_id as string);
+
+  it("a new Owner of a Workspace in an Organisation with no Admin left becomes no Admin (an erased consultant, a Workspace handed on)", async () => {
+    const w = await ws();
+    await w.person("owner");
+    const org = await orgOf(w.id);
+    await db().from("organisation_admins").delete().eq("organisation_id", org).throwOnError();
+    const mallory = await w.person("owner");
+    expect(await adminsOf(org)).toEqual([]);
+    expect(await organisationsAdministeredBy({ personId: mallory })).toEqual([]);
+  });
+
+  it("a backfilled-style Organisation (named by the insert, no marker) with no Admin grants no new Owner", async () => {
+    const p = await somebody();
+    const o = await anOrganisation(p);
+    await db().from("organisation_admins").delete().eq("organisation_id", o.id).throwOnError();
+    const id = randomUUID();
+    await db().from("workspaces").insert({ id, name: "Named", organisation_id: o.id }).throwOnError();
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", id); });
+    const mallory = await somebody();
+    await db().from("memberships").insert({ workspace_id: id, user_id: mallory, role: "owner" }).throwOnError();
+    expect(await adminsOf(o.id)).toEqual([]);
+    expect(await organisationsAdministeredBy({ personId: mallory })).toEqual([]);
+  });
+
+  it("the creator of a fresh Workspace becomes Admin of its on-the-spot Organisation; a second Owner of it does not, even after the first leaves", async () => {
+    const w = await ws();
+    const creator = await w.person("owner");
+    const org = await orgOf(w.id);
+    expect(await adminsOf(org)).toEqual([creator]);
+    const second = await w.person("owner");
+    expect(await adminsOf(org)).toEqual([creator]);
+    await db().from("organisation_admins").delete().eq("organisation_id", org).throwOnError();
+    await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", creator).throwOnError();
+    await w.person("owner");
+    expect(await adminsOf(org)).toEqual([]);
+    expect(second).not.toBe(creator);
+  });
+
   it("a new Workspace takes the creator's Organisation, or makes one", async () => {
     const p = await somebody();
     const made = await organisationForNewWorkspace({ personId: p }, "Fresh");

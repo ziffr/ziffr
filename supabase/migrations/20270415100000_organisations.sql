@@ -16,6 +16,9 @@ create table organisations (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   implicit boolean not null default false,
+  -- Set only on an Organisation made on the spot for one Workspace, and cleared when that Workspace gets its first Owner: the
+  -- one moment someone becomes an Admin without being chosen by an Admin. No foreign key (the Workspace row does not exist yet).
+  created_for_workspace_id uuid,
   created_at timestamptz not null default now()
 );
 alter table organisations enable row level security;
@@ -95,7 +98,8 @@ begin
       insert into organisations (name, implicit) values ('Installation', true) returning id into found_id;
     end if;
   else
-    insert into organisations (name) values (coalesce(nullif(btrim(new.name), ''), 'Organisation')) returning id into found_id;
+    insert into organisations (name, created_for_workspace_id)
+      values (coalesce(nullif(btrim(new.name), ''), 'Organisation'), new.id) returning id into found_id;
   end if;
   new.organisation_id := found_id;
   return new;
@@ -129,15 +133,18 @@ revoke execute on function workspace_organisation_emptied() from public, anon, a
 create trigger workspace_organisation_emptied after delete on workspaces
   for each row execute function workspace_organisation_emptied();
 
--- The first Owner of a Workspace is its creator, and the first Admin of an Organisation that has none (one made on the spot).
--- Only an insert of an Owner does it, and never for the implicit Organisation; a later Owner never becomes an Admin.
+-- The first Owner of a Workspace whose Organisation was made on the spot for it is the creator, and that Organisation's first
+-- Admin. Nobody else ever becomes an Admin here: not a later Owner, not a new Owner of a backfilled Organisation, and not
+-- anyone when an Organisation has dropped to no Admins (an erased account, a Workspace handed on): those need a person who is
+-- already an Admin. The marker is consumed by the first Owner, so it cannot fire twice.
 create function organisation_first_admin() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare org uuid;
 begin
   if new.role = 'owner' then
-    select w.organisation_id into org from workspaces w join organisations o on o.id = w.organisation_id
-      where w.id = new.workspace_id and not o.implicit;
+    update organisations o set created_for_workspace_id = null
+      where o.created_for_workspace_id = new.workspace_id and not o.implicit
+      returning o.id into org;
     if org is not null and not exists (select 1 from organisation_admins a where a.organisation_id = org) then
       insert into organisation_admins (organisation_id, person_id) values (org, new.user_id) on conflict do nothing;
     end if;

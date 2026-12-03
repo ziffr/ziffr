@@ -44,7 +44,7 @@ export async function organisationActor(person: { personId: string }, organisati
 export async function organisationsAdministeredBy(person: { personId: string }): Promise<OrganisationSummary[]> {
   const { data, error } = await db().from("organisation_admins").select("created_at, organisations(id, name)").eq("person_id", person.personId).order("created_at");
   if (error) throw new Error("The Organisations could not be read.");
-  return (data ?? []).flatMap((r) => { const o = r.organisations as unknown as { id: string; name: string } | null; return o ? [{ id: o.id, name: o.name }] : []; });
+  return (data ?? []).flatMap((r: Record<string, unknown>) => { const o = r.organisations as unknown as { id: string; name: string } | null; return o ? [{ id: o.id, name: o.name }] : []; });
 }
 
 /** The Organisation a new Workspace made by this person goes to: the one they chose when they administer it, else the oldest
@@ -73,7 +73,7 @@ export async function listOrganisationAdmins(actor: OrganisationActor): Promise<
   await organisationActor(actor, actor.organisationId);
   const { data, error } = await db().from("organisation_admins").select("person_id, created_at, profiles(name)").eq("organisation_id", actor.organisationId).order("created_at");
   if (error) throw new Error("The Admins could not be read.");
-  return (data ?? []).map((r) => ({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.created_at as string }));
+  return (data ?? []).map((r: Record<string, unknown>) => ({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.created_at as string }));
 }
 
 /** The Organisation's Workspaces, for an Admin: id and name, nothing of what is inside (counts come with the roster screen, step 4). */
@@ -81,7 +81,7 @@ export async function listOrganisationWorkspaces(actor: OrganisationActor): Prom
   await organisationActor(actor, actor.organisationId);
   const { data, error } = await db().from("workspaces").select("id, name").eq("organisation_id", actor.organisationId).order("created_at");
   if (error) throw new Error("The Workspaces could not be read.");
-  return (data ?? []).map((w) => ({ id: w.id as string, name: w.name as string }));
+  return (data ?? []).map((w: Record<string, unknown>) => ({ id: w.id as string, name: w.name as string }));
 }
 
 /** Makes another person an Organisation Admin. They must already hold a role (not Guest) in one of the Organisation's Workspaces:
@@ -90,7 +90,7 @@ export async function addOrganisationAdmin(actor: OrganisationActor, personId: s
   await organisationActor(actor, actor.organisationId);
   const { data: ws, error } = await db().from("workspaces").select("id").eq("organisation_id", actor.organisationId);
   if (error) throw new Error("The Workspaces could not be read.");
-  const ids = (ws ?? []).map((w) => w.id as string);
+  const ids = (ws ?? []).map((w: Record<string, unknown>) => w.id as string);
   const { data: m, error: e2 } = ids.length
     ? await db().from("memberships").select("role").eq("user_id", personId).in("workspace_id", ids).in("role", ["owner", "admin", "member"]).limit(1)
     : { data: [], error: null };
