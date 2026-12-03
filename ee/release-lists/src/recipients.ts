@@ -22,7 +22,7 @@ const UNIQUE_VIOLATION = "23505";
 const UUID = /^[0-9a-f-]{36}$/;
 
 /** What the Owner sees of one Recipient of a list. */
-export type RecipientView = { id: string; email: string; status: "pending" | "active" | "revoked"; invitedAt: string; activatedAt: string | null; revokedAt: string | null; hidden: boolean; confirmations: number };
+export type RecipientView = { id: string; email: string; status: "pending" | "active" | "revoked"; invitedAt: string; activatedAt: string | null; revokedAt: string | null; hidden: boolean; confirmations: number; invitationSent: boolean };
 
 /** Every list of this Owner, in any Workspace they own: the Recipients are counted across all of them (decision 8). */
 async function ownerListIds(actor: Actor): Promise<string[]> {
@@ -129,7 +129,7 @@ export async function eraseRecipientData(actor: Actor, recipientId: string): Pro
 export async function listRecipients(actor: Actor, listId: string): Promise<RecipientView[]> {
   assertOwner(actor);
   const list = await ownList(actor, listId);
-  const { data, error } = await db().from("release_list_recipients").select("id, email, status, created_at, activated_at, revoked_at, hidden_at").eq("workspace_id", actor.workspaceId).eq("list_id", list.id).in("status", ["pending", "active", "revoked"]).order("created_at", { ascending: false }).order("id");
+  const { data, error } = await db().from("release_list_recipients").select("id, email, status, created_at, activated_at, revoked_at, hidden_at, invited_mail_at").eq("workspace_id", actor.workspaceId).eq("list_id", list.id).in("status", ["pending", "active", "revoked"]).order("created_at", { ascending: false }).order("id");
   if (error) throw new Error("The Recipients could not be read.");
   const rows = await openRows("release_list_recipients", actor.workspaceId, (data ?? []) as Record<string, unknown>[]);
   const ids = rows.map((r) => r.id as string);
@@ -141,6 +141,6 @@ export async function listRecipients(actor: Actor, listId: string): Promise<Reci
   }
   return rows.map((r) => ({
     id: r.id as string, email: typeof r.email === "string" ? r.email : "", status: r.status as RecipientView["status"], invitedAt: r.created_at as string,
-    activatedAt: (r.activated_at as string | null) ?? null, revokedAt: (r.revoked_at as string | null) ?? null, hidden: Boolean(r.hidden_at), confirmations: counts.get(r.id as string) ?? 0,
+    activatedAt: (r.activated_at as string | null) ?? null, revokedAt: (r.revoked_at as string | null) ?? null, hidden: Boolean(r.hidden_at), confirmations: counts.get(r.id as string) ?? 0, invitationSent: Boolean(r.invited_mail_at),
   }));
 }

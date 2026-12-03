@@ -15,6 +15,12 @@ Only an Owner has this page, and only where your plan includes Release Lists; ot
 
 **Publish a Release.** Under a Metric, say why the number is new or changed (the reason is required) and press **Publish and tell people**. The Release is a copy of the latest value as it is now. Under each Release you see who was told: how many were told, how many are waiting (a send limit, a stop request or a failed send held them) and whether nothing went because your plan or your domain check lapsed. **Tell the others again** tries the waiting ones. **Withdraw** takes a Release back, with a reason.
 
+**Recipients.** Under each list, type one email address and press **Invite**. Ziffr checks your domain again, your plan's number of Recipients and a limit per hour; if one stops you, it says which in plain words. Each Recipient is shown with where they stand: invited and not signed in yet, signed in, access ended, or access ended with everything hidden. It also says whether the invitation email went out. Sometimes the invitation is saved but no email goes out; then the page says so, and you share the link to `/r` yourself. Inviting is hidden when your plan no longer includes Release Lists; everything below still works.
+
+- **Revoke access** asks you to confirm. The Recipient keeps what was published up to now, unless you tick **Also hide everything now**.
+- **Hide everything now** appears for a Recipient whose access ended and who still sees what was published. It cannot be undone.
+- **Erase this Recipient's data** asks you to confirm. Their address and confirmations are deleted from all your lists, all their access ends, and this cannot be undone.
+
 ## For Recipients: numbers shared with you
 
 A **Recipient** is someone outside your Workspace whom an Owner invited, by email address, to read the numbers of a Release List. This chapter is for that person. They need no Ziffr account and no password.

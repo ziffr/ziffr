@@ -11,7 +11,7 @@ import { SITE_URL } from "@/lib/sign-in";
 import { Refused } from "@ziffr/core/actor";
 import { refuseInDemo } from "@ziffr/core/demo";
 import {
-  addMetricToReleaseList, createReleaseList, previewAddMetricToReleaseList, publishReleaseAndNotify, removePublisherDomain,
+  addMetricToReleaseList, createReleaseList, eraseRecipientData, hideRecipientView, inviteRecipient, revokeRecipient, previewAddMetricToReleaseList, publishReleaseAndNotify, removePublisherDomain,
   sendReleaseNotices, startPublisherDomain, verifyPublisherDomain, withdrawRelease,
 } from "@ziffr/ee-release-lists";
 
@@ -34,6 +34,13 @@ function id(v: unknown): string {
 function metric(v: unknown): number {
   if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 1) throw new Refused("Choose a Metric.");
   return v;
+}
+
+/** One email address, or a plain refusal: one line, no list, no name with brackets; the core checks it again. */
+function address(v: unknown): string {
+  const t = text(v, "An email address", 254);
+  if (/[\s,;<>]/.test(t) || t.split("@").length !== 2) throw new Refused("Enter one email address.");
+  return t;
 }
 
 /** Claims a domain and returns the TXT record to add. */
@@ -123,5 +130,47 @@ export async function sendNoticesAgain(releaseId: string) {
     const r = await sendReleaseNotices(actor, id(releaseId), { base: SITE_URL });
     refresh();
     return r;
+  });
+}
+
+/** Invites one address to a list. `sent` is false when the invitation was saved but no email went out; the reason is not said (it may be that the address asked to be left alone). */
+export async function invite(listId: string, email: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    const r = await inviteRecipient(actor, id(listId), address(email), { base: SITE_URL });
+    refresh();
+    return { sent: r.sent };
+  });
+}
+
+/** Ends a Recipient's access; with `hideEverything` they see nothing from now on, otherwise they keep what they saw until now. */
+export async function revokeAccess(recipientId: string, hideEverything: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    await revokeRecipient(actor, id(recipientId), { hideEverything: hideEverything === true });
+    refresh();
+  });
+}
+
+/** Hides everything from a Recipient whose access has ended. */
+export async function hideEverything(recipientId: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    await hideRecipientView(actor, id(recipientId));
+    refresh();
+  });
+}
+
+/** Erases a Recipient's data from the Owner's lists. Cannot be undone. */
+export async function eraseRecipient(recipientId: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    const lists = await eraseRecipientData(actor, id(recipientId));
+    refresh();
+    return { lists };
   });
 }

@@ -7,7 +7,7 @@ import { isDemo } from "@/lib/auth";
 import { getMetrics } from "@/lib/data";
 import { visibleMetricIds } from "@/lib/access";
 import { featureAccess } from "@ziffr/core/feature-access";
-import { getPublisherDomain, getReleaseList, getReleaseNoticeStatus, listReleaseLists, type ReleaseNoticeStatus } from "@ziffr/ee-release-lists";
+import { getPublisherDomain, getReleaseList, getReleaseNoticeStatus, listRecipients, listReleaseLists, type RecipientView, type ReleaseNoticeStatus } from "@ziffr/ee-release-lists";
 import { FormPage } from "@/components/page-templates";
 import { ReleaseListsScreen } from "./release-lists";
 
@@ -31,13 +31,15 @@ export default async function ReleaseListsPage() {
   const statuses: Record<string, ReleaseNoticeStatus> = Object.fromEntries(
     await Promise.all(lists.flatMap((l) => l.releases.filter((r) => !r.withdrawn).slice(0, STATUS_RELEASES).map(async (r) => [r.id, await getReleaseNoticeStatus(actor, r.id)] as const))),
   );
+  // Each list's Recipients with their addresses: only this Owner's own lists, opened for the Owner alone.
+  const recipients: Record<string, RecipientView[]> = Object.fromEntries(await Promise.all(lists.map(async (l) => [l.id, await listRecipients(actor, l.id)] as const)));
   // Only Metrics this person sees now may be added (the core checks again).
   const all = await getMetrics();
   const visible = await visibleMetricIds(await viewerId(), all);
   const metrics = all.filter((m) => visible.has(m.id) && !m.archived_at).map((m) => ({ id: m.id, name: m.name })).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <FormPage title="Release Lists" sub="Send chosen numbers to named people outside your Workspace, who confirm that they have taken note.">
-      <ReleaseListsScreen on={on} domain={domain} lists={lists} statuses={statuses} metrics={metrics} />
+      <ReleaseListsScreen on={on} domain={domain} lists={lists} statuses={statuses} recipients={recipients} metrics={metrics} />
     </FormPage>
   );
 }

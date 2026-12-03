@@ -5,7 +5,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
-import type { PublisherDomainView, ReleaseListDetail, ReleaseNoticeStatus, ReleaseView } from "@ziffr/ee-release-lists";
+import type { PublisherDomainView, ReleaseListDetail, RecipientView, ReleaseNoticeStatus, ReleaseView } from "@ziffr/ee-release-lists";
 import { SettingsSection } from "@/components/page-templates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
-import { addMetric, checkDomain, makeList, previewAddMetric, publish, releaseDomain, sendNoticesAgain, startDomain, withdraw } from "./actions";
+import { addMetric, checkDomain, eraseRecipient, hideEverything, invite, makeList, previewAddMetric, publish, releaseDomain, revokeAccess, sendNoticesAgain, startDomain, withdraw } from "./actions";
 
 type Pick = { id: number; name: string };
 type Run = (f: () => Promise<unknown>, ok?: string) => void;
@@ -32,14 +32,14 @@ function noticeWords(s: ReleaseNoticeStatus): string {
 }
 
 /** The whole screen: domain, then lists. `on` says whether Feature Access allows new claims, lists, Metrics and Releases. */
-export function ReleaseListsScreen({ on, domain, lists, statuses, metrics }: { on: boolean; domain: PublisherDomainView | null; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; metrics: Pick[] }) {
+export function ReleaseListsScreen({ on, domain, lists, statuses, recipients, metrics }: { on: boolean; domain: PublisherDomainView | null; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; recipients: Record<string, RecipientView[]>; metrics: Pick[] }) {
   const [pending, start] = useTransition();
   const run: Run = (f, ok) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   return (
     <>
       {!on && <Alert role="note" className="text-sm">Release Lists are not part of your plan. You can read what you published and withdraw a Release, but not publish new ones.</Alert>}
       <DomainSection on={on} domain={domain} pending={pending} start={start} run={run} />
-      <ListsSection on={on} lists={lists} statuses={statuses} metrics={metrics} pending={pending} run={run} />
+      <ListsSection on={on} lists={lists} statuses={statuses} recipients={recipients} metrics={metrics} pending={pending} run={run} />
     </>
   );
 }
@@ -98,12 +98,12 @@ function DomainSection({ on, domain, pending, start, run }: { on: boolean; domai
   );
 }
 
-function ListsSection({ on, lists, statuses, metrics, pending, run }: { on: boolean; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; metrics: Pick[]; pending: boolean; run: Run }) {
+function ListsSection({ on, lists, statuses, recipients, metrics, pending, run }: { on: boolean; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; recipients: Record<string, RecipientView[]>; metrics: Pick[]; pending: boolean; run: Run }) {
   const [name, setName] = useState("");
   return (
     <>
       {lists.length === 0 && <p className="text-sm text-muted-foreground">No lists yet.</p>}
-      {lists.map((l) => <ListCard key={l.id} on={on} list={l} statuses={statuses} metrics={metrics} pending={pending} run={run} />)}
+      {lists.map((l) => <ListCard key={l.id} on={on} list={l} statuses={statuses} recipients={recipients[l.id] ?? []} metrics={metrics} pending={pending} run={run} />)}
       {on && (
         <form onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await makeList(name)); setName(""); }, "List made"); }}>
           <SettingsSection title="New list" footer={<Button type="submit" className="h-11" disabled={pending || !name.trim()}>Make list</Button>}>
@@ -118,7 +118,7 @@ function ListsSection({ on, lists, statuses, metrics, pending, run }: { on: bool
   );
 }
 
-function ListCard({ on, list: l, statuses, metrics, pending, run }: { on: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; metrics: Pick[]; pending: boolean; run: Run }) {
+function ListCard({ on, list: l, statuses, recipients, metrics, pending, run }: { on: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; recipients: RecipientView[]; metrics: Pick[]; pending: boolean; run: Run }) {
   const inList = new Set(l.items.map((i) => i.metricId));
   const choices = metrics.filter((m) => !inList.has(m.id));
   const [pick, setPick] = useState("");
@@ -170,6 +170,7 @@ function ListCard({ on, list: l, statuses, metrics, pending, run }: { on: boolea
           )}
         </div>
       )}
+      <Recipients on={on} list={l} recipients={recipients} pending={pending} run={run} />
       <Releases list={l} statuses={statuses} pending={pending} run={run} on={on} />
     </SettingsSection>
   );
@@ -209,6 +210,72 @@ function Releases({ list: l, statuses, pending, run, on }: { list: ReleaseListDe
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** A Recipient's state in the Owner's words. */
+function statusWords(r: RecipientView): string {
+  if (r.status === "pending") return "Invited, has not signed in yet";
+  if (r.status === "active") return "Signed in";
+  return r.hidden ? "Access ended, everything hidden" : "Access ended, keeps what was published until then";
+}
+
+/** The Recipients of one list: invite, and for each one revoke, hide and erase. Inviting is offered only while the plan allows it. */
+function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; list: ReleaseListDetail; recipients: RecipientView[]; pending: boolean; run: Run }) {
+  const [email, setEmail] = useState("");
+  const [said, setSaid] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [hideNow, setHideNow] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const inviteNow = () => run(async () => {
+    const r = await invite(l.id, email);
+    const sent = unwrap(r).sent;
+    setEmail("");
+    setSaid(sent ? "Invited. The invitation email was sent." : "The invitation was saved but no email went out. Share the link to /r yourself.");
+  });
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold">Recipients</h3>
+      {recipients.length === 0 && <p className="text-sm text-muted-foreground">Nobody is invited to this list yet.</p>}
+      <ul className="divide-y divide-border text-sm">
+        {recipients.map((r) => (
+          <li key={r.id} className="space-y-1 py-3 first:pt-0">
+            <p className="break-words font-medium">{r.email || "Address not shown"}</p>
+            <p className="break-words text-muted-foreground">{statusWords(r)}. Invited {r.invitedAt.slice(0, 10)}. {r.invitationSent ? "Invitation email sent." : "No invitation email went out."}{r.confirmations > 0 ? ` Confirmed ${r.confirmations} ${r.confirmations === 1 ? "number" : "numbers"}.` : ""}</p>
+            <div className="flex flex-wrap gap-2">
+              {r.status !== "revoked" && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => { setAsking(asking === r.id ? null : r.id); setHideNow(false); }}>Revoke access</Button>}
+              {r.status === "revoked" && !r.hidden && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={async () => {
+                if (await confirm({ title: "Hide everything from this Recipient?", description: "They lose what they could still see, at once. This cannot be undone.", confirmLabel: "Hide everything now" })) run(async () => unwrap(await hideEverything(r.id)), "Hidden");
+              }}>Hide everything now</Button>}
+              <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={async () => {
+                if (await confirm({ title: "Erase this Recipient's data?", description: "Their address and their confirmations are deleted from all your lists, and all their access ends. This cannot be undone.", confirmLabel: "Erase their data" })) run(async () => unwrap(await eraseRecipient(r.id)), "Data erased");
+              }}>Erase this Recipient&rsquo;s data</Button>
+            </div>
+            {asking === r.id && (
+              <Alert role="status" className="space-y-2 text-sm">
+                <p>This ends their access. They keep what was published up to now, unless you hide it.</p>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5" checked={hideNow} onChange={(e) => setHideNow(e.target.checked)} />Also hide everything now</label>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" className="h-11" disabled={pending} onClick={() => run(async () => { unwrap(await revokeAccess(r.id, hideNow)); setAsking(null); }, "Access ended")}>Yes, revoke access</Button>
+                  <Button type="button" variant="ghost" className="h-11" onClick={() => setAsking(null)}>Cancel</Button>
+                </div>
+              </Alert>
+            )}
+          </li>
+        ))}
+      </ul>
+      {on && (
+        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); inviteNow(); }}>
+          <Field>
+            <FieldLabel htmlFor={`rl-invite-${l.id}`}>Invite one email address</FieldLabel>
+            <Input id={`rl-invite-${l.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@company.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
+          </Field>
+          <Button type="submit" className="h-11" disabled={pending || !email.trim()}>Invite</Button>
+        </form>
+      )}
+      {said && <p role="status" className="text-sm text-muted-foreground">{said}</p>}
+      {dialog}
     </div>
   );
 }
