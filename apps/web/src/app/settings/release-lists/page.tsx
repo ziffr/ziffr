@@ -11,8 +11,8 @@ import { getPublisherDomain, getReleaseList, getReleaseNoticeStatus, listRecipie
 import { FormPage } from "@/components/page-templates";
 import { ReleaseListsScreen } from "./release-lists";
 
-/** How many of a list's newest Releases show their notice status (each costs one read). */
-const STATUS_RELEASES = 5;
+/** How many of a list's Metrics show the notice status of their latest Release (each costs one read); older Releases of a Metric show none. */
+const STATUS_RELEASES = 10;
 
 const note = (text: string) => (
   <FormPage title="Release Lists">
@@ -29,7 +29,7 @@ export default async function ReleaseListsPage() {
   if (!on && !domain && summaries.length === 0) return note("Release Lists are not part of your plan, so there is nothing to set up here.");
   const lists = await Promise.all(summaries.map((s) => getReleaseList(actor, s.id)));
   const statuses: Record<string, ReleaseNoticeStatus> = Object.fromEntries(
-    await Promise.all(lists.flatMap((l) => l.releases.filter((r) => !r.withdrawn).slice(0, STATUS_RELEASES).map(async (r) => [r.id, await getReleaseNoticeStatus(actor, r.id)] as const))),
+    await Promise.all(lists.flatMap((l) => l.items.flatMap((i) => (i.latest && !i.latest.withdrawn ? [i.latest] : [])).slice(0, STATUS_RELEASES).map(async (r) => [r.id, await getReleaseNoticeStatus(actor, r.id)] as const))),
   );
   // Each list's Recipients with their addresses: only this Owner's own lists, opened for the Owner alone.
   const recipients: Record<string, RecipientView[]> = Object.fromEntries(await Promise.all(lists.map(async (l) => [l.id, await listRecipients(actor, l.id)] as const)));

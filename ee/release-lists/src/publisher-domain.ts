@@ -90,6 +90,12 @@ async function countAttempt(claim: Claim | null): Promise<void> {
   if (!data || data.length === 0) throw new Refused("Something else changed this at the same time. Try again.");
 }
 
+/** Whether a failed lookup means "there is no such record" (DNS answered, with nothing) rather than "we could not ask". */
+const noRecord = (e: unknown): boolean => { const c = (e as { code?: unknown })?.code; return c === "ENODATA" || c === "ENOTFOUND"; };
+
+/** A refusal because the domain's record could not be looked up at all (not because it is wrong): worth trying again in a few minutes. */
+export class DomainLookupFailed extends Refused {}
+
 /** Turns a rule's refusal into the Refused the screens show; anything else goes on as it was. */
 const plainRefusal = (e: unknown): never => {
   if (e instanceof DomainRefused) throw new Refused(e.message);
@@ -142,9 +148,10 @@ export async function verifyPublisherDomain(actor: Actor, deps: { resolveTxt?: T
   try {
     // The name was made by normalizeDomain when the claim was started: a public domain with a fixed label in front of it.
     records = await (deps.resolveTxt ?? dnsTxt)(recordName(claim.domain));
-  } catch {
-    return { verified: false, message: `The record was not found yet. Add it at ${recordName(claim.domain)}, wait a few minutes, then check again.` };
+  } catch (e) {
+    return { verified: false, message: noRecord(e) ? `We found no record yet. Add it at ${recordName(claim.domain)}, wait a few minutes, then check again.` : "Your domain's record could not be looked up just now. Try again in a few minutes." };
   }
+  if (Array.isArray(records) && records.length === 0) return { verified: false, message: `We found no record yet. Add it at ${recordName(claim.domain)}, wait a few minutes, then check again.` };
   if (!Array.isArray(records) || !txtProves(records, claim.challenge)) {
     return { verified: false, message: `The record on ${recordName(claim.domain)} does not match. It must be exactly ${recordValue(claim.challenge)}.` };
   }
@@ -191,8 +198,9 @@ export async function assertPublisherDomainLive(actor: Actor, deps: { resolveTxt
   let records: string[][];
   try {
     records = await (deps.resolveTxt ?? dnsTxt)(recordName(claim.domain));
-  } catch {
-    throw new Refused("Your domain's record could not be looked up just now. Try inviting again in a few minutes.");
+  } catch (e) {
+    if (noRecord(e)) throw new Refused(`The record on ${recordName(claim.domain)} is gone or has changed. Put it back, verify your domain again, then invite.`);
+    throw new DomainLookupFailed("Your domain's record could not be looked up just now. Try inviting again in a few minutes.");
   }
   if (!Array.isArray(records) || !txtProves(records, claim.challenge)) throw new Refused(`The record on ${recordName(claim.domain)} is gone or has changed. Put it back, verify your domain again, then invite.`);
   return domain;

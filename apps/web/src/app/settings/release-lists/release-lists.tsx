@@ -15,21 +15,33 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
+import { formatNumber } from "@ziffr/core/format";
 import { addMetric, checkDomain, eraseRecipient, hideEverything, invite, makeList, previewAddMetric, publish, releaseDomain, revokeAccess, sendNoticesAgain, startDomain, withdraw } from "./actions";
 
 type Pick = { id: number; name: string };
 type Run = (f: () => Promise<unknown>, ok?: string) => void;
 
-/** The number as the Owner published it, with its unit. */
-const shownValue = (r: ReleaseView) => `${r.value.toLocaleString("en-US", { minimumFractionDigits: r.decimals, maximumFractionDigits: r.decimals })}${r.unit ? ` ${r.unit}` : ""}`;
+/** The number as the Owner published it, with its unit, written by the shared figure formatter (the Recipient page also writes its numbers with it). */
+const shownValue = (r: ReleaseView) => `${formatNumber(r.value, r.decimals, "1,234.5")}${r.unit ? ` ${r.unit}` : ""}`;
 
-/** What happened to the notices of one Release, in words. */
-function noticeWords(s: ReleaseNoticeStatus): string {
+/** A date that never breaks across two lines. */
+const Day = ({ at }: { at: string }) => <span className="whitespace-nowrap">{at.slice(0, 10)}</span>;
+
+/** What happened to the notices of one Release, in words. `lookup` is set when the last try could not look up the domain's record. */
+function noticeWords(s: ReleaseNoticeStatus, lookup: boolean): string {
   if (s.lapsed === "access") return "Nobody was told: your plan no longer includes Release Lists.";
-  if (s.lapsed === "domain") return "Nobody was told: your domain is no longer verified. Check it under Your domain.";
-  const told = `${s.sent} told`;
-  const held = s.waiting > 0 ? `, ${s.waiting} not told yet (a send limit, a stop request or a failed send held them)` : "";
-  return `${told}${held}${s.failed > 0 ? `, ${s.failed} failed` : ""}.`;
+  const waitingToSignIn = s.unsignedIn > 0 ? `${s.unsignedIn} waiting for the Recipient to sign in` : "";
+  if (s.lapsed === "domain") return s.sent > 0 ? `${s.sent} told. Your domain is not verified now, so nobody else will be told.` : "Nobody was told: your domain is no longer verified. Check it under Your domain.";
+  if (lookup) return `${s.sent > 0 ? `${s.sent} told. ` : ""}Your domain's record could not be looked up just now, so nobody else was told. Try again in a few minutes.`;
+  const parts = [s.sent > 0 || (s.waiting === 0 && s.failed === 0 && !waitingToSignIn) ? `${s.sent} told` : "", s.waiting > 0 ? `${s.waiting} not told yet` : "", s.failed > 0 ? `${s.failed} failed` : "", waitingToSignIn].filter(Boolean);
+  return `${parts.join(", ")}.`;
+}
+
+/** What a send said, for the toast; null when it went out as it should (the counts are then the toast). */
+function lapseWords(l: "access" | "domain" | "lookup"): string {
+  if (l === "lookup") return "Your domain's record could not be looked up just now";
+  if (l === "domain") return "Your domain is not verified now";
+  return "Your plan no longer includes Release Lists";
 }
 
 /** The whole screen: domain, then lists. `on` says whether Feature Access allows new claims, lists, Metrics and Releases. */
@@ -84,7 +96,7 @@ function DomainSection({ on, domain, pending, start, run }: { on: boolean; domai
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); go(async () => { const r = unwrap(await startDomain(text)); setClaim(r); setText(""); setSaid(null); }); }}>
           <Field>
             <FieldLabel htmlFor="rl-domain">{claim ? "Use another domain" : "Your company's domain"}</FieldLabel>
-            <Input id="rl-domain" value={text} onChange={(e) => setText(e.target.value)} placeholder="example.com" maxLength={253} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
+            <Input id="rl-domain" value={text} onChange={(e) => { setText(e.target.value); setSaid(null); }} placeholder="example.com" maxLength={253} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
           </Field>
           <Button type="submit" className="h-11" disabled={pending || !text.trim()}>{claim ? "Claim this domain instead" : "Claim domain"}</Button>
         </form>
@@ -125,17 +137,21 @@ function ListCard({ on, list: l, statuses, recipients, metrics, pending, run }: 
   const [pick, setPick] = useState("");
   const [ask, setAsk] = useState<{ metricId: number; who: string[] } | null>(null);
   const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [lookup, setLookup] = useState<Record<string, boolean>>({});
   const add = (metricId: number, confirmed: boolean) => run(async () => { unwrap(await addMetric(l.id, metricId, confirmed)); setAsk(null); setPick(""); }, "Metric added");
   return (
-    <SettingsSection title={l.name} description={l.recipients.length ? `Tells ${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"}.` : "Nobody is invited to this list yet."}>
+    <SettingsSection title={l.name} description={l.recipients.length ? `Tells ${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"}.` : undefined}>
       {l.items.length === 0 && <p className="text-sm text-muted-foreground">No Metrics in this list yet.</p>}
       <ul className="divide-y divide-border">
         {l.items.map((i) => (
           <li key={i.metricId} className="space-y-2 py-3 first:pt-0">
             <p className="break-words font-medium">{i.name}</p>
-            <p className="text-sm text-muted-foreground">{i.latest ? `Latest Release: ${shownValue(i.latest)} for ${i.latest.periodStart}, published ${i.latest.publishedAt.slice(0, 10)}.` : "Not released yet."}</p>
+            <p className="text-sm text-muted-foreground">{i.latest ? <>Latest Release: {shownValue(i.latest)} for <Day at={i.latest.periodStart} />, published <Day at={i.latest.publishedAt} />.</> : "Not released yet."}</p>
             {on && (
-              <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = unwrap(await publish(l.id, i.metricId, reasons[i.metricId] ?? "")); setReasons({ ...reasons, [i.metricId]: "" }); if (r.notices?.lapsed) toast.message("Published, nobody told", { description: "The notices were not sent. See their status below." }); }, "Release published"); }}>
+              <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = unwrap(await publish(l.id, i.metricId, reasons[i.metricId] ?? "")); setReasons({ ...reasons, [i.metricId]: "" });
+                if (r.unchanged) { toast.message("Nothing changed since the last Release", { description: "This number and period are the same as the latest Release, so nothing new was published and nobody was told." }); return; }
+                if (r.notices?.lapsed) { if (r.notices.lapsed === "lookup") setLookup((x) => ({ ...x, [r.id]: true })); toast.message("Published, nobody told", { description: `${lapseWords(r.notices.lapsed)}. See the status below.` }); }
+                else toast.success("Release published"); }); }}>
                 <label className="sr-only" htmlFor={`rl-reason-${l.id}-${i.metricId}`}>Why is this number new or changed?</label>
                 <Input id={`rl-reason-${l.id}-${i.metricId}`} value={reasons[i.metricId] ?? ""} onChange={(e) => setReasons({ ...reasons, [i.metricId]: e.target.value })} placeholder="Why is this number new or changed?" maxLength={500} className="h-11 sm:flex-1" />
                 <Button type="submit" className="h-11" disabled={pending || !(reasons[i.metricId] ?? "").trim()}>Publish and tell people</Button>
@@ -172,44 +188,72 @@ function ListCard({ on, list: l, statuses, recipients, metrics, pending, run }: 
         </div>
       )}
       <Recipients on={on} list={l} recipients={recipients} pending={pending} run={run} />
-      <Releases list={l} statuses={statuses} pending={pending} run={run} on={on} />
+      <Releases list={l} statuses={statuses} lookup={lookup} setLookup={setLookup} pending={pending} run={run} on={on} />
     </SettingsSection>
   );
 }
 
-function Releases({ list: l, statuses, pending, run, on }: { list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; pending: boolean; run: Run; on: boolean }) {
+type Lookup = Record<string, boolean>;
+
+/** The Releases of a list grouped by Metric, the latest first; only the latest Release of a Metric can be told again or withdrawn, the older ones are collapsed. */
+function Releases({ list: l, statuses, lookup, setLookup, pending, run, on }: { list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; lookup: Lookup; setLookup: (f: (x: Lookup) => Lookup) => void; pending: boolean; run: Run; on: boolean }) {
   const [why, setWhy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   if (l.releases.length === 0) return null;
+  const groups = new Map<string, ReleaseView[]>();
+  for (const r of l.releases) groups.set(String(r.metricId ?? `name:${r.metricName}`), [...(groups.get(String(r.metricId ?? `name:${r.metricName}`)) ?? []), r]);
+  const ordered = [...groups.values()].map((g) => g.sort((a, b) => b.version - a.version)).sort((a, b) => b[0].publishedAt.localeCompare(a[0].publishedAt));
+  const older = (r: ReleaseView) => (
+    <li key={r.id} className="space-y-1 py-3">
+      <p className="break-words">Version {r.version}: {shownValue(r)} for <Day at={r.periodStart} /></p>
+      <p className="break-words text-muted-foreground">Published <Day at={r.publishedAt} />. Reason: {r.reason}{r.withdrawn ? <> Withdrawn <Day at={r.withdrawn.at} />: {r.withdrawn.reason}</> : null}</p>
+    </li>
+  );
+  const latest = (r: ReleaseView) => {
+    const s = statuses[r.id];
+    return (
+      <div className="space-y-1">
+        <p className="break-words"><strong>{r.metricName}</strong>, version {r.version}: {shownValue(r)} for <Day at={r.periodStart} /></p>
+        <p className="break-words text-muted-foreground">Published <Day at={r.publishedAt} />. Reason: {r.reason}</p>
+        {r.withdrawn ? <p className="break-words text-muted-foreground">Withdrawn <Day at={r.withdrawn.at} />: {r.withdrawn.reason}</p> : (
+          <>
+            {s && <p role="status">{noticeWords(s, !!lookup[r.id])}</p>}
+            <div className="flex flex-wrap gap-2">
+              {on && s && s.waiting > 0 && !s.lapsed && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => run(async () => {
+                const n = unwrap(await sendNoticesAgain(r.id));
+                setLookup((x) => ({ ...x, [r.id]: n.lapsed === "lookup" }));
+                if (n.lapsed) toast.error(lapseWords(n.lapsed), { description: n.lapsed === "lookup" ? "Nobody was told. Try again in a few minutes." : "Nobody was told." });
+                else toast.message(`${n.sent} told, ${n.held} held`);
+              })}>Tell the others again</Button>}
+              <Button type="button" variant="outline" className="h-11" onClick={() => setOpen(open === r.id ? null : r.id)}>Withdraw</Button>
+            </div>
+            {open === r.id && (
+              <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await withdraw(r.id, why[r.id] ?? "")); setOpen(null); }, "Release withdrawn"); }}>
+                <label className="sr-only" htmlFor={`rl-why-${r.id}`}>Why is it withdrawn?</label>
+                <Input id={`rl-why-${r.id}`} value={why[r.id] ?? ""} onChange={(e) => setWhy({ ...why, [r.id]: e.target.value })} placeholder="Why is it withdrawn?" maxLength={500} className="h-11 sm:flex-1" />
+                <Button type="submit" className="h-11" disabled={pending || !(why[r.id] ?? "").trim()}>Withdraw this Release</Button>
+              </form>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">Releases</h3>
       <ul className="divide-y divide-border text-sm">
-        {l.releases.map((r) => {
-          const s = statuses[r.id];
-          return (
-            <li key={r.id} className="space-y-1 py-3 first:pt-0">
-              <p className="break-words"><strong>{r.metricName}</strong>, version {r.version}: {shownValue(r)} for {r.periodStart}</p>
-              <p className="break-words text-muted-foreground">Published {r.publishedAt.slice(0, 10)}. Reason: {r.reason}</p>
-              {r.withdrawn ? <p className="break-words text-muted-foreground">Withdrawn {r.withdrawn.at.slice(0, 10)}: {r.withdrawn.reason}</p> : (
-                <>
-                  {s && <p role="status">{noticeWords(s)}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    {on && s && s.waiting > 0 && !s.lapsed && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => run(async () => { const n = unwrap(await sendNoticesAgain(r.id)); toast.message(`${n.sent} told, ${n.held} held`); })}>Tell the others again</Button>}
-                    <Button type="button" variant="outline" className="h-11" onClick={() => setOpen(open === r.id ? null : r.id)}>Withdraw</Button>
-                  </div>
-                  {open === r.id && (
-                    <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await withdraw(r.id, why[r.id] ?? "")); setOpen(null); }, "Release withdrawn"); }}>
-                      <label className="sr-only" htmlFor={`rl-why-${r.id}`}>Why is it withdrawn?</label>
-                      <Input id={`rl-why-${r.id}`} value={why[r.id] ?? ""} onChange={(e) => setWhy({ ...why, [r.id]: e.target.value })} placeholder="Why is it withdrawn?" maxLength={500} className="h-11 sm:flex-1" />
-                      <Button type="submit" className="h-11" disabled={pending || !(why[r.id] ?? "").trim()}>Withdraw this Release</Button>
-                    </form>
-                  )}
-                </>
-              )}
-            </li>
-          );
-        })}
+        {ordered.map(([r, ...rest]) => (
+          <li key={r.id} className="space-y-2 py-3 first:pt-0">
+            {latest(r)}
+            {rest.length > 0 && (
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2 text-muted-foreground">Earlier Releases ({rest.length})</summary>
+                <ul className="divide-y divide-border">{rest.map(older)}</ul>
+              </details>
+            )}
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -243,7 +287,7 @@ function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; li
         {recipients.map((r) => (
           <li key={r.id} className="space-y-1 py-3 first:pt-0">
             <p className="break-words font-medium">{r.email || "Address not shown"}</p>
-            <p className="break-words text-muted-foreground">{statusWords(r)}. Invited {r.invitedAt.slice(0, 10)}. {r.invitationSent ? "Invitation email sent." : "No invitation email went out."}{r.confirmations > 0 ? ` Confirmed ${r.confirmations} ${r.confirmations === 1 ? "number" : "numbers"}.` : ""}</p>
+            <p className="break-words text-muted-foreground">{statusWords(r)}. Invited <Day at={r.invitedAt} />. {r.invitationSent ? "Invitation email sent." : "No invitation email went out."}{r.confirmations > 0 ? ` Confirmed ${r.confirmations} ${r.confirmations === 1 ? "number" : "numbers"}.` : ""}</p>
             <div className="flex flex-wrap gap-2">
               {r.status !== "revoked" && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => { setAsking(asking === r.id ? null : r.id); setHideNow(false); }}>Revoke access</Button>}
               {r.status === "revoked" && !r.hidden && <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={async () => {
@@ -270,7 +314,7 @@ function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; li
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); inviteNow(); }}>
           <Field>
             <FieldLabel htmlFor={`rl-invite-${l.id}`}>Invite one email address</FieldLabel>
-            <Input id={`rl-invite-${l.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} placeholder="name@company.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
+            <Input id={`rl-invite-${l.id}`} type="email" value={email} onChange={(e) => { setEmail(e.target.value); setSaid(null); }} maxLength={254} placeholder="name@company.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
           </Field>
           <Button type="submit" className="h-11" disabled={pending || !email.trim()}>Invite</Button>
         </form>

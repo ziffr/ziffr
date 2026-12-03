@@ -158,7 +158,7 @@ export async function addMetricToReleaseList(actor: Actor, listId: string, metri
 
 /** Publishes a Release: copies the Metric's latest value as it is now, with the reason. Owner only; needs the Release Lists
  * feature. The Metric must be in the list and the Owner must still see it. */
-export async function publishRelease(actor: Actor, listId: string, metricId: number, reason: string): Promise<{ id: string; version: number }> {
+export async function publishRelease(actor: Actor, listId: string, metricId: number, reason: string): Promise<{ id: string; version: number; unchanged?: true }> {
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const why = plain(reason, "A reason", REASON_MAX);
@@ -178,9 +178,12 @@ export async function publishRelease(actor: Actor, listId: string, metricId: num
   const states = await db().from("period_states").select("state, so_far").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).eq("period_start", latest.period_start);
   if (states.error) throw new Error("The period could not be read.");
   if ((states.data ?? []).some((st) => !isFinalState(st.state as string) || st.so_far === true)) throw new Refused("The latest value is not final yet: it waits for approval, was sent back, or is still a running total. Release it once it is final.");
-  const last = await db().from("releases").select("version").eq("list_id", list.id).eq("metric_id", metricId).order("version", { ascending: false }).limit(1);
+  const last = await db().from("releases").select("*").eq("list_id", list.id).eq("metric_id", metricId).order("version", { ascending: false }).limit(1);
   if (last.error) throw new Error("The Releases could not be read.");
-  const version = ((last.data?.[0]?.version as number | undefined) ?? 0) + 1;
+  // The same number for the same period as the latest Release, which stands: nothing is published twice, and the caller is told so.
+  const [prev] = await openRows("releases", actor.workspaceId, (last.data ?? []) as Record<string, unknown>[]);
+  if (prev && !prev.withdrawn_at && prev.period_start === latest.period_start && Number(prev.value) === Number(latest.value)) return { id: prev.id as string, version: prev.version as number, unchanged: true };
+  const version = ((prev?.version as number | undefined) ?? 0) + 1;
   // The id is made first: the Metric's name, the reason and the value are sealed for this row.
   const id = randomUUID();
   const row = await sealRow("releases", actor.workspaceId, {
