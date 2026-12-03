@@ -806,17 +806,17 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   if (by === from) throw new Error("Nobody approves their own value. Ask someone else to approve it.");
   // Nor a value one entered for someone else (spec 0046, GLOSSARY: Filled-in Value).
   if (value?.entered_by && by === value.entered_by) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
-  // Closed only while still open, in one statement: two presses at once (a double tap on a button, a reply and a
-  // press) approve once, and the second is refused like an approval that is done.
-  if (!(await changeActionState(ws, actionId, { to: "closed", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
-  // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked only after the claim below is won, so a
-  // press that loses the race leaves no mark on the value.
+  // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked first: an Undo that comes before this
+  // closes the task, so the claim below fails; one that comes after finds the mark.
   const { error: unmarked } = await db().from("value_recordings").update({ approved_at: new Date().toISOString() })
     .eq("workspace_id", ws).eq("metric_id", a.metric_id).eq("period_start", a.period_start).is("undone_at", null).neq("sender_id", by);
   if (unmarked) {
     console.error("The approval could not be marked on the value:", unmarked);
     throw new Error("The approval could not be saved. Try again.");
   }
+  // Closed only while still open, in one statement: two presses at once (a double tap on a button, a reply and a
+  // press) approve once, and the second is refused like an approval that is done.
+  if (!(await changeActionState(ws, actionId, { to: "closed", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Approved." }]);
   // Here, not in the Actor's wrapper: approvals also arrive as replies through a Connector (threads.ts).
   await recordAudit(ws, by, { kind: "approval.given", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, step: (state.approval_step ?? 0) + 1, entered_by: value?.entered_by ?? null } });

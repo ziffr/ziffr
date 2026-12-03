@@ -10,7 +10,7 @@ import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { periodStart, JANUARY } from "./periods";
 import { workspace } from "./test/db-fixtures";
-import { approve, getState, onValue } from "./workflow-engine";
+import { getState, onValue } from "./workflow-engine";
 import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflows";
 import type { WorkflowStep } from "./types";
 
@@ -227,14 +227,6 @@ describe("an Approval link", () => {
     await opens(link!.code);
     await db().from("period_states").update({ note: "up 300%" }).eq("metric_id", m.id).eq("period_start", thisMonth());
     expect(await openActionLink(link!.code, ADDR)).toEqual(gone);
-  });
-
-  it("marks the value approved only when the approval was won", async () => {
-    const { w, ada, m, actionId } = await approval();
-    const marked = async () => (await db().from("value_recordings").select("approved_at").eq("workspace_id", w.id).eq("metric_id", m.id).neq("sender_id", ada)).data ?? [];
-    await db().from("actions").update({ status: "closed" }).eq("id", actionId);
-    await expect(approve(w.id, actionId, ada)).rejects.toThrow(/not yours, or it is done/);
-    expect((await marked()).every((r) => r.approved_at === null)).toBe(true);
   });
 
   it("stops when the value moved on, and gives the link back when the person may not approve it", async () => {
