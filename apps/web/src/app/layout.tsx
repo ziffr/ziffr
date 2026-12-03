@@ -199,7 +199,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // Release Lists (spec 0081) have a row in Settings for an Owner where Feature Access has them on; nobody else, never the demo.
     !demo && role === "owner" ? featureAccess(actor, "release_lists").then((a) => a.value === true, () => false) : false,
     // A waiting deletion of this person's own account (spec 0071): its day and "Keep my account" on every page; never the demo.
-    myAccountDeletion(actor).catch(() => null),
+    demo ? null : myAccountDeletion(actor).catch(() => null),
     // A waiting deletion of this Workspace (spec 0084), for Owners and Admins only: its day and Cancel on every page.
     demo ? null : workspaceDeletionNotice(actor).catch(() => null),
   ]);
