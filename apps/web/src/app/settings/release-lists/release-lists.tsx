@@ -131,7 +131,9 @@ function ListsSection({ on, lists, statuses, recipients, metrics, pending, run }
   );
 }
 
-function ListCard({ on, list: l, statuses, recipients, metrics, pending, run }: { on: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; recipients: RecipientView[]; metrics: Pick[]; pending: boolean; run: Run }) {
+function ListCard({ on: featureOn, list: l, statuses, recipients, metrics, pending, run }: { on: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; recipients: RecipientView[]; metrics: Pick[]; pending: boolean; run: Run }) {
+  // An ended list (its Owner was erased) publishes, adds and tells no more; it can still be read and a Release withdrawn.
+  const on = featureOn && !l.ended;
   const inList = new Set(l.items.map((i) => i.metricId));
   const choices = metrics.filter((m) => !inList.has(m.id));
   const [pick, setPick] = useState("");
@@ -140,7 +142,7 @@ function ListCard({ on, list: l, statuses, recipients, metrics, pending, run }: 
   const [lookup, setLookup] = useState<Record<string, boolean>>({});
   const add = (metricId: number, confirmed: boolean) => run(async () => { unwrap(await addMetric(l.id, metricId, confirmed)); setAsk(null); setPick(""); }, "Metric added");
   return (
-    <SettingsSection title={l.name} description={l.recipients.length ? `Tells ${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"}.` : undefined}>
+    <SettingsSection title={l.name} description={l.ended ? "This list has ended. Its Owner is gone, so it publishes and tells nobody. People who were given its numbers can still read them." : l.recipients.length ? `Tells ${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"}.` : undefined}>
       {l.items.length === 0 && <p className="text-sm text-muted-foreground">No Metrics in this list yet.</p>}
       <ul className="divide-y divide-border">
         {l.items.map((i) => (

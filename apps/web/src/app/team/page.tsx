@@ -10,6 +10,7 @@ import { businessFunctions } from "@ziffr/core/business-function";
 import { teamView } from "@ziffr/core/page-data";
 import { signedIn } from "@/lib/auth";
 import { openInvitations, openJoinRequests } from "@ziffr/core/invitations";
+import { peopleWithActionLinksOff } from "@ziffr/core/action-links";
 import { mailOn } from "@ziffr/core/mail";
 import { trialEndsAt } from "@ziffr/core/trials";
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
@@ -34,11 +35,13 @@ export default async function TeamPage() {
   // Transfer ownership is offered to Owners only; the core and the database check again.
   const canTransfer = actor.role === "owner" && !(await isDemo()) && !(await isPracticeWorkspace(actor.workspaceId));
   // Away dates of this workspace's people only (teamView); nobody else's reach the browser.
+  // Owners only: the core refuses anyone else, and for them the list stays empty.
+  const linksOff = actor.role === "owner" ? await peopleWithActionLinksOff(actor) : [];
   const members = people.filter((p) => !p.contact).map((p) => ({ ...p, workspaceRole: (team.roles.find((r) => r.user_id === p.id)?.role ?? "member") as WorkspaceRoleName }));
   return (
     <>
       <PageHeader title="Members and Groups" sub="The people in this workspace and their groups." />
-      <TeamTabs data={{ viewer, canEdit, isOwner: actor.role === "owner", canTransfer, people: members, contacts, groups: groups.filter((g) => !g.everyone), away: team.away ?? [], functions, invitations, joinRequests, mailOn: await mailOn(), joinDomain: team.joinDomain, myDomain: who?.verifiedEmail?.split("@")[1] ?? null, trial: Boolean(await trialEndsAt(actor.workspaceId)) }} />
+      <TeamTabs data={{ viewer, canEdit, isOwner: actor.role === "owner", canTransfer, people: members, contacts, groups: groups.filter((g) => !g.everyone), away: team.away ?? [], linksOff, functions, invitations, joinRequests, mailOn: await mailOn(), joinDomain: team.joinDomain, myDomain: who?.verifiedEmail?.split("@")[1] ?? null, trial: Boolean(await trialEndsAt(actor.workspaceId)) }} />
     </>
   );
 }

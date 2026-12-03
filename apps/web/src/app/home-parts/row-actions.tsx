@@ -65,7 +65,7 @@ export function GiveAllButton({ numbers, label, primary, title }: { numbers: { s
               <Input id={fieldId(f)} name={fieldId(f)} inputMode="decimal" autoComplete="off" placeholder={f.placeholder} maxLength={200} className="h-11 text-base" value={typed[fieldId(f)] ?? ""} onChange={(e) => setTyped({ ...typed, [fieldId(f)]: e.target.value })} />
             </label>
           ))}
-          {!left.length && <p className="text-sm text-muted-foreground">Nothing left to give here.</p>}
+          {!left.length && !said && <p className="text-sm text-muted-foreground">Nothing left to give here.</p>}
           {said && (
             <ul className="space-y-1 text-sm" aria-live="polite">
               {said.map((r) => <li key={fieldId(r)} className={r.ok ? "text-muted-foreground" : "text-bad"}>

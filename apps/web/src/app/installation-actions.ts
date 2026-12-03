@@ -243,6 +243,11 @@ export async function blockUser(userId: string): Promise<Result> {
   return run(async (a) => { await users.blockUser(a, String(userId ?? "")); return "Blocked and signed out everywhere."; });
 }
 
+/** Ends what a blocked User made once more, to finish a sweep that failed halfway. */
+export async function endAccessAgain(userId: string): Promise<Result> {
+  return run(async (a) => { await users.endBlockedAccessAgain(a, String(userId ?? "")); return "Everything they made is ended."; });
+}
+
 /** Lifts a User's block. */
 export async function unblockUser(userId: string): Promise<Result> {
   return run(async (a) => { await users.unblockUser(a, String(userId ?? "")); return "Unblocked. They can sign in again."; });

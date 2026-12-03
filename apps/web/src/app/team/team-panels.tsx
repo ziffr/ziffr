@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useSlideOver } from "@/components/slide-over-host";
 import { InviteLock, useInviteGate } from "@/components/invite-lock";
+import { allowLinksAgainFor } from "@/app/act/action-link-actions";
 import { changeRole, createInviteLink, deleteGroup, inviteMember, removeMemberWithHandover, renameGroup, setDomainJoining, setMember, transferOwnership } from "@/app/team-actions";
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
 import { WORKSPACE_ROLE_ORDER, WORKSPACE_ROLE_WORDS } from "@ziffr/core/role-words";
@@ -91,6 +92,13 @@ export function PersonPanel({ id }: { id: string }) {
         <p className="text-muted-foreground">While someone is away, the requests for their values (Prompts) go to their Stand-in, the person who answers for them.</p>
         <AwayDates userId={person.id} current={data.away.find((a) => a.user_id === person.id)} can={canEdit || person.id === viewer} />
       </section>
+      {isOwner && data.linksOff.includes(person.id) && (
+        <section aria-labelledby="person-links" className="space-y-2">
+          <h3 id="person-links" className="font-medium">Links by email</h3>
+          <p className="text-muted-foreground">Links by email are off for {person.name} after &quot;This wasn&apos;t me&quot;.</p>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => allowLinksAgainFor(person.id), "Links allowed again")}>Allow again</Button>
+        </section>
+      )}
       {data.canTransfer && person.id !== viewer && (person.workspaceRole === "admin" || person.workspaceRole === "member") && (
         <section aria-labelledby="person-transfer" className="space-y-2 border-t border-border pt-4">
           <h3 id="person-transfer" className="font-medium">Transfer ownership</h3>

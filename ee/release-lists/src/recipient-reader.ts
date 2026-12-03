@@ -107,6 +107,16 @@ export async function redeemRecipientLink(code: unknown, nonce: unknown): Promis
   return session;
 }
 
+/** Why a link that did not sign in did not: "used", "expired" or "gone". Only a caller that holds both the link's code and the
+ * asking browser's value learns more than "gone", so it tells nobody whether an address is known. */
+export async function whyLinkFailed(code: unknown, nonce: unknown): Promise<"used" | "expired" | "gone"> {
+  if (!isSecret(code) || !isSecret(nonce)) return "gone";
+  const found = await db().from("recipient_sign_ins").select("used_at, expires_at").eq("code_hash", secretHash(code)).eq("nonce_hash", secretHash(nonce)).maybeSingle();
+  if (found.error || !found.data) return "gone";
+  if (found.data.used_at) return "used";
+  return new Date(found.data.expires_at as string).getTime() <= Date.now() ? "expired" : "gone";
+}
+
 /** The Recipient a session cookie's value belongs to, or null (also for one that ended, expired or whose address was erased). */
 export async function recipientFromSession(session: unknown): Promise<RecipientActor | null> {
   if (!isSecret(session)) return null;
@@ -130,7 +140,7 @@ export type RecipientRelease = { id: string; version: number; metricName: string
 export type RecipientNumber = { name: string; current: RecipientRelease | null; latestWithdrawn: boolean; earlier: RecipientRelease[]; canConfirm: boolean };
 
 /** One list a Recipient may read. `from` is the Owner's verified domain. `frozenAt` is set when access ended and this is the view up to then. */
-export type RecipientList = { id: string; name: string; from: string | null; frozenAt: string | null; numbers: RecipientNumber[] };
+export type RecipientList = { id: string; name: string; from: string | null; ended: boolean; frozenAt: string | null; numbers: RecipientNumber[] };
 
 const EARLIER_MAX = 20;
 
@@ -147,14 +157,14 @@ export async function recipientLists(actor: RecipientActor): Promise<RecipientLi
   const listIds = readable.map(([id]) => id);
   const rowIds = rows.map((r) => r.id);
   const [lists, items, confirmed] = await Promise.all([
-    db().from("release_lists").select("id, workspace_id, owner_id, name, created_at").in("id", listIds).order("created_at").order("id"),
+    db().from("release_lists").select("id, workspace_id, owner_id, name, created_at, ended_at").in("id", listIds).order("created_at").order("id"),
     db().from("release_list_items").select("list_id, metric_id, position").in("list_id", listIds),
     db().from("release_confirmations").select("release_id, confirmed_at").in("recipient_id", rowIds),
   ]);
   if (lists.error || items.error || confirmed.error) throw new Error("The lists could not be read.");
   const confirmedAt = new Map((confirmed.data ?? []).map((c) => [c.release_id as string, c.confirmed_at as string]));
   const out: RecipientList[] = [];
-  for (const list of (lists.data ?? []) as { id: string; workspace_id: string; owner_id: string; name: string }[]) {
+  for (const list of (lists.data ?? []) as { id: string; workspace_id: string; owner_id: string | null; ended_at: string | null; name: string }[]) {
     const a = access.get(list.id) as ListAccess;
     const [name] = await openRows("release_lists", list.workspace_id, [list as unknown as Record<string, unknown>]);
     let q = db().from("releases").select("id, metric_id, version, metric_name, unit, format, decimals, period_start, value, value_sealed, reason, published_at, withdrawn_at").eq("list_id", list.id).order("version", { ascending: false });
@@ -184,7 +194,7 @@ export async function recipientLists(actor: RecipientActor): Promise<RecipientLi
         canConfirm: a.kind === "all" && current !== null && !latest.withdrawn_at && current.confirmedAt === null,
       } as RecipientNumber };
     }).sort((x, y) => x.order - y.order).map((n) => n.number);
-    out.push({ id: list.id, name: typeof name?.name === "string" ? name.name : "", from: await publisherOf(list.owner_id, list.workspace_id), frozenAt: a.kind === "until" ? a.at : null, numbers });
+    out.push({ id: list.id, name: typeof name?.name === "string" ? name.name : "", from: list.owner_id ? await publisherOf(list.owner_id, list.workspace_id) : null, ended: list.ended_at !== null, frozenAt: a.kind === "until" ? a.at : null, numbers });
   }
   return out;
 }

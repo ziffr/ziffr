@@ -9,7 +9,7 @@ import { setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { startPublisherDomain, verifyPublisherDomain } from "./publisher-domain";
 import { addMetricToReleaseList, createReleaseList, publishRelease } from "./release-lists";
-import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink } from "./recipient-reader";
+import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink, whyLinkFailed } from "./recipient-reader";
 import { eraseRecipientData, hideRecipientView, inviteRecipient, listRecipients, revokeRecipient } from "./recipients";
 import { mailboxKey } from "@ziffr/core/mail";
 import { INVITES_PER_HOUR, secretHash } from "./recipient-rules";
@@ -120,6 +120,7 @@ describe("the link", () => {
     expect(stored.data).toHaveLength(1);
     expect(await redeemRecipientLink(code, asked.nonce)).not.toBeNull();
     expect(await redeemRecipientLink(code, asked.nonce)).toBeNull();
+    expect(await whyLinkFailed(code, asked.nonce)).toBe("used");
   });
 
   it("does not work after it expired, and says the same for an address that was never invited", async () => {
@@ -130,6 +131,8 @@ describe("the link", () => {
     const code = sent.filter((m) => m.to === "a@x.com").at(-1)!.text.match(/#([A-Za-z0-9_-]{43})/)![1]!;
     await db().from("recipient_sign_ins").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("code_hash", secretHash(code));
     expect(await redeemRecipientLink(code, asked.nonce)).toBeNull();
+    expect(await whyLinkFailed(code, asked.nonce)).toBe("expired");
+    expect(await whyLinkFailed(code, "z".repeat(43))).toBe("gone");
     const before = sent.length;
     const unknown = await requestRecipientLink("nobody@x.com", { network: null, base: s.deps.base, transport });
     expect(unknown.problem).toBeNull();

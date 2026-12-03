@@ -4,7 +4,7 @@
 // are allowed again; one live link per person per Action; a reminder makes a fresh link.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
-import { actOnActionLink, allowActionLinksAgain, makeActionLink, openActionLink, reportLinkNotMe } from "./action-links";
+import { actOnActionLink, allowActionLinksAgain, makeActionLink, openActionLink, peopleWithActionLinksOff, reportLinkNotMe } from "./action-links";
 import { db } from "./db";
 import { deliver } from "./deliveries";
 import { sendDelivery, type OutgoingMail } from "./mail";
@@ -169,6 +169,18 @@ describe("\"This wasn't me\" stops new links", () => {
     expect(await makeActionLink(a.w.id, a.actionId, a.sara)).toBeNull();
     expect(await allowActionLinksAgain(a.w.actor(a.sara), a.ben)).toBe(true);
     expect(await makeActionLink(a.w.id, a.actionId, a.sara)).not.toBeNull();
+  });
+
+  it("is listed for an Owner only, and a Member can neither read nor clear it", async () => {
+    const a = await question();
+    await db().from("memberships").update({ action_links_off_at: new Date().toISOString() }).eq("workspace_id", a.w.id).eq("user_id", a.ben);
+    expect(await peopleWithActionLinksOff(a.w.actor(a.sara))).toEqual([a.ben]);
+    await expect(peopleWithActionLinksOff(a.w.actor(a.ben, "member"))).rejects.toThrow(Forbidden);
+    const other = await a.w.person("member");
+    await expect(allowActionLinksAgain(a.w.actor(other, "member"), a.ben)).rejects.toThrow(Forbidden);
+    expect(await peopleWithActionLinksOff(a.w.actor(a.sara))).toEqual([a.ben]);
+    expect(await allowActionLinksAgain(a.w.actor(a.sara), a.ben)).toBe(true);
+    expect(await peopleWithActionLinksOff(a.w.actor(a.sara))).toEqual([]);
   });
 });
 

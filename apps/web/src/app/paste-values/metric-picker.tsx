@@ -76,7 +76,7 @@ export function MetricPicker({ metrics, value, onChange }: { metrics: PickerMetr
               {reasons.map((r) => (
                 <li key={r.id} className="break-words">
                   {r.text}
-                  {r.kind === "not_sender" && <> <Link href={`/metrics/${r.slug}?tab=settings`} className="inline-flex min-h-11 items-center underline sm:min-h-0">Open its settings</Link></>}
+                  {r.kind === "not_sender" && r.mayEdit && <> <Link href={`/metrics/${r.slug}?tab=settings`} className="inline-flex min-h-11 items-center underline sm:min-h-0">Open its settings</Link></>}
                 </li>
               ))}
             </ul>

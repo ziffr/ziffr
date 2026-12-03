@@ -4,7 +4,9 @@
 // There is no way to sign in as someone else.
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { actingAdmin, assertInstallationAdmin, serverAdminAddresses, type InstallationActor } from "./installation-admins";
+import { actingAdmin, assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
+import { endWhatBlockedPersonMade } from "./user-block-ends";
+import { personBlocked } from "./user-block";
 
 /** Users one page of the list holds. */
 export const USERS_PER_PAGE = 50;
@@ -94,8 +96,34 @@ async function userAction(actor: InstallationActor, userId: string, action: "blo
   });
   if (error) throw new Error("That did not work. Try again.");
   if (data === "forbidden") throw new Forbidden("Only Installation Admins may do this.");
+  if (action === "block" && (data === "ok" || data === "unchanged")) {
+    // What they made ends for good. Run again for an account blocked already, so a run that failed halfway is finished by
+    // blocking once more (it ends nothing twice).
+    await sweepOf(actor, userId);
+  }
   if (data === "unchanged") throw new Error(action === "block" ? "This User is blocked already." : "This User is not blocked.");
   if (data !== "ok") throw new Error(REFUSED[String(data)] ?? "That did not work. Try again.");
+}
+
+/** Ends what the account's person made, and says so in the Installation's audit. A lookup that fails is an error, so a
+ * sweep that did not run is never reported as done (the block itself stays in force). */
+async function sweepOf(actor: InstallationActor, userId: string): Promise<void> {
+  const { data: person, error } = await db().from("profiles").select("id").eq("auth_user_id", userId).is("contact_workspace", null).maybeSingle();
+  if (error) throw new Error("Their account is blocked, but Ziffr could not end everything they made. Block them again to finish.");
+  if (!person) return;
+  const ended = await endWhatBlockedPersonMade(person.id as string);
+  if (ended) await recordInstallationEvent(actor.personId, "user.items_ended", userId);
+}
+
+/** For a User blocked already: ends what they made once more, to finish a sweep that failed halfway. Nothing is ended twice,
+ * and it never blocks anyone: a User who is not blocked is refused. */
+export async function endBlockedAccessAgain(actor: InstallationActor, userId: string): Promise<void> {
+  await actingAdmin(actor);
+  if (typeof userId !== "string" || !UUID.test(userId)) throw new Error(REFUSED.gone);
+  const { data: person, error } = await db().from("profiles").select("id").eq("auth_user_id", userId).is("contact_workspace", null).maybeSingle();
+  if (error) throw new Error("That did not work. Try again.");
+  if (!person || !(await personBlocked(person.id as string))) throw new Error("This User is not blocked.");
+  await sweepOf(actor, userId);
 }
 
 /** Blocks a User: no sign-in, signed out everywhere at once, and nothing acts as them until they are unblocked. Never

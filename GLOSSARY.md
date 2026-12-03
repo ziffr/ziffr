@@ -558,7 +558,7 @@ Someone who signed up at an Installation, as its Installation Admins see them: n
 _Avoid_: Customer, subscriber, login
 
 **Blocked User**:
-A User an Installation Admin has blocked: they cannot sign in, every session of theirs ended, and nothing acts as them (their Access Keys, connected assistants, Personal Webhooks, replies, form links and Calendar Links) and nothing is sent to them, until they are unblocked. Nothing is revoked or deleted, and what belongs to a Workspace carries on. Nobody blocks themself or an Installation Admin.
+A User an Installation Admin has blocked: they cannot sign in, every session of theirs ended, nothing acts as them (replies, form links) and nothing is sent to them, until they are unblocked. What they made or hold is revoked for good, in all their Workspaces: View Links, Access Keys and connected assistants, Feed Keys and the keys of Feeds they made, Webhooks they made (switched off), their Personal Webhooks, Calendar Links and open links in messages. Unblocking does not bring these back. Workspaces, Metrics, Shares and Feeds themselves carry on. Nobody blocks themself or an Installation Admin.
 _Avoid_: Banned, suspended, deactivated, disabled user
 
 **Closed Workspace**:
@@ -594,7 +594,7 @@ What an account may use of a feature that is not in every Size, kept as keys tha
 _Avoid_: Entitlement, plan, tier, licence, permission
 
 **Release List**:
-A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access.
+A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access. A list whose Owner was erased is **ended**: it keeps its Releases, publishes and tells nobody more, and Recipients see "This list has ended"; another Owner of the Workspace may still read it and withdraw a Release.
 _Avoid_: Subscription, mailing list, channel, feed
 
 **Release**:

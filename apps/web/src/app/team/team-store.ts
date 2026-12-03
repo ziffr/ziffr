@@ -32,6 +32,8 @@ export type TeamData = {
   mailOn: boolean;
   joinDomain: string | null;
   myDomain: string | null;
+  /** People whose Action links are off after "This wasn't me": filled for Owners only, empty for everyone else. */
+  linksOff: string[];
   /** A Trial Workspace: invitations go by email only, and Domain Joining is off (spec 0040). */
   trial: boolean;
 };

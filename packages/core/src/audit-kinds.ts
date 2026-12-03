@@ -5,6 +5,7 @@
 export const AUDIT_KINDS = {
   "member.role_changed": "changed the Workspace Role of",
   "member.removed": "removed and handed over the things of",
+  "member.blocked_ends": "ended, because the Installation blocked their account, the View Links, keys and Webhooks of",
   "member.ownership_transferred": "transferred ownership to",
   "billing.offered": "offered billing of the Workspace to",
   "billing.accepted": "took over billing of the Workspace",

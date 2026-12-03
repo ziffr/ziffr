@@ -56,6 +56,16 @@ export async function allowLinksAgain(): Promise<string> {
   return "Messages to you can carry a link again.";
 }
 
+/** An Owner allows Action links again for another person, after "This wasn't me"; the words to show. */
+export async function allowLinksAgainFor(personId: string): Promise<string> {
+  const id = String(personId ?? "");
+  // A person id is text, not a fixed shape: the core matches it only against this Workspace's own members.
+  if (id.length === 0 || id.length > 100) throw new Error("Choose a person from the list.");
+  await allowActionLinksAgain(await currentActor(), id);
+  revalidatePath("/", "layout");
+  return "Messages to them can carry a link again.";
+}
+
 /** An Owner reopens a Question that was answered through a link. */
 export async function reopenLinkedQuestion(actionId: number): Promise<string> {
   try {

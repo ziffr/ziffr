@@ -15,7 +15,7 @@ import { neverRouted } from "@ziffr/core/practice";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { assertPublisherDomainLive, assertPublisherDomainVerified, DomainLookupFailed, type TxtResolver } from "./publisher-domain";
-import { assertOwner, ownList, publishRelease } from "./release-lists";
+import { assertMaySeeRelease, assertOwner, ownList, publishRelease } from "./release-lists";
 import { cleanNoticeBase, NOTICE_FLOOR, NOTICES_PER_ADDRESS_PER_DAY, NOTICES_PER_RECIPIENT, noticeSubject, noticeText } from "./notice-rules";
 import { addressHashOf } from "./recipient-rules";
 
@@ -34,10 +34,12 @@ export type NoticeRun = { lapsed: "access" | "domain" | "lookup" | null; sent: n
 /** The Release, if it is on a list of this Owner and not withdrawn; Forbidden otherwise, the same for one that does not exist. */
 async function ownRelease(actor: Actor, releaseId: unknown): Promise<{ id: string; list_id: string; period_start: string; published_at: string; withdrawn: boolean }> {
   if (typeof releaseId !== "string" || !UUID.test(releaseId)) throw new Forbidden();
-  const { data, error } = await db().from("releases").select("id, list_id, period_start, published_at, withdrawn_at").eq("workspace_id", actor.workspaceId).eq("id", releaseId).maybeSingle();
+  const { data, error } = await db().from("releases").select("id, list_id, metric_id, period_start, published_at, withdrawn_at").eq("workspace_id", actor.workspaceId).eq("id", releaseId).maybeSingle();
   if (error) throw new Error("The Release could not be read.");
   if (!data) throw new Forbidden();
-  await ownList(actor, data.list_id as string);
+  const list = await ownList(actor, data.list_id as string, { allowEnded: true });
+  // On an ended list another Owner reads the Release only for a Metric they see themselves.
+  await assertMaySeeRelease(actor, list, data.metric_id);
   return { id: data.id as string, list_id: data.list_id as string, period_start: data.period_start as string, published_at: data.published_at as string, withdrawn: !!data.withdrawn_at };
 }
 
@@ -84,6 +86,8 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
   assertOwner(actor);
   const release = await ownRelease(actor, releaseId);
   if (release.withdrawn) throw new Refused("This Release was withdrawn. Nobody is told of it.");
+  // An ended list (its Owner was erased) tells nobody; ownList refuses it.
+  await ownList(actor, release.list_id);
   const base = cleanNoticeBase(deps.base ?? (await settingsInEffect()).ZIFFR_SITE_URL);
   if (!base) throw new Error("The Installation's address is not set.");
   const access = await featureAccess(actor, "release_lists");

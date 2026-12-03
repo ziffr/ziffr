@@ -38,6 +38,7 @@ Two parts.
 12. **Publisher domain** (R13): the Owner proves a domain with a DNS TXT record Ziffr gives them, and their own sign-in address must be on that domain. Until then nobody can be invited. Notices show "from acme.com, verified".
 13. **Recipient** is a new kind of reader (`RecipientActor`), separate from Member, Guest, Contact and View Link. It reads only the lists it was invited to, may press confirm, can never write. Sign-in is the existing email link, bound to the requesting browser; no passkeys in version 1.
 14. **Cutoff.** A revoked Recipient's view freezes at the moment their access ended: they see every Release up to then and nothing newer. On revoking, the Owner may also choose "hide everything now". Erasing a Recipient's data ends their access entirely.
+16. **Erasing an Owner** (decision 2026-12-03). The list and its Releases stay, as the numbers are the Workspace's; the person's id is emptied and the list is marked ended: it publishes and tells nobody more, Recipients keep what they were given and see "This list has ended", another Owner may read it and withdraw a Release. A Workspace that goes with its only member takes its lists with it.
 15. **One recipient never sees another** (R12). No email open tracking (R14).
 
 ## Out of scope for version 1

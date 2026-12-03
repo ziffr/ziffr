@@ -288,10 +288,12 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
 
 /** Ends every open link of a person, at once and with no Actor: a Stand-in taking over or an Away that starts (the
  * stricter rule of spec 0085). In one Workspace, or in all of them for Away, which is global. */
-export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me", workspaceId?: string): Promise<void> {
+export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me" | "blocked", workspaceId?: string): Promise<void> {
   let q = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: reason }).eq("person_id", personId).is("revoked_at", null).is("used_at", null);
   if (workspaceId) q = q.eq("workspace_id", workspaceId);
-  await q;
+  const { error } = await q;
+  // Fail closed: the callers write "ended" lines, so a failed update must not pass for done.
+  if (error) throw new Error("Open links could not be ended.");
 }
 
 /** What the signed-in person may do about a link used on one Action: say it was not them (their own link was used), and,
@@ -333,6 +335,14 @@ export async function allowActionLinksAgain(actor: Actor, personId: string): Pro
   const was = (data ?? []).length > 0;
   if (was) await recordAudit(actor.workspaceId, actor.personId, { kind: "action_link.allowed", object: { type: "person", id: personId }, details: {} });
   return was;
+}
+
+/** The people in the Workspace whose Action links are off after "This wasn't me": an Owner's list, so the Owner can
+ * allow them again. Only ids of people the Owner already sees on the Members page, no times and no reasons. */
+export async function peopleWithActionLinksOff(actor: Actor): Promise<string[]> {
+  if (actor.key || actor.role !== "owner") throw new Forbidden();
+  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).not("action_links_off_at", "is", null);
+  return (data ?? []).map((m) => String(m.user_id));
 }
 
 /** An Owner reopens a Question that was answered through a link, so the right person can answer it. Not an Approval:
