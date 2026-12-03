@@ -75,6 +75,8 @@ export async function inviteRecipient(actor: Actor, listId: string, address: str
       to, subject: `${domain} shares numbers with you`, unsubscribe: stopUrl,
       text: `${domain} (verified) shares numbers with you on Ziffr, in the list "${list.name}".\n\nTo see them, open ${deps.base}/r and ask for a sign-in link for this address. Open the link in the same browser you asked from.\n\nIf you did not expect this, ignore this message: nothing happens until you ask for the link.\n\nDo not invite me again (from any workspace on this Ziffr): ${stopUrl}`,
     }, actor.workspaceId, deps.transport);
+    // Only now may notices go to this Recipient: an invitation that was held never makes them live for notices (spec 0081).
+    await db().from("release_list_recipients").update({ invited_mail_at: new Date().toISOString() }).eq("id", id);
     return { id, sent: true };
   } catch {
     return { id, sent: false };
@@ -119,14 +121,7 @@ export async function eraseRecipientData(actor: Actor, recipientId: string): Pro
   const ids = await ownerListIds(actor);
   const { data, error } = await db().from("release_list_recipients").delete().eq("exact_hash", row.exact_hash).in("list_id", ids).select("id");
   if (error) throw new Error("The Recipient's data could not be erased.");
-  // Their notice rows hold only the hash of the address, but go too; the ledger of notices (the budget) is never touched.
-  const rel = await db().from("releases").select("id").in("list_id", ids);
-  if (rel.error) throw new Error("The Recipient's data could not be erased.");
-  const releaseIds = (rel.data ?? []).map((r) => r.id as string);
-  if (releaseIds.length) {
-    const gone = await db().from("release_notices").delete().eq("exact_hash", row.exact_hash).in("release_id", releaseIds);
-    if (gone.error) throw new Error("The Recipient's data could not be erased.");
-  }
+  // Their notice rows (which hold the hash of the address) go with their Recipient rows, by a trigger; the ledger of notices (the budget) is never touched.
   return data?.length ?? 0;
 }
 

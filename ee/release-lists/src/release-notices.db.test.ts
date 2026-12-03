@@ -11,9 +11,9 @@ import { workspace } from "@ziffr/core/test/db-fixtures";
 import { startPublisherDomain, verifyPublisherDomain } from "./publisher-domain";
 import { addMetricToReleaseList, createReleaseList, publishRelease, withdrawRelease } from "./release-lists";
 import { eraseRecipientData, inviteRecipient, revokeRecipient } from "./recipients";
-import { getReleaseNoticeStatus, publishReleaseAndNotify, sendReleaseNotices } from "./release-notices";
+import { forgetLiveDomainChecks, getReleaseNoticeStatus, publishReleaseAndNotify, sendReleaseNotices } from "./release-notices";
 import { NOTICE_FLOOR, NOTICES_PER_ADDRESS_PER_DAY, NOTICES_PER_RECIPIENT } from "./notice-rules";
-import { addressHashOf } from "./recipient-rules";
+import { addressHashOf, exactHashOf } from "./recipient-rules";
 
 // A key made at run time: nothing here looks like a secret, and the value is never read as one.
 const KEY = "k".repeat(40);
@@ -31,6 +31,7 @@ beforeEach(() => {
   for (const [k, v] of Object.entries(MAIL_ENV)) { savedMail[k] = process.env[k]; process.env[k] = v; }
   size = `Size ${crypto.randomUUID().slice(0, 8)}`;
   sent.length = 0;
+  forgetLiveDomainChecks();
 });
 afterEach(async () => {
   delete process.env.ZIFFR_CLOUD_KEY;
@@ -175,6 +176,78 @@ describe("the budget", () => {
     cleanups.push(async () => { await db().from("invitation_stops").delete().eq("address_key", mailboxKey("a@x.com")); });
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ sent: 0, held: 1 });
     expect(noticesTo("a@x.com")).toHaveLength(0);
+  });
+});
+
+describe("who is told", () => {
+  it("never tells an active Recipient whose invitation mail was held, and tells one whose invitation was sent", async () => {
+    const s = await setup();
+    await active(s, "sent@x.com");
+    const held = await active(s, "held@x.com");
+    await db().from("release_list_recipients").update({ invited_mail_at: null }).eq("id", held.id).throwOnError();
+    expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ sent: 1, held: 0 });
+    expect(noticesTo("sent@x.com")).toHaveLength(1);
+    expect(noticesTo("held@x.com")).toHaveLength(0);
+    expect(await getReleaseNoticeStatus(s.actor, s.release.id)).toMatchObject({ sent: 1, waiting: 0 });
+  });
+});
+
+describe("the Installation's address", () => {
+  it("is refused with a user name, a path, a query, a fragment or http away from localhost; localhost http and https are fine", async () => {
+    const s = await setup();
+    await active(s, "a@x.com");
+    for (const base of ["https://ziffr.example@evil.test", "http://ziffr.test", "https://ziffr.test/app", "https://ziffr.test?x=1", "https://ziffr.test#x", "ftp://ziffr.test"]) {
+      await expect(sendReleaseNotices(s.actor, s.release.id, { ...s.deps, base })).rejects.toThrow("The Installation's address is not set.");
+    }
+    expect(sent.filter((m) => !m.subject.includes("shares numbers"))).toHaveLength(0);
+    expect(await sendReleaseNotices(s.actor, s.release.id, { ...s.deps, base: "http://localhost:3000/" })).toMatchObject({ sent: 1 });
+  });
+  it("is read from the configured site address when left out", async () => {
+    const s = await setup();
+    await active(s, "a@x.com");
+    await sendReleaseNotices(s.actor, s.release.id, { ...s.deps, base: undefined });
+    expect(noticesTo("a@x.com")[0].text).toContain("https://ziffr.example.test/r");
+  });
+});
+
+describe("the live check of the domain", () => {
+  it("looks DNS up once for five minutes, and never keeps a failure", async () => {
+    const s = await setup();
+    await active(s, "a@x.com");
+    let lookups = 0;
+    const real = s.deps.resolveTxt as (n: string) => Promise<string[][]>;
+    const resolveTxt = async (n: string) => { lookups++; return real(n); };
+    forgetLiveDomainChecks();
+    await sendReleaseNotices(s.actor, s.release.id, { ...s.deps, resolveTxt });
+    await sendReleaseNotices(s.actor, s.release.id, { ...s.deps, resolveTxt });
+    expect(lookups).toBe(1);
+    forgetLiveDomainChecks();
+    s.dropRecord();
+    const failing = { ...s.deps, resolveTxt: async (n: string) => { lookups++; return real(n); } };
+    expect(await sendReleaseNotices(s.actor, s.release.id, failing)).toMatchObject({ lapsed: "domain" });
+    expect(await sendReleaseNotices(s.actor, s.release.id, failing)).toMatchObject({ lapsed: "domain" });
+    expect(lookups).toBe(3);
+  });
+});
+
+describe("erasing a person", () => {
+  it("leaves no notice row for the address, by erase_person as by the Owner's erasure", async () => {
+    const s = await setup();
+    await active(s, "gone@x.com");
+    await active(s, "other@x.com");
+    await sendReleaseNotices(s.actor, s.release.id, s.deps);
+    const rows = async (a: string) => (await db().from("release_notices").select("id").eq("release_id", s.release.id).eq("exact_hash", exactHashOf(a))).data ?? [];
+    expect(await rows("gone@x.com")).toHaveLength(1);
+    // By erase_person: the person's address is the Recipient's, and they are no longer a member of anything.
+    const ben = await s.w.person("member", { email: "gone@x.com" });
+    await s.w.dropMember(ben);
+    await db().rpc("erase_person", { p_person: ben, p_address: "gone@x.com", p_mailbox: mailboxKey("gone@x.com"), p_sign_in_key: "none", p_server_admins: [] }).throwOnError();
+    expect(await rows("gone@x.com")).toHaveLength(0);
+    // By the Owner's erasure.
+    expect(await rows("other@x.com")).toHaveLength(1);
+    const other = await db().from("release_list_recipients").select("id").eq("exact_hash", exactHashOf("other@x.com")).single();
+    await eraseRecipientData(s.actor, other.data!.id as string);
+    expect(await rows("other@x.com")).toHaveLength(0);
   });
 });
 

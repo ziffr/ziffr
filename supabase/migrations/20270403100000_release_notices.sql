@@ -6,7 +6,8 @@
 -- One row per Release and Recipient (the exact address, as its hash): the unique key is what makes a retry or a second publish
 -- unable to send twice. `state` is what the Owner sees: 'sent', 'held' (a limit was reached, the address asked not to be
 -- mailed, or no stop link could be signed; all answered alike) or 'failed' (the mail did not go and may be tried again).
--- It goes with its Release, and an erased Recipient's rows are deleted by the core.
+-- It goes with its Release, and an erased Recipient's rows go with their Recipient rows (the trigger below, so both erasure
+-- paths, erase_person and the Owner's, cover it: the exact_hash is an unkeyed hash of the address and must not outlive it).
 create table release_notices (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
@@ -21,6 +22,22 @@ create index release_notices_workspace on release_notices (workspace_id);
 alter table release_notices enable row level security;
 revoke all on table release_notices from public, anon, authenticated;
 select attach_demo_guard('release_notices');
+
+-- When the invitation mail of a Recipient was really sent (not held by a limit or a stop). Notices go only to Recipients whose
+-- invitation was sent: signing in once for another Owner must not make a never-sent invitation of this one live for notices.
+-- A timestamp, not a person column.
+alter table release_list_recipients add column invited_mail_at timestamptz;
+
+-- Deleting a Recipient row deletes the notices of that address on that list's Releases. Not security definer: its callers
+-- (erase_person, the service role) already bypass row level security, and the demo guard only matches the demo Workspace.
+-- It deletes release_notices only, which has no trigger back to Recipients, so it cannot loop.
+create or replace function release_notices_follow_recipient() returns trigger language plpgsql set search_path = public as $$
+begin
+  delete from release_notices n using releases r where n.release_id = r.id and r.list_id = old.list_id and n.exact_hash = old.exact_hash;
+  return old;
+end $$;
+revoke execute on function release_notices_follow_recipient() from public, anon, authenticated;
+create trigger release_notices_follow_recipient after delete on release_list_recipients for each row execute function release_notices_follow_recipient();
 
 -- The ledger of notices, one row per mail claimed: the notices' own budget is counted here, not in the Workspace's Sending
 -- Limit. Append-only as far as the Owner goes. Erasing a Recipient's data never deletes a row, and `workspace_id` has no
@@ -48,11 +65,11 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
   ('release_notice_emails', 'owner_id', 'kept', null);
 
 -- Claims one notice in one transaction under locks on the Owner and the address, so notices sent at once cannot pass the budget.
--- Answers 'gone' (no such Release of this Owner, it was withdrawn, or the address has no active access to its list), 'done'
+-- Answers 'gone' (no such Release of this Owner, it was withdrawn, or the address has no active access to its list or was never sent the invitation), 'done'
 -- (this Recipient was told of this Release already), 'held' (nothing may go: the address asked not to be mailed, the Owner's
 -- daily budget or the address's daily cap is reached; the row says 'held' so the Owner sees it, and a later call tries again)
 -- and 'ok' (one mail is claimed in the ledger and the row says 'sent'; the caller marks it 'failed' if the mail does not go).
--- The Owner's budget is p_floor plus p_per_recipient for each distinct address that is live on any of their lists.
+-- The address's daily cap counts notices from every Owner (one shared allowance). The Owner's budget is p_floor plus p_per_recipient for each distinct address that is live on any of their lists.
 create or replace function claim_release_notice(p_release uuid, p_owner text, p_exact_hash text, p_mailbox_hash text, p_stop_key text, p_floor int, p_per_recipient int, p_per_address int)
 returns text language plpgsql security definer set search_path = public as $$
 declare rel record; live int; budget int;
@@ -63,7 +80,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('notice-owner:' || p_owner));
   perform pg_advisory_xact_lock(hashtext('notice-address:' || p_stop_key));
   delete from release_notice_emails where sent_at < now() - interval '2 days';
-  if not exists (select 1 from release_list_recipients where list_id = rel.list_id and exact_hash = p_exact_hash and status = 'active') then return 'gone'; end if;
+  if not exists (select 1 from release_list_recipients where list_id = rel.list_id and exact_hash = p_exact_hash and status = 'active' and invited_mail_at is not null) then return 'gone'; end if;
   if exists (select 1 from release_notices where release_id = p_release and exact_hash = p_exact_hash and state = 'sent') then return 'done'; end if;
   select count(distinct x.exact_hash) into live from release_list_recipients x join release_lists l on l.id = x.list_id where l.owner_id = p_owner and x.status in ('pending', 'active');
   budget := p_floor + p_per_recipient * live;

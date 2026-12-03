@@ -1,9 +1,9 @@
 // Release notices (spec 0081, ticket #1712; GLOSSARY: Notice, Release, Recipient, Publisher Domain, Feature Access): when an
-// Owner publishes a Release, every Recipient of the list whose access is live (active: one that never signed in has the
+// Owner publishes a Release, every Recipient of the list whose access is live (active, and its invitation mail was sent: one that never signed in has the
 // invitation, not notices) gets one email that says "from <domain>, verified", names the list and the period and links to /r.
 // Never a value, never a link that signs anyone in, never a confirm link, no tracking. One notice per Recipient per Release
 // (a unique row, so a retry or a second call never doubles it), counted in a ledger of its own that erasing never resets
-// (notice-rules.ts: the budget); the Workspace's Sending Limit is not touched. Lapse: an Owner whose feature access lapsed or
+// (notice-rules.ts: the budget; the daily cap per address counts notices from every Owner, one shared allowance); the Workspace's Sending Limit is not touched. Lapse: an Owner whose feature access lapsed or
 // whose Publisher Domain is no longer verified and live sends nothing and is told so. An address that asked not to be mailed
 // gets nothing, and the Owner sees only "held", the same as for a limit.
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
@@ -13,15 +13,17 @@ import { signInvitationStopToken } from "@ziffr/core/invitation-stop";
 import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core/mail";
 import { neverRouted } from "@ziffr/core/practice";
 import { openRows } from "@ziffr/core/sealed-columns";
+import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { assertPublisherDomainLive, assertPublisherDomainVerified, type TxtResolver } from "./publisher-domain";
 import { assertOwner, ownList, publishRelease } from "./release-lists";
-import { NOTICE_FLOOR, NOTICES_PER_ADDRESS_PER_DAY, NOTICES_PER_RECIPIENT, noticeSubject, noticeText } from "./notice-rules";
+import { cleanNoticeBase, NOTICE_FLOOR, NOTICES_PER_ADDRESS_PER_DAY, NOTICES_PER_RECIPIENT, noticeSubject, noticeText } from "./notice-rules";
 import { addressHashOf } from "./recipient-rules";
 
 const UUID = /^[0-9a-f-]{36}$/;
 
-/** What sending notices needs: the Installation's address, and (for tests) the DNS lookup and the mail transport. */
-export type NoticeDeps = { base: string; resolveTxt?: TxtResolver; transport?: MailTransport };
+/** What sending notices needs: the Installation's address, and (for tests) the DNS lookup and the mail transport. `base` must be
+ * the configured site address (ZIFFR_SITE_URL), never taken from a request header; left out, it is read from the settings. */
+export type NoticeDeps = { base?: string; resolveTxt?: TxtResolver; transport?: MailTransport };
 
 /** What the Owner sees of the notices of one Release. `lapsed` says why nothing goes: the feature access lapsed, or the domain is no longer verified. `waiting` are active Recipients not yet told: a limit, a stop or a failure held them. */
 export type ReleaseNoticeStatus = { sent: number; failed: number; waiting: number; lapsed: "access" | "domain" | null };
@@ -39,9 +41,30 @@ async function ownRelease(actor: Actor, releaseId: unknown): Promise<{ id: strin
   return { id: data.id as string, list_id: data.list_id as string, period_start: data.period_start as string, published_at: data.published_at as string, withdrawn: !!data.withdrawn_at };
 }
 
-/** The distinct active Recipients of a list, with their addresses opened: one that does not open is left out. */
+const LIVE_CHECK_MS = 5 * 60_000;
+const LIVE_CHECK_MAX = 500;
+// A successful live check of a Publisher Domain, per Owner and domain, for five minutes: a DNS lookup takes seconds and every
+// send would pay it. A failure is never kept. The domain is still read from the database each time and must be the same.
+const liveChecks = new Map<string, number>();
+
+/** Forgets the kept live checks of Publisher Domains. For tests. */
+export function forgetLiveDomainChecks(): void { liveChecks.clear(); }
+
+async function publisherDomainLive(actor: Actor, resolveTxt?: TxtResolver): Promise<string> {
+  const domain = await assertPublisherDomainVerified(actor);
+  const key = `${actor.personId}|${domain}`;
+  const until = liveChecks.get(key);
+  if (until !== undefined && until > Date.now()) return domain;
+  liveChecks.delete(key);
+  const live = await assertPublisherDomainLive(actor, { resolveTxt });
+  if (liveChecks.size >= LIVE_CHECK_MAX) liveChecks.delete(liveChecks.keys().next().value as string);
+  liveChecks.set(`${actor.personId}|${live}`, Date.now() + LIVE_CHECK_MS);
+  return live;
+}
+
+/** The distinct Recipients of a list whose access is live and whose invitation mail was really sent, with their addresses opened: one that does not open is left out. */
 async function activeRecipients(actor: Actor, listId: string): Promise<{ email: string; exactHash: string }[]> {
-  const { data, error } = await db().from("release_list_recipients").select("id, email, exact_hash").eq("workspace_id", actor.workspaceId).eq("list_id", listId).eq("status", "active");
+  const { data, error } = await db().from("release_list_recipients").select("id, email, exact_hash").eq("workspace_id", actor.workspaceId).eq("list_id", listId).eq("status", "active").not("invited_mail_at", "is", null);
   if (error) throw new Error("The Recipients could not be read.");
   const seen = new Set<string>();
   const out: { email: string; exactHash: string }[] = [];
@@ -61,12 +84,13 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
   assertOwner(actor);
   const release = await ownRelease(actor, releaseId);
   if (release.withdrawn) throw new Refused("This Release was withdrawn. Nobody is told of it.");
-  if (!/^https?:\/\/[^\s/]+$/i.test(String(deps.base).replace(/\/+$/, ""))) throw new Error("The Installation's address is not set.");
+  const base = cleanNoticeBase(deps.base ?? (await settingsInEffect()).ZIFFR_SITE_URL);
+  if (!base) throw new Error("The Installation's address is not set.");
   const access = await featureAccess(actor, "release_lists");
   if (access.value === false || access.value === 0) return { lapsed: "access", sent: 0, held: 0, failed: 0 };
   let domain: string;
   try {
-    domain = await assertPublisherDomainLive(actor, { resolveTxt: deps.resolveTxt });
+    domain = await publisherDomainLive(actor, deps.resolveTxt);
   } catch (e) {
     if (e instanceof Refused) return { lapsed: "domain", sent: 0, held: 0, failed: 0 };
     throw e;
@@ -85,9 +109,9 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
     if (error) throw new Error("The notices could not be sent.");
     if (claim === "held") { run.held++; continue; }
     if (claim !== "ok") continue; // 'done' (told already) or 'gone' (no longer live): nothing to send
-    const stopUrl = `${deps.base.replace(/\/+$/, "")}/api/unsubscribe/invitations/${stopToken}`;
+    const stopUrl = `${base}/api/unsubscribe/invitations/${stopToken}`;
     try {
-      await sendMail({ to: to.email, subject: noticeSubject(domain), unsubscribe: stopUrl, text: noticeText({ domain, listName: list.name, periodStart: release.period_start, publishedAt: release.published_at, base: deps.base, stopUrl }) }, actor.workspaceId, deps.transport);
+      await sendMail({ to: to.email, subject: noticeSubject(domain), unsubscribe: stopUrl, text: noticeText({ domain, listName: list.name, periodStart: release.period_start, publishedAt: release.published_at, base, stopUrl }) }, actor.workspaceId, deps.transport);
       run.sent++;
     } catch {
       run.failed++;
