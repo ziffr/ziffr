@@ -5,7 +5,7 @@ import { Forbidden, Refused } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { FeatureUnavailable, setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature-access";
 import { workspace } from "@ziffr/core/test/db-fixtures";
-import { assertPublisherDomainVerified, DOMAIN_ATTEMPTS_PER_HOUR, getPublisherDomain, removePublisherDomain, startPublisherDomain, verifyPublisherDomain, type TxtResolver } from "./publisher-domain";
+import { assertPublisherDomainLive, assertPublisherDomainVerified, DomainLookupFailed, DOMAIN_ATTEMPTS_PER_HOUR, getPublisherDomain, removePublisherDomain, startPublisherDomain, verifyPublisherDomain, type TxtResolver } from "./publisher-domain";
 
 // A key made at run time: nothing here looks like a secret, and the value is never read as one.
 const KEY = "k".repeat(40);
@@ -32,6 +32,33 @@ async function setup(address: string, feature = true) {
 }
 const unique = () => `acme-${crypto.randomUUID().slice(0, 8)}.com`;
 const answers = (records: string[][]): TxtResolver => async () => records;
+
+describe("a verified domain whose record is gone", () => {
+  async function verified() {
+    const d = unique();
+    const { actor } = await setup(`ann@${d}`);
+    const started = await startPublisherDomain(actor, { domain: d });
+    await verifyPublisherDomain(actor, { resolveTxt: answers([[started.record!.value]]) });
+    return { d, actor, record: started.record! };
+  }
+  it("is un-verified when a live check finds no record or another one, and the same record verifies it again", async () => {
+    const { d, actor, record } = await verified();
+    await expect(assertPublisherDomainLive(actor, { resolveTxt: answers([["other"]]) })).rejects.toBeInstanceOf(Refused);
+    expect(await getPublisherDomain(actor)).toMatchObject({ domain: d, verified: false, record });
+    await expect(assertPublisherDomainVerified(actor)).rejects.toBeInstanceOf(Refused);
+    expect((await verifyPublisherDomain(actor, { resolveTxt: answers([[record.value]]) })).verified).toBe(true);
+    // Check now on a verified domain looks again: gone un-verifies and hands back the record.
+    const gone = await verifyPublisherDomain(actor, { resolveTxt: answers([]) });
+    expect(gone).toMatchObject({ verified: false, record });
+    expect(await getPublisherDomain(actor)).toMatchObject({ verified: false });
+  });
+  it("stays verified when the lookup could not be made", async () => {
+    const { actor } = await verified();
+    await expect(assertPublisherDomainLive(actor, { resolveTxt: async () => { throw new Error("ETIMEOUT"); } })).rejects.toBeInstanceOf(DomainLookupFailed);
+    expect((await verifyPublisherDomain(actor, { resolveTxt: async () => { throw new Error("ETIMEOUT"); } })).verified).toBe(true);
+    expect(await getPublisherDomain(actor)).toMatchObject({ verified: true });
+  });
+});
 
 describe("proving a domain", () => {
   it("gives a record, and verifies when the record is right", async () => {

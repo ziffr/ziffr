@@ -42,7 +42,7 @@ const dnsTxt: TxtResolver = async (name) => {
 export type PublisherDomainView = { domain: string; verified: boolean; verifiedAt: string | null; record: { type: "TXT"; name: string; value: string } | null };
 
 /** The answer to a check: verified, or why not, in plain words. */
-export type VerifyResult = { verified: boolean; message: string };
+export type VerifyResult = { verified: boolean; message: string; /** Set when a verified domain's record was found gone: the record to put back (the same as before). */ record?: NonNullable<PublisherDomainView["record"]> };
 
 const domainHash = (domain: string) => createHash("sha256").update(`ziffr-publisher-domain:${domain}`, "utf8").digest("hex");
 
@@ -96,6 +96,26 @@ const noRecord = (e: unknown): boolean => { const c = (e as { code?: unknown })?
 /** A refusal because the domain's record could not be looked up at all (not because it is wrong): worth trying again in a few minutes. */
 export class DomainLookupFailed extends Refused {}
 
+/** Looks the record of a claim up and says: "ok" (it proves the claim), "gone" (DNS answered, with no record or another one) or
+ * "unreachable" (we could not ask: never a reason to un-verify). */
+async function recordState(claim: Claim, resolveTxt?: TxtResolver): Promise<"ok" | "gone" | "unreachable"> {
+  let records: string[][];
+  try {
+    // The name was made by normalizeDomain when the claim was started: a public domain with a fixed label in front of it.
+    records = await (resolveTxt ?? dnsTxt)(recordName(claim.domain));
+  } catch (e) {
+    return noRecord(e) ? "gone" : "unreachable";
+  }
+  return Array.isArray(records) && txtProves(records, claim.challenge) ? "ok" : "gone";
+}
+
+/** Marks a verified claim not verified (its record is gone), tied to the claim as read; the challenge stays, so putting the same record back and checking again verifies it. */
+async function unverify(actor: Actor, claim: Claim): Promise<void> {
+  const { error } = await db().from("publisher_domains").update({ verified_at: null })
+    .eq("id", claim.id).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("challenge", claim.sealedChallenge).is("removed_at", null).not("verified_at", "is", null);
+  if (error) throw new Error("The domain could not be updated.");
+}
+
 /** Turns a rule's refusal into the Refused the screens show; anything else goes on as it was. */
 const plainRefusal = (e: unknown): never => {
   if (e instanceof DomainRefused) throw new Refused(e.message);
@@ -142,8 +162,15 @@ export async function verifyPublisherDomain(actor: Actor, deps: { resolveTxt?: T
   } catch (e) {
     return plainRefusal(e);
   }
-  if (claim.verified_at) return { verified: true, message: `${claim.domain} is verified.` };
   await countAttempt(claim);
+  if (claim.verified_at) {
+    // A verified domain is looked up again: only "no record or another record" un-verifies it, never a lookup that failed.
+    const state = await recordState(claim, deps.resolveTxt);
+    if (state === "ok") return { verified: true, message: `${claim.domain} is verified.` };
+    if (state === "unreachable") return { verified: true, message: "Your domain's record could not be looked up just now, so it could not be checked. Try again in a few minutes." };
+    await unverify(actor, claim);
+    return { verified: false, message: `The record on ${recordName(claim.domain)} is gone or has changed. Put it back, wait a few minutes, then check again.`, record: { type: "TXT", name: recordName(claim.domain), value: recordValue(claim.challenge) } };
+  }
   let records: string[][];
   try {
     // The name was made by normalizeDomain when the claim was started: a public domain with a fixed label in front of it.
@@ -195,14 +222,13 @@ export async function assertPublisherDomainLive(actor: Actor, deps: { resolveTxt
   const domain = await assertPublisherDomainVerified(actor);
   const claim = await ownClaim(actor);
   if (!claim || !claim.verified_at || claim.domain !== domain) throw new Refused("Verify your company's domain first. Nobody can be invited before that.");
-  let records: string[][];
-  try {
-    records = await (deps.resolveTxt ?? dnsTxt)(recordName(claim.domain));
-  } catch (e) {
-    if (noRecord(e)) throw new Refused(`The record on ${recordName(claim.domain)} is gone or has changed. Put it back, verify your domain again, then invite.`);
-    throw new DomainLookupFailed("Your domain's record could not be looked up just now. Try inviting again in a few minutes.");
+  const state = await recordState(claim, deps.resolveTxt);
+  if (state === "unreachable") throw new DomainLookupFailed("Your domain's record could not be looked up just now. Try inviting again in a few minutes.");
+  if (state === "gone") {
+    // Found gone (not merely unreachable): the domain is no longer verified, so the Owner's screen shows the record to put back and a way to check again.
+    await unverify(actor, claim);
+    throw new Refused(`The record on ${recordName(claim.domain)} is gone or has changed. Put it back, then press Check now under Your domain.`);
   }
-  if (!Array.isArray(records) || !txtProves(records, claim.challenge)) throw new Refused(`The record on ${recordName(claim.domain)} is gone or has changed. Put it back, verify your domain again, then invite.`);
   return domain;
 }
 

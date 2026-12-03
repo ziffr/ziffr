@@ -2,7 +2,9 @@
 // Release Lists, the Owner's screen (spec 0081, GLOSSARY: Release List, Release, Publisher Domain): the domain, the lists with
 // their Metrics and Releases, publishing with a reason, and the notices' status in plain words. Everything shown was chosen
 // by the page for this Owner; every button calls an action that the core checks again.
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
 import type { PublisherDomainView, ReleaseListDetail, RecipientView, ReleaseNoticeStatus, ReleaseView } from "@ziffr/ee-release-lists";
@@ -47,23 +49,35 @@ function lapseWords(l: "access" | "domain" | "lookup"): string {
 /** The whole screen: domain, then lists. `on` says whether Feature Access allows new claims, lists, Metrics and Releases. */
 export function ReleaseListsScreen({ on, domain, lists, statuses, recipients, metrics }: { on: boolean; domain: PublisherDomainView | null; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; recipients: Record<string, RecipientView[]>; metrics: Pick[] }) {
   const [pending, start] = useTransition();
-  const run: Run = (f, ok) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
+  const router = useRouter();
+  // The claim lives here: the lists need to know whether the domain is verified, and a live check may un-verify it behind the page's back.
+  const [claim, setClaim] = useState<PublisherDomainView | null>(domain);
+  useEffect(() => setClaim(domain), [domain]);
+  // A refusal may have changed what the page shows (a domain found un-verified), so the page is read again.
+  const run: Run = (f, ok) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); router.refresh(); } });
   return (
     <>
       {!on && <Alert role="note" className="text-sm">Release Lists are not part of your plan. You can read what you published and withdraw a Release, but not publish new ones.</Alert>}
-      <DomainSection on={on} domain={domain} pending={pending} start={start} run={run} />
-      <ListsSection on={on} lists={lists} statuses={statuses} recipients={recipients} metrics={metrics} pending={pending} run={run} />
+      <DomainSection on={on} claim={claim} setClaim={setClaim} pending={pending} start={start} run={run} />
+      <ListsSection on={on} domainVerified={!!claim?.verified} lists={lists} statuses={statuses} recipients={recipients} metrics={metrics} pending={pending} run={run} />
     </>
   );
 }
 
-function DomainSection({ on, domain, pending, start, run }: { on: boolean; domain: PublisherDomainView | null; pending: boolean; start: (f: () => Promise<void>) => void; run: Run }) {
+function DomainSection({ on, claim, setClaim, pending, start, run }: { on: boolean; claim: PublisherDomainView | null; setClaim: (c: PublisherDomainView | null) => void; pending: boolean; start: (f: () => Promise<void>) => void; run: Run }) {
   const [text, setText] = useState("");
-  const [claim, setClaim] = useState<PublisherDomainView | null>(domain);
   const [said, setSaid] = useState<string | null>(null);
+  // The answer to "Use another domain" (a name that is not a public domain), shown under the field it is about, not under Check now.
+  const [fieldSaid, setFieldSaid] = useState<string | null>(null);
   const { confirm, dialog } = useConfirm();
   const copy = (value: string) => { navigator.clipboard?.writeText(value).then(() => toast.success("Copied"), () => toast.error("Not copied", { description: "Select the text and copy it." })); };
-  const go = (f: () => Promise<void>) => start(async () => { try { await f(); } catch (err) { setSaid(shown(err)); } });
+  const go = (f: () => Promise<void>, onError: (m: string) => void = setSaid) => start(async () => { try { await f(); } catch (err) { onError(shown(err)); } });
+  const check = () => go(async () => {
+    const r = unwrap(await checkDomain());
+    setSaid(r.message);
+    if (r.verified) { if (claim) setClaim({ ...claim, verified: true, record: null }); }
+    else if (claim) setClaim({ ...claim, verified: false, verifiedAt: null, record: r.record ?? claim.record });
+  });
   return (
     <SettingsSection
       title="Your domain"
@@ -72,9 +86,15 @@ function DomainSection({ on, domain, pending, start, run }: { on: boolean; domai
       {claim && (
         <p className="break-words text-sm">Domain: <strong>{claim.domain}</strong>. {claim.verified ? "Verified." : "Not verified yet."}</p>
       )}
+      {claim?.verified && (
+        <div className="space-y-2 text-sm">
+          <p className="text-muted-foreground">Ziffr looks for your record again whenever you invite someone or tell people. If you removed it, or lost the domain, check here.</p>
+          <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={check}>Check now</Button>
+        </div>
+      )}
       {claim && !claim.verified && claim.record && (
         <div className="space-y-2 text-sm">
-          <p>Add this record where your domain&rsquo;s DNS is managed:</p>
+          <p>{claim.verifiedAt ? "Your domain's record is gone or has changed, so nobody can be invited or told until it is back. Put this record back where your domain's DNS is managed, then check:" : "Add this record where your domain's DNS is managed:"}</p>
           <p className="text-muted-foreground">Type: {claim.record.type}</p>
           <Field>
             <FieldLabel htmlFor="rl-record-name">Name</FieldLabel>
@@ -84,19 +104,16 @@ function DomainSection({ on, domain, pending, start, run }: { on: boolean; domai
             <FieldLabel htmlFor="rl-record-value">Value</FieldLabel>
             <div className="flex gap-2"><Input id="rl-record-value" readOnly value={claim.record.value} onFocus={(e) => e.target.select()} className="font-mono" /><Button type="button" variant="outline" className="h-11 min-w-11" aria-label="Copy the value" onClick={() => copy(claim.record!.value)}><Copy aria-hidden /></Button></div>
           </Field>
-          <Button type="button" className="h-11" disabled={pending} onClick={() => go(async () => {
-            const r = unwrap(await checkDomain());
-            setSaid(r.message);
-            if (r.verified) setClaim({ ...claim, verified: true, record: null });
-          })}>Check now</Button>
+          <Button type="button" className="h-11" disabled={pending} onClick={check}>Check now</Button>
         </div>
       )}
       {said && <p role="status" className="text-sm text-muted-foreground">{said}</p>}
       {on && (
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); go(async () => { const r = unwrap(await startDomain(text)); setClaim(r); setText(""); setSaid(null); }); }}>
+        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); setFieldSaid(null); go(async () => { const r = unwrap(await startDomain(text)); setClaim(r); setText(""); setSaid(null); }, setFieldSaid); }}>
           <Field>
             <FieldLabel htmlFor="rl-domain">{claim ? "Use another domain" : "Your company's domain"}</FieldLabel>
-            <Input id="rl-domain" value={text} onChange={(e) => { setText(e.target.value); setSaid(null); }} placeholder="example.com" maxLength={253} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
+            <Input id="rl-domain" value={text} onChange={(e) => { setText(e.target.value); setFieldSaid(null); }} placeholder="example.com" maxLength={253} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" aria-describedby={fieldSaid ? "rl-domain-said" : undefined} />
+            {fieldSaid && <p id="rl-domain-said" role="alert" className="text-sm text-destructive">{fieldSaid}</p>}
           </Field>
           <Button type="submit" className="h-11" disabled={pending || !text.trim()}>{claim ? "Claim this domain instead" : "Claim domain"}</Button>
         </form>
@@ -111,12 +128,12 @@ function DomainSection({ on, domain, pending, start, run }: { on: boolean; domai
   );
 }
 
-function ListsSection({ on, lists, statuses, recipients, metrics, pending, run }: { on: boolean; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; recipients: Record<string, RecipientView[]>; metrics: Pick[]; pending: boolean; run: Run }) {
+function ListsSection({ on, domainVerified, lists, statuses, recipients, metrics, pending, run }: { on: boolean; domainVerified: boolean; lists: ReleaseListDetail[]; statuses: Record<string, ReleaseNoticeStatus>; recipients: Record<string, RecipientView[]>; metrics: Pick[]; pending: boolean; run: Run }) {
   const [name, setName] = useState("");
   return (
     <>
       {lists.length === 0 && <p className="text-sm text-muted-foreground">No lists yet.</p>}
-      {lists.map((l) => <ListCard key={l.id} on={on} list={l} statuses={statuses} recipients={recipients[l.id] ?? []} metrics={metrics} pending={pending} run={run} />)}
+      {lists.map((l) => <ListCard key={l.id} on={on} domainVerified={domainVerified} list={l} statuses={statuses} recipients={recipients[l.id] ?? []} metrics={metrics} pending={pending} run={run} />)}
       {on && (
         <form onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await makeList(name)); setName(""); }, "List made"); }}>
           <SettingsSection title="New list" footer={<Button type="submit" className="h-11" disabled={pending || !name.trim()}>Make list</Button>}>
@@ -131,7 +148,7 @@ function ListsSection({ on, lists, statuses, recipients, metrics, pending, run }
   );
 }
 
-function ListCard({ on: featureOn, list: l, statuses, recipients, metrics, pending, run }: { on: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; recipients: RecipientView[]; metrics: Pick[]; pending: boolean; run: Run }) {
+function ListCard({ on: featureOn, domainVerified, list: l, statuses, recipients, metrics, pending, run }: { on: boolean; domainVerified: boolean; list: ReleaseListDetail; statuses: Record<string, ReleaseNoticeStatus>; recipients: RecipientView[]; metrics: Pick[]; pending: boolean; run: Run }) {
   // An ended list (its Owner was erased) publishes, adds and tells no more; it can still be read and a Release withdrawn.
   const on = featureOn && !l.ended;
   const inList = new Set(l.items.map((i) => i.metricId));
@@ -142,8 +159,10 @@ function ListCard({ on: featureOn, list: l, statuses, recipients, metrics, pendi
   const [lookup, setLookup] = useState<Record<string, boolean>>({});
   const add = (metricId: number, confirmed: boolean) => run(async () => { unwrap(await addMetric(l.id, metricId, confirmed)); setAsk(null); setPick(""); }, "Metric added");
   return (
-    <SettingsSection title={l.name} description={l.ended ? "This list has ended. Its Owner is gone, so it publishes and tells nobody. People who were given its numbers can still read them." : l.recipients.length ? `Tells ${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"}.` : undefined}>
-      {l.items.length === 0 && <p className="text-sm text-muted-foreground">No Metrics in this list yet.</p>}
+    <SettingsSection title={l.name} description={l.ended ? "This list has ended. Its Owner is gone, so it publishes and tells nobody. People who were given its numbers can still read them." : l.recipients.length ? `${l.recipients.length} ${l.recipients.length === 1 ? "person" : "people"} invited.` : undefined}>
+      {l.items.length === 0 && (metrics.length === 0
+        ? <p className="text-sm text-muted-foreground">No Metrics in this list yet. <Link href="/metrics/new" className="underline">Create a Metric</Link> first, then add it here.</p>
+        : <p className="text-sm text-muted-foreground">No Metrics in this list yet. Add one below.</p>)}
       <ul className="divide-y divide-border">
         {l.items.map((i) => (
           <li key={i.metricId} className="space-y-2 py-3 first:pt-0">
@@ -189,7 +208,7 @@ function ListCard({ on: featureOn, list: l, statuses, recipients, metrics, pendi
           )}
         </div>
       )}
-      <Recipients on={on} list={l} recipients={recipients} pending={pending} run={run} />
+      <Recipients on={on} domainVerified={domainVerified} hasMetrics={l.items.length > 0} list={l} recipients={recipients} pending={pending} run={run} />
       <Releases list={l} statuses={statuses} lookup={lookup} setLookup={setLookup} pending={pending} run={run} on={on} />
     </SettingsSection>
   );
@@ -225,7 +244,7 @@ function Releases({ list: l, statuses, lookup, setLookup, pending, run, on }: { 
                 const n = unwrap(await sendNoticesAgain(r.id));
                 setLookup((x) => ({ ...x, [r.id]: n.lapsed === "lookup" }));
                 if (n.lapsed) toast.error(lapseWords(n.lapsed), { description: n.lapsed === "lookup" ? "Nobody was told. Try again in a few minutes." : "Nobody was told." });
-                else toast.message(`${n.sent} told, ${n.held} held`);
+                else toast.message([`${n.sent} told`, s.unsignedIn > 0 ? `${s.unsignedIn} waiting to sign in` : "", n.held > 0 ? `${n.held} held` : ""].filter(Boolean).join(", "));
               })}>Tell the others again</Button>}
               <Button type="button" variant="outline" className="h-11" onClick={() => setOpen(open === r.id ? null : r.id)}>Withdraw</Button>
             </div>
@@ -269,12 +288,13 @@ function statusWords(r: RecipientView): string {
 }
 
 /** The Recipients of one list: invite, and for each one revoke, hide and erase. Inviting is offered only while the plan allows it. */
-function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; list: ReleaseListDetail; recipients: RecipientView[]; pending: boolean; run: Run }) {
+function Recipients({ on, domainVerified, hasMetrics, list: l, recipients, pending, run }: { on: boolean; domainVerified: boolean; hasMetrics: boolean; list: ReleaseListDetail; recipients: RecipientView[]; pending: boolean; run: Run }) {
   const [email, setEmail] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [hideNow, setHideNow] = useState(false);
   const { confirm, dialog } = useConfirm();
+  const canInvite = domainVerified && hasMetrics;
   const inviteNow = () => run(async () => {
     const r = await invite(l.id, email);
     const sent = unwrap(r).sent;
@@ -296,7 +316,7 @@ function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; li
                 if (await confirm({ title: "Hide everything from this Recipient?", description: "They lose what they could still see, at once. This cannot be undone.", confirmLabel: "Hide everything now" })) run(async () => unwrap(await hideEverything(r.id)), "Hidden");
               }}>Hide everything now</Button>}
               <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={async () => {
-                if (await confirm({ title: "Erase this Recipient's data?", description: "Their address and their confirmations are deleted from all your lists, and all their access ends. This cannot be undone.", confirmLabel: "Erase their data" })) run(async () => unwrap(await eraseRecipient(r.id)), "Data erased");
+                if (await confirm({ title: "Erase this Recipient's data?", description: "Their address and their confirmations are deleted from all your lists in this Workspace, and all their access ends. This cannot be undone.", confirmLabel: "Erase their data" })) run(async () => unwrap(await eraseRecipient(r.id)), "Data erased");
               }}>Erase this Recipient&rsquo;s data</Button>
             </div>
             {asking === r.id && (
@@ -312,13 +332,15 @@ function Recipients({ on, list: l, recipients, pending, run }: { on: boolean; li
           </li>
         ))}
       </ul>
+      {on && !domainVerified && <p className="text-sm text-muted-foreground">Verify your company&rsquo;s domain first (under Your domain, above). Nobody can be invited before that.</p>}
+      {on && domainVerified && !hasMetrics && <p className="text-sm text-muted-foreground">Add a Metric to this list first. Publishing needs one, and so does inviting.</p>}
       {on && (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); inviteNow(); }}>
           <Field>
             <FieldLabel htmlFor={`rl-invite-${l.id}`}>Invite one email address</FieldLabel>
-            <Input id={`rl-invite-${l.id}`} type="email" value={email} onChange={(e) => { setEmail(e.target.value); setSaid(null); }} maxLength={254} placeholder="name@company.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" />
+            <Input id={`rl-invite-${l.id}`} type="email" value={email} onChange={(e) => { setEmail(e.target.value); setSaid(null); }} maxLength={254} placeholder="name@company.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11" disabled={!canInvite} />
           </Field>
-          <Button type="submit" className="h-11" disabled={pending || !email.trim()}>Invite</Button>
+          <Button type="submit" className="h-11" disabled={pending || !canInvite || !email.trim()}>Invite</Button>
         </form>
       )}
       {said && <p role="status" className="text-sm text-muted-foreground">{said}</p>}

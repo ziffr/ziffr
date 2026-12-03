@@ -12,7 +12,8 @@ import { addMetricToReleaseList, createReleaseList, publishRelease } from "./rel
 import { confirmRelease, recipientFromSession, recipientLists, redeemRecipientLink, requestRecipientLink, whyLinkFailed } from "./recipient-reader";
 import { eraseRecipientData, hideRecipientView, inviteRecipient, listRecipients, revokeRecipient } from "./recipients";
 import { mailboxKey } from "@ziffr/core/mail";
-import { INVITES_PER_HOUR, secretHash } from "./recipient-rules";
+import { addressHashOf, exactHashOf, INVITES_PER_HOUR, secretHash } from "./recipient-rules";
+import { sealRow } from "@ziffr/core/sealed-columns";
 
 // A key made at run time: nothing here looks like a secret, and the value is never read as one.
 const KEY = "k".repeat(40);
@@ -201,6 +202,27 @@ describe("the cutoff", () => {
     const a = await signedIn(s, "a@x.com");
     await revokeRecipient(s.actor, a.inv.id, { hideEverything: true });
     expect(await recipientLists(a.actor)).toEqual([]);
+  });
+});
+
+describe("erasing is scoped to the Workspace it is asked in", () => {
+  it("leaves the same address on the Owner's list in another Workspace", async () => {
+    const s = await setup();
+    const other = await workspace("Recipients two");
+    cleanups.push(other.cleanup);
+    await db().from("memberships").insert({ workspace_id: other.id, user_id: s.owner, role: "owner" }).throwOnError();
+    const listId = crypto.randomUUID();
+    await db().from("release_lists").insert(await sealRow("release_lists", other.id, { id: listId, workspace_id: other.id, owner_id: s.owner, name: "Elsewhere" })).throwOnError();
+    const address = "same@x.com";
+    const elsewhere = crypto.randomUUID();
+    await db().from("release_list_recipients").insert(await sealRow("release_list_recipients", other.id, {
+      id: elsewhere, workspace_id: other.id, list_id: listId, email: address, address_hash: addressHashOf(address), exact_hash: exactHashOf(address),
+      status: "active", activated_at: new Date().toISOString(), invited_mail_at: new Date().toISOString(), invited_by: s.owner,
+    })).throwOnError();
+    const here = await inviteRecipient(s.actor, s.list.id, address, s.deps);
+    expect(await eraseRecipientData(s.actor, here.id)).toBe(1);
+    expect((await db().from("release_list_recipients").select("id").eq("id", here.id)).data).toHaveLength(0);
+    expect((await db().from("release_list_recipients").select("id").eq("id", elsewhere)).data).toHaveLength(1);
   });
 });
 

@@ -256,7 +256,8 @@ describe("the live check of the domain", () => {
     const failing = { ...s.deps, resolveTxt: async (n: string) => { lookups++; return real(n); } };
     expect(await sendReleaseNotices(s.actor, s.release.id, failing)).toMatchObject({ lapsed: "domain" });
     expect(await sendReleaseNotices(s.actor, s.release.id, failing)).toMatchObject({ lapsed: "domain" });
-    expect(lookups).toBe(3);
+    // The first found the record gone and un-verified the domain, so the second stops before any lookup.
+    expect(lookups).toBe(2);
   });
 });
 
