@@ -1,13 +1,14 @@
 // Feature Access (spec 0081, ticket #1708; GLOSSARY: Feature Access, Size, Ziffr Cloud): the one gate that says whether
 // an account may use a feature that is not in every Size, and how much of it. The keys are defined here, in a registry;
 // Ziffr Cloud pushes a value for each Size and, with a reason and an end date, for one account (the override replaces
-// the Size's value). The check is made for the account that owns the Workspace, so every Workspace of that account
+// the Size's value). The check is made for the account of the Workspace's Billing Owner, so every Workspace of that account
 // shares it. An Installation without Ziffr Cloud has every feature on. A key that is read but not defined is an error.
 // Lapse: when access is missing or has ended, what exists keeps working; callers refuse only what adds reach or updates.
 import { Forbidden, type Actor } from "./actor";
 import { recordServiceEvent, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { cloudEnabled, CloudNotFound, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
+import { billingOwnerOf } from "./billing-owner";
 
 /** How a key is read: on or off, or a number (such as the Recipients an Owner may tell). */
 export type FeatureKind = "flag" | "number";
@@ -95,12 +96,9 @@ export async function payerOf(accountId: string): Promise<string> {
   return accountId;
 }
 
-/** The account that owns a Workspace: its earliest Owner, or null. */
-async function accountOf(workspaceId: string): Promise<string | null> {
-  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").order("created_at").order("user_id").limit(1);
-  if (error) throw new Error("The Owner could not be read.");
-  return (data?.[0]?.user_id as string | undefined) ?? null;
-}
+/** The account that pays for a Workspace: its recorded Billing Owner while they are still an Owner, else null (spec 0081,
+ * ticket #1886). Never the earliest Owner: becoming an Owner does not make a person's Size pay. */
+const accountOf = billingOwnerOf;
 
 type Raw = boolean | number;
 const asRaw = (v: unknown): Raw | null => (typeof v === "boolean" || typeof v === "number" ? v : null);
@@ -133,7 +131,8 @@ export async function featureAccess(actor: Actor, key: string, now = new Date())
   // Without Ziffr Cloud every feature is on, whether or not the Workspace has an Owner.
   if (!cloudEnabled()) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "installation", endsAt: null, lapsed: false };
   const account = await accountOf(actor.workspaceId);
-  // A Workspace without an Owner has no account: nothing is on.
+  // A Workspace without a Billing Owner (none recorded, or they are no longer an Owner) has no account: nothing is on, until
+  // an Owner takes over billing (billing-owner.ts).
   if (!account) return resolveFeature(key, { size: null, override: null }, now);
   return accountFeatureAccess(account, key, now);
 }
