@@ -2,10 +2,17 @@
 // owner rule is decided again when the job runs (no automatic succession), the person is signed out, removed and erased, the
 // audit line holds ids only, and codes are capped per person with the minute claimed atomically.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { confirmAccountDeletion, DELETION_CODES_PER_DAY, requestAccountDeletion, runAccountDeletion, runDueAccountDeletions } from "./account-deletion";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
+
+// A hook that runs just before the first removal, to change things between the plan and the loop.
+const beforeRemoval = vi.hoisted(() => ({ run: null as null | (() => Promise<void>) }));
+vi.mock("./handover", async (orig) => {
+  const real = await orig<typeof import("./handover")>();
+  return { ...real, removeMember: async (...a: Parameters<typeof real.removeMember>) => { const f = beforeRemoval.run; beforeRemoval.run = null; if (f) await f(); return real.removeMember(...a); } };
+});
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -88,6 +95,29 @@ describe("the job", () => {
     expect(await wait(me)).toMatchObject({ refused: "owns_workspace", confirmed_at: null, run_at: null });
     expect((await db().from("installation_audit_events").select("kind").eq("subject", me)).data).toEqual([{ kind: "account_deletion.refused" }]);
     await runDueAccountDeletions();
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+  });
+
+  it("a person made Owner after the plan was read is not removed or erased", async () => {
+    const a = await ws("A first"); const b = await ws("B second");
+    const me = await a.person("member"); await a.person("owner");
+    await db().from("memberships").insert({ workspace_id: b.id, user_id: me, role: "member" }).throwOnError();
+    await b.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    beforeRemoval.run = async () => { await db().from("memberships").update({ role: "owner" }).eq("workspace_id", b.id).eq("user_id", me).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await db().from("memberships").select("role").eq("workspace_id", b.id).eq("user_id", me)).data).toEqual([{ role: "owner" }]);
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    expect(await wait(me)).toMatchObject({ refused: "owns_workspace", confirmed_at: null });
+  });
+
+  it("does not claim a request before its day, even when run directly", async () => {
+    const w = await ws("Early"); const me = await w.person("member"); await w.person("owner");
+    await confirmed(me, "later");
+    await db().from("account_deletions").update({ run_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("person_id", me).throwOnError();
+    expect(await runAccountDeletion(me)).not.toBe("erased");
+    expect(await wait(me)).toMatchObject({ run_started_at: null });
     expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
   });
 

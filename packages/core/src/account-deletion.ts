@@ -183,7 +183,9 @@ export async function myAccountDeletion(actor: Actor): Promise<{ runAt: string; 
 export async function keepMyAccount(actor: Actor): Promise<void> {
   refuseInDemo(actor);
   const personId = personOnly(actor);
-  const { error } = await db().from("account_deletions").delete().eq("person_id", personId);
+  // The row stays: it holds the day's count of codes, so asking, keeping and asking again cannot flood codes. Only the
+  // confirmation and the code end.
+  const { error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", personId);
   if (error) throw new ServerFault(FAILED);
 }
 
@@ -218,7 +220,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
   const now = Date.now();
   const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();
   const { data: claimed, error: e1 } = await db().from("account_deletions").update({ run_started_at: new Date(now).toISOString() })
-    .eq("person_id", personId).not("confirmed_at", "is", null).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
+    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
   if (e1) throw new ServerFault(FAILED);
   if (!claimed?.length) return "busy";
   const stop = async (why: "owns_workspace" | "only_admin" | "failed", ends: boolean): Promise<DeletionRun> => {
@@ -237,6 +239,10 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       if (out) throw new ServerFault(FAILED);
     }
     for (const w of plan.leaving) {
+      // The plan was read a moment ago: if they became an Owner here since, they are not removed and not erased.
+      const { data: nowRole, error: er } = await db().from("memberships").select("role").eq("workspace_id", w.workspaceId).eq("user_id", personId).maybeSingle();
+      if (er) throw new ServerFault(FAILED);
+      if (nowRole?.role === "owner") return await stop("owns_workspace", true);
       const successor = await takingOver(w.workspaceId, personId);
       if (!successor) throw new ServerFault(FAILED);
       // The Owner who takes over acts for the removal, as when an Owner removes a member.
@@ -253,7 +259,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
 /** The job: runs every confirmed deletion whose day has come, one after another. Answers only the counts. */
 export async function runDueAccountDeletions(): Promise<Record<DeletionRun, number>> {
   const counts: Record<DeletionRun, number> = { erased: 0, refused: 0, failed: 0, busy: 0, none: 0 };
-  const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).limit(50);
+  const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).order("run_started_at", { ascending: true, nullsFirst: true }).limit(50);
   if (error) throw new ServerFault(FAILED);
   for (const r of data ?? []) counts[await runAccountDeletion(r.person_id as string).catch(() => "failed" as const)]++;
   return counts;
