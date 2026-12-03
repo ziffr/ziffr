@@ -86,7 +86,7 @@ export const ROUTE_TIERS = {
   "/audit": "phone-ok",
   "/changes": "phone-ok",
   "/connectors/outbox": "phone-ok",
-  "/sources": "desktop-first",
+  "/sources": "phone-ok",
   "/decks": "phone-ok",
   "/decks/[id]/present": "phone-ok",
   "/decks/[id]/print": "phone-ok",
