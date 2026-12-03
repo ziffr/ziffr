@@ -24,7 +24,11 @@ let savedJobSecret: string | undefined;
 // sendMail refuses unless mail is set up, even with a test transport.
 const MAIL_ENV = { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 const savedMail: Record<string, string | undefined> = {};
+// The notice ledger outlives Workspaces on purpose, so a mailbox shared by tests would reach its daily cap: each test gets its own addresses.
+let runId = "";
+const addr = (local: string) => `${local}-${runId}@x.com`;
 beforeEach(() => {
+  runId = crypto.randomUUID().slice(0, 8);
   delete process.env.ZIFFR_CLOUD_KEY;
   savedJobSecret = process.env.ZIFFR_JOB_SECRET;
   process.env.ZIFFR_JOB_SECRET = randomBytes(32).toString("base64url");
@@ -78,16 +82,16 @@ async function active(s: Awaited<ReturnType<typeof setup>>, address: string) {
 describe("one notice per Recipient per Release", () => {
   it("tells each active Recipient once, however often it runs, and never a pending or revoked one", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
-    const rev = await active(s, "b@x.com");
+    await active(s, addr("a"));
+    const rev = await active(s, addr("b"));
     await revokeRecipient(s.actor, rev.id);
-    await inviteRecipient(s.actor, s.list.id, "pending@x.com", s.deps);
+    await inviteRecipient(s.actor, s.list.id, addr("pending"), s.deps);
     const first = await sendReleaseNotices(s.actor, s.release.id, s.deps);
     expect(first).toMatchObject({ lapsed: null, sent: 1, held: 0, failed: 0 });
     await sendReleaseNotices(s.actor, s.release.id, s.deps);
-    expect(noticesTo("a@x.com")).toHaveLength(1);
-    expect(noticesTo("b@x.com")).toHaveLength(0);
-    expect(noticesTo("pending@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("a"))).toHaveLength(1);
+    expect(noticesTo(addr("b"))).toHaveLength(0);
+    expect(noticesTo(addr("pending"))).toHaveLength(0);
     const rows = await db().from("release_notices").select("exact_hash").eq("release_id", s.release.id);
     expect(rows.data).toHaveLength(1);
     expect(await getReleaseNoticeStatus(s.actor, s.release.id)).toMatchObject({ sent: 1, waiting: 0, lapsed: null });
@@ -95,34 +99,36 @@ describe("one notice per Recipient per Release", () => {
 
   it("tells again for a new Release, not for the same one, and publishing with notices sends them", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     await sendReleaseNotices(s.actor, s.release.id, s.deps);
     await s.w.value(s.metric.id, "2026-02-01", 13);
     const second = await publishReleaseAndNotify(s.actor, s.list.id, s.metric.id, "Changed", s.deps);
     expect(second.notices).toMatchObject({ sent: 1 });
-    expect(noticesTo("a@x.com")).toHaveLength(2);
+    expect(noticesTo(addr("a"))).toHaveLength(2);
   });
 
   it("is for the Owner only, and tells nobody about a withdrawn Release", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     const member = await s.w.person("member");
     await expect(sendReleaseNotices(s.w.actor(member, "member"), s.release.id, s.deps)).rejects.toBeInstanceOf(Forbidden);
     await withdrawRelease(s.actor, s.release.id, "Wrong");
     await expect(sendReleaseNotices(s.actor, s.release.id, s.deps)).rejects.toThrow();
-    expect(noticesTo("a@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("a"))).toHaveLength(0);
   });
 });
 
 describe("what a notice contains", () => {
   it("names the verified domain and the list, links only to /r, carries the stop link and no value", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     await sendReleaseNotices(s.actor, s.release.id, s.deps);
-    const [m] = noticesTo("a@x.com");
+    const [m] = noticesTo(addr("a"));
     expect(m.text).toContain(`From ${s.domain}, verified.`);
     expect(m.text).toContain("https://ziffr.test/r");
-    expect(m.html).toBeUndefined();
+    // The mail composer adds an HTML part made from the same text: it may link only to /r, the stop link and its own inline logo.
+    const hrefs = [...(m.html ?? "").matchAll(/(?:href|src)="([^"]+)"/g)].map((x) => x[1]!.replace(/&amp;/g, "&"));
+    expect(hrefs.filter((h) => !h.startsWith("cid:") && h !== "https://ziffr.test/r" && h !== m.unsubscribe)).toEqual([]);
     expect(m.unsubscribe).toMatch(/^https:\/\/ziffr\.test\/api\/unsubscribe\/invitations\//);
     const links = (m.text.match(/https?:\/\/\S+/g) ?? []).filter((l) => l !== "https://ziffr.test/r" && l !== m.unsubscribe);
     expect(links).toEqual([]);
@@ -133,12 +139,12 @@ describe("what a notice contains", () => {
 describe("the budget", () => {
   it("holds a notice once the Owner's day is used up, says so, and does not use the Workspace's Sending Limit", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     const budget = NOTICE_FLOOR + NOTICES_PER_RECIPIENT * 1;
     await db().from("release_notice_emails").insert(Array.from({ length: budget }, () => ({ workspace_id: s.w.id, owner_id: s.owner, mailbox_hash: addressHashOf(`other${crypto.randomUUID()}@y.com`) }))).throwOnError();
     const run = await sendReleaseNotices(s.actor, s.release.id, s.deps);
     expect(run).toMatchObject({ sent: 0, held: 1 });
-    expect(noticesTo("a@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("a"))).toHaveLength(0);
     expect(await getReleaseNoticeStatus(s.actor, s.release.id)).toMatchObject({ sent: 0, waiting: 1 });
     const limitLedger = await db().from("recipient_invitation_emails").select("id", { count: "exact", head: true }).eq("workspace_id", s.w.id).gt("sent_at", new Date(Date.now() - 60_000).toISOString());
     expect(limitLedger.count).toBe(1); // only the invitation of a@x.com; notices add nothing there
@@ -149,16 +155,16 @@ describe("the budget", () => {
 
   it("caps the notices one mailbox gets in a day", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
-    await db().from("release_notice_emails").insert(Array.from({ length: NOTICES_PER_ADDRESS_PER_DAY }, () => ({ workspace_id: s.w.id, owner_id: null, mailbox_hash: addressHashOf("a@x.com") }))).throwOnError();
+    await active(s, addr("a"));
+    await db().from("release_notice_emails").insert(Array.from({ length: NOTICES_PER_ADDRESS_PER_DAY }, () => ({ workspace_id: s.w.id, owner_id: null, mailbox_hash: addressHashOf(addr("a")) }))).throwOnError();
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ sent: 0, held: 1 });
   });
 
   it("is not reset by erasing the Recipient or by a Workspace that goes", async () => {
     const s = await setup();
-    const inv = await active(s, "a@x.com");
+    const inv = await active(s, addr("a"));
     await sendReleaseNotices(s.actor, s.release.id, s.deps);
-    const count = async () => (await db().from("release_notice_emails").select("id", { count: "exact", head: true }).eq("mailbox_hash", addressHashOf("a@x.com"))).count;
+    const count = async () => (await db().from("release_notice_emails").select("id", { count: "exact", head: true }).eq("mailbox_hash", addressHashOf(addr("a")))).count;
     expect(await count()).toBe(1);
     await eraseRecipientData(s.actor, inv.id);
     expect(await count()).toBe(1);
@@ -166,28 +172,28 @@ describe("the budget", () => {
     await s.w.cleanup();
     cleanups.length = 0;
     expect(await count()).toBe(1);
-    await db().from("release_notice_emails").delete().eq("mailbox_hash", addressHashOf("a@x.com"));
+    await db().from("release_notice_emails").delete().eq("mailbox_hash", addressHashOf(addr("a")));
   });
 
   it("leaves a stopped address alone, and the Owner sees only that it waits", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
-    await db().from("invitation_stops").upsert({ address_key: mailboxKey("a@x.com") }).throwOnError();
-    cleanups.push(async () => { await db().from("invitation_stops").delete().eq("address_key", mailboxKey("a@x.com")); });
+    await active(s, addr("a"));
+    await db().from("invitation_stops").upsert({ address_key: mailboxKey(addr("a")) }).throwOnError();
+    cleanups.push(async () => { await db().from("invitation_stops").delete().eq("address_key", mailboxKey(addr("a"))); });
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ sent: 0, held: 1 });
-    expect(noticesTo("a@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("a"))).toHaveLength(0);
   });
 });
 
 describe("who is told", () => {
   it("never tells an active Recipient whose invitation mail was held, and tells one whose invitation was sent", async () => {
     const s = await setup();
-    await active(s, "sent@x.com");
-    const held = await active(s, "held@x.com");
+    await active(s, addr("sent"));
+    const held = await active(s, addr("held"));
     await db().from("release_list_recipients").update({ invited_mail_at: null }).eq("id", held.id).throwOnError();
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ sent: 1, held: 0 });
-    expect(noticesTo("sent@x.com")).toHaveLength(1);
-    expect(noticesTo("held@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("sent"))).toHaveLength(1);
+    expect(noticesTo(addr("held"))).toHaveLength(0);
     expect(await getReleaseNoticeStatus(s.actor, s.release.id)).toMatchObject({ sent: 1, waiting: 0 });
   });
 });
@@ -195,7 +201,7 @@ describe("who is told", () => {
 describe("the Installation's address", () => {
   it("is refused with a user name, a path, a query, a fragment or http away from localhost; localhost http and https are fine", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     for (const base of ["https://ziffr.example@evil.test", "http://ziffr.test", "https://ziffr.test/app", "https://ziffr.test?x=1", "https://ziffr.test#x", "ftp://ziffr.test"]) {
       await expect(sendReleaseNotices(s.actor, s.release.id, { ...s.deps, base })).rejects.toThrow("The Installation's address is not set.");
     }
@@ -204,16 +210,16 @@ describe("the Installation's address", () => {
   });
   it("is read from the configured site address when left out", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     await sendReleaseNotices(s.actor, s.release.id, { ...s.deps, base: undefined });
-    expect(noticesTo("a@x.com")[0].text).toContain("https://ziffr.example.test/r");
+    expect(noticesTo(addr("a"))[0].text).toContain("https://ziffr.example.test/r");
   });
 });
 
 describe("the live check of the domain", () => {
   it("looks DNS up once for five minutes, and never keeps a failure", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     let lookups = 0;
     const real = s.deps.resolveTxt as (n: string) => Promise<string[][]>;
     const resolveTxt = async (n: string) => { lookups++; return real(n); };
@@ -233,40 +239,40 @@ describe("the live check of the domain", () => {
 describe("erasing a person", () => {
   it("leaves no notice row for the address, by erase_person as by the Owner's erasure", async () => {
     const s = await setup();
-    await active(s, "gone@x.com");
-    await active(s, "other@x.com");
+    await active(s, addr("gone"));
+    await active(s, addr("other"));
     await sendReleaseNotices(s.actor, s.release.id, s.deps);
     const rows = async (a: string) => (await db().from("release_notices").select("id").eq("release_id", s.release.id).eq("exact_hash", exactHashOf(a))).data ?? [];
-    expect(await rows("gone@x.com")).toHaveLength(1);
+    expect(await rows(addr("gone"))).toHaveLength(1);
     // By erase_person: the person's address is the Recipient's, and they are no longer a member of anything.
-    const ben = await s.w.person("member", { email: "gone@x.com" });
+    const ben = await s.w.person("member", { email: addr("gone") });
     await s.w.dropMember(ben);
-    await db().rpc("erase_person", { p_person: ben, p_address: "gone@x.com", p_mailbox: mailboxKey("gone@x.com"), p_sign_in_key: "none", p_server_admins: [] }).throwOnError();
-    expect(await rows("gone@x.com")).toHaveLength(0);
+    await db().rpc("erase_person", { p_person: ben, p_address: addr("gone"), p_mailbox: mailboxKey(addr("gone")), p_sign_in_key: "none", p_server_admins: [] }).throwOnError();
+    expect(await rows(addr("gone"))).toHaveLength(0);
     // By the Owner's erasure.
-    expect(await rows("other@x.com")).toHaveLength(1);
-    const other = await db().from("release_list_recipients").select("id").eq("exact_hash", exactHashOf("other@x.com")).single();
+    expect(await rows(addr("other"))).toHaveLength(1);
+    const other = await db().from("release_list_recipients").select("id").eq("exact_hash", exactHashOf(addr("other"))).single();
     await eraseRecipientData(s.actor, other.data!.id as string);
-    expect(await rows("other@x.com")).toHaveLength(0);
+    expect(await rows(addr("other"))).toHaveLength(0);
   });
 });
 
 describe("a lapsed Owner", () => {
   it("sends nothing and says so when the feature access has lapsed, and still reads the status", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     await setCloudFeatureSize(caller, { size, values: { release_lists: false, release_list_recipients: 100 } });
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toEqual({ lapsed: "access", sent: 0, held: 0, failed: 0 });
-    expect(noticesTo("a@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("a"))).toHaveLength(0);
     expect(await getReleaseNoticeStatus(s.actor, s.release.id)).toMatchObject({ lapsed: "access", sent: 0 });
   });
 
   it("sends nothing when the domain's record is gone or the domain was let go", async () => {
     const s = await setup();
-    await active(s, "a@x.com");
+    await active(s, addr("a"));
     s.dropRecord();
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ lapsed: "domain", sent: 0 });
-    expect(noticesTo("a@x.com")).toHaveLength(0);
+    expect(noticesTo(addr("a"))).toHaveLength(0);
     const { removePublisherDomain } = await import("./publisher-domain");
     await removePublisherDomain(s.actor);
     expect(await sendReleaseNotices(s.actor, s.release.id, s.deps)).toMatchObject({ lapsed: "domain" });
