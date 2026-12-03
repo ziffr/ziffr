@@ -244,6 +244,8 @@ describe("what a block stops", () => {
     // The person lookup of the sweep fails: an error, never success, and the block stays in force.
     const real = db().from.bind(db());
     const spy = vi.spyOn(db(), "from").mockImplementation(((table: string) => {
+      // A test double: the real query builder is wrapped by hand, so its exact type is not needed.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const q = real(table as never) as any;
       if (table !== "profiles") return q;
       return { select: (...args: unknown[]) => { const sel = q.select(...args); return { eq: (col: string, v: unknown) => col === "auth_user_id" ? { is: () => ({ maybeSingle: async () => ({ data: null, error: { message: "down" } }) }) } : sel.eq(col, v) }; } };
