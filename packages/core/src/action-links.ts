@@ -288,10 +288,12 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
 
 /** Ends every open link of a person, at once and with no Actor: a Stand-in taking over or an Away that starts (the
  * stricter rule of spec 0085). In one Workspace, or in all of them for Away, which is global. */
-export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me", workspaceId?: string): Promise<void> {
+export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me" | "blocked", workspaceId?: string): Promise<void> {
   let q = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: reason }).eq("person_id", personId).is("revoked_at", null).is("used_at", null);
   if (workspaceId) q = q.eq("workspace_id", workspaceId);
-  await q;
+  const { error } = await q;
+  // Fail closed: the callers write "ended" lines, so a failed update must not pass for done.
+  if (error) throw new Error("Open links could not be ended.");
 }
 
 /** What the signed-in person may do about a link used on one Action: say it was not them (their own link was used), and,

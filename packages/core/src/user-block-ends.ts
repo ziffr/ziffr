@@ -1,0 +1,73 @@
+// What blocking a User ends for good (spec 0066; GLOSSARY: Blocked User, View Link, Feed, Webhook, Access Key): what the
+// person made or holds, in every Workspace they belong to. Blocking itself only stops the account; this revokes the
+// things that could still be used without signing in as them, and unblocking does not bring them back. It is an
+// Installation Admin's act (installation-users.ts calls it, after checking who asks), so it takes no Workspace Actor and
+// writes one line per Workspace in that Workspace's Audit Log. It reuses the ways these things end elsewhere: a View
+// Link is revoked (revoked_at), keys likewise (assistant connections are forgotten), a Webhook is switched off as an
+// Owner would, Action links end as for an Away, Personal Webhooks go as with a member who leaves.
+// Left alone, and why: Slack, Teams and Telegram links (they only name the person's chat account, and every reply
+// through them is already refused for a Blocked User, so nothing of Ziffr can be reached by them); Feeds themselves and
+// their Metrics (they belong to the Workspace, whose Owners decide); Webhooks of a Workspace that no person made.
+import { endLinksOf } from "./action-links";
+import { recordAudit } from "./audit-log";
+import { db } from "./db";
+
+/** What ended for one Workspace. */
+type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number };
+const NONE = (): Ended => ({ viewLinks: 0, feedKeys: 0, accessKeys: 0, webhooks: 0, personalWebhooks: 0, calendarLinks: 0 });
+const FAILED = "Their account is blocked, but Ziffr could not end everything they made. Block them again to finish.";
+
+/** Unwraps a result of the database: a failure is an error, never "nothing to end". */
+function got<T>(r: { data: T[] | null; error: unknown }): T[] {
+  if (r.error) throw new Error(FAILED);
+  return r.data ?? [];
+}
+
+/**
+ * Ends what a person made or holds, in all their Workspaces, and says in each Workspace's Audit Log how many of each. Safe
+ * to run again: what has ended is not counted twice. `personId` comes from the account a validated id names, never from
+ * a browser. Returns how many things ended in all.
+ */
+export async function endWhatBlockedPersonMade(personId: string): Promise<number> {
+  const id = String(personId ?? "").slice(0, 64);
+  if (!id) return 0;
+  const now = new Date().toISOString();
+  const by = new Map<string, Ended>();
+  const bump = (ws: unknown, k: keyof Ended) => { const e = by.get(String(ws)) ?? NONE(); e[k] += 1; by.set(String(ws), e); };
+
+  for (const l of got(await db().from("view_links").update({ revoked_at: now }).eq("created_by", id).is("revoked_at", null).select("workspace_id"))) bump(l.workspace_id, "viewLinks");
+
+  // Feeds they made stop accepting: every key of those Feeds, and every Feed Key they made for any Feed.
+  const feeds = got(await db().from("feeds").select("person_id").eq("created_by", id));
+  const feedKeys = [
+    ...(feeds.length ? got(await db().from("access_keys").update({ revoked_at: now }).in("feed_id", feeds.map((f) => f.person_id as string)).is("revoked_at", null).select("workspace_id")) : []),
+    ...got(await db().from("access_keys").update({ revoked_at: now }).eq("created_by", id).not("feed_id", "is", null).is("revoked_at", null).select("workspace_id")),
+  ];
+  for (const k of feedKeys) bump(k.workspace_id, "feedKeys");
+
+  // Their own Access Keys and connected assistants.
+  const keys = got(await db().from("access_keys").update({ revoked_at: now }).eq("created_by", id).is("feed_id", null).is("revoked_at", null).select("id, workspace_id, kind"));
+  const assistants = keys.filter((k) => k.kind === "assistant").map((k) => k.id as number);
+  if (assistants.length) got(await db().from("assistant_tokens").delete().in("access_key_id", assistants).select("access_key_id"));
+  for (const k of keys) bump(k.workspace_id, "accessKeys");
+
+  // Webhooks a Workspace has that they made: switched off as an Owner would, their waiting messages dropped. A Workspace's
+  // Owners may switch one on again, which is their decision. Their Personal Webhooks are theirs alone and go.
+  const hooks = got(await db().from("webhooks").update({ disabled_at: now, disabled_reason: "owner", updated_at: now }).eq("created_by", id).is("owner_id", null).is("disabled_at", null).select("id, workspace_id"));
+  for (const h of hooks) {
+    bump(h.workspace_id, "webhooks");
+    got(await db().from("webhook_sends").update({ state: "dropped", claimed_at: null }).eq("webhook_id", String(h.id)).in("state", ["queued", "retrying"]).select("webhook_id"));
+  }
+  for (const h of got(await db().from("webhooks").delete().eq("owner_id", id).select("workspace_id"))) bump(h.workspace_id, "personalWebhooks");
+
+  for (const c of got(await db().from("calendar_links").delete().eq("person_id", id).select("workspace_id"))) bump(c.workspace_id, "calendarLinks");
+  // Open links in messages from Ziffr, in every Workspace, as for an Away.
+  await endLinksOf(id, "blocked");
+
+  let total = 0;
+  for (const [ws, e] of by) {
+    total += Object.values(e).reduce((a, b) => a + b, 0);
+    await recordAudit(ws, null, { kind: "member.blocked_ends", object: { type: "person", id }, details: { ...e } }, "Installation");
+  }
+  return total;
+}
