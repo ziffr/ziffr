@@ -593,6 +593,10 @@ _Avoid_: Subscription, mailing list, channel, feed
 The Owner's act of telling a Release List's Recipients that a number is new or changed, with a reason. Only the Owner makes one: a value that is submitted, imported or changed never reaches a Recipient until then. Each Release stays in the record and cannot be edited. Not a Ziffr release, which is a new version of the software.
 _Avoid_: Publication, update, broadcast, notice
 
+**Publisher Domain**:
+The domain an Owner proves they control, by adding a DNS TXT record Ziffr gives them (`_ziffr-verify.<domain>`, value `ziffr-verify=<challenge>`), so that notices can say "from acme.com, verified". The Owner's own sign-in address must be on exactly that domain, and a free mail provider's domain cannot be claimed. A domain is verified by one Workspace at a time. Until it is verified nobody can be invited to a Release List. Needs Feature Access to claim and verify.
+_Avoid_: Sender domain, custom domain, DKIM domain
+
 **Recipient**:
 A person invited by email to a Release List, who is not a Member of the Workspace. A Recipient signs in with a link sent to that address, sees only the lists they were invited to, may press a button to confirm a Release, and can never change anything. One Recipient never sees another. When their access ends they keep the view they had up to that moment, unless the Owner chose to hide everything. Pays nothing.
 _Avoid_: Subscriber, follower, guest, customer, reader
