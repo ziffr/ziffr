@@ -2,7 +2,8 @@
 // A row of Waiting for you that is done in place (spec 0080, ticket #1672; GLOSSARY: Home, Approval): "Give all N" opens a
 // combined form with only that row's numbers, and "Approve" first says what is approved, then approves. Both call the core
 // through server actions that check everything again; nothing here decides who may. A mistaken Approve is not undone here:
-// the confirmation comes first, and a wrong value is corrected through the Approval page, as before.
+// the confirmation comes first, and a wrong value is corrected through the Approval page, as before. "Send back" opens its
+// note in place (ticket #1839) and calls the same core operation as the Approval page; "Correct the value" stays there.
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,8 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { approveValue } from "@/app/workflow-actions";
+import { Textarea } from "@/components/ui/textarea";
+import { approveValue, sendValueBack } from "@/app/workflow-actions";
 import { approvalAbout, giveAllForm, giveAllValues } from "@/app/home-waiting-actions";
 import type { ApprovalToConfirm, GiveAllField, GiveAllRow } from "@ziffr/core/home-waiting";
 
@@ -73,7 +75,17 @@ export function ApproveRow({ actionId, path, title }: { actionId: number; path: 
   const [about, setAbout] = useState<ApprovalToConfirm | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  const [backing, setBacking] = useState(false);
+  const [note, setNote] = useState("");
   const [pending, start] = useTransition();
+  const sendBackNow = () => start(async () => {
+    setRefused(null);
+    try {
+      unwrap(await sendValueBack(actionId, note));
+      setDone("Sent back to the submitter");
+      setTimeout(() => router.refresh(), 2500);
+    } catch (e) { setRefused(shown(e)); }
+  });
   const look = () => start(async () => {
     setRefused(null);
     try { setAbout(unwrap(await approvalAbout(actionId))); } catch (e) { setRefused(shown(e)); }
@@ -85,13 +97,26 @@ export function ApproveRow({ actionId, path, title }: { actionId: number; path: 
       setTimeout(() => router.refresh(), 2500);
     } catch (e) { setRefused(shown(e)); }
   });
-  if (done) return <p role="status" className="text-sm font-medium">Approved<span className="sr-only">: {title}. </span><span className="block font-normal text-muted-foreground">{done}</span></p>;
+  if (done) return <p role="status" className="text-sm font-medium">{backing ? "Sent back" : "Approved"}<span className="sr-only">: {title}. </span><span className="block font-normal text-muted-foreground">{done}</span></p>;
+  if (backing) {
+    return (
+      <form className="w-full space-y-2 sm:w-80" onSubmit={(e) => { e.preventDefault(); sendBackNow(); }} aria-label={`Send back: ${title}`}>
+        <Textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should they check?" aria-label="What should they check?" className="text-base" autoFocus />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" className="max-sm:h-11 max-sm:flex-1" disabled={pending || !note.trim()}>Send back</Button>
+          <Button type="button" variant="ghost" className="max-sm:h-11" disabled={pending} onClick={() => { setBacking(false); setRefused(null); }}>Cancel</Button>
+        </div>
+        <Link href={path} className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 max-sm:min-h-11")}>Correct the value instead</Link>
+        {refused && <p role="alert" className="text-sm text-bad">{refused}</p>}
+      </form>
+    );
+  }
   return (
     <div className="w-full sm:w-auto">
       {!about && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={look}>Approve<span className="sr-only">: {title}</span></Button>
-          <Link href={path} className={cn(buttonVariants({ variant: "ghost" }), "max-sm:h-11")}>Send back or correct</Link>
+          <Button type="button" variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => setBacking(true)}>Send back<span className="sr-only">: {title}</span></Button>
         </div>
       )}
       {about && (
@@ -107,7 +132,10 @@ export function ApproveRow({ actionId, path, title }: { actionId: number; path: 
             <Button type="button" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={approve}>Approve this value</Button>
             <Button type="button" variant="ghost" className="max-sm:h-11" disabled={pending} onClick={() => setAbout(null)}>Cancel</Button>
           </div>
-          <Link href={path} className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 max-sm:min-h-11")}>Send back or correct</Link>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <Button type="button" variant="link" className="h-auto px-0 max-sm:min-h-11" disabled={pending} onClick={() => { setAbout(null); setBacking(true); }}>Send back</Button>
+            <Link href={path} className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 max-sm:min-h-11")}>Correct the value</Link>
+          </div>
         </div>
       )}
       {refused && <p role="alert" className="mt-2 text-sm text-bad">{refused}</p>}

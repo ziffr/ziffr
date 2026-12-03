@@ -1,0 +1,22 @@
+# Secret scan (CI job "hygiene", gitleaks). Extends the default rules.
+title = "Ziffr gitleaks config"
+
+[extend]
+useDefault = true
+
+# Two made-up test fixtures in git history that the generic-api-key rule
+# mistakes for secrets. Each entry needs BOTH the file path AND the exact
+# fixture text (condition = "AND"), so a real key in the same file, or the
+# same text elsewhere, is still reported. No commit hashes: squash merges
+# change them. Add nothing here without saying why.
+[[allowlists]]
+description = "E2E test fixture: made-up inbound signing secret (docker/e2e-drive.mjs)"
+condition = "AND"
+paths = ['''docker/e2e-drive\.mjs$''']
+regexes = ['''e2e-inbound-signing-secret-0123456789abcdef''']
+
+[[allowlists]]
+description = "Unit test fixture: base64 of a 'for a test only' string (View Link route test)"
+condition = "AND"
+paths = ['''apps/web/src/app/v/\[token\]/route\.test\.ts$''']
+regexes = ['''Zm9yLWEtdGVzdC1vbmx5LW5vdC1hLXJlYWwtbGlu''']
