@@ -11,7 +11,7 @@ An **Installation** is one running Ziffr, with all its Workspaces. Its **Install
 
 A list on the left of every page, in groups, leads to the others. On a phone it is one **Installation** menu above the page. The old single Settings page is split into short pages, and its sections below keep their names:
 
-- **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed), each item opening the exact field or page, then a few headline numbers from the [Usage](#usage) totals and a line on [Health](#health).
+- **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
 - People: [**Users**](#users), everyone who signed up, and [**Workspaces**](#workspaces), with giving a trial more days.
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
 - Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), the [Mailbox](#mailbox-for-replies), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo) and the Feedback prompt.
@@ -116,6 +116,8 @@ The password is a secret. Once saved, the page never shows it again, not even it
 ## An address of its own
 
 Whoever runs the server can give these pages an **Admin Address**, such as `https://admin.example.com`, and restrict who reaches it, for example to a private network. The pages then answer only there; on Ziffr's ordinary address they are "not found". The Admin Address serves signing in and these pages, nothing else of Ziffr, so you sign in there separately and **Open Ziffr** leads back. **Installation settings** in your menu takes you to it. How to set it up is in the [self-hosting guide](../guides/self-hosting.md#an-address-of-its-own-for-the-installation-settings). Without one, everything is where it was.
+
+At the Admin Address a change is accepted only from its own pages, and every page there tells browsers not to keep it, not to index it and not to show it inside another site. Typing a wrong name to confirm something is refused after ten tries in an hour; each refusal is a line in the Audit.
 
 A Practice Workspace made or started over at the Admin Address opens on Ziffr's ordinary address: choose it in the Workspace switcher.
 

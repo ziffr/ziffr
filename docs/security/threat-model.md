@@ -326,6 +326,21 @@ Home lists, apart from what is counted, missed targets of Metrics the person own
 - **The write takes one opaque key.** Its shape and length are checked, then it must be one of the items this person is shown right now; a key for a Metric or Alert that is not theirs or not seen, or a miss that has since changed, is refused in the same words. A new miss or firing has another key and shows again. A person keeps at most 1000 (counted in the database under a lock); the rows go when the person leaves the Workspace or is erased (`person_references`).
 - **Not covered:** a Metric Owner whose Metric a Share has since ended is no longer shown it; their old dismissal rows stay until the Metric goes, and name nothing.
 
+### Deleting your account (spec 0071)
+
+A person deletes their own account (sign-in and details; never a Workspace) in their profile settings. The harm to prevent: someone else deleting a person, a stolen session doing it unnoticed, and a Workspace left without an Owner.
+
+- **Who can ask.** Only the person themself, signed in. `personOnly` (`account-deletion.ts`) refuses a key, a Feed and anyone else's id; no Admin and no Installation Admin can do it for someone else. Refused in the demo.
+- **Fresh check.** Asking sends a six-digit code to the person's address, asked for even in a session that is already open, so a stolen session alone cannot delete. The code is stored only as a hash, works 30 minutes and ends after five wrong tries; each try is spent before the comparison (compare-and-set on the tries), and the comparison is constant-time. Without email set up, nothing can be requested.
+- **Rate limit.** One code a minute (claimed in the update itself, so two requests at once send one) and five a day. The row that holds the count stays after keeping the account, so asking, keeping and asking again does not get more codes. The table is for the service role only.
+- **The core decides, twice.** Which way it goes (at once, or 7 days later when a Workspace is shared) is decided in the core when asked and again when the job runs, never by the browser. A person who owns a Workspace is refused both times: there is no automatic succession, so nobody gains ownership without a person choosing it (Transfer ownership). The only Installation Admin of an Installation other people use is refused too. A refusal ends the request, records its reason and emails the person; nothing is erased.
+- **Keeping it.** During the 7 days the account works. **Keep my account** needs only the signed-in session; the emailed link leads there, so a link alone changes nothing.
+- **The job.** One run at a time per person (a lease claimed in the update). It signs the person out everywhere, removes them from each Workspace through the hand-over of removing a member (an Owner who remains takes over what they owned; the hand-over refuses inside its own row lock if the person became an Owner meanwhile), then `erasePerson`. Every step can run twice, a failed run is retried, and the Installation audit keeps ids only, never a name or an address.
+- **Erased.** Name, address, phone number, chat handles, sign-in, sessions, keys, connections, Personal Webhooks, preferences and Alerts. A Workspace nobody else is in is deleted with its key first (spec 0028).
+- **What stays, and why.** Values, Threads, approvals and versions stay, shown as "Deleted person", because colleagues' record must stay complete. The Audit Log keeps the name until its entries expire (730 days by default), because it is the record of who changed who may see or do what. Text people typed that copied the name, Snapshots and messages already sent stay as written. Backups made before the deletion hold the data until they are deleted (the Installation's retention period).
+- **The address for the last email** is kept sealed from the start of the job and removed once the email is sent, or after 7 days at the latest.
+- **Accepted:** deleting and signing up again with the same address gives a new person and a new trial; nothing is kept to recognise it.
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.

@@ -5,7 +5,6 @@
 // it is the Slide-over and a card is tapped. It draws only what the page holds of the person (series it lacks are fetched
 // through the core, for Metrics they see), and adding goes through the caller, to the same placeWidget as before.
 import { useMemo, useState, useTransition } from "react";
-import Link from "next/link";
 import { GripVertical, Info, Plus, Search, Sigma, StickyNote, Trash2 } from "lucide-react";
 import { tellApart } from "@ziffr/core/metric-names";
 import { inUse } from "@ziffr/core/metric-row";
@@ -35,6 +34,7 @@ import { WhenVisible } from "./template-browser";
 import { TemplateMenu } from "./template-menu";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
+import { PhoneAwareLink } from "@/components/phone-menu";
 
 /** The height of a card's picture where two cards stand side by side. */
 const PICTURE = 112;
@@ -185,7 +185,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
             </NativeSelect>
           </label>
         ) : (
-          <p className="text-sm text-muted-foreground">No metrics yet. <Link href="/metrics/new" className="underline">Describe your first one</Link>; metrics teammates share with you show up here too.</p>
+          <p className="text-sm text-muted-foreground">No metrics yet. <PhoneAwareLink plain href="/metrics/new" className="underline">Describe your first one</PhoneAwareLink>; metrics teammates share with you show up here too.</p>
         )}
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />

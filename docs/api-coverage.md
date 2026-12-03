@@ -355,6 +355,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
+- `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
+- `cancelWorkspaceDeletion` (workspace-deletion-request.ts): cancelling a waiting deletion is an Owner's or Admin's own act at the screen (spec 0084)
+- `requestWorkspaceDeletionAsAdmin` (workspace-deletion-request.ts): an Installation Admin's request, with the name typed; Installation administration, never a key (spec 0084)
 - `offerBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `acceptBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `declineBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
@@ -653,3 +656,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
 - `scheduleAroundToday` (schedule-now.ts): the Schedule for the week around today that Home, the menu badge and the Metrics list share in one request; a program reads the Schedule itself (spec 0080)
 - `metricListMarks` (metric-list-marks.ts): the Due or Late chip and open-action count on the Metrics list rows; a program reads the same from the Schedule and the actions endpoint (spec 0080)
+- `typedNameMatches` (installation-typed-name.ts): the typed-name check of the Installation admin pages, which no API or MCP route reaches (spec 0084)

@@ -1,7 +1,16 @@
 // What of an email reply is read (spec 0004, spec 0064; GLOSSARY: Delivery, Correction): HTML as text, the words
 // written now, and a "Correction:" line, case by case, and how long a long message may take.
 import { parseReply } from "./connectors/types";
-import { newText, noteFrom, stripHtml } from "./reply-cleaning";
+import { isSentFrom, newText, noteFrom, stripHtml } from "./reply-cleaning";
+
+describe("isSentFrom", () => {
+  it.each(["Von meinem iPhone gesendet", "Sent from my iPhone", "Gesendet von meinem iPad", "Get Outlook for iOS"])("takes %s for a mail app's line", (line) => {
+    expect(isSentFrom(line)).toBe(true);
+  });
+  it.each(["Sent from my desk: 42", "Sent from my laptop: October is right", "Inviato da Marco: il numero è giusto", "Sent from my office near the harbour today"])("does not take %s", (line) => {
+    expect(isSentFrom(line)).toBe(false);
+  });
+});
 
 describe("stripHtml", () => {
   it.each([
@@ -43,6 +52,12 @@ describe("newText", () => {
     ["12\n--  Original Message\nold", "12"],
     ["12\nFrom: Ziffr", "12"],
     ["From: the shop, 12", "From: the shop, 12"],
+    ["12\nOn Thu, Dec 3, 2026 at 9:00 AM Ziffr <z@x>\nwrote:\n> 7", "12"],
+    ["12\nAm Do., 3. Dez. 2026 um 09:00 Uhr schrieb Ziffr\n<z@x>:\n> 7", "12"],
+    ["> old\n\n12", "12"],
+    ["On Tue Ziffr wrote:\n> old\n\n12\n-- \nAnn", "12"],
+    ["​12 ", "12"],
+    ["> old\n", ""],
   ])("of %j is %j", (text, now) => {
     expect(newText(text)).toBe(now);
   });

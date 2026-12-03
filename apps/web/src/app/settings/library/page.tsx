@@ -2,6 +2,7 @@
 // Workspace keep here, in one place under Workspace settings: View Designs, Analysis Recipes and the Playground to write one, with the
 // ways on to Themes and Packs. Who sees what is as it was on the Analyze page: everyone in the Workspace sees the designs and recipes
 // they may see; Owners and Admins add, change and remove, and only they are shown the way into the Playground.
+import { PhoneAwareLink } from "@/components/phone-menu";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
@@ -35,7 +36,7 @@ export default async function LibraryPage() {
         <RecipesSection writes={writes} />
         <section aria-labelledby="library-more">
           <h2 id="library-more" className="mb-1 text-base font-medium">Themes and Packs</h2>
-          <p className="text-sm text-muted-foreground">Colors and fonts are on the <Link href="/themes" className="underline underline-offset-2 hover:text-foreground">Themes</Link> page. Ready-made designs, recipes and templates come in <Link href="/settings/packs" className="underline underline-offset-2 hover:text-foreground">Packs</Link>.</p>
+          <p className="text-sm text-muted-foreground">Colors and fonts are on the <Link href="/themes" className="underline underline-offset-2 hover:text-foreground">Themes</Link> page. Ready-made designs, recipes and templates come in <PhoneAwareLink plain href="/settings/packs" className="underline underline-offset-2 hover:text-foreground">Packs</PhoneAwareLink>.</p>
         </section>
       </div>
     </>

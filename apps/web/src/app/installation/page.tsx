@@ -12,6 +12,7 @@ import { PANEL_PAGES, panelPath, sectionPath } from "@/lib/panel-routes";
 import { installationClaimed, isInstallationAdmin, prepareSetupCode } from "@ziffr/core/installation-admins";
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
 import { installationSettingsView } from "@ziffr/core/installation-settings";
+import { installationNeeds } from "@ziffr/core/installation-needs";
 import { installationUsage, type UsageDay } from "@ziffr/core/installation-usage";
 import { PageHeader } from "@/components/page-header";
 import { ClaimForm } from "./claim";
@@ -26,14 +27,23 @@ const figure = (d: UsageDay | undefined, key: string): number | null => (d && ty
 /** All values recorded on a day, from every Source, or null when the day has no such figure. */
 const valuesOf = (d: UsageDay | undefined): number | null => (d && VALUE_KEYS.some((k) => typeof d[k] === "number") ? VALUE_KEYS.reduce((s, k) => s + (typeof d[k] === "number" ? (d[k] as number) : 0), 0) : null);
 
-/** One headline number with how it moved over the days the totals cover. */
-function Headline({ label, now, before }: { label: string; now: number | null; before: number | null }) {
+/** A small line of one figure over the days the totals cover; days without it are skipped. Decorative: the words say it. */
+function Trend({ points }: { points: number[] }) {
+  if (points.length < 2) return null;
+  const lo = Math.min(...points), hi = Math.max(...points), span = hi - lo || 1;
+  const xy = points.map((v, i) => `${((i / (points.length - 1)) * 100).toFixed(1)},${(22 - ((v - lo) / span) * 20).toFixed(1)}`).join(" ");
+  return <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="mt-2 h-6 w-full text-primary" aria-hidden="true"><polyline points={xy} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
+}
+
+/** One headline number with how it moved over the days the totals cover, and its small trend. */
+function Headline({ label, now, before, points }: { label: string; now: number | null; before: number | null; points: number[] }) {
   const change = now !== null && before !== null ? now - before : null;
   return (
     <li className="rounded-[var(--radius-card)] border border-border p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="fig text-2xl">{now === null ? "·" : n(now)}</p>
       {change !== null && change !== 0 && <p className="text-xs text-muted-foreground">{change > 0 ? "Up" : "Down"} {n(Math.abs(change))} over {"the last week"}</p>}
+      <Trend points={points} />
     </li>
   );
 }
@@ -44,7 +54,7 @@ export default async function InstallationPage() {
   if (!actor) redirect("/login?next=/installation");
   if (await isInstallationAdmin(actor)) {
     const version = ziffrVersion();
-    const [health, view, days] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor)]);
+    const [health, view, days, wants] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor)]);
     // What needs the people who run this Installation, from what Ziffr records anyway; each links to the exact field.
     const needs: { key: string; words: string; href: string }[] = [];
     const mail = view.sections.find((s) => s.id === "mail");
@@ -54,14 +64,21 @@ export default async function InstallationPage() {
     if (failed > 0) needs.push({ key: "failed", words: `${n(failed)} ${failed === 1 ? "message" : "messages"} failed for good in the last 24 hours.`, href: panelPath("health", "messages-heading") });
     const jobs = health.jobs.filter((j) => (j.failed ?? 0) > 0);
     if (jobs.length) needs.push({ key: "jobs", words: `Background jobs that failed in the last 7 days: ${jobs.map((j) => j.name).join(", ")}.`, href: panelPath("health", "jobs-heading") });
+    const plural = (k: number, one: string, many: string) => `${n(k)} ${k === 1 ? one : many}`;
+    if (wants.trialsEnding > 0) needs.push({ key: "trials", words: `${plural(wants.trialsEnding, "trial ends", "trials end")} within 7 days.`, href: "/installation/workspaces?filter=trial_ending" });
+    if (wants.neverSignedIn > 0) needs.push({ key: "never", words: `${plural(wants.neverSignedIn, "person signed up", "people signed up")} more than a day ago and never signed in.`, href: "/installation/users?filter=never_signed_in" });
+    // The Deletions page is still to come (spec 0084): until then these open Users.
+    if (wants.deletionsWaiting > 0) needs.push({ key: "deleting", words: `${plural(wants.deletionsWaiting, "account deletion waits", "account deletions wait")} for its day.`, href: panelPath("users") });
+    if (wants.deletionsFailed > 0) needs.push({ key: "delfailed", words: `${plural(wants.deletionsFailed, "account deletion was", "account deletions were")} refused or failed.`, href: panelPath("users") });
     const last = days.at(-1);
+    const trend = (get: (d: UsageDay) => number | null) => days.slice(-30).map(get).filter((v): v is number => v !== null);
     const week = days.length > 7 ? days[days.length - 8] : days[0];
     const targets = Object.fromEntries(["admins", "practice", "encryption", "changes", "announcements", "mail", "replies", "mailbox", "telegram", "slack", "teams", "sending", "keep", "limits", "trial_limits", "trials", "usage", "slides", "marketplace", "bots", "demo", "feedback"].map((id) => [id, sectionPath(id)!]));
     return (
       <PanelShell current="overview" title="Overview" sub={`What needs you, and how this Ziffr is used. Only Installation Admins see this page.${version ? ` This is Ziffr ${version}.` : ""}`}>
         <LegacyAnchor targets={targets} />
         {!(await atAdminAddress()) && <DesktopOnly path="/installation" />}
-        <div className="max-w-3xl space-y-10 text-sm">
+        <div className="max-w-5xl space-y-10 text-sm">
           <section aria-labelledby="needs-heading" className="space-y-3">
             <h2 id="needs-heading" className="text-lg font-medium">Needs you</h2>
             {needs.length ? (
@@ -74,11 +91,12 @@ export default async function InstallationPage() {
             <h2 id="numbers-heading" className="text-lg font-medium">Numbers</h2>
             {last ? (
               <>
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Headline label="Workspaces" now={figure(last, "workspaces")} before={figure(week, "workspaces")} />
-                  <Headline label="People" now={figure(last, "people")} before={figure(week, "people")} />
-                  <Headline label="Metrics" now={figure(last, "metrics")} before={figure(week, "metrics")} />
-                  <Headline label={`Values on ${last.day}`} now={valuesOf(last)} before={valuesOf(week)} />
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <Headline label="Users" now={figure(last, "people")} before={figure(week, "people")} points={trend((d) => figure(d, "people"))} />
+                  <Headline label="Workspaces" now={figure(last, "workspaces")} before={figure(week, "workspaces")} points={trend((d) => figure(d, "workspaces"))} />
+                  <Headline label="Active Workspaces (7 days)" now={figure(last, "workspaces_active_7d")} before={figure(week, "workspaces_active_7d")} points={trend((d) => figure(d, "workspaces_active_7d"))} />
+                  <Headline label="Trials running" now={figure(last, "workspaces_trial")} before={figure(week, "workspaces_trial")} points={trend((d) => figure(d, "workspaces_trial"))} />
+                  <Headline label={`Values on ${last.day}`} now={valuesOf(last)} before={valuesOf(week)} points={trend(valuesOf)} />
                 </ul>
                 <p className="text-muted-foreground">Counts only, from the daily Usage totals. <Link href={panelPath("usage")} className={LINK}>All days</Link></p>
               </>

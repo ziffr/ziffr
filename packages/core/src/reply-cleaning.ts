@@ -2,26 +2,79 @@
 // was written now, which lines are a greeting or a signature, and a note's words as they may be kept. Pure. The words
 // are in the Answer Languages' word files, so a language is data.
 import { wordsFor } from "./numbers/period-words";
-import type { AnswerWords } from "./numbers/languages";
+import { ANSWER_LANGUAGES, type AnswerWords } from "./numbers/languages";
 
-/** What the person wrote now: the text above the quoted message ("On … wrote:", "> …", "-----Original Message-----",
- * the German "Am … schrieb") and above a signature ("-- "), at most 5,000 characters. */
-export function newText(text: string): string {
-  const out: string[] = [];
-  for (const line of String(text).replace(/\r\n?/g, "\n").split("\n")) {
-    if (/^>/.test(line) || /^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || namesTheQuoted(line) || /^From: .+/i.test(line) && out.length > 0) break;
-    out.push(line);
-  }
-  return out.join("\n").trim().slice(0, 5000);
+/** Characters that show nothing and so hide a number from its reader: zero-width space, left-to-right and right-to-left
+ * marks, the word joiner, the byte order mark. A non-breaking space is a space. */
+const INVISIBLE = /[\u200b\u200e\u200f\u2060\ufeff]/g;
+/** Direction overrides and isolates: next to a digit they make a sender see another number than the one the text holds ("\u202e21" shows as 12). */
+const DIRECTION = /[\u202a-\u202e\u2066-\u2069]/;
+/** Ziffr's own words that a reply never holds: a Prompt, a refusal, a reply address. Text below a quote that has them is the quote, not a reply. */
+const OWN_WORDS = /for example 12\.5|What was .{1,200} for |Reply with just the number|reply\+[A-Za-z0-9_-]{32}/i;
+
+/** Whether a line opens a signature or says where the quoted message begins. */
+function endsTheReply(line: string, next: string[]): boolean {
+  return /^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || namesTheQuoted(line, next);
 }
 
-/** Whether a line says whose message is quoted below: "On … wrote … :" or the German "Am … schrieb … :". */
-function namesTheQuoted(line: string): boolean {
+/** What the person wrote now: the text above the quoted message ("On … wrote:", "> …", "-----Original Message-----",
+ * the German "Am … schrieb") and above a signature ("-- "), at most 5,000 characters. A message that begins with the
+ * quoted one (an app that answers below it) has its words after the quoted block instead. */
+export function newText(text: string): string {
+  const reply = replyLines(text);
+  // A number with a direction override beside it may read differently to the sender: nothing is taken, so the person is asked.
+  // Only the words kept are tested: a mail app may put such marks around an address in the line it quotes.
+  return /\p{N}/u.test(reply) && DIRECTION.test(reply) ? "" : reply;
+}
+
+/** Every way a line ends, for the one splitter of replyLines and replyHtmlText: they must agree, or a line the quoting
+ * did not see could count as the reply. */
+const LINE_BREAK = /\r\n?|[\n\v\f\u0085\u2028\u2029]/;
+
+/** A mail header line ("From:", "Von:", …) that opens the header block of a quoted message. */
+const HEADER = /^(From|Von|Sent|Gesendet|Date|Datum|To|An|Cc|Subject|Betreff):/i;
+
+function replyLines(text: string): string {
+  const whole = String(text).slice(0, 100_000);
+  const lines = whole.replace(INVISIBLE, "").replace(/\u00a0/g, " ").split(LINE_BREAK);
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // "From: \u2026" with words above it, or followed by another header line (Outlook's block), opens the quoted message.
+    const header = /^(From|Von): .+/i.test(line) && (out.length > 0 || HEADER.test(lines[i + 1] ?? ""));
+    if (/^>/.test(line) || endsTheReply(line, lines.slice(i + 1, i + 3)) || header) break;
+    out.push(line);
+  }
+  const above = out.join("\n").trim();
+  // Ziffr's own Prompt or refusal above the cut is the quote, not a reply.
+  if (above) return OWN_WORDS.test(above) ? "" : above.slice(0, 5000);
+  // Nothing above the quote: the reply may stand below a real quoted block (">" lines), as in Thunderbird. Only the lines after
+  // the block's last ">" line count; with no such block, or words of Ziffr's own below it, nothing is taken.
+  let last = lines.length - 1;
+  while (last >= 0 && !/^>/.test(lines[last])) last--;
+  if (last < 0) return "";
+  const below: string[] = [];
+  for (let i = last + 1; i < lines.length; i++) {
+    if (endsTheReply(lines[i], lines.slice(i + 1, i + 3)) || /^(From|Von): .+/i.test(lines[i])) break;
+    below.push(lines[i]);
+  }
+  const reply = below.join("\n").trim();
+  return OWN_WORDS.test(reply) ? "" : reply.slice(0, 5000);
+}
+
+/** Whether a line, or the line and the one or two after it (a mail app wraps a long one, "On Thu … <a@b>" and "wrote:"),
+ * says whose message is quoted below: "On … wrote … :" or the German "Am … schrieb … :". */
+function namesTheQuoted(line: string, next: string[] = []): boolean {
   if (!/^(On|Am) /i.test(line)) return false;
-  const said = line.trimEnd();
+  return attribution(line) || attribution(`${line} ${next[0] ?? ""}`) || attribution(`${line} ${next[0] ?? ""} ${next[1] ?? ""}`);
+}
+
+function attribution(joined: string): boolean {
+  const said = joined.trim();
+  if (said.length > 300) return false;
   const before = said.slice(0, -1);
   // At least one character stands between the opening word and the verb.
-  return said.endsWith(":") && !/[\u2028\u2029]/.test(before) && / (wrote|schrieb)\b/i.test(before.slice(4));
+  return said.endsWith(":") && !/[\u2028\u2029\n]/.test(before) && / (wrote|schrieb)\b/i.test(before.slice(4));
 }
 
 /** HTML as plain text, for replies that have no text part. */
@@ -92,9 +145,20 @@ export function isSignature(line: string, languages: readonly string[], senderNa
   if (names.includes(plain)) return true;
   // A closing alone, or followed by the sender's name ("Best regards, Anna").
   if (replyWords(languages, "closings").some((c) => plain === c || names.some((n) => plain === `${c} ${n}` || plain === `${c}, ${n}`))) return true;
-  return replyWords(languages, "sentFrom").some((pattern) => {
+  return isSentFrom(line);
+}
+
+/** Whether a line is a mail app's own "Sent from my …", in any language: it is in the language of the phone, not of the
+ * Workspace. */
+export function isSentFrom(line: string): boolean {
+  // A real sentence that merely starts like the line ("Sent from my laptop: yes") has a digit or a colon.
+  if (line.length > SHORT || /[\p{N}:]/u.test(line)) return false;
+  const plain = plainLine(line);
+  return replyWords(Object.keys(ANSWER_LANGUAGES), "sentFrom").some((pattern) => {
     const [before, after] = pattern.split("…").map((p) => p.trim());
-    return plain.startsWith(`${before} `) && plain.endsWith(after);
+    if (!plain.startsWith(`${before} `) || !plain.endsWith(after)) return false;
+    // With no ending to the pattern, only the device's name may follow: at most three words.
+    return after !== "" || plain.slice(before.length).split(" ").filter(Boolean).length <= 3;
   });
 }
 
@@ -118,4 +182,38 @@ export function noteFrom(lines: readonly string[]): ReplyNote | null {
   if (!all.length) return null;
   const cut = all.length > NOTE_CHARS;
   return { text: all.slice(0, NOTE_CHARS).join("").trimEnd(), cut };
+}
+
+/** The tags of a message that hide their content from the eye. */
+const HIDING = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d])|opacity\s*:\s*0(?![.\d])|aria-hidden\s*=\s*["']?true|(?:^|\s)hidden(?=[\s=/]|$)/i;
+
+/** A reply's HTML as plain text, in which everything quoted (from the first blockquote or quote container on) has each line
+ * marked with "> ", as in a text part, so newText cuts it. Empty when any element is hidden: what the eye does not see
+ * must not become the value. At most 100,000 characters are read, in one pass over the tags that never searches a stretch twice. */
+export function replyHtmlText(html: string): string {
+  const text = html.slice(0, 100_000);
+  let cut = -1;
+  let close = -1;
+  for (let at = text.indexOf("<"); at >= 0; at = text.indexOf("<", at + 1)) {
+    // The next ">" is found once and kept while later "<" lie before it, so no stretch is searched twice.
+    if (close < at) {
+      close = text.indexOf(">", at + 1);
+      if (close < 0) break;
+    }
+    // A tag is at most 2,000 characters and starts with a letter; anything else is text.
+    if (close - at > 2000 || !/[a-z]/i.test(text[at + 1] ?? "")) continue;
+    const tag = text.slice(at + 1, close).toLowerCase();
+    // The quote opens here: what follows is marked as quoted and never read, so Ziffr's own hidden wordmark in the
+    // quoted Prompt is no reason to refuse; only the tags above the quote are checked.
+    if (tag.startsWith("blockquote") || tag.includes("gmail_quote") || tag.includes("divrplyfwdmsg") || tag.includes("appendonsend") || /type\s*=\s*["']?cite/.test(tag)) {
+      cut = at;
+      break;
+    }
+    if (HIDING.test(tag)) return "";
+    // A "<" inside this tag starts nothing.
+    at = close;
+  }
+  if (cut < 0) return stripHtml(text);
+  const quoted = stripHtml(text.slice(cut)).split(LINE_BREAK).map((l) => `> ${l}`).join("\n");
+  return `${stripHtml(text.slice(0, cut))}\n${quoted}`;
 }

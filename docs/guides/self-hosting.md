@@ -598,6 +598,8 @@ All of Ziffr's data is in the Postgres database: Metrics, values, dashboards, de
 
 **Deleted Workspaces and backups.** Deleting a Workspace, such as a trial that ended, destroys its Workspace Key first (spec 0028). Once a Workspace's data is sealed with that key (from spec 0028's step 1 on), the live database and every backup taken afterwards cannot open what is left of it. A backup taken before the deletion still holds the wrapped key, and `ZIFFR_SECRETS_KEY` still unwraps it, so that backup opens until it is itself deleted. A deleted Workspace is therefore unreadable in backups after the retention period: tell people your retention period (N days), and promise nothing stronger.
 
+**Deleted accounts.** A person can delete their own account (spec 0071). Their name, address, phone number, sign-in and connections are erased. Their values, comments and approvals stay as "Deleted person", so the record of the Workspace stays complete; the Audit Log keeps their name until its entries expire (`ZIFFR_KEEP_AUDIT_DAYS`, 730 days by default); backups made before the deletion hold their data until they are deleted, so tell people your retention period (N days) and promise nothing stronger. The last email to the person says the same and is sent only where email is set up.
+
 ## Changing keys
 
 Two keys can change without taking Ziffr down. Neither is on a schedule you must keep, but the first is cheap enough to do once a year, and both are for after an incident.
