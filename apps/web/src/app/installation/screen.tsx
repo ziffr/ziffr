@@ -3,9 +3,9 @@
 // thing the Installation talks to, its Installation Admins and what was changed. It gets no secret value from the
 // server, only whether one is set and at most its last four characters; the core checks every change again.
 import { useEffect, useState, useTransition } from "react";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
@@ -16,9 +16,9 @@ import type { InstallationAdminRow, InstallationEvent } from "@ziffr/core/instal
 import type { InstallationSettingsView, MailServerNameView, SectionView, SettingView, SlackSetupView } from "@ziffr/core/installation-settings";
 import type { WorkspaceLimitRow } from "@ziffr/core/workspace-limits-admin";
 import type { UsageDay, UsageKeyInfo } from "@ziffr/core/installation-usage";
+import { panelPath } from "@/lib/panel-routes";
 import { WorkspaceLimits } from "./workspace-limits";
 import { UsageSection } from "./usage";
-import { EncryptionSection } from "./encryption";
 import { AnnouncementsSection, type AnnouncementsKind } from "@/components/announcements-editor";
 import { createInstallationAnnouncement, deleteInstallationAnnouncement, setInstallationAnnouncementActive, updateInstallationAnnouncement } from "@/app/installation-actions";
 import { INSTALLATION_ANNOUNCEMENTS_ACTIVE_MAX } from "@ziffr/core/announcement-rules";
@@ -30,10 +30,6 @@ const INSTALLATION_ANNOUNCEMENTS: AnnouncementsKind = {
   intro: "One plain line above every screen, for a maintenance window or anything else everyone should read.",
   create: createInstallationAnnouncement, update: updateInstallationAnnouncement, setActive: setInstallationAnnouncementActive, remove: deleteInstallationAnnouncement,
 };
-import type { KeyProgress } from "@ziffr/core/workspace-key-progress";
-import { PracticeWorkspaceSection } from "./practice-workspace";
-import type { PracticeWorkspaceState } from "@ziffr/core/practice-workspace";
-import { NativeSelect } from "@/components/ui/native-select";
 
 /** The words the page uses for each kind of event of the Installation's audit. */
 const EVENT_WORDS: Record<string, string> = {
@@ -90,83 +86,49 @@ function Standing({ section }: { section: SectionView }) {
   return <span className={section.working ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]"}>{word}</span>;
 }
 
-/** The page's own list of sections: a side list from 768 px with the section you are reading marked, and on a phone one
- * "Section" menu that names it, so no row of tabs hides the current one. */
-function SectionNav({ items }: { items: { id: string; label: string }[] }) {
-  const [active, setActive] = useState(items[0]?.id ?? "");
-  const key = items.map((i) => i.id).join(",");
-  useEffect(() => {
-    // The section being read is the last one whose top has reached the upper third of the screen; at the page's end,
-    // the last one, which may be too short to get there.
-    const mark = () => {
-      const ids = key.split(",");
-      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      const passed = ids.filter((id) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= window.innerHeight * 0.3);
-      setActive((end ? ids.at(-1) : passed.at(-1)) ?? ids[0]);
-    };
-    mark();
-    window.addEventListener("scroll", mark, { passive: true });
-    return () => window.removeEventListener("scroll", mark);
-  }, [key]);
-  const go = (id: string) => { setActive(id); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); history.replaceState(null, "", `#${id}`); };
-  // On a phone the menu stays at the top while the page scrolls, so the section being read is always named.
+/** What the Replies section shows beside its form: the replies domain's MX records now, and the latest test. */
+type RepliesView = { mx: MxView | null; test: ReplyTestStatus };
+
+/** The sections of the settings that a page holds, in the order of `ids`, each with the extra data it needs. The
+ * server page loads only the data of the sections it shows (spec 0084 B1); every section still gets no secret value. */
+export function SettingsSections({ ids, view, limits, replies, usage, feedback }: { ids: string[]; view: InstallationSettingsView; feedback?: { at: string; words: string }[]; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; leaveOut: { workspaceId: string; name: string }[] } }) {
+  const shown = ids.flatMap((id) => view.sections.filter((s) => s.id === id));
   return (
-    <div className="sticky top-0 z-30 bg-background py-2 md:static md:min-w-0 md:py-0">
-      <label className="block md:hidden">
-        <span className="mb-1 block text-xs font-medium text-muted-foreground">Section</span>
-        <NativeSelect value={active} onChange={(e) => go(e.target.value)} className="w-full">
-          {items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
-        </NativeSelect>
-      </label>
-      <nav aria-label="Sections" className="hidden md:sticky md:top-20 md:block">
-        <ul className="flex flex-col gap-1">
-          {items.map((i) => (
-            <li key={i.id}><a href={`#${i.id}`} aria-current={i.id === active ? "location" : undefined} className={cn("flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius-control)] px-2 text-sm hover:bg-muted hover:text-foreground", i.id === active ? "bg-muted font-medium text-foreground" : "text-muted-foreground")}>{i.label}</a></li>
-          ))}
-        </ul>
-      </nav>
+    <div className="phone-fields min-w-0 space-y-12">
+      {shown.map((s) => <Section key={s.id} mailServer={s.id === "mailbox" ? view.mailServerName : undefined} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} mailboxSet={view.sections.some((x) => x.id === "mailbox" && x.working)} usage={s.id === "usage" && usage ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
     </div>
   );
 }
 
-/** The whole page: the sections in a side list, the Installation Admins, each section, and the latest changes. */
-/** What the Replies section shows beside its form: the replies domain's MX records now, and the latest test. */
-type RepliesView = { mx: MxView | null; test: ReplyTestStatus };
+/** The Announcements editor on its own page. */
+export function InstallationAnnouncements({ rows }: { rows: InstallationAnnouncementRow[] }) {
+  return <AnnouncementsSection rows={rows} kind={INSTALLATION_ANNOUNCEMENTS} />;
+}
 
-export function InstallationScreen({ app, practice, announcements, view, admins, events, limits, replies, usage, encryption, feedback }: { app: string | null; practice: PracticeWorkspaceState; announcements: InstallationAnnouncementRow[]; feedback: { at: string; words: string }[]; encryption: KeyProgress; view: InstallationSettingsView; admins: InstallationAdminRow[]; events: InstallationEvent[]; limits: WorkspaceLimitRow[]; replies: RepliesView; usage: { key: UsageKeyInfo | null; days: UsageDay[]; leaveOut: { workspaceId: string; name: string }[] } }) {
-  const items = [{ id: "admins", label: "Installation Admins" }, { id: "practice", label: "Practice Workspace" }, ...view.sections.map((s) => ({ id: s.id, label: s.title })), { id: "announcements", label: "Announcements" }, { id: "encryption", label: "Encryption" }, { id: "changes", label: "Changes" }];
+/** The latest changes to the Installation: who changed what, by the setting's name, never a value. */
+export function ChangesSection({ events }: { events: InstallationEvent[] }) {
   return (
-    <div className="space-y-8 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8 md:space-y-0">
-      <SectionNav items={items} />
-      <div className="phone-fields min-w-0 space-y-12">
-        <AdminsSection admins={admins} />
-        <PracticeWorkspaceSection state={practice} app={app} />
-        {view.sections.map((s) => <Section key={s.id} mailServer={s.id === "mailbox" ? view.mailServerName : undefined} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} mailboxSet={view.sections.some((x) => x.id === "mailbox" && x.working)} usage={s.id === "usage" ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
-        <AnnouncementsSection rows={announcements} kind={INSTALLATION_ANNOUNCEMENTS} />
-        <EncryptionSection progress={encryption} />
-        <section id="changes" aria-labelledby="changes-heading" className="scroll-mt-20 space-y-3">
-          <h2 id="changes-heading" className="text-lg font-medium">Changes</h2>
-          <p className="text-sm text-muted-foreground">Who changed what here, by the setting&apos;s name. Values are never recorded.</p>
-          {events.length ? (
-            <ul className="divide-y divide-border text-sm">
-              {events.map((e, i) => (
-                <li key={i} className="flex flex-wrap gap-x-2 py-2">
-                  <span className="font-medium">{e.actorName}</span>
-                  <span>{EVENT_WORDS[e.kind] ?? e.kind}</span>
-                  {e.subject && <span className={e.kind.startsWith("setting.") || e.kind.startsWith("practice_workspace.") || e.kind === "workspace.key_destroyed" || e.kind === "workspace.key_changed" || e.kind === "workspace.trial_extended" ? "min-w-0 break-all font-mono text-xs leading-5" : ""}>{e.subject}</span>}
-                  <RelativeTime at={e.at} className="ml-auto text-muted-foreground" />
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm">Nothing yet.</p>}
-        </section>
-      </div>
-    </div>
+    <section id="changes" aria-labelledby="changes-heading" className="scroll-mt-20 space-y-3">
+      <h2 id="changes-heading" className="text-lg font-medium">Changes</h2>
+      <p className="text-sm text-muted-foreground">Who changed what here, by the setting&apos;s name. Values are never recorded.</p>
+      {events.length ? (
+        <ul className="divide-y divide-border text-sm">
+          {events.map((e, i) => (
+            <li key={i} className="flex flex-wrap gap-x-2 py-2">
+              <span className="font-medium">{e.actorName}</span>
+              <span>{EVENT_WORDS[e.kind] ?? e.kind}</span>
+              {e.subject && <span className={e.kind.startsWith("setting.") || e.kind.startsWith("practice_workspace.") || e.kind === "workspace.key_destroyed" || e.kind === "workspace.key_changed" || e.kind === "workspace.trial_extended" ? "min-w-0 break-all font-mono text-xs leading-5" : ""}>{e.subject}</span>}
+              <RelativeTime at={e.at} className="ml-auto text-muted-foreground" />
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm">Nothing yet.</p>}
+    </section>
   );
 }
 
 /** The Installation Admins: who they are, adding one by address, removing one added here. */
-function AdminsSection({ admins }: { admins: InstallationAdminRow[] }) {
+export function AdminsSection({ admins }: { admins: InstallationAdminRow[] }) {
   const [email, setEmail] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -234,7 +196,7 @@ function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, fee
       {mailServer && <MailServerName name={mailServer} />}
       {slack && <SlackChecked slack={slack} section={section} />}
       {limits && <WorkspaceLimits rows={limits} pinned={section.settings.some((x) => x.source === "cloud")} />}
-      {section.settings.some((x) => x.name === "ZIFFR_FEEDBACK_MODE") && <p className="text-sm"><a href="/installation/feedback" className="underline underline-offset-2">Feedback waiting for review</a></p>}
+      {section.settings.some((x) => x.name === "ZIFFR_FEEDBACK_MODE") && <p className="text-sm"><a href={panelPath("feedback")} className="underline underline-offset-2">Feedback waiting for review</a></p>}
       {feedback && <FeedbackWords words={feedback} />}
       {replies && <RepliesSetup replies={replies} section={section} siteUrl={siteUrl} canSeal={canSeal} mailboxSet={mailboxSet} />}
     </section>

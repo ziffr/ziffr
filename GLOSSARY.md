@@ -741,7 +741,7 @@ A person known to a Workspace who has no login, such as a field worker or an out
 _Avoid_: External user, anonymous submitter
 
 **Deleted person**:
-What stays of a person who was erased because they deleted their account, where something still refers to them, such as a value, a Thread, an approval or the version history: no sign-in, no address and no name, only the name "Deleted person". A person nothing refers to is deleted entirely. The Audit Log keeps the name until its entries expire, and text that copied it, such as a typed sentence or a Snapshot, stays as written. A Deleted person joins no Workspace; the same address may sign up again, as a new person. Not a Contact, and not a person who only left a Workspace.
+What stays of a person who was erased because they deleted their account, where something still refers to them, such as a value, a Thread, an approval or the version history: no sign-in, no address and no name, only the name "Deleted person". A person nothing refers to is deleted entirely. The Audit Log keeps the name until its entries expire, and text that copied it, such as a typed sentence or a Snapshot, stays as written. A Deleted person joins no Workspace; the same address may sign up again, as a new person. Not a Contact, and not a person who only left a Workspace. "Account" in "delete your account" means a person's sign-in and details, never a Workspace; a person who owns a Workspace hands it over or deletes it first, and Ziffr never picks a new Owner.
 _Avoid_: Anonymised user, deactivated user, former user
 
 **Access Key**:

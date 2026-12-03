@@ -31,8 +31,12 @@ import { reachedWords, trialUsage, usageLine } from "@ziffr/core/trial-usage";
 import { setupLine } from "@ziffr/core/setup-guide";
 import { SetupLine } from "@/components/setup-line";
 import { OverLimitBar } from "@/components/over-limit-bar";
+import { AccountDeletionBar } from "@/components/account-deletion-bar";
+import { myAccountDeletion } from "@ziffr/core/account-deletion";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { Suspense } from "react";
+import { PhoneBlockGuard } from "@/components/phone-block-guard";
+import { phoneBlockOn } from "@/lib/phone-block";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { DemoRefusalLinks } from "@/components/demo-refusal";
@@ -60,6 +64,7 @@ import { PracticeBar } from "@/components/practice-bar";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
 import { installationHref } from "@ziffr/core/admin-address";
+import { panelHref } from "@/lib/panel-routes";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
@@ -89,6 +94,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </html>
     );
   }
+  // A phone at a Desktop-first page (spec 0055, #1915): the notice and nothing of the app, no reads of anyone's data.
+  if ((await headers()).get("x-ziffr-phone-block")) {
+    return <Plain bare appearance={await appearanceForPerson(null)} actions={null}><main className="px-4 py-10">{children}</main></Plain>;
+  }
   // The Admin Address (spec 0066) serves only signing in and the Installation's pages: no Workspace, nothing of the app.
   if (await atAdminAddress()) {
     const who = await signedInActor();
@@ -115,7 +124,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     const lines = user ? fromInstallation(await activeInstallationAnnouncements({ demo: false })) : [];
     // A Practice Workspace says so on every page (spec 0063), also in this frame; First Steps never runs in one.
     const practice = usesPack && (await isPracticeWorkspace(await currentWorkspaceId()).catch(() => false));
-    const startOver = practice && person && (await isInstallationAdmin({ personId: person })) ? installationHref("/installation#practice") : null;
+    const startOver = practice && person && (await isInstallationAdmin({ personId: person })) ? panelHref("practice") : null;
     return (
       <Plain bare appearance={await appearanceForPerson(person)} actions={null}
         lines={<>
@@ -172,7 +181,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
   const demoChanges = demo && demoChangesInEffect(settings);
-  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, releaseLists] = await Promise.all([
+  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, releaseLists, deletion] = await Promise.all([
     trial && !trial.ended ? trialUsage(actor) : null,
     // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
     // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
@@ -187,6 +196,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demoChanges ? switchableDashboardsOnce(actor) : null,
     // Release Lists (spec 0081) have a row in Settings for an Owner where Feature Access has them on; nobody else, never the demo.
     !demo && role === "owner" ? featureAccess(actor, "release_lists").then((a) => a.value === true, () => false) : false,
+    // A waiting deletion of this person's own account (spec 0071): its day and "Keep my account" on every page; never the demo.
+    demo ? null : myAccountDeletion(actor).catch(() => null),
   ]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
@@ -207,7 +218,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ) : null;
   const banners = (
     <>
-      {practice && <PracticeBar startOver={installationAdmin ? installationHref("/installation#practice") : null} />}
+      {practice && <PracticeBar startOver={installationAdmin ? panelHref("practice") : null} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} />
@@ -215,6 +226,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
       {overLimit && <OverLimitBar words={overLimit} />}
+      {deletion && <AccountDeletionBar now={deletion.path === "now"} day={new Date(deletion.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       {/* After signing in, once, on a phone (spec 0055): the demo is no sign-in, and an ended trial has nothing to come back
           to. It waits while the Setup line or the First Steps line asks for something. */}
       {!demo && !trial?.ended && <HomeScreenHint wait={setup.shown || firstSteps?.hidden === false} />}
@@ -238,6 +250,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {demo && offersTrials && <DemoRefusalLinks />}
         {feedback && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
+        {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         <ServiceWorker />
       </body>

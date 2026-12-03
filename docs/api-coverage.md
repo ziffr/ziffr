@@ -342,6 +342,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `requestAccess` (sharing.ts): asking an owner for access is a person's own request; through a key it would show which things exist
 - `setUsageDigest` (usage-digest.ts): one's own usage digest
 - `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
+- `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
+- `confirmAccountDeletion` (account-deletion.ts): confirms with the emailed code; the person's own choice, never a key (spec 0071)
+- `keepMyAccount` (account-deletion.ts): Keep my account, the person's own choice; never a key (spec 0071)
 
 ## app-only: Workspace and Installation administration
 

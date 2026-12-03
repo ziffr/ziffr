@@ -7,7 +7,7 @@ import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { slideEditorLicenseKey } from "@ziffr/core/slide-editor-license";
 import { signedInActor } from "@/lib/installation";
-import { installationHref } from "@ziffr/core/admin-address";
+import { panelHref } from "@/lib/panel-routes";
 
 /** Read on every request: a saved key works without a restart or a new build. */
 export const dynamic = "force-dynamic";
@@ -18,5 +18,5 @@ export async function GET() {
   const key = slideEditorLicenseKey((await settingsInEffect()).ZIFFR_TLDRAW_LICENSE_KEY);
   // Who asks matters only for the link; when that cannot be told, no link.
   const admin = await signedInActor().then((a) => (a ? isInstallationAdmin(a) : false)).catch(() => false);
-  return NextResponse.json({ key, admin, ...(admin ? { settings: installationHref("/installation#slides") } : {}) }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ key, admin, ...(admin ? { settings: panelHref("feature-access", "slides") } : {}) }, { headers: { "Cache-Control": "no-store" } });
 }
