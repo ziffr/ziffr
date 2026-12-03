@@ -581,6 +581,10 @@ _Avoid_: Quota, cap, allowance, plan
 What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: whoever wants Ziffr for free runs it themselves. Every Size has any number of members and every feature, except those Feature Access names. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
 _Avoid_: Plan, tier, package, edition, subscription
 
+**Billing Owner**:
+The one Owner whose account pays for a Workspace's Feature Access. It is recorded, starts as the person who created the Workspace (for an older Workspace, its earliest Owner) and moves only by consent: the Billing Owner offers it to another Owner, who accepts. Transferring ownership or changing a role never moves it. When the Billing Owner is no longer an Owner, features that need Feature Access are off until an Owner takes billing over the same way. Not an organisation: a shared pool of several Workspaces is a later spec.
+_Avoid_: Payer, billing contact
+
 **Feature Access**:
 What an account may use of a feature that is not in every Size, kept as keys that are either on or off, or a number (such as the Recipients it may tell). Ziffr Cloud sets it for each Size and, with a reason and an end date, for one account, and pushes it to every Installation; where an account has an override, the override replaces the Size's value. It is checked for the account that owns the Workspace, so every Workspace of that account shares it. When access is missing or has lapsed, what already exists keeps working and only what adds reach or updates something waits. Not a Workspace Limit, which counts Metrics, nor a Trial Limit, nor a Role, which says what a person may do inside a Workspace.
 _Avoid_: Entitlement, plan, tier, licence, permission
