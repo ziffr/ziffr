@@ -151,11 +151,14 @@ export function isSignature(line: string, languages: readonly string[], senderNa
 /** Whether a line is a mail app's own "Sent from my …", in any language: it is in the language of the phone, not of the
  * Workspace. */
 export function isSentFrom(line: string): boolean {
-  if (line.length > SHORT) return false;
+  // A real sentence that merely starts like the line ("Sent from my laptop: yes") has a digit or a colon.
+  if (line.length > SHORT || /[\p{N}:]/u.test(line)) return false;
   const plain = plainLine(line);
   return replyWords(Object.keys(ANSWER_LANGUAGES), "sentFrom").some((pattern) => {
     const [before, after] = pattern.split("…").map((p) => p.trim());
-    return plain.startsWith(`${before} `) && plain.endsWith(after);
+    if (!plain.startsWith(`${before} `) || !plain.endsWith(after)) return false;
+    // With no ending to the pattern, only the device's name may follow: at most three words.
+    return after !== "" || plain.slice(before.length).split(" ").filter(Boolean).length <= 3;
   });
 }
 

@@ -1,7 +1,16 @@
 // What of an email reply is read (spec 0004, spec 0064; GLOSSARY: Delivery, Correction): HTML as text, the words
 // written now, and a "Correction:" line, case by case, and how long a long message may take.
 import { parseReply } from "./connectors/types";
-import { newText, noteFrom, stripHtml } from "./reply-cleaning";
+import { isSentFrom, newText, noteFrom, stripHtml } from "./reply-cleaning";
+
+describe("isSentFrom", () => {
+  it.each(["Von meinem iPhone gesendet", "Sent from my iPhone", "Gesendet von meinem iPad", "Get Outlook for iOS"])("takes %s for a mail app's line", (line) => {
+    expect(isSentFrom(line)).toBe(true);
+  });
+  it.each(["Sent from my desk: 42", "Sent from my laptop: October is right", "Inviato da Marco: il numero è giusto", "Sent from my office near the harbour today"])("does not take %s", (line) => {
+    expect(isSentFrom(line)).toBe(false);
+  });
+});
 
 describe("stripHtml", () => {
   it.each([

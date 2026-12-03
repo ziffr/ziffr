@@ -149,6 +149,7 @@ describe("replies by email", () => {
     const { data: d } = await db().from("deliveries").select("reply_token").eq("action_id", actionId).eq("recipient_id", ben).single();
     const benMail = await emailOf(ben);
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Sent from my iPhone\r\n\r\nOn Thu, 3 Dec 2026 at 12:00, Ziffr wrote:\r\n> Is October right?" })))).toBe("empty");
+    expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Sent from my laptop: yes, October is right" })))).toBe("replied");
     const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${benMail}" subject:"Nothing was added"`)}`)).json() as { messages: { ID: string; Snippet: string }[] };
     expect(messages).toHaveLength(1);
     expect(messages[0].Snippet).toContain("no text above the quoted message");
