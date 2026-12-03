@@ -1,0 +1,58 @@
+// Feature Access's pure rules (spec 0081): how an override and a Size combine, expiry and lapse, the registry, and a check
+// that no code reads a key the registry does not define.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FEATURES, featureDefinition, featureValueFits, resolveFeature, UnknownFeatureKey } from "./feature-access";
+
+const now = new Date("2027-03-01T12:00:00Z");
+
+describe("resolveFeature", () => {
+  it("is off without a Size or an override", () => {
+    expect(resolveFeature("release_lists", { size: null, override: null }, now)).toMatchObject({ value: false, source: "none", lapsed: false });
+    expect(resolveFeature("release_list_recipients", { size: null, override: null }, now)).toMatchObject({ value: 0, source: "none" });
+  });
+  it("takes the Size's value, and a live override replaces it", () => {
+    expect(resolveFeature("release_list_recipients", { size: 10, override: null }, now)).toMatchObject({ value: 10, source: "size" });
+    expect(resolveFeature("release_list_recipients", { size: 10, override: { value: 3, endsAt: null } }, now)).toMatchObject({ value: 3, source: "override" });
+    expect(resolveFeature("release_lists", { size: false, override: { value: true, endsAt: "2027-04-01T00:00:00Z" } }, now)).toMatchObject({ value: true, source: "override" });
+  });
+  it("lets an ended override count for nothing and tells the lapse", () => {
+    const ended = { value: true, endsAt: "2027-02-01T00:00:00Z" };
+    expect(resolveFeature("release_lists", { size: null, override: ended }, now)).toMatchObject({ value: false, source: "none", lapsed: true });
+    expect(resolveFeature("release_lists", { size: true, override: ended }, now)).toMatchObject({ value: true, source: "size", lapsed: false });
+  });
+});
+
+describe("the registry", () => {
+  it("defines the first two keys, and reading another is an error", () => {
+    expect(Object.keys(FEATURES).sort()).toEqual(["release_list_recipients", "release_lists"]);
+    expect(() => featureDefinition("nope")).toThrow(UnknownFeatureKey);
+    expect(() => featureDefinition("constructor")).toThrow(UnknownFeatureKey);
+    expect(() => resolveFeature("__proto__", { size: null, override: null })).toThrow(UnknownFeatureKey);
+  });
+  it("takes values of the key's kind only", () => {
+    expect(featureValueFits("release_lists", true)).toBe(true);
+    expect(featureValueFits("release_lists", 1)).toBe(false);
+    expect(featureValueFits("release_list_recipients", 5)).toBe(true);
+    expect(featureValueFits("release_list_recipients", -1)).toBe(false);
+    expect(featureValueFits("release_list_recipients", 1.5)).toBe(false);
+    expect(featureValueFits("release_list_recipients", true)).toBe(false);
+  });
+  it("is the only place keys come from: every key read in the code is defined", () => {
+    const root = join(__dirname, "..", "..", "..");
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        if (n === "node_modules" || n === ".next" || n.startsWith(".")) continue;
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) && !p.endsWith("packages/core/src/feature-access.ts")) files.push(p);
+      }
+    };
+    for (const d of ["packages/core/src", "apps/web/src", "ee"]) { try { walk(join(root, d)); } catch { /* no such folder */ } }
+    const used = new Set<string>();
+    for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/\b(?:featureAccess|assertFeature|accountFeatureAccess)\(\s*[^,()]*,\s*"([^"]+)"/g)) used.add(m[1]);
+    for (const k of used) expect(Object.keys(FEATURES), `"${k}" is read but not defined`).toContain(k);
+  });
+});

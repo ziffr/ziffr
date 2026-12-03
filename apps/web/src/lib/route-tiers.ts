@@ -67,6 +67,7 @@ export const ROUTE_TIERS = {
   "/installation/users": "phone-ok",
   "/installation/workspaces": "phone-ok",
   "/installation/health": "phone-ok",
+  "/installation/feature-access": "phone-ok",
   "/team": "phone-ok",
   "/audit": "phone-ok",
   "/changes": "phone-ok",
