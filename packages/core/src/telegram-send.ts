@@ -89,7 +89,7 @@ export async function sendTelegramDelivery(id: number): Promise<SendResult> {
   if (error) throw new Error("The Telegram message could not be claimed for sending.");
   if (claim === "wait") return "waiting";
   if (claim !== "ok") return "skipped";
-  const text = await withApprovalNote(await withFormLink(String(d.body), d, String(process.env.ZIFFR_SITE_URL)), d, "telegram");
+  const text = await withApprovalNote(await withFormLink(String(d.body), d, String(process.env.ZIFFR_SITE_URL)), d, "telegram", String(process.env.ZIFFR_SITE_URL));
   const markup = await buttons(d);
   try {
     const sent = await callTelegram<{ message_id?: unknown; chat?: { id?: unknown } }>("sendMessage", {

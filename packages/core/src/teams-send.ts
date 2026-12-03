@@ -100,7 +100,7 @@ export async function sendTeamsDelivery(id: number): Promise<SendResult> {
   if (claim === "wait") return "waiting";
   if (claim !== "ok") return "skipped";
   const site = String(process.env.ZIFFR_SITE_URL);
-  const text = await withApprovalNote(await withFormLink(String(d.body), d, site), d, "teams");
+  const text = await withApprovalNote(await withFormLink(String(d.body), d, site), d, "teams", site);
   const card = teamsCardActivity({ deliveryId: id, text, own: [site], ...(await cardParts(d)) });
   let went: { activity: string | null };
   try {

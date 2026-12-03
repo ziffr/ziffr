@@ -14,9 +14,9 @@ import { approveValue, proposeValueCorrection, sendValueBack } from "@/app/workf
 
 type Mode = "choose" | "back" | "correct";
 
-export function ApprovalBar({ actionId, children, current }: { actionId: number; children?: ReactNode; current: number | null }) {
+export function ApprovalBar({ actionId, children, current, opensWith = "choose" }: { actionId: number; children?: ReactNode; current: number | null; /** The panel it opens with: a message's "send it back" link opens that one. */ opensWith?: Mode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("choose");
+  const [mode, setMode] = useState<Mode>(opensWith);
   const [comment, setComment] = useState("");
   const [value, setValue] = useState("");
   const [pending, start] = useTransition();
