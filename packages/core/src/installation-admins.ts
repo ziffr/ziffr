@@ -188,19 +188,20 @@ export function auditWords(raw: unknown): string {
 
 /** Records an event in the Installation's own audit: the person's name as it is now, the kind and what it was about
  * (a person's name or a setting's name, never a value). Best effort, like the Audit Log. */
-export async function recordInstallationEvent(by: string, kind: string, subject: string | null): Promise<void> {
+export async function recordInstallationEvent(by: string, kind: string, subject: string | null, networkAddress: string | null = null): Promise<void> {
   try {
-    await recordInstallationEventStrict(by, kind, subject);
+    await recordInstallationEventStrict(by, kind, subject, networkAddress);
   } catch (e) {
     console.error(`Installation audit: could not record ${kind} (${(e as { code?: string }).code ?? "error"})`);
   }
 }
 
 /** The same line, but a failed write throws: for a guard that must refuse when it cannot count (the typed-name cap). */
-export async function recordInstallationEventStrict(by: string, kind: string, subject: string | null): Promise<void> {
+export async function recordInstallationEventStrict(by: string, kind: string, subject: string | null, networkAddress: string | null = null): Promise<void> {
   const person = await personOf(by);
   const { error } = await db().from("installation_audit_events").insert({
     actor_id: String(by).slice(0, 64), actor_name: auditWords(String(person?.name ?? "Someone").trim()) || "Someone", kind, subject: subject === null ? null : auditWords(subject),
+    network_address: networkAddress ? networkAddress.slice(0, 64) : null,
   });
   if (error) throw error;
 }
