@@ -19,7 +19,7 @@ export function TrialBar({ daysLeft, endsAt, isOwner, keeps, usage }: { daysLeft
       <span className="hidden md:inline">Your trial ends {daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}, on {endsAt.slice(0, 10)}. {keeps ? "Your Workspace then stays." : <>Subscribe to keep it{isOwner ? <>, or take the <Link href="/settings/export" className="underline underline-offset-2 hover:text-foreground">Workspace Export</Link> and run Ziffr yourself</> : ""}.</>}</span>
       {/* Owners and Admins only (the core decides): what the trial has used of its limits, and any that is reached. */}
       {usage && <span className="hidden md:inline">{usage.line}.{usage.reached.length > 0 && <> {usage.reached.join(" ")}</>}</span>}
-      <Link href="/try" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-foreground -my-2 md:my-0 md:min-h-0">Try it</Link>
+      <Link href="/try" className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground -my-2 md:my-0 md:min-h-0 md:min-w-0">Try it</Link>
       <a href="/try/download" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-foreground -my-2 md:my-0 md:min-h-0">Download your values</a>
     </p>
   );
