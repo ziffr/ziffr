@@ -12,7 +12,6 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deliverEmailNotice } from "./deliveries";
 import { actingAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { typedNameMatches } from "./installation-typed-name";
 import { isPracticeWorkspace } from "./practice";
 import { ServerFault } from "./server-fault";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -41,13 +40,20 @@ async function whyNot(workspaceId: string): Promise<string | null> {
   return null;
 }
 
+/** True when `typed` is exactly `name`: the same letters, case and accents (Unicode-normalised), ignoring spaces at the ends.
+ * Local rather than the Installation's typed-name check, which is for Installation Admins only; an Owner asks here. */
+export function sameTypedName(typed: unknown, name: string): boolean {
+  if (typeof typed !== "string" || typed.length > 400 || !name.trim()) return false;
+  return typed.trim().normalize("NFC") === name.trim().normalize("NFC");
+}
+
 /** Counts a wrong name for the person and refuses once they have typed too many in the hour. */
 async function nameAttempts(personId: string, workspaceId: string, typed: unknown, name: string): Promise<void> {
   const since = new Date(Date.now() - 3_600_000).toISOString();
   const { count, error } = await db().from("installation_audit_events").select("id", { count: "exact", head: true }).eq("actor_id", personId.slice(0, 64)).eq("kind", "workspace.name_refused").gte("at", since);
   if (error) throw new ServerFault(FAILED);
   if ((count ?? 0) >= DELETION_NAME_TRIES_PER_HOUR) throw new Refused("Too many wrong names. Try again in an hour.");
-  if (!typedNameMatches(typed, name)) {
+  if (!sameTypedName(typed, name)) {
     await recordInstallationEvent(personId, "workspace.name_refused", workspaceId);
     throw new Refused("Type the Workspace's name exactly to confirm.");
   }

@@ -129,6 +129,33 @@ describe("replies by email", () => {
     expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "12.5" })), { submission: quiet() })).toBe("recorded");
     expect(await valuesOf(m.id)).toMatchObject([{ value: 12.5, source: "mail" }]);
   });
+  it("answers an empty Apple Mail reply (HTML, German signature) even when the number is already in, with the reply address", async () => {
+    const { m, d, annMail } = await promptFor();
+    expect(await receiveEmail(await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "12.5" })), { submission: quiet() })).toBe("recorded");
+    const html = `<html><body><div dir="ltr"><br></div><div dir="ltr">Von meinem iPhone gesendet</div><div dir="ltr"><br><blockquote type="cite">Am 03.12.2026 um 14:21 schrieb My numbers via Ziffr &lt;ziffr@ziffr.net&gt;:<br><br><div>What's the number for Field visits this week?</div></blockquote></div></body></html>`;
+    const raw = reply({ from: annMail, token: d.reply_token!, text: html }).replace("Content-Type: text/plain", "Content-Type: text/html");
+    expect(await receiveEmail(await parseInbound(raw), { submission: quiet() })).toBe("empty");
+    expect(await valuesOf(m.id)).toHaveLength(1);
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:"Not recorded"`)}`)).json() as { messages: { ID: string; Snippet: string }[] };
+    expect(messages).toHaveLength(1);
+    expect(messages[0].Snippet).toContain("it had no text above the quoted message");
+    const headers = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}/headers`)).json() as Record<string, string[]>;
+    expect(headers["Reply-To"]).toEqual([`reply+${d.reply_token}@${DOMAIN}`]);
+  });
+  it("answers an empty reply to a question, with the reply address", async () => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara, { name: "Revenue" });
+    const actionId = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ben, text: "Is October right?" });
+    const { data: d } = await db().from("deliveries").select("reply_token").eq("action_id", actionId).eq("recipient_id", ben).single();
+    const benMail = await emailOf(ben);
+    expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Sent from my iPhone\r\n\r\nOn Thu, 3 Dec 2026 at 12:00, Ziffr wrote:\r\n> Is October right?" })))).toBe("empty");
+    expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Sent from my laptop: yes, October is right" })))).toBe("replied");
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${benMail}" subject:"Nothing was added"`)}`)).json() as { messages: { ID: string; Snippet: string }[] };
+    expect(messages).toHaveLength(1);
+    expect(messages[0].Snippet).toContain("no text above the quoted message");
+    const headers = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}/headers`)).json() as Record<string, string[]>;
+    expect(headers["Reply-To"]).toEqual([`reply+${d!.reply_token}@${DOMAIN}`]);
+  });
   it("holds a reply, for the person to confirm, unless it reads as one sender", async () => {
     const { m, d, annMail } = await promptFor();
     const other = address("other");

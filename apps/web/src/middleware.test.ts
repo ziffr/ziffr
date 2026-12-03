@@ -108,3 +108,75 @@ describe("the headers only the middleware may set", () => {
     for (const name of OWN) expect(passedOn(res)).not.toContain(name);
   });
 });
+
+describe("the Admin Address (spec 0084 B2)", () => {
+  const on = () => { process.env.ZIFFR_ADMIN_URL = "https://admin.example.com"; process.env.ZIFFR_SITE_URL = "https://app.example.com"; };
+  afterEach(() => { delete process.env.ZIFFR_ADMIN_URL; delete process.env.ZIFFR_SITE_URL; });
+  const at = (host: string, path = "/installation", init: { method?: string; origin?: string; forwarded?: string; nonce?: string } = {}) =>
+    new NextRequest(`https://${host}${path}`, { method: init.method ?? "GET", headers: { host, cookie: "sb-x-auth-token=abc", ...(init.origin === undefined ? {} : { origin: init.origin }), ...(init.forwarded ? { "x-forwarded-host": init.forwarded } : {}), ...(init.nonce ? { "x-nonce": init.nonce } : {}) } });
+
+  it("sends the strict headers on a page there", async () => {
+    on();
+    const res = await middleware(at("admin.example.com"));
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-robots-tag")).toContain("noindex");
+    expect(res.headers.get("referrer-policy")).toBe("same-origin");
+    expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(res.headers.get("content-security-policy")).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
+  });
+
+  it("uses a new nonce each time", async () => {
+    on();
+    const a = (await middleware(at("admin.example.com"))).headers.get("content-security-policy");
+    const b = (await middleware(at("admin.example.com"))).headers.get("content-security-policy");
+    expect(a).not.toBe(b);
+  });
+
+  it("refuses a change with no, another or look-alike Origin, and takes its own in any spelling", async () => {
+    on();
+    for (const origin of [undefined, "null", "https://app.example.com", "https://admin.example.com.evil.test"]) {
+      const res = await middleware(at("admin.example.com", "/installation/users", { method: "POST", origin }));
+      expect(res.status).toBe(403);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+    for (const origin of ["https://admin.example.com", "https://ADMIN.example.com:443"]) {
+      expect((await middleware(at("admin.example.com", "/installation/users", { method: "POST", origin }))).status).not.toBe(403);
+    }
+  });
+
+  it("refuses a differing forwarded host and a look-alike host", async () => {
+    on();
+    expect((await middleware(at("admin.example.com", "/installation", { forwarded: "app.example.com" }))).status).toBe(404);
+    expect((await middleware(at("admin.example.com.", "/installation"))).status).toBe(404);
+    expect((await middleware(at("admin.example.com.evil.test", "/installation"))).status).toBe(404);
+  });
+
+  it("leaves the app's own address without these headers and answers not found for the panel", async () => {
+    on();
+    const page = await middleware(at("app.example.com", "/metrics"));
+    expect(page.headers.get("content-security-policy")).toBeNull();
+    expect((await middleware(at("app.example.com", "/installation"))).status).toBe(404);
+  });
+
+  it("sends the strict headers on the phone notice and on a computer's page with the phone block on", async () => {
+    on();
+    vi.stubEnv("ZIFFR_PHONE_BLOCK", "1");
+    try {
+      const mk = (ua: string) => new NextRequest("https://admin.example.com/installation/users", { headers: { host: "admin.example.com", cookie: "sb-x-auth-token=abc", "user-agent": ua } });
+      const phone = await middleware(mk("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"));
+      const computer = await middleware(mk("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15"));
+      for (const res of [phone, computer]) {
+        expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+        expect(res.headers.get("cache-control")).toBe("no-store");
+        expect(res.headers.get("x-robots-tag")).toContain("noindex");
+        expect(res.headers.get("referrer-policy")).toBe("same-origin");
+      }
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("does not let the browser choose the nonce", async () => {
+    on();
+    const res = await middleware(at("admin.example.com", "/installation", { nonce: "evil" }));
+    expect(res.headers.get("content-security-policy")).not.toContain("evil");
+  });
+});

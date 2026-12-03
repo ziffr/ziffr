@@ -2,8 +2,7 @@
 // the typed name and its cap, the seven days that nothing shortens, cancel, and the run that decides again.
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { cancelWorkspaceDeletion, DELETION_NAME_TRIES_PER_HOUR, requestWorkspaceDeletion, requestWorkspaceDeletionAsAdmin, runDueWorkspaceDeletions, runWorkspaceDeletion, workspaceDeletionNotice } from "./workspace-deletion-request";
-import { typedNameMatches } from "./installation-typed-name";
+import { cancelWorkspaceDeletion, DELETION_NAME_TRIES_PER_HOUR, requestWorkspaceDeletion, requestWorkspaceDeletionAsAdmin, runDueWorkspaceDeletions, runWorkspaceDeletion, sameTypedName, workspaceDeletionNotice } from "./workspace-deletion-request";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -12,11 +11,11 @@ async function ws(name = "Acme Ltd") { const w = await workspace(name); cleanups
 const row = async (id: string) => (await db().from("workspace_deletions").select("*").eq("workspace_id", id).maybeSingle()).data;
 const due = (id: string) => db().from("workspace_deletions").update({ requested_at: new Date(Date.now() - 8 * 86_400_000).toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).eq("workspace_id", id).throwOnError();
 
-describe("typedNameMatches", () => {
+describe("sameTypedName", () => {
   it("is exact apart from the ends", () => {
-    expect(typedNameMatches(" Acme Ltd ", "Acme Ltd")).toBe(true);
-    expect(typedNameMatches("acme ltd", "Acme Ltd")).toBe(false);
-    expect(typedNameMatches(5, "Acme Ltd")).toBe(false);
+    expect(sameTypedName(" Acme Ltd ", "Acme Ltd")).toBe(true);
+    expect(sameTypedName("acme ltd", "Acme Ltd")).toBe(false);
+    expect(sameTypedName(5, "Acme Ltd")).toBe(false);
   });
 });
 
