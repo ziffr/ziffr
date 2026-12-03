@@ -2,8 +2,10 @@
 // that no code reads a key the registry does not define.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { FEATURES, featureDefinition, featureValueFits, resolveFeature, UnknownFeatureKey } from "./feature-access";
+import { describe, expect, it, vi } from "vitest";
+import type { Actor } from "./actor";
+import type { CloudCaller } from "./cloud-api";
+import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, resolveFeature, UnknownFeatureKey } from "./feature-access";
 
 const now = new Date("2027-03-01T12:00:00Z");
 
@@ -54,5 +56,24 @@ describe("the registry", () => {
     const used = new Set<string>();
     for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/\b(?:featureAccess|assertFeature|accountFeatureAccess)\(\s*[^,()]*,\s*"([^"]+)"/g)) used.add(m[1]);
     for (const k of used) expect(Object.keys(FEATURES), `"${k}" is read but not defined`).toContain(k);
+  });
+});
+
+describe("without Ziffr Cloud", () => {
+  it("has everything on, even for a Workspace that has no Owner (no database is read)", async () => {
+    vi.stubEnv("ZIFFR_CLOUD_KEY", "");
+    const actor = { workspaceId: "w-none" } as unknown as Actor;
+    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "installation" });
+    expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: null, source: "installation" });
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("a push that is not valid", () => {
+  const caller = {} as CloudCaller;
+  const ov = (key: string, reason: string) => ({ key, value: true, reason, endsAt: null });
+  it("is an InvalidFeatureInput (the route answers 400), for a key twice and a blank reason", async () => {
+    await expect(setCloudFeatureAccount(caller, { account: "a", size: null, overrides: [ov("release_lists", "x"), ov("release_lists", "y")] })).rejects.toBeInstanceOf(InvalidFeatureInput);
+    await expect(setCloudFeatureAccount(caller, { account: "a", size: null, overrides: [ov("release_lists", "   ")] })).rejects.toBeInstanceOf(InvalidFeatureInput);
   });
 });

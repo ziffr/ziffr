@@ -43,6 +43,15 @@ export class FeatureUnavailable extends Forbidden {
   }
 }
 
+/** Thrown when Ziffr Cloud pushes something that is not valid (a key twice, a blank reason, a value that does not fit):
+ * the route answers 400. */
+export class InvalidFeatureInput extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidFeatureInput";
+  }
+}
+
 /** The definition of a key, or UnknownFeatureKey. */
 export function featureDefinition(key: string): FeatureDefinition {
   if (!Object.prototype.hasOwnProperty.call(FEATURES, key)) throw new UnknownFeatureKey(key);
@@ -120,9 +129,11 @@ export async function accountFeatureAccess(accountId: string, key: string, now =
 /** What the Workspace's account may use of a key. The Actor must belong to the Workspace; the answer carries no other
  * person's data. */
 export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
-  featureDefinition(key);
+  const def = featureDefinition(key);
+  // Without Ziffr Cloud every feature is on, whether or not the Workspace has an Owner.
+  if (!cloudEnabled()) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "installation", endsAt: null, lapsed: false };
   const account = await accountOf(actor.workspaceId);
-  // A Workspace without an Owner has no account: nothing is on, except where the Installation has no Ziffr Cloud.
+  // A Workspace without an Owner has no account: nothing is on.
   if (!account) return resolveFeature(key, { size: null, override: null }, now);
   return accountFeatureAccess(account, key, now);
 }
@@ -153,13 +164,10 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   const size = sizeName(input.size);
   const entries = Object.entries(input.values);
   if (entries.length > MAX_KEYS) throw new Error("Too many keys.");
-  for (const [k, v] of entries) if (!featureValueFits(k, v)) throw new Error(`The value of ${k} does not fit.`);
-  const del = await db().from("feature_access_sizes").delete().eq("size", size);
-  if (del.error) throw new Error("The Size could not be saved.");
-  if (entries.length) {
-    const { error } = await db().from("feature_access_sizes").insert(entries.map(([key, value]) => ({ size, key, value })));
-    if (error) throw new Error("The Size could not be saved.");
-  }
+  for (const [k, v] of entries) if (!featureValueFits(k, v)) throw new InvalidFeatureInput(`The value of ${k} does not fit.`);
+  // One transaction (a function in the database): the Size is never left half replaced.
+  const { error } = await db().rpc("feature_access_set_size", { p_size: size, p_values: input.values });
+  if (error) throw new Error("The Size could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.size_set", size);
 }
 
@@ -173,23 +181,21 @@ export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudF
   if (input.overrides.length > MAX_KEYS) throw new Error("Too many overrides.");
   const seen = new Set<string>();
   for (const o of input.overrides) {
-    if (!featureValueFits(o.key, o.value)) throw new Error(`The value of ${o.key} does not fit.`);
-    if (seen.has(o.key)) throw new Error(`${o.key} is named twice.`);
+    if (!featureValueFits(o.key, o.value)) throw new InvalidFeatureInput(`The value of ${o.key} does not fit.`);
+    if (seen.has(o.key)) throw new InvalidFeatureInput(`${o.key} is named twice.`);
     seen.add(o.key);
-    if (!o.reason.trim() || o.reason.length > 200 || /[\u0000-\u001f\u007f<>]/.test(o.reason)) throw new Error("A reason is plain text of 1 to 200 characters.");
-    if (o.endsAt !== null && Number.isNaN(Date.parse(o.endsAt))) throw new Error("endsAt is a time or null.");
+    if (!o.reason.trim() || o.reason.length > 200 || /[\u0000-\u001f\u007f<>]/.test(o.reason)) throw new InvalidFeatureInput("A reason is plain text of 1 to 200 characters.");
+    if (o.endsAt !== null && Number.isNaN(Date.parse(o.endsAt))) throw new InvalidFeatureInput("endsAt is a time or null.");
   }
   const person = await db().from("profiles").select("id").eq("id", input.account).maybeSingle();
   if (person.error) throw new Error("The account could not be read.");
   if (!person.data) throw new CloudNotFound();
-  const a = await db().from("feature_access_accounts").upsert({ person_id: input.account, size, set_at: new Date().toISOString() });
-  if (a.error) throw new Error("The account could not be saved.");
-  const del = await db().from("feature_access_overrides").delete().eq("person_id", input.account);
-  if (del.error) throw new Error("The account could not be saved.");
-  if (input.overrides.length) {
-    const { error } = await db().from("feature_access_overrides").insert(input.overrides.map((o) => ({ person_id: input.account, key: o.key, value: o.value, reason: o.reason.trim(), ends_at: o.endsAt })));
-    if (error) throw new Error("The account could not be saved.");
-  }
+  // One transaction (a function in the database): the account is never left half replaced.
+  const { error } = await db().rpc("feature_access_set_account", {
+    p_person: input.account, p_size: size,
+    p_overrides: input.overrides.map((o) => ({ key: o.key, value: o.value, reason: o.reason.trim(), endsAt: o.endsAt })),
+  });
+  if (error) throw new Error("The account could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.account_set", input.account);
 }
 

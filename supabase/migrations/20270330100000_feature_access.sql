@@ -34,3 +34,25 @@ alter table feature_access_sizes enable row level security;
 alter table feature_access_accounts enable row level security;
 alter table feature_access_overrides enable row level security;
 revoke all on table feature_access_sizes, feature_access_accounts, feature_access_overrides from public, anon, authenticated;
+
+-- A push replaces a Size's values or an account's overrides in one transaction, so a failed insert never leaves them
+-- half replaced. Called only by the core with the service role.
+create function feature_access_set_size(p_size text, p_values jsonb) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  delete from feature_access_sizes where size = p_size;
+  insert into feature_access_sizes (size, key, value) select p_size, e.key, e.value from jsonb_each(p_values) e;
+end $$;
+
+create function feature_access_set_account(p_person text, p_size text, p_overrides jsonb) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  insert into feature_access_accounts (person_id, size, set_at) values (p_person, p_size, now())
+    on conflict (person_id) do update set size = excluded.size, set_at = excluded.set_at;
+  delete from feature_access_overrides where person_id = p_person;
+  insert into feature_access_overrides (person_id, key, value, reason, ends_at)
+    select p_person, o->>'key', o->'value', o->>'reason', nullif(o->>'endsAt', '')::timestamptz from jsonb_array_elements(p_overrides) o;
+end $$;
+
+revoke all on function feature_access_set_size(text, jsonb), feature_access_set_account(text, text, jsonb) from public, anon, authenticated;
+grant execute on function feature_access_set_size(text, jsonb), feature_access_set_account(text, text, jsonb) to service_role;

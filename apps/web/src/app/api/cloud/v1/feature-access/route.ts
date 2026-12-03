@@ -3,28 +3,11 @@
 // (see cloud-route.ts), plain JSON of at most 4 KB, checked with zod: only keys the registry defines, values of the
 // kind the key has, plain-text reasons. Answers carry keys, values and account ids, nothing else.
 import { z } from "zod";
-import { cloudFeatureAccess, FEATURES, setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature-access";
+import { cloudFeatureAccess, setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature-access";
+import { Account, Size } from "@/lib/feature-access-schemas";
 import { cloudJson, cloudRoute } from "@/lib/cloud-route";
 
 const Query = z.object({ after: z.string().min(1).max(200).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }).strict();
-
-const plain = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\u0000-\u001f\u007f<>]+$/, "Plain text only.");
-const keys = Object.keys(FEATURES) as [keyof typeof FEATURES, ...(keyof typeof FEATURES)[]];
-const Key = z.enum(keys);
-const Value = z.union([z.boolean(), z.number().int().min(0).max(1_000_000_000)]);
-// A key's value must be of the key's kind: a flag takes true or false, a number a whole number.
-const fits = (key: keyof typeof FEATURES, value: boolean | number) => (FEATURES[key].kind === "flag" ? typeof value === "boolean" : typeof value === "number");
-
-const Size = z.object({
-  size: plain(60),
-  values: z.record(Key, Value).refine((v) => Object.entries(v).every(([k, x]) => fits(k as keyof typeof FEATURES, x as boolean | number)), "A value does not fit its key.").refine((v) => Object.keys(v).length <= 50),
-}).strict();
-
-const Account = z.object({
-  account: z.string().min(1).max(200),
-  size: plain(60).nullable(),
-  overrides: z.array(z.object({ key: Key, value: Value, reason: plain(200), endsAt: z.string().datetime().nullable() }).strict().refine((o) => fits(o.key, o.value), "A value does not fit its key.")).max(50),
-}).strict();
 
 /** One page of what Ziffr Cloud set: every Size's values and, by account, its Size and overrides. */
 export const GET = cloudRoute(async (caller, _body, req) => {
