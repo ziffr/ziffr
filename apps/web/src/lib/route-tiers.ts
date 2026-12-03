@@ -49,6 +49,7 @@ export const ROUTE_TIERS = {
   "/try/start": "phone-first",
   "/demo/confirm": "phone-first",
   "/oauth/authorize": "phone-first",
+  "/phone-notice": "phone-first",
 
   "/settings": "phone-ok",
   "/settings/alerts": "phone-ok",

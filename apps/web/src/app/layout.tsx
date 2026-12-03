@@ -35,6 +35,8 @@ import { AccountDeletionBar } from "@/components/account-deletion-bar";
 import { myAccountDeletion } from "@ziffr/core/account-deletion";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { Suspense } from "react";
+import { PhoneBlockGuard } from "@/components/phone-block-guard";
+import { phoneBlockOn } from "@/lib/phone-block";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { DemoRefusalLinks } from "@/components/demo-refusal";
@@ -90,6 +92,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <body className="min-h-screen bg-background font-sans antialiased">{children}<LegalFooter /></body>
       </html>
     );
+  }
+  // A phone at a Desktop-first page (spec 0055, #1915): the notice and nothing of the app, no reads of anyone's data.
+  if ((await headers()).get("x-ziffr-phone-block")) {
+    return <Plain bare appearance={await appearanceForPerson(null)} actions={null}><main className="px-4 py-10">{children}</main></Plain>;
   }
   // The Admin Address (spec 0066) serves only signing in and the Installation's pages: no Workspace, nothing of the app.
   if (await atAdminAddress()) {
@@ -243,6 +249,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {demo && offersTrials && <DemoRefusalLinks />}
         {feedback && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
+        {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         <ServiceWorker />
       </body>

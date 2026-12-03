@@ -25,6 +25,7 @@ import { createServerClient } from "@supabase/ssr";
 import { authSettings } from "@/lib/auth-settings";
 import { ownOrigins } from "@/lib/own-origins";
 import { adminRoute } from "@ziffr/core/admin-address";
+import { mayDifferOnPhone, phoneBlockOn, phoneBlocked } from "@/lib/phone-block";
 import { countsAsSignedIn, staleSessionCookies } from "@/lib/demo-only-session";
 import { DEMO_VISIT_COOKIE, newVisitId, visitCookieOptions, visitFromCookie, withCookie } from "@/lib/demo-visit-cookie";
 
@@ -58,12 +59,42 @@ function dropStaleSession<T extends NextResponse>(req: NextRequest, res: T): T {
 
 // The headers only this file sets, which the app then believes. Every one is removed first, so a browser cannot set it.
 // The matcher at the end names each too.
-const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack"];
+const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack", "x-ziffr-phone-block"];
 
 // The files the matcher's first entry leaves out. A path that ends like one can still render a page.
 const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|fonts\/|manifest\.webmanifest$|sw\.js$|offline\.html$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
 
+const PHONE_VARY = "User-Agent, Sec-CH-UA-Mobile";
+
+/** Runs for every request; the phone block (spec 0055, #1915) is the first thing it decides and the headers it needs are the last. */
 export async function middleware(req: NextRequest) {
+  const on = phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK);
+  const path = req.nextUrl.pathname;
+  // Off, nothing below runs: no rewrite and no header.
+  if (on && mayDifferOnPhone(req.method, path)) {
+    // Usability, not access control (phone-block.ts): the notice reads no data, and a computer gets the page as ever.
+    if (phoneBlocked({ on, method: req.method, path, mobileHint: req.headers.get("sec-ch-ua-mobile"), userAgent: req.headers.get("user-agent") })) {
+      const headers = new Headers(req.headers);
+      for (const name of OWN_HEADERS) headers.delete(name);
+      headers.set("x-ziffr-phone-block", path);
+      const to = req.nextUrl.clone();
+      to.pathname = "/phone-notice";
+      to.search = "";
+      // A rewrite, not a redirect: the address stays, so Copy link copies the real link. Answered 200 with the notice.
+      const res = NextResponse.rewrite(to, { request: { headers } });
+      res.headers.set("cache-control", "private, no-store");
+      res.headers.set("vary", PHONE_VARY);
+      return res;
+    }
+    // A computer asking for the same page: the answer must not be cached for a phone, nor the reverse.
+    const res = await handle(req);
+    res.headers.append("vary", PHONE_VARY);
+    return res;
+  }
+  return handle(req);
+}
+
+async function handle(req: NextRequest) {
   const headers = new Headers(req.headers);
   for (const name of OWN_HEADERS) headers.delete(name);
   const path = req.nextUrl.pathname;
@@ -173,5 +204,6 @@ export const config = {
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-no-count" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-first-steps" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-use-pack" }] },
+    { source: "/:path*", has: [{ type: "header", key: "x-ziffr-phone-block" }] },
   ],
 };
