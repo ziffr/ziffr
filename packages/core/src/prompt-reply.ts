@@ -24,7 +24,7 @@ import { askOnReply, closeQuestions, openProposals } from "./note-question";
 import { periodLabel } from "./periods";
 import { claimOffer, keepOffer, offeredValue, peekOffer, valueStamp, type StoredOffer } from "./reply-offers";
 import { readReply, type ReplyContext, type ReplyFigure, type ReplyOffer, type ReplyReading, type ReplyValue } from "./reply-reader";
-import type { ReplyNote } from "./reply-cleaning";
+import { isGreeting, isSignature, type ReplyNote } from "./reply-cleaning";
 import { openNames, openRows } from "./sealed-columns";
 import { isLocked, previewValue, submitValue, type SubmissionEffects, type SubmissionInput, type SubmissionResult } from "./submissions";
 import { tokenValid, type TokenRow } from "./tokens";
@@ -432,6 +432,12 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
 
 const nothing = (outcome: PromptReplyOutcome, subject = "", text = ""): PromptReplyReport => ({ outcome, subject, text, bare: true, changes: false });
 
+/** A mailed reply with no words of its own (nothing above the quote, only a signature): answered, with the same reply
+ * address, so the person is not left waiting. Other ways, and a preview, stay silent. */
+const noWords = (from: ReplyFrom, dry: boolean | undefined): PromptReplyReport => (from.source === "mail" && !dry
+  ? { outcome: "empty", subject: "Not recorded", text: "I got your reply, but it had no text above the quoted message. Answer with just the number, for example 12.5.", invites: true, changes: false }
+  : nothing("empty"));
+
 // The offer still open for this message, which the reply closes (a look at a Held Reply leaves it), with its figure.
 async function openOffer(r: Run): Promise<{ figure: number; value: number; words: string; noteId: number } | null> {
   const stored: StoredOffer | null = r.mode.dry ? await peekOffer(r.d.workspace_id, r.d.id) : await claimOffer(r.d.workspace_id, r.d.id);
@@ -444,6 +450,9 @@ async function openOffer(r: Run): Promise<{ figure: number; value: number; words
 }
 
 async function report(r: Run): Promise<PromptReplyReport> {
+  // Only a greeting or a signature (a bare "Sent from my iPhone"): the person wrote nothing of their own.
+  const langs = r.context.languages ?? ["en"];
+  if (r.from.source === "mail" && r.text.split("\n").every((l) => !l.trim() || isGreeting(l.trim(), langs) || isSignature(l.trim(), langs))) return noWords(r.from, r.mode.dry);
   const offer = await openOffer(r);
   const reading = readReply(r.text, {
     ...r.context, figures: r.figures.map((f) => readerFigure(f, r.combined)), email: r.from.source === "mail", numbered: r.combined,
@@ -473,7 +482,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
       if (!r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id);
       return nothing("closed");
     }
-    case "nothing": return reading.yes ? nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to.") : nothing("empty");
+    case "nothing": return reading.yes ? nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to.") : noWords(r.from, r.mode.dry);
   }
 }
 
@@ -554,7 +563,7 @@ export async function takePromptReply(d: PromptDelivery, text: string, from: Rep
   if (!d.combined) {
     const { data: prompt } = await db().from("prompts").select("id, source, metric_id, submitter_id").eq("id", d.prompt_id!).eq("workspace_id", d.workspace_id).maybeSingle();
     if (!prompt || prompt.submitter_id !== d.recipient_id) return nothing("unknown_token");
-    if (!text) return nothing("empty");
+    if (!text) return noWords(from, mode.dry);
     // What this Delivery offered: the Source its own message asked to be answered on. With several ways a Prompt has one
     // Delivery per way, and each takes the reply of its own way only (prompt-ways.ts).
     if ((await answerSourceOf(d, prompt.source)) !== from.source) {
@@ -565,7 +574,7 @@ export async function takePromptReply(d: PromptDelivery, text: string, from: Rep
       return { outcome: "form_link", subject: "Your value was not recorded", text: why, link: form, changes: false };
     }
   }
-  if (!text) return nothing("empty");
+  if (!text) return noWords(from, mode.dry);
   const figures = await figuresFor(d, from.source);
   if (!figures) return nothing("unknown_token");
   if (d.combined && !figures.some((f) => f.closedWhy === null)) return { outcome: "form_link", subject: "Your values were not recorded", text: "Nothing in this message takes a reply any more. Open the link in the message, or open Ziffr.", changes: false };

@@ -46,6 +46,31 @@ describe("a number as a person writes it", () => {
   it.each(["figures for 2020", "2000 EUR", "about 2000", "Hi, 2000"])("asks back on a yearly Metric for %j", (text) => {
     expect(readAnswer(text, { style: "1,234.5", today: "2026-12-03", period: "year", yearStart: 1, promptPeriod: "2026-01-01" }).ok).toBe(false);
   });
+  const answer = (text: string, period: "day" | "week" | "month" | "quarter" | "year", today = "2026-12-03") =>
+    readAnswer(text, { style: "1,234.5", today, period, yearStart: 1, promptPeriod: { day: "2026-12-02", week: "2026-11-30", month: "2026-11-01", quarter: "2026-07-01", year: "2026-01-01" }[period] });
+  it.each(["day", "week", "month"] as const)("takes a far year beside filler on a %s Metric", (period) => {
+    expect(answer("about 2000", period)).toMatchObject({ ok: true, value: 2000 });
+  });
+  it.each(["quarter", "year"] as const)("asks back for a far year beside filler on a %s Metric", (period) => {
+    expect(answer("about 2000", period).ok).toBe(false);
+  });
+  it("is a year when it is this year's or a neighbour's, and a value when it is two or more away, in both directions", () => {
+    for (const near of ["2025", "2026", "2027"]) expect(answer(`about ${near}`, "week").ok).toBe(false);
+    for (const far of ["2024", "2028"]) expect(answer(`about ${far}`, "week")).toMatchObject({ ok: true, value: Number(far) });
+  });
+  it.each(["about", "ca.", "approx", "approximately", "around", "circa", "ungefähr", "etwa", "rund", "zirka", "EUR", "euro", "euros", "USD", "CHF", "GBP", "dollars", "pounds", "€", "$", "£", "~"])("takes filler %s", (word) => {
+    expect(answer(`${word} 2000`, "week")).toMatchObject({ ok: true, value: 2000 });
+    expect(answer(`2000 ${word}`, "week")).toMatchObject({ ok: true, value: 2000 });
+  });
+  it("asks back when another number stands beside the far year, or a line says more", () => {
+    expect(answer("about 2000 and 1500 EUR", "week").ok).toBe(false);
+    expect(answer("about 2000\nuntil Friday", "week").ok).toBe(false);
+    expect(answer("until Friday\nabout 2000", "week").ok).toBe(false);
+  });
+  it("asks back for a sign right before the year, spaced or not, and not for a dash earlier in a greeting", () => {
+    for (const sign of ["-", "−", "+", "- ", "− "]) expect(answer(`${sign}2000`, "week").ok).toBe(false);
+    expect(answer("Hallo Anna-Lena,\n2000", "week")).toMatchObject({ ok: true, value: 2000 });
+  });
   it.each(["about 2000", "2000 EUR", "Hi, 2000", "2000\n\nSent from my iPhone", "about 2000."])("reads %j as 2000 on a monthly Metric", (text) => {
     expect(readAnswer(text, { style: "1,234.5", today: "2026-12-03", period: "month", yearStart: 1, promptPeriod: "2026-11-01" })).toMatchObject({ ok: true, value: 2000 });
   });

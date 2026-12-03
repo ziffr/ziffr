@@ -146,7 +146,7 @@ export function readAnswer(text: string, ctx: AnswerContext): AnswerReading {
   // still asks back.
   const signed = words.length === 1 && lone(words[0]) && /[-−+]\s?$/u.test(text.slice(0, words[0].from));
   const far = words.length === 1 && lone(words[0]) && ["day", "week", "month"].includes(ctx.period)
-    && Math.abs(Number(words[0].text) - Number(today.slice(0, 4))) > 1 && numbers.length === 0 && onlyFiller(rest, languages);
+    && Math.abs(Number(words[0].text) - Number(today.slice(0, 4))) > 1 && onlyFiller(rest, languages);
   if (words.length === 1 && lone(words[0]) && !signed && (far || !/[\p{L}\p{N}?]/u.test(rest))) {
     const value = readNumber(words[0].text, ctx.style)!;
     return { ok: true, value, period: ctx.promptPeriod ?? current, named: null };
@@ -193,10 +193,8 @@ const FILLER = /(?<![\p{L}\p{N}])(?:about|approx\.?|approximately|around|circa|c
 /** Whether what is left of an answer beside its number is only filler: an approximation word, a currency, a greeting
  * or a mail app's signature line. */
 function onlyFiller(rest: string, languages: readonly string[]): boolean {
-  return rest.split("\n").every((raw) => {
-    const line = raw.trim();
-    return !line || isGreeting(line, languages) || isSignature(line, languages) || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(line.replace(FILLER, " ").replace(/[.,]/g, ""));
-  });
+  // A blank line has nothing left after the filler is taken out, so it needs no check of its own.
+  return rest.split("\n").every((line) => isGreeting(line, languages) || isSignature(line, languages) || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(line.replace(FILLER, "").replace(/[.,]/g, "")));
 }
 
 /** The Metric's period that period words name: the same span, or a day inside one ("yesterday" for a weekly
