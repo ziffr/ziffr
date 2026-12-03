@@ -67,8 +67,8 @@ function UndoLine({ offers }: { offers: UndoOffer[] }) {
   const one = offers.length === 1;
   return (
     <Sheet>
-      <SheetTrigger className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 text-left text-sm">
-        <span className="min-w-0 truncate">{one ? "You sent 1 value" : `You sent ${offers.length} values`} in the last 24 hours</span>
+      <SheetTrigger className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 text-left text-sm max-[400px]:flex-wrap max-[400px]:py-2">
+        <span className="min-w-0">{one ? "You sent 1 value" : `You sent ${offers.length} values`} in the last 24 hours</span>
         <span className="inline-flex shrink-0 items-center gap-1 font-medium"><Undo2 className="size-4" aria-hidden /> Undo</span>
       </SheetTrigger>
       <SheetContent short>
