@@ -6,15 +6,15 @@ Three things the owner asked for on 2 December 2026 and approved ("yes both, 3 a
 
 ## Decided by the owner, 2 December 2026
 
-The owner answered yes to all sixteen as recommended. He had decided before: the operator app is called admin.ziffr.net and answers on that host, with separate pages and a left navigation (decisions 1 and 2).
+The owner answered yes to the first sixteen as recommended; decisions 17 to 23 were added on 3 December 2026 after the review of the admin app and its approved mock-up, and where they differ from an earlier decision they win. He had decided before: the operator app is called admin.ziffr.net and answers on that host, with separate pages and a left navigation (decisions 1 and 2).
 
 1. **Part B, one app, two addresses.** On hosted Ziffr the admin pages answer on admin.ziffr.net only; app.ziffr.net/installation answers "not found" there. Self-hosters without an Admin Address get the same pages under `/installation`; with one, as 0066 says. Same code, same pages.
-2. **Part B, shape.** Pages and left navigation as in "Page structure", the old `/installation` shows the Overview.
-3. **Part B, block.** Does blocking a person also revoke their View Links, Workspace Webhooks and Feeds? Recommendation: **no**, as 0066 decided: a block stops the person, not what belongs to a Workspace; an Owner can revoke those, and the Users page shows how many such things the person made.
+2. **Part B, shape.** Pages and left navigation as in "Page structure" (regrouped by decision 21), the old `/installation` shows the Overview.
+3. **Part B, block.** Does blocking a person also revoke their View Links, Workspace Webhooks and Feeds? Answered **no** here; **reversed by decision 17** (a block now ends what the person made).
 4. **Part B, closing a Workspace.** Add "Close" and "Reopen" as a state of their own (nobody can add or send, Owners and Admins may sign in and download, keys and Connector links stop and come back on reopening), not the trial close that deletes.
 5. **Part B, trials.** Extend a running trial (built: at most 30 days from the day of the change) and add "End now" (the trial's ordinary end with its grace days). An ended trial is reopened only by "Reopen" within its grace days.
 6. **Part B, deleting a Workspace.** The operator never downloads content, so the operator's deletion is a **request** that waits seven days: the Owners are emailed, may export (their own Workspace Export) and may cancel; then it runs as in 0071. Typed name to confirm.
-7. **Part B, deleting an account.** Same seven days and the same rules as 0071 for the person's Workspaces and things; the person may Keep my account; refused for Installation Admins.
+7. **Part B, deleting an account.** Seven days and Keep my account as 0071; the rules for the person's Workspaces and things are now decisions 18 and 19, and "Erase now" is decision 18; refused for Installation Admins.
 8. **Part B, fresh check.** Destructive actions need a second-factor check no older than 10 minutes (decision 16), not a plain sign-in link.
 9. **Part B, privacy notice.** The notice on ziffr.net names the operator's user list and the Changes log.
 10. **Part C, name and place.** The page is **Content**, in the sidebar's Workspace group (Owners and Admins), at `/content`.
@@ -24,6 +24,13 @@ The owner answered yes to all sixteen as recommended. He had decided before: the
 14. **Part A.** Switch on the Usage Feed and the GitHub Feed in the dogfood Workspace, run the Usage Feed from the same daily GitHub workflow as the downloads, and build the dashboard by hand from the Metrics below.
 15. **Part A, sources.** Add small sources to the GitHub Feed for CI results and duration and for issues filed through the bridge, plus two counts from Installation Health (messages not sent, failed jobs) to the Usage totals. Docs traffic stays out.
 16. **Part B, second factor.** Installation Admins need a second factor (an authenticator app, TOTP) to open any admin page, with recovery codes; required on hosted Ziffr, optional for self-hosters who may require it. Design under Security, item 3.
+17. **Part B, block (replaces 3).** Blocking a person now also ends what they made: their View Links, Workspace Webhooks, Feeds, Access Keys and Personal Webhooks stop at once (built in #1905). Unblocking does not bring them back; the Owner makes new ones. The Users page still shows how many such things the person made.
+18. **Part B, deleting a person.** Two paths. **Request:** waits seven days, the person is emailed, may export and may Keep my account. **Erase now:** at once, only with the person's own erasure request on record or a reason of the class "legal order"; needs the typed name, a second-factor check no older than 10 minutes and writes an audit line with the reason class. **Erased:** the account, sign-in identities, profile, Memberships, sessions, and what only they needed (their Dashboards, Decks, Views, Feeds, keys, View Links, Personal Webhooks, Calendar Links, Contacts and Drafts, Prompts to them, notification settings); their name on others' content becomes "a former member". **Stays:** audit lines (ids and counts only), values others submitted, and text copied into Snapshots or content that others own; the dialog says so in plain words. Never for Installation Admins or the last one.
+19. **Part B, a person who owns a Workspace** (owner, 3 December 2026; supersedes 0071 decision 4). A person who still owns a Workspace cannot be deleted until they hand it over (Transfer ownership, built) or delete it; the screen lists each Workspace they own with "Transfer ownership" ("Make another Member an Owner") and "Delete Workspace" (its own seven days, Owners export first). No automatic succession; it may stay only as an option the person chooses. The primary path is self-service in the person's profile settings; the operator's deletion is the fallback (legal request, abuse) under the same rules. Everyone else is removed from their Workspaces and their personal data erased. GDPR gives one month for an erasure request, so the 0071 pieces come first in the build order.
+20. **Part B, what the operator sees.** Account facts only (status, Workspaces by Role, last sign-in, plan, trial). Part C (Content) stays an Owner and Admin page inside a Workspace, never an operator tool.
+21. **Part B, structure.** Navigation groups as in "Page structure" and the approved mock-up (`admin-app-mockup.html` in the owner's session kit).
+22. **Part B, desktop first.** The owner does not need the admin app on a phone. Its screens need not follow `docs/guides/phone-screens.md` beyond not breaking (no sideways page scroll, readable at 390). This deliberately differs from AGENTS.md's phone rule, for this app only; every other screen keeps the rule.
+23. **Part B, the Overview "Needs you" list.** Every item links to the exact field or row that fixes it (`/installation/connections/mail#smtp`); Health items and banners do the same.
 
 ## Problem
 
@@ -89,11 +96,12 @@ A1 against the database (`installation-usage.db.test.ts`): whole numbers, no key
 
 **What exists** (spec 0066, done): `/installation` with the Settings sections (mail, Slack, Telegram, replies, limits, usage, Announcements, encryption, Changes, Installation Admins, Practice Workspace); the sub-pages Users (search, status, block, unblock, sign out everywhere), Workspaces (kind, days left, counts, limit, extend a running trial), Health and Feedback (hosted only); the Admin Address (`ZIFFR_ADMIN_URL`); Changes (the Installation audit); Usage Key and totals; claim by a one-time code. `panel-nav.tsx` draws a row of links and `panel-list.tsx` has the shared search, pager and badge.
 
-**Missing:** one page per aspect with a left navigation; richer Users and Workspaces rows; close and reopen; ending a trial; deleting a Workspace or an account as an operator; an Overview with charts; a page for the audit; the fresh check; the checks of the security section.
+**Missing:** one page per aspect with a left navigation; an Overview with a "Needs you" list; Users and Workspaces as tables with detail pages; the Deletions page; richer Users and Workspaces rows; close and reopen; ending a trial; deleting a Workspace or an account as an operator; an Overview with charts; a page for the audit; the fresh check; the checks of the security section.
 
 ### User stories
 
-- As the operator, I move between separate pages of administration with a stable left navigation, on a desktop and on a phone.
+- As the operator, I see on the Overview what needs me today and follow each item to the exact field.
+- As the operator, I move between separate pages of administration with a stable left navigation, on a desktop (decision 22).
 - I find a person or Workspace and see its status in one row.
 - I stop a person or Workspace, extend or end a trial, and delete an account or Workspace, each with a confirmation and a trace.
 - I write app-wide messages (Announcements) and read what operators did.
@@ -104,21 +112,29 @@ It is one app. The `Host` header decides, as 0066 has it. On hosted Ziffr, `ZIFF
 
 ### Page structure (ticket B1, screens only)
 
-Each page has its own address, a stable left navigation (on a phone, under 768 wide, the entry page is the list of pages and each page is one column), the shared page header and the ListPage and FormPage templates, shadcn components and the Boardroom look, 44 px tap targets, 16 px fields. B1 changes no rule: who may see or do something does not change; each page answers "not found" to everyone who is not an Installation Admin; the navigation is drawn by the page after that check, as `PanelNav` does now.
+Each page has its own address and a stable left navigation in groups (desktop first, decision 22; under 768 wide the pages need only not break), the shared page header and the ListPage and FormPage templates, shadcn components and the Boardroom look. B1 changes no rule: who may see or do something does not change; each page answers "not found" to everyone who is not an Installation Admin; the navigation is drawn by the page after that check, as `PanelNav` does now. One badge set (colour plus word) is used on every page.
 
-| Page | Address | Holds |
-| --- | --- | --- |
-| Overview | `/installation` (the old address) | New: headline numbers (Users, Workspaces, active Workspaces, trials running, values today) as small trends from the Usage totals; Health in one line; link to the dogfood dashboard; open requests (deletions waiting, failed jobs) |
-| Users | `/installation/users` | exists |
-| Workspaces | `/installation/workspaces` | exists, with the limit editor |
-| Trials and limits | `/installation/trials` | the Trials, Workspace Limits and Sending Limits sections of Settings |
-| Usage | `/installation/usage` | Usage Key, daily totals, left-out Workspaces |
-| Announcements | `/installation/announcements` | the Announcements editor, unchanged |
-| Feedback | `/installation/feedback` | exists (hosted only) |
-| Health | `/installation/health` | exists |
-| Connections | `/installation/connections` | mail, replies, Slack, Telegram, site address |
-| Security | `/installation/security` | Installation Admins, encryption, claim, Practice Workspace |
-| Audit | `/installation/audit` | the Changes section, with filters (every operator action) |
+| Group | Page | Address (under `/installation`) | Holds |
+| --- | --- | --- | --- |
+| | Overview | `/installation` | "Needs you" list (deletions waiting, failed jobs, messages not sent, ending trials, sign-ups that never signed in, a setting missing), each item linking to the exact field; headline numbers (Users, Workspaces, active Workspaces, trials running, values today) as small trends from the Usage totals; Health in one line; link to the dogfood dashboard |
+| People | Users | `/users` | table: status, Workspaces by Role, last sign-in; filter chips (blocked, never signed in, admins); count; row menu; a person's detail page |
+| People | Workspaces | `/workspaces` | table: Owners, kind, plan or limit, trial end, state; filter chips (ending trials, ended, closed, deletion pending); row menu; a Workspace's detail page |
+| People | Deletions | `/deletions` | requests waiting (person or Workspace), day, status, cancel |
+| Money | Trials and limits | `/trials` | the Trials and Workspace Limits sections of Settings |
+| Money | Usage | `/usage` | Usage Key, daily totals, left-out Workspaces |
+| Configure | Connections | `/connections` | mail, replies, Telegram, Slack, site address; each field has an anchor |
+| Configure | Messaging limits | `/messaging-limits` | the Sending Limits section |
+| Configure | Announcements | `/announcements` | the editor, unchanged |
+| Configure | Feature access | `/features` | the small switches of the old Settings page (Marketplace, Slide editor, Check against bots) |
+| Security | Administrators | `/security/administrators` | Installation Admins, claim |
+| Security | Second factor | `/security/second-factor` | enrolment, recovery codes (B3) |
+| Security | Encryption and keys | `/security/keys` | encryption |
+| Security | Practice Workspace | `/security/practice` | exists as a section |
+| | Audit | `/audit` | the Changes section, with filters (person, action, target, day) |
+| | Health | `/health` | exists; each item links to its field |
+| | Feedback | `/feedback` | exists (hosted only) |
+
+**Detail pages.** A person's page: Facts, Their Workspaces (with Role), Things they made (counts), Their audit lines, Actions (sign out everywhere, block or unblock), and a **Danger zone** at the bottom (request deletion; Erase now where decision 18 allows), red, typed name, fresh check. A Workspace's page: Facts, Owners, trial and limit (give more days, end trial now, change limit), Their audit lines, and a Danger zone (close or reopen, request deletion). Row menus hold the same actions; the two most dangerous never sit loose on a row.
 
 Old anchors (`/installation#announcements` and the rest) redirect to the page that holds the section. Each new feature lands on its own page.
 
@@ -127,18 +143,18 @@ Old anchors (`/installation#announcements` and the rest) redirect to the page th
 Every read and every change is a `packages/core` function that takes the Actor first and checks that the Actor is an Installation Admin. None returns a Metric, value, note, comment, dashboard or deck content, Contact, or the content of a message, and nothing signs in as someone else. Every input (ids, typed name, days, search) is validated by shape and size on the server; no filter is built from a string. Each operator action is a line in the audit with who, what id, when and the connecting network address, never an email address or name; at most 60 actions an hour per Installation Admin (as 0066). Nobody acts on themself or on an Installation Admin (block, delete). The demo and Practice Workspaces are never listed or acted on.
 
 - **Lists.** Users: as now, plus the role counts of their Workspaces (Owner, Admin, Member, Guest), and counts of the View Links, Workspace Webhooks and Feeds they made. Workspaces: name, Owners, kind, Size, trial state and end, people by Role, Metric and dashboard counts, made, last used. One page of 50; status filters (blocked, admins; ending trials, closed, deletion pending).
-- **Block and unblock.** As 0066: stops the person and everything that acts as them; revokes nothing that belongs to a Workspace (decision 3).
+- **Block and unblock.** Stops the person, everything that acts as them and, since decision 17, what they made (#1905 merged).
 - **Close and reopen** (decision 4). Owners are emailed both times. A closed Workspace is deleted only through the request below, never by a timer.
 - **Trials** (decision 5). Extend (built); End now runs the ordinary end of 0040.
 - **Delete a Workspace** (decision 6). The typed name confirms; the request waits seven days; Owners get an email at once and reminders, may export and may cancel in one click; on the day the core decides again and runs 0071's deletion (Workspace Key destroyed first; the audit keeps the id, never the name). The operator never receives an export. Owners and Admins see "Will be deleted on 9 December" on every page.
-- **Delete an account** (decision 7). A request on 0071's rules and its seven days (an operator's request never shortens them); the person is emailed and may Keep my account; refused for Installation Admins.
+- **Delete an account** (decisions 7, 18, 19). A request with its seven days (an operator's request never shortens them), or **Erase now** on the conditions of decision 18; the person is emailed and may Keep my account; refused for Installation Admins and while the person still owns a Workspace (decision 19). #1908 (open) refuses while the person is in any Workspace; that refusal is replaced by the owned-Workspace rule (hand it over or delete it first), and #1908 is reconciled before it merges.
 - **Announcements.** Unchanged (0054), on their page, and now behind the fresh second-factor check.
 - **Audit.** Every action above, plus Usage Key made or revoked, Installation Admin added or removed, setting changed, sign-in to the admin pages and refused attempts (counted, with the connecting address); kept as the Installation audit is today.
 - **What an operator never sees:** Metrics, values, notes, comments, dashboards, decks, Stories, View Link contents, Contacts, the names of a Workspace's members (only its Owners, as now), a message's words. No "sign in as user".
 
 ### Screens
 
-Left navigation and header as above. Users and Workspaces are ListPages with search, filters, the shared pager and a row menu (⋯) holding the actions; a Workspace's row opens a detail page with its facts, actions and its audit lines. Destructive dialogs say what happens, what is kept and the day, and ask for the typed name and, where needed, the fresh check. Overview is cards with small trends.
+Left navigation and header as above. Users and Workspaces are tables (ListPages) with search, filter chips, a count, the shared pager and a row menu; a row opens the detail page of "Page structure". Destructive dialogs say what happens, what is erased, what stays and the day, and ask for the typed name and the fresh check; the deletion dialog for an owner lists the Workspaces with the two choices of decision 19. Overview is the "Needs you" list above cards with small trends.
 
 ### Demo
 
@@ -177,22 +193,24 @@ Conservative; each control has a test. Nothing here names a secret, a server add
 
 ### Tickets (build order)
 
-- **B1** Restructure into the pages above with the left navigation, the Overview from the existing totals, redirects, the routing helper for the two addresses. Screens only; no new rule. Needs: nothing. Release 0.25. Opus security review (short: "not found" on each page).
+- **B1** Pages and left navigation: the grouped pages above (Settings split into short pages, anchors per field), the Overview with "Needs you" from existing Health data and totals, redirects, the routing helper for the two addresses. Screens only; no new rule. Needs: nothing. Release 0.25. Opus security review (short: "not found" on each page).
 - **B2** Host and session base: separate admin cookie and session, Origin and host normalisation, headers, caps. Needs: B1. Release 0.25. Opus security review. Owner hand steps: server checklist.
 - **B3** Second factor: enrolment page, enforcement on every admin page and action, the multi-factor setting in the settings and Docker, `ZIFFR_ADMIN_MFA`, rate limits and audit lines. Needs: B2. Release 0.25. Opus security review.
 - **B4** Recovery codes and the reset of a lost factor by another admin; the server reset script. Needs: B3. Release 0.25. Opus security review. Owner hand step: the break-glass runbook.
 - **B5** The fresh check (10 minutes) on destructive actions, as one shared guard. Needs: B3. Release 0.25. Opus security review.
-- **B6** Users and Workspaces: new columns, search, filters, Workspace detail page. Needs: B1. Release 0.25. Opus security review.
+- **B6** Users and Workspaces as tables (columns, filter chips, count, row menu) and the detail pages of a person and a Workspace with their Danger zones. Needs: B1. Release 0.25. Opus security review.
 - **B7** Audit page with filters and the connecting address; every later action writes its line. Needs: B1, B3. Release 0.25. Opus security review.
 - **B8** Close and reopen a Workspace (new state, migration). Needs: B5, B6. Release 0.25. Opus security review.
 - **B9** End a trial now. Needs: B5, B6. Release 0.25. Opus security review.
-- **B10** Deletion request for a Workspace (table, seven days, emails, cancel, job). Needs: B5, B6, B7. Release 0.25. Opus security review.
-- **B11** Operator request to delete an account. Needs: B10. Release 0.25. Opus security review.
+- **B15** Spec 0071 tickets 2 to 4 as the prerequisite of B10 and B11: the seven-day plan and job, the mails, the hand-over of places, and the owned-Workspace rule of decision 19 . Needs: nothing; builds first, GDPR gives one month. Opus security review.
+- **B16** Deletions page: requests waiting for people and Workspaces, day, status, cancel. Needs: B10, B11.
+- **B10** Deletion request for a Workspace (table, seven days, emails, cancel, job). Needs: B5, B6, B7, B15. Release 0.25. Opus security review.
+- **B11** Operator request to delete an account, and Erase now (decision 18, reason class in the audit line). Needs: B10, B15. Replaces #1908's refusal while in any Workspace; #1908's refusal text "close the Workspace" must say hand it over or delete it first. Release 0.25. Opus security review.
 - **B12** Privacy notice on ziffr.net names the user list and the Audit. Docs only; the owner publishes. Release 0.25.
 - **B13** Overview charts and link to the dogfood dashboard. Needs: B1 and Part A. Release 0.25.
 - **B14** Guide: chapter 18 becomes "The Installation admin app", edited with each ticket; chapter 16 says a Workspace may be closed or have a deletion request and what Owners may do; the self-hosting guide gets `ZIFFR_ADMIN_MFA`. Release 0.25.
 
-Owner hand steps: the checklist for B2 to B4; the migrations of B8 and B10 are applied by the release as always.
+Order of building: B15 first (self-service request, seven-day job and mails, hand-over; one month is the legal limit), then B1, B6, B5 and B7, B8 and B9, B10, B11, B16, B13. Owner hand steps: the checklist for B2 to B4; the migrations of B8 and B10 are applied by the release as always.
 
 ## Part C: Workspace Content page
 

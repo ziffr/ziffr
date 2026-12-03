@@ -113,7 +113,7 @@ Adds **Deleted person**. The change that builds this says in the glossary that "
 1. The name becomes "Deleted person" everywhere the app reads it from the person, version messages included; the Audit Log keeps it until its entries expire.
 2. Only other Owners, Admins and Members make a Workspace shared; Guests do not.
 3. No shared Workspace: deleted at once, Guests or not. Otherwise after seven days.
-4. A shared Workspace losing its only Owner gets a new one automatically: an Admin before a Member, longest-standing first.
+4. **Superseded by the owner on 3 December 2026 (see spec 0084, decision 19):** a person who still owns a Workspace cannot delete their account until they hand it over (Transfer ownership) or delete it; the page lists each Workspace they own with "Transfer ownership" and "Delete Workspace". No automatic succession; it may stay only as an option the person chooses. History, 28 November: a shared Workspace losing its only Owner got a new one automatically: an Admin before a Member, longest-standing first.
 5. An Owner takes over what the leaving person owns.
 6. A last email confirms that the data is now deleted.
 7. The only Installation Admin cannot delete their account while others use the Installation.
