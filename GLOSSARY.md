@@ -493,6 +493,18 @@ _Avoid_: Company, tenant, account, team, customer, group
 A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation.
 _Avoid_: Owner, Org Owner, super admin
 
+**Offer**:
+The act, by the Metric Owner (or an Owner of the source Workspace, or an Admin for a Metric they own), of letting one other Workspace of the same Organisation use a Metric. It names one Metric and one target, can be withdrawn at any time, and is in the Audit Log of both Workspaces. Not Quick add's "offer" of a Metric to make when a name matches none (`metric-offer.ts`, `fill-in-offer.ts`): that is an offer in the everyday sense and is not a Workspace letting another use its Metric. An Offer's switch for **Beyond members** is off by default: the Offered Metric then reaches only the target's non-Guest members, never View Links, Deck shares, Guests, Access Keys or Personal Webhooks.
+_Avoid_: Publish, link, copy, import, sync
+
+**Offered Metric**:
+A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source.
+_Avoid_: Shared Metric, linked Metric, imported Metric, copied Metric
+
+**Accepts Offers**:
+A setting of a Workspace, switched on by an Owner of it and **off by default** everywhere, self-hosted included. A Workspace that does not accept Offers cannot be offered anything; turning it off ends every Offer to it.
+_Avoid_: Open Workspace, allow sharing
+
 **Trial Workspace**:
 A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. At its end it is subscribed to (a Size, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Pack or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
 _Avoid_: Sandbox, test workspace, free trial
