@@ -513,3 +513,5 @@ The project lead decided these on 2026-11-23 for the owner to review:
 
 - **Checked against the brief.** Three points differ from the inventory this spec was written from: three of the twelve Packs (SaaS metrics, Online shop, Agency) already set `industries` on their Metric entries; none of the twelve can be installed from inside the app (they are a download, and the Marketplace is off by default with no trusted key in `MARKETPLACE_PUBLIC_KEYS`), which is why ticket 4 exists; and the glossary's Trial Guide already lists an "inviting colleagues" step (spec 0040) that `GUIDE_STEPS` does not have yet, which the Team step here provides.
 - **Why not extend the checklist instead.** The checklist is drawn only on an empty Dashboards page and disappears with the first dashboard, so it can neither be proactive nor stay until the work is done; its ticks are partly fixed in code. The Trial Guide has the right shape (steps, skip, reopen, ways from `whatWorksHere`, Ask me now) and only the wrong scope.
+
+> Changed by [spec 0080](0080-home-the-count-and-getting-started.md) ticket 14: the Setup Guide no longer opens by itself for an invited Member; they land on Home.

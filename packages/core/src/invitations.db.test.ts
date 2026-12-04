@@ -78,7 +78,7 @@ describe("who invited, on the invitation's page", () => {
     // named() breaks a link with a space ("https: //"), so the text may still hold "https:" but no working link.
     expect(info!.invitedBy).not.toMatch(/"|https?:\/\/|[\r\n]/);
     // Nothing else about the inviter reaches the page.
-    expect(Object.keys(info!).sort()).toEqual(["forEmail", "invitedBy", "role", "trial", "usable", "workspace"]);
+    expect(Object.keys(info!).sort()).toEqual(["asked", "forEmail", "invitedBy", "role", "trial", "usable", "workspace"]);
     expect(JSON.stringify(info)).not.toContain(sara);
     // Another address, no address (signed out) or none given: no name.
     expect((await invitationFor(t, "someone@else.test"))?.invitedBy).toBeNull();
@@ -87,6 +87,24 @@ describe("who invited, on the invitation's page", () => {
     const { data: inv } = await db().from("invitations").select("id").eq("token", t).single();
     await revokeInvitation(w.actor(sara), inv!.id);
     expect(await invitationFor(t, "nia@example.test")).toMatchObject({ usable: false, invitedBy: null });
+  });
+  it("tells the count of numbers asked only for a working invitation, and never a Metric name", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const rio = await w.contact({ email: "rio@example.test" });
+    for (const name of ["Secret pipeline", "Hidden churn"]) await w.token((await w.metric(sara, { name })).id, rio);
+    const gone = await w.metric(sara, { name: "Old archived", archived_at: new Date().toISOString() }); await w.token(gone.id, rio);
+    const t = (await inviteByEmail(w.actor(sara), { email: "rio@example.test", role: "member", contactPersonId: rio })).token;
+    const info = await invitationFor(t, "rio@example.test");
+    expect(info?.asked).toBe(2);
+    // Another signed-in address, or nobody signed in: no count either.
+    expect((await invitationFor(t, "other@example.test"))?.asked).toBeNull();
+    expect((await invitationFor(t))?.asked).toBeNull();
+    expect(JSON.stringify(info)).not.toMatch(/Secret|Hidden/);
+    // An invitation without a Contact has no count; a malformed token nothing.
+    expect((await invitationFor((await inviteByEmail(w.actor(sara), { email: "x@example.test", role: "member" })).token))?.asked).toBeNull();
+    expect(await invitationFor("bad token")).toBeNull();
+    const { data: inv } = await db().from("invitations").select("id").eq("token", t).single();
+    await revokeInvitation(w.actor(sara), inv!.id);
+    expect((await invitationFor(t, "rio@example.test"))?.asked).toBeNull();
   });
   it("names nobody for a link without an address or for a Guest", async () => {
     const w = await ws(); const sara = await w.person("owner");

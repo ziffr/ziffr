@@ -112,7 +112,7 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 | Someone who becomes an Owner of that Workspace while a step is still open | The same line, and Home leads them to First Steps once. |
 | An **Admin** | Nothing: no guide and no line. |
 | Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. The old address `/setup` leads to **Connectors** or **Members and Groups** where it asked for one of them, and otherwise Home. |
-| An invited **Member** | The short [Setup Guide](#the-setup-guide). |
+| An invited **Member** | Home, with the short [Setup Guide](#the-setup-guide) one tap away in the Next step card. |
 | A **Guest** | Nothing. |
 | The demo and a Practice Workspace | Never. |
 
@@ -152,7 +152,7 @@ Owners and Admins connect Slack, Telegram and the other ways for the Workspace u
 
 ### The Setup line and opening by itself
 
-A Member who joins a Workspace, by invitation or because their company's domain may join, is led to the guide once. After that it never opens by force again.
+The Setup Guide does not open by itself. A Member who joins a Workspace, by invitation or because their company's domain may join, lands on Home; the Next step card there leads to the guide. When the invitation page knows how many numbers you are asked for, it says so ("You are asked for 7 numbers."), never which ones, and only for an invitation that still works.
 
 While you have steps left, a thin line above every page says how far you are: "Setup: 1 of 2 done. Next: Ways in and out." **Continue** opens the steps beside the page, each with its tick (a step you skipped counts as done), the next one marked and **Skip** next to those still open; choose a step's name to do it on the full page. **Hide** puts the line away for you, in this Workspace only: nobody else's line changes, and nothing brings it back on its own. The line goes by itself once every step is done or skipped.
 
