@@ -232,11 +232,15 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
  * the marks apart from the list, so the list is on screen first; the same words and the same Schedule as before. */
 async function RowMarks({ marks, id, today }: { marks: Promise<Map<number, MetricListMark>>; id: number; today: string }) {
   const mark = (await marks).get(id);
-  if (!mark || !(mark.due || mark.openActions)) return null;
+  if (!mark || !(mark.due || mark.othersDue || mark.openActions)) return null;
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm">
       {mark.due && (
         <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", mark.due.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(mark.due, today)}</span>
+      )}
+      {/* Asked of somebody else: only the Metric's owner and Owners and Admins get it, and it names nobody. */}
+      {mark.othersDue && !mark.due && (
+        <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", mark.othersDue.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(mark.othersDue, today)}, asked of someone else</span>
       )}
       {mark.openActions ? <span className="text-muted-foreground">{mark.openActions} open {mark.openActions === 1 ? "action" : "actions"}</span> : null}
     </div>
