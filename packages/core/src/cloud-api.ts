@@ -230,7 +230,7 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   await assertMayLeave(actor.workspaceId, "billing");
   const [{ data: m }, { data: w }, { data: p }] = await Promise.all([
     db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle(),
-    db().from("workspaces").select("id, name").eq("id", actor.workspaceId).maybeSingle(),
+    db().from("workspaces").select("id, name, organisation_id").eq("id", actor.workspaceId).maybeSingle(),
     db().from("profiles").select("id, email, auth_user_id").eq("id", actor.personId).maybeSingle(),
   ]);
   // Checked against the database too: the role an Actor carries is the one the session found a moment ago.
@@ -245,7 +245,7 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   const aud = siteOrigin(env);
   if (!aud) throw new Forbidden("This Installation has no address set (ZIFFR_SITE_URL).");
   const payload = {
-    v: 1, purpose, workspace: { id: w.id as string, name: String(w.name).slice(0, 80) }, person: { id: p.id as string, email: String(p.email).toLowerCase() },
+    v: 1, purpose, workspace: { id: w.id as string, name: String(w.name).slice(0, 80) }, organisation: { id: w.organisation_id as string }, person: { id: p.id as string, email: String(p.email).toLowerCase() },
     role: "owner", nonce: randomBytes(16).toString("base64url"),
     // Which Installation made it (its address), so a key shared by mistake between two cannot carry a token across.
     aud, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + HANDOVER_SECONDS,

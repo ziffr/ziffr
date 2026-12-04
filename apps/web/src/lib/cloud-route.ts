@@ -32,7 +32,7 @@ export function cloudRoute<C>(handler: (caller: CloudCaller, body: string, req: 
       return await handler(check.caller, body, req, ctx);
     } catch (e) {
       if (e instanceof CloudConflict) return error(409, "conflict", "The Workspace is not in a state this call applies to.");
-      if (e instanceof CloudNotFound) return error(404, "not_found", "No such Workspace.");
+      if (e instanceof CloudNotFound) return error(404, "not_found", e.message || "No such Workspace.");
       if (e instanceof InvalidFeatureInput) return error(400, "invalid_request", e.message);
       if (e instanceof z.ZodError) return error(400, "invalid_request", e.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
       console.error("Ziffr Cloud API error", e);
