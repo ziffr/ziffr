@@ -16,6 +16,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { PackStartDrawing, PackStartOptions, PackStartResult, PackStartStep } from "@ziffr/core/pack-start";
 import type { StartPlan } from "@ziffr/core/pack-start-plan";
 import { startSteps, type StartChoices, type StartStep } from "@ziffr/core/pack-start-steps";
+import type { PackAskResult } from "@ziffr/core/pack-after-ask";
 import type { SetupRun } from "@ziffr/core/pack-setup";
 import type { PackPreview } from "@ziffr/core/packs";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,8 @@ export type PackFlowActions = {
   takeStep: (choices: StartChoices, run: SetupRun | null) => Promise<PackStartStep | ActionError>;
   /** The first number and the invitations of what was just set up; "Try it" has none. */
   invites?: (installId: number) => InviteActions;
+  /** The first request of what was just set up, after a test copy to the person pressing if wanted; "Try it" has none. */
+  askNow?: (installId: number, test: boolean) => Promise<PackAskResult | ActionError>;
   /** From First Steps: notes that the Owner leaves it for now. */
   leaveFirstSteps?: () => Promise<unknown>;
 };
@@ -162,6 +165,10 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const [result, setResult] = useState<PackStartResult | null>(null);
   // Whether "Set it up" added someone who is not in Ziffr yet: nothing can be shared with them for now.
   const [addedPeople, setAddedPeople] = useState(false);
+  // "Set up and ask": whether the first request goes when the set-up is done, and the test copy's tick; then what came of it.
+  const [test, setTest] = useState(true);
+  const [askOnDone, setAskOnDone] = useState<{ test: boolean } | null>(null);
+  const [asked, setAsked] = useState<PackAskResult | ActionError | "pending" | null>(null);
   // The Marketplace file this page opened with. A later read of the page may bring another one while the answers, the
   // tick with them, stay: the mark kept here makes the server refuse until the page is loaded again.
   const [lookedAt] = useState(options.fileMark);
@@ -188,7 +195,12 @@ function Flow({ data, actions, keep, tryOut }: Props) {
     setResult(r);
     setSent(null);
     window.scrollTo(0, 0);
-  }, [keep]);
+    // Once: the server claims each Metric, so a second press or a reload asks nobody twice.
+    if (askOnDone && actions.askNow && asked === null) {
+      setAsked("pending");
+      actions.askNow(r.pack.installId, askOnDone.test).then(setAsked, (e: unknown) => setAsked({ error: shown(e) }));
+    }
+  }, [keep, askOnDone, actions, asked]);
 
   const asks = steps.filter((s) => s.step !== "preview");
   const current = over ? asks.length : sent ? asks.length - 1 : at - 1;
@@ -219,7 +231,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const everyone = { room, me, people };
   function screen() {
     if (tried) return tryOut.end(tried);
-    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} firstSteps={firstSteps} later={actions.leaveFirstSteps} />;
+    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} />;
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":
@@ -233,10 +245,12 @@ function Flow({ data, actions, keep, tryOut }: Props) {
         return (
           <CheckScreen
             steps={steps} answers={answers} onChange={change} plan={plan} failed={failed} declarations={declarations} clock={clock} room={room} blocked={options.blocked}
+            asksAtOnce={options.asksAtOnce && Boolean(actions.askNow) && !tryOut} test={test} onTest={setTest}
             // A Pack not installed yet is installed by "Set it up", so its confirmations stand here.
             assistantTexts={options.pack.installId === null ? options.assistantTexts : []}
             onSetUp={() => {
               setAddedPeople(plan!.contacts.length > 0);
+              setAskOnDone(options.asksAtOnce && actions.askNow && !tryOut && plan!.asked.some((a) => a.person !== "me") ? { test } : null);
               // Which Marketplace file was looked at goes along: the server installs that one or none.
               const looked = lookedAt ? { confirmed: { ...choices.confirmed, fileMark: lookedAt } } : {};
               setSent({ ...choices, shares: tickedShares(plan!.shares, answers), ...looked });

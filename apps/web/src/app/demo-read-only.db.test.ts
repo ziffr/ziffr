@@ -100,6 +100,7 @@ const CASES: Record<string, Case> = {
   "first-steps/value-actions:readFirstValue": { outside: "First Steps' last screens, for the Owner of a Workspace it made; the core refuses a demo actor" },
   "first-steps/value-actions:readSender": { outside: "First Steps' last screens, for the Owner of a Workspace it made; the core refuses a demo actor" },
   "first-steps/value-actions:typeValue": { outside: "First Steps' last screens, for the Owner of a Workspace it made; the core refuses a demo actor" },
+  "use-pack/actions:askPeopleNow": { outside: "asks the people of a set-up in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:changeHolder": { outside: "changes who approves in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:choosePackProviders": { outside: "chooses providers in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:confirmPackCheck": { outside: "confirms one's own check of a value after a set-up; the core refuses a demo actor; switched off" },

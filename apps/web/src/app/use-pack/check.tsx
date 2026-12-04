@@ -23,6 +23,10 @@ type Props = {
   blocked: string | null;
   /** The texts aimed at assistants to be confirmed before the Pack is installed. */
   assistantTexts: { path: string; text: string }[];
+  /** Whether the first request may go at once (not where a trial's invitations are locked), and the test copy's tick. */
+  asksAtOnce: boolean;
+  test: boolean;
+  onTest: (test: boolean) => void;
 };
 
 const count = (n: number, one: string, many = `${one}s`) => (n === 0 ? null : `${n} ${n === 1 ? one : many}`);
@@ -74,14 +78,17 @@ function Shares({ plan, answers, onChange }: Pick<Props, "answers" | "onChange">
 }
 
 /** Everything before it happens, and "Set it up". */
-export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, declarations, clock, room, blocked, assistantTexts }: Props) {
+export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, declarations, clock, room, blocked, assistantTexts, asksAtOnce, test, onTest }: Props) {
   const confirm = assistantTexts.length > 0 && !answers.confirmed;
   const problem = blocked ?? failed ?? (!plan ? "Checking your answers…" : plan.problems[0] ?? (confirm ? "Tick that you read the words aimed at assistants." : null));
   const more = !blocked && plan ? plan.problems.slice(1) : [];
+  // Others the first request would go to now: names only, as the plan says them.
+  const others = asksAtOnce && plan ? plan.asked.filter((a) => a.person !== "me").map((a) => plan.people.find((p) => p.ref === a.person)?.name ?? "") .filter(Boolean) : [];
+  const asks = others.length > 0;
   return (
     <>
       <ScreenHeading title="Ready to start?">Nothing happens before you press Set it up.</ScreenHeading>
-      <StepForm problem={problem} onContinue={onSetUp} label="Set it up" note="Nothing is sent yet.">
+      <StepForm problem={problem} onContinue={onSetUp} label={asks ? `Set up and ask ${others.length === 1 ? others[0] : `${others.length} people`}` : "Set it up"} note={asks ? `The first request goes to ${namesWords(others)} as soon as it is set up.` : "Nothing is sent yet."}>
         {plan && (
           <>
             <dl className="stock divide-y divide-border rounded-[var(--radius-card)] text-sm">
@@ -98,6 +105,7 @@ export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, d
             {room.trial && (plan.contacts.length > 0 || plan.invite.length > 0) && <p className={NOTE}>In a trial, nothing is sent to a Contact. Once you have sent one value yourself, you can invite them.</p>}
           </>
         )}
+        {asks && <Tick title={others.length === 1 ? `Send me a test of ${others[0]}'s email first` : "Send me a test of their email first"} hint="It goes to you only." checked={test} onChange={onTest} />}
         {assistantTexts.length > 0 && (
           <div className="rounded-[var(--radius-control)] border border-input p-3 text-sm">
             <p className="font-medium">Words aimed at AI assistants</p>

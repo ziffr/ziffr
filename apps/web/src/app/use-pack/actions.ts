@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { Actor } from "@ziffr/core/actor";
 import { noteFirstStepsLeft } from "@ziffr/core/first-steps";
 import { changePackHolder, packHolderPlan, type PackHolderPick } from "@ziffr/core/pack-after-holder";
+import { askAfterSetUp } from "@ziffr/core/pack-after-ask";
 import { confirmPackNumber, invitePackPeople, packInvite, sendFirstPackNumber } from "@ziffr/core/pack-after-invite";
 import { setPackNumbers } from "@ziffr/core/pack-after-numbers";
 import { setPackProviders } from "@ziffr/core/pack-after-providers";
@@ -74,6 +75,12 @@ export async function takePackStartStep(ref: PackStartRef, choices: StartChoices
 /** Where the invitations of a set-up stand, and the numbers an Owner may send first. */
 export async function readPackInvite(installId: number) {
   return asked((actor) => packInvite(actor, installId));
+}
+
+/** Sends the first request of a set-up to the people who submit what it made, after a test copy to the person pressing
+ * if `test`. The server reads who is asked from the set-up; the browser names only the install and the tick. */
+export async function askPeopleNow(installId: number, test: boolean) {
+  return changed((actor) => askAfterSetUp(actor, installId, test));
 }
 
 /** Records the Owner's first number of a set-up, without any message. */

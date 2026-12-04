@@ -56,7 +56,7 @@ const data = (declarations: StartDeclarations, over: Partial<PackFlowData["optio
   options: {
     pack: { id: "ziffr/x", name: declarations.name, version: "1.0.0", installId: null }, declarations, room,
     me: { id: "me-id", name: "Mia" }, people: [{ id: "lee", name: "Lee", kind: "member" }, { id: "cy", name: "Cy", kind: "contact" }],
-    assistantTexts: [], fileMark: null, clock, unfinished: null, blocked: null, ...over,
+    assistantTexts: [], fileMark: null, clock, unfinished: null, blocked: null, asksAtOnce: false, ...over,
   },
   view: null,
   drawing: {
