@@ -159,7 +159,8 @@ describe("the Release Reminder", () => {
   it("sends nothing for a list without Metrics", async () => {
     const { w, owner, actor } = await setup();
     const empty = await createReleaseList(actor, { name: "Empty" });
-    await setReleaseReminder(actor, empty.id, "quarter", 3, SET_ON);
+    // Monthly: April's day (5 May) lies after the day it was switched on; a quarterly one would wait for the next quarter.
+    await setReleaseReminder(actor, empty.id, "month", 3, SET_ON);
     expect(await runReleaseReminders(DUE, [empty.id])).toMatchObject({ sent: 0, skipped: 1 });
     expect(await sentTo(w, owner)).toEqual([]);
   });
@@ -180,6 +181,8 @@ describe("the Release Reminder", () => {
     expect(await sentTo(ended.w, ended.owner)).toEqual([]);
 
     const demoted = await setup();
+    // A Workspace keeps one Owner at all times: a second Owner first, then the list's Owner can be made an Admin.
+    await demoted.w.person("owner");
     await db().from("memberships").update({ role: "admin" }).eq("workspace_id", demoted.w.id).eq("user_id", demoted.owner).throwOnError();
     expect(await runReleaseReminders(DUE, [demoted.list])).toMatchObject({ sent: 0, none: 1 });
     expect(await sentTo(demoted.w, demoted.owner)).toEqual([]);
@@ -189,7 +192,7 @@ describe("the Release Reminder", () => {
     const { w, actor, list } = await setup(null);
     const admin = await w.person("admin");
     await expect(setReleaseReminder(w.actor(admin), list, "month")).rejects.toBeInstanceOf(Forbidden);
-    await expect(setReleaseReminder(actor, list, "week")).rejects.toBeInstanceOf(Refused);
+    await expect(setReleaseReminder(actor, list, "daily")).rejects.toBeInstanceOf(Refused);
     await expect(setReleaseReminder(actor, list, "")).rejects.toBeInstanceOf(Refused);
     await expect(setReleaseReminder(actor, "not-an-id", "month")).rejects.toBeInstanceOf(Forbidden);
     await expect(setReleaseReminder(actor, list, "month", 21)).rejects.toBeInstanceOf(Refused);
@@ -209,8 +212,8 @@ describe("the Release Reminder", () => {
   it.each([
     ["week", 3, "2027-05-05", "2027-05-04"],
     ["month", 3, "2027-05-05", "2027-05-04"],
-    ["quarter", 3, "2027-07-06", "2027-07-05"],
-    ["half", 3, "2027-07-06", "2027-07-05"],
+    ["quarter", 3, "2027-07-05", "2027-07-04"],
+    ["half", 3, "2027-07-05", "2027-07-04"],
     ["year", 3, "2028-01-05", "2028-01-04"],
   ] as const)("sends once for a period of %s", async (every, days, due, before) => {
     const { w, owner, list } = await setup(every, days);
