@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Actor, KeyActor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
-import { MAX_OFFERED_METRICS, readOfferedMetrics } from "./offered-metrics";
+import { isOrdinaryWorkspace, MAX_OFFERED_METRICS, offerHolds, readOfferedMetrics } from "./offered-metrics";
 import { openRows, sealedPatch } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
 import { forgetWorkspaceKey } from "./workspace-keys";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -151,16 +152,21 @@ describe("readOfferedMetrics", () => {
     const owner = await practice.person("owner", { id: practice.practiceFor! });
     const pm = await practice.metric(owner);
     const s = await setup();
-    await db().from("offers").insert({ source_workspace_id: practice.id, target_workspace_id: s.target, metric_id: pm.id, created_by: owner });
+    expect((await must(db().from("offers").insert({ source_workspace_id: practice.id, target_workspace_id: s.target, metric_id: pm.id, created_by: owner }).select("id")))?.length).toBe(1);
     expect((await s.read(s.mine, "member", [pm.id, s.metric.id]))).toEqual({ [pm.id]: null, [s.metric.id]: null });
     // Practice as target: a Workspace made as Practice accepts nothing, even with the switch on.
     const p2 = await workspace("Practice target", { practice: true }); cleanups.push(p2.cleanup);
     const owner2 = await p2.person("owner", { id: p2.practiceFor! });
-    await db().from("workspaces").update({ accepts_offers: true }).eq("id", p2.id);
-    await db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: p2.id, metric_id: s.metric.id, created_by: s.owner });
+    await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", p2.id));
+    expect((await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: p2.id, metric_id: s.metric.id, created_by: s.owner }).select("id")))?.length).toBe(1);
     expect((await readOfferedMetrics({ personId: owner2, workspaceId: p2.id, role: "owner" }, [s.metric.id], "member"))[s.metric.id]).toBeNull();
-    // Demo as target: no Offer can exist, and a person of the demo reads nothing.
-    expect((await s.read({ personId: s.member, workspaceId: "d3e00000-0000-4000-8000-000000000001", role: "member" }))[s.metric.id]).toBeNull();
+    // Demo: the database refuses any Offer that names it (ZF490), so only the pure check can be shown to refuse it.
+    const demoOffer = await db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: DEMO_WORKSPACE_ID, metric_id: s.metric.id, created_by: s.owner });
+    expect(demoOffer.error?.code).toBe("ZF490");
+    expect(isOrdinaryWorkspace({ id: DEMO_WORKSPACE_ID, practice_for: null, trial_ends_at: null })).toBe(false);
+    expect(isOrdinaryWorkspace({ id: s.target, practice_for: null, trial_ends_at: null })).toBe(true);
+    // A person of the demo reads nothing (the demo is not a Workspace that accepts Offers, and is not a member there).
+    expect((await s.read({ personId: s.member, workspaceId: DEMO_WORKSPACE_ID, role: "member" }))[s.metric.id]).toBeNull();
   });
 
   it("refuses a withdrawn Offer, and a target that stopped accepting", async () => {
@@ -181,16 +187,26 @@ describe("readOfferedMetrics", () => {
     expect((await s.read(s.mine))[s.metric.id]).not.toBeNull();
     // Moved: simulate with the service role (the row's Workspace changes under the Offer).
     const other = await workspace("Elsewhere"); cleanups.push(other.cleanup);
+    // The database may refuse the move; if it does that is the guard, shown here. The pure rule covers the stale row either way.
     const moved = await db().from("metrics").update({ workspace_id: other.id }).eq("id", s.metric.id);
-    if (!moved.error) expect((await s.read(s.mine))[s.metric.id]).toBeNull();
+    if (moved.error) expect(moved.error.message).toBeTruthy(); else expect((await s.read(s.mine))[s.metric.id]).toBeNull();
+    const src = { id: s.src.id, organisation_id: "o1", practice_for: null, trial_ends_at: null };
+    const tgt = { organisation_id: "o1" };
+    expect(offerHolds(s.src.id, src, tgt, { workspace_id: s.src.id, archived_at: null })).toBe(true);
+    expect(offerHolds(s.src.id, src, tgt, { workspace_id: other.id, archived_at: null })).toBe(false); // moved out of the source
+    expect(offerHolds(s.src.id, src, tgt, { workspace_id: s.src.id, archived_at: "2026-01-01" })).toBe(false);
+    expect(offerHolds(s.src.id, undefined, tgt, { workspace_id: s.src.id, archived_at: null })).toBe(false); // source gone
   });
 
   it("refuses a pair that is not in one Organisation any more (hosted), checked live", async () => {
     const s = await setup(); await s.offer();
     const org = (await must(db().from("organisations").insert({ name: "Another" }).select("id").single())) as { id: string };
     cleanups.push(async () => { await db().from("workspaces").update({ organisation_id: org.id }).eq("id", s.target); });
+    // Whether the database lets a Workspace move at all is shown, not skipped; the pure rule covers the stale pair either way.
     const moved = await db().from("workspaces").update({ organisation_id: org.id }).eq("id", s.target);
-    if (moved.error) return; // the database refuses to move a Workspace at all: the stale case cannot exist
+    expect(offerHolds(s.src.id, { id: s.src.id, organisation_id: "o1", practice_for: null, trial_ends_at: null }, { organisation_id: "o2" }, { workspace_id: s.src.id, archived_at: null })).toBe(false);
+    expect(offerHolds(s.src.id, { id: s.src.id, organisation_id: null, practice_for: null, trial_ends_at: null }, { organisation_id: null }, { workspace_id: s.src.id, archived_at: null })).toBe(false);
+    if (moved.error) { await db().from("organisations").delete().eq("id", org.id); return; }
     expect((await s.read(s.mine))[s.metric.id]).toBeNull();
     await db().from("workspaces").update({ organisation_id: await organisationIdOf(s.src.id) }).eq("id", s.target);
     await db().from("organisations").delete().eq("id", org.id);
@@ -250,7 +266,7 @@ describe("readOfferedMetrics", () => {
     expect(Object.keys(await s.read(s.mine, "member", [s.metric.id, s.metric.id]))).toEqual([String(s.metric.id)]);
   });
 
-  it("does not carry a Total, nor a Derived Metric's formula or inputs", async () => {
+  it("serves a Derived Metric's values only, and never a Total, one that reads a Total, or one whose inputs its owner may not share", async () => {
     const s = await setup();
     const cost = await s.src.metric(s.owner, { name: "Cost" }); await s.src.value(cost.id, "2026-01-01", 4);
     const margin = await s.src.metric(s.owner, { name: "Margin", formula: `{${s.metric.slug}} - {${cost.slug}}`, inputs_checked: true });
@@ -260,5 +276,29 @@ describe("readOfferedMetrics", () => {
     expect(JSON.stringify(got)).not.toContain(s.metric.slug);
     expect("formula" in got).toBe(false);
     expect(got.breakdowns).toEqual({});
+  });
+
+  it("refuses a Total, a formula that reads a Total, and a Derived Metric with withheld inputs: each answers null", async () => {
+    const s = await setup();
+    const total = await s.src.metric(s.owner, { name: "All", sources: [], formula: "{-}", total_targets: "own", total_opened_at: new Date().toISOString() });
+    const reads = await s.src.metric(s.owner, { name: "Reads", formula: `{${total.slug}}`, inputs_checked: true });
+    const cost = await s.src.metric(s.owner, { name: "Cost" }); await s.src.value(cost.id, "2026-01-01", 4);
+    const other = await s.src.person("member"); // owns a Derived Metric over a Metric they may not edit: its inputs are withheld
+    const withheld = await s.src.metric(other, { name: "Withheld", formula: `{${cost.slug}} + 1`, inputs_checked: true });
+    const loaded = await getMetrics(s.src.id); // the setup really builds each kind, or the test proves nothing
+    expect(loaded.find((m) => m.id === total.id)?.total).toBeTruthy();
+    expect(loaded.find((m) => m.id === reads.id)?.reads_total).toBe(true);
+    expect(loaded.find((m) => m.id === withheld.id)?.inputs_withheld).toBe(true);
+    for (const m of [total, reads, withheld]) await s.offer({ metric_id: m.id, created_by: m.owner_id });
+    expect(await s.read(s.mine, "member", [total.id, reads.id, withheld.id])).toEqual({ [total.id]: null, [reads.id]: null, [withheld.id]: null });
+  });
+
+  it("answers an actor with `key: null` as a person, the same null as without a key", async () => {
+    const s = await setup(); await s.offer();
+    const withNull = { ...s.mine, key: null } as unknown as Actor;
+    expect((await s.read(withNull))[s.metric.id]).not.toBeNull();
+    const none = await s.read(s.actor(await s.person("guest"), "guest")); // a refused person
+    expect((await s.read({ ...s.actor(await s.person("guest"), "guest"), key: null } as unknown as Actor))[s.metric.id]).toBe(none[s.metric.id]);
+    expect((await s.read(withNull, "beyond"))[s.metric.id]).toBeNull();
   });
 });

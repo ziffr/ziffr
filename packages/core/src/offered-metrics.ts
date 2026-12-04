@@ -77,10 +77,11 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
   const who = actor as unknown as Record<string, unknown>;
   if (typeof who.personId !== "string" || typeof who.workspaceId !== "string" || who.feed || who.webhook || who.recipient) return out;
   // An Access Key's value leaves to a program Ziffr cannot see: always `beyond` (D1), and only with the scope that reads Metrics.
-  const key = who.key as KeyActor["key"] | undefined;
+  // `key: null` or `undefined` is a person; both must answer alike (a null must not throw).
+  const key = (who.key ?? undefined) as KeyActor["key"] | undefined;
   const personId = who.personId;
-  if (key !== undefined && (!Array.isArray(key.scopes) || !key.scopes.includes("metrics:read"))) return out;
-  const beyond = audience === "beyond" || key !== undefined;
+  if (key != null && (!Array.isArray(key.scopes) || !key.scopes.includes("metrics:read"))) return out;
+  const beyond = audience === "beyond" || key != null;
   const target = who.workspaceId as string;
 
   // 3. The target: accepts Offers, an ordinary Workspace. Read live, as a Workspace's kind can change.
@@ -105,12 +106,7 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
   const metricRows = await db().from("metrics").select("id, workspace_id, owner_id, archived_at").in("id", live.map((o) => o.metric_id as number));
   if (metricRows.error) throw new Error(READ_FAILED);
   const stored = new Map((metricRows.data ?? []).map((m) => [m.id as number, m as Row]));
-  const standing = live.filter((o) => {
-    const src = sources.get(o.source_workspace_id as string);
-    const m = stored.get(o.metric_id as number);
-    return Boolean(src && ordinary(src) && src.organisation_id !== null && src.organisation_id === targetRow.organisation_id
-      && m && m.workspace_id === o.source_workspace_id && m.archived_at === null);
-  });
+  const standing = live.filter((o) => offerHolds(o.source_workspace_id as string, sources.get(o.source_workspace_id as string), targetRow, stored.get(o.metric_id as number)));
 
   // 8. and 9. Per source Workspace: who stands behind each Offer, then the data, opened with that Workspace's key.
   for (const sourceId of [...new Set(standing.map((o) => o.source_workspace_id as string))]) {
@@ -143,6 +139,14 @@ async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((w) => [w.id as string, w as Row]));
 }
+/** Steps 6 and 7 as one pure rule, so a stale state the database refuses to build can still be tested: the source is an ordinary
+ * Workspace of the target's Organisation, and the Metric still belongs to it and is not archived. Exported for tests only. */
+export function offerHolds(sourceId: string, src: Row | undefined, target: Row, metric: Row | undefined): boolean {
+  return Boolean(src && ordinary(src) && src.organisation_id !== null && src.organisation_id === target.organisation_id
+    && metric && metric.workspace_id === sourceId && metric.archived_at === null);
+}
+/** Whether a Workspace row is an ordinary one for an Offer. Exported for tests only. */
+export const isOrdinaryWorkspace = (w: Row) => ordinary(w);
 /** Neither the demo, nor a Practice Workspace, nor a Trial Workspace (spec 0088 open question 5; the pool uses the same marks). */
 const ordinary = (w: Row) => w.id !== DEMO_WORKSPACE_ID && w.practice_for === null && w.trial_ends_at === null;
 
