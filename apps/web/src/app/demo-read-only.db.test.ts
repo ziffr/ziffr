@@ -438,6 +438,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setAnswerLanguages": { blocked: () => [["en", "de"]] },
   "settings-actions:setAttainmentMethod": { blocked: () => ["distance"] },
   "settings-actions:setQuickAdd": { blocked: () => [false] },
+  "settings-actions:setAcceptsOffers": { blocked: () => [true] },
   "settings-actions:createQuickAddAddress": { blocked: () => [] },
   "settings-actions:removeQuickAddAddress": { blocked: () => [] },
   "settings-actions:setWorkspaceSettableLimit": { blocked: () => ["viewLinkDays", 30] },

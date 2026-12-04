@@ -470,6 +470,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
 - `setQuickAdd` (workspace-settings.ts): Workspace settings
+- `setAcceptsOffers` (accepts-offers.ts): Workspace settings, Owner only, not switched on yet (spec 0088)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
 - `workspaceSettableLimits` (limits.ts): Workspace settings, Limits (#518)
 - `sizeAndUsage` (workspace-usage.ts): the Usage page

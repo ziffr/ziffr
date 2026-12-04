@@ -23,6 +23,8 @@ import { AnswerLanguagesForm } from "./answer-languages";
 import { AttainmentMethodForm } from "./attainment-method";
 import { YearStartForm } from "./year-start";
 import { QuickAddForm } from "./quick-add";
+import { AcceptsOffersForm } from "./accepts-offers";
+import { offersAreOn, workspaceAcceptsOffers } from "@ziffr/core/accepts-offers";
 import { WorkspaceRetention } from "@/components/retention-form";
 import { defaultRetention } from "@ziffr/core/retention-setting";
 import { SizeAndUsage } from "./size-usage";
@@ -59,7 +61,12 @@ export default async function WorkspaceSettingsPage() {
   const billing = actor.role === "owner" && !demo ? await billingScreen(actor) : null;
   // A waiting deletion and the way to ask for one: Owners and Admins; the demo has none.
   const waiting = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceDeletionNotice(actor) : null;
-  const countryName = (c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
+  // Accepts Offers is for Owners (who change it) and Admins (who read it); null hides the section.
+  // Shown while the gate is on, and also while the Workspace still accepts after the gate was closed, so its Owner can end that.
+  const canSeeOffers = (actor.role === "owner" || actor.role === "admin") && !demo;
+  const nowAccepts = canSeeOffers ? await workspaceAcceptsOffers(actor) : false;
+  const acceptsOffers = canSeeOffers && (nowAccepts || (await offersAreOn())) ? nowAccepts : null;
+  const countryName =(c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
   return (
@@ -84,6 +91,9 @@ export default async function WorkspaceSettingsPage() {
         <AttainmentMethodForm method={attainment} canEdit={canEdit} />
         {/* Nobody sends a value unasked in the demo, so it shows no switch for it. */}
         {!demo && <QuickAddForm on={quickAdd} canEdit={canEdit} />}
+        {/* Accepts Offers (spec 0088): Owners change it, Admins read it; shown only where Offers are switched on, which they
+            are not until Offers can be made (ZIFFR_OFFERS). */}
+        {acceptsOffers !== null && <AcceptsOffersForm on={acceptsOffers} canEdit={actor.role === "owner"} />}
         {(actor.role === "owner" || actor.role === "admin") && !demo && <WorkspaceRetention retention={retention} canSet={actor.role === "owner"} />}
         {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty uses what the Installation allows." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
         {announcements && <WorkspaceAnnouncements rows={announcements} />}

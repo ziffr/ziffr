@@ -13,6 +13,8 @@ import * as optOut from "@ziffr/core/email-opt-out";
 import * as usageDigest from "@ziffr/core/usage-digest";
 import * as captureAddress from "@ziffr/core/capture-address";
 import * as workspace from "@ziffr/core/workspace-settings";
+import { offersAreOn, setAcceptsOffers as setAccepts } from "@ziffr/core/accepts-offers";
+import { refuseInDemo } from "@ziffr/core/demo";
 import * as fiscalYear from "@ziffr/core/fiscal-year";
 import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
@@ -108,6 +110,21 @@ export async function setQuickAdd(on: boolean) {
   return attempt(async () => {
     await workspace.setQuickAdd(await currentActor(), on);
     revalidatePath("/settings/workspace");
+  });
+}
+
+/** Switches Accepts Offers (spec 0088) on or off for the Workspace; the core allows its Owner only. Switching on is refused while Offers
+ * are not switched on for this Installation, so nothing half built is reached by a crafted call. */
+export async function setAcceptsOffers(on: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    // The demo's one sentence comes first, as in the other actions: a visitor never meets the gate's words.
+    refuseInDemo(actor, "settings-actions:setAcceptsOffers");
+    // Only switching ON needs the gate: switching off always works, so Offers can be ended after the gate is closed.
+    if (on === true && !(await offersAreOn())) throw new Error("Offers are not available yet.");
+    const done = await setAccepts(actor, on);
+    revalidatePath("/settings/workspace");
+    return done;
   });
 }
 

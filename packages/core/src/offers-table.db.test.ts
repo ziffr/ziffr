@@ -15,7 +15,7 @@ async function ws(name = "Offers") { const w = await workspace(name); cleanups.p
 /** A Workspace of the same Organisation as `org` (a Workspace made by the fixture has an Organisation of its own). */
 async function sibling(org: string) {
   const id = randomUUID();
-  await db().from("workspaces").insert({ id, name: "Sibling", organisation_id: org }).throwOnError();
+  await db().from("workspaces").insert({ id, name: "Sibling", organisation_id: org, accepts_offers: true }).throwOnError();
   cleanups.push(async () => { await db().from("workspaces").delete().eq("id", id); });
   return id;
 }

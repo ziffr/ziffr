@@ -87,6 +87,8 @@ function detailText(e: AuditEvent, nameOf: (id: string) => string | undefined): 
     case "workspace.year_start_changed": return `${monthName(toYearStart(d.from))} → ${monthName(toYearStart(d.to))}`;
     case "workspace.number_style_changed": return `${d.from ?? followed(d)} → ${d.to}`;
     case "workspace.answer_languages_changed": return `${Array.isArray(d.from) ? d.from.join(", ") : followed(d)} → ${Array.isArray(d.to) ? d.to.join(", ") : ""}`;
+    // Two words and a count: never a Metric or a Workspace name (this Workspace reads the log).
+    case "workspace.accepts_offers_changed": return d.to === "on" ? "on" : `off, ${Number(d.ended) || 0} ${Number(d.ended) === 1 ? "Offer" : "Offers"} ended`;
     case "workspace.quick_add_changed":
     case "workspace.attainment_method_changed": return `${d.from} → ${d.to}`;
     case "workspace.settable_limit_changed": case "person.settable_limit_changed": return `${d.limit}: ${d.from ?? "follows the level above"} → ${d.to ?? "follows the level above"}`;
