@@ -152,6 +152,10 @@ export async function openedVersions<T extends { version: number; snapshot: unkn
   return Promise.all((rows ?? []).map(async (r) => ({ ...r, snapshot: await openVersionSnapshot(workspaceId, type, id, r.version, r.snapshot) })));
 }
 
+/** The assurance of a session that verified a second factor code (spec 0084 B3): tests acting as an Installation Admin on a
+ * hosted Installation (ZIFFR_CLOUD_KEY set) give it, as the web app does from the authentication service. */
+export const AAL2 = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date().toISOString() };
+
 /** An Installation Admin added on the page for one test (spec 0025): the person and a `cleanup` that removes them again
  * (and any Usage Key left, so the Installation's one live key is free for the next test). */
 export async function installationAdmin() {
@@ -163,7 +167,7 @@ export async function installationAdmin() {
     await db().from("installation_admins").delete().eq("person_id", pid);
     await db().from("profiles").delete().eq("id", pid);
   };
-  return { actor: { personId: pid }, cleanup };
+  return { actor: { personId: pid, assurance: AAL2 }, cleanup };
 }
 
 /** The Audit Log rows of a workspace whose kind starts with `kind` (a test reads them back without the core's filters), opened as the core reads them. */

@@ -15,7 +15,7 @@ import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
 import { closeEndedTrials, deleteExpiredTrials, remindEndingTrials } from "./trial-end";
 import { pruneViewCounts } from "./usage";
 import { setWorkspaceLimit } from "./workspace-limits-admin";
-import { changeRows, workspace } from "./test/db-fixtures";
+import { AAL2, changeRows, workspace } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -56,7 +56,7 @@ async function admin() {
   const { error } = await db().from("profiles").insert({ id, name: `Admin ${id.slice(2, 6)}`, role: "", color: "#000", email, auth_user_id: data.user!.id });
   if (error) throw error;
   cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", id); await db().from("profiles").delete().eq("id", id); await db().auth.admin.deleteUser(data.user!.id).catch(() => {}); });
-  const a = { personId: id, email };
+  const a = { personId: id, email, assurance: AAL2 };
   await claimInstallation(a, code);
   return a;
 }
