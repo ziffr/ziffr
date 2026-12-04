@@ -47,7 +47,22 @@ Under `/api/cloud/v2/` Ziffr Cloud works by **Organisation** (GLOSSARY: Organisa
 
 **Feature Access of a Workspace** (spec 0081): without `ZIFFR_CLOUD_KEY` every feature is on. Otherwise a Workspace gets the Feature Access of its Organisation, so every Workspace of one Organisation gets the same. If Ziffr Cloud set one for the Organisation (`set: true`), that is it and the Billing Owner counts for nothing. If not, what version 1 set for the Workspace's Billing Owner's account applies, as before. If neither, nothing is on. The Organisation of a Workspace is the one payer of its Feature Access (`payerOf`).
 
-**Limits:** `PUT /api/cloud/v1/workspaces/{id}/limit` stays the one way to limit Metrics, per Workspace, for every Workspace. A pool for the Organisation (spec 0086 step 3) is not part of this version: when it is built, a v2 route for it is added here and says what happens to a Workspace in a pool. Until then v2 has no limit route and v1 is unchanged.
+**The Metric pool (spec 0086 step 3, decision 6).** Ziffr Cloud sets one number for an Organisation: the Metrics all its Workspaces may hold **together**.
+
+| Call | What it does |
+| --- | --- |
+| `GET /api/cloud/v2/organisations/{id}/pool` | `{ organisation, set, metrics, used }`. `set` is false, with `metrics` and `used` null, while Ziffr Cloud never set a pool. `used` is how many Metrics count toward it now, over all the Organisation's Workspaces; no Workspace is named and no per-Workspace number is given. 404 for an Organisation this Installation does not hold. |
+| `PUT /api/cloud/v2/organisations/{id}/pool` | Sets or replaces the pool: `{ "metrics": 500 }`, a whole number from 0 to 1,000,000 (0 lets no new Metric be made), nothing else allowed. Answers as the GET does. Errors: 400 for a body that does not fit, 404 for an Organisation this Installation does not hold, **409 for the implicit Organisation** (`This Organisation cannot hold a pool.`, nothing written; like a plan, it cannot hold a pool), plus the errors above. |
+
+Same signing, rate limit, body size and error shape as every v2 route.
+
+- **Every Workspace draws, nobody is allocated.** Until the pool is out, any Workspace of the Organisation may make a Metric; there is no allocation and no cap per Workspace. One busy Workspace can use all of it (accepted in the spec; the remedy is a bigger pool).
+- **What counts is what counts for the per-Workspace limit today:** every Metric that is not archived, Derived Metrics included. Archiving or deleting a Metric, or deleting a Workspace, gives its slots back at once; bringing an Archived Metric back, and moving a Metric in from outside the pool, takes one and is refused when none is left. The demo, Practice Workspaces and Trial Workspaces (which keep the Trial Limits) neither count nor are refused. A Trial Workspace that becomes an ordinary Workspace starts to count from that moment.
+- **The refusal is the same everywhere a Metric is made** (app, API, MCP Server, import, Pack set-up): a Metric is refused when `used` has reached `metrics`, with the words "Your Organisation has used all N Metrics." (N is the pool's number). The count is kept in the database in the same transaction as the Metric it counts, so two Workspaces making the last Metric at once cannot both succeed: one waits for the other and is refused.
+- **Lowering the pool below `used`** is accepted. Nothing is archived or deleted; every Metric that exists stays and keeps working, values and Prompts never stop, and new Metrics are refused until `used` falls below the new number.
+- **There is no grace** for a pool: no 10 % room and no 14 days over. It is refused at the number.
+- **How version 1 relates:** `PUT /api/cloud/v1/workspaces/{id}/limit` stays as it is and is still stored. A Workspace in an Organisation that **has a pool** follows the pool: its own limit (and the Installation's default) is not applied while the pool exists, and its grace is cleared. A Workspace in an Organisation **without a pool**, and every Workspace of a self-hosted Installation, follows v1 exactly as before. There is no call to remove a pool (Decision 9 below); the implicit Organisation cannot hold one, so a self-hosted Installation never has a pool.
+- **Who sees what:** the pool numbers go to Ziffr Cloud and, in the refusal words, to a person who is refused (the pool's number only). An Organisation Admin reads no Workspace content; the Metric count per Workspace for Admins is a later step.
 
 The handover token (below) carries one more field, `organisation` (`id`), so Ziffr Cloud can key an Owner's booking by Organisation. A consumer that does not know it ignores it.
 
@@ -61,6 +76,12 @@ Spec 0086 does not settle these; the contract takes the first choice of each.
 4. **Sizes stay Installation-wide**, set through v1 `PUT /feature-access` with `size` and `values`; v2 does not copy that call.
 5. **`workspace_ids` is capped at 500** (an Organisation has no cap on Workspaces); a paged route comes when one is needed.
 6. **A Workspace never moves between Organisations** (spec 0086 decision 2), so a Workspace handed to someone in another Organisation, or left behind when its Billing Owner's account is erased, keeps its Organisation's plan once Cloud has pushed one; the new person's own v1 account is no longer consulted. Matches Option A (the Organisation holds the plan); say if Cloud should instead fall back to the account.
+7. **Pool of 0 is allowed.** A lapsed plan can set the pool to 0 so that nothing new is made while everything stays. The v1 limit is 1 or more. Recommendation: allow 0.
+8. **No grace for the pool.** The per-Workspace limit lets a Workspace go 10 % over for 14 days; the pool is refused at the number, as the spec's "until it is out" says. Recommendation: no grace; Cloud can raise the pool at once.
+9. **No DELETE for a pool.** Once set, a pool is replaced, not removed (like Decision 3). To lift it, set a very large number. Say if Cloud needs a DELETE; it would return the Workspaces to their v1 limits.
+10. **Trial Workspaces stay out of the pool** (they have the Trial Limits, spec 0040) and join it when they stop being trials. Recommendation: as written.
+11. **`used` is the Organisation's total only**, never per Workspace, in v2; the per-Workspace roster is step 4, for Organisation Admins.
+12. **The "New Metric" form does not warn about an empty pool in advance** (it does for the per-Workspace limit); the refusal comes when saving, in the pool's words. The advance notice belongs with the roster in step 4.
 
 ## Trial Limits
 
