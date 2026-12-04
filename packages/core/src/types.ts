@@ -357,6 +357,10 @@ export type CanvasData = {
   totalLists?: Record<number, import("./total-lists").SeenList>;
   /** Breakdowns per metric id, then per period (GLOSSARY: Breakdown). */
   breakdowns: Record<number, Record<string, BreakdownRow[]>>;
+  /** Offered Metrics (GLOSSARY: Offered Metric) a Dashboard's Widgets name, by the Metric's id in its SOURCE Workspace: its own
+   * block, never merged into `metrics` and `series` (slugs repeat across Workspaces). Only on a Dashboard page of a person, only
+   * while Offers are switched on, and only what an Offer carries; a View Link, Snapshot or Deck never has it (spec 0088 ticket 5). */
+  offered?: Record<number, import("./offered-dashboards").OfferedTile>;
   /** The team's Widget Templates (GLOSSARY: Widget Template). */
   templates: TeamTemplate[];
   /** The Tags this viewer sees, to pick one for a widget (GLOSSARY: Tag); only on pages that place widgets. */

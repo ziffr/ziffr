@@ -8,6 +8,7 @@ import { fillSettings } from "@ziffr/core/placeholders";
 import dynamic from "next/dynamic";
 import { FreeLayout } from "@/canvas/free-layout";
 import { NoteBody } from "./note-view";
+import { OfferedTileBody } from "./offered-tile";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
@@ -92,6 +93,9 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   if (widget.template === "canvas") return <FreeLayout settings={widget.settings} data={data} />;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
+  // An Offered Metric has its own block of data (never the Workspace's Metrics), drawn as a plain tile, one per Widget.
+  const offeredId = widget.metric_ids.find((id) => data.offered?.[id]);
+  if (offeredId !== undefined && data.offered) return <OfferedTileBody tile={data.offered[offeredId]} numberStyle={data.numberStyle} />;
   if (ms.length < widget.metric_ids.length) {
     return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No access to this metric. Ask its owner to share it.</div>;
   }

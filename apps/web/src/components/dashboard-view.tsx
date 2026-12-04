@@ -5,6 +5,7 @@ import { getCanvasData, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
 import { homeDashboard } from "@ziffr/core/home";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
+import { offeredTiles } from "@ziffr/core/offered-dashboards";
 import { DashboardScreen } from "@/app/dashboards/screen";
 import { maySendLink } from "@/components/desktop-only";
 import { can } from "@ziffr/core/actor";
@@ -52,7 +53,11 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   // Only the series this dashboard draws go to the browser; a widget placed or a Metric picked later fetches its own.
   // The Front page brings what it draws itself.
   const loaded = await getCanvasData(viewer, front ? [] : [...new Set(ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))]);
-  const data = tags ? { ...loaded, tags: tags.map((t) => ({ id: t.id, name: t.name })) } : loaded;
+  // Offered Metrics (spec 0088 ticket 5): a person looking at their own dashboard in the target is a `member`; the block is
+  // its own, never merged into the Workspace's Metrics, and absent while Offers are off or no Widget names one.
+  const offered = front ? undefined : await offeredTiles(actor, ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)), "member");
+  const withTags = tags ? { ...loaded, tags: tags.map((t) => ({ id: t.id, name: t.name })) } : loaded;
+  const data = offered ? { ...withTags, offered } : withTags;
   // Where a Widget has nothing to draw yet, someone who submits its Metric may record the first value there. Not in the
   // Read view, which only reads, nor on the Front page, which offers its own; the core answers only for the viewer's own
   // submitting.

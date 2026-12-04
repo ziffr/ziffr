@@ -11,6 +11,7 @@ import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from 
 import { getMetrics } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
+import { assertSeesMetricsOrOffered } from "./offered-dashboards";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
 import { DEFAULT_TEMPLATE, isDashboardView, TEMPLATES, templateOf } from "./widget-templates";
@@ -180,7 +181,8 @@ export async function specFrom(actor: Actor, source: DropSource) {
 
 async function droppedSpec(actor: Actor, source: DropSource) {
   if (source?.type === "metric") {
-    await assertSeesMetrics(actor, [Number(source.id)]);
+    // An Offered Metric may be dropped too (spec 0088 ticket 5): the twin checks an Offer for an id that is not the Workspace's own.
+    await assertSeesMetricsOrOffered(actor, [Number(source.id)]);
     const t = TEMPLATES[DEFAULT_TEMPLATE];
     return { template: t.id, metric_ids: [Number(source.id)], settings: t.settings, title: null as string | null, w: t.size.w, h: t.size.h };
   }
@@ -209,7 +211,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   if (source.template === "design") s.design = await allowedDesign(actor, s.design);
   else delete s.design;
   if (source.template === "design" && !s.design) throw new Forbidden();
-  await assertSeesMetrics(actor, widgetMetricIds(metricIds, s));
+  await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   return { template: source.template, metric_ids: metricIds, settings: s, title: title(visitorOptionalText(actor, source.title, "name")), w: t.size.w, h: t.size.h };
 }
@@ -300,7 +302,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings && !tagged && tagSourceId(cur.settings) && !metricIds?.length) throw new Refused("Pick the Metrics to show instead of the Tag.");
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
-  if (metricIdsNow || newSettings) await assertSeesMetrics(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
+  if (metricIdsNow || newSettings) await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
   if (metricIdsNow || newSettings) await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   const update: Record<string, unknown> = {};
