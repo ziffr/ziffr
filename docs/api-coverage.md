@@ -657,3 +657,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `scheduleAroundToday` (schedule-now.ts): the Schedule for the week around today that Home, the menu badge and the Metrics list share in one request; a program reads the Schedule itself (spec 0080)
 - `metricListMarks` (metric-list-marks.ts): the Due or Late chip and open-action count on the Metrics list rows; a program reads the same from the Schedule and the actions endpoint (spec 0080)
 - `typedNameMatches` (installation-typed-name.ts): the typed-name check of the Installation admin pages, which no API or MCP route reaches (spec 0084)
+- `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)
