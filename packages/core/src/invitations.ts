@@ -275,7 +275,7 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
   const forViewer = Boolean(usable && inv.email && inv.role !== "guest" && inv.created_by && viewerEmail && viewerEmail.toLowerCase() === String(inv.email).toLowerCase());
   const inviter = forViewer ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
   const invitedBy = inviter ? named(inviter) : null;
-  const asked = usable ? await askedCount(inv.workspace_id as string, inv.contact_person_id as string | null) : null;
+  const asked = forViewer ? await askedCount(inv.workspace_id as string, inv.contact_person_id as string | null) : null;
   return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString()) } : null };
 }
 

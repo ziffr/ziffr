@@ -95,6 +95,9 @@ describe("who invited, on the invitation's page", () => {
     const t = (await inviteByEmail(w.actor(sara), { email: "rio@example.test", role: "member", contactPersonId: rio })).token;
     const info = await invitationFor(t, "rio@example.test");
     expect(info?.asked).toBe(2);
+    // Another signed-in address, or nobody signed in: no count either.
+    expect((await invitationFor(t, "other@example.test"))?.asked).toBeNull();
+    expect((await invitationFor(t))?.asked).toBeNull();
     expect(JSON.stringify(info)).not.toMatch(/Secret|Hidden/);
     // An invitation without a Contact has no count; a malformed token nothing.
     expect((await invitationFor((await inviteByEmail(w.actor(sara), { email: "x@example.test", role: "member" })).token))?.asked).toBeNull();
