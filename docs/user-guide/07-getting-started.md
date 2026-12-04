@@ -244,6 +244,12 @@ The note offers up to two things:
 - **Send me the link** emails the address of this screen to you, and to nobody else, so you can open it at your desk. The email names the screen and the Workspace, not the dashboard, deck or Metric on it. Ziffr says what became of it: **Sent. Look in your email.**, that it is on its way, or why it was not emailed (for example because this Ziffr has no mail server yet); it then stays in your Outbox. These emails and the emails of **Send me a test** count together: at most 3 in 10 minutes and 20 a day (5 in a trial). Guests are not offered the button, nor is the demo, which sends nothing.
 - **Look at it** is there where the screen can also be only looked at: it leaves editing on a dashboard, presents a deck, and goes to a Workflow's steps.
 
+### Why can't I open this on my phone?
+
+Some pages, such as building dashboards, Connectors, Packs and Analyze, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
+
+This happens only where the person who runs this Ziffr has switched it on. Dashboards, Metrics, recording a value, the Schedule, Settings and the rest open on a phone as before, and a computer or a tablet never sees the notice.
+
 From 640 pixels wide, such as on a laptop, the note is not shown.
 
 ## What to do next
