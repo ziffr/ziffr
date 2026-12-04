@@ -47,7 +47,7 @@ const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-ce
 // A column head that sorts: a link to the address with this order; the arrow marks the current one.
 function SortHead({ href, on, reverse, right, children }: { href: string; on: boolean; reverse: boolean; right?: boolean; children: React.ReactNode }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center gap-1 no-underline hover:underline", right && "justify-end")}>
+    <Link href={href} className={cn("inline-flex items-center gap-1 no-underline hover:underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11", right && "justify-end")}>
       {children}
       {on && <span aria-hidden>{reverse ? "↑" : "↓"}</span>}
     </Link>
