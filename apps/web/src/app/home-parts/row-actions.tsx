@@ -121,7 +121,7 @@ export function AnswerRow({ actionId, path, title, kind }: { actionId: number; p
           <Button type="button" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => setReplying(true)}>Reply<span className="sr-only">: {title}</span></Button>
         )}
         {kind === "answered" && <Button type="button" variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => run("close", "", "Closed")}>Close<span className="sr-only">: {title}</span></Button>}
-        <Link href={path} className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 max-sm:min-h-11")}>Open<span className="sr-only">: {title}</span></Link>
+        <Link href={path} className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 max-sm:min-h-11 max-sm:min-w-11")}>Open<span className="sr-only">: {title}</span></Link>
       </div>
       {refused && <p role="alert" className="mt-2 text-sm text-bad">{refused}</p>}
     </div>
