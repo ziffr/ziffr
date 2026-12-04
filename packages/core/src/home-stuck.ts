@@ -56,7 +56,7 @@ async function stuckAll(actor: Actor, now: Date): Promise<(StuckRow & { start: s
 export async function stuckWithOthers(actor: Actor, now = new Date()): Promise<StuckWithOthers> {
   if (notAPerson(actor)) throw new Forbidden();
   const all = await stuckAll(actor, now);
-  return { rows: all.slice(0, STUCK_ROWS).map(({ start: _start, ...row }) => row), more: Math.max(0, all.length - STUCK_ROWS) };
+  return { rows: all.slice(0, STUCK_ROWS).map((r) => { const { start, ...row } = r; void start; return row; }), more: Math.max(0, all.length - STUCK_ROWS) };
 }
 
 /** What became of a press: sent (or kept in the Outbox), or not sent with Ziffr's own words. */
