@@ -670,3 +670,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `othersOwedOnMyMetrics` (schedule.ts): the read behind Home's "Stuck with others" (home-stuck.ts), values others owe on Metrics the actor owns as Owner or Admin (spec 0080, #1678)
 - `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)
 - `readOfferedMetrics` (offered-metrics.ts): the one read of Offered Metrics for another Workspace; nothing calls it yet, the routes and screens come with spec 0088 tickets 3 and later
+- `offeredTiles` (offered-dashboards.ts): the offered block of a person's own Dashboard page (audience member); no API or MCP route reaches it, a key never sees an Offered Metric until spec 0088 ticket 7 (#1994)

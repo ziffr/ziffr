@@ -1,0 +1,41 @@
+// Guard (spec 0088 ticket 5; GLOSSARY: Offered Metric): only these files may read Offered Metrics or build the offered block. A
+// View Link, Snapshot, Deck, Access Key, API or MCP builder that imported them would hand an offered value to someone beyond the
+// target; adding one here needs a decision about audience `beyond` and a test of its own. Never widen this list to make it pass.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = join(__dirname, "../../..");
+const ALLOWED = new Set([
+  "packages/core/src/offered-metrics.ts",
+  "packages/core/src/offered-dashboards.ts",
+  "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
+  "packages/core/src/types.ts", // the type of the block only
+  "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
+  "apps/web/src/views/offered-tile.tsx", // draws a tile, type only
+  "apps/web/src/app/dashboards/[id]/page.tsx", // renders DashboardView: a person's own page, audience member
+]);
+// Files that may name the readers by their exact path, not by a pattern on their file names: the Offers screens and logic.
+const EXEMPT = new Set([
+  "packages/core/src/offers.ts",
+  "packages/core/src/accepts-offers.ts",
+  "apps/web/src/app/metrics/[slug]/offer-actions.ts",
+]);
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name === ".next" || name.startsWith(".")) continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx|js|mjs)$/.test(name) && !/\.test\.(tsx?|m?js)$/.test(name)) out.push(p);
+  }
+  return out;
+}
+
+describe("who may read Offered Metrics", () => {
+  it("only the listed files import the offered readers", () => {
+    const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
+      .filter((f) => /offered-dashboards|offered-metrics|readOfferedMetrics|offeredTiles|\bDashboardView\b/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(root, f)).filter((f) => !EXEMPT.has(f));
+    expect(users.filter((f) => !ALLOWED.has(f))).toEqual([]);
+  });
+});

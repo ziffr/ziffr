@@ -31,9 +31,11 @@ import { db } from "./db";
 import { deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { carriesInOffer, isOrdinaryWorkspace, memberRoles, mayOffer, offerHolds, standsBehind } from "./offered-metrics";
+import { offersAreOn } from "./accepts-offers";
 import { openRows } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
-import type { Metric } from "./types";
+import { widgetMetricIds } from "./widget-metrics";
+import type { Metric, WidgetSettings } from "./types";
 
 /** A Workspace the actor may offer a Metric to: its id and name, nothing else. */
 export type OfferTarget = { id: string; name: string };
@@ -51,7 +53,28 @@ export type OfferOfMetric = {
   endedAt: string | null;
   /** The plain words for an ended Offer, null while it stands. */
   endedBecause: string | null;
+  /** D8: how many Dashboards of the target show it ("used on 3 Dashboards"): a count only, no person, no Dashboard named.
+   * Null for an Offer that ended (nothing is counted any more). */
+  usedOn: number | null;
 };
+
+/** How many Dashboards of each target Workspace have a Widget that names this Metric (its list, story panels or free layout):
+ * one read for all the targets of the Metric's live Offers, only the three columns needed, counted here. A count per target and
+ * nothing else leaves: the source is told neither who nor which Dashboard (D8). */
+async function dashboardsShowing(targetWorkspaceIds: string[], metricId: number): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!targetWorkspaceIds.length) return counts;
+  const { data, error } = await db().from("widgets").select("workspace_id, dashboard_id, metric_ids, settings").in("workspace_id", targetWorkspaceIds).not("dashboard_id", "is", null);
+  if (error) throw new Error(READ_FAILED);
+  const on = new Map<string, Set<number>>();
+  for (const w of data ?? []) {
+    if (!widgetMetricIds((w.metric_ids ?? []) as number[], w.settings as WidgetSettings | undefined).includes(metricId)) continue;
+    const ws = w.workspace_id as string;
+    on.set(ws, (on.get(ws) ?? new Set<number>()).add(w.dashboard_id as number));
+  }
+  for (const [ws, set] of on) counts.set(ws, set.size);
+  return counts;
+}
 
 /** The plain words for each way an Offer ends. */
 export const OFFER_ENDED_WORDS: Record<OfferEndedReason, string> = {
@@ -258,10 +281,14 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
       if (typeof id === "string") how.set(id, e.kind as "offer.withdrawn" | "offer.ended");
     }
   }
+  // Only with Offers on: with the switch off nothing counts, and the Offers list stays as it was.
+  const shown = (await offersAreOn()) ? await dashboardsShowing([...new Set(data.filter((o) => o.withdrawn_at === null).map((o) => o.target_workspace_id as string))], metric.id) : new Map<string, number>();
+  const used = new Map<string, number>();
+  for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, shown.get(o.target_workspace_id as string) ?? 0);
   return data.map((o): OfferOfMetric => {
     const target = targets.get(o.target_workspace_id as string);
-    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at) };
-    if (o.withdrawn_at === null) return { ...base, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
+    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null };
+    if (o.withdrawn_at === null) return { ...base, usedOn: used.get(o.id as string) ?? 0, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
     const kind = how.get(o.id as string);
     // No entry (the log is kept for a limited time): switching Accepts Offers off is the one way that ends Offers without one.
     const reason: OfferEndedReason = kind === "offer.ended" ? "maker_lost_right" : kind === "offer.withdrawn" ? "withdrawn" : target?.accepts_offers === true ? "withdrawn" : "target_stopped_accepting";

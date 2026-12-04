@@ -12,7 +12,10 @@ import { Button } from "@/components/ui/button";
 import { makeOffer, withdrawOffer } from "@/app/offer-actions";
 import { OFFER_LIMITS_NOTE } from "@/app/offers-note";
 
-type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null };
+type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null; usedOn: number | null };
+
+/** D8: a count of Dashboards and nothing about people or which Dashboard ("used on 3 Dashboards"). */
+const usedWords = (n: number | null) => (n === null ? "" : `, used on ${n} ${n === 1 ? "Dashboard" : "Dashboards"}`);
 
 /** The Offers card: the list, the picker with "Offer", and "Withdraw" per standing Offer. `targets` is empty when none can be made. */
 export function OffersSection({ metricId, metricName, offers, targets, canMake }: { metricId: number; metricName: string; offers: OfferRow[]; targets: { id: string; name: string }[]; canMake: boolean }) {
@@ -45,8 +48,8 @@ export function OffersSection({ metricId, metricName, offers, targets, canMake }
                 <span className="min-w-0 break-words">
                   <span className="font-medium">{o.targetName}</span>
                   <span className="block text-muted-foreground">
-                    {o.state === "live" && `Offered ${day(o.madeAt)}`}
-                    {o.state === "paused" && `Paused while ${metricName} is archived (offered ${day(o.madeAt)})`}
+                    {o.state === "live" && `Offered ${day(o.madeAt)}${usedWords(o.usedOn)}`}
+                    {o.state === "paused" && `Paused while ${metricName} is archived (offered ${day(o.madeAt)})${usedWords(o.usedOn)}`}
                     {o.state === "ended" && `${o.endedBecause ?? "Ended"}, ${o.endedAt ? day(o.endedAt) : ""} (offered ${day(o.madeAt)})`}
                   </span>
                 </span>
