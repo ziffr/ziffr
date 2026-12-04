@@ -16,10 +16,13 @@ export const Size = z.object({
   values: z.partialRecord(Key, Value).refine((v) => Object.entries(v).every(([k, x]) => fits(k as keyof typeof FEATURES, x as boolean | number)), "A value does not fit its key.").refine((v) => Object.keys(v).length <= 50),
 }).strict();
 
-/** PUT body for one account: its Size and its overrides (each key at most once). */
+/** PUT body for one account (and, as `OrganisationAccess` below, for one Organisation): its Size and its overrides (each key at most once). */
 export const Account = z.object({
   account: z.string().min(1).max(200),
   size: plain(60).nullable(),
   overrides: z.array(z.object({ key: Key, value: Value, reason: plain(200), endsAt: z.string().datetime().nullable() }).strict().refine((o) => fits(o.key, o.value), "A value does not fit its key.")).max(50).refine((l) => new Set(l.map((o) => o.key)).size === l.length, "A key is named twice."),
 }).strict();
 
+
+/** PUT body for one Organisation (Cloud API v2, spec 0086 step 2): its Size and overrides, the shapes of an account's push. */
+export const OrganisationAccess = Account.omit({ account: true });
