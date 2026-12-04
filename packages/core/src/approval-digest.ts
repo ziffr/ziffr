@@ -123,6 +123,14 @@ async function deliverApprovals(ws: string, approverId: string, via: ConnectorId
   const mail_state = await initialDeliveryState(via, ws, approverId);
   const d = await insertDelivery(ws, { connector: via, recipient_id: approverId, sender_id: null, kind: "approvals", subject, body: plainBody(via, text, "/"), mail_state }, "approvals");
   if (!d.id) throw new Error("The message could not be made.");
+  // Claim for the day: two runs at the same time may both have found no message, so the earliest in the window wins and the
+  // later one withdraws its own (no unique index fits: the window is a time span).
+  const since = new Date(Date.now() - HOURS_BETWEEN * 3_600_000).toISOString();
+  const { data: earlier } = await db().from("deliveries").select("id").eq("workspace_id", ws).eq("recipient_id", approverId).eq("kind", "approvals").gte("created_at", since).lt("id", d.id).limit(1);
+  if (earlier?.length) {
+    await db().from("deliveries").delete().eq("id", d.id);
+    return;
+  }
   const { error } = await db().from("delivery_approvals").insert(items.map((it, i) => ({ delivery_id: d.id, workspace_id: ws, position: i + 1, action_id: it.actionId, observation_id: it.observationId })));
   if (error) {
     // A message whose lines were not kept could be answered by nobody: it is not sent.
@@ -152,7 +160,8 @@ async function standing(ws: string, deliveryId: number, recipientId: string) {
  * longer see or decide is not sent, and the next run makes a new one. */
 export async function approvalsStand(ws: string, deliveryId: number, recipientId: string): Promise<boolean> {
   const lines = await standing(ws, deliveryId, recipientId);
-  return lines.length > 0 && lines.every((l) => l.state === "stands");
+  // Positions 1..n must all be there: a line whose task was deleted is gone from the rows, and a message with a hole is not sent.
+  return lines.length > 0 && lines.every((l, i) => l.position === i + 1 && l.state === "stands");
 }
 
 const UNCLEAR = "I could not read that, so nothing was changed. Reply “approve all”, or one line for each, such as “1 approve” or “2 send back: please check the refund”.";
@@ -165,7 +174,8 @@ export async function takeApprovalsReply(d: Pick<RepliedDelivery, "id" | "worksp
   const lines = await standing(ws, d.id, d.recipient_id);
   const refuse = async (text: string): Promise<RouteOutcome> => { await via.answer("Nothing changed", text, undefined, { bare: true }); return "refused"; };
   if (!lines.length) return refuse(UNCLEAR);
-  const reading = readApprovalsReply(reply, lines.length);
+  // The highest position listed, not how many lines are left: a deleted line must not make a valid "3 approve" unclear.
+  const reading = readApprovalsReply(reply, Math.max(...lines.map((l) => l.position)));
   if (reading.kind === "unclear") return refuse(reading.why === "long" ? "That reply is too long, so nothing was changed. Keep a note to 1,000 characters." : UNCLEAR);
   const decisions: LineDecision[] = reading.kind === "all" ? lines.map((l) => ({ position: l.position, decision: "approve" as const })) : reading.decisions;
   const source: ChangeSource = { type: via.source === "mail" ? "email" : via.source };
@@ -174,7 +184,7 @@ export async function takeApprovalsReply(d: Pick<RepliedDelivery, "id" | "worksp
   const left: string[] = [];
   for (const decision of decisions) {
     const line = lines.find((l) => l.position === decision.position);
-    if (!line) continue;
+    if (!line) { left.push(`Line ${decision.position} (it no longer waits for you)`); continue; }
     const { data: a } = await db().from("actions").select("metric_id, period_start, asker_id").eq("id", line.actionId).eq("workspace_id", ws).maybeSingle();
     const label = a ? await labelOf(ws, Number(a.metric_id), String(a.period_start)) : `Line ${line.position}`;
     // The line's value is still the one listed, and the task still theirs: else it is left, and the person is told.

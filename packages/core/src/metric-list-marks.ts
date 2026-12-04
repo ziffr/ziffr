@@ -32,7 +32,9 @@ export async function metricListMarks(actor: Actor, now = new Date(), sharedSche
   const today = localTime(now, timeZone).day;
   const last = format(addDays(parseISO(today), DAYS_AHEAD - 1), "yyyy-MM-dd");
   const all = await getMetrics(ws);
-  const [s, seen, readable, others] = await Promise.all([sharedSchedule ? sharedSchedule(actor) : schedule(actor, calendarSpan(today, weekStart), now), visibleMetricIds(ws, actor.personId, all), readableActions(ws, actor.personId), othersValuesDue(actor, DAYS_AHEAD, now)]);
+  const seen = await visibleMetricIds(ws, actor.personId, all);
+  // `all` and `seen` are read once and handed to the others' read, which would otherwise read them again.
+  const [s, readable, others] = await Promise.all([sharedSchedule ? sharedSchedule(actor) : schedule(actor, calendarSpan(today, weekStart), now), readableActions(ws, actor.personId), othersValuesDue(actor, DAYS_AHEAD, now, { all, seen })]);
   const mark = (id: number) => marks.get(id) ?? marks.set(id, { due: null, othersDue: null, openActions: 0 }).get(id)!;
   // The earliest value due of a Metric is the one shown; a late one comes before any that is still ahead.
   const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries)];

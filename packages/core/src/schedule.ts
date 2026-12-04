@@ -260,9 +260,9 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
  * names nobody. One read for all Metrics. Only an Owner or Admin (every Metric they see) or a Metric Owner (their own
  * Metrics) is told; a Guest, a key and a Feed get nothing. Archived and calculated Metrics ask for nothing, and people
  * who are no longer in the Workspace owe nothing. `now` is for tests. */
-export async function othersValuesDue(actor: Actor, daysAhead: number, now = new Date()): Promise<Map<number, { date: string; late: boolean }>> {
+export async function othersValuesDue(actor: Actor, daysAhead: number, now = new Date(), shared?: { all: Metric[]; seen: Set<number> }): Promise<Map<number, { date: string; late: boolean }>> {
   const out = new Map<number, { date: string; late: boolean }>();
-  const { asked, today } = await othersAsked(actor, daysAhead, now, "list");
+  const { asked, today } = await othersAsked(actor, daysAhead, now, "list", shared);
   for (const { m, due } of asked) {
     const had = out.get(m.id);
     if (!had || due < had.date) out.set(m.id, { date: due, late: due < today });
@@ -282,14 +282,16 @@ export async function othersOwedOnMyMetrics(actor: Actor, now = new Date()): Pro
 /** The values others are asked for, within the 90 days back and `daysAhead` ahead; `scope` says whose Metrics: "list" every
  * Metric an Owner or Admin sees and a Metric Owner's own (the Metrics list's chip), "owned-admin" only those an Owner or
  * Admin is Metric Owner of (Stuck with others). Nobody is read for who may not see this: a Guest, a key and a Feed get nothing. */
-async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "list" | "owned-admin"): Promise<{ asked: AskedValue[]; today: string }> {
+async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "list" | "owned-admin", shared?: { all: Metric[]; seen: Set<number> }): Promise<{ asked: AskedValue[]; today: string }> {
+  // A whole number of days from 1 to 60: an exported function must not be handed a window that reads far more than the Schedule does.
+  daysAhead = Number.isFinite(daysAhead) ? Math.min(60, Math.max(1, Math.trunc(daysAhead))) : 1;
   const base = await loadContext(actor.workspaceId, now);
   const none = { asked: [] as AskedValue[], today: base.today };
   if ((actor as { feed?: boolean }).feed || (actor as { key?: unknown }).key || typeof actor.personId !== "string") return none;
   if (scope === "owned-admin" ? actor.role !== "owner" && actor.role !== "admin" : actor.role !== "owner" && actor.role !== "admin" && actor.role !== "member") return none;
   const ws = actor.workspaceId;
-  const all = await getMetrics(ws);
-  const seen = await visibleMetricIds(ws, actor.personId, all);
+  const all = shared?.all ?? (await getMetrics(ws));
+  const seen = shared?.seen ?? (await visibleMetricIds(ws, actor.personId, all));
   const mine = (m: Metric) => (scope === "list" && (actor.role === "owner" || actor.role === "admin")) || m.owner_id === actor.personId;
   const metrics = new Map(all.filter((m) => !isArchived(m) && seen.has(m.id) && mine(m)).map((m) => [m.id, m]));
   if (!metrics.size) return none;
@@ -297,8 +299,9 @@ async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "l
   const ids = [...metrics.keys()];
   const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
   const tokens = (await Promise.all(idChunks.map((chunk) => allRows<TokenFact>((from, to) => db().from("tokens").select("metric_id, submitter_id, stand_in_id, created_at").eq("workspace_id", ws).in("metric_id", chunk).is("stands_in_for", null).order("id").range(from, to))))).flat();
-  const { data: members } = await db().from("memberships").select("user_id").eq("workspace_id", ws);
-  const current = new Set((members ?? []).map((r) => r.user_id as string));
+  // Paged: past about 1000 members an unpaged read would drop people, and their values would be missing from the chip.
+  const members = await allRows<{ user_id: string }>((from, to) => db().from("memberships").select("user_id").eq("workspace_id", ws).order("user_id").range(from, to));
+  const current = new Set(members.map((r) => r.user_id));
   const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, (who) => who !== actor.personId && current.has(who));
   return { asked, today: ctx.today };
 }
