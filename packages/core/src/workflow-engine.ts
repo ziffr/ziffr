@@ -32,6 +32,7 @@ import { startAsking, stepOf, type AskingRun } from "./asking-run";
 import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { releaseRunningTotals, stopWaiting } from "./lock-wait";
+import { sendApprovalDigests } from "./approval-digest";
 import { readForReplacing, replaceValue } from "./replace-value";
 import { periodsToJudgeAgain, undosOf } from "./undo-recheck";
 
@@ -257,6 +258,11 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     try { log.push(...(await runChecklistItems(workspaceId, wf, metrics, asOf, yearStart))); } catch (e) { console.error("Checklist Items could not be run:", e instanceof Error ? e.message : e); }
     // Then the catch-up of the Send Snapshot step: a period may have finished while nothing changed (a Task closed by the owner, a step added).
     try { log.push(...(await runSendSnapshot(workspaceId, wf, metrics, asOf, yearStart))); } catch (e) { console.error("Send Snapshot could not be run:", e instanceof Error ? e.message : e); }
+  }
+  // A whole run tells each Approver once what waits for them (spec 0080 ticket 16); a run of one Workflow or of what has no
+  // schedule does not, and a failure never fails the run.
+  if (scope === "all") {
+    try { log.push(...(await sendApprovalDigests(workspaceId, { queue }))); } catch (e) { console.error("Approvals messages could not be sent:", e instanceof Error ? e.message : e); }
   }
   return log;
 }
