@@ -3,6 +3,7 @@
 // the person the Delivery went to; this takes it where it belongs: a reply to a request, for one figure or several, to
 // the reply reading (prompt-reply.ts), a reply about a question or task into its Thread, a "Correction:" line as a
 // proposed Correction.
+import { takeApprovalsReply } from "./approval-digest";
 import { parseReply } from "./connectors/index";
 import { db } from "./db";
 import { questionsSentAs } from "./note-question";
@@ -56,6 +57,9 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     await via.answer("Not recorded", d.kind === "alert" ? "Alerts cannot be answered; open the Metric in Ziffr." : "Heads-ups cannot be answered; open Ziffr.");
     return "refused";
   }
+  // The one message that lists the values waiting for an Approver is answered by line (spec 0080 ticket 16), and by nothing
+  // else: no value, "yes" offer or note is read from it.
+  if (d.kind === "approvals") return takeApprovalsReply(d, text, via);
   // Nor is a Checklist Item's message (spec 0045).
   if (d.kind === "checklist") {
     await via.answer("Not recorded", "A checklist message cannot be answered; open the Workflow in Ziffr.");

@@ -230,7 +230,7 @@ The median of a Metric's absolute changes between consecutive periods over a set
 _Avoid_: Volatility, typical deviation
 
 **Approval**:
-Confirming a value before it counts, by each Approver in order: an Unusual Value, or every value where the Workflow's Approve step says so. An Import of a Feed's history does not wait for it. An approver can approve it, send it back to the submitter with a comment, or correct it. Until it is approved the value shows, marked as not approved yet. The Approval's task shows the period's Value Notes, and its message quotes the newest as it leaves. Nobody approves their own value, nor a Filled-in Value they entered or that was entered for them: when nobody else could, the Approve step says whether a Self-check takes its place or the value counts without Approval, with a note saying so.
+Confirming a value before it counts, by each Approver in order: an Unusual Value, or every value where the Workflow's Approve step says so. An Import of a Feed's history does not wait for it. An approver can approve it, send it back to the submitter with a comment, or correct it. Until it is approved the value shows, marked as not approved yet. The Approval's task shows the period's Value Notes, and its message quotes the newest as it leaves. Each run tells an Approver once, in one message, which values wait for them, and a reply decides only the numbered lines it names, never one that changed since. Nobody approves their own value, nor a Filled-in Value they entered or that was entered for them: when nobody else could, the Approve step says whether a Self-check takes its place or the value counts without Approval, with a note saying so.
 _Avoid_: Sign-off, review, verification
 
 **Self-check**:

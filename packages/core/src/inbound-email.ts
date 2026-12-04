@@ -196,7 +196,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   // sender nobody vouched for (no provider named, or its Authentication-Results did not pass) is held: it changes
   // nothing until the person confirms it with a link sent to the address on file (held-replies.ts, ticket #513).
   // A provider that says DMARC failed has told us it is forged: refused, with nobody emailed.
-  if (!email.verified && (email.failed || (d.action_id && (await isApproval(d.workspace_id, d.action_id))))) return log(d, "unverified");
+  if (!email.verified && (email.failed || d.kind === "approvals" || (d.action_id && (await isApproval(d.workspace_id, d.action_id))))) return log(d, "unverified");
   // The Installation's total counts only mail that got this far, naming a real reply address for its own recipient:
   // junk to made-up addresses cannot use up what real replies need.
   if (!(await claimInbound("total", INBOUND_TOTAL))) return log(d, "limited");
