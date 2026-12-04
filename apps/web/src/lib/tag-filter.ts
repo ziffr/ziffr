@@ -21,7 +21,7 @@ export const MADE_HERE = "here";
 export type MetricKind = "values" | "calculated";
 
 /** The filters beside the Tag filter, each one choice or none. */
-export type MoreFilters = { origin?: string | null; kind?: MetricKind | null };
+export type MoreFilters = { origin?: string | null; kind?: MetricKind | null; sort?: string | null; reverse?: boolean };
 
 const first = (param: string | string[] | undefined) => (Array.isArray(param) ? param[0] : param);
 
@@ -52,6 +52,11 @@ export function tagFilterHref(tags: readonly string[], archived = false, more: M
   for (const t of tags) q.append("tag", t);
   if (more.origin) q.set("origin", more.origin);
   if (more.kind) q.set("kind", more.kind);
+  // The default order (creation order) stays out of the address.
+  if (more.sort && more.sort !== "created") {
+    q.set("sort", more.sort);
+    if (more.reverse) q.set("order", "reverse");
+  }
   if (archived) q.set("show", "archived");
   const s = q.toString();
   return s ? `/metrics?${s}` : "/metrics";

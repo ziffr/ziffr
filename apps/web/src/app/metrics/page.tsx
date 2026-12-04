@@ -27,6 +27,8 @@ import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
 import { QuickLookButton } from "@/components/metric-quick-look";
 import { TagChips } from "@/components/tag-chips";
 import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
+import { MetricSortSelect } from "@/components/metric-sort-select";
+import { reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
 import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays } from "@ziffr/core/teams-api";
@@ -42,6 +44,16 @@ const dueWords = (d: { date: string; late: boolean }, today: string) => (d.late 
 const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--foreground)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
 
 // One filter above the list: its word and its choices, each a link to the list with that choice made or taken back.
+// A column head that sorts: a link to the address with this order; the arrow marks the current one.
+function SortHead({ href, on, reverse, right, children }: { href: string; on: boolean; reverse: boolean; right?: boolean; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={cn("inline-flex items-center gap-1 no-underline hover:underline", right && "justify-end")}>
+      {children}
+      {on && <span aria-hidden>{reverse ? "↑" : "↓"}</span>}
+    </Link>
+  );
+}
+
 function FilterRow({ label, name = label, choices }: { label: string; name?: string; choices: { key: string; label: string; n: number; on: boolean; href: string }[] }) {
   if (!choices.length) return null;
   return (
@@ -56,7 +68,7 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[] }> }) {
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; sort?: string | string[]; order?: string | string[] }> }) {
   const sp = await searchParams;
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
   // Metrics this person may see, so a word never shows what is out of their sight. A word that is none of them matches nothing.
@@ -81,16 +93,34 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const kind = kindFromParam(sp.kind);
   const originOf = (id: number) => (origins ? (origins.get(id)?.packId ?? MADE_HERE) : null);
   const kindOf = (m: (typeof byView)[number]): MetricKind => (m.formula || m.total ? "calculated" : "values");
-  const metrics = byView.filter((m) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind));
+  const filteredMetrics = byView.filter((m) => (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind));
   // The Target Series of the listed Metrics only, all of which this person sees.
-  const { targets: own } = await getSeriesValues(metrics.map((m) => m.id));
+  const { targets: own } = await getSeriesValues(filteredMetrics.map((m) => m.id));
+  // The order (an unknown word in the address is creation order). Only the Metrics already listed are reordered. The Due order waits
+  // for the marks, the others do not.
+  const sort = sortFromParam(sp.sort);
+  const reverse = reverseFromParam(sp.order);
+  const dueMarks = sort === "due" ? await marks : null;
+  const metrics = sortRows(
+    filteredMetrics.map((m, createdOrder) => {
+      const last = (series[m.slug] ?? []).at(-1);
+      const t = targetInEffect(m, { latest: last?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle);
+      const mark = dueMarks?.get(m.id);
+      return { m, createdOrder, name: m.name, latest: last?.period ?? null, off: health({ ...m, target_min: t.min, target_max: t.max }, last?.value) === "bad", due: mark?.due ?? mark?.othersDue ?? null };
+    }),
+    sort,
+    reverse,
+  ).map((r) => r.m);
   const pickedKeys = new Set(picked.map((t) => t.toLowerCase()));
   // A Tag's count is what this view lists: Archived Metrics count under Archived only.
   const offered = sight.tags.map((t) => ({ name: t.name, n: showArchived ? t.archived : t.metrics - t.archived })).filter((t) => t.n > 0 || pickedKeys.has(t.name.toLowerCase()));
   const toggled = (name: string) => (pickedKeys.has(name.toLowerCase()) ? picked.filter((p) => p.toLowerCase() !== name.toLowerCase()) : [...picked, name]);
   // The address with one filter changed and the others kept.
   const href = (change: { tags?: string[]; archived?: boolean } & MoreFilters = {}) =>
-    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind });
+    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind, sort, reverse });
+  // The address for an order: the same filters, this order; picking the current one again turns it round.
+  const sortHref = (key: SortKey, rev = false) => tagFilterHref(picked, showArchived, { origin, kind, sort: key, reverse: rev });
+  const headHref = (key: SortKey) => sortHref(key, sort === key && !reverse);
   const none = href({ tags: [], origin: null, kind: null });
   // The Packs named are those of Metrics this person sees; a choice's count, like a Tag's, is what this view lists.
   const packs = [...new Map([...(origins?.values() ?? [])].map((o) => [o.packId, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
@@ -154,17 +184,20 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         <>
         {/* Said once, and only when some listed Metric has a target for the colours to speak of. */}
         {metrics.some((m) => { const t = targetInEffect(m, { latest: (series[m.slug] ?? []).at(-1)?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle); return t.min !== null || t.max !== null; }) && <p className="-mb-1 text-xs text-muted-foreground">{COLOUR_LEGEND}</p>}
+        <div className="flex justify-end">
+          <MetricSortSelect value={sort} options={SORTS.map((o) => ({ key: o.key, label: o.label, href: sortHref(o.key) }))} />
+        </div>
         <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
           <Table className="w-full text-sm max-sm:block">
             <TableCaption className="sr-only">Metrics with their latest value, change, trend, target and owner</TableCaption>
             <TableHeader className="max-sm:sr-only">
               <TableRow className="border-b border-border text-left text-xs text-muted-foreground">
                 {!demo && <TableHead scope="col" className="w-12 pl-1 font-normal max-sm:hidden"><span className="sr-only">Select</span><SelectAllMetrics list={listed} /></TableHead>}
-                <TableHead scope="col" className={cn("px-4 py-2.5 font-medium", !demo && "sm:pl-2")}>Metric</TableHead>
-                <TableHead scope="col" className="px-4 py-2.5 text-right font-medium">Latest</TableHead>
+                <TableHead scope="col" className={cn("px-4 py-2.5 font-medium", !demo && "sm:pl-2")} aria-sort={sort === "name" ? (reverse ? "descending" : "ascending") : undefined}><SortHead href={headHref("name")} on={sort === "name"} reverse={reverse}>Metric</SortHead></TableHead>
+                <TableHead scope="col" className="px-4 py-2.5 text-right font-medium" aria-sort={sort === "updated" ? (reverse ? "ascending" : "descending") : undefined}><SortHead href={headHref("updated")} on={sort === "updated"} reverse={reverse} right>Latest</SortHead></TableHead>
                 <TableHead scope="col" className="px-4 py-2.5 text-right font-medium">Change</TableHead>
                 <TableHead scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">Trend</TableHead>
-                <TableHead scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">Target</TableHead>
+                <TableHead scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell" aria-sort={sort === "off" ? "other" : undefined}><SortHead href={headHref("off")} on={sort === "off"} reverse={reverse}>Target</SortHead></TableHead>
                 {showOwner && <TableHead scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">Owner</TableHead>}
               </TableRow>
             </TableHeader>
