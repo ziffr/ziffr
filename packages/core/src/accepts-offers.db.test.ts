@@ -58,10 +58,36 @@ describe("setAcceptsOffers", () => {
     }
     const key: KeyActor = { ...s.me, key: { id: randomUUID(), scopes: ["read", "write"] } };
     await expect(setAcceptsOffers(key, false)).rejects.toThrow(Forbidden);
-    // A person who is no member of this Workspace with an Owner's name still is nobody: the role comes from the Actor, the Workspace from it too.
+    // A person of another Workspace who is no member here is refused, whatever role their own Workspace gives them.
+    const outsider = s.actor(s.owner, "member");
+    await expect(setAcceptsOffers(outsider, false)).rejects.toThrow(Forbidden);
     expect(await workspaceAcceptsOffers(s.me)).toBe(true);
     expect(await setAcceptsOffers(s.me, false)).toEqual({ on: false, ended: 0 });
     expect(await workspaceAcceptsOffers(s.me)).toBe(false);
+  });
+
+  it("refuses an Offer to a Workspace that does not accept, and ends none that a switch-off raced", async () => {
+    const s = await setup(false);
+    const refused = await db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.m1.id, created_by: s.owner });
+    expect(refused.error?.code).toBe("ZF490");
+    expect(refused.error?.message).toContain("does not accept");
+    await setAcceptsOffers(s.me, true);
+    await s.offer(s.m1.id);
+    await setAcceptsOffers(s.me, false);
+    // After the switch-off no Offer can be made (the insert waits for the switch's row lock, then sees it off) ...
+    expect((await db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.m2.id, created_by: s.owner })).error?.code).toBe("ZF490");
+    // ... and switching on again finds no live Offer to this Workspace.
+    await setAcceptsOffers(s.me, true);
+    expect((await s.rows()).filter((r) => r.target_workspace_id === s.target && r.withdrawn_at === null)).toEqual([]);
+  });
+
+  it("writes the Audit Log entry in the same step as the switch", async () => {
+    const s = await setup(false);
+    await setAcceptsOffers(s.me, true);
+    expect((await s.audits()).map((a) => a.details)).toEqual([{ to: "on", ended: 0 }]);
+    // Called without a person's name the entry is still made, never lost.
+    await must(db().rpc("set_accepts_offers", { p_workspace: s.target, p_on: false, p_by: s.ownerId, p_by_name: "" }));
+    expect((await s.audits()).map((a) => a.details)).toEqual([{ to: "on", ended: 0 }, { to: "off", ended: 0 }]);
   });
 
   it("checks the value is a boolean", async () => {

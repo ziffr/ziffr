@@ -112,11 +112,12 @@ export async function setQuickAdd(on: boolean) {
   });
 }
 
-/** Switches Accepts Offers (spec 0088) on or off for the Workspace; the core allows its Owner only. Refused while Offers
+/** Switches Accepts Offers (spec 0088) on or off for the Workspace; the core allows its Owner only. Switching on is refused while Offers
  * are not switched on for this Installation, so nothing half built is reached by a crafted call. */
 export async function setAcceptsOffers(on: boolean) {
   return attempt(async () => {
-    if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
+    // Only switching ON needs the gate: switching off always works, so Offers can be ended after the gate is closed.
+    if (on === true && !(await offersAreOn())) throw new Error("Offers are not available yet.");
     const done = await setAccepts(await currentActor(), on);
     revalidatePath("/settings/workspace");
     return done;

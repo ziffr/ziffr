@@ -62,7 +62,10 @@ export default async function WorkspaceSettingsPage() {
   // A waiting deletion and the way to ask for one: Owners and Admins; the demo has none.
   const waiting = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceDeletionNotice(actor) : null;
   // Accepts Offers is for Owners (who change it) and Admins (who read it); null hides the section.
-  const acceptsOffers = (actor.role === "owner" || actor.role === "admin") && !demo && (await offersAreOn()) ? await workspaceAcceptsOffers(actor) : null;
+  // Shown while the gate is on, and also while the Workspace still accepts after the gate was closed, so its Owner can end that.
+  const canSeeOffers = (actor.role === "owner" || actor.role === "admin") && !demo;
+  const nowAccepts = canSeeOffers ? await workspaceAcceptsOffers(actor) : false;
+  const acceptsOffers = canSeeOffers && (nowAccepts || (await offersAreOn())) ? nowAccepts : null;
   const countryName =(c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
