@@ -79,6 +79,27 @@ describe("answering by reply", () => {
     expect(c.answers.join(" ")).toMatch(/Approved:/);
   });
 
+  it("reads a reply by the highest position listed, and does not send a message with a missing line", async () => {
+    const { w, ada, metrics } = await setup();
+    await sendApprovalDigests(w.id, { queue: true });
+    const [msg] = await messageTo(w.id, ada);
+    // Line 1 is gone from the message (its task was deleted): "2 approve" still reads, "1 approve" says it no longer waits.
+    await db().from("delivery_approvals").delete().eq("delivery_id", msg.id).eq("position", 1);
+    expect(await approvalsStand(w.id, msg.id, ada)).toBe(false);
+    const c = channel();
+    expect(await takeApprovalsReply({ id: msg.id, workspace_id: w.id, recipient_id: ada }, "1 approve\n2 approve", c.via)).toBe("recorded");
+    expect(c.answers.join(" ")).toMatch(/Approved:/);
+    expect(c.answers.join(" ")).toMatch(/no longer waits for you/);
+    expect((await taskOf(metrics[0].id))[0].status).toBe("open");
+    expect((await taskOf(metrics[1].id))[0].status).not.toBe("open");
+  });
+
+  it("sends one message when two runs go at the same time", async () => {
+    const { w, ada } = await setup();
+    await Promise.all([sendApprovalDigests(w.id, { queue: true }), sendApprovalDigests(w.id, { queue: true })]);
+    expect(await messageTo(w.id, ada)).toHaveLength(1);
+  });
+
   it("approves every listed line for 'approve all', and sends one back with its note", async () => {
     const { w, ada, metrics } = await setup();
     await sendApprovalDigests(w.id, { queue: true });
