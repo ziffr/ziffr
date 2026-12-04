@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 /** How late, in words. */
-export function lateWords(late: number): string {
+function lateWords(late: number): string {
   return late <= 0 ? "due today" : late === 1 ? "1 day late" : `${late} days late`;
 }
 
