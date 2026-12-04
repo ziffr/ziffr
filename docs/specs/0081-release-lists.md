@@ -43,7 +43,9 @@ Two parts.
 
 ## Out of scope for version 1
 
-Passkeys, first-device approval, machine keys, public lists, a read API, reminders, price lists (tables with versions), seals, webhooks, dependency chains, an organisation model, a Stand-in publishing for an Owner, and any Size that includes the feature.
+Passkeys, first-device approval, machine keys, public lists, a read API, price lists (tables with versions), seals, webhooks, dependency chains, an organisation model, a Stand-in publishing for an Owner, and any Size that includes the feature.
+
+**Built since (owner decision 2026-12-04):** a Release Reminder: an Owner may set a list to remind them every week, month, quarter, half year or year, a chosen number of working days after the period ends (3 to start with), to publish; it goes to the Owner only, publishes nothing and tells no Recipient (decision 10 stands).
 
 ## Order of work
 

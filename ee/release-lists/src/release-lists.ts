@@ -16,6 +16,7 @@ import { restsOnTotal } from "@ziffr/core/totals";
 import { isFinalState } from "@ziffr/core/value-state";
 import { allRows, getLatestObservations, getMetrics } from "@ziffr/core/workspace-data";
 import type { Metric } from "@ziffr/core/types";
+import { isRemindEvery } from "./release-reminder-rules";
 
 /** Thrown when a Metric would be added to a list that already has Recipients and the Owner has not yet said yes: it names
  * who would gain access, so the screen can ask first (GLOSSARY: Release List). */
@@ -40,7 +41,7 @@ export type ReleaseView = {
 export type ReleaseListItemView = { metricId: number; name: string; position: number; latest: ReleaseView | null };
 
 /** One Release List with its Metrics in order and every Release, newest first. */
-export type ReleaseListDetail = { id: string; name: string; createdAt: string; items: ReleaseListItemView[]; recipients: string[]; releases: ReleaseView[]; ended: boolean };
+export type ReleaseListDetail = { id: string; name: string; createdAt: string; items: ReleaseListItemView[]; recipients: string[]; releases: ReleaseView[]; ended: boolean; /** How often the Owner is reminded to publish (Release Reminder), or null for off. */ remindEvery: "week" | "month" | "quarter" | "half" | "year" | null; /** Working days after the period ends (0 to 20). */ remindDays: number };
 
 /** What adding a Metric to a list would do: whether it is in already, and who would gain access. */
 export type AddMetricPreview = { alreadyInList: boolean; recipients: string[] };
@@ -256,13 +257,14 @@ const toRelease = (r: Record<string, unknown>): ReleaseView => ({
 export async function getReleaseList(actor: Actor, listId: string): Promise<ReleaseListDetail> {
   assertOwner(actor);
   const list = await ownList(actor, listId, { allowEnded: true });
-  const [items, rows, recipients, metrics] = await Promise.all([
+  const [items, rows, recipients, metrics, remind] = await Promise.all([
     db().from("release_list_items").select("metric_id, position").eq("list_id", list.id).order("position"),
     allRows<Record<string, unknown>>((from, to) => db().from("releases").select("*").eq("list_id", list.id).order("published_at", { ascending: false }).order("id").range(from, to)),
     tolds(actor, list.id),
     getMetrics(actor.workspaceId),
+    db().from("release_lists").select("remind_every, remind_after_days").eq("id", list.id).maybeSingle(),
   ]);
-  if (items.error) throw new Error("The list could not be read.");
+  if (items.error || remind.error) throw new Error("The list could not be read.");
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   // SECURITY (AGENTS.md rule 3): a Release is shown only for a Metric the Owner still sees, as the list's Metrics are. On the
   // Owner's own live list one whose Metric was deleted (metric_id empty) stays: the Release names the Metric as it was, which
@@ -276,5 +278,5 @@ export async function getReleaseList(actor: Actor, listId: string): Promise<Rele
     const latest = releases.filter((r) => r.metricId === metric.id).sort((a, b) => b.version - a.version)[0] ?? null;
     views.push({ metricId: metric.id, name: metric.name, position: item.position as number, latest: latest && !latest.withdrawn ? latest : null });
   }
-  return { id: list.id, name: list.name, createdAt: list.created_at, ended: list.ended, items: views, recipients, releases };
+  return { id: list.id, name: list.name, createdAt: list.created_at, ended: list.ended, items: views, recipients, releases, remindEvery: isRemindEvery(remind.data?.remind_every) ? remind.data.remind_every : null, remindDays: Number(remind.data?.remind_after_days ?? 3) };
 }
