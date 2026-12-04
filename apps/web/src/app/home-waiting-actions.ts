@@ -6,7 +6,29 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
+import { attemptAsVisitor } from "@/lib/demo-write";
+import * as questions from "@ziffr/core/questions";
 import { approvalToConfirm, giveAll, giveAllFields } from "@ziffr/core/home-waiting";
+
+/** A Question or Task answered on its row on Home (spec 0080, ticket #1677): "reply" posts the words in the Thread, "done"
+ * marks the person's own Task done (the words, when there are any, are its note) and "close" closes an answered Question the
+ * person asked. All three are the core's existing operations (questions.ts), which check who is on the Thread, whose Task it
+ * is and which purposes may not be settled by hand; a refusal comes back as words for the row. */
+export async function answerOnHome(actionId: number, how: "reply" | "done" | "close", body?: string) {
+  return attemptAsVisitor("home-waiting-actions:answerOnHome", async () => {
+    const actor = await currentActor();
+    const id = Number(actionId);
+    const words = String(body ?? "").slice(0, 5000);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("That item could not be found.");
+    if (how === "reply") {
+      if (!words.trim()) throw new Error("Write your reply first.");
+      await questions.reply(actor, id, words, null);
+    } else if (how === "done") await questions.markTaskDone(actor, id, undefined, words || undefined);
+    else if (how === "close") await questions.setActionStatus(actor, id, "closed");
+    else throw new Error("That could not be done.");
+    return true;
+  });
+}
 
 /** What an Approval is about, to read before approving it on its row. */
 export async function approvalAbout(actionId: number) {

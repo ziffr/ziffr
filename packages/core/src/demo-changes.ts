@@ -567,6 +567,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   thread_messages: [
     "actions:replyToAction",
     "canvas-actions:markTaskDone",
+    "home-waiting-actions:answerOnHome",
     "connector-actions:recordSimulatedReply",
     "workflow-actions:proposeValueCorrection",
   ],

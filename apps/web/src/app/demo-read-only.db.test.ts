@@ -312,6 +312,7 @@ const CASES: Record<string, Case> = {
   "paste-actions:pasteTemplateFile": { reads: () => [{ kind: "rows" }] },
   "quick-look-actions:metricQuickLook": { reads: () => ["revenue"] },
   "home-waiting-actions:giveAllValues": { nothing: "no number of the demo's is asked of Sara on Home, so the core refuses before any write", open: () => [[{ slug: "revenue", period: "2026-01-01", value: "1" }]] },
+  "home-waiting-actions:answerOnHome": { open: (i) => [i.action, "reply", "A reply"] },
   "home-waiting-actions:approvalAbout": { reads: () => [1] },
   "home-waiting-actions:giveAllForm": { reads: () => [[]] },
   "metric-actions-actions:metricActions": { reads: () => [["revenue"]] },
