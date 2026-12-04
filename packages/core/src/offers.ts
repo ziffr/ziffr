@@ -24,7 +24,7 @@
 // Ending an Offer: withdrawn_at, final (the database refuses to change a withdrawn Offer). `withdrawOffer` does it by hand.
 // `endLostOffers` ends the Offers D3 no longer serves (their maker lost the right or the sight, or was erased): the read function
 // already refuses to serve them, so this only makes the record say so, at the next read of the list and at hand-over.
-import { visibleMetricIds } from "./access";
+import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
@@ -144,8 +144,10 @@ export async function makeOffer(actor: Actor, input: { metricId: unknown; target
   const offerId = made.data.id as string;
   const recorded = await recordAudit(actor.workspaceId, actor.personId, { kind: "offer.made", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: offerId, to: String(target.name) } });
   if (!recorded) {
-    // Not recorded in the source, so not made: the row is minutes old at most and nothing but this call has seen its id.
-    await db().from("offers").delete().eq("id", offerId).is("withdrawn_at", null);
+    // Not recorded in the source, so not made. Withdrawn rather than deleted (final: the database refuses a revival), so the
+    // Offer cannot be served either way; nothing but this call has seen its id.
+    const undone = await db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", offerId).is("withdrawn_at", null);
+    if (undone.error) console.error("Offers: an Offer without its Audit Log entry could not be withdrawn");
     throw new Error("This could not be recorded in the Audit Log, so the Offer was not made. Try again in a moment.");
   }
   await recordAudit(tid, null, { kind: "offer.received", object: { type: "workspace", id: tid, name: String(target.name) }, details: { metric: metric.name, from: String(src.name) } }, "Another Workspace of your Organisation");
@@ -193,7 +195,7 @@ async function endOffer(sourceId: string, by: string | null, offerId: string, ki
  * (offered-metrics.ts, `standsBehind`), by the same rule, so it changes what the record says and never what anyone can read. It is a
  * write by the service role inside the core, called by the list of a Metric's Offers and by a hand-over. Idempotent: a withdrawn
  * Offer is never touched again. Answers how many it ended. `metricId` limits it to one Metric. */
-export async function endLostOffers(workspaceId: string, metricId?: number): Promise<number> {
+export async function endLostOffers(workspaceId: string, metricId?: number, sight: typeof visibleMetricIdsStrict = visibleMetricIdsStrict): Promise<number> {
   let q = db().from("offers").select("id, metric_id, created_by").eq("source_workspace_id", workspaceId).is("withdrawn_at", null);
   if (metricId !== undefined) q = q.eq("metric_id", metricId);
   const { data: live, error } = await q;
@@ -201,17 +203,27 @@ export async function endLostOffers(workspaceId: string, metricId?: number): Pro
   if (!live?.length) return 0;
   const metrics = await getMetrics(workspaceId);
   const members = await memberRoles(workspaceId, live.map((o) => o.created_by as string | null));
+  // The strict read: any failed read throws here, before anything is ended, so a database error is never taken for lost sight.
   const seen = new Map<string, Promise<Set<number>>>();
-  const sees = (person: string) => seen.get(person) ?? seen.set(person, visibleMetricIds(workspaceId, person, metrics)).get(person)!;
-  let ended = 0;
+  const sees = (person: string) => seen.get(person) ?? seen.set(person, sight(workspaceId, person, metrics)).get(person)!;
+  const lost: string[] = [];
   for (const o of live) {
     const m = metrics.find((x) => x.id === o.metric_id);
     // A Metric that is not there (deleted) takes its Offers with it by cascade; nothing to say here.
     if (!m) continue;
-    if (await standsBehind(m, o.created_by as string | null, members, sees)) continue;
-    if (await endOffer(workspaceId, null, o.id as string, "offer.ended")) ended++;
+    if (!(await standsBehind(m, o.created_by as string | null, members, sees))) lost.push(o.id as string);
   }
+  // Decided for all first, written after: no partial ending when a read failed.
+  let ended = 0;
+  for (const id of lost) if (await endOffer(workspaceId, null, id, "offer.ended")) ended++;
   return ended;
+}
+
+/** Whether the actor made an Offer of this Metric (so they may see the list of their own). */
+async function makerOfAny(actor: Actor, metricId: number): Promise<boolean> {
+  const { data, error } = await db().from("offers").select("id").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metricId).eq("created_by", actor.personId).limit(1);
+  if (error) throw new Error(READ_FAILED);
+  return Boolean(data?.length);
 }
 
 /** The Offers of one Metric for its source's Metric page: live and ended, with when and why. Only for the Metric Owner and the
@@ -224,7 +236,11 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
   const metric = all.find((m) => m.id === metricId);
   if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, all)).has(metric.id)) return [];
   const all_ = role === "owner" || metric.owner_id === actor.personId;
-  await endLostOffers(actor.workspaceId, metric.id);
+  // Only for who may see the list, and never in the way of it: a failed sweep leaves the Offers as they are (the read function
+  // does not serve them anyway) and the list still loads.
+  if (all_ || (await makerOfAny(actor, metric.id))) {
+    try { await endLostOffers(actor.workspaceId, metric.id); } catch { console.error("Offers: the sweep of ended Offers failed"); }
+  }
   let q = db().from("offers").select("id, target_workspace_id, created_by, created_at, withdrawn_at").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metric.id).order("created_at", { ascending: false });
   if (!all_) q = q.eq("created_by", actor.personId);
   const { data, error } = await q;

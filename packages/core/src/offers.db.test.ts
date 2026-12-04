@@ -1,17 +1,24 @@
 // Making and withdrawing an Offer against the real database (spec 0088 ticket 4, #1993; GLOSSARY: Offer, Offered Metric, Accepts Offers):
 // who may offer, every refusal, the Audit Log in both Workspaces, withdrawing, and the Offers D3 ends when their maker loses the right.
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor, KeyActor } from "./actor";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { DemoReadOnly } from "./demo";
 import { handOverMetric } from "./metric-owner";
 import { readOfferedMetrics } from "./offered-metrics";
-import { listOfferTargets, listOffersOfMetric, makeOffer, withdrawOffer } from "./offers";
+import { metricDeletionWords } from "./metric-delete";
+import { endLostOffers, listOfferTargets, listOffersOfMetric, makeOffer, withdrawOffer } from "./offers";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { auditRowsOf, opened, organisationIdOf, workspace } from "./test/db-fixtures";
 
+// A table whose reads fail while it is in this set: for showing that a failed read is never taken for lost sight.
+const failing = new Set<string>();
+const broken: unknown = new Proxy(function () {}, { get: (_t, k) => (k === "then" ? (res: (v: unknown) => unknown) => res({ data: null, error: { message: "boom" }, count: null }) : () => broken), apply: () => broken });
+const realFrom = db().from.bind(db());
+beforeEach(() => { vi.spyOn(db(), "from").mockImplementation(((table: string) => (failing.has(table) ? broken : realFrom(table))) as never); });
+afterEach(() => { vi.restoreAllMocks(); failing.clear(); });
 const cleanups: (() => Promise<void>)[] = [];
 const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeEach(() => { process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 92).toString("base64"); });
@@ -110,6 +117,28 @@ describe("makeOffer: who may", () => {
     expect(await s.live()).toEqual([]);
   });
 
+  it("refuses a Contact and a Stand-in, and a Practice or Trial source Workspace", async () => {
+    const s = await setup();
+    const ask = (a: Actor) => makeOffer(a, { metricId: s.m1.id, targetWorkspaceId: s.t1 });
+    const contact = await s.src.contact({ email: `c-${randomUUID()}@example.invalid` });
+    await expect(ask({ personId: contact, workspaceId: s.src.id, role: "owner" })).rejects.toThrow(Forbidden);
+    // A Stand-in answers for the owner through a Token but is no member.
+    const standIn = await s.src.contact({ email: `s-${randomUUID()}@example.invalid` });
+    await s.src.token(s.m1.id, s.owner, { stand_in_id: standIn, stands_in_for: s.owner, expires_at: new Date(Date.now() + 86400000).toISOString() });
+    await expect(ask({ personId: standIn, workspaceId: s.src.id, role: "owner" })).rejects.toThrow(Forbidden);
+    expect(await s.live()).toEqual([]);
+    await s.src.trial("2099-01-01");
+    await expect(ask(s.ownerActor)).rejects.toThrow(NO_TARGET);
+    expect(await s.live()).toEqual([]);
+    // A Practice Workspace as the source: its Owner is refused too, whatever the Organisation says.
+    const pw = await workspace("Practice", { practice: true }); cleanups.push(async () => { forgetWorkspaceKey(pw.id); await pw.cleanup(); });
+    const pOwner = await pw.person("owner", { id: pw.practiceFor! });
+    const pm = await pw.metric(pOwner, { name: "Practice Metric" });
+    await db().from("workspaces").update({ organisation_id: s.org }).eq("id", pw.id);
+    await expect(makeOffer(pw.actor(pOwner, "owner"), { metricId: pm.id, targetWorkspaceId: s.t1 })).rejects.toThrow();
+    expect(await must(db().from("offers").select("id").eq("source_workspace_id", pw.id))).toEqual([]);
+  });
+
   it("refuses in the demo before anything else", async () => {
     const s = await setup();
     await expect(makeOffer({ ...s.ownerActor, workspaceId: "d3e00000-0000-4000-8000-000000000001" }, { metricId: s.m1.id, targetWorkspaceId: s.t1 })).rejects.toThrow(DemoReadOnly);
@@ -202,8 +231,10 @@ describe("withdrawOffer", () => {
     await expect(withdrawOffer(s.as(s.guest, "guest"), byOwner2)).rejects.toThrow(Forbidden);
     await expect(withdrawOffer({ ...s.ownerActor, key: { id: randomUUID(), scopes: ["write"] } } as unknown as Actor, byOwner2)).rejects.toThrow(Forbidden);
     for (const bad of ["x", "", 3, null, undefined, randomUUID()]) await expect(withdrawOffer(s.ownerActor, bad)).rejects.toThrow("You may not withdraw this Offer.");
-    // Another Workspace's person cannot touch it either.
+    // Another Workspace's person cannot touch it either, and is told the same as for an id that is no Offer at all.
     await expect(withdrawOffer({ personId: s.reader, workspaceId: s.t1, role: "owner" }, byOwner2)).rejects.toThrow(Forbidden);
+    await expect(withdrawOffer({ personId: s.reader, workspaceId: s.t1, role: "member" }, byOwner2)).rejects.toThrow("You may not withdraw this Offer.");
+    await expect(withdrawOffer({ personId: s.reader, workspaceId: s.t1, role: "member" }, randomUUID())).rejects.toThrow("You may not withdraw this Offer.");
     expect((await s.live()).every((o) => o.withdrawn_at === null)).toBe(true);
     expect(await withdrawOffer(s.as(s.owner2, "owner"), byOwner2)).toEqual({ withdrawn: true }); // the maker
     const one = (await makeOffer(s.ownerActor, { metricId: s.m1.id, targetWorkspaceId: s.t1 })).offerId;
@@ -286,6 +317,53 @@ describe("Offers that D3 no longer serves", () => {
     expect(await s.read(s.m1.id)).toBeNull();
     expect((await listOffersOfMetric(s.ownerActor, s.m1.id))[0]!.state).toBe("ended");
     expect(await s.srcLog("offer.ended")).toHaveLength(1);
+  });
+
+  it("ends nothing when a read of what the maker sees fails, not even the Offers already known to be lost", async () => {
+    const s = await setup();
+    await s.src.share(s.m1.id, s.owner2);
+    const lost = (await makeOffer(s.as(s.owner2, "owner"), { metricId: s.m1.id, targetWorkspaceId: s.t1 })).offerId;
+    const t2 = await s.target({}, "Second");
+    const fine = (await makeOffer(s.as(s.admin, "admin"), { metricId: s.adminMetric.id, targetWorkspaceId: t2 })).offerId;
+    await s.src.setRole(s.owner2, "member"); // lost the right: known without any read of sight
+    await expect(endLostOffers(s.src.id, undefined, async () => { throw new Error("database down"); })).rejects.toThrow("database down");
+    expect((await s.live()).every((o) => o.withdrawn_at === null)).toBe(true);
+    expect(await s.srcLog("offer.ended")).toEqual([]);
+    // The listing still loads while the sweep fails, and a sweep that works ends only the lost one.
+    expect(await endLostOffers(s.src.id)).toBe(1);
+    expect((await s.live()).filter((o) => o.withdrawn_at !== null).map((o) => o.id)).toEqual([lost]);
+    expect((await s.live()).find((o) => o.id === fine)?.withdrawn_at).toBeNull();
+  });
+
+  it("ends no Offer when any read behind what the maker sees fails (shares, group members, tokens, Groups, memberships, dashboards, decks)", async () => {
+    const s = await setup();
+    await s.src.share(s.m1.id, s.owner2); // the maker really sees it through a Share: a Share read that fails open would look like lost sight
+    await makeOffer(s.as(s.owner2, "owner"), { metricId: s.m1.id, targetWorkspaceId: s.t1 });
+    for (const table of ["shares", "group_members", "tokens", "groups", "memberships", "dashboards", "decks"]) {
+      failing.add(table);
+      try { await expect(endLostOffers(s.src.id, s.m1.id)).rejects.toThrow(); } finally { failing.delete(table); }
+      expect((await s.live()).every((o) => o.withdrawn_at === null), table).toBe(true);
+    }
+    expect(await endLostOffers(s.src.id, s.m1.id)).toBe(0); // all reads fine: it stands
+    expect(await s.srcLog("offer.ended")).toEqual([]);
+  });
+
+  it("keeps the paused Offer of an archived Metric through a sweep", async () => {
+    const s = await setup();
+    const { offerId } = await makeOffer(s.ownerActor, { metricId: s.m1.id, targetWorkspaceId: s.t1 });
+    await s.src.patchMetric(s.m1.id, { archived_at: new Date().toISOString() });
+    expect(await endLostOffers(s.src.id)).toBe(0);
+    expect((await s.live()).find((o) => o.id === offerId)?.withdrawn_at).toBeNull();
+  });
+
+  it("tells only the Metric Owner how many Offers deleting it would end", async () => {
+    const s = await setup();
+    await s.src.share(s.m1.id, s.owner2);
+    await makeOffer(s.ownerActor, { metricId: s.m1.id, targetWorkspaceId: s.t1 });
+    expect((await metricDeletionWords(s.ownerActor, s.m1.id)).also_changes.join(" ")).toMatch(/offered to 1 other Workspace/);
+    const other = await metricDeletionWords(s.as(s.owner2, "owner"), s.m1.id);
+    expect(other.also_changes).toEqual([]);
+    expect(JSON.stringify(other)).not.toMatch(/offer/i);
   });
 
   it("ends the Offer of a maker who lost sight of the Metric, and of a maker who left", async () => {
