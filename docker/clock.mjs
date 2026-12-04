@@ -82,6 +82,8 @@ setInterval(() => {
   if (now.getUTCMinutes() === 0) void call("workflows");
   // Heads-ups (spec 0041): every hour, ten past; a Workspace is scanned at most every six hours, so most calls are a few counts.
   if (now.getUTCMinutes() === 10) void call("heads-ups");
+  // Release Reminders (spec 0081): every hour, half past; each list is reminded at most once per period, so most calls are a few counts.
+  if (now.getUTCMinutes() === 30) void call("release-reminders");
   if (demoResetDue(now, process.env)) void call("demo-reset", true);
   if (TRIAL_CLEANUP && now.getUTCMinutes() === 20) void call("trial-cleanup", true);
   // Unused Workspaces (spec 0029): daily at 04:10 UTC; it does nothing unless ZIFFR_DELETE_UNUSED_AFTER_DAYS is set.

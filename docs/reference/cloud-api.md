@@ -27,6 +27,63 @@ A call is refused with 401 when the signature is missing, wrong, more than five 
 
 A Workspace's numbers: `id`, `exists`, `metrics` (its Metrics, Archived Metrics not counted), `limit`, `label`, `room` (the limit and 10 % more, at least one), `over_limit_since`, `trial_ends_at`, `set_by` (`cloud`, `installation_admin` or null) and `next`. Never a name, a Metric, a value or a person.
 
+## Version 2: by Organisation (spec 0086, step 2)
+
+Under `/api/cloud/v2/` Ziffr Cloud works by **Organisation** (GLOSSARY: Organisation) instead of by person or Workspace. Everything above, version 1, keeps working unchanged; v2 only adds. Nothing in v2 is called by a person: an Organisation Admin has no Cloud key and no route here, and v2 answers never carry a Metric, value, note, comment, dashboard, Thread, person or Workspace name.
+
+**Signing, limits, errors:** exactly as above. The same `ZIFFR_CLOUD_KEY`, the same derived key (`ziffr/cloud-api/v1`) and the same `Ziffr-Cloud-Signature` header (its `v1=` names the signature scheme, not the API version); the signed path is the v2 path with its query. Without the key every v2 route answers a bare 404; the 60 calls a minute are shared with v1; bodies are JSON of at most 4 KB, unknown fields refused. Errors are `{ "error": { "code", "message" } }`: `unauthorized` 401, `rate_limited` 429, `too_large` 413, `invalid_request` 400 (shape, size, a key or value that does not fit), `not_found` 404 (an Organisation that is not on this Installation), `internal` 500.
+
+**Versioning:** the version is in the path. Within v2 only fields are added: Ziffr Cloud ignores fields it does not know. A change that removes or changes a field is `/api/cloud/v3/`. v2 does not retire v1.
+
+**Identifiers:** an Organisation is an `id` (a UUID made by Ziffr, never reused; a Workspace never changes its Organisation). Ziffr Cloud learns an id from the handover token (`organisation.id`, below), from `GET /api/cloud/v2/organisations`, or from the Workspace ids an Organisation lists. An id the Installation does not hold is never trusted: reads say `exists: false`, writes answer 404 and write nothing. A self-hosted Installation has one implicit Organisation (`implicit: true`); Ziffr Cloud has no reason to call v2 there. The implicit Organisation (on a hosted Installation it holds the demo and every Workspace without an Owner) never holds a plan: `PUT /api/cloud/v2/organisations/{id}/feature-access` for it answers 409 (`This Organisation cannot hold a plan.`) and writes nothing, its Workspaces follow their Billing Owner's v1 account, and the handover token carries no `organisation` for them. An Organisation holding the demo is answered as one this Installation does not hold (404), and the demo and Practice Workspaces always follow the Billing Owner rule, whatever plan their Organisation has.
+
+| Call | What it does |
+| --- | --- |
+| `GET /api/cloud/v2/organisations?after=<id>&limit=<1-100>` | The Organisations by id: `{ items, next }`. Each item is the Organisation's numbers (below) without `workspace_ids`; `next` is the `after` of the next page. |
+| `GET /api/cloud/v2/organisations/{id}` | The Organisation's numbers: `id`, `exists`, `name`, `implicit`, `workspaces` (how many) and `workspace_ids` (the first 500 by creation, ids only; Practice Workspaces and the demo are neither listed nor counted). One that does not exist, or an id that is not a UUID, answers `exists: false` and nothing else. |
+| `GET /api/cloud/v2/organisations/{id}/feature-access` | What Ziffr Cloud set for the Organisation: `{ organisation, size, overrides, set }`. `set` is false, with `size` null and no overrides, while Ziffr Cloud never set any (Feature Access then still follows the Billing Owner, below). 404 for an Organisation that does not exist. |
+| `PUT /api/cloud/v2/organisations/{id}/feature-access` | Sets the Organisation's Size and overrides, both replaced: `{ "size": "Team", "overrides": [{ "key": "release_list_recipients", "value": 50, "reason": "Pilot", "endsAt": "2027-06-30T00:00:00Z" }] }` (`size` may be null). Same keys, values, reasons and limits as `PUT /api/cloud/v1/feature-access`: 400 for a key the registry does not define, a value that does not fit, a key twice, markup in a reason or more than 50 overrides. Answers as the GET does. What a Size gives is still set once for all Organisations with `PUT /api/cloud/v1/feature-access` `{ "size", "values" }`: Sizes belong to the Installation. |
+| `GET /api/cloud/v2/feature-access?after=<id>&limit=<1-100>` | To reconcile: `{ sizes, items, next }`; each item is one Organisation Ziffr Cloud set (`organisation`, `size`, `overrides`), by Organisation id. |
+
+**Feature Access of a Workspace** (spec 0081): without `ZIFFR_CLOUD_KEY` every feature is on. Otherwise a Workspace gets the Feature Access of its Organisation, so every Workspace of one Organisation gets the same. If Ziffr Cloud set one for the Organisation (`set: true`), that is it and the Billing Owner counts for nothing. If not, what version 1 set for the Workspace's Billing Owner's account applies, as before. If neither, nothing is on. The Organisation of a Workspace is the one payer of its Feature Access (`payerOf`).
+
+**The Metric pool (spec 0086 step 3, decision 6).** Ziffr Cloud sets one number for an Organisation: the Metrics all its Workspaces may hold **together**.
+
+| Call | What it does |
+| --- | --- |
+| `GET /api/cloud/v2/organisations/{id}/pool` | `{ organisation, set, metrics, used }`. `set` is false, with `metrics` and `used` null, while Ziffr Cloud never set a pool. `used` is how many Metrics count toward it now, over all the Organisation's Workspaces; no Workspace is named and no per-Workspace number is given. 404 for an Organisation this Installation does not hold. |
+| `PUT /api/cloud/v2/organisations/{id}/pool` | Sets or replaces the pool: `{ "metrics": 500 }`, a whole number from 0 to 1,000,000 (0 lets no new Metric be made), nothing else allowed. Answers as the GET does. Errors: 400 for a body that does not fit, 404 for an Organisation this Installation does not hold, **409 for the implicit Organisation** (`This Organisation cannot hold a pool.`, nothing written; like a plan, it cannot hold a pool), plus the errors above. |
+
+Same signing, rate limit, body size and error shape as every v2 route.
+
+- **Every Workspace draws, nobody is allocated.** Until the pool is out, any Workspace of the Organisation may make a Metric; there is no allocation and no cap per Workspace. One busy Workspace can use all of it (accepted in the spec; the remedy is a bigger pool).
+- **What counts is what counts for the per-Workspace limit today:** every Metric that is not archived, Derived Metrics included. Archiving or deleting a Metric, or deleting a Workspace, gives its slots back at once; bringing an Archived Metric back, and moving a Metric in from outside the pool, takes one and is refused when none is left. The demo, Practice Workspaces and Trial Workspaces (which keep the Trial Limits) neither count nor are refused. A Trial Workspace that becomes an ordinary Workspace starts to count from that moment.
+- **The refusal is the same everywhere a Metric is made** (app, API, MCP Server, import, Pack set-up): a Metric is refused when `used` has reached `metrics`, with the words "Your Organisation has used all N Metrics." (N is the pool's number). The count is kept in the database in the same transaction as the Metric it counts, so two Workspaces making the last Metric at once cannot both succeed: one waits for the other and is refused.
+- **Lowering the pool below `used`** is accepted. Nothing is archived or deleted; every Metric that exists stays and keeps working, values and Prompts never stop, and new Metrics are refused until `used` falls below the new number.
+- **`used` can pass `metrics`:** the pool never refuses to keep something that exists. Lowering the pool, keeping a Trial Workspace that becomes ordinary, or bringing a Workspace in all leave `used` above `metrics`; Cloud should read `used > metrics` as "full", not as an error. Every PUT recounts `used` from the real Metrics.
+- **There is no grace** for a pool: no 10 % room and no 14 days over. It is refused at the number.
+- **How version 1 relates:** `PUT /api/cloud/v1/workspaces/{id}/limit` stays as it is and is still stored. A Workspace in an Organisation that **has a pool** follows the pool: its own limit (and the Installation's default) is not applied while the pool exists, and its grace is cleared. A Workspace in an Organisation **without a pool**, and every Workspace of a self-hosted Installation, follows v1 exactly as before. There is no call to remove a pool (Decision 9 below); the implicit Organisation cannot hold one, so a self-hosted Installation never has a pool.
+- **Who sees what:** the pool numbers go to Ziffr Cloud and, in the refusal words, to a person who is refused (the pool's number only). An Organisation Admin reads no Workspace content; the Metric count per Workspace for Admins is a later step.
+
+The handover token (below) carries one more field, `organisation` (`id`), so Ziffr Cloud can key an Owner's booking by Organisation. A consumer that does not know it ignores it.
+
+### Decisions for the owner
+
+Spec 0086 does not settle these; the contract takes the first choice of each.
+
+1. **Fallback to the Billing Owner.** An Organisation Ziffr Cloud never set Feature Access for keeps following its Billing Owner's v1 account, so nothing changes for customers until Cloud pushes by Organisation. Without the fallback, Release Lists would switch off for everyone at deploy time.
+2. **The Organisation's `name` is sent to Ziffr Cloud.** It is the Organisation's own name (made from the creator's name or the first Workspace's name when it was made on the spot), never content. The alternative is ids only.
+3. **No way back.** Once Ziffr Cloud has set Feature Access for an Organisation it cannot return to the Billing Owner fallback; it can set `{ "size": null, "overrides": [] }` (everything off). Say if Cloud needs a DELETE.
+4. **Sizes stay Installation-wide**, set through v1 `PUT /feature-access` with `size` and `values`; v2 does not copy that call.
+5. **`workspace_ids` is capped at 500** (an Organisation has no cap on Workspaces); a paged route comes when one is needed.
+6. **A Workspace never moves between Organisations** (spec 0086 decision 2), so a Workspace handed to someone in another Organisation, or left behind when its Billing Owner's account is erased, keeps its Organisation's plan once Cloud has pushed one; the new person's own v1 account is no longer consulted. Matches Option A (the Organisation holds the plan); say if Cloud should instead fall back to the account.
+7. **Pool of 0 is allowed.** A lapsed plan can set the pool to 0 so that nothing new is made while everything stays. The v1 limit is 1 or more. Recommendation: allow 0.
+8. **No grace for the pool.** The per-Workspace limit lets a Workspace go 10 % over for 14 days; the pool is refused at the number, as the spec's "until it is out" says. Recommendation: no grace; Cloud can raise the pool at once.
+9. **No DELETE for a pool.** Once set, a pool is replaced, not removed (like Decision 3). To lift it, set a very large number. Say if Cloud needs a DELETE; it would return the Workspaces to their v1 limits.
+10. **Trial Workspaces stay out of the pool** (they have the Trial Limits, spec 0040) and join it when they stop being trials. Recommendation: as written.
+11. **`used` is the Organisation's total only**, never per Workspace, in v2; the per-Workspace roster is step 4, for Organisation Admins.
+12. **The "New Metric" form does not warn about an empty pool in advance** (it does for the per-Workspace limit); the refusal comes when saving, in the pool's words. The advance notice belongs with the roster in step 4.
+
 ## Trial Limits
 
 The Trial Limits are the numbers that bound every Trial Workspace (spec 0040). Ziffr Cloud reads and sets them for all trials at once; they are not per Workspace.
@@ -55,4 +112,4 @@ A number outside its range answers 400, and nothing is saved. The changes are wr
 
 ## The handover
 
-**Change Size** and **Billing and invoices** in Workspace settings post the Owner to `ZIFFR_CLOUD_URL` + `/handover` with one form field, `token`: `<payload>.<mac>`, both base64url. The mac is HMAC-SHA256 of the payload text with the handover key. The payload is JSON: `v` (1), `purpose` (`size` or `billing`), `workspace` (`id`, `name`), `person` (`id`, `email`, proven by signing in), `role` (`owner`), `nonce`, `aud` (the address of the Installation that made it, from `ZIFFR_SITE_URL`), `iat` and `exp` (unix seconds; `exp` five minutes after `iat`). Use one `ZIFFR_CLOUD_KEY` per Installation, and check `aud`. Ziffr Cloud checks the mac and the expiry and takes each nonce once. Ziffr trusts nothing in the address Ziffr Cloud sends the Owner back to.
+**Change Size** and **Billing and invoices** in Workspace settings post the Owner to `ZIFFR_CLOUD_URL` + `/handover` with one form field, `token`: `<payload>.<mac>`, both base64url. The mac is HMAC-SHA256 of the payload text with the handover key. The payload is JSON: `v` (1), `purpose` (`size` or `billing`), `workspace` (`id`, `name`), `organisation` (`id`), `person` (`id`, `email`, proven by signing in), `role` (`owner`), `nonce`, `aud` (the address of the Installation that made it, from `ZIFFR_SITE_URL`), `iat` and `exp` (unix seconds; `exp` five minutes after `iat`). Use one `ZIFFR_CLOUD_KEY` per Installation, and check `aud`. Ziffr Cloud checks the mac and the expiry and takes each nonce once. Ziffr trusts nothing in the address Ziffr Cloud sends the Owner back to.

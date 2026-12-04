@@ -94,7 +94,7 @@ async function planFor(personId: string): Promise<AccountDeletionPlan> {
     const w = m.workspaces as unknown as { name: string } | { name: string }[] | null;
     const role = m.role as PlannedWorkspace["role"];
     // Shared only when the person is themself an Owner, Admin or Member there and someone else is too.
-    return { workspaceId: m.workspace_id as string, name: (Array.isArray(w) ? w[0]?.name : w?.name) ?? "A workspace", role, shared: role !== "guest" && sharedIn.has(m.workspace_id as string) };
+    return { workspaceId: m.workspace_id as string, name: (Array.isArray(w) ? w[0]?.name : w?.name) ?? "A Workspace", role, shared: role !== "guest" && sharedIn.has(m.workspace_id as string) };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const owned = rows.filter((r) => r.role === "owner");
   const base = { waitDays: DELETION_WAIT_DAYS, owned, leaving: rows.filter((r) => r.role !== "owner") };
@@ -182,24 +182,53 @@ export async function myAccountDeletion(actor: Actor): Promise<{ runAt: string; 
   return data ? { runAt: data.run_at as string, path: data.path as "now" | "later" } : null;
 }
 
-/** Keeps the account: ends a waiting deletion. Needs only the signed-in session. Nothing to keep is not an error. */
+/** Keeps the account: ends a waiting deletion. Needs only the signed-in session. Nothing to keep is not an error. While the
+ * job holds the request (it signs people out and removes them from Workspaces) it cannot be kept: saying "stays" then
+ * would be untrue, so it is refused plainly. */
 export async function keepMyAccount(actor: Actor): Promise<void> {
   refuseInDemo(actor);
   const personId = personOnly(actor);
   // The row stays: it holds the day's count of codes, so asking, keeping and asking again cannot flood codes. Only the
-  // confirmation and the code end.
-  const { error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", personId);
-  if (error) throw new ServerFault(FAILED);
+  // confirmation and the code end. The update itself checks that no run holds the lease, so a run claimed in between
+  // cannot be cancelled by it (the job re-checks too, see `stillConfirmed`).
+  const attempt = async () => {
+    const lapsed = new Date(Date.now() - RUN_LEASE_MINUTES * 60_000).toISOString();
+    const { data, error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, code_expires_at: new Date(Date.now() - 1000).toISOString() })
+      .eq("person_id", personId).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
+    if (error) throw new ServerFault(FAILED);
+    return !!data?.length;
+  };
+  if (await attempt()) return;
+  // A run may have ended between the update and the read below, so ask once more before refusing.
+  const { data: row, error: e2 } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
+  if (!e2 && row?.confirmed_at && (await attempt())) return;
+  if (e2) throw new ServerFault(FAILED);
+  if (row?.confirmed_at) throw new Refused("Your account is already being deleted and cannot be kept.");
 }
 
 /** What one run of the job did. */
-export type DeletionRun = "erased" | "refused" | "failed" | "busy" | "none";
+export type DeletionRun = "erased" | "refused" | "failed" | "busy" | "postponed" | "none";
 
 /** One line in the Installation's audit: the kind and the ids, never a name or an address. */
 async function auditIds(kind: string, personId: string): Promise<void> {
   const { error } = await db().from("installation_audit_events").insert({ actor_id: personId.slice(0, 64), actor_name: "Ziffr", kind, subject: personId });
   if (error) console.error(`Installation audit: could not record ${kind}`);
 }
+
+/** Still confirmed (not kept meanwhile)? Atomic with renewing the lease: one conditional update, so a Keep that lands after
+ * it is refused by the lease and one that landed before makes this answer no. Called before each removal and before erasing. */
+async function stillConfirmed(personId: string, lease: RunLease): Promise<boolean> {
+  // Only the run that holds the lease it wrote, for the confirmation it claimed, may renew it: a run that stalled past the
+  // lease and lost it to another matches nothing and must neither erase nor clear the other's lease.
+  const next = new Date().toISOString();
+  const { data, error } = await db().from("account_deletions").update({ run_started_at: next }).eq("person_id", personId).eq("confirmed_at", lease.confirmedAt).eq("run_started_at", lease.mine).select("person_id");
+  if (error) throw new ServerFault(FAILED);
+  if (data?.length) lease.mine = next;
+  return !!data?.length;
+}
+
+/** The lease one run holds: the value it wrote at claim time and the confirmation it claimed. */
+type RunLease = { mine: string; confirmedAt: string };
 
 /** The longest-standing Owner of a Workspace besides the person: who takes over what they leave. Null when there is none. */
 async function takingOver(workspaceId: string, personId: string): Promise<string | null> {
@@ -223,27 +252,49 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
   const now = Date.now();
   const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();
   const { data: claimed, error: e1 } = await db().from("account_deletions").update({ run_started_at: new Date(now).toISOString() })
-    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
+    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id, confirmed_at, path");
   if (e1) throw new ServerFault(FAILED);
   if (!claimed?.length) return "busy";
+  const lease: RunLease = { mine: new Date(now).toISOString(), confirmedAt: claimed[0].confirmed_at as string };
+  // What this run has already done to the person, so a later stop tells them the truth (spec 0071 follow-up #1948).
+  const done = { signedOut: false, removedFrom: 0 };
   const stop = async (why: "owns_workspace" | "only_admin" | "failed", ends: boolean): Promise<DeletionRun> => {
     // A refusal ends the confirmation (nothing is erased and the job does not come back); a failure keeps it for the next run.
-    await db().from("account_deletions").update(ends ? { refused: why, path: null, confirmed_at: null, run_at: null, run_started_at: null } : { refused: why, run_started_at: null }).eq("person_id", personId);
+    // Only with the lease this run holds and for the confirmation it claimed: a lost lease, or a request kept meanwhile,
+    // changes nothing and says nothing.
+    const { data: changed, error: es } = await db().from("account_deletions").update(ends ? { refused: why, path: null, confirmed_at: null, run_at: null, run_started_at: null } : { refused: why, run_started_at: null })
+      .eq("person_id", personId).eq("confirmed_at", lease.confirmedAt).eq("run_started_at", lease.mine).select("person_id");
+    if (es) throw new ServerFault(FAILED);
+    if (!changed?.length) return "none";
     await auditIds(`account_deletion.${why === "failed" ? "failed" : "refused"}`, personId);
     // The person is told when the job refuses; a failure is retried and says nothing yet.
-    if (why !== "failed") await mailDeletionRefused(personId, why);
+    if (why !== "failed") await mailDeletionRefused(personId, why, undefined, done);
     return why === "failed" ? "failed" : "refused";
   };
   try {
     const plan = await planFor(personId);
     if (plan.owned.length) return await stop("owns_workspace", true);
     if (plan.blocked) return await stop("only_admin", true);
+    // Decided again at run time (spec 0071): confirmed as "now", but a shared Workspace came since, so the wait applies. The
+    // day moves out, the person is told, and nothing is removed.
+    if (claimed[0].path === "now" && plan.path === "later") {
+      const runAt = new Date(Date.now() + DELETION_WAIT_DAYS * 86_400_000).toISOString();
+      const { data: moved, error: em } = await db().from("account_deletions").update({ path: "later", run_at: runAt, run_started_at: null, reminder_sent_at: null })
+        .eq("person_id", personId).eq("confirmed_at", lease.confirmedAt).eq("run_started_at", lease.mine).select("person_id");
+      if (em) throw new ServerFault(FAILED);
+      if (!moved?.length) return "none";
+      await mailDeletionConfirmed(personId, runAt, "later");
+      return "postponed";
+    }
     const { data: who } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
     if (who?.auth_user_id) {
       const { error: out } = await db().rpc("sign_out_everywhere", { p_user: who.auth_user_id as string });
       if (out) throw new ServerFault(FAILED);
+      done.signedOut = true;
     }
     for (const w of plan.leaving) {
+      // Kept meanwhile (the lease had lapsed): stop and leave things as they are; the request no longer exists.
+      if (!(await stillConfirmed(personId, lease))) return "none";
       // The plan was read a moment ago: if they became an Owner here since, they are not removed and not erased.
       const { data: nowRole, error: er } = await db().from("memberships").select("role").eq("workspace_id", w.workspaceId).eq("user_id", personId).maybeSingle();
       if (er) throw new ServerFault(FAILED);
@@ -260,10 +311,13 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
         if (e instanceof Forbidden && /Only Owners remove an Owner/.test(e.message)) return await stop("owns_workspace", true);
         throw e;
       }
+      done.removedFrom++;
     }
+    if (!(await stillConfirmed(personId, lease))) return "none";
     // The address goes with the person, so it is kept sealed for the last email first (nothing is kept without email).
     const notice = await keepAddressForLastEmail(personId);
-    await erasePerson({ personId });
+    // The scan for unmatched intake can be long: each page renews the lease, and a lost lease stops the run.
+    await erasePerson({ personId }, { stillMine: async () => { if (!(await stillConfirmed(personId, lease))) throw new ServerFault(FAILED); } });
     await noticeErased(notice).catch(() => {}); // the person is erased already: a failed last note is not a failed run
   } catch {
     return await stop("failed", false);
@@ -274,7 +328,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
 
 /** The job: runs every confirmed deletion whose day has come, one after another. Answers only the counts. */
 export async function runDueAccountDeletions(): Promise<Record<DeletionRun, number>> {
-  const counts: Record<DeletionRun, number> = { erased: 0, refused: 0, failed: 0, busy: 0, none: 0 };
+  const counts: Record<DeletionRun, number> = { erased: 0, refused: 0, failed: 0, busy: 0, postponed: 0, none: 0 };
   // The reminders a day before; they cannot fail the deletions.
   await sendDeletionReminders().catch(() => 0);
   const { data, error } = await db().from("account_deletions").select("person_id").not("confirmed_at", "is", null).lte("run_at", new Date().toISOString()).order("refused", { ascending: true, nullsFirst: true }).order("run_at", { ascending: true }).limit(50);

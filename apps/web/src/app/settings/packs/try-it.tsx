@@ -33,7 +33,7 @@ function tryData(made: PackExportTry, viewer: string, numberStyle: NumberStyle, 
     options: {
       pack: { ...made.pack, installId: null }, declarations: made.declarations, room: ROOM, me: PEOPLE.me, people: PEOPLE.people,
       assistantTexts: made.assistantTexts, fileMark: null, clock: { today, hour: 12, timeZone: "UTC", runHour: 8, todayRan: true }, unfinished: null,
-      blocked: preview.step === "preview" ? preview.blocked : null,
+      blocked: preview.step === "preview" ? preview.blocked : null, asksAtOnce: false,
     },
     view: null, drawing: made.drawing, templates: {}, feeds: [], viewer, numberStyle,
   };

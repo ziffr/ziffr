@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { approveValue, sendValueBack } from "@/app/workflow-actions";
 import { UndoValue } from "@/app/metrics/[slug]/undo-value-button";
-import { approvalAbout, giveAllForm, giveAllValues } from "@/app/home-waiting-actions";
+import { answerOnHome, approvalAbout, giveAllForm, giveAllValues } from "@/app/home-waiting-actions";
 import type { ApprovalToConfirm, GiveAllField, GiveAllRow } from "@ziffr/core/home-waiting";
 
 /** How long a row that was given stays, with its Undo, before Home refreshes and the row leaves. */
@@ -77,6 +77,53 @@ export function GiveAllButton({ numbers, label, primary, title }: { numbers: { s
           {!!left.length && <Button type="submit" className="max-sm:h-11 max-sm:w-full" disabled={pending || !left.some((f) => (typed[fieldId(f)] ?? "").trim())}>Send</Button>}
         </form>
       )}
+    </div>
+  );
+}
+
+/** A Question or Task answered on its row (ticket #1677): "Reply" opens a box for the words, "Mark done" ticks the person's
+ * own Task (a note is optional), "Close" closes an answered Question they asked. The core's operations decide who may; a
+ * refusal is shown on the row in its words. The Action page stays one tap away through "Open". */
+export function AnswerRow({ actionId, path, title, kind }: { actionId: number; path: string; title: string; kind: "task" | "question" | "answered" }) {
+  const router = useRouter();
+  const [replying, setReplying] = useState(false);
+  const [body, setBody] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const run = (how: "reply" | "done" | "close", words: string, said: string) => start(async () => {
+    setRefused(null);
+    try {
+      unwrap(await answerOnHome(actionId, how, words));
+      setDone(said);
+      setTimeout(() => router.refresh(), 2500);
+    } catch (e) { setRefused(shown(e)); }
+  });
+  if (done) return <p role="status" className="text-sm font-medium">{done}<span className="sr-only">: {title}</span></p>;
+  if (replying) {
+    return (
+      <form className="w-full space-y-2 sm:w-80" onSubmit={(e) => { e.preventDefault(); run("reply", body, "Replied"); }} aria-label={`Reply: ${title}`}>
+        <Textarea rows={2} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Your reply" aria-label="Your reply" className="text-base" autoFocus />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" className="max-sm:h-11 max-sm:flex-1" disabled={pending || !body.trim()}>Send reply</Button>
+          <Button type="button" variant="ghost" className="max-sm:h-11" disabled={pending} onClick={() => { setReplying(false); setRefused(null); }}>Cancel</Button>
+        </div>
+        {refused && <p role="alert" className="text-sm text-bad">{refused}</p>}
+      </form>
+    );
+  }
+  return (
+    <div className="w-full sm:w-auto">
+      <div className="flex flex-wrap items-center gap-2">
+        {kind === "task" ? (
+          <Button type="button" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => run("done", "", "Marked done")}>Mark done<span className="sr-only">: {title}</span></Button>
+        ) : (
+          <Button type="button" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => setReplying(true)}>Reply<span className="sr-only">: {title}</span></Button>
+        )}
+        {kind === "answered" && <Button type="button" variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => run("close", "", "Closed")}>Close<span className="sr-only">: {title}</span></Button>}
+        <Link href={path} className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 max-sm:min-h-11 max-sm:min-w-11")}>Open<span className="sr-only">: {title}</span></Link>
+      </div>
+      {refused && <p role="alert" className="mt-2 text-sm text-bad">{refused}</p>}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { db } from "../db";
 import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
+import { approvalsStand } from "../approval-digest";
 import { composeAtSend, withCombinedLink } from "./combined-delivery";
 
 /** Stands in a Prompt's stored text for the recipient's personal form link, which is added only when it is sent. */
@@ -99,6 +100,8 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   // The message that a value was entered for someone (GLOSSARY: Filled-in Value; spec 0046) leaves only while its recipient
   // still holds their own Token for the Metric, still sees it (a Contact has no sign-in and no Shares: the Token is
   // theirs) and it is in use: asked again here, when it is sent, as it was when it was queued (AGENTS.md rule 3).
+  // The message that lists an Approver's values leaves only while every line still stands for its person (spec 0080 ticket 16).
+  if (d.kind === "approvals") return d.recipient_id && (await approvalsStand(ws, d.id, d.recipient_id)) ? null : "Not sent.";
   if (d.kind === "filled_in") {
     if (!d.alert_metric_id || !d.recipient_id) return "Not sent.";
     const metrics = await getMetrics(ws);

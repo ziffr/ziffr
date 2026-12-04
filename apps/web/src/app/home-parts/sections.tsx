@@ -9,6 +9,7 @@ import { openFirstSteps } from "@ziffr/core/first-steps";
 import type { WaitingForYou } from "@ziffr/core/waiting-for-you";
 import { ownFormCodes } from "@ziffr/core/schedule";
 import { keyNumbers } from "@ziffr/core/home-key-numbers";
+import { stuckWithOthers } from "@ziffr/core/home-stuck";
 import { worthALook } from "@ziffr/core/home-worth-a-look";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
@@ -20,6 +21,7 @@ import { DemoTourCard } from "./demo-tour-card";
 import { KeyNumbersSection } from "./key-numbers";
 import { NextStepCard } from "./next-step-card";
 import { WaitingSection } from "./waiting-for-you";
+import { StuckWithOthersSection } from "./stuck-with-others";
 import { WorthALookSection } from "./worth-a-look";
 
 /** The day under Home's title, from the same read as Waiting for you (the Workspace's today); the page starts that read once. */
@@ -63,6 +65,12 @@ export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<
 export async function KeyNumbersBlock({ actor }: { actor: Actor }) {
   const numbers = await keyNumbers(actor).catch(() => null);
   return numbers ? <KeyNumbersSection numbers={numbers} /> : null;
+}
+
+/** Stuck with others; nothing when the read fails or the person is no Owner or Admin with a late number. */
+export async function StuckBlock({ actor, readOnly }: { actor: Actor; readOnly: boolean }) {
+  const stuck = await stuckWithOthers(actor).catch(() => null);
+  return stuck ? <StuckWithOthersSection rows={stuck.rows} more={stuck.more} readOnly={readOnly} /> : null;
 }
 
 /** Worth a look; nothing when the read fails. */

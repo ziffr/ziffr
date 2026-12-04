@@ -18,6 +18,7 @@ import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
 import * as announcements from "@ziffr/core/workspace-announcements";
 import * as accountDeletion from "@ziffr/core/account-deletion";
+import * as workspaceDeletion from "@ziffr/core/workspace-deletion-request";
 
 /** Changes your own name and colour. */
 export async function updateMyProfile(input: { name?: string; color?: string }) {
@@ -234,6 +235,23 @@ export async function confirmAccountDeletion(code: string) {
 export async function keepMyAccount() {
   return attempt(async () => {
     await accountDeletion.keepMyAccount(await currentActor());
+    revalidatePath("/", "layout");
+  });
+}
+
+/** An Owner asks to delete the Workspace, typing its name: it waits seven days, its Owners are emailed. */
+export async function requestWorkspaceDeletion(typedName: string) {
+  return attempt(async () => {
+    const asked = await workspaceDeletion.requestWorkspaceDeletion(await currentActor(), typedName);
+    revalidatePath("/", "layout");
+    return { runAt: asked.runAt };
+  });
+}
+
+/** An Owner or Admin cancels a waiting deletion of the Workspace. */
+export async function cancelWorkspaceDeletion() {
+  return attempt(async () => {
+    await workspaceDeletion.cancelWorkspaceDeletion(await currentActor());
     revalidatePath("/", "layout");
   });
 }

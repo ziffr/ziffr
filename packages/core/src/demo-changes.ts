@@ -116,6 +116,7 @@ const OUTSIDE: readonly string[] = [
   "use-pack/actions:takePackStartStep",
   "use-pack/actions:readPackInvite",
   "use-pack/actions:sendPackNumber",
+  "use-pack/actions:askPeopleNow",
   "use-pack/actions:confirmPackCheck",
   "use-pack/actions:invitePeople",
   "use-pack/actions:choosePackProviders",
@@ -169,6 +170,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // A person, key, address, file or fetch outside the demo: a profile, a Feed or Access Key, a View Link, a Calendar
   // Link, a Pack, a View Design, a Theme file, feedback filed on GitHub.
   "reaches-outside": [
+    // Ask again sends a message to a colleague; the demo asks nobody (spec 0080).
+    "home-stuck-actions:askAgain",
     "settings/release-lists/actions:addMetric",
     "settings/release-lists/actions:checkDomain",
     "settings/release-lists/actions:revokeAccess",
@@ -178,6 +181,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings/release-lists/actions:releaseDomain",
     "settings/release-lists/actions:startDomain",
     "settings/release-lists/actions:withdraw",
+    "settings/release-lists/actions:setReminder",
     "assistant-actions:disconnectAssistant",
     "calendar-link-actions:makeCalendarLink",
     "calendar-link-actions:revokeCalendarLink",
@@ -339,6 +343,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:requestAccountDeletion",
     "settings-actions:confirmAccountDeletion",
     "settings-actions:keepMyAccount",
+    "settings-actions:requestWorkspaceDeletion",
+    "settings-actions:cancelWorkspaceDeletion",
     "settings-actions:setMySettableLimit",
     "settings-actions:setNumberStyle",
     "settings-actions:setUsageDigestOn",
@@ -567,6 +573,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   thread_messages: [
     "actions:replyToAction",
     "canvas-actions:markTaskDone",
+    "home-waiting-actions:answerOnHome",
     "connector-actions:recordSimulatedReply",
     "workflow-actions:proposeValueCorrection",
   ],

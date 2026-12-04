@@ -178,8 +178,8 @@ export function DraftFile({ id, name, fromGithub, disabled, menu, children }: { 
       {offer && found?.kind === "other-pack" && (
         <div role="region" aria-live="polite" aria-label={`New file for ${name}`} className="w-full min-w-0 space-y-2 rounded-md border p-3 [overflow-wrap:anywhere]">
           <p>This file has a different id, so it counts as another Pack and {name} stays as it is.</p>
-          <p>The file, {found.name}: <code className="text-xs">{found.id}</code></p>
-          <p>Your draft, {name}: <code className="text-xs">{found.draftPackId}</code></p>
+          <p>The file, {found.name}: <code className="break-all text-xs">{found.id}</code></p>
+          <p>Your draft, {name}: <code className="break-all text-xs">{found.draftPackId}</code></p>
           <div className="flex flex-wrap gap-2">
             <Button className="h-11" disabled={busy} onClick={() => add(offer.text)}>Add as a new draft</Button>
             <Button variant="outline" className="h-11" disabled={busy} onClick={() => setOffer(null)}>Cancel</Button>

@@ -1,0 +1,159 @@
+// The Organisation (GLOSSARY: Organisation, Organisation Admin, Workspace; spec 0086 step 1, ticket #1960): who owns Workspaces
+// and who administers it. An Organisation is a roster and a rule-setter, never a reader: nothing here returns a Metric, value,
+// note, comment, dashboard or Thread, and being an Organisation Admin gives no Workspace Role, so every visibility rule (`visibleMetricIds`,
+// Shares, Groups) still sees such a person as nobody in a Workspace they are not a member of. Invisible foundation: no screen,
+// no API and no existing operation reads this yet. The tables are service role only.
+import { Forbidden, Refused } from "./actor";
+import { db } from "./db";
+import { hostedByCloud } from "./installation-days";
+import { isInstallationAdmin } from "./installation-admins";
+
+/** Whether this Installation is told it is hosted (installation_settings ZIFFR_HOSTED, read by the database too; absent means
+ * self-hosted, which has one implicit Organisation and the operator as its Admin: spec 0086 decision 11). */
+export async function installationIsHosted(): Promise<boolean> {
+  const { data, error } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_HOSTED").maybeSingle();
+  if (error) throw new Error("The Installation could not be read.");
+  return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
+}
+
+/** The one implicit Organisation (the demo's, and on a self-hosted Installation everything's), made if missing. */
+async function implicitOrganisation(): Promise<OrganisationSummary> {
+  const { data, error } = await db().from("organisations").select("id, name").eq("implicit", true).order("created_at").order("id").limit(1).maybeSingle();
+  if (error) throw new Error("The Organisation could not be read.");
+  if (data) return { id: data.id as string, name: data.name as string };
+  const made = await db().from("organisations").insert({ name: "Installation", implicit: true }).select("id, name").single();
+  if (made.error || !made.data) throw new Error("The Organisation could not be made.");
+  return { id: made.data.id as string, name: made.data.name as string };
+}
+
+/** A signed-in person acting for one Organisation. Made only by `organisationActor`, which has checked they administer it. */
+export type OrganisationActor = { personId: string; organisationId: string };
+
+/** The Organisation of a person: an id and a name, and nothing of what is inside its Workspaces. */
+export type OrganisationSummary = { id: string; name: string };
+
+/** One Organisation Admin as the roster shows them: who, and since when (a person id and a name, never their Workspaces). */
+export type OrganisationAdminRow = { personId: string; name: string; since: string };
+
+/** One Workspace of an Organisation as its roster lists it: id and name only, never what is inside. */
+export type OrganisationWorkspaceRow = { id: string; name: string };
+
+/** Makes a new Organisation with the person as its first Organisation Admin. */
+export async function createOrganisation(person: { personId: string }, name: string): Promise<OrganisationSummary> {
+  const clean = name.trim().slice(0, 120);
+  if (!clean) throw new Refused("An Organisation needs a name.");
+  // A self-hosted Installation has its one implicit Organisation and no others.
+  if (!(await installationIsHosted())) throw new Refused("This Installation has one Organisation; more are made only on a hosted Installation.");
+  const { data, error } = await db().from("organisations").insert({ name: clean }).select("id, name").single();
+  if (error || !data) throw new Error("The Organisation could not be made.");
+  const { error: e2 } = await db().from("organisation_admins").insert({ organisation_id: data.id, person_id: person.personId });
+  if (e2) {
+    await db().from("organisations").delete().eq("id", data.id);
+    throw new Error("The Organisation could not be made.");
+  }
+  return { id: data.id as string, name: data.name as string };
+}
+
+/** The person as an Organisation Admin of the Organisation, or Forbidden: the one check every Organisation operation starts with. */
+export async function organisationActor(person: { personId: string }, organisationId: string): Promise<OrganisationActor> {
+  const { data, error } = await db().from("organisation_admins").select("person_id").eq("organisation_id", organisationId).eq("person_id", person.personId).maybeSingle();
+  if (error) throw new Error("The Organisation could not be read.");
+  if (!data) {
+    // The operator (an Installation Admin) administers the implicit Organisation by being the operator: derived, nothing stored.
+    // It gives them no Workspace Role, so they read no Workspace content through it either.
+    const { data: org, error: e2 } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
+    if (e2) throw new Error("The Organisation could not be read.");
+    if (!org?.implicit || !(await isInstallationAdmin(person))) throw new Forbidden("Only an Organisation Admin may do that.");
+  }
+  return { personId: person.personId, organisationId };
+}
+
+/** The Organisations a person administers, oldest first. Names only. */
+export async function organisationsAdministeredBy(person: { personId: string }): Promise<OrganisationSummary[]> {
+  const { data, error } = await db().from("organisation_admins").select("created_at, organisations(id, name)").eq("person_id", person.personId).order("created_at");
+  if (error) throw new Error("The Organisations could not be read.");
+  return (data ?? []).flatMap((r: Record<string, unknown>) => { const o = r.organisations as unknown as { id: string; name: string } | null; return o ? [{ id: o.id, name: o.name }] : []; });
+}
+
+/** The Organisation a new Workspace made by this person goes to: on a self-hosted Installation the implicit one; on a hosted one the one they chose when they administer it, else the oldest
+ * they administer, else a new one made on the spot (named `fallbackName`). Does not make the Workspace; pass the id to it. */
+export async function organisationForNewWorkspace(person: { personId: string }, fallbackName: string, chosenId?: string): Promise<string> {
+  const hosted = await installationIsHosted();
+  // The two signals must agree: a Ziffr Cloud deployment whose stored flag is missing would put customers into the implicit Organisation for good.
+  if (!hosted && hostedByCloud(process.env as Record<string, string | undefined>)) throw new Error("This is a hosted Installation but ZIFFR_HOSTED is not set; write it first.");
+  // Self-hosted: there is only the implicit Organisation, whoever creates the Workspace.
+  if (!hosted) {
+    const implicit = await implicitOrganisation();
+    if (chosenId && chosenId !== implicit.id) throw new Forbidden("You do not administer that Organisation.");
+    return implicit.id;
+  }
+  const mine = await organisationsAdministeredBy(person);
+  if (chosenId) {
+    if (!mine.some((o) => o.id === chosenId)) throw new Forbidden("You do not administer that Organisation.");
+    return chosenId;
+  }
+  if (mine.length) return mine[0].id;
+  return (await createOrganisation(person, fallbackName || "Organisation")).id;
+}
+
+/** The Organisation a Workspace belongs to, for a member of that Workspace who is not a Guest: id and name only. */
+export async function organisationOfWorkspace(actor: { personId: string; workspaceId: string; role: "owner" | "admin" | "member" | "guest"; key?: undefined }): Promise<OrganisationSummary> {
+  if (actor.key || actor.role === "guest") throw new Forbidden("A Guest does not see the Organisation.");
+  return organisationOfWorkspaceId(actor.workspaceId);
+}
+
+/** The Organisation a Workspace belongs to, by Workspace id, no actor: the caller has already decided who may ask. Id and name only. */
+export async function organisationOfWorkspaceId(workspaceId: string): Promise<OrganisationSummary> {
+  const { data, error } = await db().from("workspaces").select("organisations(id, name)").eq("id", workspaceId).single();
+  const o = (data?.organisations ?? null) as unknown as { id: string; name: string } | null;
+  if (error || !o) throw new Error("The Organisation could not be read.");
+  return { id: o.id, name: o.name };
+}
+
+/** The Organisation's Admins, for one of them. */
+export async function listOrganisationAdmins(actor: OrganisationActor): Promise<OrganisationAdminRow[]> {
+  await organisationActor(actor, actor.organisationId);
+  const { data, error } = await db().from("organisation_admins").select("person_id, created_at, profiles(name)").eq("organisation_id", actor.organisationId).order("created_at");
+  if (error) throw new Error("The Admins could not be read.");
+  const rows = (data ?? []).map((r: Record<string, unknown>) => ({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.created_at as string }));
+  const { data: org } = await db().from("organisations").select("implicit").eq("id", actor.organisationId).maybeSingle();
+  if (!org?.implicit) return rows;
+  // The implicit Organisation's Admins also include the operators (Installation Admins who have an account), by derivation.
+  const { data: ops, error: e2 } = await db().from("installation_admins").select("person_id, added_at, profiles(name)").order("added_at");
+  if (e2) throw new Error("The Admins could not be read.");
+  const have = new Set(rows.map((r) => r.personId));
+  for (const r of ops ?? []) if (!have.has(r.person_id as string)) rows.push({ personId: r.person_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone", since: r.added_at as string });
+  return rows;
+}
+
+/** The Organisation's Workspaces, for an Admin: id and name, nothing of what is inside (counts come with the roster screen, step 4). */
+export async function listOrganisationWorkspaces(actor: OrganisationActor): Promise<OrganisationWorkspaceRow[]> {
+  await organisationActor(actor, actor.organisationId);
+  const { data, error } = await db().from("workspaces").select("id, name").eq("organisation_id", actor.organisationId).order("created_at");
+  if (error) throw new Error("The Workspaces could not be read.");
+  return (data ?? []).map((w: Record<string, unknown>) => ({ id: w.id as string, name: w.name as string }));
+}
+
+/** Makes another person an Organisation Admin. They must already hold a role (not Guest) in one of the Organisation's Workspaces:
+ * an Admin never pulls an arbitrary person in. It gives them no Workspace Role and shows them no content. */
+export async function addOrganisationAdmin(actor: OrganisationActor, personId: string): Promise<void> {
+  await organisationActor(actor, actor.organisationId);
+  const { data: ws, error } = await db().from("workspaces").select("id").eq("organisation_id", actor.organisationId);
+  if (error) throw new Error("The Workspaces could not be read.");
+  const ids = (ws ?? []).map((w: Record<string, unknown>) => w.id as string);
+  const { data: m, error: e2 } = ids.length
+    ? await db().from("memberships").select("role").eq("user_id", personId).in("workspace_id", ids).in("role", ["owner", "admin", "member"]).limit(1)
+    : { data: [], error: null };
+  if (e2) throw new Error("The people could not be read.");
+  if (!m?.length) throw new Refused("That person holds no role in this Organisation's Workspaces.");
+  const { error: e3 } = await db().from("organisation_admins").upsert({ organisation_id: actor.organisationId, person_id: personId }, { onConflict: "organisation_id,person_id", ignoreDuplicates: true });
+  if (e3) throw new Error("The Admin could not be added.");
+}
+
+/** An Organisation Admin steps down. The last one cannot: another has to be made first. */
+export async function leaveOrganisation(actor: OrganisationActor): Promise<void> {
+  const { data, error } = await db().rpc("organisation_admin_leave", { p_organisation: actor.organisationId, p_person: actor.personId });
+  if (error) throw new Error("The Organisation could not be left.");
+  if (data === "not_admin") throw new Forbidden("Only an Organisation Admin may do that.");
+  if (data === "last") throw new Refused("You are the last Admin of this Organisation. Make someone else an Admin first.");
+}

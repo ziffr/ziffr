@@ -180,24 +180,23 @@ function askedOn(t: TokenFact, day: string, away: Map<string, { starts: string; 
   return t.stand_in_id && a && a.starts <= day && day <= a.ends ? t.stand_in_id : t.submitter_id;
 }
 
-/** The values the person must submit: their own Tokens' Metrics, and those they stand in for on the day asked. */
-async function valuesDue(ws: string, person: string, metrics: Map<number, Metric>, ctx: Ctx, guest = false): Promise<ScheduleEntry[]> {
-  const cols = "metric_id, submitter_id, stand_in_id, created_at";
-  const [own, standIn] = await Promise.all([
-    allRows<TokenFact>((from, to) => db().from("tokens").select(cols).eq("workspace_id", ws).eq("submitter_id", person).is("stands_in_for", null).order("id").range(from, to)),
-    allRows<TokenFact>((from, to) => db().from("tokens").select(cols).eq("workspace_id", ws).eq("stand_in_id", person).is("stands_in_for", null).order("id").range(from, to)),
-  ]);
+/** A value asked for and not yet in: the Token it came through, the Metric and its Workflow, the period and its Due Date. */
+type AskedValue = { t: TokenFact; m: Metric; cfg: WorkflowConfig | undefined; start: string; due: string };
+
+/** Of the Tokens given, the values still due in the window, for those `wanted` says is asked on the Due Date (the
+ * Submitter, or their Stand-in while they are Away). Shared by one person's Schedule and the Metrics list's chip for
+ * others; it checks no Actor, so each caller fixes whose Tokens it passes in. */
+async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Metric>, ctx: Ctx, wanted: (askedPerson: string) => boolean): Promise<AskedValue[]> {
   // A Feed is a program: its Metrics' values are never anyone's duty (spec 0012).
-  const feeds = await feedIdsAmong([...own, ...standIn].map((t) => t.submitter_id));
-  const tokens = [...own, ...standIn].filter((t) => !feeds.has(t.submitter_id) && metrics.has(t.metric_id) && !metrics.get(t.metric_id)!.formula);
+  const feeds = await feedIdsAmong(all.map((t) => t.submitter_id));
+  const tokens = all.filter((t) => !feeds.has(t.submitter_id) && metrics.has(t.metric_id) && !metrics.get(t.metric_id)!.formula);
   if (!tokens.length) return [];
   const ids = [...new Set(tokens.map((t) => t.metric_id))];
   // Which periods are due is known without reading any value; the values are asked for only afterwards, and only for those
   // periods (not for everything back to a year before the window).
-  const [{ data: awayRows }, requested, { data: names }] = await Promise.all([
+  const [{ data: awayRows }, requested] = await Promise.all([
     db().from("away").select("user_id, starts, ends").in("user_id", [...new Set(tokens.map((t) => t.submitter_id))]),
     openRequests(ws, ids, plusDays(ctx.lo, -420), ctx.today),
-    db().from("profiles").select("id, name").in("id", [...new Set(tokens.filter((t) => t.submitter_id !== person).map((t) => t.submitter_id))]),
   ]);
   const away = new Map((awayRows ?? []).map((a) => [a.user_id as string, { starts: String(a.starts), ends: String(a.ends) }]));
   const asked = tokens.map((t) => {
@@ -206,7 +205,7 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
     // Nobody owes a value for a period that ended before the Metric, or their Token, existed, unless they were asked for it.
     const since = [m.created_at, t.created_at].map((s) => localTime(new Date(s), ctx.timeZone).day).sort().at(-1)!;
     const early = askedBefore(m, cfg, requested.get(`${m.id}:${t.submitter_id}`) ?? [], since, ctx);
-    return { t, m, cfg, candidates: [...early, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))].filter(({ due }) => askedOn(t, due, away) === person) };
+    return { t, m, cfg, candidates: [...early, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))].filter(({ due }) => wanted(askedOn(t, due, away))) };
   });
   const starts = [...new Set(asked.flatMap((a) => a.candidates.map((c) => c.start)))];
   // The dates go in as a range, not a list: hundreds of daily starts would pass the address length a hosted database
@@ -229,21 +228,82 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
       ).flat()
     : [];
   const has = new Set(values.map((v) => `${v.metric_id}:${v.period_start}`));
+  return asked.flatMap(({ t, m, cfg, candidates }) => candidates.filter(({ start }) => !has.has(`${m.id}:${start}`)).map(({ start, due }) => ({ t, m, cfg, start, due })));
+}
+
+/** The values the person must submit: their own Tokens' Metrics, and those they stand in for on the day asked. */
+async function valuesDue(ws: string, person: string, metrics: Map<number, Metric>, ctx: Ctx, guest = false): Promise<ScheduleEntry[]> {
+  const cols = "metric_id, submitter_id, stand_in_id, created_at";
+  const [own, standIn] = await Promise.all([
+    allRows<TokenFact>((from, to) => db().from("tokens").select(cols).eq("workspace_id", ws).eq("submitter_id", person).is("stands_in_for", null).order("id").range(from, to)),
+    allRows<TokenFact>((from, to) => db().from("tokens").select(cols).eq("workspace_id", ws).eq("stand_in_id", person).is("stands_in_for", null).order("id").range(from, to)),
+  ]);
+  const due = await askedValues(ws, [...own, ...standIn], metrics, ctx, (who) => who === person);
+  if (!due.length) return [];
+  const { data: names } = await db().from("profiles").select("id, name").in("id", [...new Set(due.filter(({ t }) => t.submitter_id !== person).map(({ t }) => t.submitter_id))]);
   const nameOf = new Map((await openNames(ws, names)).map((p) => [p.id as string, p.name as string]));
   const out = new Map<string, ScheduleEntry>();
-  for (const { t, m, cfg, candidates } of asked) {
-    for (const { start, due } of candidates) {
-      if (has.has(`${m.id}:${start}`)) continue;
-      const key = `${m.id}:${start}`;
-      const mineToo = out.get(key);
-      // Their own Token wins over standing in for someone else for the same value.
-      if (mineToo && !mineToo.standingInFor) continue;
-      // A Guest does not see who else is in the Workspace (peopleFor): they stand in for "a colleague", unnamed.
-      const standingInFor = t.submitter_id === person ? null : guest ? { id: "", name: "a colleague" } : { id: t.submitter_id, name: nameOf.get(t.submitter_id) ?? "a colleague" };
-      out.set(key, valueDue(m, start, due, ctx, cfg, standingInFor));
-    }
+  for (const { t, m, cfg, start, due: date } of due) {
+    const key = `${m.id}:${start}`;
+    const mineToo = out.get(key);
+    // Their own Token wins over standing in for someone else for the same value.
+    if (mineToo && !mineToo.standingInFor) continue;
+    // A Guest does not see who else is in the Workspace (peopleFor): they stand in for "a colleague", unnamed.
+    const standingInFor = t.submitter_id === person ? null : guest ? { id: "", name: "a colleague" } : { id: t.submitter_id, name: nameOf.get(t.submitter_id) ?? "a colleague" };
+    out.set(key, valueDue(m, start, date, ctx, cfg, standingInFor));
   }
   return [...out.values()];
+}
+
+/** For the Metrics list (spec 0080, #1764): per Metric, the earliest day a value is due or late from somebody OTHER than
+ * the actor, within the 90 days back and `daysAhead` days ahead of today, as `{ date, late }` and nothing else, so it
+ * names nobody. One read for all Metrics. Only an Owner or Admin (every Metric they see) or a Metric Owner (their own
+ * Metrics) is told; a Guest, a key and a Feed get nothing. Archived and calculated Metrics ask for nothing, and people
+ * who are no longer in the Workspace owe nothing. `now` is for tests. */
+export async function othersValuesDue(actor: Actor, daysAhead: number, now = new Date(), shared?: { all: Metric[]; seen: Set<number> }): Promise<Map<number, { date: string; late: boolean }>> {
+  const out = new Map<number, { date: string; late: boolean }>();
+  const { asked, today } = await othersAsked(actor, daysAhead, now, "list", shared);
+  for (const { m, due } of asked) {
+    const had = out.get(m.id);
+    if (!had || due < had.date) out.set(m.id, { date: due, late: due < today });
+  }
+  return out;
+}
+
+/** What Home's "Stuck with others" shows (spec 0080, #1678): values of Metrics the actor is Metric Owner of that somebody
+ * else is asked for and is late with or owes today, with who and the Due Date. Only an Owner or Admin gets anything, and
+ * only for Metrics they own themselves (a Member, a Guest, a key and a Feed get nothing). People who left owe nothing.
+ * Internal to the core; `now` is for tests. */
+export async function othersOwedOnMyMetrics(actor: Actor, now = new Date()): Promise<{ today: string; owed: { metricId: number; metricName: string; submitterId: string; start: string; due: string }[] }> {
+  const { asked, today } = await othersAsked(actor, 1, now, "owned-admin");
+  return { today, owed: asked.filter(({ due }) => due <= today).map(({ m, t, start, due }) => ({ metricId: m.id, metricName: m.name, submitterId: t.submitter_id, start, due })) };
+}
+
+/** The values others are asked for, within the 90 days back and `daysAhead` ahead; `scope` says whose Metrics: "list" every
+ * Metric an Owner or Admin sees and a Metric Owner's own (the Metrics list's chip), "owned-admin" only those an Owner or
+ * Admin is Metric Owner of (Stuck with others). Nobody is read for who may not see this: a Guest, a key and a Feed get nothing. */
+async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "list" | "owned-admin", shared?: { all: Metric[]; seen: Set<number> }): Promise<{ asked: AskedValue[]; today: string }> {
+  // A whole number of days from 1 to 60: an exported function must not be handed a window that reads far more than the Schedule does.
+  daysAhead = Number.isFinite(daysAhead) ? Math.min(60, Math.max(1, Math.trunc(daysAhead))) : 1;
+  const base = await loadContext(actor.workspaceId, now);
+  const none = { asked: [] as AskedValue[], today: base.today };
+  if ((actor as { feed?: boolean }).feed || (actor as { key?: unknown }).key || typeof actor.personId !== "string") return none;
+  if (scope === "owned-admin" ? actor.role !== "owner" && actor.role !== "admin" : actor.role !== "owner" && actor.role !== "admin" && actor.role !== "member") return none;
+  const ws = actor.workspaceId;
+  const all = shared?.all ?? (await getMetrics(ws));
+  const seen = shared?.seen ?? (await visibleMetricIds(ws, actor.personId, all));
+  const mine = (m: Metric) => (scope === "list" && (actor.role === "owner" || actor.role === "admin")) || m.owner_id === actor.personId;
+  const metrics = new Map(all.filter((m) => !isArchived(m) && seen.has(m.id) && mine(m)).map((m) => [m.id, m]));
+  if (!metrics.size) return none;
+  const ctx: Ctx = { ...base, lo: plusDays(base.today, -OVERDUE_DAYS_BACK), hi: plusDays(base.today, daysAhead - 1) };
+  const ids = [...metrics.keys()];
+  const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
+  const tokens = (await Promise.all(idChunks.map((chunk) => allRows<TokenFact>((from, to) => db().from("tokens").select("metric_id, submitter_id, stand_in_id, created_at").eq("workspace_id", ws).in("metric_id", chunk).is("stands_in_for", null).order("id").range(from, to))))).flat();
+  // Paged: past about 1000 members an unpaged read would drop people, and their values would be missing from the chip.
+  const members = await allRows<{ user_id: string }>((from, to) => db().from("memberships").select("user_id").eq("workspace_id", ws).order("user_id").range(from, to));
+  const current = new Set(members.map((r) => r.user_id));
+  const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, (who) => who !== actor.personId && current.has(who));
+  return { asked, today: ctx.today };
 }
 
 /** A Metric without a Workflow has no Due Date: only its latest ended period, when it has no value, is due, on the

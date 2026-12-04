@@ -253,6 +253,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 <!-- generated:refusal-codes -->
 | Code | Raised with |
 | --- | --- |
+| `ZF0O1` | A Workspace never moves to another Organisation. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
 | `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF429` | metrics_per_day |
@@ -272,6 +273,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF444` | Open work holds a period |
 | `ZF445` | That Metric was not found; The Condensed Value is no longer there; The values changed since they were counted |
 | `ZF446` | This period was condensed |
+| `ZF447` | organisation_pool |
+| `ZF448` | This Organisation cannot hold a pool |
 | `ZF450` | The period already has a value. |
 | `ZF451` | At most 8 dashboards can be pinned |
 | `ZF452` | A Guest cannot fill in for someone.; A value is entered for someone else.; This Submission Rule combines several people's values. |

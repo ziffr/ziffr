@@ -65,6 +65,9 @@ jobs:
       - name: Migrations are only added, never changed
         if: github.event_name == 'pull_request'
         run: .github/scripts/migrations-add-only.sh
+      # No condition: two pull requests can pick one version and pass alone, so the merge queue and main must check it too.
+      - name: Migration versions are unique
+        run: .github/scripts/migrations-unique-version.sh
       - name: Prose (Vale)
         run: |
           curl -sSL https://github.com/errata-ai/vale/releases/download/v3.27.0/vale_3.27.0_Linux_64-bit.tar.gz | tar xz vale

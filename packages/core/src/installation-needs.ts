@@ -17,3 +17,15 @@ export async function installationNeeds(actor: InstallationActor): Promise<Insta
   const k = (x: unknown) => Math.max(0, Math.floor(Number(x) || 0));
   return { trialsEnding: k(r.trials_ending), neverSignedIn: k(r.never_signed_in), deletionsWaiting: k(r.deletions_waiting), deletionsFailed: k(r.deletions_failed) };
 }
+
+/** One deletion the job refused or could not finish: the person's id and the reason, never a name or an address. */
+export type FailingDeletion = { personId: string; reason: string; since: string | null };
+
+/** The account deletions that were refused or keep failing, by id, so an Installation Admin can find them (spec 0071). At
+ * most 50, the longest-waiting first. Installation Admins only. */
+export async function failingAccountDeletions(actor: InstallationActor): Promise<FailingDeletion[]> {
+  await assertInstallationAdmin(actor);
+  const { data, error } = await db().from("account_deletions").select("person_id, refused, run_at, asked_at").not("refused", "is", null).order("asked_at", { ascending: true }).limit(50);
+  if (error) throw new Error("The failing deletions could not be read.");
+  return (data ?? []).map((r) => ({ personId: String(r.person_id), reason: String(r.refused), since: (r.run_at as string | null) ?? (r.asked_at as string | null) ?? null }));
+}

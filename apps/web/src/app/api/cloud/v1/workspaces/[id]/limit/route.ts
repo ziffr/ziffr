@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { setCloudLimit } from "@ziffr/core/cloud-api";
 import { LABEL_MAX, LIMIT_MAX } from "@ziffr/core/workspace-limits";
-import { cloudJson, cloudRoute } from "@/lib/cloud-route";
+import { cloudBody, cloudJson, cloudRoute } from "@/lib/cloud-route";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -18,7 +18,7 @@ const Body = z.object({
 
 /** Sets one Workspace's limit. */
 export const PUT = cloudRoute(async (caller, body, _req, ctx: Ctx) => {
-  let parsed: unknown;
-  try { parsed = JSON.parse(body); } catch { return cloudJson({ error: { code: "invalid_request", message: "The body is not valid JSON." } }, 400); }
-  return cloudJson(await setCloudLimit(caller, (await ctx.params).id, Body.parse(parsed)));
+  const input = cloudBody(body, Body);
+  if (input instanceof Response) return input;
+  return cloudJson(await setCloudLimit(caller, (await ctx.params).id, input));
 });

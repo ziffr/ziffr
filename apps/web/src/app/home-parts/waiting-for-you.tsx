@@ -7,7 +7,7 @@ import type { WaitingForYou, WaitingKind, WaitingRow } from "@ziffr/core/waiting
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ApproveRow, GiveAllButton } from "./row-actions";
+import { AnswerRow, ApproveRow, GiveAllButton } from "./row-actions";
 
 const KIND: Record<WaitingKind, string> = { values: "Values", approval: "Approval", task: "Task", question: "Question", answered: "Answered" };
 const days = (n: number) => `${n} working day${n === 1 ? "" : "s"} late`;
@@ -31,6 +31,9 @@ function Action({ r, codes }: { r: WaitingRow; codes: Record<string, string> }) 
   // action behind it is the combined form's (the core's `giveAll`), which sends through that same link and its rules.
   const code = r.kind === "values" && r.numbers.length === 1 && r.items === 1 ? codes[r.numbers[0].slug] : undefined;
   if (code) return <GiveAllButton numbers={[{ slug: r.numbers[0].slug, period: r.numbers[0].period }]} label={r.button} primary={r.overdue} title={r.title} />;
+  // A Task or Question is answered, closed or marked done in place; "Open" leads to the Action page, whose back link is Home.
+  const action = r.kind === "task" || r.kind === "question" || r.kind === "answered" ? /^\/actions\/(\d{1,15})$/.exec(r.path) : null;
+  if (action && (r.kind === "task" || r.kind === "question" || r.kind === "answered")) return <AnswerRow actionId={Number(action[1])} path={r.path} title={r.title} kind={r.kind} />;
   const href = r.path;
   return (
     <Link href={href} className={cn(buttonVariants({ variant: r.overdue || r.kind !== "values" ? "default" : "outline" }), "max-sm:h-11 max-sm:w-full")}>

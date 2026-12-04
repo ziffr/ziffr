@@ -168,12 +168,12 @@ async function claimAndSignIn() {
 }
 
 async function mailSettings() {
-  const save2 = (url) => action("/installation", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
+  const save2 = (url) => action("/installation/connections", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
   const good = "smtp://ziffr:right-password@mail2:1025";
   let r = await save2(good);
   must(r.value && !r.value.error, `saving the mail server on the settings page was refused: ${JSON.stringify(r.value)}`);
   await wipe(MAIL); await wipe(MAIL2);
-  r = await action("/installation", "sendTestEmail", []);
+  r = await action("/installation/connections", "sendTestEmail", []);
   must(r.value && !r.value.error, `the settings page's test email failed with a good mail server: ${JSON.stringify(r.value)}`);
   const arrived = await mailTo(MAIL2, state.admin, { subject: "Ziffr: test email" });
   must(arrived, "the test email did not arrive at the mail server set on the settings page (mail2)");
@@ -184,7 +184,7 @@ async function mailSettings() {
   // that does not exist is refused on save itself, in plain words (the settings page checks the name before keeping it).
   r = await save2("smtp://ziffr:wrong-password@mail2:1025");
   must(r.value && !r.value.error, `saving the mail server with a wrong password was refused: ${JSON.stringify(r.value)}`);
-  r = await action("/installation", "sendTestEmail", []);
+  r = await action("/installation/connections", "sendTestEmail", []);
   must(typeof r.value?.error === "string" && r.value.error.startsWith("The mail server refused the login."), `with a wrong password, the settings page should say "The mail server refused the login." but said ${JSON.stringify(r.value)}`);
   say('wrong password: the settings page says "The mail server refused the login."');
   r = await save2("smtp://ziffr:right-password@mail-that-is-not-there:1025");
@@ -332,21 +332,21 @@ async function seedLight() {
 
 // --- The mailbox (spec 0083, ticket #1755) ---------------------------------------------------------------------------
 const settingOk = (r, what) => must(r.value && !r.value.error, `${what}: ${JSON.stringify(r.value)}`);
-const saveSmtp = (url) => action("/installation", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
+const saveSmtp = (url) => action("/installation/connections", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
 
 /** Step 3, after the mail: the mailbox on the settings page, a wrong password named in plain words, then the right one; and the
  * inbound domain and secret. GreenMail writes no Authentication-Results of its own, so the test's vouched-for message carries
  * one by VOUCHING_SERVER (as a real mail server's would); that name is confirmed to the app by ZIFFR_MAILBOX_AUTHSERV_ID in the
  * app container's environment (docker/e2e-test.sh), the only way a mailbox reply is vouched for without a confirmation on the page. */
 async function mailboxSettings() {
-  let r = await action("/installation", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_ADDRESS: BOX_ADDRESS, ZIFFR_MAILBOX_HOST: IMAP_HOST, ZIFFR_MAILBOX_PORT: "3993", ZIFFR_MAILBOX_USER: BOX_USER, ZIFFR_MAILBOX_PASSWORD: "wrong-password" }]);
+  let r = await action("/installation/connections", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_ADDRESS: BOX_ADDRESS, ZIFFR_MAILBOX_HOST: IMAP_HOST, ZIFFR_MAILBOX_PORT: "3993", ZIFFR_MAILBOX_USER: BOX_USER, ZIFFR_MAILBOX_PASSWORD: "wrong-password" }]);
   settingOk(r, "saving the mailbox on the settings page was refused");
-  r = await action("/installation", "receiveTestEmail", []);
+  r = await action("/installation/connections", "receiveTestEmail", []);
   must(r.value?.error === "The mailbox did not accept the user or password.", `with a wrong mailbox password, Receive a test email should say "The mailbox did not accept the user or password." but said ${JSON.stringify(r.value)}`);
   say('wrong mailbox password: Receive a test email says "The mailbox did not accept the user or password."');
-  r = await action("/installation", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_PASSWORD: BOX_PASSWORD }]);
+  r = await action("/installation/connections", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_PASSWORD: BOX_PASSWORD }]);
   settingOk(r, "putting the right mailbox password back was refused");
-  r = await action("/installation", "saveInstallationSettings", ["replies", { ZIFFR_INBOUND_DOMAIN: "e2e.test", ZIFFR_INBOUND_SECRET: INBOUND_SECRET }]);
+  r = await action("/installation/connections", "saveInstallationSettings", ["replies", { ZIFFR_INBOUND_DOMAIN: "e2e.test", ZIFFR_INBOUND_SECRET: INBOUND_SECRET }]);
   settingOk(r, "saving the inbound domain and secret was refused");
 }
 
@@ -354,7 +354,7 @@ async function mailboxSettings() {
 async function receiveTest() {
   let r = await saveSmtp(`smtp://${IMAP_HOST}:3025`);
   settingOk(r, "pointing the mail server at the test's IMAP server was refused");
-  r = await action("/installation", "receiveTestEmail", []);
+  r = await action("/installation/connections", "receiveTestEmail", []);
   const had = await boxState();
   const back = await saveSmtp("smtp://ziffr:right-password@mail2:1025");
   settingOk(back, "putting the good mail server back was refused");

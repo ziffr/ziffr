@@ -219,3 +219,22 @@ export async function resetTrialLimits() {
   const names = ["DAYS", "GRACE_DAYS", "MAX", ...["PEOPLE", "INVITATIONS_PER_DAY", "INVITATIONS_ALL_PER_DAY", "METRICS", "MESSAGES_PER_DAY", "KEYS", "FEEDS", "ASSISTANTS", "WEBHOOKS", "WEBHOOK_SENDS_PER_DAY", "VIEW_LINKS"].map((n) => `LIMIT_${n}`)].map((n) => `ZIFFR_TRIAL_${n}`);
   await must(db().rpc("set_cloud_trial_limits", { p_values: Object.fromEntries(names.map((n) => [n, null])), p_env: {} }));
 }
+
+/** Tells the Installation it is hosted (ZIFFR_HOSTED), so each new Workspace gets an Organisation of its own; the
+ * returned function puts it back, and must run after the Workspaces are removed (the flag cannot go before). */
+export async function hostedInstallation(): Promise<() => Promise<void>> {
+  await must(db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }));
+  return async () => { await must(db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED")); };
+}
+
+/** The id of the Organisation a Workspace belongs to. */
+export async function organisationIdOf(workspaceId: string): Promise<string> {
+  const { data } = await must(db().from("workspaces").select("organisation_id").eq("id", workspaceId).single());
+  return (data as { organisation_id: string }).organisation_id;
+}
+
+/** The id of the Installation's implicit Organisation (it holds the demo and every Workspace without an Owner). */
+export async function implicitOrganisationId(): Promise<string> {
+  const { data } = await must(db().from("organisations").select("id").eq("implicit", true).single());
+  return (data as { id: string }).id;
+}

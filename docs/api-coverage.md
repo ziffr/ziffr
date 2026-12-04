@@ -158,6 +158,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `sendFirstPackNumber` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a person's first value, typed by them
 - `confirmPackNumber` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a program confirms its person's Self-check on the Action
 - `invitePackPeople` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; inviting is a person's own press
+- `askAfterSetUp` (pack-after-ask.ts): the last button of a guided set-up, on the Pack's own screens; sending the first request to others is a person's own press
+- `askingOpen` (pack-ask-gate.ts): reads whether that button may ask, for the Pack's own screens
 - `packNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens
 - `setPackNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens; a program sets targets with set_target_series
 - `packProviders` (pack-after-providers.ts): after a guided set-up, on the Pack's own screens
@@ -355,6 +357,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
+- `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
+- `cancelWorkspaceDeletion` (workspace-deletion-request.ts): cancelling a waiting deletion is an Owner's or Admin's own act at the screen (spec 0084)
+- `requestWorkspaceDeletionAsAdmin` (workspace-deletion-request.ts): an Installation Admin's request, with the name typed; Installation administration, never a key (spec 0084)
 - `offerBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `acceptBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `declineBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
@@ -509,6 +514,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `keyNumbers` (home-key-numbers.ts): Home's "Key numbers", a few Metrics of the person with value, target and change; the API and MCP list Metrics and read their values (spec 0080)
 - `worthALook` (home-worth-a-look.ts): Home's "Worth a look", the person's missed targets, fired Alerts and Heads-ups; the API and MCP list Alerts and Metrics (spec 0080)
 - `dismissWorth` (home-worth-a-look.ts): takes one of those off the person's own Home list; a screen's own view setting, with no API or MCP counterpart (spec 0080)
+- `stuckWithOthers` (home-stuck.ts): Home's "Stuck with others", who is late with a Metric the Owner or Admin owns; the API reads values and the Schedule, not this list (spec 0080, #1678)
+- `askAgain` (home-stuck.ts): "Ask again" on that list, one more Prompt with a ten-minute rest; a screen's own button, while a program asks through its Workflow (spec 0080, #1678)
 - `giveAllFields` (home-waiting.ts): the fields of a Home row's combined form; the API and MCP already submit values one by one or in a batch (spec 0080)
 - `giveAll` (home-waiting.ts): sends a Home row's numbers through the person's own form links; the API and MCP offer `submit_values` (spec 0080)
 - `approvalToConfirm` (home-waiting.ts): what Home says before an Approval is approved in place; the API and MCP read the same Approval as a Thread (spec 0080)
@@ -655,3 +662,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `scheduleAroundToday` (schedule-now.ts): the Schedule for the week around today that Home, the menu badge and the Metrics list share in one request; a program reads the Schedule itself (spec 0080)
 - `metricListMarks` (metric-list-marks.ts): the Due or Late chip and open-action count on the Metrics list rows; a program reads the same from the Schedule and the actions endpoint (spec 0080)
 - `typedNameMatches` (installation-typed-name.ts): the typed-name check of the Installation admin pages, which no API or MCP route reaches (spec 0084)
+- `othersOwedOnMyMetrics` (schedule.ts): the read behind Home's "Stuck with others" (home-stuck.ts), values others owe on Metrics the actor owns as Owner or Admin (spec 0080, #1678)
+- `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)

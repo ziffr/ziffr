@@ -19,6 +19,7 @@
   "ZIFFR_E2E_STATE": "only for docker/e2e-test.sh (fresh-install test)",
   "ZIFFR_E2E_THIS_VERSION": "only for docker/e2e-test.sh (fresh-install test)",
   "ZIFFR_FRONT_PAGE_PREVIEW": "Dev only: shows the unreleased Front page on a machine that tries it; the page is not switched on for anyone else.",
+  "ZIFFR_HOSTED": "Set by the Ziffr Cloud deployment in installation_settings, not by operators and not on the settings page: tells the database this Installation groups Workspaces per payer (spec 0086); absent means one implicit Organisation.",
   "ZIFFR_KEY": "Not read by Ziffr: the name in the example the n8n page shows a person to paste into their own shell.",
   "ZIFFR_LEGAL": "Not a variable: a constant in the core that holds hosted Ziffr's legal links.",
   "ZIFFR_MAILBOX_AUTHSERV_FOR": "Not set by operators: written only by the Confirm this name button on the Installation settings page, it holds which mailbox the confirmed mail server name belongs to (spec 0083).",

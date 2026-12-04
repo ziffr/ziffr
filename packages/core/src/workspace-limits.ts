@@ -96,6 +96,26 @@ export class LimitReached extends Error {
   }
 }
 
+/** The database's code for a Metric refused by an Organisation's pool (trigger metrics_within_pool). */
+export const POOL_CODE = "ZF447";
+
+/** Most Metrics a pool may be set to, the same as a Workspace Limit's. */
+export const POOL_MAX = 1_000_000;
+
+/** The words for a Metric refused by the pool, the same in the app, the API and the MCP Server. Only the pool's number is in
+ * them: what other Workspaces hold is nobody else's to read. */
+export const poolRefusal = (size: number): string => `Your Organisation has used all ${size.toLocaleString("en-US")} Metric${size === 1 ? "" : "s"}.`;
+
+/** Thrown when an Organisation's Metric pool is out (spec 0086 step 3): a LimitReached for every place that already answers one, with the
+ * pool's words; `count` and `limit` are both the pool's number, nothing about what other Workspaces hold. */
+export class PoolReached extends LimitReached {
+  constructor(size: number) {
+    super(size, { metrics: size, label: null });
+    this.name = "PoolReached";
+    this.message = poolRefusal(size);
+  }
+}
+
 /** A whole number of Metrics from a setting or a form: 1 to LIMIT_MAX, or null for none (empty). Throws on anything
  * else, so a mistyped limit is never read as "no limit". */
 export function limitNumber(raw: unknown): number | null {
@@ -181,6 +201,8 @@ export async function metricCount(workspaceId: string): Promise<number> {
 /** The refusal for a database error with the limit's code, built from the count and limit as they are now; null for
  * any other error. */
 export async function limitReachedFrom(error: { code?: string } | null | undefined, workspaceId: string): Promise<LimitReached | null> {
+  // The pool's refusal carries "used/size" in its detail; only the size is used.
+  if (error?.code === POOL_CODE) return new PoolReached(Number(String((error as { details?: string }).details ?? "").split("/")[1] ?? 0) || 0);
   if (error?.code !== LIMIT_CODE) return null;
   const [count, limit, { data }] = await Promise.all([
     metricCount(workspaceId), limitOf(workspaceId),

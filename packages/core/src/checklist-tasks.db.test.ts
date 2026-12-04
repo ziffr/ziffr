@@ -385,6 +385,7 @@ describe("every reader of actions.metric_id", () => {
       "retention-setting.ts": "reads the open Actions of one Metric; a Checklist Task is not retained away",
       "schedule.ts": "an entry about the Workflow and period, metric: null",
       "scheduled-runs.ts": "remindDueTasks leaves them to the Workflow's Remind steps",
+      "approval-digest.ts": "lists only open Approval tasks that have a Metric, each read by its id",
       "slack-send.ts": "reads the purpose and status only",
       "teams-replies.ts": "reads the purpose and status only",
       "teams-send.ts": "reads the purpose and status only",

@@ -5,10 +5,8 @@ import { homeRedirect, managersSetupTarget } from "./home-redirect";
 
 describe("homeRedirect", () => {
   it.each([
-    [{ firstSteps: false, setupGuide: false }, null],
-    [{ firstSteps: false, setupGuide: true }, "/setup"],
-    [{ firstSteps: true, setupGuide: false }, "/first-steps"],
-    [{ firstSteps: true, setupGuide: true }, "/first-steps"],
+    [{ firstSteps: false }, null],
+    [{ firstSteps: true }, "/first-steps"],
   ])("%j goes to %s", (pending, to) => expect(homeRedirect(pending)).toBe(to));
 });
 

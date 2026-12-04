@@ -7,8 +7,8 @@
 #   ZIFFR_IMAGE=ziffr:candidate sh docker/e2e-test.sh
 #
 # ZIFFR_IMAGE                the image to test (default ziffr:candidate)
-# ZIFFR_E2E_PREVIOUS         the release version to upgrade from, such as 0.23.0 (step 7; default: the newest v* tag
-#                            below this image's, from the repository's tags); ZIFFR_E2E_SKIP_UPGRADE=1 leaves step 7 out
+# ZIFFR_E2E_PREVIOUS         the release version to upgrade from, such as 0.23.0 (step 7; default: the newest published release below this image's
+#                            version, from the repository's tags); ZIFFR_E2E_SKIP_UPGRADE=1 leaves step 7 out
 # ZIFFR_E2E_HTTP_PORT        the port of the proxy (default 80); ZIFFR_E2E_MAIL_PORT, ZIFFR_E2E_MAIL2_PORT: the two inboxes
 # ZIFFR_E2E_KEEP=1           leaves the containers running at the end, for looking
 set -eu
@@ -259,7 +259,13 @@ else
   PREV="${ZIFFR_E2E_PREVIOUS:-}"
   if [ -z "$PREV" ]; then
     this="${ZIFFR_E2E_THIS_VERSION:-}"
-    PREV=$(git -C "$HERE" ls-remote --tags --refs origin 'v*' 2> /dev/null | sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | { if [ -n "$this" ]; then grep -vx "$this"; else cat; fi; } | sort -V | { if [ -n "$this" ]; then awk -v t="$this" 'BEGIN{n=split(t,a,".")} {split($0,b,"."); if (b[1]<a[1] || (b[1]==a[1] && (b[2]<a[2] || (b[2]==a[2] && b[3]<a[3])))) last=$0} END{print last}'; else tail -n 1; fi; })
+    # The v* tags below this version, newest first; the first with a published compose.yml is the one (the tag of a release run
+    # that failed has no release: v0.25.0 was one).
+    cands=$(git -C "$HERE" ls-remote --tags --refs origin 'v*' 2> /dev/null | sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | { if [ -n "$this" ]; then grep -vx "$this"; else cat; fi; } | sort -rV | { if [ -n "$this" ]; then awk -v t="$this" 'BEGIN{split(t,a,".")} {split($0,b,"."); if (b[1]<a[1] || (b[1]==a[1] && (b[2]<a[2] || (b[2]==a[2] && b[3]<a[3])))) print}'; else cat; fi; })
+    for c in $cands; do
+      if curl -fsIL "https://github.com/ziffr/ziffr/releases/download/v$c/compose.yml" > /dev/null 2>&1; then PREV="$c"; break; fi
+      echo "skipped v$c: no published release"
+    done
   fi
   [ -n "$PREV" ] || { echo "no previous release found (set ZIFFR_E2E_PREVIOUS)" >&2; exit 1; }
   echo "previous release: $PREV"
