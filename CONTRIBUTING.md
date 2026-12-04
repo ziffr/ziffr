@@ -88,7 +88,7 @@ Once a quarter, a reminder issue (`.github/workflows/simplification.yml`) asks f
 
 - One concern per pull request; small is better.
 - Fill in the template: what and why, screenshots for UI, tests, migrations, security impact, docs.
-- Migrations are add-only: never edit a migration that is already merged.
+- Migrations are add-only: never edit a migration that is already merged. Two pull requests can pick the same version, so run `pnpm precheck` (or `.github/scripts/migrations-unique-version.sh`) after every rebase and give yours a free, later version if it clashes.
 - A new table with a `workspace_id` gets the demo's guard in the same migration: `select attach_demo_guard('my_table');`. The demo is read-only (#271), and `demo-read-only.db.test.ts` names any table without it.
 - A new core operation that changes data is reached by the REST API, or is listed in `docs/api-coverage.md` with the reason it is not; `api-coverage.test.ts` fails otherwise (#432).
 - Typecheck, lint, tests and the docs checks must pass; the CLA must be signed.
