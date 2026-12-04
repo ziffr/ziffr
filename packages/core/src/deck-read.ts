@@ -9,6 +9,7 @@ import { inFontSet } from "./font-sets";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
 import type { CanvasData } from "./types";
+import { offeredForDeck } from "./offered-copies";
 import { deckMetricIds } from "./visibility";
 import { getMetrics } from "./workspace-data";
 
@@ -22,6 +23,8 @@ export type ReadDeck = {
   deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; footer: string | null; description: DeckDescription };
   data: CanvasData;
   leftOut: number;
+  /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
+  offeredGone: number;
 };
 
 /** The entries of a by-Metric record that belong to these Metrics. */
@@ -65,6 +68,17 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
   };
 }
 
+/** The data with the Offered Metrics the slides list drawn like any Metric (their own slug, so none mixes with the Workspace's). */
+function withOffered(data: CanvasData, off: Awaited<ReturnType<typeof offeredForDeck>>, listed: ReadonlySet<number>): CanvasData {
+  const used = (off?.metrics ?? []).filter((m) => listed.has(m.id));
+  if (!off || !used.length) return data;
+  return {
+    ...data, metrics: [...data.metrics, ...used],
+    series: { ...data.series, ...Object.fromEntries(used.map((m) => [m.slug, off.series[m.slug] ?? []])) },
+    breakdowns: { ...data.breakdowns, ...Object.fromEntries(used.map((m) => [m.id, off.breakdowns[m.id] ?? {}])) },
+  };
+}
+
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
  * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read. */
@@ -80,15 +94,20 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) });
   const seen = new Set(full.metrics.map((m) => m.id));
-  const slides = sent.filter((s) => s.metrics.every((m) => seen.has(m)));
+  // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
+  // (or never reached this person) the slide is left out whole, as for a Metric they do not see.
+  const off = await offeredForDeck(actor, listed);
+  const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
+  const slides = sent.filter((s) => s.metrics.every((m) => seen.has(m) || offeredNow.has(m)));
   const kept = { ...description, slides };
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   return {
     deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
-    data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
+    data: inFontSet(withOffered(cutTo(full, new Set(describedMetricIds(kept)), themeId), off, new Set(describedMetricIds(kept))), fontPick, full.teamFontSet),
     leftOut: sent.length - slides.length,
+    offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
   };
 }
 

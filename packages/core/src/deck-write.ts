@@ -18,7 +18,7 @@ import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
 import { visitorOptionalText } from "./demo-visitor-words";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { deckWithout } from "./metric-delete-rules";
-import { assertSeesMetrics } from "./sharing";
+import { assertSeesForCopy, COPY_REFUSED } from "./offered-copies";
 import { recordedWidgets } from "./tag-widgets";
 import { fillsComplete } from "./team-templates";
 import { ensureBaseline, recordVersion } from "./versions";
@@ -90,9 +90,10 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   const widgets = await recordedWidgets(actor, (rows ?? []) as Widget[]);
   const ids = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   try {
-    await assertSeesMetrics(actor, ids);
+    // An Offered Metric counts for a member who reads it now (spec 0088 D5): the deck reads it live, and keeps nothing of it.
+    await assertSeesForCopy(actor, ids);
   } catch (err) {
-    if (err instanceof Forbidden) throw new Refused("This dashboard shows a Metric you cannot see, so no slides are made from it.");
+    if (err instanceof Forbidden) throw new Refused(err.message === COPY_REFUSED ? COPY_REFUSED : "This dashboard shows a Metric you cannot see, so no slides are made from it.");
     throw err;
   }
   const document = describedFrom(ids);
