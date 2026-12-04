@@ -43,11 +43,11 @@ export type PackAskResult = {
   why: string | null;
 };
 
-/** The Metrics each other Submitter is asked for: people send them (they are not computed), and the person pressing is
- * left out. */
+/** The Metrics each other Submitter is asked for: people send them (they are not computed), the person pressing is
+ * left out, and only Metrics the actor owns or may edit count, never ones merely shared with them (as `canAskNow`). */
 function toAsk(actor: Actor, a: PackAfter): Map<string, number[]> {
   const out = new Map<string, number[]>();
-  const sent = new Set(a.metrics.filter((m) => m.provided).map((m) => m.id));
+  const sent = new Set(a.metrics.filter((m) => m.provided && m.edits).map((m) => m.id));
   for (const s of a.submitters) {
     if (s.person === actor.personId || !sent.has(s.metric)) continue;
     out.set(s.person, [...(out.get(s.person) ?? []), s.metric]);

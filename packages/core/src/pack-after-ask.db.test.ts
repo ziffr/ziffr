@@ -107,7 +107,7 @@ describe("Set up and ask", () => {
     const result = await setUp(t.by, forecast(someone("Lea Lead"), someone("Sam Seller")));
     const id = result.pack.installId;
     const member = await t.person("member", { email: address("m") });
-    await expect(askAfterSetUp(t.actor(member), id, false)).rejects.toBeInstanceOf(Forbidden);
+    await expect(askAfterSetUp(t.actor(member, "member"), id, false)).rejects.toBeInstanceOf(Forbidden);
     await expect(askAfterSetUp({ ...t.by, key: { id: "k", scopes: [] } } as unknown as Actor, id, false)).rejects.toBeInstanceOf(Forbidden);
     await expect(askAfterSetUp(t.by, "1", false)).rejects.toBeInstanceOf(Forbidden);
     await expect(askAfterSetUp(t.by, id, "yes")).rejects.toBeInstanceOf(Forbidden);
