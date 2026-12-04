@@ -50,10 +50,10 @@ export async function offeredToKeep(actor: Actor, ids: number[]): Promise<Record
 }
 
 /** The offered numbers of a copy that this reader is given (D5): `offered` is what the copy kept, as `openedFrozen` set it aside.
- * Only a person (never an Access Key) who is a non-Guest member of the copy's Workspace now, while Offers are switched on, and for
+ * Only a person, which the caller says (`asPerson` in snapshots.ts; a key is never inferred from the actor, as `creatorOf` drops it), who is a non-Guest member of the copy's Workspace now, while Offers are switched on, and for
  * an Offer that ended only one who was already a member when it ended. Anything else gets nothing, and the widget stays out. */
-export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceId"> & { key?: unknown }, offered: Record<number, OfferedTile> | undefined): Promise<Record<number, OfferedTile> | undefined> {
-  if (!offered || actor.key !== undefined || !(await offersAreOn())) return undefined;
+export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceId">, offered: Record<number, OfferedTile> | undefined): Promise<Record<number, OfferedTile> | undefined> {
+  if (!offered || !(await offersAreOn())) return undefined;
   const ids = Object.keys(offered).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
   if (!ids.length) return undefined;
   const mine = await db().from("memberships").select("role, created_at").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();

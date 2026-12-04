@@ -65,12 +65,12 @@ function takeRead(actor: Actor, now = Date.now()) {
 
 /** The numbers a deck's slides keep, for one viewer (`requests` as `keptRequests` makes them from the deck). Each
  * Snapshot answers by itself, with nothing but what was asked for. */
-export async function readKeptNumbers(actor: Actor, requests: unknown): Promise<KeptSnapshot[]> {
+export async function readKeptNumbers(actor: Actor, requests: unknown, opts: { asPerson?: boolean } = {}): Promise<KeptSnapshot[]> {
   const asked = checked(requests);
   // A deck without kept numbers asks nothing and is not counted.
   if (asked.length) takeRead(actor);
   const read = await Promise.all(asked.map(async (q): Promise<KeptSnapshot> => {
-    const s = await shownForReader(actor, q.snapshotId);
+    const s = await shownForReader(actor, q.snapshotId, opts);
     if (s === null || s === "deleted") return { snapshotId: q.snapshotId, state: s === null ? "unavailable" : "deleted" };
     const parts = q.parts.flatMap((part): KeptPart[] => {
       if (part === OPENING_PART) return [{ part, widget: null }];

@@ -381,12 +381,14 @@ function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
 }
 
 /** Opens a Snapshot to read: its widgets carry the words written about them, drawn from the data it kept. */
-export async function openSnapshot(actor: Actor, snapshotId: number): Promise<OpenSnapshot> {
+/** `opts.asPerson` is said only by a caller that reads for a signed-in person on their own screen: it alone is given the offered numbers a
+ * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. */
+export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean } = {}): Promise<OpenSnapshot> {
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
   const data = await inKeptFonts(actor.workspaceId, keptDay(frozen.data, row), frozen.fontSet);
-  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, await offeredKeptFor(actor, frozen.offered));
+  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered) : undefined);
   const ids = seen.data.metrics.map((m) => m.id);
   const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
   return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
@@ -450,7 +452,7 @@ export type ShownSnapshot = SnapshotSummary & {
  * dashboard, and of it the Metrics they may see now. "deleted" is told only to who may open the dashboard, and only
  * of one that was shown. Null for everything else, so that a draft, a Snapshot of a dashboard that is not shared, one
  * of another Workspace and an id nobody has answer alike. The id may come from a deck's document: untrusted. */
-export async function shownForReader(actor: Actor, snapshotId: number): Promise<ShownSnapshot | "deleted" | null> {
+export async function shownForReader(actor: Actor, snapshotId: number, opts: { asPerson?: boolean } = {}): Promise<ShownSnapshot | "deleted" | null> {
   if (!Number.isSafeInteger(snapshotId) || snapshotId <= 0) return null;
   const { data: found } = await db().from("dashboard_snapshots").select(`${SUMMARY}, frozen, words, deleted_at`).eq("id", snapshotId).eq("workspace_id", actor.workspaceId).maybeSingle();
   const row = found as unknown as (Row & { deleted_at: string | null }) | null;
@@ -459,7 +461,7 @@ export async function shownForReader(actor: Actor, snapshotId: number): Promise<
   const frozen = row.frozen ? await openedFrozen(actor.workspaceId, row.id, row.frozen) : null;
   if (!frozen) return null;
   const words = await readWords(actor.workspaceId, row);
-  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, await offeredKeptFor(actor, frozen.offered));
+  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...seen.data, yearStart: frozen.data.yearStart ?? seen.data.yearStart };
   return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };

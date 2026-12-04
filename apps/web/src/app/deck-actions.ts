@@ -56,7 +56,7 @@ export async function noteDeckExport(id: number, format: "pptx" | "pdf") {
 /** The Snapshot numbers the viewer gets for what a deck's slides ask now (spec 0061); the core checks the request and
  * each Snapshot for this person. */
 export async function readDeckNumbers(requests: unknown) {
-  return attempt(async () => readKeptNumbers(await currentActor(), requests));
+  return attempt(async () => readKeptNumbers(await currentActor(), requests, { asPerson: true }));
 }
 
 /** Who will not see which of the deck's Snapshot Parts, for its owner's share panel (spec 0061). */
