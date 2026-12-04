@@ -8,7 +8,10 @@ import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { getDashboardWithKey } from "./api-dashboards";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
+import { audit } from "./audit-log";
 import { db } from "./db";
+import { endLostOffers, listOffersOfMetric } from "./offers";
+import { assertSeesForCopy } from "./offered-copies";
 import { offeredTiles } from "./offered-dashboards";
 import { workspace } from "./test/db-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
@@ -17,7 +20,6 @@ import { getSnapshotWithKey } from "./api-snapshots";
 import { readKeptNumbers } from "./deck-snapshots";
 import { openSnapshot, shownForReader, showSnapshot, snapshotForLink, takeSnapshot } from "./snapshots";
 import { createViewLink, openViewLink } from "./view-links";
-import { listOffersOfMetric } from "./offers";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -243,6 +245,20 @@ describe("used on N Dashboards with two targets", () => {
 
 const end = (s: S) => must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.metric.id));
 
+const later = () => new Promise((r) => setTimeout(r, 25));
+/** A person of the target who may open the board. */
+async function viewer(s: S, role: Actor["role"] = "member") {
+  const id = await s.person(role);
+  await must(db().from("shares").insert({ workspace_id: s.target, object_type: "dashboard", object_id: s.board, user_id: id, role: "viewer" }));
+  return id;
+}
+/** What `openSnapshot` gives a person as a person: it must SUCCEED (the call is not allowed to hide a refusal), and says whether the
+ * offered numbers are in it. */
+async function offeredFor(s: S, who: Actor, id: number) {
+  const opened = await openSnapshot(who, id, { asPerson: true });
+  return JSON.stringify(opened).includes(SECRET_NAME);
+}
+
 describe("Snapshots that include an Offered Metric (D5)", () => {
   async function taken(s: S) {
     await dashboardWithBoth(s);
@@ -250,35 +266,91 @@ describe("Snapshots that include an Offered Metric (D5)", () => {
     await showSnapshot(s.mine, id);
     return id;
   }
-  it("is marked, sealed, and read by a member while the Offer lives, and still after it ended", async () => {
-    const s = await withOffer(); const id = await taken(s);
+  it("is marked, sealed, and read by a member while the Offer lives, and still after it ended by a member from before the copy", async () => {
+    const s = await withOffer(); await dashboardWithBoth(s);
+    const other = await viewer(s);
+    await later();
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
     const row = (await must(db().from("dashboard_snapshots").select("frozen").eq("id", id).single()))!.frozen as { includesOffered?: boolean };
     expect(row.includesOffered).toBe(true);
     expect(JSON.stringify(row)).not.toContain(SECRET_NAME);
-    expect(JSON.stringify(await openSnapshot(s.mine, id, { asPerson: true }))).toContain(SECRET_NAME);
-    const other = await s.person("member");
+    expect(await offeredFor(s, s.mine, id)).toBe(true);
     await end(s);
-    await must(db().from("shares").insert({ workspace_id: s.target, object_type: "dashboard", object_id: s.board, user_id: other, role: "viewer" }));
-    for (const who of [s.member, other]) expect([who === other, JSON.stringify(await openSnapshot(s.actor(who), id, { asPerson: true })).includes(SECRET_NAME)]).toEqual([who === other, true]);
-    expect(JSON.stringify(await openSnapshot(s.mine, id, { asPerson: true }))).toContain(SECRET_NAME);
+    expect(await offeredFor(s, s.mine, id)).toBe(true);
+    expect(await offeredFor(s, s.actor(other), id)).toBe(true);
     // The copy names the source as far as the live tile does, and keeps no Owner name.
     expect(JSON.stringify(await openSnapshot(s.mine, id, { asPerson: true }))).toContain('"owner_name":null');
   });
-  it("gives nothing to a Guest, a non-member, a key and a member who joined after the Offer ended", async () => {
+  it("keeps only the periods complete by the Snapshot's end, as own data does", async () => {
     const s = await withOffer(); const id = await taken(s);
+    const opened = await openSnapshot(s.mine, id, { asPerson: true });
+    const tile = opened.data.offered?.[s.metric.id];
+    expect(tile?.state).toBe("available");
+    const series = tile?.state === "available" ? tile.metric.series : [];
+    expect(series.map((p) => p.period)).toEqual(["2026-01-01"]);
+    expect(series[0].value).toBe(10);
+  });
+  it("a member who joined after the copy was made does not get it once the Offer ended; one served live does", async () => {
+    const s = await withOffer(); await dashboardWithBoth(s);
+    const early = await viewer(s);
+    await later();
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
+    await later();
+    const late = await viewer(s);
+    // While the Offer is served, a member reads it live, as they would the tile.
+    expect(await offeredFor(s, s.actor(late), id)).toBe(true);
     await end(s);
-    const guest = await s.person("guest");
-    await must(db().from("shares").insert({ workspace_id: s.target, object_type: "dashboard", object_id: s.board, user_id: guest, role: "viewer" }));
-    const late = await s.person("member");
+    expect(await offeredFor(s, s.actor(early), id)).toBe(true);
+    expect(await offeredFor(s, s.actor(late), id)).toBe(false);
+  });
+  it("an Offer whose maker lost the right, whether or not the sweep has run, is not given to a member who joined after the copy", async () => {
+    const s = await withOffer(); await dashboardWithBoth(s);
+    const early = await viewer(s);
+    await later();
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
+    await later();
+    const late = await viewer(s);
+    // The maker is demoted (a plain member of the source who does not own the Metric); nobody has opened the Offers list: no end is stamped.
+    const heir = await s.src.person("member");
+    await must(db().from("metrics").update({ owner_id: heir }).eq("id", s.metric.id));
+    await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.src.id).eq("user_id", s.owner));
+    const stamped = async () => (await must(db().from("offers").select("withdrawn_at").eq("metric_id", s.metric.id).single()))!.withdrawn_at;
+    expect(await stamped()).toBeNull();
+    expect(await offeredFor(s, s.actor(early), id)).toBe(true);
+    expect(await offeredFor(s, s.actor(late), id)).toBe(false);
+    // The sweep runs much later and stamps ITS time: the answers do not change.
+    await later();
+    expect(await endLostOffers(s.src.id, s.metric.id)).toBe(1);
+    expect(await stamped()).not.toBeNull();
+    expect(await offeredFor(s, s.actor(early), id)).toBe(true);
+    expect(await offeredFor(s, s.actor(late), id)).toBe(false);
+  });
+  it("a Guest at the time of the copy who was promoted later is not given it (role history from the Audit Log)", async () => {
+    const s = await withOffer(); await dashboardWithBoth(s);
+    const g = await viewer(s, "guest");
+    await later();
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
+    await end(s);
+    await later();
+    await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.target).eq("user_id", g));
+    await audit(s.actor(s.maker, "owner"), { kind: "member.role_changed", object: { type: "person", id: g, name: "G" }, details: { from: "guest", to: "member" } });
+    expect(await offeredFor(s, s.actor(g), id)).toBe(false);
+    expect(await offeredFor(s, s.mine, id)).toBe(true);
+  });
+  it("gives nothing to a Guest, a non-member and a member who joined after the Offer ended; a non-member cannot open it at all", async () => {
+    const s = await withOffer(); const id = await taken(s);
+    const guest = await viewer(s, "guest");
+    await end(s);
+    await later();
+    const late = await viewer(s);
     await must(db().from("memberships").update({ created_at: new Date(Date.now() + 60_000).toISOString() }).eq("user_id", late).eq("workspace_id", s.target));
-    for (const who of [s.actor(guest, "guest"), s.actor(late)]) {
-      const r = await openSnapshot(who, id, { asPerson: true }).then((x) => JSON.stringify(x), () => "");
-      expect(r).not.toContain(SECRET_NAME);
-    }
+    expect(await offeredFor(s, s.mine, id)).toBe(true);
+    expect(await offeredFor(s, s.actor(guest, "guest"), id)).toBe(false);
+    expect(await offeredFor(s, s.actor(late), id)).toBe(false);
     const stranger = `t-${randomUUID()}`;
     await must(db().from("profiles").insert({ id: stranger, name: "Stranger", role: "", color: "#000" }));
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", stranger); });
-    expect(await openSnapshot(s.actor(stranger), id, { asPerson: true }).then((x) => JSON.stringify(x), () => "")).not.toContain(SECRET_NAME);
+    await expect(openSnapshot(s.actor(stranger), id, { asPerson: true })).rejects.toBeInstanceOf(Forbidden);
     const kept = await snapshotForLink(id, s.board);
     noOffered(kept, s);
   });
@@ -292,33 +364,50 @@ describe("Snapshots that include an Offered Metric (D5)", () => {
     noOffered(kept, s);
     expect(JSON.stringify(await openSnapshot(s.mine, id, { asPerson: true }))).toContain(SECRET_NAME);
   });
-  it("is not taken through an Access Key, and not with Offers off or for a Guest", async () => {
+  it("Snapshot Parts keep it for the same people by the same rule", async () => {
+    const s = await withOffer(); const id = await taken(s);
+    const widget = (await must(db().from("widgets").select("id, metric_ids").eq("dashboard_id", s.board)) ?? []).find((w: { metric_ids: number[] }) => w.metric_ids.includes(s.metric.id))!;
+    const ask = [{ snapshotId: id, parts: [(widget as { id: number }).id], metricIds: [s.metric.id] }];
+    const mine = await readKeptNumbers(s.mine, ask, { asPerson: true });
+    expect(JSON.stringify(mine)).toContain(SECRET_NAME);
+    expect(JSON.stringify(await readKeptNumbers(s.mine, ask))).not.toContain(SECRET_NAME);
+    await end(s);
+    const guest = await viewer(s, "guest");
+    expect(JSON.stringify(await readKeptNumbers(s.actor(guest, "guest"), ask, { asPerson: true }))).not.toContain(SECRET_NAME);
+    expect(JSON.stringify(await readKeptNumbers(s.mine, ask, { asPerson: true }))).toContain(SECRET_NAME);
+  });
+  it("is not taken through an Access Key, and not with Offers off or for a Guest; a Guest and a key are refused like any Metric they may not see", async () => {
     const s = await withOffer(); await dashboardWithBoth(s);
-    await expect(takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }, { accessKeyId: randomUUID() } as never)).rejects.toThrow(/offered by another Workspace/);
+    const viaKey = takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }, { accessKeyId: randomUUID() } as never);
+    await expect(viaKey).rejects.toBeInstanceOf(Forbidden);
+    await expect(viaKey).rejects.not.toThrow(/offered/);
+    await expect(assertSeesForCopy(s.actor(await s.person("guest"), "guest"), [s.metric.id])).rejects.toThrow(/^Forbidden$/);
     await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
     await expect(takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" })).rejects.toBeInstanceOf(Forbidden);
   });
-  it("is not taken once the Offer ended", async () => {
+  it("is not taken once the Offer ended, and a non-Guest member is told why in plain words", async () => {
     const s = await withOffer(); await dashboardWithBoth(s); await end(s);
-    await expect(takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" })).rejects.toBeInstanceOf(Forbidden);
+    await expect(takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" })).rejects.toThrow(/offered by another Workspace/);
   });
 });
 
 describe("Decks that show an Offered Metric are live (D5)", () => {
-  it("a member reads it, then reads 'no longer available' once withdrawn; others never read it", async () => {
+  it("a member reads it, then reads 'no longer available' once withdrawn; a Guest with a share never reads it", async () => {
     const s = await withOffer(); await dashboardWithBoth(s);
     const deck = await makeDeckFromDashboard(s.mine, s.board);
     expect(JSON.stringify(await readDeck(s.mine, deck))).toContain(SECRET_NAME);
     const guest = await s.person("guest");
     await must(db().from("shares").insert({ workspace_id: s.target, object_type: "deck", object_id: deck, user_id: guest, role: "viewer" }));
-    const g = await readDeck(s.actor(guest, "guest"), deck).then((x) => JSON.stringify(x), () => "");
-    expect(g).not.toContain(SECRET_NAME);
+    // The call must succeed: the Guest may open the deck, and still reads no offered number.
+    const seen = await readDeck(s.actor(guest, "guest"), deck);
+    expect(seen.deck.name).toBeTruthy();
+    expect(JSON.stringify(seen)).not.toContain(SECRET_NAME);
     await end(s);
     const after = await readDeck(s.mine, deck);
     expect(JSON.stringify(after)).not.toContain(SECRET_NAME);
     expect(after.offeredGone).toBeGreaterThan(0);
   });
-  it("is refused with plain words for a Guest or once the Offer ended", async () => {
+  it("is refused with plain words once the Offer ended", async () => {
     const s = await withOffer(); await dashboardWithBoth(s);
     await end(s);
     await expect(makeDeckFromDashboard(s.mine, s.board)).rejects.toThrow(/offered by another Workspace/);

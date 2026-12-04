@@ -16,9 +16,11 @@
 import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
+import { openRows } from "./sealed-columns";
 import { assertSeesMetricsOrOffered, notOwn, offeredTiles, type OfferedTile } from "./offered-dashboards";
-import type { OfferedMetric } from "./offered-metrics";
-import type { Metric, Period, Point } from "./types";
+import { readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import { dataAsOf } from "./snapshot-periods";
+import type { CanvasData, Metric, Period, Point } from "./types";
 
 /** What a person is told when a copy of a dashboard cannot be made because it shows a Metric offered by another Workspace. */
 export const COPY_REFUSED = "This dashboard shows a Metric offered by another Workspace; copies of it are not available to you.";
@@ -29,44 +31,85 @@ export const COPY_REFUSED = "This dashboard shows a Metric offered by another Wo
 export async function assertSeesForCopy(actor: Actor, ids: number[], opts: { viaKey?: boolean } = {}): Promise<void> {
   if (!ids.length) return;
   const foreign = await notOwn(actor.workspaceId, ids);
-  if (foreign.length && opts.viaKey) throw new Forbidden(COPY_REFUSED);
+  // A Guest and a key (D1) get the refusal any Metric they may not see gets: the Offer's existence is not told to them.
+  const plain = opts.viaKey === true || actor.key !== undefined || actor.role === "guest";
+  if (foreign.length && plain) throw new Forbidden();
   try {
     await assertSeesMetricsOrOffered(actor, ids);
   } catch (err) {
-    // Offers off or not served: an id that is no Metric of this Workspace is refused, and the words say why.
+    // A non-Guest member of the target whose Offer is gone or off: the words say why.
     if (err instanceof Forbidden && foreign.length) throw new Forbidden(COPY_REFUSED);
     throw err;
   }
 }
 
 /** The offered Metrics a copy takes now, as `available` tiles of the actor as a member: what the live tile shows, without the
- * Owner's name (a copy keeps no person's name it does not need). Undefined when there is none. Called only after
+ * Owner's name (a copy keeps no person's name it does not need). Undefined when there is none. Cut at `end` (the period end) like own data. Called only after
  * `assertSeesForCopy`. */
-export async function offeredToKeep(actor: Actor, ids: number[]): Promise<Record<number, OfferedTile> | undefined> {
+export async function offeredToKeep(actor: Actor, ids: number[], end: string): Promise<Record<number, OfferedTile> | undefined> {
   const tiles = await offeredTiles(actor, ids, "member");
   const kept: Record<number, OfferedTile> = {};
-  for (const [id, tile] of Object.entries(tiles ?? {})) if (tile.state === "available") kept[Number(id)] = { state: "available", metric: { ...tile.metric, owner_name: null } };
+  for (const [id, tile] of Object.entries(tiles ?? {})) {
+    if (tile.state !== "available") continue;
+    // As for the Workspace's own data (`dataAsOf`): only the periods complete by the Snapshot's end, never a later value.
+    const m = asMetric(tile.metric);
+    const cut = dataAsOf({ metrics: [m], series: { [m.slug]: tile.metric.series }, breakdowns: { [m.id]: tile.metric.breakdowns } } as unknown as CanvasData, end);
+    kept[Number(id)] = { state: "available", metric: { ...tile.metric, owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
+  }
   return Object.keys(kept).length ? kept : undefined;
 }
 
-/** The offered numbers of a copy that this reader is given (D5): `offered` is what the copy kept, as `openedFrozen` set it aside.
- * Only a person, which the caller says (`asPerson` in snapshots.ts; a key is never inferred from the actor, as `creatorOf` drops it), who is a non-Guest member of the copy's Workspace now, while Offers are switched on, and for
- * an Offer that ended only one who was already a member when it ended. Anything else gets nothing, and the widget stays out. */
-export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceId">, offered: Record<number, OfferedTile> | undefined): Promise<Record<number, OfferedTile> | undefined> {
+/** The role a person had in a Workspace at a moment, from the Audit Log's `member.role_changed` events (plain time, sealed details):
+ * the last change before it names the role then; else the first change after it names the role before; else the role now.
+ * The log is best-effort and kept for a limited time (a gap: an event lost to it reads as no change); an unreadable log is a Guest. */
+async function roleAt(ws: string, personId: string, at: number, now: string): Promise<string> {
+  const found = await db().from("audit_events").select("id, at, details").eq("workspace_id", ws).eq("kind", "member.role_changed").eq("object_type", "person").eq("object_id", personId).order("at");
+  if (found.error) return "guest";
+  let opened: Array<{ at: string; details: unknown }>;
+  try { opened = (await openRows("audit_events", ws, (found.data ?? []) as Array<Record<string, unknown>>)) as Array<{ at: string; details: unknown }>; } catch { return "guest"; }
+  const changes = opened.map((e) => ({ t: Date.parse(String(e.at)), from: (e.details as { from?: unknown } | null)?.from, to: (e.details as { to?: unknown } | null)?.to })).filter((c) => Number.isFinite(c.t));
+  const before = changes.filter((c) => c.t <= at).pop();
+  if (before) return typeof before.to === "string" ? before.to : "guest";
+  const after = changes.find((c) => c.t > at);
+  if (after) return typeof after.from === "string" ? after.from : "guest";
+  return now;
+}
+
+/** The offered numbers of a copy that this reader is given (D5): `offered` is what the copy kept, as `openedFrozen` set it aside;
+ * `copiedAt` is when the copy was made (always before the real end of an Offer that ended after it). Only a person, which the caller
+ * says (`asPerson` in snapshots.ts; a key is never inferred from the actor, as `creatorOf` drops it), who is a non-Guest member of the
+ * copy's Workspace now, while Offers are switched on. For an Offer served right now that is enough. For one not served (ended, or its
+ * maker lost the right and nobody has opened the Offers list since, so no end was stamped) the person must have been a member, and
+ * not a Guest, before the end: the end is taken as the EARLIER of the copy's time and the stamped end, which can only be earlier than
+ * the real one, so a doubt denies. Anything else gets nothing, and the widget stays out. */
+export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceId">, offered: Record<number, OfferedTile> | undefined, copiedAt: string): Promise<Record<number, OfferedTile> | undefined> {
   if (!offered || !(await offersAreOn())) return undefined;
   const ids = Object.keys(offered).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
-  if (!ids.length) return undefined;
+  const copied = Date.parse(copiedAt);
+  if (!ids.length || !Number.isFinite(copied)) return undefined;
   const mine = await db().from("memberships").select("role, created_at").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
-  if (mine.error || !mine.data || !["owner", "admin", "member"].includes(mine.data.role as string)) return undefined;
+  const role = mine.data?.role as string | undefined;
+  if (mine.error || !mine.data || !role || !["owner", "admin", "member"].includes(role)) return undefined;
   const joined = Date.parse(String(mine.data.created_at));
+  if (!Number.isFinite(joined)) return undefined;
+  // Served now: read as a person in the target, exactly as a live tile is (`member`; a key or Guest would get nothing).
+  const served = await readOfferedMetrics(actor as Actor, ids, "member");
   const offers = await db().from("offers").select("metric_id, withdrawn_at").eq("target_workspace_id", actor.workspaceId).in("metric_id", ids);
   if (offers.error) return undefined;
   const out: Record<number, OfferedTile> = {};
   for (const id of ids) {
-    const ofThis = (offers.data ?? []).filter((o) => o.metric_id === id);
-    // An Offer that is live, or one that ended after this person was a member: they could open the copy then (D5).
-    const could = ofThis.some((o) => o.withdrawn_at === null || (Number.isFinite(joined) && joined <= Date.parse(String(o.withdrawn_at))));
-    if (could && offered[id]?.state === "available") out[id] = offered[id];
+    if (offered[id]?.state !== "available") continue;
+    let could = Boolean(served[id]);
+    if (!could) {
+      const ofThis = (offers.data ?? []).filter((o) => o.metric_id === id);
+      for (const o of ofThis) {
+        const stamped = o.withdrawn_at === null ? Infinity : Date.parse(String(o.withdrawn_at));
+        const end = Math.min(copied, stamped);
+        if (!Number.isFinite(end) || joined > end) continue;
+        if (await roleAt(actor.workspaceId, actor.personId, end, role) !== "guest") { could = true; break; }
+      }
+    }
+    if (could) out[id] = offered[id];
   }
   return Object.keys(out).length ? out : undefined;
 }

@@ -221,7 +221,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // Whoever takes it vouches for what it shows: every Metric on it must be one they see, or a live Offered Metric they read as a
   // non-Guest member (spec 0088 D5); never through an Access Key. The offered numbers are kept sealed in the data, marked.
   await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
-  const offered = await offeredToKeep(actor, metricIds);
+  const offered = await offeredToKeep(actor, metricIds, p.end);
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
@@ -310,7 +310,7 @@ async function readable(actor: Actor, snapshotId: number, columns: string) {
     await assertSeesKept(actor, snapshotId);
     // A draft that kept offered numbers is for those who are given them (spec 0088 D5).
     const kept = row.frozen?.offered;
-    if (kept && Object.keys(kept).length !== Object.keys((await offeredKeptFor(actor, kept)) ?? {}).length) throw new Forbidden();
+    if (kept && Object.keys(kept).length !== Object.keys((await offeredKeptFor(actor, kept, row.taken_at)) ?? {}).length) throw new Forbidden();
   }
   return { row, role: dash.role, writer };
 }
@@ -382,13 +382,14 @@ function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
 
 /** Opens a Snapshot to read: its widgets carry the words written about them, drawn from the data it kept. */
 /** `opts.asPerson` is said only by a caller that reads for a signed-in person on their own screen: it alone is given the offered numbers a
- * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. */
+ * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. It must only be
+ * passed by code serving a signed-in person (web pages), never by key, link, job, email or export code. */
 export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean } = {}): Promise<OpenSnapshot> {
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
   const data = await inKeptFonts(actor.workspaceId, keptDay(frozen.data, row), frozen.fontSet);
-  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered) : undefined);
+  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   const ids = seen.data.metrics.map((m) => m.id);
   const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
   return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
@@ -461,7 +462,7 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const frozen = row.frozen ? await openedFrozen(actor.workspaceId, row.id, row.frozen) : null;
   if (!frozen) return null;
   const words = await readWords(actor.workspaceId, row);
-  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered) : undefined);
+  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...seen.data, yearStart: frozen.data.yearStart ?? seen.data.yearStart };
   return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };

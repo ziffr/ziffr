@@ -64,7 +64,8 @@ function takeRead(actor: Actor, now = Date.now()) {
 }
 
 /** The numbers a deck's slides keep, for one viewer (`requests` as `keptRequests` makes them from the deck). Each
- * Snapshot answers by itself, with nothing but what was asked for. */
+ * Snapshot answers by itself, with nothing but what was asked for. `opts.asPerson` must only be passed by code serving a signed-in
+ * person (web pages), never by key, link, job, email or export code: it alone gives the offered numbers a copy kept. */
 export async function readKeptNumbers(actor: Actor, requests: unknown, opts: { asPerson?: boolean } = {}): Promise<KeptSnapshot[]> {
   const asked = checked(requests);
   // A deck without kept numbers asks nothing and is not counted.
@@ -80,7 +81,10 @@ export async function readKeptNumbers(actor: Actor, requests: unknown, opts: { a
     // Only the Metrics the parts draw and the other shapes name, of those the viewer gets in the Snapshot.
     const wanted = new Set([...parts.flatMap((p) => (p.widget ? widgetIds(p.widget) : [])), ...q.metricIds]);
     // `s.data` is what this viewer gets of the Snapshot, Totals included: only fewer Metrics of it are taken here.
-    const data = { ...shownData(s.data, wanted, null, () => true), themes: [] };
+    // The offered numbers the Snapshot kept are in `s.data.offered` only when `shownForReader` gave them to this person by the rule of
+    // `offeredKeptFor` (spec 0088 D5); a part that draws one gets just that one.
+    const keptOffered = Object.fromEntries(Object.entries(s.data.offered ?? {}).filter(([id]) => wanted.has(Number(id))));
+    const data = { ...shownData(s.data, wanted, null, () => true), themes: [], ...(Object.keys(keptOffered).length ? { offered: keptOffered } : {}) };
     return {
       snapshotId: q.snapshotId, state: "shown", dashboardId: s.dashboardId, name: s.name, label: s.label, takenAt: s.takenAt,
       intro: q.parts.includes(OPENING_PART) ? s.intro : "", parts, data, corrected: [],
