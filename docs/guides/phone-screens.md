@@ -82,6 +82,8 @@ A dialog (`components/ui/dialog.tsx`) has no phone shape of its own: it stays a 
 
 A wide table scrolls inside its own frame, never the page. `Table` from `components/ui/table.tsx` brings that frame.
 
+A list that can be sorted keeps the order in the address (the Metrics list: `?sort=` and `?order=reverse`, read with a fixed list of words). A phone gets one native Sort choice (44 px high, 16 px text); the column heads that sort are for the table.
+
 ### Tabs
 
 A tab strip never widens the page. A Metric's page (`app/metrics/[slug]/metric-tabs.tsx`) scrolls the strip sideways, fades the clipped side and brings the open tab into view. The Settings (`components/settings-nav.tsx`) become one "Section" menu below 768 px, which always shows where you are. Follow one of the two.
