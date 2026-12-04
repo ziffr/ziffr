@@ -266,7 +266,7 @@ export type CloudFeatureOrganisation = { organisation: string; set: boolean; siz
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The Organisation id as this Installation holds it, or CloudNotFound: a caller-supplied id is never trusted without this. */
-async function knownOrganisation(id: string): Promise<string> {
+export async function knownOrganisation(id: string): Promise<string> {
   const clean = String(id ?? "").toLowerCase();
   if (!UUID.test(clean)) throw new CloudNotFound("No such Organisation.");
   if (!(await organisationMayHoldPlan(clean))) throw new CloudNotFound("No such Organisation.");
@@ -276,19 +276,22 @@ async function knownOrganisation(id: string): Promise<string> {
   return clean;
 }
 
+/** An implicit Organisation is refused with a conflict (409) before anything else; knownOrganisation then hides it as not found elsewhere. */
+export async function refuseImplicitOrganisation(organisationId: string, message: string): Promise<void> {
+  const wanted = String(organisationId ?? "").toLowerCase();
+  if (!UUID.test(wanted)) return;
+  const imp = await db().from("organisations").select("implicit").eq("id", wanted).eq("implicit", true).maybeSingle();
+  if (imp.error) throw new Error("The Organisation could not be read.");
+  if (imp.data) throw new CloudConflict(message);
+}
+
 /** Ziffr Cloud sets one Organisation's Size and overrides; both are replaced. An Organisation this Installation does not hold is
  * CloudNotFound. Unknown keys or values that do not fit are refused, nothing saved. */
 export async function setCloudFeatureOrganisation(caller: CloudCaller, organisationId: string, input: CloudFeatureOrganisationInput): Promise<CloudFeatureOrganisation> {
   const size = input.size === null ? null : sizeName(input.size);
   if (input.overrides.length > MAX_KEYS) throw new InvalidFeatureInput("Too many overrides.");
   checkOverrides(input.overrides);
-  // An implicit Organisation is refused with a conflict (409) before anything else; knownOrganisation then hides it as not found elsewhere.
-  const wanted = String(organisationId ?? "").toLowerCase();
-  if (UUID.test(wanted)) {
-    const imp = await db().from("organisations").select("implicit").eq("id", wanted).eq("implicit", true).maybeSingle();
-    if (imp.error) throw new Error("The Organisation could not be read.");
-    if (imp.data) throw new CloudConflict("This Organisation cannot hold a plan.");
-  }
+  await refuseImplicitOrganisation(organisationId, "This Organisation cannot hold a plan.");
   const id = await knownOrganisation(organisationId);
   const { error } = await db().rpc("feature_access_set_organisation", {
     p_organisation: id, p_size: size,
