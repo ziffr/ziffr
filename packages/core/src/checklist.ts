@@ -8,6 +8,7 @@
 // never those who said "stop telling me" (tellRecipients); a Guest's message names no one else (deliverPlain). What the
 // Workflow page and its timeline show of an item's words is decided in `mayReadItem`: its owner, those it is sent to or
 // given to, and everyone but a Guest, or only a Group's people when the item names a `readGroup`.
+import { NEEDS_COMPUTER, withComputerNote } from "./computer-note";
 import { addWorkingDays } from "./workflow-rules";
 import { runChecklistTasks } from "./checklist-tasks";
 import { infoItems, mayReadItem, workflowPeriod, type InfoItem } from "./checklist-rules";
@@ -81,7 +82,7 @@ export async function runChecklistItems(ws: string, wf: Workflow, metrics: Metri
   if (!when.ok) {
     // Told once, until it resumes: the note's claim stays while the Metrics disagree and goes when they agree again.
     if ((await claim(ws, wf.id, PAUSE_STEP, PAUSE_DAY)) !== null) {
-      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its checklist waits`, text: `The checklist items of the Workflow ${wf.name} wait: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. They go on when its Metrics agree on a period.`, link: `/workflows?id=${wf.id}` });
+      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its checklist waits`, text: `The checklist items of the Workflow ${wf.name} wait: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. They go on when its Metrics agree on a period.` + `\n\n${NEEDS_COMPUTER}`, link: `/workflows?id=${wf.id}` });
     }
     return [`${wf.name}: checklist waits`];
   }
@@ -132,7 +133,7 @@ async function sendItem(ws: string, wf: Workflow, item: InfoItem, label: string)
     const { data: claim } = await db().rpc("claim_alert_message", { p_ws: ws, p_person: person, p_day: new Date().toISOString().slice(0, 10), p_per_person: await effectiveLimit("alertMessagesPerPerson", ws, person), p_per_workspace: await sendingLimit("alertMessagesPerWorkspace") });
     // Over a daily limit it is not sent; the Alerts' "more fired today" note is about Alerts, so it is not used here.
     if (claim !== "send") continue;
-    await deliverChecklist(ws, { recipientId: person, senderId: wf.owner_id, subject: `${wf.name}: ${label}`, text, link, workflowId: wf.id });
+    await deliverChecklist(ws, { recipientId: person, senderId: wf.owner_id, subject: `${wf.name}: ${label}`, text: link === "/" ? text : withComputerNote(text), link, workflowId: wf.id });
     sent++;
   }
   return { sent, skipped: Math.max(0, named.size - sent) };
