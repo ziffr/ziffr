@@ -158,6 +158,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `sendFirstPackNumber` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a person's first value, typed by them
 - `confirmPackNumber` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; a program confirms its person's Self-check on the Action
 - `invitePackPeople` (pack-after-invite.ts): after a guided set-up, on the Pack's own screens; inviting is a person's own press
+- `askAfterSetUp` (pack-after-ask.ts): the last button of a guided set-up, on the Pack's own screens; sending the first request to others is a person's own press
+- `askingOpen` (pack-ask-gate.ts): reads whether that button may ask, for the Pack's own screens
 - `packNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens
 - `setPackNumbers` (pack-after-numbers.ts): after a guided set-up, on the Pack's own screens; a program sets targets with set_target_series
 - `packProviders` (pack-after-providers.ts): after a guided set-up, on the Pack's own screens

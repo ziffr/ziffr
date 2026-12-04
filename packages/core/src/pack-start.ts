@@ -42,6 +42,7 @@ import type { PackSampleEntry } from "./pack-sample";
 import { madeUpPackId } from "./practice-relations";
 import { declarationsFrom, type DeclaredEntry, type DeclaredTemplate } from "./pack-start-declarations";
 import { asAddress, planStart, targetPeriods, type StartContext, type StartPickable, type StartPlan } from "./pack-start-plan";
+import { askingOpen } from "./pack-ask-gate";
 import { START_METRICS_MAX, startSelection, startSteps, type StartChoices, type StartDeck, type StartDeclarations, type StartPerson, type StartRoom } from "./pack-start-steps";
 import { joinPeriodWorkflows } from "./period-workflows";
 import { isPracticeWorkspace, verifiedSignInAddress } from "./practice";
@@ -79,6 +80,9 @@ export type PackStartOptions = {
   unfinished: { made: string[] } | null;
   /** Why it cannot be set up here, in words, or null. */
   blocked: string | null;
+  /** Whether "Set up and ask" may be offered: false in a Practice Workspace and in a Trial Workspace whose invitations are
+   * still locked (spec 0080), where the steps stay as they were. */
+  asksAtOnce: boolean;
 };
 
 /** What a finished set-up made, who is asked from when, and what is left to do. */
@@ -318,6 +322,7 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
     blocked: source.blocked ?? stands.blocked ?? over ?? (preview.step === "preview" ? preview.blocked : null),
+    asksAtOnce: await askingOpen(actor),
   };
 }
 

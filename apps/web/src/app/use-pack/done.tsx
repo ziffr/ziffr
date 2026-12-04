@@ -9,8 +9,10 @@ import { FillFromN8n } from "@/components/fill-from-n8n";
 import { FullLoadLink } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDate } from "@ziffr/core/format";
+import type { PackAskResult } from "@ziffr/core/pack-after-ask";
 import type { PackStartResult } from "@ziffr/core/pack-start";
 import type { StartDeclarations } from "@ziffr/core/pack-start-steps";
+import { isActionError, type ActionError } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { InvitePanel, type InviteActions } from "./invite";
 import { Lines, NOTE } from "./parts";
@@ -26,6 +28,8 @@ type Props = {
   addedPeople: boolean;
   /** The first number and the invitations; without them (as in "Try it") the screen only says what waits. */
   invites?: InviteActions;
+  /** What became of "Set up and ask": waiting for the server, its answer or its refusal; null when nobody was to be asked. */
+  asked?: PackAskResult | ActionError | "pending" | null;
   /** Whether the set-up began in First Steps, which then goes on. */
   firstSteps?: boolean;
   /** Notes that the Owner leaves First Steps on purpose, so that Home does not lead them back. */
@@ -43,8 +47,25 @@ const askedLines = (result: Pick<PackStartResult, "asked">) => result.asked.map(
   return `${who}: ${count(a.metrics.length)}, ${when}.`;
 });
 
+/** What "Set up and ask" came to, one line each: who was asked and what became of the test copy. Ziffr's own words only. */
+function askedNow(r: PackAskResult): string[] {
+  const lines = r.asked.map((a) => {
+    if (a.state === "asked") return `${a.name} was asked just now.`;
+    if (a.state === "already") return `${a.name} was asked a moment ago.`;
+    if (a.state === "stopped") return `${a.name} stopped requests by this way, so nothing was sent.${a.note ? ` ${a.note}` : ""}`;
+    return `${a.name} could not be reached: the request waits in the Outbox.${a.note ? ` ${a.note}` : ""}`;
+  });
+  if (r.test) {
+    if (r.test.state === "sent") lines.push("You also got a test copy.");
+    else if (r.test.state === "queued") lines.push("Your test copy is on its way.");
+    else lines.push(`Your test copy was not sent.${r.test.note ? ` ${r.test.note}` : ""}`);
+  }
+  if (!r.asked.length && r.why) lines.unshift(r.why);
+  return lines;
+}
+
 /** What was made, who is asked, what is missing. */
-export function DoneScreen({ result, declarations, feeds, addedPeople, invites, firstSteps = false, later }: Props) {
+export function DoneScreen({ result, declarations, feeds, addedPeople, invites, asked = null, firstSteps = false, later }: Props) {
   const [recorded, setRecorded] = useState(false);
   const system = new Set(declarations.metrics.filter((m) => m.comesFrom === "system").map((m) => m.key));
   const fromSystem = result.metrics.filter((m) => system.has(m.key));
@@ -64,10 +85,14 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
     await later?.().catch(() => {});
     window.location.assign("/");
   };
+  const subtitle = asked === "pending" ? "Asking now…" : asked ? "" : result.asked.length ? "Nothing was sent just now." : "Nothing asks anyone yet.";
   return (
     <>
-      <ScreenHeading title={`${result.pack.name} is set up`}>{result.asked.length ? "Nothing was sent just now." : "Nothing asks anyone yet."}</ScreenHeading>
+      <ScreenHeading title={`${result.pack.name} is set up`}>{subtitle}</ScreenHeading>
       <div className="space-y-5">
+        {asked && asked !== "pending" && (isActionError(asked)
+          ? <p role="alert" className={NOTE}>Nobody was asked: {asked.error} Ask from each Metric&rsquo;s page.</p>
+          : <Lines title="Asked just now" items={askedNow(asked)} />)}
         {first && panel}
         {firstSteps ? <div className={PHONE_ACTIONS}>{numberIn
           ? <FullLoadLink href={FIRST_STEPS_DONE} className={OPEN}>Continue</FullLoadLink>
