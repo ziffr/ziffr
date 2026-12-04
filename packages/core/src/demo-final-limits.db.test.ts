@@ -29,10 +29,10 @@ afterAll(async () => { await demoBackToSeed(); }, 180_000);
 describe("an address's share of a kind", () => {
   it("lets one address make a quarter of the cap, refuses the next, and does not hold another address", async () => {
     const share = demoCreationShare(DEMO_ROW_CAPS.dashboards);
-    for (let i = 0; i < share.address; i += 1) await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "home-actions:newDashboard", SECRET));
-    await expect(asVisit(() => chargeCreation(demo, from("203.0.113.9"), "home-actions:newDashboard", SECRET))).rejects.toThrow(DemoSizeRefused);
+    for (let i = 0; i < share.address; i += 1) await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "canvas-actions:createDashboardNamed", SECRET));
+    await expect(asVisit(() => chargeCreation(demo, from("203.0.113.9"), "canvas-actions:createDashboardNamed", SECRET))).rejects.toThrow(DemoSizeRefused);
     // Another address of another network, and another kind of the same address, are not held.
-    await asVisit(() => chargeCreation(demo, from("198.51.100.4"), "home-actions:newDashboard", SECRET));
+    await asVisit(() => chargeCreation(demo, from("198.51.100.4"), "canvas-actions:createDashboardNamed", SECRET));
     await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "deck-actions:createDeck", SECRET));
   });
 });
@@ -44,11 +44,11 @@ describe("a Demo Reset", () => {
     expect(await bumpDemoVisitCount(demo, "visit", key, window, 5)).toBeGreaterThanOrEqual(5);
     // demo_reset refuses within a minute of the Workspace's creation (not of demo_state.reset_at: backdating that changed nothing, and the
     // reset returned false), so the step a Demo Reset makes is run itself; demo-reset.test.ts checks that every reset calls it.
-    await expect(asVisit(() => chargeCreation(demo, from("203.0.113.9"), "home-actions:newDashboard", SECRET))).rejects.toThrow(DemoSizeRefused);
+    await expect(asVisit(() => chargeCreation(demo, from("203.0.113.9"), "canvas-actions:createDashboardNamed", SECRET))).rejects.toThrow(DemoSizeRefused);
     await clearDemoVisitCounts();
     expect(await demoVisitCount(demo, "visit", key, window)).toBe(0);
     // The shares of an address are counts too: this address was filled to its share by the first test and is refused until the reset.
-    await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "home-actions:newDashboard", SECRET));
+    await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "canvas-actions:createDashboardNamed", SECRET));
   }, 180_000);
 });
 

@@ -125,7 +125,6 @@ export const DEMO_CREATE_PURPOSE: Readonly<Record<string, string>> = { "version-
 export const DEMO_CREATES: Readonly<Record<string, keyof typeof DEMO_ROW_CAPS>> = {
   "canvas-actions:createDashboardNamed": "dashboards",
   "dashboard-template-actions:createFromDashboardTemplate": "dashboards",
-  "home-actions:newDashboard": "dashboards",
   "canvas-actions:saveToPool": "saved_widgets",
   "convert-actions:addSnapshotToDeck": "decks",
   "convert-actions:addToDeck": "decks",
