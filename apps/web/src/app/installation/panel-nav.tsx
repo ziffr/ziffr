@@ -39,7 +39,7 @@ function Links({ pages, current }: { pages: readonly PanelPage[]; current: Panel
 
 /** A page of the panel: breadcrumbs, the page's header, the navigation beside it and the page's own content. The
  * feedback review is listed only in the central version. */
-export async function PanelShell({ current, title, sub, children }: { current: PanelPageId; title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode }) {
+export async function PanelShell({ current, title, sub, keepOnPhone, children }: { current: PanelPageId; title: React.ReactNode; sub?: React.ReactNode; keepOnPhone?: boolean; children: React.ReactNode }) {
   const central = hostedByCloud(await settingsInEffect());
   const pages = PANEL_PAGES.filter((p) => p.id !== "feedback" || central);
   const page = PANEL_PAGES.find((p) => p.id === current)!;
@@ -58,7 +58,7 @@ export async function PanelShell({ current, title, sub, children }: { current: P
           {page.group && <> / {page.group}</>}
           {current !== "overview" && <> / <span className="text-foreground">{page.label}</span></>}
         </p>
-        <PageHeader title={title} sub={sub} />
+        <PageHeader title={title} sub={sub} keepOnPhone={keepOnPhone} />
         {children}
       </div>
     </div>

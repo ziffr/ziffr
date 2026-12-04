@@ -53,7 +53,7 @@ export default async function TryItPage() {
   const only = (await myWorkspaces(actor.personId)).length <= 1;
   return (
     <>
-      <PageHeader title="Try it" sub={`How values and messages travel in your trial, and how to try each way. ${done} of ${ways.filter((w) => w.state === "real").length} real ways tried so far.`} />
+      <PageHeader title="Try it" keepOnPhone sub={`How values and messages travel in your trial, and how to try each way. ${done} of ${ways.filter((w) => w.state === "real").length} real ways tried so far.`} />
       <ul className="grid gap-3 sm:grid-cols-2">
         {ways.map((w) => {
           const step = STEPS[w.way] ?? { how: "" };

@@ -7,6 +7,13 @@ import { MenuRow, TabBar, TabBarItem } from "./ui/tab-bar";
 
 const html = (ui: React.ReactElement) => renderToStaticMarkup(ui);
 
+describe("the line under a title on a phone", () => {
+  it("is hidden below sm unless the page keeps it for state or instruction", () => {
+    expect(html(<ListPage title="Gallery" sub="About this page">rows</ListPage>)).toMatch(/class="[^"]*max-sm:hidden[^"]*">About this page/);
+    expect(html(<ListPage title="Send" sub="Do this first" keepOnPhone>rows</ListPage>)).not.toContain("max-sm:hidden");
+  });
+});
+
 describe("page templates", () => {
   it("draw the title once as the page's heading, with its actions, filters and content", () => {
     const out = html(<ListPage title="Metrics" actions={<a href="#metrics/new">New metric</a>} filters={<input aria-label="Find" />}>rows</ListPage>);

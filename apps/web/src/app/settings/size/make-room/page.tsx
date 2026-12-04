@@ -22,7 +22,7 @@ export default async function MakeRoomPage({ searchParams }: { searchParams: Pro
       // Opened without a number of Metrics (a bookmark, the address typed): say what this page is for to those who may use it.
       if (e instanceof Forbidden && !actor.key && (actor.role === "owner" || actor.role === "admin")) {
         return (
-          <FormPage title="Make room" sub="Archive Metrics to fit a smaller Size.">
+          <FormPage title="Make room" keepOnPhone sub="Archive Metrics to fit a smaller Size.">
             <div className="space-y-4 text-sm">
               <p>This page opens from the Size and usage card, when you choose a smaller Size: it then names the Metrics to archive so the Workspace fits.</p>
               <p><Link href="/settings/workspace#size" className="inline-flex min-h-11 items-center underline underline-offset-2">Go to Size and usage</Link></p>
@@ -39,7 +39,7 @@ export default async function MakeRoomPage({ searchParams }: { searchParams: Pro
   }
   const n = (x: number) => x.toLocaleString("en-US");
   return (
-    <FormPage title="Make room" sub={`The smaller Size allows ${n(plan.to)} Metrics. This Workspace holds ${n(plan.metrics)}, Archived Metrics not counted.`}>
+    <FormPage title="Make room" keepOnPhone sub={`The smaller Size allows ${n(plan.to)} Metrics. This Workspace holds ${n(plan.metrics)}, Archived Metrics not counted.`}>
       <div className="space-y-4 text-sm">
         {plan.need === 0 ? (
           <p>It fits already: nothing needs to be archived. <Link href="/settings/workspace#size" className="underline underline-offset-2">Back to Size and usage</Link></p>

@@ -30,7 +30,7 @@ export default async function Home() {
   waiting.catch(() => undefined);
   return (
     <>
-      <PageHeader title="Home" sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>} />
+      <PageHeader title="Home" keepOnPhone sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>} />
       <div className="flex min-w-0 flex-col gap-6">
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}

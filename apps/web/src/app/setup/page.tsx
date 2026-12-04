@@ -64,7 +64,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const first = current === "about" && guide.steps.some((s) => s.id === "about" && !s.ticked && !s.skipped);
   return (
     <PhoneNoteGate first={first}>
-      <PageHeader title="Set up your account" sub="Two short steps. Each can be skipped, and you can go to Ziffr at any time.">
+      <PageHeader title="Set up your account" keepOnPhone sub="Two short steps. Each can be skipped, and you can go to Ziffr at any time.">
         <Link href="/" className={buttonVariants({ variant: "outline", size: "sm" })}>Go to Ziffr</Link>
       </PageHeader>
       <div className="max-w-3xl">

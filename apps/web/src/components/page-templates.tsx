@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 export type PageTemplateProps = {
   title: React.ReactNode;
   sub?: React.ReactNode;
+  /** The `sub` is state, a warning or an instruction: it stays on a phone, which otherwise hides it. */
+  keepOnPhone?: boolean;
   /** `actions` is only one small button (a menu): on a phone it stays beside the title instead of taking a row of its own. */
   besideTitle?: boolean;
   /** Buttons and links of the whole page; one `default` button at most. */
@@ -20,11 +22,11 @@ export type PageTemplateProps = {
   children: React.ReactNode;
 };
 
-function Head({ title, sub, actions, trail, besideTitle }: Omit<PageTemplateProps, "children">) {
+function Head({ title, sub, keepOnPhone, actions, trail, besideTitle }: Omit<PageTemplateProps, "children">) {
   return (
     <>
       {trail && <div className="mb-2">{trail}</div>}
-      <PageHeader title={title} sub={sub} besideTitle={besideTitle}>{actions}</PageHeader>
+      <PageHeader title={title} sub={sub} keepOnPhone={keepOnPhone} besideTitle={besideTitle}>{actions}</PageHeader>
     </>
   );
 }

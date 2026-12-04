@@ -21,7 +21,7 @@ const WAYS = { slack: "Slack", telegram: "Telegram", teams: "Teams", mail: "emai
 
 export default async function SendPage() {
   const actor = await currentActor();
-  const header = <PageHeader title="Send a value" sub="Write a Metric's name and the value, such as “Calories 1233”. Only Metrics you send values for count." />;
+  const header = <PageHeader title="Send a value" keepOnPhone sub="Write a Metric's name and the value, such as “Calories 1233”. Only Metrics you send values for count." />;
   if (await isDemo()) {
     return <>{header}<p className="max-w-[62ch] text-muted-foreground">The demo takes no values this way. In a Workspace of your own you send them here.</p></>;
   }
