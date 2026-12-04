@@ -35,7 +35,7 @@ Under `/api/cloud/v2/` Ziffr Cloud works by **Organisation** (GLOSSARY: Organisa
 
 **Versioning:** the version is in the path. Within v2 only fields are added: Ziffr Cloud ignores fields it does not know. A change that removes or changes a field is `/api/cloud/v3/`. v2 does not retire v1.
 
-**Identifiers:** an Organisation is an `id` (a UUID made by Ziffr, never reused; a Workspace never changes its Organisation). Ziffr Cloud learns an id from the handover token (`organisation.id`, below), from `GET /api/cloud/v2/organisations`, or from the Workspace ids an Organisation lists. An id the Installation does not hold is never trusted: reads say `exists: false`, writes answer 404 and write nothing. A self-hosted Installation has one implicit Organisation (`implicit: true`); Ziffr Cloud has no reason to call v2 there.
+**Identifiers:** an Organisation is an `id` (a UUID made by Ziffr, never reused; a Workspace never changes its Organisation). Ziffr Cloud learns an id from the handover token (`organisation.id`, below), from `GET /api/cloud/v2/organisations`, or from the Workspace ids an Organisation lists. An id the Installation does not hold is never trusted: reads say `exists: false`, writes answer 404 and write nothing. A self-hosted Installation has one implicit Organisation (`implicit: true`); Ziffr Cloud has no reason to call v2 there. The implicit Organisation (on a hosted Installation it holds the demo and every Workspace without an Owner) never holds a plan: `PUT /api/cloud/v2/organisations/{id}/feature-access` for it answers 409 (`This Organisation cannot hold a plan.`) and writes nothing, its Workspaces follow their Billing Owner's v1 account, and the handover token carries no `organisation` for them. An Organisation holding the demo is answered as one this Installation does not hold (404), and the demo and Practice Workspaces always follow the Billing Owner rule, whatever plan their Organisation has.
 
 | Call | What it does |
 | --- | --- |
@@ -60,6 +60,7 @@ Spec 0086 does not settle these; the contract takes the first choice of each.
 3. **No way back.** Once Ziffr Cloud has set Feature Access for an Organisation it cannot return to the Billing Owner fallback; it can set `{ "size": null, "overrides": [] }` (everything off). Say if Cloud needs a DELETE.
 4. **Sizes stay Installation-wide**, set through v1 `PUT /feature-access` with `size` and `values`; v2 does not copy that call.
 5. **`workspace_ids` is capped at 500** (an Organisation has no cap on Workspaces); a paged route comes when one is needed.
+6. **A Workspace never moves between Organisations** (spec 0086 decision 2), so a Workspace handed to someone in another Organisation, or left behind when its Billing Owner's account is erased, keeps its Organisation's plan once Cloud has pushed one; the new person's own v1 account is no longer consulted. Matches Option A (the Organisation holds the plan); say if Cloud should instead fall back to the account.
 
 ## Trial Limits
 

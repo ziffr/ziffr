@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { signCloudCall } from "@ziffr/core/cloud-api";
-import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
+import { hostedInstallation, implicitOrganisationId, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { GET as list } from "./route";
 import { GET as one } from "./[id]/route";
 import { GET as readAccess, PUT as putAccess } from "./[id]/feature-access/route";
@@ -80,5 +80,16 @@ describe("/api/cloud/v2/organisations", () => {
       expect((await putAccess(signed("PUT", path, bad), ctx(org))).status).toBe(400);
     }
     expect((await reconcile(signed("GET", "/api/cloud/v2/feature-access?after=nope"), noParams)).status).toBe(400);
+  });
+
+  it("answers 409 with a fixed message for the implicit Organisation and writes nothing", async () => {
+    const imp = await implicitOrganisationId();
+    process.env.ZIFFR_CLOUD_KEY = KEY;
+    const path = `/api/cloud/v2/organisations/${imp}/feature-access`;
+    const res = await putAccess(signed("PUT", path, JSON.stringify({ size: null, overrides: [] })), ctx(imp));
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(await res.json())).toContain("This Organisation cannot hold a plan.");
+    // Nothing was written: the Organisation still reads as never set.
+    expect((await (await readAccess(signed("GET", path), ctx(imp))).json()).status).toBeUndefined();
   });
 });

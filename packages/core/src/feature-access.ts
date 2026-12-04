@@ -6,10 +6,11 @@
 // Lapse: when access is missing or has ended, what exists keeps working; callers refuse only what adds reach or updates.
 import { Forbidden, type Actor } from "./actor";
 import { recordServiceEvent, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
-import { cloudEnabled, CloudNotFound, type CloudCaller } from "./cloud-api";
+import { cloudEnabled, CloudConflict, CloudNotFound, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
 import { billingOwnerOf } from "./billing-owner";
 import type { OrganisationSummary } from "./organisations";
+import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How a key is read: on or off, or a number (such as the Recipients an Owner may tell). */
 export type FeatureKind = "flag" | "number";
@@ -137,10 +138,23 @@ async function resolveFromRows(key: string, size: string | null, over: { value: 
   return resolveFeature(key, { size: sized, override: ov === null ? null : { value: ov, endsAt: (over?.ends_at as string | null) ?? null } }, now);
 }
 
+/** Whether an Organisation may hold a plan: not the implicit one (it holds the demo and every Workspace without an Owner, so a
+ * plan would reach all of them) and not one holding the demo Workspace. */
+async function organisationMayHoldPlan(organisationId: string): Promise<boolean> {
+  const [o, d] = await Promise.all([
+    db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle(),
+    db().from("workspaces").select("id").eq("organisation_id", organisationId).eq("id", DEMO_WORKSPACE_ID).maybeSingle(),
+  ]);
+  if (o.error || d.error) throw new Error("The Organisation could not be read.");
+  return !!o.data && !o.data.implicit && !d.data;
+}
+
 /** An Organisation's access to a key as Ziffr Cloud pushed it by Organisation (spec 0086 step 2), or null while it never pushed any
  * for it. Reads no Workspace data. */
 export async function organisationFeatureAccess(organisationId: string, key: string, now = new Date()): Promise<FeatureAccess | null> {
   featureDefinition(key);
+  // The implicit Organisation (and any holding the demo) never holds a plan, even if a row somehow exists.
+  if (!(await organisationMayHoldPlan(organisationId))) return null;
   const [org, over] = await Promise.all([
     db().from("feature_access_organisations").select("size").eq("organisation_id", organisationId).maybeSingle(),
     db().from("feature_access_organisation_overrides").select("value, ends_at").eq("organisation_id", organisationId).eq("key", key).maybeSingle(),
@@ -158,8 +172,13 @@ export async function featureAccess(actor: Actor, key: string, now = new Date())
   if (!cloudEnabled()) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "installation", endsAt: null, lapsed: false };
   // Every Workspace of an Organisation gets the Organisation's Feature Access once Ziffr Cloud pushed one for it (spec 0086 step 2);
   // until then the Billing Owner's account below still decides, so nothing changes before Ziffr Cloud pushes by Organisation.
-  const org = await organisationFeatureAccess((await payerOf(actor)).id, key, now);
-  if (org) return org;
+  // Not for the demo or a Practice Workspace (spec 0063): they keep the Billing Owner rule, whatever plan their Organisation has.
+  const ws = await db().from("workspaces").select("practice_for").eq("id", actor.workspaceId).maybeSingle();
+  if (ws.error) throw new Error("Feature access could not be read.");
+  if (actor.workspaceId !== DEMO_WORKSPACE_ID && ws.data?.practice_for == null) {
+    const org = await organisationFeatureAccess((await payerOf(actor)).id, key, now);
+    if (org) return org;
+  }
   const account = await accountOf(actor.workspaceId);
   // A Workspace without a Billing Owner (none recorded, or they are no longer an Owner) has no account: nothing is on, until
   // an Owner takes over billing (billing-owner.ts).
@@ -240,6 +259,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 async function knownOrganisation(id: string): Promise<string> {
   const clean = String(id ?? "").toLowerCase();
   if (!UUID.test(clean)) throw new CloudNotFound("No such Organisation.");
+  if (!(await organisationMayHoldPlan(clean))) throw new CloudNotFound("No such Organisation.");
   const { data, error } = await db().from("organisations").select("id").eq("id", clean).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
   if (!data) throw new CloudNotFound("No such Organisation.");
@@ -258,6 +278,13 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
     seen.add(o.key);
     if (!o.reason.trim() || o.reason.length > 200 || /[\u0000-\u001f\u007f<>]/.test(o.reason)) throw new InvalidFeatureInput("A reason is plain text of 1 to 200 characters.");
     if (o.endsAt !== null && Number.isNaN(Date.parse(o.endsAt))) throw new InvalidFeatureInput("endsAt is a time or null.");
+  }
+  // An implicit Organisation is refused with a conflict (409) before anything else; knownOrganisation then hides it as not found elsewhere.
+  const wanted = String(organisationId ?? "").toLowerCase();
+  if (UUID.test(wanted)) {
+    const imp = await db().from("organisations").select("implicit").eq("id", wanted).eq("implicit", true).maybeSingle();
+    if (imp.error) throw new Error("The Organisation could not be read.");
+    if (imp.data) throw new CloudConflict("This Organisation cannot hold a plan.");
   }
   const id = await knownOrganisation(organisationId);
   const { error } = await db().rpc("feature_access_set_organisation", {

@@ -232,3 +232,9 @@ export async function organisationIdOf(workspaceId: string): Promise<string> {
   const { data } = await must(db().from("workspaces").select("organisation_id").eq("id", workspaceId).single());
   return (data as { organisation_id: string }).organisation_id;
 }
+
+/** The id of the Installation's implicit Organisation (it holds the demo and every Workspace without an Owner). */
+export async function implicitOrganisationId(): Promise<string> {
+  const { data } = await must(db().from("organisations").select("id").eq("implicit", true).single());
+  return (data as { id: string }).id;
+}

@@ -5,7 +5,8 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Actor } from "./actor";
-import { CloudNotFound } from "./cloud-api";
+import { CloudConflict, CloudNotFound, handover } from "./cloud-api";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { cloudOrganisation, cloudOrganisations } from "./cloud-organisations";
 import { db } from "./db";
 import {
@@ -193,5 +194,58 @@ describe("an Organisation Admin has no way in", () => {
     // Feature Access is pushed by Ziffr Cloud only (a signed call, never a person), and applies to the Workspace.
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
     expect(await featureAccess(w.actor(owner), "release_lists")).toMatchObject({ value: true });
+  });
+});
+
+describe("the implicit Organisation, the demo and Practice Workspaces hold no plan", () => {
+  const implicitId = async () => (await db().from("organisations").select("id").eq("implicit", true).single().throwOnError()).data!.id as string;
+
+  it("refuses a push for the implicit Organisation with a conflict and writes nothing", async () => {
+    const imp = await implicitId();
+    await expect(setCloudFeatureOrganisation(caller, imp, { size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] })).rejects.toThrow(CloudConflict);
+    await expect(setCloudFeatureOrganisation(caller, imp, { size: null, overrides: [] })).rejects.toThrow("This Organisation cannot hold a plan.");
+    const { data } = await db().from("feature_access_organisations").select("organisation_id").eq("organisation_id", imp);
+    expect(data).toEqual([]);
+    await expect(getCloudFeatureOrganisation(caller, imp)).rejects.toBeInstanceOf(CloudNotFound);
+    // The demo is in the implicit Organisation here; any other Organisation holding it is answered as not held.
+    expect(await orgOf(DEMO_WORKSPACE_ID)).toBe(imp);
+  });
+
+  it("gives a Workspace of the implicit Organisation no Organisation Feature Access, even if a row exists", async () => {
+    const imp = await implicitId();
+    const b = await sibling(imp, "Ownerless");
+    cleanups.push(async () => { await db().from("feature_access_organisation_overrides").delete().eq("organisation_id", imp); await db().from("feature_access_organisations").delete().eq("organisation_id", imp); });
+    await db().from("feature_access_organisations").insert({ organisation_id: imp, size: null }).throwOnError();
+    await db().from("feature_access_organisation_overrides").insert({ organisation_id: imp, key: "release_lists", value: true, reason: "Planted" }).throwOnError();
+    expect(await organisationFeatureAccess(imp, "release_lists")).toBeNull();
+    expect(await featureAccess(b.actor, "release_lists")).toMatchObject({ value: false, source: "none" });
+  });
+
+  it("does not give a Practice Workspace the plan of its Organisation", async () => {
+    const p = await workspace("Practice", { practice: true });
+    cleanups.push(p.cleanup);
+    const owner = await p.person("owner", { id: p.practiceFor! });
+    await setCloudFeatureOrganisation(caller, await orgOf(p.id), { size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
+    expect(await featureAccess(p.actor(owner), "release_lists")).toMatchObject({ value: false, source: "none" });
+  });
+
+  it("puts the Organisation id in the handover token only when the Organisation is not the implicit one", async () => {
+    const env = { ZIFFR_CLOUD_KEY: KEY, ZIFFR_CLOUD_URL: "https://cloud.example.test", ZIFFR_SITE_URL: "https://ziffr.example.test/app" };
+    const tokenFor = async (workspaceId: string, person: string) => {
+      const { data: auth } = await db().auth.admin.createUser({ email: `h-${person.slice(2, 10)}@acme.test`, email_confirm: true });
+      cleanups.push(async () => { await db().auth.admin.deleteUser(auth.user!.id); });
+      await db().from("profiles").update({ auth_user_id: auth.user!.id, email: `h-${person.slice(2, 10)}@acme.test` }).eq("id", person).throwOnError();
+      const { token } = await handover({ personId: person, workspaceId, role: "owner" }, "billing", env);
+      return JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8")) as { organisation?: { id: string } };
+    };
+    const normal = await ws("Normal");
+    expect((await tokenFor(normal.id, await normal.person("owner"))).organisation).toEqual({ id: await orgOf(normal.id) });
+    const imp = await sibling(await implicitId(), "Implicit owner");
+    const person = `t-${randomUUID()}`;
+    await db().from("profiles").insert({ id: person, name: "Owner", role: "", color: "#000" }).throwOnError();
+    cleanups.push(async () => { await db().from("profiles").delete().eq("id", person); });
+    await db().from("memberships").insert({ workspace_id: imp.id, user_id: person, role: "owner" }).throwOnError();
+    const token = await tokenFor(imp.id, person);
+    expect(token.organisation).toBeUndefined();
   });
 });
