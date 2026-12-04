@@ -10,10 +10,10 @@ import { cn } from "@/lib/utils";
 export const COLOUR_LEGEND = "Green and red say whether a value is on target. Arrows and signs show which way it changed.";
 
 /** A small chip next to a value: on target (green) or off it (red), in words that say which way is bad where the
- * polarity tells ("Too high", #15); nothing when there is no target. */
-export function TargetChip({ metric, value, className, note, numberStyle }: { metric: Pick<Metric, "target_min" | "target_max" | "polarity"> & ValueUnit; value: number | null | undefined; className?: string; note?: string | null; numberStyle: NumberStyle }) {
+ * polarity tells ("Too high", #15); nothing when there is no target (with `onlyOff`, nothing while on target too). */
+export function TargetChip({ metric, value, className, note, numberStyle, onlyOff }: { metric: Pick<Metric, "target_min" | "target_max" | "polarity"> & ValueUnit; value: number | null | undefined; className?: string; note?: string | null; numberStyle: NumberStyle; onlyOff?: boolean }) {
   const s = targetStatus(metric, value);
-  if (!s) return null;
+  if (!s || (onlyOff && s === "on")) return null;
   return (
     <span
       title={`${formatValue(metric, value, numberStyle)} against a target of ${targetText(metric, numberStyle)}${note ? `. ${note}` : ""}`}

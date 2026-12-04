@@ -105,7 +105,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   return (
       <ListPage
       title="Metrics"
-      sub="Each metric is described once. Its values then arrive by chat, mail, a form link or the API."
       actions={creates ? (
         <>
           <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "outline" })}>
@@ -153,7 +152,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         </Card>
       ) : (
         <>
-        <p className="-mb-1 text-xs text-muted-foreground">{COLOUR_LEGEND}</p>
+        {/* Said once, and only when some listed Metric has a target for the colours to speak of. */}
+        {metrics.some((m) => { const t = targetInEffect(m, { latest: (series[m.slug] ?? []).at(-1)?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle); return t.min !== null || t.max !== null; }) && <p className="-mb-1 text-xs text-muted-foreground">{COLOUR_LEGEND}</p>}
         <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
           <Table className="w-full text-sm max-sm:block">
             <TableCaption className="sr-only">Metrics with their latest value, change, trend, target and owner</TableCaption>
@@ -179,10 +179,10 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 const tone = health(against, last?.value);
                 const change = last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
                 return (
-                  <TableRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:px-4 max-sm:py-3">
+                  <TableRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-4 max-sm:py-2.5">
                     {/* Above the row's stretched link; part of the download form below the list (spec 0056). */}
-                    {!demo && <TableCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></TableCell>}
-                    <TableCell className={cn("min-w-0 whitespace-normal px-4 py-3 max-sm:w-full max-sm:p-0 sm:min-w-56", !demo && "max-sm:pr-12 sm:pl-2")}>
+                    {!demo && <TableCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-0 max-sm:top-0 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></TableCell>}
+                    <TableCell className={cn("min-w-0 whitespace-normal px-4 py-3 max-sm:order-1 max-sm:w-full max-sm:p-0 sm:min-w-56", !demo && "max-sm:pr-10 sm:pl-2")}>
                       <Link href={`/metrics/${m.slug}`} className="font-medium no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 group-hover:underline">
                         {m.name}<LinkPressed />
                       </Link>
@@ -194,23 +194,30 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                         </span>
                       )}
                       <QuickLookButton slug={m.slug} name={m.name} />
-                      <div className="mt-0.5 text-xs text-muted-foreground max-sm:text-sm">
+                      {/* The channels, Pack and Tags are on the Metric's page; on a phone the card is the value first. */}
+                      <div className="mt-0.5 text-xs text-muted-foreground max-sm:hidden">
                         {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${offeredWays(m.sources).map((s) => SOURCE_LABEL[s]).join(" or ")}`}
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>
-                      <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} /></Suspense>
-                      <div className="fig mt-0.5 text-sm text-[var(--foreground)] sm:hidden">Target {target.words}</div>
-                      <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1" />
+                      <div className="max-sm:hidden"><Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} /></Suspense></div>
+                      <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1 max-sm:hidden" />
                     </TableCell>
-                    <TableCell className="px-4 py-3 text-right max-sm:mt-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left">
-                      <div className="fig whitespace-nowrap max-sm:text-base max-sm:font-medium">{last ? formatValue(m, last.value, numberStyle) : "–"}</div>
-                      <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:justify-start max-sm:text-sm">
+                    <TableCell className="px-4 py-3 text-right max-sm:order-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left">
+                      <div className="fig whitespace-nowrap max-sm:text-2xl max-sm:font-semibold max-sm:leading-tight">{last ? formatValue(m, last.value, numberStyle) : "–"}</div>
+                      <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
                         <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:mt-2 max-sm:p-0"><Change numberStyle={numberStyle} pct={change} /></TableCell>
+                    <TableCell className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:order-3 max-sm:p-0 max-sm:text-sm"><Change numberStyle={numberStyle} pct={change} /></TableCell>
+                    {/* The phone's period, small beside the value; its word is the period only, the channels are on the Metric's page. */}
+                    <TableCell className="hidden max-sm:order-4 max-sm:block max-sm:p-0 max-sm:text-sm max-sm:text-muted-foreground">{last ? `${periodLabel(last.period, m.period, yearStart, true)} · ${PERIOD_LABEL[m.period].toLowerCase()}` : noValuesWords(m)}</TableCell>
+                    {/* Only what is off: a value off target, a value due or late. Nothing for the normal case. */}
+                    <TableCell className="hidden max-sm:order-5 max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1 max-sm:p-0 max-sm:empty:hidden">
+                      <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} onlyOff />
+                      <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} inline /></Suspense>
+                    </TableCell>
                     <TableCell className="hidden w-32 px-4 py-3 md:table-cell">{pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</TableCell>
                     <TableCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</TableCell>
                     {showOwner && <TableCell className="hidden max-w-40 px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></TableCell>}
@@ -230,11 +237,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
 
 /** The chips under a Metric's name: when its value is due (or late) and how many Questions and Tasks are open on it. Waits for
  * the marks apart from the list, so the list is on screen first; the same words and the same Schedule as before. */
-async function RowMarks({ marks, id, today }: { marks: Promise<Map<number, MetricListMark>>; id: number; today: string }) {
+async function RowMarks({ marks, id, today, inline }: { marks: Promise<Map<number, MetricListMark>>; id: number; today: string; inline?: boolean }) {
   const mark = (await marks).get(id);
   if (!mark || !(mark.due || mark.othersDue || mark.openActions)) return null;
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm">
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm", !inline && "mt-1")}>
       {mark.due && (
         <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", mark.due.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(mark.due, today)}</span>
       )}
