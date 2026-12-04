@@ -147,6 +147,7 @@ export const AUDIT_KINDS = {
   "workspace.retention_default_set": "set the Workspace's default Retention",
   "workspace.attainment_method_changed": "changed how the workspace computes Attainment",
   "workspace.quick_add_changed": "switched Quick add on or off",
+  "workspace.accepts_offers_changed": "switched Accepts Offers on or off for the Workspace",
   "workspace.settable_limit_changed": "changed a limit of the workspace",
   "person.settable_limit_changed": "changed a limit of their own",
   "connector.test_sent": "sent themselves a Test Message by",

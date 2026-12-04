@@ -26,6 +26,7 @@
   "ZIFFR_MAILPIT_URL": "Dev and CI only: where docker/smoke-test.sh finds the Mailpit inbox of the test stack.",
   "ZIFFR_MASTER": "Not a variable: the name of a slide master in an exported deck file.",
   "ZIFFR_NOPE": "Test only: an example of a name that is not a setting.",
+  "ZIFFR_OFFERS": "Build gate for spec 0088 (Offered Metrics), set in installation_settings and not on the settings page: shows the Accepts Offers switch until Offers can be made; removed when the feature is switched on for everyone.",
   "ZIFFR_PPTX_OUT": "CI only: a folder the deck file test writes its sample files to, which scripts/pptx-validate.sh then checks.",
   "ZIFFR_RELEASE_PUBLISHED_TAGS": "Test only: stands in for GitHub's list of published tags in the release script's tests.",
   "ZIFFR_SLIDES_PART": "CI only: runs one part (such as 2/3) of the slide design checks.",
