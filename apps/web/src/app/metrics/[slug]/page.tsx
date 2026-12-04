@@ -23,6 +23,9 @@ import { periodChoices } from "../period-choices";
 import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
+import { OffersSection } from "./offers-section";
+import { offersAreOn } from "@ziffr/core/accepts-offers";
+import { listOfferTargets, listOffersOfMetric } from "@ziffr/core/offers";
 import { canEditMetric } from "@ziffr/core/metrics";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
@@ -199,6 +202,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
   const isOwner = metric.owner_id === viewer;
+  // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
+  const offersOn = tab === "settings" && !demo ? await offersAreOn() : false;
+  const offerList = tab === "settings" && !demo ? await listOffersOfMetric(actor, metric.id) : [];
+  const offerTargets = offersOn ? await listOfferTargets(actor, metric.id) : [];
+  const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = isOwner || (await canEditMetric(actor, metric.id));
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
@@ -342,6 +350,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               )}
             </dl>
           </PageCard>
+          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} tokens={tokens.filter((t) => !t.stands_in_for && !t.feed).map((t) => ({ submitter_id: t.submitter_id, stand_in_id: t.stand_in_id }))} people={people} isOwner={isOwner} fillIn={fillIn} guestStandIn={guestStandIn} numberStyle={numberStyle} />}
           {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} />}

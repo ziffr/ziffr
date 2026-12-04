@@ -61,7 +61,7 @@ function Preview({ plan }: { plan: DeletePlan }) {
       {going.length > 0 && (
         <section aria-label="Can be deleted">
           <h3 className="font-medium">Can be deleted: {going.length}</h3>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 [overflow-wrap:anywhere]">{going.map((m) => <li key={m.id}>{m.name}</li>)}</ul>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 [overflow-wrap:anywhere]">{going.map((m) => <li key={m.id}>{m.name}{m.offeredTo > 0 && <span className="block text-muted-foreground">Offered to {m.offeredTo} other {m.offeredTo === 1 ? "Workspace" : "Workspaces"}: they lose it.</span>}</li>)}</ul>
         </section>
       )}
       {staying.length > 0 && (

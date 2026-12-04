@@ -1,0 +1,33 @@
+"use server";
+// Offers (GLOSSARY: Offer, Offered Metric; spec 0088 ticket 4): thin calls into the core, which checks who may offer or withdraw
+// and every id again. Making is refused while Offers are not switched on for this Installation; withdrawing always works.
+import { revalidatePath } from "next/cache";
+import { currentActor } from "@/lib/viewer";
+import { attempt } from "@/lib/action-result";
+import { offersAreOn } from "@ziffr/core/accepts-offers";
+import { refuseInDemo } from "@ziffr/core/demo";
+import { makeOffer as coreMakeOffer, withdrawOffer as coreWithdrawOffer } from "@ziffr/core/offers";
+
+/** Offers a Metric to another Workspace of the Organisation that accepts Offers. */
+export async function makeOffer(metricId: number, targetWorkspaceId: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    // The demo's one sentence comes first, as in the other actions.
+    refuseInDemo(actor, "offer-actions:makeOffer");
+    if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
+    const made = await coreMakeOffer(actor, { metricId, targetWorkspaceId });
+    revalidatePath("/metrics", "layout");
+    return made;
+  });
+}
+
+/** Withdraws an Offer; it stays possible when Offers are switched off, so none can be left standing. */
+export async function withdrawOffer(offerId: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "offer-actions:withdrawOffer");
+    const done = await coreWithdrawOffer(actor, offerId);
+    revalidatePath("/metrics", "layout");
+    return done;
+  });
+}

@@ -34,7 +34,9 @@ export type DeleteChoices = { dashboards: boolean; decks: boolean; viewLinks: bo
 
 /** One picked Metric in the preview: whether it can be deleted with the ticks given, why not, and whether the actor
  * may archive it instead. */
-export type PlannedMetric = { id: number; name: string; archived: boolean; archivable: boolean; deletable: boolean; reasons: string[] };
+export type PlannedMetric = { id: number; name: string; archived: boolean; archivable: boolean; deletable: boolean; reasons: string[];
+  /** How many Workspaces it is offered to now (spec 0088): their people lose it with the Metric. Only its Metric Owner is told, as a count. */
+  offeredTo: number };
 
 /** The preview of a deletion. */
 export type DeletePlan = {
@@ -266,7 +268,7 @@ function planFrom(actor: Actor, f: Facts, choices: DeleteChoices): DeletePlan {
     const own = [...hard.get(m.id)!, ...soft.get(m.id)!];
     const reasons = going.has(m.id) ? [] : [...own, ...(m.owner_id === actor.personId && !demo ? becauseRead(f, m.id, readers, picked, going, !own.length) : [])];
     const archivable = !demo && !isArchived(m) && actor.role !== "guest" && (m.owner_id === actor.personId || ((actor.role === "owner" || actor.role === "admin") && f.visible.has(m.id)));
-    return { id: m.id, name: m.name, archived: isArchived(m), archivable, deletable: going.has(m.id), reasons };
+    return { id: m.id, name: m.name, archived: isArchived(m), archivable, deletable: going.has(m.id), reasons, offeredTo: 0 };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const nameOf = (id: number) => f.picked.find((m) => m.id === id)!.name;
   return {
@@ -284,7 +286,22 @@ function planFrom(actor: Actor, f: Facts, choices: DeleteChoices): DeletePlan {
 /** What deleting these Metrics would do with these ticks: which can go, why the others cannot, and what each tick
  * would change. Reading only. A Metric the actor may not see is left out. */
 export async function planMetricDelete(actor: Actor, ids: unknown, choices: unknown = NO_TICKS): Promise<DeletePlan> {
-  return planFrom(actor, await facts(actor, ids), ticked(choices));
+  const f = await facts(actor, ids);
+  const plan = planFrom(actor, f, ticked(choices));
+  // Live Offers of the Metrics this person owns, as counts (the Offers go with the Metric; Offered Metrics stop showing).
+  const mine = f.picked.filter((m) => m.owner_id === actor.personId).map((m) => m.id);
+  if (!mine.length || actor.workspaceId === DEMO_WORKSPACE_ID) return plan;
+  const counts = await liveOfferCounts(actor.workspaceId, mine);
+  return { ...plan, metrics: plan.metrics.map((m) => ({ ...m, offeredTo: counts.get(m.id) ?? 0 })) };
+}
+
+/** How many live Offers each of these Metrics has: a count, never a name. */
+async function liveOfferCounts(workspaceId: string, ids: number[]): Promise<Map<number, number>> {
+  const { data, error } = await db().from("offers").select("metric_id").eq("source_workspace_id", workspaceId).in("metric_id", ids).is("withdrawn_at", null);
+  if (error) throw new Error(UNREAD);
+  const counts = new Map<number, number>();
+  for (const o of data ?? []) counts.set(o.metric_id as number, (counts.get(o.metric_id as number) ?? 0) + 1);
+  return counts;
 }
 
 /** What deleting one Metric would do and what stands in its way, in words that count and never name: for a program or
@@ -315,7 +332,9 @@ export async function metricDeletionWords(actor: Actor, metricId: number): Promi
     ...said(decks.filter(stuck).length, (n) => `Shown in ${count(n, "deck")} that you cannot change or must clear by hand.`),
     ...said(links.filter((l) => !l.revocable).length, (n) => `Shown by ${count(n, "working View Link")} that only the owner of what is shown can revoke.`),
   ];
+  const offered = (await liveOfferCounts(actor.workspaceId, [m.id])).get(m.id) ?? 0;
   const also_changes = [
+    ...said(offered, (n) => `It is offered to ${count(n, "other Workspace")}: they lose it.`),
     ...said(widgets.filter((w) => w.place.changeable).length, (n) => `It is shown in ${count(n, "widget")} that you may change: you agree to take it off.`),
     ...said(decks.filter((d) => !stuck(d)).length, (n) => `It is in ${count(n, "deck")} that you may change: you agree to take it out.`),
     ...said(links.filter((l) => l.revocable).length, (n) => `It is shown by ${count(n, "working View Link")} of yours: you agree to revoke ${n === 1 ? "it" : "them"}.`),

@@ -120,7 +120,7 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
       const m = metrics.find((x) => x.id === o.metric_id);
       // A Total's numbers depend on who reads; a Derived Metric whose owner may no longer share an input, or that reads a
       // Total, shows no values: none of them can be carried by an Offer.
-      if (!m || m.total || m.reads_total || m.inputs_withheld || m.archived_at) continue;
+      if (!m || !carriesInOffer(m) || m.archived_at) continue;
       if (await standsBehind(m, o.created_by as string | null, members, sees)) served.push(m);
     }
     if (!served.length) continue;
@@ -151,12 +151,19 @@ export const isOrdinaryWorkspace = (w: Row) => ordinary(w);
 const ordinary = (w: Row) => w.id !== DEMO_WORKSPACE_ID && w.practice_for === null && w.trial_ends_at === null;
 
 /** The Workspace Role of each of these people in one Workspace now (absent: not a member). */
-async function memberRoles(ws: string, people: (string | null)[]): Promise<Map<string, string>> {
+export async function memberRoles(ws: string, people: (string | null)[]): Promise<Map<string, string>> {
   const list = [...new Set(people.filter((p): p is string => typeof p === "string"))];
   if (!list.length) return new Map();
   const { data, error } = await db().from("memberships").select("user_id, role").eq("workspace_id", ws).in("user_id", list);
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((r) => [r.user_id as string, r.role as string]));
+}
+
+/** Whether a Metric's numbers can be carried by an Offer at all: not a Total (its numbers depend on who reads), not a Derived Metric
+ * that reads a Total or shows no values because its owner may no longer share an input. Archived is separate: an archived Metric's
+ * Offer only pauses. One rule for the read function and for making an Offer (offers.ts). */
+export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld">): boolean {
+  return !(m.total || m.reads_total || m.inputs_withheld);
 }
 
 /** Who may offer a Metric: a Workspace Owner, or its current Metric Owner (an Admin only for a Metric they own). Pure; exported for tests. */
@@ -167,7 +174,7 @@ export function mayOffer(role: string | undefined, maker: string, metricOwner: s
 /** D3 (spec 0088, decided 2026-12-04, as for Release Lists): an Offer is served only while its MAKER (`created_by`) still is a
  * member of the source with the right to offer this Metric and still sees it. The current Metric Owner does not keep it alive;
  * an erased maker (null) means not served. Checked live on every read; fails closed. */
-async function standsBehind(m: Metric, maker: string | null, members: Map<string, string>, sees: (person: string) => Promise<Set<number>>): Promise<boolean> {
+export async function standsBehind(m: Metric, maker: string | null, members: Map<string, string>, sees: (person: string) => Promise<Set<number>>): Promise<boolean> {
   if (maker === null || !mayOffer(members.get(maker), maker, m.owner_id)) return false;
   return (await sees(maker)).has(m.id);
 }

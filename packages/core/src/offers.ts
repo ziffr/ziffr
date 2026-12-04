@@ -1,0 +1,266 @@
+// Making and withdrawing an Offer (GLOSSARY: Offer, Offered Metric, Accepts Offers, Metric Owner, Audit Log; spec 0088
+// ticket 4, #1993): the source side. This is where a Metric Owner decides that a Metric may leave their Workspace, so every
+// rule fails closed and every refusal of "may this person offer this Metric" reads the same, whatever the reason.
+//
+// Who may offer (D3): the Metric Owner and the Workspace Owners; an Admin only for a Metric they own (`mayOffer`, the rule the
+// read function applies on every read, imported not copied). The person must also SEE the Metric (`visibleMetricIds`): an Owner
+// or Admin does not see every Metric, and a hidden one cannot be offered. A Guest, a Contact, a Stand-in, an Access Key and
+// anyone without a membership are nobody here. The role is read again from the membership, never taken from the Actor.
+//
+// What the database already refuses (offers_check_new, migrations 20270420100000 and 20270422110000): the demo (ZF490), another
+// Organisation (ZF490), a target that does not accept (ZF490), a Metric that is not the source's (ZF491), and a second live
+// Offer of one Metric to one target (unique index). This file refuses the same earlier, in plain words, and adds what the
+// database cannot: Practice and Trial Workspaces (open question 5), the Metric's own eligibility (`carriesInOffer`, the rule
+// the read function applies), and who may.
+//
+// An Offer is made with `beyond_members` false, always: the switch is a later ticket (7).
+//
+// The Audit Log, in both Workspaces. Two writes in the order Offer, then entry (no migration in this ticket, so no SQL function
+// that does both): the source's entry is required, and when it cannot be written the Offer just made is removed again, so an
+// Offer never stands without its record in the source. The target's entry is best effort like every other (recordAudit). The
+// target's log names the Metric and the source Workspace (what an Offered Metric shows its members anyway) and never the person
+// who made it, who is not a member of the target.
+//
+// Ending an Offer: withdrawn_at, final (the database refuses to change a withdrawn Offer). `withdrawOffer` does it by hand.
+// `endLostOffers` ends the Offers D3 no longer serves (their maker lost the right or the sight, or was erased): the read function
+// already refuses to serve them, so this only makes the record say so, at the next read of the list and at hand-over.
+import { visibleMetricIds } from "./access";
+import { Forbidden, type Actor } from "./actor";
+import { recordAudit } from "./audit-log";
+import { db } from "./db";
+import { deliverNotice } from "./deliveries";
+import { refuseInDemo } from "./demo";
+import { carriesInOffer, isOrdinaryWorkspace, memberRoles, mayOffer, offerHolds, standsBehind } from "./offered-metrics";
+import { openRows } from "./sealed-columns";
+import { getMetrics } from "./workspace-data";
+import type { Metric } from "./types";
+
+/** A Workspace the actor may offer a Metric to: its id and name, nothing else. */
+export type OfferTarget = { id: string; name: string };
+
+/** Why an Offer is no longer served. */
+export type OfferEndedReason = "withdrawn" | "maker_lost_right" | "target_stopped_accepting";
+
+/** One Offer of a Metric as the source's Metric page shows it. */
+export type OfferOfMetric = {
+  id: string;
+  targetName: string;
+  madeAt: string;
+  /** live: served now; paused: the Metric is archived and the Offer resumes on restore; ended: never served again. */
+  state: "live" | "paused" | "ended";
+  endedAt: string | null;
+  /** The plain words for an ended Offer, null while it stands. */
+  endedBecause: string | null;
+};
+
+/** The plain words for each way an Offer ends. */
+export const OFFER_ENDED_WORDS: Record<OfferEndedReason, string> = {
+  withdrawn: "Withdrawn",
+  maker_lost_right: "Ended: the person who offered it no longer may offer this Metric",
+  target_stopped_accepting: "The Workspace stopped accepting Offers",
+};
+
+const NOT_ALLOWED = "You may not offer this Metric. Only its owner or an Owner who sees it may, and an Admin only for a Metric they own.";
+const NO_TARGET = "That Workspace does not take Offers from this one.";
+const READ_FAILED = "Offers could not be read. Try again in a moment.";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Row = Record<string, unknown>;
+
+/** The actor's Workspace Role now, read from the membership (never from the Actor): null for a Guest or a non-member. */
+async function memberRole(actor: Actor): Promise<"owner" | "admin" | "member" | null> {
+  if (actor.key || typeof actor.personId !== "string" || typeof actor.workspaceId !== "string") return null;
+  const { data, error } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
+  if (error) throw new Error(READ_FAILED);
+  return data?.role === "owner" || data?.role === "admin" || data?.role === "member" ? data.role : null;
+}
+
+/** The Metric, when the actor sees it and may offer it (D3); throws Forbidden with one answer for every reason otherwise. */
+async function offerable(actor: Actor, metricId: unknown): Promise<{ metric: Metric; role: "owner" | "admin" | "member" }> {
+  if (!Number.isSafeInteger(metricId) || (metricId as number) <= 0) throw new Forbidden(NOT_ALLOWED);
+  const role = await memberRole(actor);
+  if (!role) throw new Forbidden(NOT_ALLOWED);
+  const all = await getMetrics(actor.workspaceId);
+  const metric = all.find((m) => m.id === metricId);
+  // The same function every reader of a Metric uses: a hidden Metric is refused like a missing one.
+  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, all)).has(metric.id)) throw new Forbidden(NOT_ALLOWED);
+  if (!mayOffer(role, actor.personId, metric.owner_id)) throw new Forbidden(NOT_ALLOWED);
+  return { metric, role };
+}
+
+/** The Workspace columns that decide, as stored. */
+async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
+  const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").in("id", ids);
+  if (error) throw new Error(READ_FAILED);
+  return new Map((data ?? []).map((w) => [w.id as string, w as Row]));
+}
+
+/** The Workspaces the actor may offer this Metric to: same Organisation, accepting Offers now, ordinary (not the demo, a
+ * Practice or a Trial Workspace), not the source itself, and not one that already has a live Offer of it. Id and name only
+ * (D4: the names of accepting Workspaces are shown). Empty unless the actor may offer this Metric. */
+export async function listOfferTargets(actor: Actor, metricId: number): Promise<OfferTarget[]> {
+  let metric: Metric;
+  try { metric = (await offerable(actor, metricId)).metric; } catch (e) { if (e instanceof Forbidden) return []; throw e; }
+  if (!carriesInOffer(metric) || metric.archived_at) return [];
+  const src = (await workspaceRows([actor.workspaceId])).get(actor.workspaceId);
+  if (!src || !isOrdinaryWorkspace(src) || src.organisation_id === null) return [];
+  const [{ data, error }, { data: live, error: liveError }] = await Promise.all([
+    db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").eq("organisation_id", src.organisation_id as string).eq("accepts_offers", true).neq("id", actor.workspaceId).is("practice_for", null).is("trial_ends_at", null),
+    db().from("offers").select("target_workspace_id").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metricId).is("withdrawn_at", null),
+  ]);
+  if (error || liveError) throw new Error(READ_FAILED);
+  const taken = new Set((live ?? []).map((o) => o.target_workspace_id as string));
+  return (data ?? []).filter((w) => isOrdinaryWorkspace(w as Row) && !taken.has(w.id as string)).map((w) => ({ id: w.id as string, name: String(w.name) })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Offers a Metric of the actor's Workspace to one other Workspace of its Organisation that accepts Offers (never the switch for
+ * going beyond its members: that is off). Answers "made", or "already" when a live Offer of it to that Workspace exists. Refuses,
+ * in one answer for every reason of the target, a Workspace that is not an ordinary, accepting one of the same Organisation. */
+export async function makeOffer(actor: Actor, input: { metricId: unknown; targetWorkspaceId: unknown }): Promise<{ status: "made" | "already"; offerId: string }> {
+  refuseInDemo(actor);
+  const { metric } = await offerable(actor, input?.metricId);
+  const targetId = input?.targetWorkspaceId;
+  if (typeof targetId !== "string" || !UUID.test(targetId)) throw new Error(NO_TARGET);
+  if (!carriesInOffer(metric)) throw new Error("This Metric cannot be offered: it adds up other Metrics or is calculated from one that does, so its numbers depend on who reads them.");
+  if (metric.archived_at) throw new Error("An archived Metric cannot be offered. Bring it back first.");
+  const rows = await workspaceRows([actor.workspaceId, targetId.toLowerCase()]);
+  const src = rows.get(actor.workspaceId), target = rows.get(targetId.toLowerCase());
+  // The same pure rule the read function applies on every read, plus what only a new Offer needs: the target is ordinary and accepts.
+  if (targetId.toLowerCase() === actor.workspaceId || !src || !target || target.accepts_offers !== true || !isOrdinaryWorkspace(target)
+    || !offerHolds(actor.workspaceId, src, target, { workspace_id: actor.workspaceId, archived_at: null })) throw new Error(NO_TARGET);
+  const tid = target.id as string;
+  const existing = await db().from("offers").select("id").eq("metric_id", metric.id).eq("target_workspace_id", tid).is("withdrawn_at", null).maybeSingle();
+  if (existing.error) throw new Error(READ_FAILED);
+  if (existing.data) return { status: "already", offerId: existing.data.id as string };
+  const made = await db().from("offers").insert({ source_workspace_id: actor.workspaceId, target_workspace_id: tid, metric_id: metric.id, created_by: actor.personId, beyond_members: false }).select("id").single();
+  if (made.error || !made.data) {
+    const code = (made.error as { code?: string } | null)?.code;
+    if (code === "23505") { // two at once: the other one stands
+      const again = await db().from("offers").select("id").eq("metric_id", metric.id).eq("target_workspace_id", tid).is("withdrawn_at", null).maybeSingle();
+      if (again.data) return { status: "already", offerId: again.data.id as string };
+    }
+    if (code === "ZF490" || code === "ZF491") throw new Error(NO_TARGET);
+    throw new Error("The Offer could not be made. Nothing was changed.");
+  }
+  const offerId = made.data.id as string;
+  const recorded = await recordAudit(actor.workspaceId, actor.personId, { kind: "offer.made", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: offerId, to: String(target.name) } });
+  if (!recorded) {
+    // Not recorded in the source, so not made: the row is minutes old at most and nothing but this call has seen its id.
+    await db().from("offers").delete().eq("id", offerId).is("withdrawn_at", null);
+    throw new Error("This could not be recorded in the Audit Log, so the Offer was not made. Try again in a moment.");
+  }
+  await recordAudit(tid, null, { kind: "offer.received", object: { type: "workspace", id: tid, name: String(target.name) }, details: { metric: metric.name, from: String(src.name) } }, "Another Workspace of your Organisation");
+  return { status: "made", offerId };
+}
+
+/** Withdraws an Offer of the actor's Workspace: for its maker, the Metric Owner and the Workspace Owners, who are still members
+ * (never a Guest or a key). Withdrawing works whatever else has changed (it only ever takes access away). Already ended: nothing
+ * changes and nothing is written. A withdrawn Offer is never revived: a new Offer is made instead. One answer for an id that is
+ * not an Offer of this Workspace and for one the person may not withdraw. */
+export async function withdrawOffer(actor: Actor, offerId: unknown): Promise<{ withdrawn: boolean }> {
+  refuseInDemo(actor);
+  const refused = new Forbidden("You may not withdraw this Offer.");
+  if (typeof offerId !== "string" || !UUID.test(offerId)) throw refused;
+  const role = await memberRole(actor);
+  if (!role) throw refused;
+  const { data: offer, error } = await db().from("offers").select("id, metric_id, target_workspace_id, created_by, withdrawn_at").eq("id", offerId.toLowerCase()).eq("source_workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error(READ_FAILED);
+  if (!offer) throw refused;
+  const { data: m, error: metricError } = await db().from("metrics").select("id, owner_id").eq("id", offer.metric_id as number).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (metricError) throw new Error(READ_FAILED);
+  if (!m || !(offer.created_by === actor.personId || m.owner_id === actor.personId || role === "owner")) throw refused;
+  if (offer.withdrawn_at !== null) return { withdrawn: false };
+  const ended = await endOffer(actor.workspaceId, actor.personId, offer.id as string, "offer.withdrawn");
+  return { withdrawn: ended };
+}
+
+/** Sets withdrawn_at on a live Offer (once: the update only touches a row not yet withdrawn) and records it in both logs. */
+async function endOffer(sourceId: string, by: string | null, offerId: string, kind: "offer.withdrawn" | "offer.ended"): Promise<boolean> {
+  const { data, error } = await db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", offerId).eq("source_workspace_id", sourceId).is("withdrawn_at", null).select("metric_id, target_workspace_id");
+  if (error) throw new Error("The Offer could not be ended. Nothing was changed.");
+  const row = data?.[0];
+  if (!row) return false;
+  const [{ data: m }, ws] = await Promise.all([db().from("metrics").select("id, name").eq("id", row.metric_id as number).maybeSingle(), workspaceRows([sourceId, row.target_workspace_id as string])]);
+  const metricName = m ? String((await openRows("metrics", sourceId, [m as Row]))[0]?.name ?? "") : "";
+  const tname = String(ws.get(row.target_workspace_id as string)?.name ?? "");
+  // Best effort, as every Audit Log entry: the Offer has ended either way.
+  await recordAudit(sourceId, by, { kind, object: { type: "metric", id: row.metric_id as number, name: metricName }, details: { offer: offerId, to: tname } });
+  await recordAudit(row.target_workspace_id as string, null, { kind: "offer.received_ended", object: { type: "workspace", id: row.target_workspace_id as string, name: tname }, details: { metric: metricName, from: String(ws.get(sourceId)?.name ?? "") } }, "Another Workspace of your Organisation");
+  return true;
+}
+
+/** Ends the live Offers of Metrics of one Workspace that D3 no longer serves: their maker lost the right to offer the Metric, lost
+ * sight of it, left, or was erased. Safe because it only ever ends an Offer the read function already refuses to serve on every read
+ * (offered-metrics.ts, `standsBehind`), by the same rule, so it changes what the record says and never what anyone can read. It is a
+ * write by the service role inside the core, called by the list of a Metric's Offers and by a hand-over. Idempotent: a withdrawn
+ * Offer is never touched again. Answers how many it ended. `metricId` limits it to one Metric. */
+export async function endLostOffers(workspaceId: string, metricId?: number): Promise<number> {
+  let q = db().from("offers").select("id, metric_id, created_by").eq("source_workspace_id", workspaceId).is("withdrawn_at", null);
+  if (metricId !== undefined) q = q.eq("metric_id", metricId);
+  const { data: live, error } = await q;
+  if (error) throw new Error(READ_FAILED);
+  if (!live?.length) return 0;
+  const metrics = await getMetrics(workspaceId);
+  const members = await memberRoles(workspaceId, live.map((o) => o.created_by as string | null));
+  const seen = new Map<string, Promise<Set<number>>>();
+  const sees = (person: string) => seen.get(person) ?? seen.set(person, visibleMetricIds(workspaceId, person, metrics)).get(person)!;
+  let ended = 0;
+  for (const o of live) {
+    const m = metrics.find((x) => x.id === o.metric_id);
+    // A Metric that is not there (deleted) takes its Offers with it by cascade; nothing to say here.
+    if (!m) continue;
+    if (await standsBehind(m, o.created_by as string | null, members, sees)) continue;
+    if (await endOffer(workspaceId, null, o.id as string, "offer.ended")) ended++;
+  }
+  return ended;
+}
+
+/** The Offers of one Metric for its source's Metric page: live and ended, with when and why. Only for the Metric Owner and the
+ * Workspace Owners who see the Metric (all its Offers) and for an Offer's maker (their own); empty for everyone else, so no Offer
+ * data is sent to anyone else. Ends first the Offers D3 no longer serves, so the list shows them as ended. */
+export async function listOffersOfMetric(actor: Actor, metricId: number): Promise<OfferOfMetric[]> {
+  const role = await memberRole(actor);
+  if (!role || !Number.isSafeInteger(metricId)) return [];
+  const all = await getMetrics(actor.workspaceId);
+  const metric = all.find((m) => m.id === metricId);
+  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, all)).has(metric.id)) return [];
+  const all_ = role === "owner" || metric.owner_id === actor.personId;
+  await endLostOffers(actor.workspaceId, metric.id);
+  let q = db().from("offers").select("id, target_workspace_id, created_by, created_at, withdrawn_at").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metric.id).order("created_at", { ascending: false });
+  if (!all_) q = q.eq("created_by", actor.personId);
+  const { data, error } = await q;
+  if (error) throw new Error(READ_FAILED);
+  if (!data?.length) return [];
+  const targets = await workspaceRows([...new Set(data.map((o) => o.target_workspace_id as string))]);
+  // How each ended Offer ended, from the source's own Audit Log (the kind and the Metric are plain; the Offer's id is in the sealed details).
+  const ended = data.filter((o) => o.withdrawn_at !== null);
+  const how = new Map<string, "offer.withdrawn" | "offer.ended">();
+  if (ended.length) {
+    const events = await db().from("audit_events").select("id, kind, details").eq("workspace_id", actor.workspaceId).eq("object_type", "metric").eq("object_id", String(metric.id)).in("kind", ["offer.withdrawn", "offer.ended"]);
+    if (events.error) throw new Error(READ_FAILED);
+    for (const e of await openRows("audit_events", actor.workspaceId, (events.data ?? []) as Row[])) {
+      const id = (e.details as Row | null)?.offer;
+      if (typeof id === "string") how.set(id, e.kind as "offer.withdrawn" | "offer.ended");
+    }
+  }
+  return data.map((o): OfferOfMetric => {
+    const target = targets.get(o.target_workspace_id as string);
+    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at) };
+    if (o.withdrawn_at === null) return { ...base, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
+    const kind = how.get(o.id as string);
+    // No entry (the log is kept for a limited time): switching Accepts Offers off is the one way that ends Offers without one.
+    const reason: OfferEndedReason = kind === "offer.ended" ? "maker_lost_right" : kind === "offer.withdrawn" ? "withdrawn" : target?.accepts_offers === true ? "withdrawn" : "target_stopped_accepting";
+    return { ...base, state: "ended", endedAt: String(o.withdrawn_at), endedBecause: OFFER_ENDED_WORDS[reason] };
+  });
+}
+
+/** After a hand-over: ends the Offers the old owner's hand-over leaves unserved (D3) and tells the new Metric Owner how many, in
+ * their own way. Never fails the hand-over: the read function refuses those Offers anyway. */
+export async function offersAfterHandOver(workspaceId: string, metric: { id: number; name: string; slug: string }, newOwnerId: string, senderId: string): Promise<void> {
+  try {
+    const ended = await endLostOffers(workspaceId, metric.id);
+    if (!ended) return;
+    await deliverNotice(workspaceId, { recipientId: newOwnerId, senderId, subject: `${ended === 1 ? "An Offer" : `${ended} Offers`} of ${metric.name} ended`, text: `${metric.name} is yours now, so ${ended === 1 ? "the Offer" : "the Offers"} of it to other Workspaces made by the previous owner ended with the hand-over. The other Workspaces lost it. You can offer it again from its page.`, link: `/metrics/${metric.slug}?tab=settings`, quiet: true });
+  } catch {
+    console.error("Offers: could not end the Offers after a hand-over");
+  }
+}

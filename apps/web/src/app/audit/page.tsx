@@ -49,6 +49,11 @@ const followed = (d: Record<string, unknown>) => (d.followed === "default" ? "fr
 /** A screen link sent through a Connector: the screen, and what became of it. */
 const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
 
+/** Offers (spec 0088): the other Workspace's name and, in the target's log, the Metric's name: what an Offered Metric shows its members anyway. */
+function offerDetail(kind: string, d: Record<string, unknown>): string {
+  return kind === "offer.received" || kind === "offer.received_ended" ? `${String(d.metric ?? "a Metric")}, from ${String(d.from ?? "another Workspace")}` : d.to ? `to ${String(d.to)}` : "";
+}
+
 function detailText(e: AuditEvent, nameOf: (id: string) => string | undefined): string {
   const d = e.details;
   const role = (r: unknown) => ROLE[String(r)] ?? String(r);
@@ -190,7 +195,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                       {e.label}
                       {object && <> {e.objectType && e.objectId ? <Link href={`/audit${query(filter, { type: e.objectType, id: e.objectId })}`} className={cn(TAP, e.hidden && "italic text-muted-foreground")}>{object}</Link> : object}</>}
                     </TableCell>
-                    <TableCell className="whitespace-normal px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{detailText(e, (id) => named.get(id) ?? everyone.get(id))}</TableCell>
+                    <TableCell className="whitespace-normal px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{e.kind.startsWith("offer.") ? offerDetail(e.kind, e.details) : detailText(e, (id) => named.get(id) ?? everyone.get(id))}</TableCell>
                   </TableRow>
                 );
               })}
