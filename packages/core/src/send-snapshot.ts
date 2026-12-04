@@ -11,6 +11,7 @@
 // the dashboard reaches them). It never makes a Share (that would show every Metric on the dashboard) and never a View
 // Link (that shows the whole Snapshot to whoever holds it). The owner must still be able to take a Snapshot of the
 // dashboard now (`mayTakeSnapshot`); if not, nothing is taken and the owner is told, in words that name no dashboard.
+import { NEEDS_COMPUTER, withComputerNote } from "./computer-note";
 import { addDays, format, parseISO } from "date-fns";
 import type { Actor } from "./actor";
 import { getShares, visibleDashboards } from "./access";
@@ -59,7 +60,7 @@ async function claim(ws: string, workflowId: number, step: string, period: strin
 /** Tells the Workflow's owner something about the step, once for each reason and period. */
 async function noteOnce(ws: string, wf: Pick<Workflow, "id" | "name" | "owner_id">, reason: keyof typeof NOTE, period: string, text: string): Promise<void> {
   if ((await claim(ws, wf.id, NOTE[reason], period, "snapshot_note")) === null) return;
-  await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step`, text, link: `/workflows?id=${wf.id}` });
+  await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step`, text: withComputerNote(text), link: `/workflows?id=${wf.id}` });
 }
 
 /** Checks a period after something that may have finished it changed, and sends what its Workflow sends then. Never
@@ -157,7 +158,7 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
       const text = why === "open" ? `${ids.length} ${ids.length === 1 ? "person" : "people"} could not open ${dash.name} (${names.join(", ")}): share it with them and they get the next one.`
         : why === "today" ? `${ids.length} ${ids.length === 1 ? "person" : "people"} did not get the link to ${dash.name} (${names.join(", ")}): over today's limit of messages.`
         : `${ids.length} ${ids.length === 1 ? "person" : "people"} did not get the link to ${dash.name} (${names.join(", ")}): a Send Snapshot step sends to ${TELL_PEOPLE_PER_STEP} people at most.`;
-      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: ${ids.length} not sent the Snapshot`, text, link: why === "open" ? `/dashboards/${dash.id}` : `/workflows?id=${wf.id}` });
+      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: ${ids.length} not sent the Snapshot`, text: why === "open" ? text : withComputerNote(text), link: why === "open" ? `/dashboards/${dash.id}` : `/workflows?id=${wf.id}` });
     }
   } finally {
     // The claim is made, so what was sent is written whatever happens while sending.
@@ -210,7 +211,7 @@ export async function runSendSnapshot(ws: string, wf: Workflow, metrics: Metric[
   if (!when.ok) {
     // The checklist's note says the same and is told once for both.
     if (!hasChecklist && (await claim(ws, wf.id, "paused", NO_PERIOD, "paused")) !== null) {
-      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step waits`, text: `The Send Snapshot step of the Workflow ${wf.name} waits: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. It goes on when its Metrics agree on a period.`, link: `/workflows?id=${wf.id}` });
+      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step waits`, text: `The Send Snapshot step of the Workflow ${wf.name} waits: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. It goes on when its Metrics agree on a period.` + `\n\n${NEEDS_COMPUTER}`, link: `/workflows?id=${wf.id}` });
     }
     return [];
   }
