@@ -168,6 +168,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // A person, key, address, file or fetch outside the demo: a profile, a Feed or Access Key, a View Link, a Calendar
   // Link, a Pack, a View Design, a Theme file, feedback filed on GitHub.
   "reaches-outside": [
+    // Ask again sends a message to a colleague; the demo asks nobody (spec 0080).
+    "home-stuck-actions:askAgain",
     "settings/release-lists/actions:addMetric",
     "settings/release-lists/actions:checkDomain",
     "settings/release-lists/actions:revokeAccess",

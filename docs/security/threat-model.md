@@ -328,6 +328,15 @@ Home lists, apart from what is counted, missed targets of Metrics the person own
 - **The write takes one opaque key.** Its shape and length are checked, then it must be one of the items this person is shown right now; a key for a Metric or Alert that is not theirs or not seen, or a miss that has since changed, is refused in the same words. A new miss or firing has another key and shows again. A person keeps at most 1000 (counted in the database under a lock); the rows go when the person leaves the Workspace or is erased (`person_references`).
 - **Not covered:** a Metric Owner whose Metric a Share has since ended is no longer shown it; their old dismissal rows stay until the Metric goes, and name nothing.
 
+### Home's Stuck with others and Ask again (spec 0080)
+
+Home lists, for an Owner or Admin, who is late with a number of a Metric they own, with **Ask again**. The harms to prevent: a Member or Guest seeing who owes what, an Owner learning about Metrics that are not theirs, and a button that lets anyone message anybody or flood a person.
+
+- **The read** (`home-stuck.ts`, over `othersOwedOnMyMetrics` in `schedule.ts`, shared with the Metrics list's chip) takes the Actor first, refuses a Feed or an Access Key, and gives an empty list to anyone who is not an Owner or Admin. It covers only Metrics the person is Metric Owner of and sees; people who left, Derived and archived Metrics are left out. The browser gets a name, a Metric name, a day count and the two ids the button needs, never an address, Token or form code.
+- **Ask again** takes a Metric id and a person id as untrusted input: shape and length are checked, then the pair must be a row the actor is shown right now; anything else is refused in the same words. It sends through `deliverPrompt`, so Quiet Hours, the person's stops and the email unsubscribe, the Trial's holds and the sending limits apply. The sender named is the actor. Refused in the demo.
+- **The ten minutes are kept on the server** per Metric and person (`ask_again_claims`, claimed in one statement, so two presses at once send one message). A press that sent nothing gives the rest back. The table is closed in the demo and its rows go with the person (`person_references`).
+- **Not covered:** an Owner or Admin who owns a Metric can ask each person on it once every ten minutes, as the Workflow's own reminders can; the ten minutes bound the repeat but not the number of people.
+
 ### Deleting your account (spec 0071)
 
 A person deletes their own account (sign-in and details; never a Workspace) in their profile settings. The harm to prevent: someone else deleting a person, a stolen session doing it unnoticed, and a Workspace left without an Owner.
