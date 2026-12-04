@@ -158,7 +158,13 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
   const actor = await currentActor();
-  const ready = tab === "analysis" ? await readyFor(actor, metric.id) : [];
+  // These reads do not depend on each other: they start together, and are awaited where the page needs them.
+  const readyP = tab === "analysis" ? readyFor(actor, metric.id) : Promise.resolve([] as Awaited<ReturnType<typeof readyFor>>);
+  const seriesValuesP = getSeriesValues([metric.id]);
+  const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
+  const createdNoteP = canEditP.then((ok) => createdNoteFor(sp.created, ok, actor, metric.id));
+  const tagsLeftOffP = sp.created ? canEditP.then((ok) => (ok ? tagsLeftOffEntry(actor, metric.id) : [])) : Promise.resolve([] as Awaited<ReturnType<typeof tagsLeftOffEntry>>);
+  const otherNamesP = tab === "settings" ? otherNamesOfMetrics(actor, [metric.id]).then((m) => m.get(metric.id) ?? []) : Promise.resolve([] as string[]);
   // Only a Metric this person sees is counted (the refusal above returns first); a number, never a person.
   void countView(actor, { kind: "metric", id: metric.id });
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
@@ -186,7 +192,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
   // Its rows are read in the Overview's own Suspense (BreakdownAside), after the headline.
-  const { targets, projections } = await getSeriesValues([metric.id]);
+  const { targets, projections } = await seriesValuesP;
   const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
   const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
@@ -200,7 +206,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
   const isOwner = metric.owner_id === viewer;
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
-  const canEdit = isOwner || (await canEditMetric(actor, metric.id));
+  const canEdit = await canEditP;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   const [promptWays, stops] = await once(() => Promise.all([tab === "settings" ? nextPromptWays(actor, metric.id) : Promise.resolve({}), askingStops(actor, metric.id)]));
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
@@ -208,9 +214,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const derivedProblem = inputsProblem(metric, named);
   // The first requests as the Outbox recorded them (owner and Editors); the entry Tags it lacks are recomputed, never read from the address.
   // Other Names are shared by everyone who sees the Metric (the core refuses one it hides), read only for the Settings tab: they show there, and fill the Edit details form of someone who may change them. Never on a View Link or in a Snapshot.
-  const otherNames = tab === "settings" ? (await otherNamesOfMetrics(actor, [metric.id])).get(metric.id) ?? [] : [];
-  const createdNote = await createdNoteFor(sp.created, canEdit, actor, metric.id);
-  const tagsLeftOff = sp.created && canEdit ? await tagsLeftOffEntry(actor, metric.id) : [];
+  const [ready, otherNames, createdNote, tagsLeftOff] = await Promise.all([readyP, otherNamesP, createdNoteP, tagsLeftOffP]);
 
   // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
   const notes = tab === "overview" ? await metricNotes(actor, metric, { history: false, rows: obs, points: all }) : null;
