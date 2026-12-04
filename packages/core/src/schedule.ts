@@ -262,15 +262,37 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
  * who are no longer in the Workspace owe nothing. `now` is for tests. */
 export async function othersValuesDue(actor: Actor, daysAhead: number, now = new Date()): Promise<Map<number, { date: string; late: boolean }>> {
   const out = new Map<number, { date: string; late: boolean }>();
-  if ((actor as { feed?: boolean }).feed || (actor as { key?: unknown }).key || typeof actor.personId !== "string") return out;
-  if (actor.role !== "owner" && actor.role !== "admin" && actor.role !== "member") return out;
+  const { asked, today } = await othersAsked(actor, daysAhead, now, "list");
+  for (const { m, due } of asked) {
+    const had = out.get(m.id);
+    if (!had || due < had.date) out.set(m.id, { date: due, late: due < today });
+  }
+  return out;
+}
+
+/** What Home's "Stuck with others" shows (spec 0080, #1678): values of Metrics the actor is Metric Owner of that somebody
+ * else is asked for and is late with or owes today, with who and the Due Date. Only an Owner or Admin gets anything, and
+ * only for Metrics they own themselves (a Member, a Guest, a key and a Feed get nothing). People who left owe nothing.
+ * Internal to the core; `now` is for tests. */
+export async function othersOwedOnMyMetrics(actor: Actor, now = new Date()): Promise<{ today: string; owed: { metricId: number; metricName: string; submitterId: string; start: string; due: string }[] }> {
+  const { asked, today } = await othersAsked(actor, 1, now, "owned-admin");
+  return { today, owed: asked.filter(({ due }) => due <= today).map(({ m, t, start, due }) => ({ metricId: m.id, metricName: m.name, submitterId: t.submitter_id, start, due })) };
+}
+
+/** The values others are asked for, within the 90 days back and `daysAhead` ahead; `scope` says whose Metrics: "list" every
+ * Metric an Owner or Admin sees and a Metric Owner's own (the Metrics list's chip), "owned-admin" only those an Owner or
+ * Admin is Metric Owner of (Stuck with others). Nobody is read for who may not see this: a Guest, a key and a Feed get nothing. */
+async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "list" | "owned-admin"): Promise<{ asked: AskedValue[]; today: string }> {
+  const base = await loadContext(actor.workspaceId, now);
+  const none = { asked: [] as AskedValue[], today: base.today };
+  if ((actor as { feed?: boolean }).feed || (actor as { key?: unknown }).key || typeof actor.personId !== "string") return none;
+  if (scope === "owned-admin" ? actor.role !== "owner" && actor.role !== "admin" : actor.role !== "owner" && actor.role !== "admin" && actor.role !== "member") return none;
   const ws = actor.workspaceId;
-  const base = await loadContext(ws, now);
   const all = await getMetrics(ws);
   const seen = await visibleMetricIds(ws, actor.personId, all);
-  const mine = (m: Metric) => actor.role === "owner" || actor.role === "admin" || m.owner_id === actor.personId;
+  const mine = (m: Metric) => (scope === "list" && (actor.role === "owner" || actor.role === "admin")) || m.owner_id === actor.personId;
   const metrics = new Map(all.filter((m) => !isArchived(m) && seen.has(m.id) && mine(m)).map((m) => [m.id, m]));
-  if (!metrics.size) return out;
+  if (!metrics.size) return none;
   const ctx: Ctx = { ...base, lo: plusDays(base.today, -OVERDUE_DAYS_BACK), hi: plusDays(base.today, daysAhead - 1) };
   const ids = [...metrics.keys()];
   const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
@@ -278,11 +300,7 @@ export async function othersValuesDue(actor: Actor, daysAhead: number, now = new
   const { data: members } = await db().from("memberships").select("user_id").eq("workspace_id", ws);
   const current = new Set((members ?? []).map((r) => r.user_id as string));
   const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, (who) => who !== actor.personId && current.has(who));
-  for (const { m, due } of asked) {
-    const had = out.get(m.id);
-    if (!had || due < had.date) out.set(m.id, { date: due, late: due < ctx.today });
-  }
-  return out;
+  return { asked, today: ctx.today };
 }
 
 /** A Metric without a Workflow has no Due Date: only its latest ended period, when it has no value, is due, on the

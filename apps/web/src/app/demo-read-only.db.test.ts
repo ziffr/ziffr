@@ -449,6 +449,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setWorkspaceProfile": { blocked: () => [{ industry: "retail", segment: null, country: "DE", currency: "EUR", employeeBand: null, revenueBand: null }] },
   "settings-actions:setEmailReminders": { blocked: () => [false] },
   "worth-a-look-actions:dismissWorthALook": { blocked: () => ["t:1:2026-01-01"] },
+  "home-stuck-actions:askAgain": { blocked: () => [1, "t-nobody"] },
   "heads-up-actions:markHeadsUpNotUseful": { blocked: () => ["moving-together:1:2"] },
   "heads-up-actions:muteHeadsUpMetric": { blocked: () => [1] },
   "heads-up-actions:unmuteHeadsUpMetric": { blocked: () => [1] },
