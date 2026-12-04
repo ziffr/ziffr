@@ -28,6 +28,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <AuthHeading title={info.trial ? `Join a trial of Ziffr: ${info.workspace}` : `Join ${info.workspace}`}>
         {info.trial ? `${info.trial.words} You are invited as ${ROLE[info.role]}.` : `${info.invitedBy ? `${info.invitedBy} invited you` : "You are invited"} as ${ROLE[info.role]}.`}
       </AuthHeading>
+      {info.asked && !wrongAddress ? <p className="mt-4 text-sm">{info.asked === 1 ? "You are asked for 1 number." : `You are asked for ${info.asked} numbers.`} Sign in with this email to see {info.asked === 1 ? "it" : "them"}.</p> : null}
       {wrongAddress ? (
         <p className="mt-6 text-sm [overflow-wrap:anywhere]">This invitation is for {info.forEmail}. Sign out and sign in with that address to accept it.</p>
       ) : (

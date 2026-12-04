@@ -4,12 +4,12 @@
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 
 /** The fixed paths Home may send someone to. */
-export type HomeRedirect = typeof FIRST_STEPS_PATH | "/setup" | null;
+export type HomeRedirect = typeof FIRST_STEPS_PATH | null;
 
-/** What is waiting for the person (an Owner's First Steps, else a Member's Setup Guide), or null to show their
- * dashboard. */
-export function homeRedirect(pending: { firstSteps: boolean; setupGuide: boolean }): HomeRedirect {
-  return pending.firstSteps ? FIRST_STEPS_PATH : pending.setupGuide ? "/setup" : null;
+/** What is waiting for the person (an Owner's First Steps), or null to show Home. A Member's Setup Guide no longer opens by
+ * itself (spec 0080 ticket 14): Home's next-step card leads to it. */
+export function homeRedirect(pending: { firstSteps: boolean }): HomeRedirect {
+  return pending.firstSteps ? FIRST_STEPS_PATH : null;
 }
 
 /** Where `/setup` sends an Owner or Admin, who have no Setup Guide: the step they asked for lives on its own page now. */
