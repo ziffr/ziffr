@@ -253,7 +253,6 @@ const CASES: Record<string, Case> = {
   "home-actions:setHome": { blocked: (i) => [i.dashboard] },
   "home-actions:tryExample": { nothing: "the demo is no trial, and the core refuses a demo actor", blocked: () => [] },
   "home-actions:removeExample": { nothing: "the demo has no trial example, and the core refuses a demo actor", blocked: (i) => [i.dashboard] },
-  "home-actions:newDashboard": { open: () => [null, form({ name: "Visitor dashboard" })] },
   "installation-actions:claimInstallation": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:addInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:removeInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
@@ -646,7 +645,6 @@ describe("with the setting in effect, a visit", () => {
     };
     const m = ids.metric;
     const dash = (await ok("canvas-actions:createDashboardNamed", "Visitor dashboard")) as number;
-    await ok("home-actions:newDashboard", null, form({ name: "Visitor dashboard 2" }));
     await ok("dashboard-template-actions:createFromDashboardTemplate", "overview", "From a template", [[m], [m], [m], [m]]);
     await ok("canvas-actions:placeWidget", dash, { type: "metric", id: m });
     const widget = await demoLatestId("widgets", { dashboard_id: dash });

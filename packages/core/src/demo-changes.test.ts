@@ -19,7 +19,7 @@ const OPENED_8 = [
 const OPENED_9 = [
   "canvas-actions:applyTemplate", "canvas-actions:createDashboardNamed", "canvas-actions:deleteSavedWidget", "canvas-actions:placeWidget", "canvas-actions:removeWidget",
   "canvas-actions:saveDashboardText", "canvas-actions:saveLayout", "canvas-actions:saveToPool", "canvas-actions:updateWidget",
-  "dashboard-template-actions:createFromDashboardTemplate", "dashboard-template-actions:saveAsDashboardTemplate", "home-actions:newDashboard",
+  "dashboard-template-actions:createFromDashboardTemplate", "dashboard-template-actions:saveAsDashboardTemplate",
   "template-actions:deleteTemplate", "template-actions:renameTemplate", "template-actions:saveTemplate",
   "theme-actions:addStandardTheme", "theme-actions:deleteTheme", "theme-actions:duplicateTheme", "theme-actions:saveTheme", "theme-actions:setDashboardFontSet", "theme-actions:setDashboardTheme",
   "version-actions:nameVersion", "version-actions:restoreVersion", "version-actions:saveNamedVersion",
