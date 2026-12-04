@@ -96,7 +96,7 @@ describe("chargeCreation", () => {
 
   it("refuses in plain words past the address's share, and past the network's", async () => {
     counts.push(demoCreationShare(DEMO_ROW_CAPS.dashboards).address + 1);
-    await expect(visit(() => chargeCreation(demo, who, "home-actions:newDashboard", SECRET))).rejects.toThrow(demoShareWords("dashboards"));
+    await expect(visit(() => chargeCreation(demo, who, "canvas-actions:createDashboardNamed", SECRET))).rejects.toThrow(demoShareWords("dashboards"));
     counts.push(1, demoCreationShare(DEMO_ROW_CAPS.decks).network + 1);
     await expect(visit(() => chargeCreation(demo, who, "deck-actions:createDeck", SECRET))).rejects.toThrow(DemoSizeRefused);
   });

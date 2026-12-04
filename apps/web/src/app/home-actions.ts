@@ -4,11 +4,8 @@
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
-import { attemptAsVisitor } from "@/lib/demo-write";
 import { setHomeDashboard } from "@ziffr/core/home";
-import { createDashboard } from "@ziffr/core/dashboards";
 import { chooseTrialExample, removeTrialExample } from "@ziffr/core/trial-example";
-import { redirect } from "next/navigation";
 
 /** Makes this dashboard the person's Home. */
 export async function setHome(dashboardId: number) {
@@ -33,14 +30,5 @@ export async function removeExample(dashboardId: number) {
     const removed = await removeTrialExample(await currentActor(), Number(dashboardId));
     revalidatePath("/", "layout");
     return removed;
-  });
-}
-
-/** Starts a new dashboard from the dashboards list and opens it (in edit mode, being empty). */
-export async function newDashboard(_previous: unknown, form: FormData) {
-  return attemptAsVisitor("home-actions:newDashboard", async () => {
-    const id = await createDashboard(await currentActor(), String(form.get("name") ?? ""));
-    revalidatePath("/", "layout");
-    redirect(`/dashboards/${id}`);
   });
 }

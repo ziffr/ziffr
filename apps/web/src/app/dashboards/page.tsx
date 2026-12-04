@@ -3,7 +3,6 @@
 // Dashboards opens the Main dashboard when the person chose one they may still open (spec 0080); `?all=1` is the list.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DashboardFromPack } from "@/components/dashboard-from-pack";
 import { Home, LayoutDashboard } from "lucide-react";
 import { getNumberStyle, getProfileMap } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
@@ -11,14 +10,10 @@ import { chosenHomeIdOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from
 import { isDemo } from "@/lib/auth";
 import { PinButton } from "@/components/pinned-dashboards";
 import { can } from "@ziffr/core/actor";
-import { newDashboard } from "@/app/home-actions";
 import { PageHeader } from "@/components/page-header";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { DashboardAccess } from "@/lib/access";
 import { dashboardTemplateChoices } from "@ziffr/core/dashboard-templates";
 import { NewDashboardButton } from "@/components/new-dashboard-dialog";
-import { AnsweredForm } from "@/components/answered-form";
 
 export default async function DashboardsPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   const actor = await currentActor();
@@ -47,18 +42,11 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
   );
   return (
     <>
-      <PageHeader title="Dashboards" sub="Watch your numbers as they come in. Dashboards opens on your Main dashboard; choose it from a dashboard’s ⋯ menu, Set as main dashboard.">
+      {/* One primary action: the window offers empty, a template or a Pack; the Gallery is linked below the list. */}
+      <PageHeader title="Dashboards">
         {can(actor, "create") && (
-          <AnsweredForm action={newDashboard} className="flex gap-2 max-md:w-full">
-            <Input name="name" required maxLength={120} placeholder="Dashboard name" aria-label="Name of the new dashboard" className="min-w-0 flex-1 md:w-60 md:flex-none" />
-            <Button type="submit">New dashboard</Button>
-          </AnsweredForm>
+          <NewDashboardButton templates={choices.templates} metrics={choices.metrics} tags={choices.tags} numberStyle={numberStyle} />
         )}
-        {can(actor, "create") && (
-          <NewDashboardButton templates={choices.templates} metrics={choices.metrics} tags={choices.tags} numberStyle={numberStyle} startWith="template" label="From a template…" variant="outline" />
-        )}
-        <DashboardFromPack />
-        <Link href="/gallery" className={buttonVariants({ variant: "outline" })}>Gallery</Link>
       </PageHeader>
       {!dashboards.length ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
@@ -72,6 +60,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
           {shared.length > 0 && <section><h2 className="mb-3 text-sm font-medium text-muted-foreground">Shared with me</h2><ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shared.map(card)}</ul></section>}
         </div>
       )}
+      <p className="mt-8 text-sm text-muted-foreground">Looking for ideas? <Link href="/gallery" className="inline-flex min-h-11 items-center underline">Browse the Gallery</Link></p>
     </>
   );
 }

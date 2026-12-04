@@ -517,7 +517,6 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   dashboards: [
     "canvas-actions:createDashboardNamed",
     "dashboard-template-actions:createFromDashboardTemplate",
-    "home-actions:newDashboard",
   ],
   widgets_per_dashboard: [
     "canvas-actions:placeWidget",

@@ -16,14 +16,9 @@ Choose **Dashboards** in the sidebar to see every dashboard you may open, in two
 
 Your Main dashboard carries a small **Main dashboard** mark. Each card has a **Pin** button at its right: it pins the dashboard to the sidebar (see [Pinning a dashboard](#pinning-a-dashboard)).
 
-At the top, if you may create dashboards:
+Your dashboards come first. If you may create dashboards, one **New dashboard** button at the top opens a window with the three ways to start: **Empty** (name it, then fill it), **A template** and **From a Pack…** (see [Creating a dashboard](#creating-a-dashboard)). If Ziffr refuses, for example because your role may no longer create, the reason shows in the window. Below the list, **Browse the Gallery** leads to the [Gallery](#gallery) of ideas.
 
-| Option | What it does |
-| --- | --- |
-| **Dashboard name** and **New dashboard** | Makes an empty dashboard with that name and opens it, ready to fill. If Ziffr refuses, for example because your role may no longer create, the reason shows below the field. |
-| **From a template…** | Opens the **New dashboard** window with **A template** chosen (see [Creating a dashboard](#creating-a-dashboard)). |
-
-If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard**, **From a template…** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Whoever may use a Pack also sees **From a Pack…** on an empty list and beside **New dashboard**, which opens [Packs](19-packs.md). The **New dashboard** window offers it as **From a Pack…** too.
+If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Whoever may use a Pack finds **From a Pack…** in the **New dashboard** window, which opens [Packs](19-packs.md).
 
 ### Your Main dashboard
 
@@ -99,7 +94,7 @@ A deck's **⋯** menu has the same **Who can see this** and **View links…** en
 
 ## Gallery
 
-**Gallery** (the button beside **New dashboard** on the Dashboards page) shows the ways to draw a Metric, so you can see what is possible before you build anything. It lists every built-in view in groups (**Views**, **Analyses**, **Findings**), each drawn with one of your own Metrics: pick it under **Show them with**, or choose **Sample data** to see made-up numbers. Views that compare Metrics (a correlation, a matrix, Drivers, a Scoreboard) use your other Metrics that share the most months with the one you picked. A view your Metric cannot fill, such as a Finding that needs a breakdown it does not have, is drawn with sample data and says so under the card. On a phone each view is drawn as wide as the screen, as a dashboard there draws it, so its labels can be read (a Scoreboard is made a little smaller so every column shows), and **Use this…** sits under the description.
+**Gallery** (the **Browse the Gallery** link below the list on the Dashboards page) shows the ways to draw a Metric, so you can see what is possible before you build anything. It lists every built-in view in groups (**Views**, **Analyses**, **Findings**), each drawn with one of your own Metrics: pick it under **Show them with**, or choose **Sample data** to see made-up numbers. Views that compare Metrics (a correlation, a matrix, Drivers, a Scoreboard) use your other Metrics that share the most months with the one you picked. A view your Metric cannot fill, such as a Finding that needs a breakdown it does not have, is drawn with sample data and says so under the card. On a phone each view is drawn as wide as the screen, as a dashboard there draws it, so its labels can be read (a Scoreboard is made a little smaller so every column shows), and **Use this…** sits under the description.
 
 Two ways in lead to the same cards. Start from a Metric: pick it at the top and see every view drawn with it. Start from a view: press **Use this…** on a card, choose the Metric (or Metrics) in the dialog, then choose where it goes: one of the dashboards you may change, or **A new dashboard with it**. The widget lands as an independent copy, like one added with [Add widget](#adding-a-widget), which draws the same cards. Only Metrics you can see are offered. In the demo adding works only where visitors may change it (see Trying dashboards in the demo); otherwise it is refused ("The demo can't be changed").
 

@@ -19,7 +19,7 @@ This is the survey behind [spec 0051](0051-interactive-demo.md), read from the c
 
 | Kind of change | Server actions | Today | Risk if opened | Recommendation |
 | --- | --- | --- | --- | --- |
-| Create a dashboard | `canvas-actions:createDashboardNamed`, `home-actions:newDashboard`, `dashboard-template-actions:createFromDashboardTemplate` | DB | spam (a name in everyone's list), growth | **open with limits**: 25 made by visitors at once, name 80 characters |
+| Create a dashboard | `canvas-actions:createDashboardNamed`, `dashboard-template-actions:createFromDashboardTemplate` | DB | spam (a name in everyone's list), growth | **open with limits**: 25 made by visitors at once, name 80 characters |
 | Rename a dashboard, change its words | `canvas-actions:saveDashboardText` | DB | spam on a seeded dashboard everyone opens; broken seed | **open with limits**: a visitor's own dashboards only; a seeded dashboard keeps its words |
 | Place, move, resize, retitle, remove widgets; apply a Widget Template | `canvas-actions:placeWidget`, `saveLayout`, `updateWidget`, `applyTemplate`, `removeWidget` | DB | broken seed (the home dashboard emptied), growth | **open with limits**: 40 widgets per dashboard; the Showcase dashboards (spec 0051) refuse |
 | Save a widget to the Pool, delete a saved widget | `canvas-actions:saveToPool`, `deleteSavedWidget` | DB | growth | **open with limits**: 50 saved by visitors |
