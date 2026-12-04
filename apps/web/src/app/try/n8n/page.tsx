@@ -16,7 +16,7 @@ export default async function TrialN8nPage() {
   // Only the Test Metric's name and slug and the key's prefix and last day reach the browser, never a secret.
   return (
     <>
-      <PageHeader title="A key for n8n" sub="Send values to your trial from n8n or any program. The key works until your trial ends." />
+      <PageHeader title="A key for n8n" keepOnPhone sub="Send values to your trial from n8n or any program. The key works until your trial ends." />
       <N8nKey siteUrl={SITE_URL} metric={found.metric} feedKey={found.key} />
     </>
   );

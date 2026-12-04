@@ -26,7 +26,7 @@ export default async function ShareProposalPage({ params }: { params: Promise<{ 
   return (
     <div className="mx-auto max-w-3xl">
       <Link href="/schedule" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
-      <PageHeader title={proposalTitle(p)} sub="An assistant or program prepared this. Nothing is shared and nothing is sent until you confirm here." />
+      <PageHeader title={proposalTitle(p)} keepOnPhone sub="An assistant or program prepared this. Nothing is shared and nothing is sent until you confirm here." />
       <div className="stock space-y-4 rounded-[var(--radius-card)] p-5">
         <ProposalFacts p={p} />
         <ShareProposalButtons id={p.id} seen={previewFingerprint(preview)} closed={p.status === "open" ? null : p.status === "expired" ? "This proposal ran out after 7 days. Ask the assistant to prepare it again." : p.status === "confirmed" ? (p.emailState === "failed" ? "You confirmed this, but the email could not be sent." : "You confirmed this.") : "You declined this."} />

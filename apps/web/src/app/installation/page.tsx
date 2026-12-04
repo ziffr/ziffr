@@ -128,7 +128,7 @@ export default async function InstallationPage() {
   await prepareSetupCode({ fresh: false });
   return (
     <>
-      <PageHeader title="Claim this Installation" sub="Nobody runs this Ziffr on the page yet. Whoever can read the server's log can become its first Installation Admin." />
+      <PageHeader title="Claim this Installation" keepOnPhone sub="Nobody runs this Ziffr on the page yet. Whoever can read the server's log can become its first Installation Admin." />
       <ClaimForm />
     </>
   );

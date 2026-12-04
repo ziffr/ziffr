@@ -19,7 +19,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const status = USER_STATUS[u.status];
   return (
     <PanelShell current="users" title={<span className="flex flex-wrap items-center gap-2">{u.name || "No name yet"}<PanelBadge tone={status.tone}>{status.label}</PanelBadge>{u.installationAdmin && <PanelBadge>Installation Admin</PanelBadge>}</span>}
-      sub={<><Link href="/installation/users" className="underline underline-offset-2">All Users</Link>. Account facts only, never what is in a Workspace.</>}>
+      keepOnPhone sub={<><Link href="/installation/users" className="underline underline-offset-2">All Users</Link>. Account facts only, never what is in a Workspace.</>}>
       <div className="max-w-4xl space-y-6 text-sm">
         <section aria-labelledby="facts" className="rounded-[var(--radius-card)] border border-border p-4">
           <h2 id="facts" className="mb-2 font-medium">Facts</h2>

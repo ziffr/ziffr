@@ -21,7 +21,7 @@ export default async function FromPackPage() {
     <FormPage
       trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>New metric</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>From a Pack</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>}
       title="Metrics from a Pack"
-      sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time."
+      keepOnPhone sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time."
     >
       <div className="space-y-6">
         {packs.map((p) => <PackPicker key={p.installId} pack={p} max={PICK_METRICS_MAX} />)}

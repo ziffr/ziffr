@@ -17,7 +17,7 @@ const WHAT: [keyof Awaited<ReturnType<typeof previewWorkspaceExport>>["counts"],
 ];
 
 export default async function WorkspaceExportPage() {
-  if (await isDemo()) return (<><PageHeader title="Workspace Export" sub={SUB} /><p className="text-sm text-muted-foreground">The demo can&apos;t be exported.</p></>);
+  if (await isDemo()) return (<><PageHeader title="Workspace Export" keepOnPhone sub={SUB} /><p className="text-sm text-muted-foreground">The demo can&apos;t be exported.</p></>);
   // Someone who is not a member of this Workspace finds nothing here.
   const actor = await currentActor().catch(() => notFound());
   let preview, state;
@@ -25,7 +25,7 @@ export default async function WorkspaceExportPage() {
     [preview, state] = await Promise.all([previewWorkspaceExport(actor), workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() })]);
   } catch (e) {
     if (!(e instanceof Forbidden)) throw e;
-    return (<><PageHeader title="Workspace Export" sub={SUB} /><p className="text-sm text-muted-foreground">Only the Workspace&apos;s Owner downloads a Workspace Export.</p></>);
+    return (<><PageHeader title="Workspace Export" keepOnPhone sub={SUB} /><p className="text-sm text-muted-foreground">Only the Workspace&apos;s Owner downloads a Workspace Export.</p></>);
   }
   return (
     <>

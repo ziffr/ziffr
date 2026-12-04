@@ -15,6 +15,8 @@ For every new screen, and every change to one:
 5. **Plain words.** Use the words of the [Glossary](../../GLOSSARY.md) and none of its *Avoid* words. Explain a word the screen needs.
 6. **Visibility.** A phone gets only what that person may see, as everywhere. A smaller layout never loads more, and never takes away data or rights.
 
+7. **No intro text on a phone unless it is state or instruction.** The `sub` of `PageHeader`, `ListPage`, `FormPage` and the other templates is hidden below `sm`. A `sub` that tells the person something to act on or decide (a state, a warning, a step) sets `keepOnPhone`. Words that explained a control belong at the control (a menu entry `hint`, a field description) or in the Help panel, not in the intro.
+
 Say in the pull request what you looked at, with screenshots, and update the [user guide](../user-guide/README.md) chapter of the screen.
 
 ## Route Tiers

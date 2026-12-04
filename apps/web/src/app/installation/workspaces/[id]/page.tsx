@@ -23,7 +23,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
   const w = d.workspace;
   return (
     <PanelShell current="workspaces" title={<span className="flex flex-wrap items-center gap-2">{w.name}<KindBadges workspace={w} /></span>}
-      sub={<><Link href="/installation/workspaces" className="underline underline-offset-2">All Workspaces</Link>. Account facts only, never what it holds.</>}>
+      keepOnPhone sub={<><Link href="/installation/workspaces" className="underline underline-offset-2">All Workspaces</Link>. Account facts only, never what it holds.</>}>
       <div className="max-w-4xl space-y-6 text-sm">
         <section aria-labelledby="facts" className="rounded-[var(--radius-card)] border border-border p-4">
           <h2 id="facts" className="mb-2 font-medium">Facts</h2>

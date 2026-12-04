@@ -125,7 +125,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const filtered = Boolean(filter.person || filter.kind || filter.category || filter.objectType || filter.from || filter.to);
 
   return (
-    <ListPage title="Audit Log" sub={`Who changed what, and when. It cannot be edited; events are kept for ${await auditKeptWords()}. Times are in ${timeZone}.`} actions={<a href={`/audit/export${query(filter)}`} className={buttonVariants({ variant: "outline" })} download>Download CSV</a>}>
+    <ListPage title="Audit Log" keepOnPhone sub={`Who changed what, and when. It cannot be edited; events are kept for ${await auditKeptWords()}. Times are in ${timeZone}.`} actions={<a href={`/audit/export${query(filter)}`} className={buttonVariants({ variant: "outline" })} download>Download CSV</a>}>
       {demo && <p className="text-sm text-muted-foreground">The demo keeps no Audit Log: its people are made up and anyone may act as them.</p>}
       <form method="get" action="/audit" className="flex flex-wrap items-end gap-3 text-sm" aria-label="Filter the Audit Log">
         <label className="grid w-full min-w-0 gap-1 sm:w-auto">
