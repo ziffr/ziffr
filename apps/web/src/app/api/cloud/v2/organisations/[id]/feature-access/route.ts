@@ -3,7 +3,7 @@
 // most 4 KB checked with zod (the shapes of an account's push), the id checked against this Installation: 404, nothing written, for any other.
 import { getCloudFeatureOrganisation, setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
 import { OrganisationAccess } from "@/lib/feature-access-schemas";
-import { cloudJson, cloudRoute } from "@/lib/cloud-route";
+import { cloudBody, cloudJson, cloudRoute } from "@/lib/cloud-route";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,8 +12,7 @@ export const GET = cloudRoute(async (caller, _body, _req, ctx: Ctx) => cloudJson
 
 /** Sets the Organisation's Size and overrides, both replaced, and answers what is now set. */
 export const PUT = cloudRoute(async (caller, body, _req, ctx: Ctx) => {
-  let parsed: unknown;
-  try { parsed = JSON.parse(body); } catch { return cloudJson({ error: { code: "invalid_request", message: "The body is not valid JSON." } }, 400); }
-  const input = OrganisationAccess.parse(parsed);
+  const input = cloudBody(body, OrganisationAccess);
+  if (input instanceof Response) return input;
   return cloudJson(await setCloudFeatureOrganisation(caller, (await ctx.params).id, input));
 });

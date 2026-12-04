@@ -99,7 +99,12 @@ export async function organisationForNewWorkspace(person: { personId: string }, 
 /** The Organisation a Workspace belongs to, for a member of that Workspace who is not a Guest: id and name only. */
 export async function organisationOfWorkspace(actor: { personId: string; workspaceId: string; role: "owner" | "admin" | "member" | "guest"; key?: undefined }): Promise<OrganisationSummary> {
   if (actor.key || actor.role === "guest") throw new Forbidden("A Guest does not see the Organisation.");
-  const { data, error } = await db().from("workspaces").select("organisations(id, name)").eq("id", actor.workspaceId).single();
+  return organisationOfWorkspaceId(actor.workspaceId);
+}
+
+/** The Organisation a Workspace belongs to, by Workspace id, no actor: the caller has already decided who may ask. Id and name only. */
+export async function organisationOfWorkspaceId(workspaceId: string): Promise<OrganisationSummary> {
+  const { data, error } = await db().from("workspaces").select("organisations(id, name)").eq("id", workspaceId).single();
   const o = (data?.organisations ?? null) as unknown as { id: string; name: string } | null;
   if (error || !o) throw new Error("The Organisation could not be read.");
   return { id: o.id, name: o.name };

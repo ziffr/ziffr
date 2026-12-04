@@ -9,7 +9,7 @@ import { recordServiceEvent, assertInstallationAdmin, type InstallationActor } f
 import { cloudEnabled, CloudConflict, CloudNotFound, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
 import { billingOwnerOf } from "./billing-owner";
-import type { OrganisationSummary } from "./organisations";
+import { organisationOfWorkspaceId, type OrganisationSummary } from "./organisations";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How a key is read: on or off, or a number (such as the Recipients an Owner may tell). */
@@ -99,10 +99,7 @@ export async function payerOf(accountId: string): Promise<string>;
 export async function payerOf(workspace: { workspaceId: string }): Promise<OrganisationSummary>;
 export async function payerOf(who: string | { workspaceId: string }): Promise<string | OrganisationSummary> {
   if (typeof who === "string") return who;
-  const { data, error } = await db().from("workspaces").select("organisations(id, name)").eq("id", who.workspaceId).maybeSingle();
-  const o = (data?.organisations ?? null) as unknown as { id: string; name: string } | null;
-  if (error || !o) throw new Error("The Organisation could not be read.");
-  return { id: o.id, name: o.name };
+  return organisationOfWorkspaceId(who.workspaceId);
 }
 
 /** The account that pays for a Workspace: its recorded Billing Owner while they are still an Owner, else null (spec 0081,
@@ -111,6 +108,12 @@ export async function payerOf(who: string | { workspaceId: string }): Promise<st
 const accountOf = billingOwnerOf;
 
 type Raw = boolean | number;
+const overrideRow = (o: { key: unknown; value: unknown; reason: unknown; ends_at: unknown }) => ({ key: o.key as string, value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null });
+const sizesByName = (rows: { size: unknown; key: unknown; value: unknown }[]): Record<string, Record<string, Raw>> => {
+  const by: Record<string, Record<string, Raw>> = {};
+  for (const r of rows) (by[r.size as string] ??= {})[r.key as string] = r.value as Raw;
+  return by;
+};
 const asRaw = (v: unknown): Raw | null => (typeof v === "boolean" || typeof v === "number" ? v : null);
 
 /** One account's access to a key, as Ziffr Cloud pushed it. Without Ziffr Cloud every feature is on. */
@@ -222,26 +225,33 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
 /** What Ziffr Cloud sets for one account: its Size (or none) and its overrides, each with a reason and an end. */
 export type CloudFeatureAccountInput = { account: string; size: string | null; overrides: { key: string; value: boolean | number; reason: string; endsAt: string | null }[] };
 
-/** Ziffr Cloud sets one account's Size and overrides; both are replaced. An account that does not exist is
- * CloudNotFound. Unknown keys or values that do not fit are refused, nothing saved. */
-export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudFeatureAccountInput): Promise<void> {
-  const size = input.size === null ? null : sizeName(input.size);
-  if (input.overrides.length > MAX_KEYS) throw new Error("Too many overrides.");
+/** Refuses overrides that do not fit: a value outside its key, a key twice, a reason that is not plain text, an end that is not a time. */
+function checkOverrides(overrides: CloudFeatureAccountInput["overrides"]): void {
   const seen = new Set<string>();
-  for (const o of input.overrides) {
+  for (const o of overrides) {
     if (!featureValueFits(o.key, o.value)) throw new InvalidFeatureInput(`The value of ${o.key} does not fit.`);
     if (seen.has(o.key)) throw new InvalidFeatureInput(`${o.key} is named twice.`);
     seen.add(o.key);
     if (!o.reason.trim() || o.reason.length > 200 || /[\u0000-\u001f\u007f<>]/.test(o.reason)) throw new InvalidFeatureInput("A reason is plain text of 1 to 200 characters.");
     if (o.endsAt !== null && Number.isNaN(Date.parse(o.endsAt))) throw new InvalidFeatureInput("endsAt is a time or null.");
   }
+}
+
+const trimmedOverride = (o: CloudFeatureAccountInput["overrides"][number]) => ({ key: o.key, value: o.value, reason: o.reason.trim(), endsAt: o.endsAt });
+
+/** Ziffr Cloud sets one account's Size and overrides; both are replaced. An account that does not exist is
+ * CloudNotFound. Unknown keys or values that do not fit are refused, nothing saved. */
+export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudFeatureAccountInput): Promise<void> {
+  const size = input.size === null ? null : sizeName(input.size);
+  if (input.overrides.length > MAX_KEYS) throw new Error("Too many overrides.");
+  checkOverrides(input.overrides);
   const person = await db().from("profiles").select("id").eq("id", input.account).maybeSingle();
   if (person.error) throw new Error("The account could not be read.");
   if (!person.data) throw new CloudNotFound();
   // One transaction (a function in the database): the account is never left half replaced.
   const { error } = await db().rpc("feature_access_set_account", {
     p_person: input.account, p_size: size,
-    p_overrides: input.overrides.map((o) => ({ key: o.key, value: o.value, reason: o.reason.trim(), endsAt: o.endsAt })),
+    p_overrides: input.overrides.map(trimmedOverride),
   });
   if (error) throw new Error("The account could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.account_set", input.account);
@@ -271,14 +281,7 @@ async function knownOrganisation(id: string): Promise<string> {
 export async function setCloudFeatureOrganisation(caller: CloudCaller, organisationId: string, input: CloudFeatureOrganisationInput): Promise<CloudFeatureOrganisation> {
   const size = input.size === null ? null : sizeName(input.size);
   if (input.overrides.length > MAX_KEYS) throw new InvalidFeatureInput("Too many overrides.");
-  const seen = new Set<string>();
-  for (const o of input.overrides) {
-    if (!featureValueFits(o.key, o.value)) throw new InvalidFeatureInput(`The value of ${o.key} does not fit.`);
-    if (seen.has(o.key)) throw new InvalidFeatureInput(`${o.key} is named twice.`);
-    seen.add(o.key);
-    if (!o.reason.trim() || o.reason.length > 200 || /[\u0000-\u001f\u007f<>]/.test(o.reason)) throw new InvalidFeatureInput("A reason is plain text of 1 to 200 characters.");
-    if (o.endsAt !== null && Number.isNaN(Date.parse(o.endsAt))) throw new InvalidFeatureInput("endsAt is a time or null.");
-  }
+  checkOverrides(input.overrides);
   // An implicit Organisation is refused with a conflict (409) before anything else; knownOrganisation then hides it as not found elsewhere.
   const wanted = String(organisationId ?? "").toLowerCase();
   if (UUID.test(wanted)) {
@@ -289,7 +292,7 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   const id = await knownOrganisation(organisationId);
   const { error } = await db().rpc("feature_access_set_organisation", {
     p_organisation: id, p_size: size,
-    p_overrides: input.overrides.map((o) => ({ key: o.key, value: o.value, reason: o.reason.trim(), endsAt: o.endsAt })),
+    p_overrides: input.overrides.map(trimmedOverride),
   });
   if (error) throw new Error("The Organisation could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.organisation_set", id);
@@ -304,7 +307,7 @@ export async function getCloudFeatureOrganisation(_caller: CloudCaller, organisa
     db().from("feature_access_organisation_overrides").select("key, value, reason, ends_at").eq("organisation_id", id).order("key"),
   ]);
   if (org.error || overs.error) throw new Error("Feature access could not be read.");
-  return { organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map((o) => ({ key: o.key as string, value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null })) };
+  return { organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map(overrideRow) };
 }
 
 /** One page of what Ziffr Cloud set by Organisation, for reconciling: every Size's values and, by Organisation id, its Size and overrides. */
@@ -328,13 +331,12 @@ export async function cloudFeatureAccessByOrganisation(_caller: CloudCaller, pag
   const ids = rows.slice(0, size).map((r) => r.organisation_id as string);
   const overs = ids.length ? await db().from("feature_access_organisation_overrides").select("organisation_id, key, value, reason, ends_at").in("organisation_id", ids).order("key") : { data: [], error: null };
   if (overs.error) throw new Error("Feature access could not be read.");
-  const bySize: CloudFeatureOrganisationsPage["sizes"] = {};
-  for (const r of sizes.data ?? []) (bySize[r.size as string] ??= {})[r.key as string] = r.value as Raw;
+  const bySize = sizesByName(sizes.data ?? []);
   return {
     sizes: bySize,
     items: ids.map((id, i) => ({
       organisation: id, size: (rows[i].size as string | null) ?? null,
-      overrides: (overs.data ?? []).filter((o) => o.organisation_id === id).map((o) => ({ key: o.key as string, value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null })),
+      overrides: (overs.data ?? []).filter((o) => o.organisation_id === id).map(overrideRow),
     })),
     next: rows.length > size ? ids[size - 1] : null,
   };
@@ -358,13 +360,12 @@ export async function cloudFeatureAccess(_caller: CloudCaller, page: { after?: s
   const ids = rows.slice(0, size).map((r) => r.person_id as string);
   const overs = ids.length ? await db().from("feature_access_overrides").select("person_id, key, value, reason, ends_at").in("person_id", ids).order("key") : { data: [], error: null };
   if (overs.error) throw new Error("Feature access could not be read.");
-  const bySize: CloudFeatureAccessPage["sizes"] = {};
-  for (const r of sizes.data ?? []) (bySize[r.size as string] ??= {})[r.key as string] = r.value as Raw;
+  const bySize = sizesByName(sizes.data ?? []);
   return {
     sizes: bySize,
     items: rows.slice(0, size).map((r) => ({
       account: r.person_id as string, size: (r.size as string | null) ?? null,
-      overrides: (overs.data ?? []).filter((o) => o.person_id === r.person_id).map((o) => ({ key: o.key as string, value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null })),
+      overrides: (overs.data ?? []).filter((o) => o.person_id === r.person_id).map(overrideRow),
     })),
     next: rows.length > size ? ids[size - 1] : null,
   };

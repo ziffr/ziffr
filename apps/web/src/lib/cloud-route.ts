@@ -40,3 +40,18 @@ export function cloudRoute<C>(handler: (caller: CloudCaller, body: string, req: 
     }
   };
 }
+
+const PageQuery = z.object({ after: z.string().uuid().optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }).strict();
+
+/** The `after` (an id) and `limit` (1 to 100, default 50) of a Cloud list call; anything else is a ZodError, which cloudRoute answers as 400. */
+export function cloudPageQuery(req: Request): { after: string | null; limit: number } {
+  const q = PageQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
+  return { after: q.after ?? null, limit: q.limit };
+}
+
+/** Parses a Cloud call's body as JSON and checks it with the schema: the 400 answer when it is not JSON, else the checked value. */
+export function cloudBody<T>(body: string, schema: z.ZodType<T>): T | Response {
+  let parsed: unknown;
+  try { parsed = JSON.parse(body); } catch { return cloudJson({ error: { code: "invalid_request", message: "The body is not valid JSON." } }, 400); }
+  return schema.parse(parsed);
+}
