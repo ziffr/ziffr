@@ -8,6 +8,7 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { setAcceptsOffers } from "@/app/settings-actions";
+import { OFFER_LIMITS_NOTE } from "@/app/offers-note";
 
 /** "Accepts Offers", with a switch for the Owner and the setting in words for everyone else. */
 export function AcceptsOffersForm({ on, canEdit }: { on: boolean; canEdit: boolean }) {
@@ -21,7 +22,7 @@ export function AcceptsOffersForm({ on, canEdit }: { on: boolean; canEdit: boole
   });
   const title = "Accepts Offers";
   const description = "Lets other Workspaces of your Organisation offer this one chosen Metrics. People here can then read the numbers, never change them. Off by default. Switching it off ends every Offer to this Workspace at once; an Offer that has ended never comes back, it has to be made again.";
-  const note = "What this does not stop: a person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand.";
+  const note = OFFER_LIMITS_NOTE;
   if (!canEdit) return <SettingsSection title={title} description={description}><p className="text-sm">Offers to this Workspace are {on ? "accepted" : "not accepted"}. Only an Owner changes this.</p></SettingsSection>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(); }}>

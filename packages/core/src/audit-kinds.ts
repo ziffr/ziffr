@@ -147,6 +147,13 @@ export const AUDIT_KINDS = {
   "workspace.retention_default_set": "set the Workspace's default Retention",
   "workspace.attainment_method_changed": "changed how the workspace computes Attainment",
   "workspace.quick_add_changed": "switched Quick add on or off",
+  // Offers (spec 0088): the source's log names the Metric and the target; the target's log names the Metric and the source,
+  // which an Offered Metric shows its members anyway, and never the person who made it (another Workspace's member).
+  "offer.made": "offered the Metric to another Workspace of the Organisation",
+  "offer.withdrawn": "withdrew an Offer of the Metric",
+  "offer.ended": "saw an Offer of the Metric end, because the person who made it no longer may offer it,",
+  "offer.received": "offered a Metric to",
+  "offer.received_ended": "ended an Offer of a Metric to",
   "workspace.accepts_offers_changed": "switched Accepts Offers on or off for the Workspace",
   "workspace.settable_limit_changed": "changed a limit of the workspace",
   "person.settable_limit_changed": "changed a limit of their own",
@@ -192,7 +199,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 /** The groups of kinds the page filters by, each with its label. */
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
-  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", metric: "Metrics", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
+  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", metric: "Metrics", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
   workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 

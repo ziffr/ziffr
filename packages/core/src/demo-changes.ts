@@ -338,6 +338,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setAttainmentMethod",
     "settings-actions:setQuickAdd",
     "settings-actions:setAcceptsOffers",
+    "offer-actions:makeOffer",
+    "offer-actions:withdrawOffer",
     "settings-actions:setEmailReminders",
     "settings-actions:setMyQuietHours",
     "settings-actions:setMyBusinessFunction",

@@ -1,0 +1,73 @@
+"use client";
+// Offers of one Metric, on its page (GLOSSARY: Offer, Offered Metric; spec 0088 ticket 4): who it is offered to, and ended Offers
+// with their reason, for the Metric Owner, Owners and the person who made an Offer. The page sends this only to people who may see
+// it; the core checks again on every call. Making an Offer needs Offers switched on for the Installation; withdrawing never does.
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { shown, unwrap } from "@/lib/action-error";
+import { PageCard } from "@/components/page-templates";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
+import { makeOffer, withdrawOffer } from "@/app/offer-actions";
+import { OFFER_LIMITS_NOTE } from "@/app/offers-note";
+
+type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null };
+
+/** The Offers card: the list, the picker with "Offer", and "Withdraw" per standing Offer. `targets` is empty when none can be made. */
+export function OffersSection({ metricId, metricName, offers, targets, canMake }: { metricId: number; metricName: string; offers: OfferRow[]; targets: { id: string; name: string }[]; canMake: boolean }) {
+  const [to, setTo] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const day = (iso: string) => iso.slice(0, 10);
+  const offer = () => start(async () => {
+    try {
+      const r = unwrap(await makeOffer(metricId, to));
+      toast.success(r.status === "already" ? "Already offered" : "Offered");
+      setTo(""); router.refresh();
+    } catch (err) { toast.error("Not offered", { description: shown(err) }); }
+  });
+  const withdraw = (id: string, name: string) => start(async () => {
+    try {
+      unwrap(await withdrawOffer(id));
+      toast.success(`Withdrawn from ${name}`);
+      router.refresh();
+    } catch (err) { toast.error("Not withdrawn", { description: shown(err) }); }
+  });
+  return (
+    <PageCard title="Offers">
+      <div className="flex flex-col gap-3 text-sm">
+        <p className="text-muted-foreground">An Offer lets another Workspace of your Organisation that accepts Offers read this Metric. Its people can read the numbers, never change them. Withdrawing ends it for good; to offer again, make a new Offer.</p>
+        {offers.length === 0 ? <p>Not offered to any Workspace.</p> : (
+          <ul className="flex flex-col gap-2">
+            {offers.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b pb-2 last:border-b-0">
+                <span className="min-w-0 break-words">
+                  <span className="font-medium">{o.targetName}</span>
+                  <span className="block text-muted-foreground">
+                    {o.state === "live" && `Offered ${day(o.madeAt)}`}
+                    {o.state === "paused" && `Paused while ${metricName} is archived (offered ${day(o.madeAt)})`}
+                    {o.state === "ended" && `${o.endedBecause ?? "Ended"}, ${o.endedAt ? day(o.endedAt) : ""} (offered ${day(o.madeAt)})`}
+                  </span>
+                </span>
+                {o.state !== "ended" && <Button size="sm" variant="outline" disabled={pending} onClick={() => withdraw(o.id, o.targetName)} aria-label={`Withdraw the Offer of ${metricName} to ${o.targetName}`}>Withdraw</Button>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canMake && (targets.length === 0
+          ? <p className="text-muted-foreground">No Workspace of your Organisation can take an Offer of this Metric right now.</p>
+          : (
+            <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (to) offer(); }}>
+              <NativeSelect aria-label="Offer this Metric to" value={to} disabled={pending} onChange={(e) => setTo(e.target.value)}>
+                <option value="">Offer this Metric to…</option>
+                {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </NativeSelect>
+              <Button type="submit" disabled={pending || !to}>{pending ? "Working…" : "Offer"}</Button>
+            </form>
+          ))}
+        <p className="text-xs text-muted-foreground">{OFFER_LIMITS_NOTE}</p>
+      </div>
+    </PageCard>
+  );
+}

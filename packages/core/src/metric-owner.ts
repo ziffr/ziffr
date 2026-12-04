@@ -9,6 +9,7 @@ import { refuseInDemo } from "./demo";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
 import { deliverNotice } from "./deliveries";
+import { offersAfterHandOver } from "./offers";
 import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { withheldDerived } from "./derived-owner";
@@ -57,6 +58,8 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   const lose = "If a Share of theirs on it ends, their Derived Metrics, Alerts and Personal Webhooks on it stop.";
   await deliverNotice(ws, { recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? fromName : byName} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${fromName} stays on as Editor. ${lose}`, link, quiet: true });
   if (actor.personId !== from) await deliverNotice(ws, { recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${toName}`, text: `${byName} handed the Metric ${m.name} over to ${toName}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
+  // Offers the previous owner made of it end with the hand-over (spec 0088, D3); the new owner is told. Never fails the hand-over.
+  await offersAfterHandOver(ws, { id: m.id as number, name: m.name as string, slug: m.slug as string }, toId, actor.personId);
 }
 
 /** The Members who could take this Metric over, for the hand-over form: empty unless the actor may hand it over. Names only. */

@@ -52,6 +52,9 @@ vi.mock("@ziffr/core/metric-owner", () => ({ handOverChoices: async () => [] }))
 vi.mock("@ziffr/core/feed-template-download", () => ({ feedTemplates: () => [] }));
 vi.mock("@ziffr/core/who-submits", () => ({ submitterChoices: async () => [] }));
 vi.mock("@ziffr/core/value-notes", () => ({ periodValueNotes: async () => null, currentValueNotes: async () => ({}) }));
+// The Offers section (spec 0088) asks the Installation gate and the database on the Settings tab; the gate is off here.
+vi.mock("@ziffr/core/accepts-offers", () => ({ offersAreOn: async () => false }));
+vi.mock("@ziffr/core/offers", () => ({ listOfferTargets: async () => [], listOffersOfMetric: async () => [] }));
 
 /** Every string in what an element tree is given. A part that takes the resolver is worked out on the server (a function
  * cannot be handed to a browser), so what it takes stays there. */
