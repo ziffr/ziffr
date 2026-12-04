@@ -81,6 +81,7 @@ export const ROUTE_TIERS = {
   "/installation/messaging-limits": "desktop-first",
   "/installation/security/administrators": "desktop-first",
   "/installation/security/keys": "desktop-first",
+  "/installation/security/second-factor": "desktop-first",
   "/installation/security/practice": "desktop-first",
   "/installation/trials": "desktop-first",
   "/installation/usage": "desktop-first",

@@ -8,9 +8,11 @@ import { db } from "./db";
 import { isAddress } from "./mail";
 import { installationHref } from "./admin-address";
 import { wellFormed } from "./announcement-rules";
+import { adminMfaSetting, secondFactorState, type Assurance } from "./admin-second-factor-rules";
+import { auditAddress } from "./installation-address";
 
 /** A signed-in person acting on the Installation, outside any Workspace. Every function here checks who they are. */
-export type InstallationActor = Pick<Actor, "personId">;
+export type InstallationActor = Pick<Actor, "personId"> & { assurance?: Assurance | null };
 
 /** Wrong setup codes one person may enter in an hour. The code has 80 random bits, so this stops a flood, not luck. */
 export const SETUP_CODE_TRIES_PER_HOUR = 5;
@@ -60,9 +62,17 @@ export async function isInstallationAdmin(actor: InstallationActor): Promise<boo
   return Boolean(person?.auth_user_id && person.email && named.includes(person.email.toLowerCase()));
 }
 
-/** Refuses anyone who is not an Installation Admin; callers answer "not found", so the page does not show it exists. */
+/** Refuses anyone who is not an Installation Admin; callers answer "not found", so the page does not show it exists. Where the
+ * Second Factor is required (ZIFFR_ADMIN_MFA, spec 0084 B3) it also refuses a session without a verified code, and an
+ * Installation Admin whose pages are locked after too many wrong codes. The assurance comes from the authentication service,
+ * set by the web app; a caller that gives none is refused there. */
 export async function assertInstallationAdmin(actor: InstallationActor): Promise<void> {
   if (!(await isInstallationAdmin(actor))) throw new Forbidden("Only Installation Admins may do this.");
+  if (adminMfaSetting() === "off") return;
+  if (secondFactorState(actor.assurance, "required") !== "ok") throw new Forbidden("A second factor is needed.");
+  const { data, error } = await db().rpc("second_factor_locked_until", { p_person: String(actor.personId).slice(0, 64) });
+  // A database that does not answer opens nothing.
+  if (error || (data && new Date(data as string).getTime() > Date.now())) throw new Forbidden("The Installation pages are locked for a while.");
 }
 
 /** Whether the Installation has an Installation Admin: someone added on the page, or addresses named on the server.
@@ -108,6 +118,8 @@ export async function claimInstallation(actor: InstallationActor, code: string):
   // A made-up demo person or a Contact has no sign-in, so it never runs an Installation.
   if (!person?.auth_user_id) throw new Forbidden("Sign in first.");
   if (serverAdminAddresses().length) throw new Error("This Installation's admins are named on the server.");
+  // Where a second factor is required, whoever claims must have enrolled and verified a code first (spec 0084 B3).
+  if (secondFactorState(actor.assurance, adminMfaSetting()) !== "ok") throw new Forbidden("Set up your second factor first.");
   if (typeof code !== "string" || code.length > 64) throw new Error("That is not the setup code.");
   const { data, error } = await db().rpc("claim_installation", { p_person: person.id, p_code_hash: setupCodeHash(code), p_tries_per_hour: SETUP_CODE_TRIES_PER_HOUR });
   if (error) throw new Error("The Installation could not be claimed. Try again.");
@@ -201,7 +213,8 @@ export async function recordInstallationEventStrict(by: string, kind: string, su
   const person = await personOf(by);
   const { error } = await db().from("installation_audit_events").insert({
     actor_id: String(by).slice(0, 64), actor_name: auditWords(String(person?.name ?? "Someone").trim()) || "Someone", kind, subject: subject === null ? null : auditWords(subject),
-    network_address: networkAddress ? networkAddress.slice(0, 64) : null,
+    // Only an address in the shape of one (installation-address.ts); anything else is left out rather than stored, since the audit cannot be corrected.
+    network_address: auditAddress(networkAddress),
   });
   if (error) throw error;
 }

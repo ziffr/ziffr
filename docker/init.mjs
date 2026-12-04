@@ -155,6 +155,8 @@ const files = {
     ZIFFR_SECRETS_KEY: set(env.ZIFFR_SECRETS_KEY) ? env.ZIFFR_SECRETS_KEY : kept.secretsKey,
     // Caddy adds one hop; another proxy in front of it (ZIFFR_SITE_URL without ZIFFR_DOMAIN) adds its own.
     ZIFFR_PROXY_HOPS: set(env.ZIFFR_PROXY_HOPS) ? env.ZIFFR_PROXY_HOPS : "1",
+    // Installation Admins need a code from an authenticator app too (spec 0084 B3): `required` or `off` (the default).
+    ZIFFR_ADMIN_MFA: env.ZIFFR_ADMIN_MFA?.trim().toLowerCase() === "required" ? "required" : "off",
     ...(demoFixed ? { ZIFFR_DEMO: demo } : { ZIFFR_DEMO_DEFAULT: demo }),
   },
   migrate: {
@@ -179,6 +181,10 @@ const files = {
   auth: {
     // Sign-in links make the account (ADR 0003), except in a public demo, where nobody gets one.
     GOTRUE_DISABLE_SIGNUP: demoOnly ? "true" : "false",
+    // Authenticator apps (TOTP) for the second factor of Installation Admins (spec 0084 B3). Always on, so an admin can set
+    // one up before ZIFFR_ADMIN_MFA=required makes it a must; nobody is asked for a code unless that is set.
+    GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true",
+    GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true",
     API_EXTERNAL_URL: `${siteUrl}/auth/v1`,
     GOTRUE_DB_DATABASE_URL: `postgresql://supabase_auth_admin:${encodeURIComponent(authPassword)}@db:5432/postgres`,
     GOTRUE_SITE_URL: siteUrl,

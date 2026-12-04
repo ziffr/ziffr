@@ -5,7 +5,7 @@ import { CloudNotFound } from "./cloud-api";
 import { db } from "./db";
 import { accountFeatureAccess, assertFeature, cloudFeatureAccess, FeatureUnavailable, featureAccess, featureAccessOverview, payerOf, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { Forbidden } from "./actor";
-import { workspace } from "./test/db-fixtures";
+import { AAL2, workspace } from "./test/db-fixtures";
 
 // A key made at run time: nothing here looks like a secret, and the value is never read as one.
 const KEY = "k".repeat(40);
@@ -103,10 +103,12 @@ describe("feature access", () => {
     await db().from("installation_admins").insert({ person_id: admin });
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", admin); });
     await setCloudFeatureAccount(caller, { account: owner, size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
-    const rows = await featureAccessOverview({ personId: admin });
+    // Hosted, an Installation Admin at aal1 is refused: the second factor is required wherever ZIFFR_CLOUD_KEY is set.
+    await expect(featureAccessOverview({ personId: admin, assurance: { level: "aal1", hasFactor: true, lastVerifiedAt: null } })).rejects.toThrow(/second factor/);
+    const rows = await featureAccessOverview({ personId: admin, assurance: AAL2 });
     expect(rows.map((r) => r.key).sort()).toEqual(["release_list_recipients", "release_lists"]);
     expect(rows.find((r) => r.key === "release_lists")).toMatchObject({ source: "cloud", overrides: [{ value: true, reason: "Pilot", ended: false }] });
     delete process.env.ZIFFR_CLOUD_KEY;
-    expect((await featureAccessOverview({ personId: admin })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);
+    expect((await featureAccessOverview({ personId: admin, assurance: AAL2 })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);
   });
 });

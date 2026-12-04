@@ -91,6 +91,22 @@ describe("the switches", () => {
   });
 });
 
+describe("with the Second Factor required", () => {
+  it("still lets the Installation Admin switch a way of their own Practice Workspace (no assurance there), and no one else", async () => {
+    const was = process.env.ZIFFR_ADMIN_MFA;
+    process.env.ZIFFR_ADMIN_MFA = "required";
+    try {
+      const p = await practice();
+      await switchPracticeWay(p.actor, "email", true);
+      await switchPracticeWay(p.actor, "email", false);
+      await db().from("installation_admins").delete().eq("person_id", p.me);
+      await expect(switchPracticeWay(p.actor, "email", true)).rejects.toBeInstanceOf(Forbidden);
+    } finally {
+      if (was === undefined) delete process.env.ZIFFR_ADMIN_MFA; else process.env.ZIFFR_ADMIN_MFA = was;
+    }
+  });
+});
+
 describe("email to yourself", () => {
   it("goes to the verified address, with no reply address, once switched on", async () => {
     const p = await practice();

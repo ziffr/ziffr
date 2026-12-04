@@ -8,7 +8,7 @@ import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { assertInstallationAdmin } from "./installation-admins";
+import { isInstallationAdmin } from "./installation-admins";
 import { addressIn, mailboxKey, mailOn } from "./mail";
 import { asDestination, PRACTICE_HELD, PracticeRefused, practiceFor, SELF_WAYS, verifiedSignInAddress, type SelfWay } from "./practice";
 import { slackOn } from "./slack-api";
@@ -95,7 +95,9 @@ async function off(actor: Actor, way: SelfWay): Promise<void> {
 export async function switchPracticeWay(actor: Actor, way: unknown, on: boolean): Promise<void> {
   refuseInDemo(actor);
   if (!isWay(way) || !(await itsPerson(actor))) throw new Forbidden("Only the person a Practice Workspace was made for switches this.");
-  await assertInstallationAdmin(actor);
+  // Acts only on the person's own Practice Workspace, which carries no second-factor assurance: the Installation Admin
+  // requirement stays, the aal2 check of the Installation pages does not apply here.
+  if (!(await isInstallationAdmin({ personId: actor.personId }))) throw new Forbidden("Only the person a Practice Workspace was made for switches this.");
   if (!on) {
     await off(actor, way);
   } else {
