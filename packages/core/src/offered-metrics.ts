@@ -108,13 +108,13 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
   const stored = new Map((metricRows.data ?? []).map((m) => [m.id as number, m as Row]));
   const standing = live.filter((o) => offerHolds(o.source_workspace_id as string, sources.get(o.source_workspace_id as string), targetRow, stored.get(o.metric_id as number)));
 
-  // 8. and 9. Per source Workspace: who stands behind each Offer, then the data, opened with that Workspace's key.
+  // 8. and 9. Per source Workspace: whether its maker still stands behind each Offer, then the data, opened with that Workspace's key.
   for (const sourceId of [...new Set(standing.map((o) => o.source_workspace_id as string))]) {
     const offered = standing.filter((o) => o.source_workspace_id === sourceId);
     const metrics = await getMetrics(sourceId); // opened with the source Workspace's key
     const seen = new Map<string, Promise<Set<number>>>();
     const sees = (person: string) => seen.get(person) ?? seen.set(person, visibleMetricIds(sourceId, person, metrics)).get(person)!;
-    const members = await memberRoles(sourceId, offered.flatMap((o) => [o.created_by as string | null, stored.get(o.metric_id as number)!.owner_id as string]));
+    const members = await memberRoles(sourceId, offered.map((o) => o.created_by as string | null));
     const served: Metric[] = [];
     for (const o of offered) {
       const m = metrics.find((x) => x.id === o.metric_id);
@@ -159,18 +159,17 @@ async function memberRoles(ws: string, people: (string | null)[]): Promise<Map<s
   return new Map((data ?? []).map((r) => [r.user_id as string, r.role as string]));
 }
 
-/** D3 (spec 0088): the Offer stands while someone entitled to make it still sees the Metric, checked on every read.
- * My reading: (a) its maker (`created_by`) is still a member of the source, still sees the Metric, and may still offer it
- * (a Workspace Owner, or the Metric Owner; an Admin only for a Metric they own, so an Admin who is not its owner does not
- * count); or (b) "when the offerer loses sight the Offer is shown to the Metric Owner": the Metric Owner, as it is now (after
- * a hand-over, or when the maker was erased), is a member of the source and sees it. If neither holds, nothing is served. */
+/** Who may offer a Metric: a Workspace Owner, or its current Metric Owner (an Admin only for a Metric they own). Pure; exported for tests. */
+export function mayOffer(role: string | undefined, maker: string, metricOwner: string): boolean {
+  return role !== undefined && (role === "owner" || maker === metricOwner);
+}
+
+/** D3 (spec 0088, decided 2026-12-04, as for Release Lists): an Offer is served only while its MAKER (`created_by`) still is a
+ * member of the source with the right to offer this Metric and still sees it. The current Metric Owner does not keep it alive;
+ * an erased maker (null) means not served. Checked live on every read; fails closed. */
 async function standsBehind(m: Metric, maker: string | null, members: Map<string, string>, sees: (person: string) => Promise<Set<number>>): Promise<boolean> {
-  if (maker !== null) {
-    const role = members.get(maker);
-    const entitled = role !== undefined && (role === "owner" || maker === m.owner_id);
-    if (entitled && (await sees(maker)).has(m.id)) return true;
-  }
-  return members.has(m.owner_id) && (await sees(m.owner_id)).has(m.id);
+  if (maker === null || !mayOffer(members.get(maker), maker, m.owner_id)) return false;
+  return (await sees(maker)).has(m.id);
 }
 
 /** Opens what an Offer carries for the served Metrics of one source: final values only, cut to the fields of OfferedMetric. */

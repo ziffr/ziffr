@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Actor, KeyActor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
-import { isOrdinaryWorkspace, MAX_OFFERED_METRICS, offerHolds, readOfferedMetrics } from "./offered-metrics";
+import { isOrdinaryWorkspace, MAX_OFFERED_METRICS, mayOffer, offerHolds, readOfferedMetrics } from "./offered-metrics";
 import { openRows, sealedPatch } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -220,38 +220,65 @@ describe("readOfferedMetrics", () => {
     expect((await s.read(s.mine))[s.metric.id]).toBeNull();
   });
 
-  describe("D3: someone must still stand behind the Offer", () => {
-    it("an Admin who is not the Metric Owner does not stand behind it; the Metric Owner does", async () => {
-      const s = await setup(); const admin = await s.src.person("admin");
-      await s.src.share(s.metric.id, admin);
-      await s.offer({ created_by: admin });
-      expect((await s.read(s.mine))[s.metric.id]).not.toBeNull(); // the Offer is shown to the Metric Owner
-      await s.src.dropMember(s.owner);
-      expect((await s.read(s.mine))[s.metric.id]).toBeNull(); // the Admin may not offer it, and the Metric Owner lost sight
+  describe("D3: the maker must still hold the right to offer and still see the Metric", () => {
+    const setRole = async (ws: string, person: string, role: string) => { await must(db().from("memberships").update({ role }).eq("workspace_id", ws).eq("user_id", person)); };
+
+    it("the pure rule: a Workspace Owner or the Metric Owner may offer, an Admin or Member who is not its owner may not", () => {
+      expect(mayOffer("owner", "a", "b")).toBe(true);
+      expect(mayOffer("admin", "a", "a")).toBe(true);
+      expect(mayOffer("admin", "a", "b")).toBe(false);
+      expect(mayOffer("member", "a", "b")).toBe(false);
+      expect(mayOffer(undefined, "a", "a")).toBe(false);
     });
 
-    it("an Owner who offered stands behind it only while they still see the Metric", async () => {
+    it("an Owner who made it and still holds the right: served", async () => {
+      const s = await setup(); await s.offer();
+      expect((await s.read(s.mine))[s.metric.id]).not.toBeNull();
+    });
+
+    it("the maker, a Workspace Owner, is demoted to Member: not served", async () => {
       const s = await setup(); const wsOwner = await s.src.person("owner");
       await s.src.share(s.metric.id, wsOwner);
       await s.offer({ created_by: wsOwner });
-      await s.src.dropMember(s.owner); // the Metric Owner is gone: only the Owner stands behind it
       expect((await s.read(s.mine))[s.metric.id]).not.toBeNull();
-      await s.src.unshare(s.metric.id, wsOwner); // the Owner lost sight (Share removed)
+      await setRole(s.src.id, wsOwner, "member");
       expect((await s.read(s.mine))[s.metric.id]).toBeNull();
     });
 
-    it("when the offerer lost sight, the Metric Owner carries the Offer", async () => {
+    it("the maker, an Admin who offered their OWN Metric, no longer owns it: not served, though the new Metric Owner is there", async () => {
+      const s = await setup(); const admin = await s.src.person("admin");
+      const own = await s.src.metric(admin, { name: "Admin's own" }); await s.src.value(own.id, "2026-01-01", 3);
+      await s.offer({ metric_id: own.id, created_by: admin });
+      expect((await s.read(s.mine, "member", [own.id]))[own.id]).not.toBeNull();
+      await must(db().from("metrics").update({ owner_id: s.owner }).eq("id", own.id));
+      expect((await s.read(s.mine, "member", [own.id]))[own.id]).toBeNull();
+    });
+
+    it("the maker loses sight of the Metric (Share removed): not served, though the Metric Owner still sees it", async () => {
       const s = await setup(); const wsOwner = await s.src.person("owner");
       await s.src.share(s.metric.id, wsOwner);
       await s.offer({ created_by: wsOwner });
       await s.src.unshare(s.metric.id, wsOwner);
-      expect((await s.read(s.mine))[s.metric.id]).not.toBeNull();
+      expect((await s.read(s.mine))[s.metric.id]).toBeNull();
     });
 
-    it("an Offer whose maker was erased stays with the Metric Owner", async () => {
+    it("an Admin who is not the Metric Owner never made a valid Offer: not served", async () => {
+      const s = await setup(); const admin = await s.src.person("admin");
+      await s.src.share(s.metric.id, admin);
+      await s.offer({ created_by: admin });
+      expect((await s.read(s.mine))[s.metric.id]).toBeNull();
+    });
+
+    it("the maker was erased (created_by null): not served, though the Metric Owner is there", async () => {
       const s = await setup(); await s.offer({ created_by: null });
-      expect((await s.read(s.mine))[s.metric.id]).not.toBeNull();
-      await s.src.dropMember(s.owner);
+      expect((await s.read(s.mine))[s.metric.id]).toBeNull();
+    });
+
+    it("the old reading is gone: the Metric Owner standing behind it does not keep it alive", async () => {
+      const s = await setup(); const wsOwner = await s.src.person("owner");
+      await s.src.share(s.metric.id, wsOwner);
+      await s.offer({ created_by: wsOwner });
+      await setRole(s.src.id, wsOwner, "member");
       expect((await s.read(s.mine))[s.metric.id]).toBeNull();
     });
   });
