@@ -62,6 +62,11 @@ export async function stuckWithOthers(actor: Actor, now = new Date()): Promise<S
 /** What became of a press: sent (or kept in the Outbox), or not sent with Ziffr's own words. */
 export type AskAgainResult = { ok: true } | { ok: false; note: string };
 
+/** The ten-minute rest is given back only when nothing was sent. `deliverPrompt` reports the first way that is not
+ * stopped, so "failed" can mean email failed while Slack delivered: once a Prompt exists the claim stays, or each press
+ * would message the person again. */
+export function givesBackClaim(outcome: false | { stopped?: true }): boolean { return !outcome || !!outcome.stopped; }
+
 /** Asks the person again for the value of the Metric, for the period it is late. Refused unless that pair is in the
  * actor's own Stuck with others now. Once per ten minutes per Metric and person, claimed in the database; a press that
  * sent nothing gives the rest back. Refused in the demo. `now` is for tests. */
@@ -81,8 +86,9 @@ export async function askAgain(actor: Actor, metricId: unknown, submitterId: unk
   } catch (e) {
     console.error("Ask again could not make a Prompt:", (e as Error).message);
   }
-  if (!outcome) { await release(); return { ok: false, note: "It could not be asked." }; }
-  if (outcome.stopped) { await release(); return { ok: false, note: "They stopped requests for numbers." }; }
-  if (outcome.state === "failed") { await release(); return { ok: false, note: shownReason(outcome.notSent) ?? "It could not be delivered." }; }
+  if (givesBackClaim(outcome)) await release();
+  if (!outcome) return { ok: false, note: "It could not be asked." };
+  if (outcome.stopped) return { ok: false, note: "They stopped requests for numbers." };
+  if (outcome.state === "failed") return { ok: false, note: shownReason(outcome.notSent) ?? "It could not be delivered." };
   return { ok: true };
 }
