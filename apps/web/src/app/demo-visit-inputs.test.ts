@@ -21,6 +21,7 @@ const INPUTS: Record<string, { file: string; checks: string[]; why: string }> = 
   "connector-actions:askForMissingValues": { file: "connector-actions.ts", checks: ["workflowRun: true"], why: "no input" },
   "connector-actions:sendDueReminders": { file: "connector-actions.ts", checks: ["workflowRun: true"], why: "no input" },
   "home-waiting-actions:giveAllValues": { file: "home-waiting-actions.ts", checks: ["demoTextForVisit(visiting, String(e?.value"], why: "value text; slug and period by shape, and only a number the person is asked for (core home-waiting.ts)" },
+  "home-waiting-actions:answerOnHome": { file: "home-waiting-actions.ts", checks: ["questions.reply(actor, id, words, null)"], why: "reply or done-note text passes the core's text rules (questions.ts); the id by shape, the way is one of three words" },
   "workflow-actions:approveValue": { file: "workflow-actions.ts", checks: ["Number(actionId)"], why: "an id" },
   "workflow-actions:confirmOwnValue": { file: "workflow-actions.ts", checks: ["Number(actionId)"], why: "an id" },
   "workflow-actions:correctOwnValue": { file: "workflow-actions.ts", checks: ["Number(value)"], why: "an id and a number" },

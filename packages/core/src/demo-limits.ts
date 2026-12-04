@@ -142,6 +142,7 @@ export const DEMO_CREATES: Readonly<Record<string, keyof typeof DEMO_ROW_CAPS>> 
   "version-actions:saveNamedVersion": "versions",
   "workflow-actions:proposeValueCorrection": "thread_messages",
   "connector-actions:recordSimulatedReply": "thread_messages",
+  "home-waiting-actions:answerOnHome": "thread_messages",
   "access-actions:decideAccess": "shares",
   "access-actions:requestAccess": "access_requests",
   "actions:createAction": "open_actions",
