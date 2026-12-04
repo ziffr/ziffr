@@ -80,6 +80,25 @@ describe("an Offer", () => {
     expect(await change({ id: randomUUID() })).toBe("ZF492");
   });
 
+  it("never comes back once withdrawn, and then does not change", async () => {
+    const p = await pair(); const { data } = await offer(p);
+    const upd = async (patch: Record<string, unknown>) => (await db().from("offers").update(patch).eq("id", data!.id)).error?.code;
+    expect(await upd({ withdrawn_at: new Date().toISOString() })).toBeUndefined();
+    expect(await upd({ withdrawn_at: null })).toBe("ZF492");
+    expect(await upd({ withdrawn_at: "2020-01-01T00:00:00Z" })).toBe("ZF492");
+    expect(await upd({ beyond_members: true })).toBe("ZF492");
+    expect((await offer(p)).error).toBeNull();
+  });
+
+  it("keeps its maker or loses it, never gets another", async () => {
+    const p = await pair(); const maker = await p.src.person("member"); const other = await p.src.person("member");
+    const { data } = await offer(p, { created_by: maker });
+    const upd = async (patch: Record<string, unknown>) => (await db().from("offers").update(patch).eq("id", data!.id)).error?.code;
+    expect(await upd({ created_by: other })).toBe("ZF492");
+    expect(await upd({ created_by: maker })).toBeUndefined();
+    expect(await upd({ created_by: null })).toBeUndefined();
+  });
+
   it("goes with either Workspace, and with its Metric", async () => {
     const p = await pair(); const spare = await p.src.metric(p.owner);
     const a = (await offer(p)).data!; const b = (await offer({ ...p, metric: spare })).data!;
