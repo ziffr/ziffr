@@ -124,6 +124,7 @@ const CASES: Record<string, Case> = {
   "settings/release-lists/actions:addMetric": { blocked: () => ["00000000-0000-4000-8000-000000000001", 1, false] },
   "settings/release-lists/actions:publish": { blocked: () => ["00000000-0000-4000-8000-000000000001", 1, "New figure"] },
   "settings/release-lists/actions:withdraw": { blocked: () => ["00000000-0000-4000-8000-000000000001", "Wrong figure"] },
+  "settings/release-lists/actions:setReminder": { blocked: () => ["00000000-0000-4000-8000-000000000001", "month", 3] },
   "settings/workspace/billing-actions:offerBillingTo": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
   "settings/workspace/billing-actions:takeOverBilling": { blocked: () => [] },
   "settings/workspace/billing-actions:acceptBillingOffer": { blocked: () => [] },

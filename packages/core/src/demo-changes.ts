@@ -177,6 +177,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings/release-lists/actions:releaseDomain",
     "settings/release-lists/actions:startDomain",
     "settings/release-lists/actions:withdraw",
+    "settings/release-lists/actions:setReminder",
     "assistant-actions:disconnectAssistant",
     "calendar-link-actions:makeCalendarLink",
     "calendar-link-actions:revokeCalendarLink",

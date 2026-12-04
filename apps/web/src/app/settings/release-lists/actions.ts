@@ -12,7 +12,7 @@ import { Refused } from "@ziffr/core/actor";
 import { refuseInDemo } from "@ziffr/core/demo";
 import {
   addMetricToReleaseList, createReleaseList, eraseRecipientData, hideRecipientView, inviteRecipient, revokeRecipient, previewAddMetricToReleaseList, publishReleaseAndNotify, removePublisherDomain,
-  sendReleaseNotices, startPublisherDomain, verifyPublisherDomain, withdrawRelease,
+  sendReleaseNotices, setReleaseReminder, startPublisherDomain, verifyPublisherDomain, withdrawRelease,
 } from "@ziffr/ee-release-lists";
 
 const PAGE = "/settings/release-lists";
@@ -109,6 +109,16 @@ export async function publish(listId: string, metricId: number, reason: string) 
     const r = await publishReleaseAndNotify(actor, id(listId), metric(metricId), text(reason, "The reason", 500), { base: SITE_URL });
     refresh();
     return r;
+  });
+}
+
+/** Sets how often the Owner is reminded to publish on a list (null for off) and how many working days after the period ends. The core accepts only its own words and 0 to 20. */
+export async function setReminder(listId: string, every: string | null, workingDays: number) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    await setReleaseReminder(actor, id(listId), every, workingDays);
+    refresh();
   });
 }
 

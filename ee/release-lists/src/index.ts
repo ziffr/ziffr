@@ -7,3 +7,5 @@ export * from "./recipients";
 export * from "./recipient-reader";
 export * from "./notice-rules";
 export * from "./release-notices";
+export * from "./release-reminder-rules";
+export * from "./release-reminders";

@@ -17,7 +17,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
 import { formatNumber } from "@ziffr/core/format";
-import { addMetric, checkDomain, eraseRecipient, hideEverything, invite, makeList, previewAddMetric, publish, releaseDomain, revokeAccess, sendNoticesAgain, startDomain, withdraw } from "./actions";
+import { addMetric, checkDomain, eraseRecipient, hideEverything, invite, makeList, previewAddMetric, publish, releaseDomain, revokeAccess, sendNoticesAgain, setReminder, startDomain, withdraw } from "./actions";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
 type Pick = { id: number; name: string };
@@ -208,6 +208,28 @@ function ListCard({ on: featureOn, domainVerified, list: l, statuses, recipients
             </Alert>
           )}
         </div>
+      )}
+      {!l.ended && (
+        <Field>
+          <FieldLabel htmlFor={`rl-remind-${l.id}`}>Remind me to publish</FieldLabel>
+          <NativeSelect className="w-full" id={`rl-remind-${l.id}`} value={l.remindEvery ?? ""} disabled={pending} onChange={(e) => run(async () => { const v = e.target.value === "" ? null : e.target.value; unwrap(await setReminder(l.id, v, Math.min(l.remindDays, v === "week" ? 4 : 20))); }, "Reminder saved")}>
+            <option value="">Off</option>
+            {featureOn && <option value="week">Every week</option>}
+            {featureOn && <option value="month">Every month</option>}
+            {featureOn && <option value="quarter">Every quarter</option>}
+            {featureOn && <option value="half">Every half year</option>}
+            {featureOn && <option value="year">Every year</option>}
+          </NativeSelect>
+          {l.remindEvery && (
+            <>
+              <FieldLabel htmlFor={`rl-remind-days-${l.id}`}>Working days after the period ends</FieldLabel>
+              <NativeSelect className="w-full" id={`rl-remind-days-${l.id}`} value={String(l.remindDays)} disabled={pending} onChange={(e) => run(async () => { unwrap(await setReminder(l.id, l.remindEvery, Number(e.target.value))); }, "Reminder saved")}>
+                {Array.from({ length: (l.remindEvery === "week" ? 4 : 20) + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? "0 (the day after it ends)" : n}</option>)}
+              </NativeSelect>
+            </>
+          )}
+          <p className="text-sm text-muted-foreground">Ziffr emails you after the period ends if some Metrics have new values. It publishes nothing and tells nobody on the list.</p>
+        </Field>
       )}
       <Recipients on={on} domainVerified={domainVerified} hasMetrics={l.items.length > 0} list={l} recipients={recipients} pending={pending} run={run} />
       <Releases list={l} statuses={statuses} lookup={lookup} setLookup={setLookup} pending={pending} run={run} on={on} />
