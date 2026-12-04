@@ -19,6 +19,7 @@ step "Public surface changes come with docs" .github/scripts/docs-touched.sh
 step "Changed screens come with their user guide chapter" node .github/scripts/guide-touched.mjs
 step "Changes people use or run come with a release note" .github/scripts/release-note-present.sh
 step "Migrations are only added, never changed" .github/scripts/migrations-add-only.sh
+step "Migration versions are unique" .github/scripts/migrations-unique-version.sh
 step "New names in the UI are in the glossary" node scripts/glossary-names.mjs
 step "Bookkeeping tests (api coverage, lists, generated files, demo table)" bash scripts/bookkeeping-tests.sh
 step "Docs audit" node scripts/docs-audit.mjs
