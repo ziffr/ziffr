@@ -204,6 +204,41 @@ describe("the Metric pool", () => {
     expect(await drift(org)).toBe(0);
     expect((await pool(org)).used).toBe(await realCount(a.id));
   });
+
+  it("gives the slots back exactly once when a Workspace is deleted with its Metrics still in it", async () => {
+    const { a, owner, org, b, make } = await twoWorkspaces();
+    await setCloudOrganisationPool(caller, org, 20);
+    for (let i = 0; i < 2; i++) await make(a.actor(owner), `A${i}`);
+    for (let i = 0; i < 3; i++) await make(b.actor, `B${i}`);
+    expect((await pool(org)).used).toBe(5);
+    // No deleting of the Metrics first: they go with the Workspace.
+    expect((await db().from("workspaces").delete().eq("id", b.id)).error).toBeNull();
+    expect(await pool(org)).toEqual({ metrics: 20, used: 2 });
+    expect(await drift(org)).toBe(0);
+  });
+
+  it("counts Metrics that exist before the pool is set, and a second PUT repairs a drifted counter", async () => {
+    const { a, owner, org, make } = await twoWorkspaces();
+    for (let i = 0; i < 3; i++) await make(a.actor(owner), `Before${i}`);
+    expect(await setCloudOrganisationPool(caller, org, 10)).toMatchObject({ metrics: 10, used: 3 });
+    await db().from("organisation_pools").update({ used: 0 }).eq("organisation_id", org);
+    expect(await drift(org)).toBe(-3);
+    expect(await setCloudOrganisationPool(caller, org, 10)).toMatchObject({ metrics: 10, used: 3 });
+    expect(await drift(org)).toBe(0);
+  });
+
+  it("never lets a Workspace move to another Organisation, leaving both pools as they were", async () => {
+    const { a, owner, org, make } = await twoWorkspaces();
+    const other = await workspace("Pool other"); cleanups.push(other.cleanup);
+    const otherOrg = await organisationIdOf(other.id);
+    await setCloudOrganisationPool(caller, org, 10); await setCloudOrganisationPool(caller, otherOrg, 7);
+    await make(a.actor(owner));
+    const r = await db().from("workspaces").update({ organisation_id: otherOrg }).eq("id", a.id);
+    expect(r.error?.code).toBe("ZF0O1");
+    expect(await organisationIdOf(a.id)).toBe(org);
+    expect(await pool(org)).toEqual({ metrics: 10, used: 1 });
+    expect(await pool(otherOrg)).toEqual({ metrics: 7, used: 0 });
+  });
 });
 
 async function realCount(workspaceId: string) {

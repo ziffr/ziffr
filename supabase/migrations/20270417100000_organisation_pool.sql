@@ -100,6 +100,11 @@ begin
     v_old := metric_pool_org(old.workspace_id);
     if v_old = v_new then return new; end if;
   end if;
+  -- Lock order everywhere: Workspace row (metrics_within_limit), then the Organisation row, then the pool row. FOR SHARE on the
+  -- Organisation waits for organisation_pool_set, which holds it FOR UPDATE while it counts. A move of a Metric between two
+  -- Workspaces of one pool against a create in the old Workspace can in rare cases deadlock: Postgres aborts one, nothing
+  -- is written and nothing is counted wrongly, so it fails safely and a retry succeeds.
+  perform 1 from organisations where id = v_new for share;
   select metrics, used into v_metrics, v_used from organisation_pools where organisation_id = v_new for update;
   if v_used + 1 > v_metrics then
     raise exception using errcode = 'ZF447', message = 'organisation_pool', detail = v_used::text || '/' || v_metrics::text;
@@ -161,11 +166,15 @@ create function organisation_pool_set(p_organisation uuid, p_metrics int) return
 language plpgsql security definer set search_path = public as $$
 declare v_first boolean;
 begin
+  -- Order: Workspaces, then the Organisation row (FOR UPDATE also holds back a Workspace being made: its foreign key
+  -- needs the row), then the pool row. Same order as metrics_within_pool.
   perform 1 from workspaces where organisation_id = p_organisation order by id for update;
+  perform 1 from organisations where id = p_organisation for update;
   v_first := not exists (select 1 from organisation_pools where organisation_id = p_organisation);
   insert into organisation_pools (organisation_id, metrics, used, set_at)
     values (p_organisation, p_metrics, organisation_pool_count(p_organisation), now())
-  on conflict (organisation_id) do update set metrics = excluded.metrics, set_at = excluded.set_at;
+  -- Every PUT also repairs drift: used is the real count again.
+  on conflict (organisation_id) do update set metrics = excluded.metrics, used = excluded.used, set_at = excluded.set_at;
   -- Workspaces that followed the Workspace Limit until now leave its grace behind.
   if v_first then
     perform workspace_limit_settle(w.id) from workspaces w where w.organisation_id = p_organisation;
