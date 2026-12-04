@@ -69,7 +69,7 @@ describe("adding a widget to a deck", () => {
     expect(await deckTargets(w.actor(sara))).toHaveLength(1);
     // Someone else's saved widget (the Pool), and a widget of another Workspace onto this one's deck.
     const { data: pool } = await db().from("widgets").insert({ owner_id: sara, dashboard_id: null, saved: true, template: "line", metric_ids: [], settings: {}, title: "Sara's", x: 0, y: 0, w: 6, h: 4, workspace_id: w.id }).select("id").single();
-    const ben = (await db().from("shares").select("user_id").eq("object_id", deck).eq("role", "editor").single()).data!.user_id as string;
+    const ben = (await db().from("shares").select("user_id").eq("object_type", "deck").eq("object_id", deck).eq("workspace_id", w.id).eq("role", "editor").single()).data!.user_id as string;
     await expect(deckAddition(w.actor(ben, "member"), deck, pool!.id)).rejects.toThrow();
     const { data: theirs } = await db().from("widgets").insert({ owner_id: zoe, dashboard_id: null, saved: true, template: "line", metric_ids: [], settings: {}, title: "Zoe's", x: 0, y: 0, w: 6, h: 4, workspace_id: other.id }).select("id").single();
     await expect(deckAddition(w.actor(sara), deck, theirs!.id)).rejects.toThrow();
