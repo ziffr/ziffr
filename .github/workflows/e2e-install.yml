@@ -1,10 +1,15 @@
 # The fresh-install test of the Docker image (ticket #1748, docs/guides/self-hosting.md): builds the image from this
 # checkout the way the release does for its smoke test, starts it with docker/compose.yml, then walks a new operator's
 # path (docker/e2e-test.sh). Nothing is pushed or published, no registry login, no secrets.
+# It also runs every night on main, on GitHub's servers, so a change that breaks "install it and it works" (a migration,
+# the compose file) shows up the next morning and not on release day. A failed night mails the person who last changed
+# this schedule; GitHub switches a schedule off after 60 days without any activity in the repository.
 name: e2e-install
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
   pull_request:
     paths:
       - "docker/**"
