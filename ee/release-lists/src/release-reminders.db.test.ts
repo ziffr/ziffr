@@ -77,8 +77,43 @@ describe("the Release Reminder", () => {
   it("is not due before the 3rd working day, and switching it on late waits for the next period", async () => {
     const { actor, list } = await setup();
     expect(await runReleaseReminders(new Date("2027-05-04T08:00:00Z"), [list])).toMatchObject({ sent: 0, none: 1 });
+    // Off and on again counts as switching on: it starts from that day. Only the lag changed would keep the first day.
+    await setReleaseReminder(actor, list, null);
     await setReleaseReminder(actor, list, "month", 3, DUE);
     expect(await runReleaseReminders(DUE, [list])).toMatchObject({ sent: 0, none: 1 });
+  });
+
+  it("keeps a reminder that is waiting when only the lag changes", async () => {
+    const { w, owner, actor, list } = await setup("month", 20);
+    // Due on 2027-05-28 with lag 20; shortening the lag on 2027-05-10 must not move the switch-on day past April's period.
+    await setReleaseReminder(actor, list, "month", 3, DUE);
+    expect((await db().from("release_lists").select("remind_from").eq("id", list).single()).data).toEqual({ remind_from: "2027-04-20" });
+    expect(await runReleaseReminders(DUE, [list])).toMatchObject({ sent: 1 });
+    expect(await sentTo(w, owner)).toHaveLength(1);
+  });
+
+  it("does not let rows of an earlier cadence hide the new cadence's reminder", async () => {
+    // Monthly rows for October and November share the first day of the Q4 period; the quarterly reminder still goes.
+    const m = await setup("quarter", 3);
+    await db().from("release_lists").update({ remind_from: "2027-09-01" }).eq("id", m.list).throwOnError();
+    await db().from("release_list_reminders").insert([
+      { list_id: m.list, workspace_id: m.w.id, remind_every: "month", period_start: "2027-10-01", state: "sent" },
+      { list_id: m.list, workspace_id: m.w.id, remind_every: "month", period_start: "2027-11-01", state: "sent" },
+    ]).throwOnError();
+    await m.w.value(m.metric.id, "2027-10-01", 14);
+    expect(await runReleaseReminders(new Date("2028-01-05T08:00:00Z"), [m.list])).toMatchObject({ sent: 1 });
+    expect(await sentTo(m.w, m.owner)).toHaveLength(1);
+    // The same cadence still sends once per period.
+    expect(await runReleaseReminders(new Date("2028-01-06T08:00:00Z"), [m.list])).toMatchObject({ sent: 0 });
+    expect(await sentTo(m.w, m.owner)).toHaveLength(1);
+  });
+
+  it("sends the yearly reminder after weekly rows of the same year", async () => {
+    const y = await setup("year", 3);
+    await db().from("release_lists").update({ remind_from: "2027-12-01" }).eq("id", y.list).throwOnError();
+    await db().from("release_list_reminders").insert({ list_id: y.list, workspace_id: y.w.id, remind_every: "week", period_start: "2027-01-01", state: "sent" }).throwOnError();
+    expect(await runReleaseReminders(new Date("2028-01-05T08:00:00Z"), [y.list])).toMatchObject({ sent: 1 });
+    expect(await sentTo(y.w, y.owner)).toHaveLength(1);
   });
 
   it("sends nothing and records it when nothing changed since the last Release", async () => {
