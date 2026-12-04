@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
-import { Forbidden, type Actor, type KeyActor } from "./actor";
+import { Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { getDashboardWithKey } from "./api-dashboards";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
@@ -195,12 +195,16 @@ describe("every caller that builds a dashboard as someone else passes beyond: no
     noOffered(await openViewLink(token), s);
   });
   it("a Deck made from the dashboard, its read and its View Link", async () => {
-    const s = await withOffer(); await dashboardWithBoth(s);
-    const deck = await makeDeckFromDashboard(s.mine, s.board).catch(() => null);
-    if (deck === null) return; // a deck that cannot be made from it carries nothing either
+    const s = await withOffer();
+    await placeWidget(s.mine, s.board, { type: "metric", id: s.own.id });
+    // Made while the dashboard holds only its own Metric; the offered widget is placed afterwards.
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    await placeWidget(s.mine, s.board, { type: "metric", id: s.metric.id });
+    // While it holds an offered widget no deck is made from it (fails closed until ticket 6).
+    await expect(makeDeckFromDashboard(s.mine, s.board)).rejects.toBeInstanceOf(Refused);
     noOffered(await readDeck(s.mine, deck), s);
-    const token = await createViewLink(s.mine, "deck", deck, { label: "D", expires: day(5), frozen: false }).catch(() => null);
-    if (token) noOffered(await openViewLink(token), s);
+    const token = await createViewLink(s.mine, "deck", deck, { label: "D", expires: day(5), frozen: false });
+    noOffered(await openViewLink(token), s);
   });
   it("an Access Key (API, MCP) reading the dashboard", async () => {
     const s = await withOffer(); await dashboardWithBoth(s);
@@ -220,5 +224,23 @@ describe("used on N Dashboards (D8)", () => {
     const live = rows.find((r) => r.state === "live")!;
     expect(live.usedOn).toBe(2);
     expect(Object.keys(live).sort()).not.toContain("dashboards");
+  });
+});
+
+describe("used on N Dashboards with two targets", () => {
+  it("counts each target's Dashboards on its own Offer", async () => {
+    const s = await withOffer();
+    const orgId = (await must(db().from("workspaces").select("organisation_id").eq("id", s.src.id).single()))!.organisation_id;
+    const t2 = randomUUID();
+    await must(db().from("workspaces").insert({ id: t2, name: "Company two", organisation_id: orgId, accepts_offers: true }));
+    cleanups.push(async () => { forgetWorkspaceKey(t2); await db().from("workspaces").delete().eq("id", t2); });
+    await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: t2, metric_id: s.metric.id, created_by: s.owner }));
+    await placeWidget(s.mine, s.board, { type: "metric", id: s.metric.id });
+    const second = await createDashboard(s.mine, "Second");
+    await placeWidget(s.mine, second, { type: "metric", id: s.metric.id });
+    const rows = await listOffersOfMetric(s.src.actor(s.owner, "owner"), s.metric.id);
+    const by = Object.fromEntries(rows.map((r) => [r.targetName, r.usedOn]));
+    expect(by["Company"]).toBe(2);
+    expect(by["Company two"]).toBe(0);
   });
 });

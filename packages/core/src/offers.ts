@@ -31,6 +31,7 @@ import { db } from "./db";
 import { deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { carriesInOffer, isOrdinaryWorkspace, memberRoles, mayOffer, offerHolds, standsBehind } from "./offered-metrics";
+import { offersAreOn } from "./accepts-offers";
 import { openRows } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
 import { widgetMetricIds } from "./widget-metrics";
@@ -57,14 +58,22 @@ export type OfferOfMetric = {
   usedOn: number | null;
 };
 
-/** How many Dashboards of the target have a Widget that names this Metric (its list, story panels or free layout). A count and
+/** How many Dashboards of each target Workspace have a Widget that names this Metric (its list, story panels or free layout):
+ * one read for all the targets of the Metric's live Offers, only the three columns needed, counted here. A count per target and
  * nothing else leaves: the source is told neither who nor which Dashboard (D8). */
-async function dashboardsShowing(targetWorkspaceId: string, metricId: number): Promise<number> {
-  const { data, error } = await db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", targetWorkspaceId).not("dashboard_id", "is", null);
+async function dashboardsShowing(targetWorkspaceIds: string[], metricId: number): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!targetWorkspaceIds.length) return counts;
+  const { data, error } = await db().from("widgets").select("workspace_id, dashboard_id, metric_ids, settings").in("workspace_id", targetWorkspaceIds).not("dashboard_id", "is", null);
   if (error) throw new Error(READ_FAILED);
-  const on = new Set<number>();
-  for (const w of data ?? []) if (widgetMetricIds((w.metric_ids ?? []) as number[], w.settings as WidgetSettings | undefined).includes(metricId)) on.add(w.dashboard_id as number);
-  return on.size;
+  const on = new Map<string, Set<number>>();
+  for (const w of data ?? []) {
+    if (!widgetMetricIds((w.metric_ids ?? []) as number[], w.settings as WidgetSettings | undefined).includes(metricId)) continue;
+    const ws = w.workspace_id as string;
+    on.set(ws, (on.get(ws) ?? new Set<number>()).add(w.dashboard_id as number));
+  }
+  for (const [ws, set] of on) counts.set(ws, set.size);
+  return counts;
 }
 
 /** The plain words for each way an Offer ends. */
@@ -272,8 +281,10 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
       if (typeof id === "string") how.set(id, e.kind as "offer.withdrawn" | "offer.ended");
     }
   }
+  // Only with Offers on: with the switch off nothing counts, and the Offers list stays as it was.
+  const shown = (await offersAreOn()) ? await dashboardsShowing([...new Set(data.filter((o) => o.withdrawn_at === null).map((o) => o.target_workspace_id as string))], metric.id) : new Map<string, number>();
   const used = new Map<string, number>();
-  for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, await dashboardsShowing(o.target_workspace_id as string, metric.id));
+  for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, shown.get(o.target_workspace_id as string) ?? 0);
   return data.map((o): OfferOfMetric => {
     const target = targets.get(o.target_workspace_id as string);
     const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null };

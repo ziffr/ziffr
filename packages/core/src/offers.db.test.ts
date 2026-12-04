@@ -200,12 +200,16 @@ describe("listOfferTargets", () => {
   it("lists only accepting, ordinary Workspaces of the Organisation without a live Offer of it, with id and name only", async () => {
     const s = await setup();
     const b = await s.target({}, "Another dept");
-    await s.target({ accepts_offers: false }, "Closed");
-    await s.target({ trial_ends_at: new Date(Date.now() + 86400000).toISOString() }, "Trial");
-    const asked = await listOfferTargets(s.ownerActor, s.m1.id);
-    expect(asked).toEqual([{ id: b, name: "Another dept" }, { id: s.t1, name: "Company" }]);
+    const closed = await s.target({ accepts_offers: false }, "Closed");
+    const trial = await s.target({ trial_ends_at: new Date(Date.now() + 86400000).toISOString() }, "Trial");
+    // Other test files' accepting Workspaces sit in the same implicit Organisation: look only at the ones this test made.
+    const made: string[] = [b, closed, trial, s.t1];
+    const mine = async () => (await listOfferTargets(s.ownerActor, s.m1.id)).filter((w) => made.includes(w.id));
+    expect((await mine()).sort((x, y) => x.name.localeCompare(y.name))).toEqual([{ id: b, name: "Another dept" }, { id: s.t1, name: "Company" }]);
+    expect((await mine()).map((w) => w.id)).not.toContain(closed);
+    expect((await mine()).map((w) => w.id)).not.toContain(trial);
     await makeOffer(s.ownerActor, { metricId: s.m1.id, targetWorkspaceId: s.t1 });
-    expect(await listOfferTargets(s.ownerActor, s.m1.id)).toEqual([{ id: b, name: "Another dept" }]);
+    expect(await mine()).toEqual([{ id: b, name: "Another dept" }]);
   });
 
   it("is empty for anyone who may not offer the Metric, and for a Metric that cannot be offered", async () => {
