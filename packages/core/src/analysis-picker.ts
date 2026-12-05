@@ -8,7 +8,7 @@ import type { Actor } from "./actor";
 import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
-import { offeredForPicker } from "./offered-canvas";
+import { NO_LONGER_AVAILABLE, offeredForPicker, offeredOnMyCanvas } from "./offered-canvas";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
 import { entryOf, textsOf, type EntryId, type PickerEntry, type SettingDef, type SlotDef } from "./method-picker";
@@ -217,7 +217,12 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   if (!settings.ok) return settings;
   const all = Object.values(slotIds.ids).flat();
   const { world, visible } = await load(actor, all);
-  if (all.some((i) => !visible.has(i))) return { ok: false, message: NOT_AVAILABLE };
+  const missing = all.filter((i) => !visible.has(i));
+  if (missing.length) {
+    // An offered Metric the person has on their own canvas whose Offer has ended says so; anything else is the one plain refusal.
+    const mine = await offeredOnMyCanvas(actor, missing);
+    return { ok: false, message: missing.every((i) => mine.has(i)) ? NO_LONGER_AVAILABLE : NOT_AVAILABLE };
+  }
   const slots = Object.fromEntries(Object.entries(slotIds.ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
   const early = beside(entry, slots);
   if (early) return { ok: false, message: early };

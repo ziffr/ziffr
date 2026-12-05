@@ -7,6 +7,8 @@ import { AnalyzeScreen } from "./screen";
 import { HeadsUpsSection } from "./heads-ups";
 import { DesktopOnly } from "@/components/desktop-only";
 import { Suspense } from "react";
+import { offeredCanvasView } from "@ziffr/core/offered-canvas";
+import { OfferedStrip } from "./offered-strip";
 
 export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string }> }) {
   const actor = await currentActor();
@@ -38,6 +40,8 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
         <HeadsUpsSection actor={actor} demo={demo} />
       </Suspense>
       <DesktopOnly path="/analyze" />
+      {/* Empty while Offers are off and for anyone but a person for themselves (the core decides); nothing is drawn then. */}
+      {!demo && <OfferedStrip view={await offeredCanvasView(actor)} />}
       <AnalyzeScreen data={data} demo={demo} onCanvas={onCanvas} writes={actor.role === "owner" || actor.role === "admin"} explained={demo ? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null} open={named !== null} />
     </>
   );
