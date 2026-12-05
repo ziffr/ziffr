@@ -90,7 +90,9 @@ describe("the People Allowance", () => {
     const trial = await s.addWorkspace({ trial_ends_at: new Date(Date.now() + 864e5).toISOString() });
     const practice = await s.addWorkspace({ practice_for: `t-${randomUUID()}` });
     const closed = await s.addWorkspace({ trial_ends_at: new Date(Date.now() - 864e5).toISOString(), closed_because: "cancelled" });
-    for (const ws of [trial, practice, closed]) expect((await s.join(ws, await s.profile(), "member")).error).toBeNull();
+    // A Practice Workspace holds only its one person (its own rule, ZF4P2), so nobody joins it; Trial and cancelled ones are not counted.
+    expect(practice).toBeTruthy();
+    for (const ws of [trial, closed]) expect((await s.join(ws, await s.profile(), "member")).error).toBeNull();
     expect((await db().rpc("organisation_people_count", { p_org: s.org })).data).toBe(1);
     // The demo is never a counted Workspace (its people live in the Installation's implicit Organisation).
     expect((await db().rpc("people_workspace_org", { p_workspace: DEMO_WORKSPACE_ID })).data).toBeNull();
@@ -161,16 +163,17 @@ describe("the People Allowance", () => {
     const unseen = await s.addWorkspace();
     const email = `${randomUUID()}@unseen.test`;
     await s.join(unseen, await s.profile(email), "member");
-    await push(s.org, 2);
-    const refusal = async (e: string) => inviteByEmail(s.w.actor(s.owner), { email: e, role: "member" }, undefined, false).then(() => "sent", (x: Error) => x.message);
-    const stranger = await refusal(`${randomUUID()}@stranger.test`);
-    expect(stranger).toBe("No room for another person (2 of 2).");
-    expect(await refusal(email)).toBe(stranger);
-    // A colleague of a Workspace the inviter is in is still let through.
+    // A colleague of a Workspace the inviter is in (set up before the Organisation is full).
     const shared = await s.addWorkspace();
     const colleague = `${randomUUID()}@shared.test`;
     await s.join(shared, await s.profile(colleague), "member");
     await s.join(shared, s.owner, "member");
+    await push(s.org, 3);
+    const refusal = async (e: string) => inviteByEmail(s.w.actor(s.owner), { email: e, role: "member" }, undefined, false).then(() => "sent", (x: Error) => x.message);
+    const stranger = await refusal(`${randomUUID()}@stranger.test`);
+    expect(stranger).toBe("No room for another person (3 of 3).");
+    expect(await refusal(email)).toBe(stranger);
+    // A colleague of a Workspace the inviter is in is still let through.
     expect(await refusal(colleague)).toBe("sent");
   });
 
