@@ -356,6 +356,23 @@ describe("one connection for several Workspaces", () => {
     // The other Workspace's key still works as a key.
     expect((await db().from("access_keys").select("revoked_at").eq("id", made.keyIds[s.w.id]).single()).data!.revoked_at).toBeNull();
   });
+  it("keeps the connection and the other key working when one of two Workspaces is revoked", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    await revokeAccessKey(w2.actor(s.ben, "owner"), made.keyIds[w2.id]);
+    expect((await db().from("assistant_connections").select("revoked_at").eq("id", made.connectionId).single()).data!.revoked_at).toBeNull();
+    expect((await db().from("access_keys").select("revoked_at").eq("id", made.keyIds[s.w.id]).single()).data!.revoked_at).toBeNull();
+  });
+  it("ends the connection and forgets its tokens when its only key is disconnected, and refuses adding a Workspace", async () => {
+    const { s, w2 } = await two("member");
+    const first = await approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }], defaultId: s.w.id, endsOn: inDays(30) });
+    await exchange(s, new URL(first.redirect).searchParams.get("code")!);
+    expect((await db().from("assistant_tokens").select("token_hash").eq("connection_id", first.connectionId)).data!.length).toBeGreaterThan(0);
+    await disconnectMine(s.actor, first.keyIds[s.w.id]);
+    expect((await db().from("assistant_connections").select("revoked_at").eq("id", first.connectionId).single()).data!.revoked_at).not.toBeNull();
+    expect((await db().from("assistant_tokens").select("token_hash").eq("connection_id", first.connectionId)).data).toHaveLength(0);
+    await expect(addWorkspaceToConnection(s.actor, { connectionId: first.connectionId }, w2.id, ["metrics:read"])).rejects.toThrow();
+  });
   it("stops the default Workspace when the person leaves it", async () => {
     const { s, w2 } = await two("owner");
     const made = await both(s, w2);

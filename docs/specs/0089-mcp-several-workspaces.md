@@ -164,6 +164,7 @@ Same code, no setting of its own. `ZIFFR_REMOTE_MCP` still turns `/mcp` and OAut
 - **No cached rights.** See "How each call is authorised". Nothing in the token, the connection row or the server remembers a role.
 - **Stolen token.** As today it ends the whole connection when a refresh token is replayed. An access token alone works for an hour in all ticked Workspaces within their scopes, the same blast radius as the person ticked, no larger.
 - **Information to the wrong Workspace's Owner.** Never: a Workspace's key listing shows only its key; an Owner of A can neither see B's name nor that B was ticked.
+- **Default emptied by a revoked key.** Revoking the default Workspace's key empties the default; ticket 2 must fall back to another live key or tell the person, so a call never fails silently.
 - **Limits.** The per-key call limit (`admitCall`) is per key, so an assistant gets the limit in each Workspace; a connection-wide ceiling is added so ten Workspaces are not ten times the load (ticket 2).
 - **Review.** Opus review of tickets 1 to 3 and of the server actions of ticket 4 (unless ticket 1 owns every check): they change who can see and do what, sign-in grants, and take untrusted input (a name or id) into authorisation.
 

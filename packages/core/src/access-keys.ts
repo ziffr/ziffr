@@ -88,6 +88,12 @@ export async function revokeAccessKey(actor: Actor, id: number) {
   if (assistant) await db().from("assistant_tokens").delete().eq("access_key_id", data[0].id);
   // One Workspace of a connection ends alone; if it was the default, the default empties (the connection does not guess).
   if (data[0].connection_id) await db().from("assistant_connections").update({ default_workspace_id: null }).eq("id", data[0].connection_id).eq("default_workspace_id", actor.workspaceId);
+  // The last live key of a connection ends the connection itself: its row closes and its refresh tokens are forgotten,
+  // so a Workspace added later cannot revive an old token.
+  if (data[0].connection_id) {
+    const { count } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", data[0].connection_id).is("revoked_at", null);
+    if (!count) await db().rpc("end_assistant_connection", { p_connection: data[0].connection_id });
+  }
   await audit(actor, { kind: assistant ? "assistant.disconnected" : "access_key.revoked", object: { type: "access_key", id: data[0].id, name: data[0].name }, details: { created_by: data[0].created_by } });
 }
 

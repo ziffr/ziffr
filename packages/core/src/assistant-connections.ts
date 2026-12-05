@@ -453,6 +453,9 @@ async function ownConnection(actor: Actor, connectionId: unknown): Promise<{ id:
   const id = String(connectionId ?? "");
   const { data } = UUID.test(id) ? await db().from("assistant_connections").select("id, expires_on, oauth_client_id, default_workspace_id").eq("id", id).eq("person_id", actor.personId).is("revoked_at", null).maybeSingle() : { data: null };
   if (!data) throw new Forbidden();
+  // Defence in depth: a connection with no live key is over, whatever its own row says.
+  const { count } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", data.id).is("revoked_at", null);
+  if (!count) throw new Forbidden();
   return data;
 }
 
