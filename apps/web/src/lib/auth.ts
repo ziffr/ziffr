@@ -1,11 +1,13 @@
 import "server-only";
 // Sign-in (ADR 0003, GLOSSARY: Workspace, Demo Mode): the Supabase session in cookies, and the person it belongs to.
 // In Demo Mode a visitor needs no account; the "view as" cookie decides which demo person they are (see viewer.ts).
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { trackAccountCreated } from "@ziffr/core/analytics";
 import { createServerClient } from "@supabase/ssr";
 import { authSettings } from "./auth-settings";
+import { adminAddress, requestSide } from "@ziffr/core/admin-address";
+import { adminSessionAllows } from "@ziffr/core/admin-session";
 import { db } from "./db";
 import type { SignedIn } from "@ziffr/core/invitations";
 import { PERSON_COLORS } from "@ziffr/core/profile";
@@ -61,9 +63,29 @@ export const sessionUser = cache(async () => {
   // A Blocked User is signed out whatever their browser still holds (spec 0066): the block ends their sessions, and
   // this holds even if one were left.
   if (!user || blockedNow(user)) return null;
+  // With an Admin Address, a session belongs to one address only (spec 0084 B2b): made there and within its limits, or made at the
+  // app's address. The session id is the signed claim of the token, checked with the service above; a token copied across does not count.
+  if (!(await sessionBelongsHere(user.id))) return null;
   // Nor is a sign-in anyone's that outlived its person: erasing them stopped before it was removed.
   return (await linkedOnce(user.id))?.erased ? null : user;
 });
+
+/** Whether the session may be used at the address this request reached. Without an Admin Address always; with one, the database
+ * says (admin_session_check), and a request that cannot be placed, a token with no session id or an answer that fails is no. */
+async function sessionBelongsHere(userId: string): Promise<boolean> {
+  const address = adminAddress();
+  if (address.state === "off") return true;
+  const side = requestSide(await headers(), address);
+  if (side === "mixed") return false;
+  return adminSessionAllows(await currentSessionClaim(), userId, side);
+}
+
+/** The `session_id` of the current access token, from its verified claims (null when there is none), for the Admin session checks. */
+export async function currentSessionClaim(): Promise<string | null> {
+  const { data } = await (await authClient()).auth.getClaims().catch(() => ({ data: null }));
+  const claim = (data?.claims as { session_id?: unknown } | undefined)?.session_id;
+  return typeof claim === "string" ? claim : null;
+}
 
 /** Who an account is linked to, read once per request (React cache, one render only, keyed by the account): the session
  * check and the person lookup both ask. Never used for the read-back after creating a person. */

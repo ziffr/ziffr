@@ -12,7 +12,7 @@ export const AUDIT_KINDS = [
   "announcement.changed", "announcement.created", "announcement.deleted", "announcement.switched_off", "announcement.switched_on",
   "feature_access.account_set", "feature_access.size_set", "installation_admin.added", "installation_admin.removed", "installation.claimed",
   "practice_workspace.made", "practice_workspace.removed", "setting.removed", "setting.set", "setting.test_email", "setting.test_mailbox",
-  "setting.test_replies", "setting.test_telegram", "trial_limits.set", "usage_key.made", "usage_key.revoked",
+  "session.expired", "session.signed_out", "session.signed_out_everywhere", "setting.test_replies", "setting.test_telegram", "trial_limits.set", "usage_key.made", "usage_key.revoked",
   "user.blocked", "user.unblocked", "user.signed_out", "user.items_ended", "user.deleting", "user.deleted", "user.delete_failed",
   "workspace_limit.removed", "workspace_limit.set", "workspace.cancelled", "workspace.closed", "workspace.reopened", "workspace.key_changed",
   "workspace.key_destroyed", "workspace.deleted_unused", "workspace.trial_extended",

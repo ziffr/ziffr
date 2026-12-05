@@ -130,6 +130,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:endAccessAgain",
   "installation-actions:extendTrial",
   "installation-actions:signOutUser",
+  "installation-actions:signOutEverywhere",
   "installation-actions:unblockUser",
   "installation-actions:closeWorkspace",
   "installation-actions:reopenWorkspace",

@@ -119,6 +119,10 @@ Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted s
 
 Five wrong codes within ten minutes lock that admin's pages for fifteen minutes, and one network address may try 20 codes an hour. Every code tried, every lock and every code that worked is a line in the Audit, with the person and the connecting address only; addresses are cleared from lines older than 90 days. There are no recovery codes yet: someone who loses their app asks the person who runs the server.
 
+## Sessions at the Admin Address
+
+Where there is an Admin Address, signing in there makes an **admin session**. It lasts at most 8 hours, and ends sooner after 30 minutes without a click; then the page asks you to sign in again, and the audit shows **Admin session ended (time limit)**. A sign-in made at the app's own address does not open the Admin Address, and one made at the Admin Address does not open the app: sign in at each. **Sign out everywhere**, at the bottom of **Second factor**, ends every session of yours at both addresses. Each sign-out, and each end by the time limit, is a line in **Changes**.
+
 ## An address of its own
 
 Whoever runs the server can give these pages an **Admin Address**, such as `https://admin.example.com`, and restrict who reaches it, for example to a private network. The pages then answer only there; on Ziffr's ordinary address they are "not found". The Admin Address serves signing in and these pages, nothing else of Ziffr, so you sign in there separately and **Open Ziffr** leads back. **Installation settings** in your menu takes you to it. How to set it up is in the [self-hosting guide](../guides/self-hosting.md#an-address-of-its-own-for-the-installation-settings). Without one, everything is where it was.

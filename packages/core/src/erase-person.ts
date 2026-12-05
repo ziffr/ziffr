@@ -117,6 +117,9 @@ export async function erasePerson(actor: InstallationActor, opts?: { stillMine?:
   if (outcome === "not_a_person") throw new Forbidden("Only a person who signs in can be erased.");
   if (outcome !== "ok") throw new ServerFault(FAILED);
   if (signIn) {
+    // Admin sessions are keyed by the sign-in id, which the generic row erasure cannot match (it compares the profile id).
+    const { error: sessions } = await db().from("admin_sessions").delete().eq("auth_user_id", signIn);
+    if (sessions) throw new ServerFault(FAILED);
     // Already gone is done. Anything else leaves the sign-in linked, so the next run finds it again.
     const { error: kept } = await db().auth.admin.deleteUser(signIn);
     if (kept && kept.status !== 404) throw new ServerFault(FAILED);

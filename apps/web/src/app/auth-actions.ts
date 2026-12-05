@@ -5,7 +5,9 @@ import { cookies, headers } from "next/headers";
 import { claimSignInLink, networkAddress } from "@ziffr/core/sign-in-limits";
 import { neverRouted } from "@ziffr/core/practice";
 import { forBrowser } from "@/lib/auth-settings";
-import { authClient, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
+import { authClient, currentSessionClaim, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
+import { atAdminAddress } from "@/lib/installation";
+import { endAdminSession } from "@ziffr/core/admin-session";
 import { acceptInvitation, requestToJoin } from "@ziffr/core/invitations";
 import { isMemberOf } from "@ziffr/core/page-data";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
@@ -59,6 +61,9 @@ export async function signInWith(provider: Provider, next?: string, check?: stri
 }
 
 export async function signOut() {
+  // At the Admin Address the Admin session ends in our table too, with a line in the audit (spec 0084 B2b).
+  const user = await sessionUser();
+  if (user && (await atAdminAddress())) await endAdminSession(await currentSessionClaim(), user.id).catch(() => {});
   await (await authClient()).auth.signOut();
   (await cookies()).delete(WORKSPACE_COOKIE);
   redirect("/login");
