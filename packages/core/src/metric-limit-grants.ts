@@ -6,7 +6,7 @@
 // Numbers only: nothing here reads or returns Workspace content. While every key is "no limit" (until spec 0087 ticket 8) nothing is stored.
 import { db } from "./db";
 import { cloudEnabled } from "./cloud-api";
-import { organisationFeatureAccess, resolveFeature, withoutCloud, type FeatureAccess } from "./feature-access";
+import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud, type FeatureAccess } from "./feature-access";
 import { LIMIT_MAX, POOL_MAX } from "./workspace-limits";
 
 /** What the resolver gives an Organisation for the two keys: null is no limit; `label` is the Size's name when the Workspace Limit
@@ -34,7 +34,17 @@ export async function resolveMetricLimitGrants(organisationId: string, now = new
 /** Resolves both keys again and stores the copy the triggers read, only where it changed; returns what is stored. Called on a Cloud
  * push, and before a Metric is made or brought back, so a limit that ended (an override's end date) never refuses what is allowed now. */
 export async function refreshMetricLimits(organisationId: string): Promise<MetricLimitGrants> {
-  const grants = await resolveMetricLimitGrants(organisationId);
+  // A push that lands between resolving and writing would be overwritten by the older numbers: after the write the grants are resolved
+  // again and, if they changed, written once more (a later push resolves after its own commit, so the newest value always lands last).
+  const first = await resolveMetricLimitGrants(organisationId);
+  const wrote = await storeMetricLimits(organisationId, first);
+  const again = await resolveMetricLimitGrants(organisationId);
+  if (again.workspaceMetrics === first.workspaceMetrics && again.pool === first.pool && again.label === first.label) return wrote;
+  return storeMetricLimits(organisationId, again);
+}
+
+/** Writes the grants to the Organisation where they differ from what is stored; returns them. */
+async function storeMetricLimits(organisationId: string, grants: MetricLimitGrants): Promise<MetricLimitGrants> {
   const [org, pool] = await Promise.all([
     db().from("organisations").select("workspace_metrics_limit, workspace_metrics_label").eq("id", organisationId).maybeSingle(),
     db().from("organisation_pools").select("metrics, granted").eq("organisation_id", organisationId).maybeSingle(),
@@ -64,7 +74,5 @@ export async function refreshMetricLimitsOfWorkspace(workspaceId: string): Promi
 
 /** Every Organisation on a Size, again, after the Size changed (their grants have new numbers). */
 export async function refreshMetricLimitsForSize(size: string): Promise<void> {
-  const { data, error } = await db().from("feature_access_organisations").select("organisation_id").eq("size", size);
-  if (error) throw new Error("The Organisations could not be read.");
-  for (const r of data ?? []) await refreshMetricLimits(r.organisation_id as string);
+  await eachOrganisationOnSize(size, async (id) => { await refreshMetricLimits(id); });
 }
