@@ -269,4 +269,4 @@ Proposed in the draft and accepted by the owner on 2026-11-19, with the changes 
 Recorded for the owner to decide with data, not decided here:
 
 - **A Size between Team and Business.** From €79 for 200 Metrics to €199 for 1,000 is a large step for a Workspace of about 250. Something near 500 Metrics at about €129 is a candidate. Wait until the Metric counts of real Workspaces show where people meet the limit; the open code needs no change, since a Size is only a limit with a name (ADR 0013).
-- **Business may be priced low** for a business of that size, which buys on trust and sign-in more than on price. The proposed paid sign-in add-on (ADR 0016) is one answer; a higher Business price is the other.
+- **Business may be priced low** for a business of that size, which buys on trust and sign-in more than on price. The proposed paid sign-in add-on (ADR 0020) is one answer; a higher Business price is the other.
