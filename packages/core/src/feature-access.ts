@@ -48,6 +48,10 @@ export type FeatureKey = keyof typeof FEATURES;
 /** The biggest number a number key may hold. */
 export const FEATURE_NUMBER_MAX = 1_000_000_000;
 
+/** The value that says "no limit" in anything pushed or granted (a Size, an override, a License): -1. 0 still means none allowed.
+ * The resolver turns it into null, which is how the rest of the code says no limit, before anything else reads it. */
+export const NO_LIMIT = -1;
+
 /** Thrown when a key is read or set that the registry does not define: a mistake in the code, found by a check. */
 export class UnknownFeatureKey extends Error {
   constructor(key: string) {
@@ -79,10 +83,10 @@ export function featureDefinition(key: string): FeatureDefinition {
   return FEATURES[key as FeatureKey];
 }
 
-/** Whether `value` fits the key: a boolean for a flag, a whole number from 0 up for a number. */
+/** Whether `value` fits the key: a boolean for a flag, a whole number from 0 up (or -1, no limit) for a number. */
 export function featureValueFits(key: string, value: unknown): value is boolean | number {
   const def = featureDefinition(key);
-  return def.kind === "flag" ? typeof value === "boolean" : typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= FEATURE_NUMBER_MAX;
+  return def.kind === "flag" ? typeof value === "boolean" : typeof value === "number" && Number.isInteger(value) && value >= NO_LIMIT && value <= FEATURE_NUMBER_MAX;
 }
 
 /** Where a key's value comes from, in the order they are asked (spec 0087 D1): an account's override, its Size, a License, the
@@ -109,9 +113,10 @@ const liveAt = (endsAt: string | null, now: Date) => endsAt === null || new Date
 export function licenseFloor(kind: FeatureKind, licensed: boolean | number | null, free: boolean | number | null): boolean | number | null {
   if (kind === "flag") return licensed === true || free === true;
   if (licensed === null || free === null) return null;
-  // A License number outside a whole number 0..1,000,000,000 (NaN, Infinity, negative) never turns a limit on.
+  // A License number outside a whole number 0..1,000,000,000 (NaN, Infinity, below -1) never turns a limit on; -1 is no limit.
   const n = licensed as number;
-  if (!Number.isInteger(n) || n < 0 || n > 1_000_000_000) return free;
+  if (n === NO_LIMIT) return null;
+  if (!Number.isInteger(n) || n < 0 || n > FEATURE_NUMBER_MAX) return free;
   return Math.max(n, free as number);
 }
 
@@ -121,15 +126,17 @@ export function resolveFeature(key: string, inputs: FeatureInputs, now = new Dat
   const def = featureDefinition(key);
   const off = def.kind === "flag" ? false : 0;
   const k = key as FeatureKey;
+  // -1 is "no limit" in every pushed or granted number, said once here: nothing below sees a -1 (spec 0087, owner decision).
+  const plain = (v: boolean | number | null): boolean | number | null => (def.kind === "number" && v === NO_LIMIT ? null : v);
   const o = inputs.override;
-  if (o !== null && liveAt(o.endsAt, now)) return { key: k, kind: def.kind, value: o.value, source: "override", endsAt: o.endsAt, lapsed: false };
+  if (o !== null && liveAt(o.endsAt, now)) return { key: k, kind: def.kind, value: plain(o.value), source: "override", endsAt: o.endsAt, lapsed: false };
   const had = o !== null && o.value !== off;
   const done = (value: boolean | number | null, source: FeatureSource, endsAt: string | null): FeatureAccess => ({ key: k, kind: def.kind, value, source, endsAt, lapsed: had && value === off });
-  if (inputs.size !== null) return done(inputs.size, "size", null);
+  if (inputs.size !== null) return done(plain(inputs.size), "size", null);
   const lic = inputs.license ?? null;
   if (lic !== null && liveAt(lic.endsAt, now)) return done(licenseFloor(def.kind, lic.value, def.default), "license", lic.endsAt);
   const gf = inputs.grandfather ?? null;
-  if (gf !== null && liveAt(gf.until, now)) return done(gf.value, "grandfather", gf.until);
+  if (gf !== null && liveAt(gf.until, now)) return done(plain(gf.value), "grandfather", gf.until);
   return done(def.default, "default", null);
 }
 
