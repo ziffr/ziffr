@@ -19,7 +19,7 @@ import { auditKeepDays } from "./audit-retention";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { assertSeesMetricsOrOffered, notOwn, offeredTiles, type OfferedTile } from "./offered-dashboards";
-import { readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import { readOfferedMetrics, type OfferAudience, type OfferedMetric } from "./offered-metrics";
 import { dataAsOf } from "./snapshot-periods";
 import type { CanvasData, Metric, Period, Point } from "./types";
 
@@ -49,13 +49,15 @@ export async function assertSeesForCopy(actor: Actor, ids: number[], opts: { via
  * `assertSeesForCopy`. */
 export async function offeredToKeep(actor: Actor, ids: number[], end: string): Promise<Record<number, OfferedTile> | undefined> {
   const tiles = await offeredTiles(actor, ids, "member");
+  // D5: the copy goes beyond members only if each Offer's switch is ON now, at copy time: a second read as `beyond` answers exactly that.
+  const onNow = tiles ? await readOfferedMetrics(actor, Object.keys(tiles).map(Number), "beyond") : {};
   const kept: Record<number, OfferedTile> = {};
   for (const [id, tile] of Object.entries(tiles ?? {})) {
     if (tile.state !== "available") continue;
     // As for the Workspace's own data (`dataAsOf`): only the periods complete by the Snapshot's end, never a later value.
     const m = asMetric(tile.metric);
     const cut = dataAsOf({ metrics: [m], series: { [m.slug]: tile.metric.series }, breakdowns: { [m.id]: tile.metric.breakdowns } } as unknown as CanvasData, end);
-    kept[Number(id)] = { state: "available", metric: { ...tile.metric, owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
+    kept[Number(id)] = { state: "available", ...(onNow[Number(id)] ? { beyond: true as const } : {}), metric: { ...tile.metric, owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
   }
   return Object.keys(kept).length ? kept : undefined;
 }
@@ -93,6 +95,8 @@ export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceI
   if (!ids.length || !Number.isFinite(copied)) return undefined;
   const mine = await db().from("memberships").select("role, created_at").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
   const role = mine.data?.role as string | undefined;
+  // A Guest of the Workspace is beyond members (D1): only what a copy made with the switch ON kept, and only while it is on.
+  if (!mine.error && role === "guest") return keptBeyond(actor.workspaceId, actor.personId, offered);
   if (mine.error || !mine.data || !role || !["owner", "admin", "member"].includes(role)) return undefined;
   const joined = Date.parse(String(mine.data.created_at));
   if (!Number.isFinite(joined)) return undefined;
@@ -133,8 +137,8 @@ function asMetric(o: OfferedMetric): Metric {
 
 /** What a made deck's slides read of the Offered Metrics they list, for a person as a member, live: Metrics and series to draw,
  * and the ids no longer available (the slide goes dark: a count, nothing of the Metric). Null when Offers are off or none is listed. */
-export async function offeredForDeck(actor: Actor, listed: ReadonlySet<number>): Promise<{ metrics: Metric[]; series: Record<string, Point[]>; breakdowns: Record<number, OfferedMetric["breakdowns"]>; tiles: Record<number, OfferedTile>; gone: Set<number> } | null> {
-  const tiles = await offeredTiles(actor, [...listed], "member");
+export async function offeredForDeck(actor: Actor, listed: ReadonlySet<number>, audience: OfferAudience = "member"): Promise<{ metrics: Metric[]; series: Record<string, Point[]>; breakdowns: Record<number, OfferedMetric["breakdowns"]>; tiles: Record<number, OfferedTile>; gone: Set<number> } | null> {
+  const tiles = await offeredTiles(actor, [...listed], audience);
   if (!tiles) return null;
   const metrics: Metric[] = []; const series: Record<string, Point[]> = {}; const breakdowns: Record<number, OfferedMetric["breakdowns"]> = {}; const gone = new Set<number>();
   for (const [key, tile] of Object.entries(tiles)) {
@@ -143,4 +147,17 @@ export async function offeredForDeck(actor: Actor, listed: ReadonlySet<number>):
     else if (tile.state === "no_longer_available") gone.add(id);
   }
   return { metrics, series, breakdowns, tiles, gone };
+}
+
+/** The tiles a COPY kept that may go beyond members now (spec 0088 D5, D6): only a tile marked `beyond` (the switch was on when the
+ * copy was made), and only while the Offer still stands with its switch on, read live as `beyond` for `personId`, a person of the
+ * copy's Workspace (the reader for a Guest, the link's maker for a link). The copy's stored values are given, never a fresh read. */
+export async function keptBeyond(workspaceId: string, personId: string, offered: Record<number, OfferedTile> | undefined): Promise<Record<number, OfferedTile> | undefined> {
+  if (!offered || !(await offersAreOn())) return undefined;
+  const ids = Object.entries(offered).filter(([, t]) => t.state === "available" && t.beyond === true).map(([id]) => Number(id)).filter((n) => Number.isSafeInteger(n) && n > 0);
+  if (!ids.length) return undefined;
+  const live = await readOfferedMetrics({ personId, workspaceId, role: "member" }, ids, "beyond");
+  const out: Record<number, OfferedTile> = {};
+  for (const id of ids) if (live[id]) out[id] = offered[id];
+  return Object.keys(out).length ? out : undefined;
 }
