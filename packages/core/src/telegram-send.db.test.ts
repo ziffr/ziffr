@@ -11,6 +11,8 @@ import { telegramChatOf } from "./telegram-people";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { fakeTelegram } from "./test/fake-telegram";
 import { workspace } from "./test/db-fixtures";
+import { offeredAlertIn } from "./test/offered-alert-fixture";
+import { deliverAlert } from "./deliveries";
 
 let tg: Awaited<ReturnType<typeof fakeTelegram>>;
 beforeAll(async () => { tg = await fakeTelegram(); });
@@ -130,5 +132,20 @@ describe("sending by Telegram", () => {
     tg.fail("sendMessage", { code: 500 });
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara, via: "telegram" });
     expect(await latest(w.id, ann)).toMatchObject({ mail_state: "queued", attempts: 1, last_error: "Telegram refused it (error_500)." });
+  });
+
+  it("sends an Alert on an Offered Metric while its Offer stands and refuses a message when it does not (spec 0088 ticket 8)", async () => {
+    const { w, ann } = await setup();
+    const o = await offeredAlertIn(w, ann, "telegram"); cleanups.push(o.done);
+    await o.fire();
+    const fired = await latest(w.id, ann);
+    expect(fired).toMatchObject({ kind: "alert", alert_id: o.alertId, alert_metric_id: o.metricId });
+    await sendTelegramDelivery(fired.id);
+    expect((await db().from("deliveries").select("connector, mail_state, last_error").eq("id", fired.id).single()).data).toMatchObject({ mail_state: "sent", last_error: null });
+    // The Offer ends before the next message of the same Alert leaves: refused at the send, whatever was queued.
+    await o.withdraw();
+    const id = (await deliverAlert(w.id, { recipientId: ann, subject: "Alert: Pipeline", text: "Pipeline is at 20", link: "/settings/alerts", via: "telegram", metricId: o.metricId, alertId: o.alertId }))!;
+    await sendTelegramDelivery(id);
+    expect((await db().from("deliveries").select("mail_state, last_error").eq("id", id).single()).data).toEqual({ mail_state: "failed", last_error: "Not sent." });
   });
 });

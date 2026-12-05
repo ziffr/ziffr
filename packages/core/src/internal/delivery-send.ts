@@ -9,6 +9,7 @@ import { db } from "../db";
 import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
+import { offerServedTo } from "../offered-served";
 import { approvalsStand } from "../approval-digest";
 import { composeAtSend, withCombinedLink } from "./combined-delivery";
 
@@ -69,13 +70,22 @@ export async function withResumeLink(body: string, d: { workspace_id: string; re
 export const PROMPT_ANSWERED = "Not sent: the request was answered another way first.";
 
 /** What a Delivery is about, as far as its Metric goes. */
-type AboutMetric = { id: number; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; subject?: unknown; body?: unknown };
+type AboutMetric = { id: number; alert_id?: number | null; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; subject?: unknown; body?: unknown };
 
 /** Why a message of a Workflow's (a Tell or a Checklist Item) must not go out: its recipient said "stop telling me" after it was queued. Null otherwise. */
 async function toldStop(d: AboutMetric): Promise<string | null> {
   if (!d.tell_workflow_id || !d.recipient_id) return null;
   const { data: stopped } = await db().from("tell_stops").select("person_id").eq("workflow_id", d.tell_workflow_id).eq("person_id", d.recipient_id).eq("workspace_id", d.workspace_id).maybeSingle();
   return stopped ? "Not sent: the person asked not to be told by this Workflow." : null;
+}
+
+/** Whether a queued message of an Alert on an Offered Metric may still leave: its Alert is still there, running, in this
+ * Workspace, for this recipient and this Metric, and the Offer is still served to them as a member who is no Guest.
+ * Anything else (an Alert deleted since, a Metric of another Workspace with no such Alert) is "no": fails closed. */
+async function offeredAlertStands(d: AboutMetric & { alert_id?: number | null }): Promise<boolean> {
+  if (!d.alert_id || !d.alert_metric_id || !d.recipient_id) return false;
+  const { data } = await db().from("alerts").select("id").eq("id", d.alert_id).eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).eq("metric_id", d.alert_metric_id).not("source_workspace_id", "is", null).eq("paused_by_person", false).is("paused", null).maybeSingle();
+  return !!data && (await offerServedTo(d.workspace_id, d.recipient_id, d.alert_metric_id)) === "served";
 }
 
 /** Why a Delivery must not go out because its Metric is archived (GLOSSARY: Archived Metric), or null. Checked when it
@@ -125,6 +135,9 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   if (d.kind === "alert" && d.alert_metric_id) {
     const metrics = await getMetrics(ws);
     const m = metrics.find((x) => x.id === d.alert_metric_id);
+    // Not a Metric of this Workspace: only an Alert on an Offered Metric may name one (spec 0088 ticket 8). Its Offer, the
+    // maker's right, the target's acceptance and the person's membership as a non-Guest are asked again here.
+    if (!m && d.alert_metric_id && d.recipient_id) return (await offeredAlertStands(d)) ? toldStop(d) : "Not sent.";
     if (!m || m.archived_at || !d.recipient_id) return "Not sent.";
     const sight = await visibleMetricIds(ws, d.recipient_id, metrics);
     // A Total closed while the message waited tells its numbers to no one who may not see every Metric they counted.

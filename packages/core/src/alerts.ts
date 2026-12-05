@@ -19,6 +19,10 @@ import { openRows, reserveIds, sealRow } from "./sealed-columns";
 import { attainmentMethodOf } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
 import { checkAlerts } from "./alert-firing";
+import { offersAreOn } from "./accepts-offers";
+import { readOfferedMetrics } from "./offered-metrics";
+import { stopOfferedAlert } from "./offered-alert-stop";
+import { offerServedTo } from "./offered-served";
 import { listOwnPersonalWebhooks } from "./personal-webhooks";
 import type { Metric } from "./types";
 import { teamsPreview } from "./teams-api";
@@ -32,7 +36,7 @@ export const ALERT_DELIVERIES = ["usual", "email", "slack", "teams", "telegram"]
 export type AlertDelivery = (typeof ALERT_DELIVERIES)[number];
 
 /** Why the system does not let an Alert fire; null while it does. The person's own pause is apart (`pausedByPerson`). */
-export type AlertPause = "no_access" | "archived" | "no_target" | "no_workflow";
+export type AlertPause = "no_access" | "archived" | "no_target" | "no_workflow" | "offer_ended";
 
 /** What a person says to make or change an Alert. */
 export type AlertInput = { metricId: number; condition: AlertCondition; delivery?: AlertDelivery; includeUnapproved?: boolean; /** The person's own Personal Webhooks that also hear it (spec 0037); the web app only, never a key. */ webhookIds?: string[] };
@@ -47,6 +51,8 @@ export type MyAlert = {
   /** The person's own Personal Webhooks that still exist and also hear this Alert (spec 0037). */
   webhookIds: string[];
   pausedByPerson: boolean;
+  /** Whether it watches an Offered Metric (spec 0088 ticket 8): then `metric` holds the offered name only, never a slug. */
+  offered?: boolean;
   paused: AlertPause | null;
   state: "armed" | "fired";
   firedAt: string | null;
@@ -54,14 +60,17 @@ export type MyAlert = {
 };
 
 /** What the database stores of an Alert, before it is opened. */
-type Row = { id: number; metric_id: number; kind: AlertKind; level: string | null; delivery: AlertDelivery; include_unapproved: boolean; webhook_ids: string[]; paused_by_person: boolean; paused: AlertPause | null; state: "armed" | "fired"; fired_at: string | null; created_at: string };
-const COLUMNS = "id, metric_id, kind, level, delivery, include_unapproved, webhook_ids, paused_by_person, paused, state, fired_at, created_at";
+type Row = { id: number; source_workspace_id: string | null; metric_id: number; kind: AlertKind; level: string | null; delivery: AlertDelivery; include_unapproved: boolean; webhook_ids: string[]; paused_by_person: boolean; paused: AlertPause | null; state: "armed" | "fired"; fired_at: string | null; created_at: string };
+const COLUMNS = "id, source_workspace_id, metric_id, kind, level, delivery, include_unapproved, webhook_ids, paused_by_person, paused, state, fired_at, created_at";
 
 /** A refusal in Ziffr's words, written for the person who asked (a limit, a condition the Metric cannot give, a bad
  * choice). Callers show its message; any other Error is a fault and stays out of sight. */
 export class AlertRefused extends Error {
   constructor(message: string) { super(message); this.name = "AlertRefused"; }
 }
+
+/** What an Alert on an Offered Metric is called when its Metric is no longer served to the person. */
+export const OFFERED_NAME = "An offered Metric";
 
 /** The same words for a Metric that is not there and one the person may not see. */
 const NOT_FOUND = "That Metric was not found.";
@@ -195,7 +204,7 @@ export async function createAlert(actor: Actor, input: AlertInput): Promise<numb
 
 /** The acting person's own Alerts that they can still see, newest first; of one Metric when `metricId` is given.
  * An Alert whose Metric the person cannot see is left out, since its name would show that it still exists. */
-export async function listMyAlerts(actor: Actor, metricId?: number): Promise<MyAlert[]> {
+export async function listMyAlerts(actor: Actor, metricId?: number, opts: { offered?: boolean } = {}): Promise<MyAlert[]> {
   if (metricId !== undefined && !Number.isInteger(metricId)) return [];
   let q = db().from("alerts").select(COLUMNS).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("id", { ascending: false });
   if (metricId !== undefined) q = q.eq("metric_id", metricId);
@@ -209,7 +218,19 @@ export async function listMyAlerts(actor: Actor, metricId?: number): Promise<MyA
   const named = [...new Set(opened.flatMap((r) => r.webhook_ids ?? []))];
   const own = new Set(named.length ? ((await db().from("webhooks").select("id").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).in("id", named)).data ?? []).map((w) => String(w.id)) : []);
   const out: MyAlert[] = [];
+  // An Alert on an Offered Metric (only where asked for: a key never lists one) shows the offered name when it is still served
+  // to this person now, "An offered Metric" otherwise; never a slug or anything of the source.
+  const offeredIds = opts.offered ? [...new Set(opened.filter((r) => r.source_workspace_id).map((r) => Number(r.metric_id)))] : [];
+  // With the Installation switch off no offered name is read at all: the same neutral words as a lost Offer.
+  const offered: Record<number, { name: string } | null> = offeredIds.length && (await offersAreOn()) ? await readOfferedMetrics(actor, offeredIds, "member") : {};
   for (const r of opened) {
+    if (r.source_workspace_id) {
+      const c = join(r.kind, r.level);
+      if (!opts.offered || !c) continue;
+      const name = offered[Number(r.metric_id)]?.name ?? OFFERED_NAME;
+      out.push({ id: Number(r.id), metric: { id: Number(r.metric_id), slug: "", name }, offered: true, condition: c, delivery: r.delivery, includeUnapproved: false, webhookIds: [], pausedByPerson: r.paused_by_person, paused: r.paused, state: r.state, firedAt: r.fired_at, createdAt: r.created_at });
+      continue;
+    }
     const m = byId.get(Number(r.metric_id));
     const condition = join(r.kind, r.level);
     // Without sight, or a level that does not open, there is nothing to show.
@@ -253,8 +274,21 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
   refuseInDemo(actor);
   if (!Number.isInteger(id)) throw new Forbidden(NOT_FOUND);
   if (typeof change !== "object" || change === null) throw new AlertRefused("That is not a change to an Alert.");
-  const { data } = await db().from("alerts").select("id, metric_id, kind, webhook_ids").eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
+  const { data } = await db().from("alerts").select("id, metric_id, kind, webhook_ids, source_workspace_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
   if (!data) throw new Forbidden(NOT_FOUND);
+  // An Alert on an Offered Metric changes only in how it is delivered and whether it is paused: its condition is made anew,
+  // and it never names a Webhook (spec 0088 ticket 8). Sight of the Metric is the Offer's (the fan-out asks it at every fire).
+  if (data.source_workspace_id) {
+    if (change.condition !== undefined || change.webhookIds !== undefined || change.includeUnapproved !== undefined) throw new AlertRefused("An Alert on an offered Metric can only be paused or sent another way. Delete it and set a new one to change what it waits for.");
+    const o = change.delivery === undefined ? null : checkOptions(change.delivery, undefined);
+    if (change.paused !== undefined && typeof change.paused !== "boolean") throw new AlertRefused("An Alert is paused or not.");
+    const own: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (o) own.delivery = o.delivery;
+    if (change.paused !== undefined) own.paused_by_person = change.paused;
+    const { error: e } = await db().from("alerts").update(own).eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
+    if (e) throw new AlertRefused("The Alert could not be saved. Try again in a moment.");
+    return;
+  }
   const metric = await seen(actor, Number(data.metric_id));
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (change.delivery !== undefined || change.includeUnapproved !== undefined) {
@@ -294,9 +328,10 @@ export async function deleteAlert(actor: Actor, id: number): Promise<void> {
   refuseInDemo(actor);
   if (!Number.isInteger(id)) throw new Forbidden(NOT_FOUND);
   // Needs sight of the Metric like everything else, so success never says that a Metric the person lost is still there.
-  const { data: own } = await db().from("alerts").select("metric_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
+  const { data: own } = await db().from("alerts").select("metric_id, source_workspace_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
   if (!own) throw new Forbidden(NOT_FOUND);
-  await seen(actor, Number(own.metric_id));
+  // One on an Offered Metric needs no sight of it: its person may always remove it.
+  if (!own.source_workspace_id) await seen(actor, Number(own.metric_id));
   const { data, error } = await db().from("alerts").delete().eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).select("id");
   if (error) throw new AlertRefused("The Alert could not be removed. Try again in a moment.");
   if (!data?.length) throw new Forbidden(NOT_FOUND);
@@ -307,7 +342,9 @@ export async function deleteAlert(actor: Actor, id: number): Promise<void> {
  * Archived Metric is paused as "archived" and resumes with it; Alerts (of any Workspace) without sight for over 180 days are removed.
  * Returns how many were paused, resumed and removed. Sends nothing. */
 export async function refreshAlertSight(workspaceId: string): Promise<{ paused: number; resumed: number; removed: number }> {
-  const { data } = await db().from("alerts").select("id, person_id, metric_id, paused, no_access_since").eq("workspace_id", workspaceId);
+  // Alerts on an Offered Metric are judged by their Offer (endLostOfferedAlerts), never by sight of a Metric in this Workspace.
+  await endLostOfferedAlerts(workspaceId);
+  const { data } = await db().from("alerts").select("id, person_id, metric_id, paused, no_access_since").eq("workspace_id", workspaceId).is("source_workspace_id", null);
   const rows = data ?? [];
   const metrics = rows.length ? await getMetrics(workspaceId) : [];
   const byId = new Map(metrics.map((m) => [m.id, m]));
@@ -330,4 +367,60 @@ export async function refreshAlertSight(workspaceId: string): Promise<{ paused: 
   for (const [metricId, ids] of back) await checkAlerts(metricId, { imported: true, only: ids });
   const { data: removed } = await db().rpc("remove_stale_alerts", { p_days: ALERT_NO_ACCESS_DAYS });
   return { paused, resumed, removed: typeof removed === "number" ? removed : 0 };
+}
+
+// ---- Alerts on an Offered Metric (spec 0088 ticket 8, #1997; GLOSSARY: Alert, Offer, Offered Metric) ----
+
+/** The kinds an Alert on an Offered Metric can use: those that need only the final values an Offer carries. A share of
+ * target needs the Target Series and "missing" the Workflow's Due Date; neither is carried. */
+const OFFERED_KINDS: readonly AlertKind[] = ["at_or_above", "below", "changed_more"];
+
+/** Makes an Alert on a Metric offered to the acting person's Workspace; returns its id. Only a signed-in, non-Guest member
+ * of the target (never a key), while the Offer is live and served to them (readOfferedMetrics, audience `member`); every
+ * refusal that would say whether a Metric exists is "not found". The database checks the Offer again (alerts_offered_guard).
+ * Switched off with the Offers gate. Never in the demo. No Personal Webhook, no share of target, no missing value. */
+export async function createOfferedAlert(actor: Actor, input: { metricId: number; condition: AlertCondition; delivery?: AlertDelivery }): Promise<number> {
+  refuseInDemo(actor);
+  if ((actor as { key?: unknown }).key != null) throw new Forbidden("A key cannot set an Alert on an offered Metric.");
+  if (typeof input !== "object" || input === null) throw new AlertRefused("That is not an Alert.");
+  if (!(await offersAreOn())) throw new Forbidden(NOT_FOUND);
+  if (!Number.isInteger(input.metricId) || input.metricId <= 0) throw new Forbidden(NOT_FOUND);
+  const { data: me } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
+  if (!me || me.role === "guest") throw new Forbidden(NOT_FOUND);
+  if (!(await readOfferedMetrics(actor, [input.metricId], "member"))[input.metricId]) throw new Forbidden(NOT_FOUND);
+  const { delivery } = checkOptions(input.delivery, undefined);
+  if (!validCondition(input.condition)) throw new AlertRefused("That is not a condition an Alert can wait for.");
+  const { kind, level } = split(input.condition);
+  if (!OFFERED_KINDS.includes(kind)) throw new AlertRefused("An Alert on an offered Metric can wait for a level or a change, not for a share of target or a missing value.");
+  const [id] = await reserveIds("alerts", 1);
+  const row = await sealRow("alerts", actor.workspaceId, { id, level });
+  const [perWorkspace, perPerson] = await Promise.all([sendingLimit("alertsPerWorkspace"), effectiveLimit("alertsPerPerson", actor.workspaceId)]);
+  const { data, error } = await db().rpc("create_offered_alert", {
+    p_id: id, p_ws: actor.workspaceId, p_person: actor.personId, p_metric: input.metricId, p_kind: kind, p_level: row.level ?? null, p_delivery: delivery, p_include: false,
+    p_per_person: perPerson, p_per_metric: ALERTS_PER_METRIC, p_per_workspace: perWorkspace,
+  });
+  if (error || typeof data !== "string") {
+    console.error("create_offered_alert failed:", error?.message ?? "no answer");
+    throw new AlertRefused("The Alert could not be saved. Try again in a moment.");
+  }
+  if (data === "ok") { track(actor, "alert_created"); return id; }
+  if (data === "workspace_limit") throw new AlertRefused(`This Workspace already holds ${perWorkspace} Alerts, the most it may.`);
+  const words = limitWords(perPerson);
+  if (data in words) throw new AlertRefused(words[data]);
+  throw new Forbidden(NOT_FOUND);
+}
+
+/** The sweep of a Workspace's Alerts on Offered Metrics: each one still running whose Offer is no longer served to its
+ * person is stopped with a notice. The fire-time check is the one that must hold; this brings the list up to date between
+ * values. Returns how many were stopped. Never throws. */
+export async function endLostOfferedAlerts(ws: string): Promise<number> {
+  try {
+    const { data } = await db().from("alerts").select("id, person_id, metric_id").eq("workspace_id", ws).not("source_workspace_id", "is", null).or("paused.is.null,paused.neq.offer_ended");
+    let n = 0;
+    for (const r of data ?? []) if ((await offerServedTo(ws, String(r.person_id), Number(r.metric_id))) === "ended") { await stopOfferedAlert(ws, { id: Number(r.id), person_id: String(r.person_id) }); n++; }
+    return n;
+  } catch (e) {
+    console.error("Offered Alerts could not be checked:", e instanceof Error ? e.message : e);
+    return 0;
+  }
 }

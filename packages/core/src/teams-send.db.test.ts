@@ -14,6 +14,8 @@ import { forgetTeamsPeople, TEAMS_NOT_FOUND } from "./teams-people";
 import { sendTeamsDelivery, sendWaitingTeams, teamsSends } from "./teams-send";
 import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { rowsOf, workspace } from "./test/db-fixtures";
+import { offeredAlertIn } from "./test/offered-alert-fixture";
+import { deliverAlert } from "./deliveries";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 
 let teams: Awaited<ReturnType<typeof fakeTeams>>;
@@ -121,5 +123,20 @@ describe("sending by Teams", () => {
     const d = await latest(w.id, ann);
     expect(d).toMatchObject({ mail_state: "queued", attempts: 1 });
     expect(d.last_error).toMatch(/^Teams refused it \(/);
+  });
+
+  it("sends an Alert on an Offered Metric while its Offer stands and refuses a message when it does not (spec 0088 ticket 8)", async () => {
+    const { w, ann } = await setup();
+    const o = await offeredAlertIn(w, ann, "teams"); cleanups.push(o.done);
+    await o.fire();
+    const fired = await latest(w.id, ann);
+    expect(fired).toMatchObject({ kind: "alert", alert_id: o.alertId, alert_metric_id: o.metricId });
+    await sendTeamsDelivery(fired.id);
+    expect((await db().from("deliveries").select("connector, mail_state, last_error").eq("id", fired.id).single()).data).toMatchObject({ mail_state: "sent", last_error: null });
+    // The Offer ends before the next message of the same Alert leaves: refused at the send, whatever was queued.
+    await o.withdraw();
+    const id = (await deliverAlert(w.id, { recipientId: ann, subject: "Alert: Pipeline", text: "Pipeline is at 20", link: "/settings/alerts", via: "teams", metricId: o.metricId, alertId: o.alertId }))!;
+    await sendTeamsDelivery(id);
+    expect((await db().from("deliveries").select("mail_state, last_error").eq("id", id).single()).data).toEqual({ mail_state: "failed", last_error: "Not sent." });
   });
 });

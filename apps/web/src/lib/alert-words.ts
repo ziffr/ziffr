@@ -24,6 +24,7 @@ const PAUSE_WORDS = {
   archived: "paused: the Metric is archived",
   no_target: "paused: the Metric has no target now",
   no_workflow: "paused: the Metric has no Workflow now",
+  offer_ended: "stopped: the Metric this Alert watches is no longer offered to this Workspace",
 } as const;
 
 /** One line on where the Alert stands: paused by the person or by Ziffr (and why), or fired or waiting. */
