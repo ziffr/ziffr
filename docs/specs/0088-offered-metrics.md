@@ -1,6 +1,6 @@
 # 0088 Offered Metrics: one source of truth across Workspaces
 
-**Status:** draft. Design review passed 2026-12-04; tickets may be opened. **Tracking issue:** #1988. **Tickets:** none opened yet (the security review of this design has passed, with its conditions written in, and the owner has decided the questions that blocked tickets 2, 4 and 5; see Decisions). **Needs first:** spec 0086 (Organisations), because "the same Organisation" is the boundary; its steps 1 to 3 are merged (see "What the code does today"). Supersedes the 0086 decision "no cross-Workspace sharing or dashboards spanning Workspaces until a customer asks": a customer has asked.
+**Status:** built, tickets 1 to 12 done and merged behind the Installation setting `ZIFFR_OFFERS`, which is off everywhere. Offers are not switched on anywhere yet; see Switch-on steps and Known limits at the end. **Tracking issue:** #1988.
 
 ## Problem
 
@@ -209,4 +209,29 @@ Tickets 1 to 7 are the first release; 8 to 11 follow in the order above, each sh
 
 ## Done when
 
+- [x] Tickets 1 to 12 are built (12: glossary, user guide chapter 21 "Offered Metrics", a Workspace Export that lists Offers as format 3 by name only, the release note).
+- [ ] Switched on on an Installation, after the steps below.
+
 A company Dashboard shows Metrics from three department Workspaces; people in the Company Workspace who are in none of them see exactly the offered Metrics and nothing else, and can set Alerts on them; a withdrawn Offer goes dark everywhere at once; and with the switch off no View Link, Guest, Webhook or Deck share carries an offered value.
+
+## Known limits (accepted when built)
+
+- A Withdraw can, rarely, lose a deadlock against a scan and has to be pressed again.
+- The pairs and rows of a maker who is erased stay stored, hidden, until the sweep removes them.
+- A long-time member who has no role event loses the kept numbers of a Snapshot copy that is older than the Audit Log's retention: the copy is then shown as not available to them.
+- At most 500 Alerts are checked inline per value; more wait for the scheduled check.
+- **OWNER QUESTION OPEN:** a Deck exported as PDF or PPTX is built in the browser, so the live offered numbers on a member's Deck go into a file that then leaves the Workspace. The limits note says a person who may see a number can copy it out; whether this is to stay so, or the export should drop offered numbers, is not decided.
+- An Offered Metric has no slug and no page of its own.
+- Offered Heads-ups cannot be dismissed or muted and are not sent as messages.
+- A Note widget can still be filled with an offered number by hand; this is accepted (it is the same as reading it out).
+- The Workspace Export lists Offers only while `ZIFFR_OFFERS` is on, names only, and an import makes none.
+
+## Switch-on steps
+
+Offers are off until the Installation's operator turns them on. Do not do this on the demo (it refuses Offers) or before the owner has answered the open question above.
+
+1. **Check first.** Every Workspace that is to take part belongs to one Organisation (hosted: made with the first Workspace; self-hosted: the one implicit Organisation). A Practice Workspace, a Trial Workspace and the demo cannot take part and say so. Accepts Offers is off in every Workspace, and stays off until its Owner switches it on.
+2. **Run the checks** on the build you switch on: `pnpm --filter @ziffr/core test:db` (the `offers`, `offered-*` and `workspace-export-offers` files above all) and the independent security review of the whole spec with the setting on in a running copy.
+3. **Turn it on.** `ZIFFR_OFFERS` is a row of `installation_settings` (name `ZIFFR_OFFERS`, value `true`, `1` or `yes`), read on every call, so no restart is needed. It is not on the Installation settings page and not an environment variable: set it with SQL, `insert into installation_settings (name, value) values ('ZIFFR_OFFERS', 'true') on conflict (name) do update set value = excluded.value;`.
+4. **Look at it.** In two Workspaces of one Organisation: an Owner of one switches on Accepts Offers (Settings, Workspace), an owner of a Metric in the other offers it, the first reads it on a Dashboard, a Guest of the first does not, Withdraw makes it go dark, and the counts say "used on N Dashboards" in the source.
+5. **Turn it off** by deleting the row or setting any other value: the Offered Metrics go dark at once, the Offers stay recorded, and a Workspace Export lists none.
