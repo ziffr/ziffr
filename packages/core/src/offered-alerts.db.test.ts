@@ -154,11 +154,11 @@ describe("the database guard", () => {
     const owner = await s.person("owner");
     await setPersonalWebhooksAllowed(s.actor(owner, "owner"), true);
     const hook = await createPersonalWebhook(s.actor(s.member), { name: "Mine", url: "https://localhost:1/mine", events: ["alert.fired"] });
-    expect((await db().from("alerts").update({ webhook_ids: [hook.id] }).eq("id", id)).error?.message).toContain("alerts_offered_no_webhook");
-    expect((await db().from("alerts").update({ webhook_ids: [hook.id], source_workspace_id: s.src.id }).eq("id", id)).error?.message).toContain("alerts_offered_no_webhook");
+    expect((await db().from("alerts").update({ webhook_ids: [hook.id] }).eq("id", id)).error?.message).toContain("outside the Workspace members");
+    expect((await db().from("alerts").update({ webhook_ids: [hook.id], source_workspace_id: s.src.id }).eq("id", id)).error?.message).toContain("outside the Workspace members");
     // Inserting an offered row with a Webhook is refused too, and the same row without one goes in.
     const row = { workspace_id: s.target, person_id: s.member, metric_id: s.metric.id, kind: "at_or_above", level: "99", delivery: "usual", source_workspace_id: s.src.id };
-    expect((await db().from("alerts").insert({ ...row, webhook_ids: [hook.id] })).error?.message).toContain("alerts_offered_no_webhook");
+    expect((await db().from("alerts").insert({ ...row, webhook_ids: [hook.id] })).error?.message).toContain("outside the Workspace members");
     expect((await db().from("alerts").insert(row)).error).toBeNull();
     // An own Alert with a Webhook still works (in the source Workspace, whose owner has one).
     await setPersonalWebhooksAllowed(s.src.actor(s.owner, "owner"), true);
