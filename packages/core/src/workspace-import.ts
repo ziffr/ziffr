@@ -51,6 +51,7 @@ import type { WorkspaceExportReaderLimits, WorkspaceExportRecord, HeaderRecord, 
 import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
+import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
 export const MAX_RUNNING_IMPORTS = 2;
@@ -368,7 +369,10 @@ async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job:
  * and not shown to anyone until what fills it ends. The key is made before anything is written to it. `practiceFor`
  * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
 export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string): Promise<string> {
-  const { data: ws, error } = await db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(practiceFor ? { practice_for: practiceFor } : {}) }).select("id").single();
+  // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
+  const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(practiceFor ? { practice_for: practiceFor } : {}) }).select("id").single();
+  const org = practiceFor ? null : await organisationOfNewWorkspace();
+  const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
   if (error || !ws) throw new Error("The Workspace could not be created.");
   const id = ws.id as string;
   try {

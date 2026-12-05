@@ -13,6 +13,8 @@ import { db } from "./db";
 import { recordServiceEvent } from "./installation-admins";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { keepTrial } from "./trials";
+import { organisationOfWorkspaceId } from "./organisations";
+import { assertWorkspaceRoom } from "./workspace-allowance";
 import { closeCancelledWorkspace, reopenCancelledWorkspace } from "./trial-end";
 import { forgetStoredSettings, settingSources, settingsInEffectStrict } from "./settings-in-effect";
 import { TRIAL_LIMITS, trialLimitNumberProblem, trialLimitOf, trialLimitProblem, trialLimitsFrom, type TrialLimitKey } from "./trial-limits";
@@ -167,6 +169,10 @@ export async function setCloudLimit(caller: CloudCaller, workspaceId: string, in
   const label = limitLabel(input.label ?? null);
   const next = input.next ? { label: limitLabel(input.next.label), on: input.next.on } : null;
   if (next && (!next.label || !isDay(next.on))) throw new Error(`next is a label of 1 to ${LABEL_MAX} characters and a day.`);
+  // Ending the trial makes a counted Workspace, which a full Organisation refuses: check the room before anything is written,
+  // so a refusal leaves no limit and no audit row behind (keepTrial checks again, as the guard).
+  const endsTrial = input.endTrial === true && !!before.trial_ends_at;
+  if (endsTrial) await assertWorkspaceRoom((await organisationOfWorkspaceId(before.id)).id);
   await syncDefaultLimit();
   const { error } = metrics === null
     ? await db().from("workspace_limits").delete().eq("workspace_id", before.id)
@@ -181,7 +187,7 @@ export async function setCloudLimit(caller: CloudCaller, workspaceId: string, in
   }, "Ziffr Cloud");
   await recordServiceEvent("Ziffr Cloud", metrics === null ? "workspace_limit.removed" : "workspace_limit.set", before.id);
   // Booking a Size during the trial ends it at once (spec 0029): the Workspace becomes ordinary with this limit.
-  if (input.endTrial === true && before.trial_ends_at) await keepTrial(before.id, { subscribed: true });
+  if (endsTrial) await keepTrial(before.id, { subscribed: true });
   return cloudWorkspace(caller, before.id);
 }
 
