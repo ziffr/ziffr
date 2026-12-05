@@ -33,6 +33,13 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const NOT_YOURS = "Not found, or you may not change it.";
 const TABLE = { dashboard: "dashboards", deck: "decks" } as const;
 
+/** Which of these people are Owners of the Workspace: one lookup for all of them. */
+async function ownersAmong(ws: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner").in("user_id", ids);
+  return new Set((data ?? []).map((r) => r.user_id as string));
+}
+
 /** Moves one item of `from` to `to`; true when it moved. The owner column is written only while it still holds `from`, so
  * an item that changed hands in between is left alone. */
 async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: string, to: string, fromName: string, toName: string, keepEditor: boolean): Promise<boolean> {
@@ -92,11 +99,15 @@ export async function handOverContent(
     const owner = new Map<string, string>();
     for (const d of dash) owner.set(`dashboard:${d.id}`, d.owner_id as string);
     for (const d of decks) owner.set(`deck:${d.id}`, d.owner_id as string);
+    // As `removeMember` (handover.ts: "Only Owners remove an Owner"): an Admin may not take an Owner's things, private ones
+    // least of all. One lookup for every owner involved; an Admin is told the plain "not yours".
+    const ownerIds = actor.role === "owner" ? new Set<string>() : await ownersAmong(ws, [...new Set(owner.values())]);
     const names = new Map<string, string>();
     const results: ContentHandoverResult[] = [];
     for (const w of wanted) {
       const from = owner.get(`${w.kind}:${w.id}`);
       if (!from) { results.push({ ...w, ok: false, message: NOT_YOURS }); continue; }
+      if (from !== actor.personId && ownerIds.has(from)) { results.push({ ...w, ok: false, message: NOT_YOURS }); continue; }
       if (from === to) { results.push({ ...w, ok: false, message: "It already belongs to them." }); continue; }
       if (!names.has(from)) names.set(from, await nameOf(from));
       try {
@@ -112,6 +123,8 @@ export async function handOverContent(
     const from = input.fromPersonId;
     if (typeof from !== "string" || !ID.test(from)) throw new Error("Choose whose things to hand over.");
     if (from === to) throw new Error("They already own these.");
+    // Same rule as `removeMember`: only an Owner hands over an Owner's things.
+    if (actor.role !== "owner" && from !== actor.personId && (await ownersAmong(ws, [from])).has(from)) throw new Forbidden(NOT_YOURS);
     // Everything they own, private included, by count only: names and content are never read.
     const fromName = await nameOf(from);
     const todo: { kind: HandOverKind; id: number }[] = [];

@@ -84,6 +84,33 @@ describe("handOverContent", () => {
     expect(r.failed).toBe(0);
   });
 
+  it("lets only an Owner hand over an Owner's things; an Admin may hand over a Member's and another Admin's (as removeMember)", async () => {
+    const t = await team();
+    const amy = await t.w.person("admin"); const abe = await t.w.person("admin");
+    const admin = t.w.actor(amy, "admin");
+    const ownerItem = await createDashboard(t.w.actor(t.sara, "owner"), "Sara private");
+    const ownerDeck = await createDeck(t.w.actor(t.sara, "owner"), "Sara deck");
+    // Ticked: refused in the "not yours" words, nothing moves.
+    const r = await handOverContent(admin, { items: [{ kind: "dashboard", id: ownerItem }, { kind: "deck", id: ownerDeck }], toPersonId: amy });
+    expect(r).toMatchObject({ done: 0, failed: 2 });
+    expect(r.results.every((x) => x.message === NOT_YOURS)).toBe(true);
+    expect(await ownerOf("dashboards", ownerItem)).toBe(t.sara);
+    // Everything of an Owner: refused outright.
+    await expect(handOverContent(admin, { fromPersonId: t.sara, toPersonId: amy })).rejects.toBeInstanceOf(Forbidden);
+    expect(await ownerOf("decks", ownerDeck)).toBe(t.sara);
+    // An Owner may.
+    const ok = await handOverContent(t.w.actor(t.sara, "owner"), { fromPersonId: t.sara, toPersonId: t.kim });
+    expect(ok.done).toBeGreaterThan(0);
+    expect(await ownerOf("dashboards", ownerItem)).toBe(t.kim);
+    // An Admin may hand over a Member's and another Admin's.
+    const abeBoard = await createDashboard(t.w.actor(abe, "admin"), "Abe board");
+    const m = await handOverContent(admin, { items: [{ kind: "dashboard", id: abeBoard }], toPersonId: t.kim });
+    expect(m).toMatchObject({ done: 1, failed: 0 });
+    const p = await handOverContent(admin, { fromPersonId: t.ben, toPersonId: t.kim });
+    expect(p.done).toBeGreaterThan(0);
+    expect(await ownerOf("dashboards", t.secret)).toBe(t.kim);
+  });
+
   it("takes only an Owner or Admin who is a person, never a Member, a Guest or a key, and names a member as target", async () => {
     const t = await team();
     await expect(handOverContent(t.w.actor(t.ben, "member"), { fromPersonId: t.ben, toPersonId: t.kim })).rejects.toBeInstanceOf(Forbidden);
