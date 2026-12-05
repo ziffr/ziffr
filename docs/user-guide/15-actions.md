@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/asked-view.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
+<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/asked-view.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/schedule/filters-sheet.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
 <!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts, packages/core/src/action-links.ts; terms: Action, Thread, Action link -->
 # Actions and Changes
 
@@ -74,7 +74,7 @@ A Checklist Task has no Metric to see, so a different rule decides who reads it:
 
 The Schedule has three views, switched at the top: **Days**, **Asked by me** and **Timeline**. They show only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
 
-On a phone the choices at the top (view, kind, filters) are larger so a thumb can tap them, and the fields are big enough that the page does not zoom in.
+On a phone the filters are one **Filters** button with a count, such as "Filters · 2". It opens a sheet with **Apply** and **Clear all**; each filter on shows as a chip to tap off.
 
 ### Days
 
