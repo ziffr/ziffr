@@ -12,7 +12,7 @@ A proposal to replace the repository's `README.md`. Links are written relative t
 
 **Ziffr keeps the record of your numbers.** Paperless keeps your documents; Ziffr keeps your numbers. Define the numbers you care about. Ziffr asks people for them when they are due, or people and systems send them in on their own. Every value is kept with its history, where it came from and what people said about it, so a person or an AI assistant can look up any number from any month, without a data warehouse or a BI system. For one person, a team or a business.
 
-- **Ask once, keep it.** A Workflow asks the right people each period, reminds whoever forgets, has unusual values approved and locks the period. People answer where they already are: a form link, an email reply, Slack or Telegram. No account needed.
+- **Ask once, keep it.** A Workflow asks the right people each period, reminds whoever forgets, has unusual values approved and locks the period. People answer where they already are: a form link, an email reply, Slack, Telegram or Microsoft Teams (in preview). No account needed.
 - **Look it up, also for agents.** Search for "cost august" and get the value, how it came to be and the discussion about it. An AI assistant reads the same numbers through the MCP server, with the rights of its person, instead of running a live query on every question.
 - **Yours to run.** Two commands start it with Docker. Or try the hosted demo. Source-available, with every version turning AGPL after three years.
 
@@ -35,13 +35,13 @@ Ziffr is not a replacement for your charts. It has dashboards, decks and analyse
 
 ## What it does
 
-**Numbers in.** Define Metrics from scratch or from the [Metric Catalog](../../docs/user-guide/01-what-ziffr-is.md), with targets and a Submission Rule. Values come in through each Submitter's personal form link, by email replies, in [Telegram](../../docs/guides/telegram.md) or Slack, in a sentence such as "KW 46: 2" (in six languages), from a pasted spreadsheet, through the [API](../../docs/guides/api.md), through a [Feed](../../docs/guides/feeds.md) from a CRM or a data warehouse, or from an AI assistant through the [MCP server](../../docs/guides/mcp.md). Workflows run on their own each morning ([scheduled jobs](../../docs/guides/jobs.md)).
+**Numbers in.** Define Metrics from scratch or from the [Metric Catalog](../../docs/user-guide/01-what-ziffr-is.md), with targets and a Submission Rule. Values come in through each Submitter's personal form link, by email replies, in [Telegram](../../docs/guides/telegram.md), Slack or Microsoft Teams (in preview), in a sentence such as "KW 46: 2" (in six languages), from a pasted spreadsheet, through the [API](../../docs/guides/api.md), through a [Feed](../../docs/guides/feeds.md) from a CRM or a data warehouse, or from an AI assistant through the [MCP server](../../docs/guides/mcp.md). Workflows run on their own each morning ([scheduled jobs](../../docs/guides/jobs.md)).
 
 **The record.** Every value keeps who sent it, when, through which Source and what happened to it. Questions and tasks on a value are answered in a Thread or by replying to the email. Search (⌘K) finds a value by words such as "churn march 2026". By default nothing is ever deleted; a Retention per Metric can condense or delete old values, only when you turn it on.
 
 **Numbers out.** Drag-and-drop dashboards, Snapshots that fix a dashboard to one period, an Analysis Canvas (forecast, correlation, drivers), comparisons against earlier periods and targets, and decks exported to PowerPoint or PDF. Alerts tell a person when a value reaches a share of its target, crosses a number, changes more than expected or is not in on time. Signed Webhooks and ready-made n8n templates carry questions and tasks to other tools. View Links share a view with people outside.
 
-**Made to extend.** [Packs](../../docs/guides/packs.md) bundle Metrics, dashboards, Workflows and more for others to install. [View Designs](../../docs/guides/view-designs.md) and [Analysis Recipes](../../docs/guides/analysis-recipes.md) are plain files Ziffr checks and draws with its own renderer.
+**Made to extend.** [Packs](../../docs/guides/packs.md) bundle Metrics, dashboards, Workflows and more. They come from the Marketplace or from a file, and anyone can write one. [View Designs](../../docs/guides/view-designs.md) and [Analysis Recipes](../../docs/guides/analysis-recipes.md) are plain files Ziffr checks and draws with its own renderer.
 
 **Teams.** Workspaces with Owners, Admins, Members and Guests; sharing with people and Groups; invitations by email or link; an Audit Log of who changed who sees what.
 
@@ -90,9 +90,8 @@ pnpm --filter @ziffr/core test:db          # the core against the local database
 
 ## Not there yet
 
-- WhatsApp and ticket systems are simulated Connectors: the Connectors and Sources pages let you play the other side. Email and Slack are real.
+- WhatsApp and ticket systems are simulated Connectors: the Connectors and Sources pages let you play the other side. Email, Slack, Telegram and Microsoft Teams (in preview) are real.
 - Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/analyses`, `views` and `sources`.
-- The slide editor uses tldraw, which has a license of its own: on an `https://` address decks show only with a [license key from tldraw](https://tldraw.dev/pricing), and free layouts on dashboards are offered only with a key, entered on the Installation settings page ([how](../../docs/guides/self-hosting.md#the-slide-editors-license)).
 
 ## License
 

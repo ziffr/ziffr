@@ -29,7 +29,7 @@ People answer in the tool they already use:
 
 - a personal form link, with no account needed
 - a reply to an email
-- a message in Telegram or Slack
+- a message in Slack, Telegram or Microsoft Teams (Teams is in preview)
 - one sentence, such as "KW 46: 2" (in six languages)
 - a spreadsheet, pasted or dropped in
 
@@ -55,7 +55,7 @@ The number is the place for the conversation. Questions and tasks sit on the val
 
 ## Ready to start, and yours to shape
 
-Start from the Metric Catalog and the ready-made dashboards, or pick a Pack. A **Pack** is one file that adds Metrics, dashboards, decks, Workflows and more, for example for finance, sales, SaaS, support or a sports club. You can make your own and share them. View Designs and Analysis Recipes are plain files that change how a number is drawn or analysed, with no code.
+Start from the Metric Catalog and the ready-made dashboards, or pick a Pack from the Marketplace. A **Pack** is one file that adds Metrics, dashboards, decks, Workflows and more, for example for finance, sales, SaaS, support or a sports club. You can make your own and share them on the Marketplace, or pass the file on. View Designs and Analysis Recipes are plain files that change how a number is drawn or analysed, with no code.
 
 ## Yours to run, or ours
 
@@ -65,6 +65,6 @@ Start from the Metric Catalog and the ready-made dashboards, or pick a Pack. A *
 
 ## Where Ziffr stands today
 
-Ziffr is in its 0.x releases. It is used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors, and the slide editor needs a license key from tldraw to show decks on an `https://` address.
+Ziffr is in its 0.x releases. It is used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors.
 
 **[Try the demo](https://demo.ziffr.net)** · **[Read the user guide](https://github.com/ziffr/ziffr/blob/main/docs/user-guide/01-what-ziffr-is.md)** · **[Star Ziffr on GitHub](https://github.com/ziffr/ziffr)**

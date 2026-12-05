@@ -12,11 +12,11 @@ It is not a BI tool. A BI tool draws charts from data that is already in a datab
 
 ## What is in it
 
-- **Input:** a form link per person, email replies, Telegram, Slack, a sentence such as "KW 46: 2", a pasted spreadsheet, the REST API, Feeds, and MCP.
+- **Input:** a form link per person, email replies, Slack, Telegram, Microsoft Teams (in preview), a sentence such as "KW 46: 2", a pasted spreadsheet, the REST API, Feeds, and MCP.
 - **Workflows:** ask, remind, escalate to a Stand-in, hold unusual values for approval, lock the period. They run on their own each morning in the Workspace's time zone.
 - **The record:** every value keeps its Source, its history and its Thread. Search finds "churn march 2026".
 - **Output:** dashboards, Snapshots that fix a dashboard to a period, decks as PowerPoint or PDF, Alerts, signed webhooks, ready-made n8n templates, View Links.
-- **Packs:** one file that adds Metrics, dashboards, Workflows and more. No code in it, and it has a checker.
+- **Packs:** found on the Marketplace or passed on as a file. One file that adds Metrics, dashboards, Workflows and more. No code in it, and it has a checker.
 
 ## For programs and assistants
 
@@ -53,6 +53,6 @@ What to expect: the first pull request asks you to accept the [CLA](https://gith
 
 ## Where it stands
 
-Ziffr is at 0.x: used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors, and the slide editor needs a license key from tldraw on an `https://` address.
+Ziffr is at 0.x: used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors.
 
 **[Repository](https://github.com/ziffr/ziffr)** · **[Demo](https://demo.ziffr.net)** · **[Contributing](https://github.com/ziffr/ziffr/blob/main/CONTRIBUTING.md)**
