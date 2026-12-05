@@ -22,7 +22,10 @@ afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
 }, 120_000);
 const NAME = "Quokka pipeline";
-const MARKS = ["7391", "8453", "9127"]; // distinctive numbers of the offered series
+// Distinctive numbers of the offered series. They carry decimals on purpose: a whole 4-figure number also turns up by chance in a payload
+// that has nothing offered in it (a database id that reaches it on a long-lived CI database, the microsecond part of a timestamp), which
+// made this file fail about one run in thirty. "7391.25" cannot be made by either.
+const MARKS = ["7391.25", "8453.5", "9127.75"];
 const day = () => new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
 
 async function setup(template: "forecast" | "correlation") {
