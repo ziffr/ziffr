@@ -1,6 +1,7 @@
 // Admin sessions against the database (spec 0084 ticket B2b): limits, one address only, sign out everywhere, audit lines.
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 import { db } from "./db";
 import { adminSessionAllows, beginAdminSession, endAdminSession, signOutEverywhere } from "./admin-session";
 
@@ -57,6 +58,40 @@ describe("admin sessions", () => {
     expect(await adminSessionAllows(b, user, "admin")).toBe(false);
     const kinds = (await db().from("installation_audit_events").select("kind, actor_id").eq("actor_id", admin.personId).in("kind", ["session.signed_out", "session.signed_out_everywhere"])).data ?? [];
     expect(kinds.map((k) => k.kind).sort()).toEqual(["session.signed_out", "session.signed_out_everywhere"]);
+  });
+  it("kills the sign-in service session when an Admin session expires or ends", async () => {
+    const admin = await adminWithAccount();
+    // Real sign-ins: the session id is the signed claim of the access token; a dead session cannot refresh.
+    const password = `Pw-${randomUUID()}`;
+    expect((await db().auth.admin.updateUserById(admin.user, { password })).error).toBeNull();
+    const email = (await db().auth.admin.getUserById(admin.user)).data.user!.email!;
+    const mk = async () => {
+      const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      expect(error).toBeNull();
+      const id = JSON.parse(Buffer.from(data.session!.access_token.split(".")[1], "base64url").toString()).session_id as string;
+      await beginAdminSession(id, admin.user);
+      return { id, client, refresh: data.session!.refresh_token };
+    };
+    const alive = async (s: Awaited<ReturnType<typeof mk>>) => !(await s.client.auth.refreshSession({ refresh_token: s.refresh })).error;
+    const old = await mk(), ended = await mk();
+    expect(await alive(ended)).toBe(true);
+    await age(old.id, { started_at: new Date(Date.now() - 9 * 3600e3).toISOString() });
+    expect(await adminSessionAllows(old.id, admin.user, "admin")).toBe(false);
+    expect(await alive(old)).toBe(false);
+    await endAdminSession(ended.id, admin.user);
+    expect(await alive(ended)).toBe(false);
+  });
+  it("lets an Installation Admin without a verified second factor sign themselves out, and nobody else", async () => {
+    const before = process.env.ZIFFR_ADMIN_MFA;
+    process.env.ZIFFR_ADMIN_MFA = "required";
+    try {
+      const admin = await adminWithAccount();
+      await expect(signOutEverywhere({ personId: admin.personId, assurance: null })).resolves.toBeUndefined();
+      await expect(signOutEverywhere({ personId: randomUUID(), assurance: null })).rejects.toThrow();
+    } finally {
+      if (before === undefined) delete process.env.ZIFFR_ADMIN_MFA; else process.env.ZIFFR_ADMIN_MFA = before;
+    }
   });
   it("refuses sign out everywhere to someone who is no Installation Admin", async () => {
     await expect(signOutEverywhere({ personId: randomUUID(), assurance: null })).rejects.toThrow();

@@ -45,6 +45,9 @@ begin
   if s.ended_at is not null then return 'ended'; end if;
   if now() - s.started_at > make_interval(hours => p_max_hours) or now() - s.last_seen_at > make_interval(mins => p_idle_min) then
     update admin_sessions set ended_at = now() where session_id = p_session;
+    -- The sign-in service's session goes too (its refresh tokens with it), so the token cannot be replayed at the app's address
+    -- after the sweep of old rows.
+    delete from auth.sessions where id = p_session;
     perform admin_session_audit(p_user, 'session.expired', null);
     return 'expired';
   end if;
@@ -57,7 +60,10 @@ end $$;
 create or replace function admin_session_end(p_session uuid, p_user uuid) returns void language plpgsql security definer set search_path = public as $$
 begin
   update admin_sessions set ended_at = now() where session_id = p_session and auth_user_id = p_user and ended_at is null;
-  if found then perform admin_session_audit(p_user, 'session.signed_out', null); end if;
+  if found then
+    delete from auth.sessions where id = p_session and user_id = p_user;
+    perform admin_session_audit(p_user, 'session.signed_out', null);
+  end if;
 end $$;
 
 -- Ends every session of an account on both addresses: the sign-in service's sessions and refresh tokens go, and every

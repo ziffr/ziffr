@@ -5,7 +5,7 @@
 // copied from one address does not work at the other. Every failure to ask counts as not allowed.
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { isInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { ADMIN_SESSION_IDLE_MINUTES, ADMIN_SESSION_MAX_HOURS, sessionIdOf, sessionVerdictAllows, type SessionSide, type SessionVerdict } from "./admin-session-rules";
 
 /** Registers a session made by signing in at the Admin Address. Call it only with the session of a sign-in just completed
@@ -38,7 +38,9 @@ export async function endAdminSession(sessionClaim: unknown, authUserId: string)
 /** Ends every session of the acting Installation Admin on both addresses ("Sign out everywhere"), with a line in the audit.
  * The account is the actor's own, read from their person, never passed in. */
 export async function signOutEverywhere(actor: InstallationActor): Promise<void> {
-  await assertInstallationAdmin(actor);
+  // Only a signed-in Installation Admin, not the second-factor step: it ends the actor's OWN sessions and nothing else, and
+  // someone who cannot pass the second factor (a stolen session) must still be able to do it.
+  if (!(await isInstallationAdmin(actor))) throw new Forbidden("Only Installation Admins may do this.");
   const { data } = await db().from("profiles").select("auth_user_id").eq("id", actor.personId).maybeSingle();
   const account = (data?.auth_user_id as string | null | undefined) ?? null;
   if (!account || !sessionIdOf(account)) throw new Forbidden("Not found.");
