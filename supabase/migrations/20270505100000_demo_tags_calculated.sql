@@ -17,6 +17,12 @@ declare
   t text;
   tag_id uuid;
 begin
+  -- A fresh Installation has no demo people when the migrations run (they come with the Demo Reset, `seed.sql` or Docker's
+  -- first start, which call this after the people exist), and their ids are foreign keys of the rows below: do nothing then.
+  if not exists (select 1 from workspaces where id = demo)
+     or (select count(*) from profiles where id in ('sara', 'ben')) < 2 then
+    return;
+  end if;
   perform set_config('ziffr.demo_seed', 'on', true);
 
   -- Three more calculated Metrics, from the same monthly inputs as Margin. They never receive values: Aggregation none,
