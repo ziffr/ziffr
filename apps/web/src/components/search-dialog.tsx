@@ -103,9 +103,11 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
   const [status, setStatus] = useState<"idle" | "busy" | "done" | "failed">("idle");
   const [, startSwitch] = useTransition();
   const asked = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const listId = `${id}-results`;
-  const here = browserCommands(account, toggleSidebar, (to) => startSwitch(async () => { told(await switchWorkspace(to)); }));
+  // A phone has no sidebar to toggle, so the command is not offered there.
+  const here = browserCommands(account, phone.active ? undefined : toggleSidebar, (to) => startSwitch(async () => { told(await switchWorkspace(to)); }));
   const runOf = new Map(here.map((c) => [c.entry.id, c.run]));
   const withRun = (e: Entry): Item => ({ key: `command-${e.id}`, group: "Commands", label: e.label, href: e.href || undefined, run: runOf.get(e.id) });
 
@@ -162,7 +164,8 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
   // What is listed: while typing, the browser's own commands that fit and then the server's answer; empty, the recent
   // items and the commands. Grouped in the order of GROUPS.
   const wanted: Item[] = typed
-    ? [...matchEntries(here.map((c) => c.entry), typed, 3).map(withRun), ...(status === "done" ? rows : [])]
+    // Every command that fits is filtered here at once, letter by letter; the server's answer adds pages and what it finds.
+    ? [...matchEntries([...(start?.commands ?? []), ...here.map((c) => c.entry)], typed, 50).map(withRun), ...(status === "done" ? rows.filter((r) => !r.key.startsWith("command-")) : [])]
     : [...recent, ...(start?.commands ?? []).map(withRun), ...here.map((c) => withRun(c.entry))];
   // On a phone with the block on, a result or command that leads to a Desktop-first page is not offered (spec 0055).
   const items = GROUPS.flatMap((g) => wanted.filter((i) => i.group === g && !(i.href && phone.hides(i.href))));
@@ -192,14 +195,16 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
         <kbd aria-hidden className="hidden rounded border border-border px-1.5 text-xs md:inline">⌘K</kbd>
       </Button>}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} className="top-[15%] -translate-y-0 gap-0 p-0 sm:max-w-xl">
+        <DialogContent showCloseButton={false} className="top-[15%] -translate-y-0 gap-0 p-0 sm:max-w-xl"
+          // On a touch screen the keyboard would cover most of the list, so the field takes focus only when it is tapped.
+          initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? false : inputRef.current)}>
           <DialogTitle className="sr-only">Search</DialogTitle>
           <DialogDescription className="sr-only">Find a Metric, dashboard, deck, Workflow, person or page by name, the value of a Metric for a period, or a command. Use the arrow keys to choose and Enter to open.</DialogDescription>
           <div className="border-b border-border p-2">
             <InputGroup className="min-h-11">
               <InputGroupAddon><Search aria-hidden /></InputGroupAddon>
               <InputGroupInput
-                autoFocus role="combobox" aria-expanded={items.length > 0} aria-controls={listId} aria-autocomplete="list" aria-label="Search"
+                ref={inputRef} role="combobox" aria-expanded={items.length > 0} aria-controls={listId} aria-autocomplete="list" aria-label="Search"
                 aria-activedescendant={items.length ? optionId(at) : undefined}
                 value={words} onChange={(e) => setWords(e.target.value)} onKeyDown={onKeyDown} maxLength={100} autoComplete="off" spellCheck={false}
                 placeholder="Search or type a command…" className="md:text-base"
