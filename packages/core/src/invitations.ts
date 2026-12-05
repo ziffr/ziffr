@@ -2,6 +2,7 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { assertRoomToInvite, assertPeopleRoomInWorkspace, withPeopleRoom } from "./people-allowance";
 import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
@@ -146,6 +147,8 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   const email = String(input.email ?? "").trim().toLowerCase();
   // The same check as sending, so an invitation is never made for an address mail cannot go to.
   if (!isAddress(email)) throw new Error("Enter a valid email address.");
+  // The People Allowance (spec 0087 D9): told before anything is sent. The accept checks again.
+  await assertRoomToInvite(actor.workspaceId, input.role, email);
   if (input.contactPersonId) {
     const { data } = await db().from("contacts").select("person_id").eq("workspace_id", actor.workspaceId).eq("person_id", input.contactPersonId).maybeSingle();
     if (!data) throw new Forbidden();
@@ -220,6 +223,7 @@ export async function createInviteLink(actor: Actor, role: "member" | "guest"): 
   await assertMayLeave(actor.workspaceId, "invitation");
   if (role !== "member" && role !== "guest") throw new Forbidden("Links invite Members or Guests.");
   assertMayGrant(actor, role);
+  await assertRoomToInvite(actor.workspaceId, role, null);
   const t = token();
   const { data: made, error } = await db().from("invitations").insert({ workspace_id: actor.workspaceId, token: t, role, created_by: actor.personId, expires_at: new Date(Date.now() + 7 * DAY).toISOString() }).select("id").single();
   if (error || !made) throw new Error("The link could not be made.");
@@ -296,7 +300,9 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     // person made a member, so accepts and invitations at once cannot pass a trial's people limit or reuse it.
     const { data: ex } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     existing = ex;
-    const { data: result, error } = await db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId });
+    // A person who is not a member yet takes a place under the People Allowance (the database refuses too, in the same step).
+    const joinAs = existing ? "guest" : (inv.role as string);
+    const { data: result, error } = await withPeopleRoom(inv.workspace_id as string, who.personId, joinAs, () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId }));
     if (error) throw new Error("Joining did not work. Try again.");
     if (result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
     if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
@@ -304,7 +310,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     const { data: ex } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     existing = ex;
     if (!existing) {
-      const { error } = await db().from("memberships").insert({ workspace_id: inv.workspace_id, user_id: who.personId, role: inv.role });
+      const { error } = await withPeopleRoom(inv.workspace_id as string, who.personId, inv.role as string, () => db().from("memberships").insert({ workspace_id: inv.workspace_id, user_id: who.personId, role: inv.role }));
       if (error) throw new Error("Joining did not work. Try again.");
     }
   }
@@ -335,6 +341,9 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     const { count } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("owner_id", personId);
     if (count) throw new Error(`They own ${count} Metric${count === 1 ? "" : "s"}. Hand ${count === 1 ? "it" : "them"} over first, or remove them and pick who takes over.`);
   }
+  // A Guest made a Member, Admin or Owner takes a place under the People Allowance (spec 0087 D9); the other changes take none.
+  const promoted = current.role === "guest" && role !== "guest";
+  if (promoted) await assertPeopleRoomInWorkspace(actor.workspaceId, { personId }, role);
   // The Audit Log's role history decides who was a Guest when an Offer ended (the kept offered numbers of a copy), so a change from or to
   // Guest must never stand without its event, and the log is add-only. Hence such a change goes through one database function that
   // updates the role and inserts the event in the same transaction (sealing stays here: the event row arrives sealed). Other changes
@@ -352,7 +361,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
       throw new Error("The role could not be changed because it could not be recorded in the Audit Log. Try again in a moment.");
     }
     // Written only over the role that was checked above, with its event or not at all: a change made meanwhile (a transfer of ownership) stands.
-    const { data: done, error } = await db().rpc("set_member_role", { p_workspace: actor.workspaceId, p_person: personId, p_from: current.role, p_to: role, p_event: row });
+    const { data: done, error } = await withPeopleRoom(actor.workspaceId, personId, promoted ? role : "guest", () => db().rpc("set_member_role", { p_workspace: actor.workspaceId, p_person: personId, p_from: current.role, p_to: role, p_event: row }));
     if (error) throw refused(error.message);
     if (done !== true) throw new Error("The role changed meanwhile; try again.");
   } else {
@@ -483,10 +492,15 @@ export async function decideJoinRequest(actor: Actor, id: number, approve: boole
   assertCan(actor, "manage-members");
   // No request can reach a trial (joinableWorkspaces leaves them out), but one that got there anyway lets nobody in.
   if (approve) await assertNotTrial(actor.workspaceId, "Joining");
+  // The People Allowance (spec 0087 D9): checked before the request is marked, so a refusal leaves it open for later.
+  if (approve) {
+    const { data: asked } = await db().from("join_requests").select("person_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("status", "open").maybeSingle();
+    if (asked) await assertPeopleRoomInWorkspace(actor.workspaceId, { personId: asked.person_id as string }, "member");
+  }
   const { data: r } = await db().from("join_requests").update({ status: approve ? "approved" : "declined", decided_by: actor.personId, decided_at: new Date().toISOString() })
     .eq("id", id).eq("workspace_id", actor.workspaceId).eq("status", "open").select("person_id");
   if (!r?.length) throw new Forbidden();
-  if (approve) await db().from("memberships").upsert({ workspace_id: actor.workspaceId, user_id: r[0].person_id, role: "member" }, { onConflict: "workspace_id,user_id", ignoreDuplicates: true });
+  if (approve) await withPeopleRoom(actor.workspaceId, r[0].person_id as string, "member", () => db().from("memberships").upsert({ workspace_id: actor.workspaceId, user_id: r[0].person_id, role: "member" }, { onConflict: "workspace_id,user_id", ignoreDuplicates: true }));
   await audit(actor, { kind: approve ? "join_request.approved" : "join_request.declined", object: { type: "person", id: r[0].person_id, name: await personName(r[0].person_id, actor.workspaceId) }, details: approve ? { role: "member" } : {} });
 }
 

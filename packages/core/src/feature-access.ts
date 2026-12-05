@@ -35,7 +35,7 @@ export const FEATURES = {
   release_lists: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Release Lists: publish a number to named Recipients, who confirm a change." },
   release_list_recipients: { kind: "number", combine: "override_replaces_size", tier: "paid", default: 0, description: "The distinct Recipients an Owner may tell across all their lists; pending invitations count." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
-  // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance comes in ticket 1c.
+  // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },
   workspace_metrics: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Limit: the most Metrics one Workspace may hold; no limit unless set." },
   metric_pool: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Metric Pool: the most Metrics all Workspaces of an Organisation may hold together; no limit unless set." },
@@ -288,6 +288,22 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   await (await import("./workspace-allowance")).refreshWorkspaceAllowanceForSize(size);
   // The Workspace Limit and Metric Pool the triggers read are stored the same way (spec 0087 D9, ticket 1b).
   await (await import("./metric-limit-grants")).refreshMetricLimitsForSize(size);
+  // And the People Allowance (spec 0087 D9, ticket 1c).
+  await (await import("./people-allowance")).refreshPeopleAllowanceForSize(size);
+}
+
+/** Calls `each` for every Organisation on a Size, a page of 200 at a time (keyset by id), so a Size with very many Organisations is neither
+ * cut off at the database's row limit nor read in one go. Still one request walks them all: a Size with thousands of Organisations
+ * needs a job that does it in the background (a follow-up, not built; spec 0087 ticket 9's reconcile is the natural home). */
+export async function eachOrganisationOnSize(size: string, each: (organisationId: string) => Promise<void>): Promise<void> {
+  let after = "";
+  for (;;) {
+    const { data, error } = await db().from("feature_access_organisations").select("organisation_id").eq("size", size).gt("organisation_id", after).order("organisation_id").limit(200);
+    if (error) throw new Error("The Organisations could not be read.");
+    if (!data?.length) return;
+    for (const r of data) await each(r.organisation_id as string);
+    after = data[data.length - 1].organisation_id as string;
+  }
 }
 
 /** What Ziffr Cloud sets for one account: its Size (or none) and its overrides, each with a reason and an end. */
@@ -371,6 +387,7 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   await recordServiceEvent("Ziffr Cloud", "feature_access.organisation_set", id);
   await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   await (await import("./metric-limit-grants")).refreshMetricLimits(id);
+  await (await import("./people-allowance")).refreshPeopleAllowance(id);
   return getCloudFeatureOrganisation(caller, id);
 }
 

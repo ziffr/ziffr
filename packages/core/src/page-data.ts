@@ -45,6 +45,7 @@ import { resolveTagWidgets } from "./tag-widgets";
 import { personBlocked } from "./user-block";
 import { workspaceToday } from "./workspace-clock";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
+import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -506,9 +507,17 @@ async function plainWorkspace(personId: string, title: string): Promise<{ id: st
   // The Workspace Allowance (spec 0087 D9): checked before, and again by the database guard at the insert.
   const org = await organisationOfNewWorkspace();
   const insert = () => db().from("workspaces").insert({ name: title }).select("id").single();
+  // The People Allowance (spec 0087 D9): the Owner is counted only if new to the Organisation; checked before the Workspace is made.
+  if (org) await assertPeopleRoom(org, { personId });
   const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
   if (error || !ws) throw new Error("The workspace could not be created.");
-  await db().from("memberships").insert({ workspace_id: ws.id, user_id: personId, role: "owner" });
+  const joined = await db().from("memberships").insert({ workspace_id: ws.id, user_id: personId, role: "owner" });
+  // Refused by the database at the last moment (someone else took the place): the empty Workspace goes, as at an import.
+  if (joined.error?.code === PEOPLE_ALLOWANCE_CODE) {
+    await db().from("workspaces").delete().eq("id", ws.id);
+    await assertPeopleRoom(org as string, { personId });
+    throw new Error("The workspace could not be created. Try again.");
+  }
   return { id: ws.id as string };
 }
 

@@ -642,7 +642,7 @@ The most Workspaces an Organisation (on a self-hosted Installation: the Installa
 _Avoid_: Workspace quota, Workspace cap
 
 **People Allowance**:
-The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits.
+The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in; Guests, invitations not yet accepted, and the demo, Practice and Trial Workspaces are not counted. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits.
 _Avoid_: Seats, users, licences
 
 **Metric Pool**:
