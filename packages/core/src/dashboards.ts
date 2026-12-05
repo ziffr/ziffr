@@ -12,6 +12,7 @@ import { getMetrics } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertSeesMetricsOrOffered } from "./offered-dashboards";
+import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
 import { DEFAULT_TEMPLATE, isDashboardView, TEMPLATES, templateOf } from "./widget-templates";
@@ -412,13 +413,26 @@ export async function setDashboardFontSet(actor: Actor, dashboardId: number, key
   await recordVersion("dashboard", dashboardId, actor.personId);
 }
 
-/** Adds Metrics to the actor's Analysis Canvas, a scratch canvas of their own. */
+/** Splits wanted ids into the actor's own Metrics and Offered Metrics (spec 0088 ticket 9): an id that is not an own Metric of the Workspace
+ * is treated as offered, and is refused unless the actor reads it as a member (never named, never told whether it exists). */
+async function splitOffered(actor: Actor, wanted: number[]): Promise<{ own: number[]; offered: number[] }> {
+  const own = new Set((await getMetrics(actor.workspaceId)).map((m) => m.id));
+  const mine = wanted.filter((m) => own.has(m));
+  const offered = wanted.filter((m) => !own.has(m));
+  await assertSeesMetrics(actor, mine);
+  await assertOfferedForCanvas(actor, offered);
+  return { own: mine, offered };
+}
+
+/** Adds Metrics to the actor's Analysis Canvas, a scratch canvas of their own. An Offered Metric goes into the canvas row store of the Workspace (offered-canvas.ts). */
 export async function canvasAdd(actor: Actor, metricIds: number[]) {
   const wanted = ids(metricIds);
-  await assertSeesMetrics(actor, wanted);
+  const { own, offered } = await splitOffered(actor, wanted);
+  const have0 = (await canvasState(actor)).ids.length;
+  if (offered.length) await writeOfferedCanvas(actor, offered.map((id, i) => ({ id, position: have0 + own.length + i, explains: false })), "add");
   const { data: existing } = await db().from("analysis_canvas").select("metric_id").eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId);
   const have = new Set((existing ?? []).map((e) => e.metric_id));
-  const rows = wanted.filter((m) => !have.has(m)).map((m, i) => ({ user_id: actor.personId, metric_id: m, position: have.size + i }));
+  const rows = own.filter((m) => !have.has(m)).map((m, i) => ({ user_id: actor.personId, metric_id: m, position: have.size + i }));
   if (rows.length) await db().from("analysis_canvas").insert(rows);
 }
 
@@ -426,6 +440,7 @@ export async function canvasAdd(actor: Actor, metricIds: number[]) {
 export async function canvasRemove(actor: Actor, metricId: number) {
   const { ids: before, explains } = await canvasState(actor);
   await db().from("analysis_canvas").delete().eq("user_id", actor.personId).eq("metric_id", metricId).eq("workspace_id", actor.workspaceId);
+  await removeOfferedFromCanvas(actor, [metricId]);
   const next = markAfterRemoval(before, explains, metricId);
   if (next !== null && before.includes(metricId) && next !== explainedOf(before, explains)) await markExplained(actor, next);
 }
@@ -433,11 +448,14 @@ export async function canvasRemove(actor: Actor, metricId: number) {
 /** Sets the Metrics on the actor's Analysis Canvas, in this order. The one to explain stays as it was if it is still there; `explains` names another (it must be one of them). */
 export async function canvasSet(actor: Actor, metricIds: number[], explains?: number | null) {
   const wanted = ids(metricIds);
-  await assertSeesMetrics(actor, wanted);
+  const { own, offered } = await splitOffered(actor, wanted);
   const before = await canvasState(actor);
   const keep = explains != null && wanted.includes(explains) ? explains : before.explains !== null && wanted.includes(before.explains) ? before.explains : null;
   await db().from("analysis_canvas").delete().eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId);
-  if (wanted.length) await db().from("analysis_canvas").insert(wanted.map((m, i) => ({ user_id: actor.personId, metric_id: m, position: i, explains: m === keep })));
+  if (own.length) await db().from("analysis_canvas").insert(own.map((m) => ({ user_id: actor.personId, metric_id: m, position: wanted.indexOf(m), explains: m === keep })));
+  // The offered rows are replaced as a whole (a person who sets the canvas has no other offered ones).
+  if (offered.length) await writeOfferedCanvas(actor, offered.map((m) => ({ id: m, position: wanted.indexOf(m), explains: m === keep })), "set");
+  else await clearOfferedCanvas(actor);
 }
 
 /** Marks which Metric on the actor's Analysis Canvas is the one to explain. A Metric that is not on it is refused in words; the order of the canvas is not touched. */
@@ -451,7 +469,9 @@ export async function canvasExplain(actor: Actor, metricId: number) {
 async function markExplained(actor: Actor, metricId: number) {
   await db().from("analysis_canvas").update({ explains: false }).eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId).eq("explains", true);
   await db().from("analysis_canvas").update({ explains: true }).eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId).eq("metric_id", metricId);
+  await markOfferedExplained(actor, metricId);
 }
+
 
 // How many periods back the history panel is sent Value Notes for: what its list of values shows.
 const NOTE_PERIODS = 60;
@@ -488,7 +508,9 @@ export async function canvasMetricIds(actor: Actor): Promise<number[]> {
 
 /** The actor's Analysis Canvas: its Metrics in order and the one marked to explain (null: none marked, the first counts). */
 export async function canvasState(actor: Actor): Promise<{ ids: number[]; explains: number | null }> {
-  const { data } = await db().from("analysis_canvas").select("metric_id, explains").eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId).order("position");
-  const rows = data ?? [];
-  return { ids: rows.map((r) => r.metric_id as number), explains: (rows.find((r) => r.explains) as { metric_id: number } | undefined)?.metric_id ?? null };
+  const { data } = await db().from("analysis_canvas").select("metric_id, position, explains").eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId).order("position");
+  // Offered Metrics held under a live Offer sit among the own ones by position; a row whose Offer ended is still listed here, and reads as nothing (the Analyze page says it is no longer available).
+  const offered = await offeredCanvasRows(actor);
+  const rows = [...(data ?? []).map((r) => ({ metric_id: r.metric_id as number, position: (r.position as number) ?? 0, explains: Boolean(r.explains) })), ...offered.map((r) => ({ metric_id: r.metric_id, position: r.position, explains: r.explains }))].sort((x, y) => x.position - y.position);
+  return { ids: rows.map((r) => r.metric_id), explains: rows.find((r) => r.explains)?.metric_id ?? null };
 }

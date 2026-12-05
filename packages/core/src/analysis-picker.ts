@@ -8,6 +8,7 @@ import type { Actor } from "./actor";
 import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
+import { NO_LONGER_AVAILABLE, offeredForPicker, offeredOnMyCanvas } from "./offered-canvas";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
 import { entryOf, textsOf, type EntryId, type PickerEntry, type SettingDef, type SlotDef } from "./method-picker";
@@ -93,7 +94,13 @@ async function load(actor: Actor, ids: number[]): Promise<Loaded> {
   // Only the Metrics asked for and the visible inputs of their formulas are in `series`; the world holds the visible Metrics only, so a lookup never finds another.
   // At most the latest MOST_POINTS values of each Metric are read: a Method looks at the latest 120 periods, and a very long daily history would only cost work.
   const series = Object.fromEntries(Object.entries(data.series).map(([k, v]) => [k, v.length > MOST_POINTS ? v.slice(-MOST_POINTS) : v]));
-  const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: data.breakdowns, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed, today };
+  // Offered Metrics (spec 0088 ticket 9): only those the person may read right now as a member, never merged by slug with their own.
+  const offered = await offeredForPicker(actor, ids.filter((i) => !visible.has(i)));
+  for (const m of offered.metrics) {
+    visible.set(m.id, m);
+    series[m.slug] = offered.series[m.slug].length > MOST_POINTS ? offered.series[m.slug].slice(-MOST_POINTS) : offered.series[m.slug];
+  }
+  const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: { ...data.breakdowns, ...offered.breakdowns }, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed, today };
   return { world, visible };
 }
 
@@ -210,7 +217,12 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   if (!settings.ok) return settings;
   const all = Object.values(slotIds.ids).flat();
   const { world, visible } = await load(actor, all);
-  if (all.some((i) => !visible.has(i))) return { ok: false, message: NOT_AVAILABLE };
+  const missing = all.filter((i) => !visible.has(i));
+  if (missing.length) {
+    // An offered Metric the person has on their own canvas whose Offer has ended says so; anything else is the one plain refusal.
+    const mine = await offeredOnMyCanvas(actor, missing);
+    return { ok: false, message: missing.every((i) => mine.has(i)) ? NO_LONGER_AVAILABLE : NOT_AVAILABLE };
+  }
   const slots = Object.fromEntries(Object.entries(slotIds.ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
   const early = beside(entry, slots);
   if (early) return { ok: false, message: early };
