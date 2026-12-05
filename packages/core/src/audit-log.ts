@@ -66,8 +66,13 @@ async function auditRowOf(workspaceId: string, by: string | null, event: AuditIn
  * from or to Guest): the row exactly as recordAudit would store it, its id taken and its name and details sealed, so no
  * sealing moves into SQL. Throws when it cannot be prepared; nothing is written here. */
 export async function sealedAuditRow(actor: Actor, event: AuditInput): Promise<Record<string, unknown>> {
-  const workspaceId = actor.workspaceId;
-  const row = await auditRowOf(workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });
+  return sealedAuditRowIn(actor.workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });
+}
+
+/** `sealedAuditRow` for any Workspace and any person (null: Ziffr itself, or the service `system` names): for an event in another
+ * Workspace than the actor's, as the target's log of an Offer, which names no person of the source. */
+export async function sealedAuditRowIn(workspaceId: string, by: string | null, event: AuditInput, system = "Ziffr"): Promise<Record<string, unknown>> {
+  const row = await auditRowOf(workspaceId, by, event, system);
   const [id] = await reserveIds("audit_events", 1);
   const cipher = await workspaceCipher(workspaceId);
   return sealRow("audit_events", workspaceId, sealDetails(cipher, { ...row, id, workspace_id: workspaceId }));
