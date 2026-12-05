@@ -8,7 +8,7 @@
 // nothing is ever refused.
 import { Refused } from "./actor";
 import { db } from "./db";
-import { organisationFeatureAccess, resolveFeature, withoutCloud } from "./feature-access";
+import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud } from "./feature-access";
 import { cloudEnabled } from "./cloud-api";
 import { installationIsHosted } from "./organisations";
 
@@ -81,8 +81,6 @@ export async function organisationOfNewWorkspace(): Promise<string | null> {
 
 /** Every Organisation's stored allowance again, after a Size changed (the Organisations on it get new numbers). */
 export async function refreshWorkspaceAllowanceForSize(size: string): Promise<void> {
-  const { data, error } = await db().from("feature_access_organisations").select("organisation_id").eq("size", size);
-  if (error) throw new Error("The Organisations could not be read.");
-  for (const r of data ?? []) await refreshWorkspaceAllowance(r.organisation_id as string);
+  await eachOrganisationOnSize(size, async (id) => { await refreshWorkspaceAllowance(id); });
 }
 
