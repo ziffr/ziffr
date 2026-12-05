@@ -41,6 +41,7 @@ begin
   if (select count(*) from metrics where id in (new.metric_a, new.metric_b) and workspace_id = new.workspace_id) <> 1 then
     raise exception 'A pair with an Offered Metric has one Metric of its own Workspace' using errcode = 'ZF498';
   end if;
+  -- Locking only the Offer row is enough: set_accepts_offers also withdraws every live Offer, and only the service role can set accepts_offers=false by a raw update.
   perform 1 from offers o
     join workspaces t on t.id = o.target_workspace_id
     join metrics m on m.id = o.metric_id and m.workspace_id = o.source_workspace_id and m.archived_at is null
