@@ -1,6 +1,6 @@
 # Workspace Export format
 
-A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1` and `ziffr.workspace-export/2` (version 1 with the `total` record), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record) and `/3` (version 2 with the `offer` record), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
 A Workspace Export is as private as the Workspace was: it holds every value in the clear. Ziffr never stores one; it is built while it downloads.
 
@@ -8,7 +8,7 @@ A Workspace Export is as private as the Workspace was: it holds every value in t
 
 JSON Lines in UTF-8: one record per line, each a JSON object with a `kind`. The file may be gzipped (it then starts with the gzip mark; the usual name is `.jsonl.gz`). A line is at most 640 KiB and an object is nested at most 20 levels deep.
 
-The first line is the **header**, the last is the **end** record, and in between the records come in this order: `group` and `theme`, then `person`, then `metric` and `total`, then `dashboard`, `deck` and `workflow`, then `share`, then `target`, `projection` and `value`. Within one step any order is fine (except that `target` records and `projection` records are each sorted, below); the file never goes back a step. A record may name only records read before it, so a reader checks every reference while it streams and holds only the labels of what it has read, never the values.
+The first line is the **header**, the last is the **end** record, and in between the records come in this order: `group` and `theme`, then `person`, then `metric` and `total`, then `dashboard`, `deck` and `workflow`, then `share` and `offer`, then `target`, `projection` and `value`. Within one step any order is fine (except that `target` records and `projection` records are each sorted, below); the file never goes back a step. A record may name only records read before it, so a reader checks every reference while it streams and holds only the labels of what it has read, never the values.
 
 ```text
 {"kind":"header","format":"ziffr.workspace-export/1","ziffr":"0.40.0","exportedAt":"2026-11-22T10:00:00Z","workspace":{"name":"Acme"}}
@@ -35,6 +35,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |
+| `offer` | An Offer (`direction` `made` or `received`) of a Metric between this Workspace and another of its Organisation: the Metric's `name`, the other Workspace's name (`workspace`), `state` (`live`, `paused` or `ended`), when it was made (`madeAt`) and ended (`endedAt`), and for a made one the label of its Metric and whether its switch for Beyond members is on. Never a value. An import leaves Offers behind: they are made again in the app. | `metric` (made only) |
 | `target` | The Target Range of one period of a Metric (a Target Series entry). | `metric` |
 | `projection` | A value for a future period. | `metric` |
 | `value` | One observation: period, number, when it was recorded, its Source, who submitted it **as a name**, and its Breakdown. | `metric` |
@@ -49,6 +50,8 @@ Access Keys, Feed Keys, Webhook addresses and secrets, Connector links (Slack, T
 Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Delivery Preferences; each addition is a new version number. A reader of version 1 refuses a record kind it does not know rather than skip it.
 
 **Version 2** adds the `total` record. A file is written as version 2 only when it holds one, so an older Ziffr reads every other file and refuses this one by naming its format.
+
+**Version 3** adds the `offer` record, for the same reason: a file is written as version 3 only when it holds one (and then it may hold Totals too). A Metric offered to this Workspace is not one of its Metrics: the file holds no number of it, only its name, and only when the person who exports sees it.
 
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
@@ -65,6 +68,7 @@ Names, descriptions, Tags, Groups, people and Breakdown labels hold whatever a p
 - A dashboard or deck is written as a template whose Slots are filled with the Metrics it draws; words that name a Metric become Placeholders, and a note tied to one period or row follows a rule instead or stays out. Free layouts, stories, images, arrows, lines, notes and drawings, a dashboard's introduction and a Theme's logo and background image stay behind.
 - A Workflow keeps its Due Date, reminders, escalations, check and publish steps, and how many Approvers there are; who approves, its Tell steps, its own asking days and its lock summary stay behind. A Workflow no Metric uses has no record.
 - A Share is of a dashboard, deck or Metric with a person or Group of the file; editing rights become viewing, and Shares with Everyone, or with someone or something not in the file, stay out.
+- An Offer is listed only while the Installation has Offers on: the ones this Workspace made for Metrics in the file, and the ones made to it for Metrics the person sees now (by name only, no value). An import makes none.
 - A Target Series point is one number: the upper end of the range for a Metric where lower is better, the lower end otherwise. Condensed Values, Archived Metrics' state, period states, Threads, Findings and Snapshots stay behind (later versions).
 - A Contact and a person without an email address are no invitation, so a Metric's Submitters are only the people of the file; an owner or Submitter who is a Guest is a `guest` person, for the importer to decide.
 - Text keeps what was typed but control and direction characters, which are removed, and line breaks become spaces. Text longer than a field allows, a value with more than eight decimals or of 10^15 or more, or a period that starts no period of its Metric leaves that item out and is counted; a Breakdown that does not fit leaves only the Breakdown off its value.
@@ -76,7 +80,7 @@ Metric keys are the Metric's slug, or `metric-` and a number when the slug is no
 A reader checks, in this order and while it reads:
 
 - the size of the file and of its unzipped text, against limits it sets (Ziffr's defaults are 200 MB and 1 GB), while reading, so a zip bomb stops at the limit;
-- the length of each line, nesting depth, and the number of records (at most 10,000,000 lines, and per kind: 1,000 Groups, 200 Themes, 5,000 people, 10,000 Metrics, 10,000 Totals, 2,000 dashboards, 2,000 decks, 1,000 Workflows, 100,000 Shares, 1,000,000 targets, 1,000,000 projections, 8,000,000 values);
+- the length of each line, nesting depth, and the number of records (at most 10,000,000 lines, and per kind: 1,000 Groups, 200 Themes, 5,000 people, 10,000 Metrics, 10,000 Totals, 2,000 dashboards, 2,000 decks, 1,000 Workflows, 100,000 Shares, 20,000 Offers, 1,000,000 targets, 1,000,000 projections, 8,000,000 values);
 - that each line is JSON with no repeated field, and that `__proto__` and its like are data, never a prototype;
 - the record against its schema: types, lengths, patterns, finite numbers within range, real dates and moments;
 - text by the Pack's plain-text rules: no markup, templates, web addresses or control characters;

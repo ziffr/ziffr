@@ -28,15 +28,18 @@ export const WORKSPACE_EXPORT_FORMAT = "ziffr.workspace-export/1";
 /** The format of a file that holds a Total (a `total` record): written only then, so an older Ziffr reads every other
  * file, and says of this one which format it is. */
 export const WORKSPACE_EXPORT_TOTALS_FORMAT = "ziffr.workspace-export/2";
+/** The format of a file that holds an Offer record (spec 0088): written only then, so an older Ziffr reads every other file
+ * and says of this one which format it is. It may hold Totals too. */
+export const WORKSPACE_EXPORT_OFFERS_FORMAT = "ziffr.workspace-export/3";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT] as const;
 
 /** The records of a file, in the order they must come: a record may name only records of an earlier or the same step,
  * and a file never goes back a step. This is what lets a reader check references while it streams. */
-export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "target", "projection", "value", "end"] as const;
+export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "end"] as const;
 /** One of WORKSPACE_EXPORT_KINDS. */
 export type WorkspaceExportKind = (typeof WORKSPACE_EXPORT_KINDS)[number];
-const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, target: 6, projection: 6, value: 6, end: 7 };
+const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, offer: 5, target: 6, projection: 6, value: 6, end: 7 };
 
 /** The exact limits a file is held to. The two byte limits are the reader's (an Installation setting may lower or
  * raise them); the rest belong to the format. A Workspace Limit of the destination is checked by the import, not here. */
@@ -47,7 +50,7 @@ export const WORKSPACE_EXPORT_LIMITS = {
   lineBytes: 640 * 1024,
   depth: 20,
   records: 10_000_000,
-  perKind: { group: 1_000, theme: 200, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000 },
+  perKind: { group: 1_000, theme: 200, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000 },
   name: 120,
   id: 64,
   email: 254,
@@ -80,7 +83,7 @@ export type WorkspaceExportReaderLimits = { fileBytes: number; textBytes: number
 /** The kinds of record that hold things counted by `perKind`. */
 type Counted = keyof typeof L.perKind;
 // What an end record declares: `total` only where the file holds one, so a file without a Total reads as it always did.
-type Counts = Record<Exclude<Counted, "total">, number> & { total?: number };
+type Counts = Record<Exclude<Counted, "total" | "offer">, number> & { total?: number; offer?: number };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The records, as TypeScript sees them.
@@ -116,10 +119,14 @@ export type TargetRecord = { kind: "target"; metric: string; period: string; min
 export type ProjectionRecord = { kind: "projection"; metric: string; period: string; value: number };
 /** A value: one observation, with who submitted it as a name and its Breakdown. */
 export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[] };
+/** An Offer (GLOSSARY: Offer, Offered Metric; spec 0088) of this Workspace's Metric to another Workspace, or one made to it: who
+ * and what, never a value. `made` names a Metric of this file (`metric`); `received` has no such Metric here, only its name, listed
+ * only when the person sees it. `workspace` is the other Workspace's name. An import leaves Offers behind: they are made again. */
+export type OfferRecord = { kind: "offer"; direction: "made" | "received"; metric?: string; name: string; workspace: string; state: "live" | "paused" | "ended"; madeAt: string; endedAt?: string; beyondMembers?: boolean };
 /** The last line: how many records of each kind the file holds, so a cut-off file is noticed. */
 export type EndRecord = { kind: "end"; counts: Counts };
 /** One line of a Workspace Export. */
-export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | TargetRecord | ProjectionRecord | ValueRecord | EndRecord;
+export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | EndRecord;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The schema.
@@ -195,7 +202,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connector link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
-      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 2 for a file with a `total` record, else version 1." },
+      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       workspace: obj({
@@ -238,6 +245,16 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       of: obj({ kind: { enum: ["dashboard", "deck", "metric"] }, id: ref("what is shared") }, ["kind", "id"]),
       with: obj({ kind: { enum: ["group", "person"] }, id: ref("who it is shared with") }, ["kind", "id"]),
     }, ["of", "with"]),
+    record("offer", "An Offer of a Metric of this Workspace to another Workspace of its Organisation (`made`), or one made to this Workspace (`received`): who and what, never a value. A file with such a record is read by a Ziffr that knows Offers; an import makes none.", {
+      direction: { enum: ["made", "received"], description: "`made` by this Workspace, or `received` by it." },
+      metric: ref("the Metric offered (made only)"),
+      name: { ...appText(L.name), minLength: 1, description: "The Metric's name." },
+      workspace: { ...appText(L.name), minLength: 1, description: "The name of the other Workspace." },
+      state: { enum: ["live", "paused", "ended"], description: "live: served now; paused: the Metric is archived; ended: never served again." },
+      madeAt: INSTANT,
+      endedAt: INSTANT,
+      beyondMembers: { type: "boolean", description: "Whether the Offer's switch for Beyond members is on (made only)." },
+    }, ["direction", "name", "workspace", "state", "madeAt"]),
     record("target", "The Target Range of one period of a Metric (a Target Series entry).", { metric: ref("the Metric"), period: PERIOD_START, min: number("The lower end."), max: number("The upper end.") }, ["metric", "period"]),
     record("projection", "A value for a future period of a Metric.", { metric: ref("the Metric"), period: PERIOD_START, value: number("The projected value.") }, ["metric", "period", "value"]),
     record("value", "One observation of a Metric for one period.", {
@@ -251,7 +268,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       breakdown: { type: "array", maxItems: L.breakdown, items: obj({ label: { ...appText(L.label), minLength: 1 }, value: number("The part of the value."), parent: { ...appText(L.label), minLength: 1, description: "The label of the row of this Breakdown that this one is a part of: a row of the same list, at most 4 levels down; left out for a row at the top." } }, ["label", "value"]), description: "Labelled values that split the observation, each optionally a part of another row of the list (parent)." },
     }, ["metric", "period", "value"]),
     record("end", "The last line: how many records of each kind the file holds.", {
-      counts: obj(Object.fromEntries(Object.keys(L.perKind).map((k) => [k, { type: "integer", minimum: 0, maximum: L.perKind[k as Counted] } satisfies Schema])), Object.keys(L.perKind).filter((k) => k !== "total"), "The records of each kind, header and end not counted; `total` only where the file holds one."),
+      counts: obj(Object.fromEntries(Object.keys(L.perKind).map((k) => [k, { type: "integer", minimum: 0, maximum: L.perKind[k as Counted] } satisfies Schema])), Object.keys(L.perKind).filter((k) => k !== "total" && k !== "offer"), "The records of each kind, header and end not counted; `total` and `offer` only where the file holds one."),
     }, ["counts"]),
   ],
 };
@@ -324,7 +341,7 @@ export class WorkspaceExportChecker {
   private readonly metricEntries = new Map<string, { entry: FormulaEntry; formula?: string; line: number }>();
   private readonly emails = new Set<string>();
   private readonly shares = new Set<string>();
-  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, target: 0, projection: 0, value: 0 };
+  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, offer: 0, target: 0, projection: 0, value: 0 };
   /** The last target and projection read, as `metric period`: each kind is listed in strictly rising order, so a repeat is seen with no memory. */
   private last = { target: "", projection: "" };
   private declared: Counts | undefined;
@@ -479,7 +496,7 @@ export class WorkspaceExportChecker {
         return;
       }
       case "total": {
-        if (this.header?.format !== WORKSPACE_EXPORT_TOTALS_FORMAT) at("kind", `A file with a “total” record is ${WORKSPACE_EXPORT_TOTALS_FORMAT}, and its header says so.`);
+        if (this.header?.format !== WORKSPACE_EXPORT_TOTALS_FORMAT && this.header?.format !== WORKSPACE_EXPORT_OFFERS_FORMAT) at("kind", `A file with a “total” record is ${WORKSPACE_EXPORT_TOTALS_FORMAT} or later, and its header says so.`);
         const total = this.metricOf(r.metric, "metric", at);
         if (this.totals.has(r.metric)) at("metric", "is a Total already: a Metric is made one once.");
         this.totals.add(r.metric);
@@ -530,6 +547,15 @@ export class WorkspaceExportChecker {
         const key = `${r.of.kind}:${r.of.id}>${r.with.kind}:${r.with.id}`;
         if (this.shares.has(key)) at("with", "is shared with already: a Share is listed once.");
         this.shares.add(key);
+        return;
+      }
+      case "offer": {
+        if (this.header?.format !== WORKSPACE_EXPORT_OFFERS_FORMAT) at("kind", `A file with an “offer” record is ${WORKSPACE_EXPORT_OFFERS_FORMAT}, and its header says so.`);
+        if (r.direction === "made") known("metric", r.metric ?? "", "metric");
+        else if (r.metric !== undefined) at("metric", "is for an Offer this Workspace made: a received Offer names its Metric by `name` only.");
+        if (r.direction === "made" && r.metric === undefined) at("metric", "needs the label of the Metric offered.");
+        if (r.direction === "received" && r.beyondMembers !== undefined) at("beyondMembers", "is for an Offer this Workspace made.");
+        if ((r.state === "ended") !== (r.endedAt !== undefined)) at("endedAt", "is there for an ended Offer, and only for it.");
         return;
       }
       case "target": {

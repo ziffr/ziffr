@@ -62,7 +62,7 @@ describe("a sound Workspace Export", () => {
     expect(checkWorkspaceExport("﻿" + text(RECORDS).replace(/\n/g, "\r\n")).ok).toBe(true);
   });
   it("is held to by the published schema: every kind is a branch", () => {
-    expect(WORKSPACE_EXPORT_SCHEMA.oneOf).toHaveLength(14);
+    expect(WORKSPACE_EXPORT_SCHEMA.oneOf).toHaveLength(15);
   });
   it("names the line of each problem", () => {
     const t = text(edit(at("person"), (r) => ({ ...r, email: "not an address" })));
@@ -256,7 +256,7 @@ describe("hostile files", () => {
     expect(problems(withRows([...many, { label: "R200", value: 1, parent: "R0" }]))).not.toHaveLength(0);
   });
   it("refuses a newer format by name, an unknown record and a wrong kind", () => {
-    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/3" }))))[0]).toContain("This file is in format ziffr.workspace-export/3; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
+    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/4" }))))[0]).toContain("This file is in format ziffr.workspace-export/4; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
     expect(messages(text(edit(at("group"), (r) => ({ ...r, kind: "alert" }))))[0]).toContain("is not a record this Ziffr reads");
     expect(messages(text([RECORDS[0], "[]"]))[0]).toContain("must be an object");
     expect(messages(text([RECORDS[0], '{"id":"x"}']))[0]).toContain("needs the field “kind”");
@@ -353,7 +353,7 @@ describe("a Total", () => {
     if (r.ok) expect(r.counts.total).toBe(1);
   });
   it("is refused in a file of version 1, by name", () => {
-    expect(messages(file(total, "ziffr.workspace-export/1")).join()).toContain("is ziffr.workspace-export/2, and its header says so");
+    expect(messages(file(total, "ziffr.workspace-export/1")).join()).toContain("is ziffr.workspace-export/2 or later, and its header says so");
   });
   it("adds up only Metrics of the file that take values and go with it", () => {
     const part = (metric: string, over: Record<string, unknown> = {}) => ({ ...total, parts: [{ metric, first: "2026-01-01", ...over }] });
@@ -374,5 +374,38 @@ describe("a Total", () => {
     const i = rs.findIndex((l) => l.includes('"kind":"total"'));
     rs.splice(i, 0, rs[i]);
     expect(messages(rs.join("\n") + "\n").join()).toContain("is a Total already");
+  });
+});
+
+describe("an Offer", () => {
+  const made = { kind: "offer", direction: "made", metric: "m1", name: "Orders", workspace: "Sales", state: "live", madeAt: "2026-12-01T09:00:00Z", beyondMembers: false };
+  const received = { kind: "offer", direction: "received", name: "Pipeline", workspace: "Marketing", state: "live", madeAt: "2026-12-02T09:00:00Z" };
+  // The file with Offer records after the Shares, in the version that knows them.
+  const file = (offers: Record<string, unknown>[], format = "ziffr.workspace-export/3") => {
+    const rs = [...RECORDS];
+    rs.splice(at("target"), 0, ...offers);
+    return text(rs.map((r) => (r.kind === "header" ? { ...r, format } : r.kind === "end" ? { kind: "end", counts: { ...(r.counts as object), offer: offers.length } } : r)));
+  };
+  it("travels in a file of version 3, made and received", () => {
+    const r = checkWorkspaceExport(file([made, received]));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.counts.offer).toBe(2);
+  });
+  it("is refused in an older file, by name", () => {
+    expect(messages(file([made], "ziffr.workspace-export/2")).join()).toContain("is ziffr.workspace-export/3, and its header says so");
+  });
+  it("names a Metric of the file when made, and none when received", () => {
+    expect(problems(file([{ ...made, metric: "m9" }])).length).toBeGreaterThan(0);
+    expect(problems(file([{ ...made, metric: undefined }])).length).toBeGreaterThan(0);
+    expect(problems(file([{ ...received, metric: "m1" }])).length).toBeGreaterThan(0);
+  });
+  it("holds no value and no field the schema does not list", () => {
+    expect(problems(file([{ ...made, value: 14 }])).length).toBeGreaterThan(0);
+    expect(problems(file([{ ...received, series: [] }])).length).toBeGreaterThan(0);
+  });
+  it("has an end time exactly when it ended", () => {
+    expect(problems(file([{ ...made, state: "ended" }])).length).toBeGreaterThan(0);
+    expect(problems(file([{ ...made, endedAt: "2026-12-03T09:00:00Z" }])).length).toBeGreaterThan(0);
+    expect(checkWorkspaceExport(file([{ ...made, state: "ended", endedAt: "2026-12-03T09:00:00Z" }])).ok).toBe(true);
   });
 });
