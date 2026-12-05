@@ -8,7 +8,7 @@ import { cloudBody, cloudJson, cloudRoute } from "@/lib/cloud-route";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const Pool = z.object({ metrics: z.number().int().min(0).max(POOL_MAX) }).strict();
+const Pool = z.object({ metrics: z.number().int().min(-1).max(POOL_MAX) }).strict();
 
 /** The pool Ziffr Cloud set for the Organisation, and how much of it is used. */
 export const GET = cloudRoute(async (caller, _body, _req, ctx: Ctx) => cloudJson(await getCloudOrganisationPool(caller, (await ctx.params).id)));

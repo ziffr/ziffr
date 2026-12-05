@@ -12,6 +12,17 @@ describe("Size", () => {
   });
 });
 
+describe("-1 is no limit", () => {
+  const sizeWith = (v: number) => Size.safeParse({ size: "Team", values: { workspace_metrics: v } }).success;
+  it("accepts -1 and 0, and still refuses -2, a fraction and more than 1,000,000,000", () => {
+    for (const ok of [-1, 0, 5, 1_000_000_000]) expect(sizeWith(ok)).toBe(true);
+    for (const bad of [-2, 1.5, 1e10]) expect(sizeWith(bad)).toBe(false);
+    const ov = (value: number) => Account.safeParse({ account: "a", size: null, overrides: [{ key: "workspace_metrics", value, reason: "Pilot", endsAt: null }] }).success;
+    expect(ov(-1)).toBe(true);
+    expect(ov(-2)).toBe(false);
+  });
+});
+
 describe("Account", () => {
   const ov = (key: string, reason = "Pilot") => ({ key, value: true, reason, endsAt: null });
   it("refuses a key named twice and a blank reason", () => {

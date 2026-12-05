@@ -26,10 +26,29 @@ describe("resolveFeature", () => {
   });
 });
 
+describe("-1 is no limit (spec 0087)", () => {
+  const free = { size: null, override: null };
+  it("beats a Size that sets a limit, as an override and as a License, and a Size of -1 is no limit too", () => {
+    expect(resolveFeature("workspace_metrics", { size: 5, override: { value: -1, endsAt: null } }, now)).toMatchObject({ value: null, source: "override" });
+    expect(resolveFeature("workspace_metrics", { size: -1, override: null }, now)).toMatchObject({ value: null, source: "size" });
+    expect(resolveFeature("workspace_metrics", { ...free, license: { value: -1, endsAt: null } }, now)).toMatchObject({ value: null, source: "license" });
+    expect(resolveFeature("workspace_metrics", { ...free, grandfather: { value: -1, until: "2028-01-01T00:00:00Z" } }, now)).toMatchObject({ value: null, source: "grandfather" });
+  });
+  it("leaves 0 as none allowed and a flag alone", () => {
+    expect(resolveFeature("workspace_metrics", { size: 5, override: { value: 0, endsAt: null } }, now)).toMatchObject({ value: 0, source: "override" });
+    expect(resolveFeature("release_lists", { size: true, override: null }, now)).toMatchObject({ value: true });
+  });
+});
+
 describe("licenseFloor", () => {
-  it("ignores a License number that is not a whole number from 0 to 1,000,000,000", () => {
-    for (const bad of [NaN, Infinity, -1, 1.5, 1_000_000_001]) expect(licenseFloor("number", bad, 5)).toBe(5);
+  it("ignores a License number that is not a whole number from 0 to 1,000,000,000 (or -1)", () => {
+    for (const bad of [NaN, Infinity, -2, 1.5, 1_000_000_001]) expect(licenseFloor("number", bad, 5)).toBe(5);
     expect(licenseFloor("number", 10, 5)).toBe(10);
+  });
+  it("reads -1 as no limit, above any free limit and the free no limit alike", () => {
+    expect(licenseFloor("number", -1, 5)).toBeNull();
+    expect(licenseFloor("number", -1, null)).toBeNull();
+    expect(licenseFloor("number", 0, 5)).toBe(5);
   });
 });
 
@@ -44,7 +63,9 @@ describe("the registry", () => {
     expect(featureValueFits("release_lists", true)).toBe(true);
     expect(featureValueFits("release_lists", 1)).toBe(false);
     expect(featureValueFits("release_list_recipients", 5)).toBe(true);
-    expect(featureValueFits("release_list_recipients", -1)).toBe(false);
+    expect(featureValueFits("release_list_recipients", -1)).toBe(true);
+    expect(featureValueFits("release_list_recipients", -2)).toBe(false);
+    expect(featureValueFits("release_list_recipients", 1_000_000_001)).toBe(false);
     expect(featureValueFits("release_list_recipients", 1.5)).toBe(false);
     expect(featureValueFits("release_list_recipients", true)).toBe(false);
   });
