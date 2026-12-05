@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { actorForSecret, listAccessKeys, revokeAccessKey } from "./access-keys";
 import {
-  actorForAssistantToken, approveConnection, checkAuthorizationRequest, disconnectMine, listMyConnections, mcpResource, OAuthError, registerClient,
+  actorForAssistantToken, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyConnections, mcpResource, OAuthError, registerClient,
   REGISTRATIONS_PER_NETWORK, revokeToken, tokenRequest, type TokenAnswer,
 } from "./assistant-connections";
 import { removeMember } from "./handover";
@@ -289,5 +289,134 @@ describe("Connected assistants (ticket #141)", () => {
     const { data: left } = await db().from("assistant_tokens").select("token_hash").eq("access_key_id", keyId);
     expect(left).toEqual([]);
     expect(await actorForAssistantToken(t.access_token)).toBeNull();
+  });
+});
+
+// One connection for several Workspaces (spec 0089, ticket 1).
+describe("one connection for several Workspaces", () => {
+  /** The person of `setup()` also in a second Workspace, as `role`. */
+  async function two(role: "owner" | "member" | "guest" = "owner") {
+    const s = await setup("member");
+    const w2 = await workspace(); cleanups.push(w2.cleanup);
+    await db().from("memberships").insert({ workspace_id: w2.id, user_id: s.ben, role });
+    return { s, w2 };
+  }
+  const both = (s: Awaited<ReturnType<typeof setup>>, w2: { id: string }, scopes2 = ["metrics:read", "values:submit"]) =>
+    approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }, { id: w2.id, scopes: scopes2 }], defaultId: s.w.id, endsOn: inDays(30) });
+
+  it("makes one key per Workspace under one connection, with scopes checked per Workspace and audit lines in each", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    expect(Object.keys(made.keyIds).sort()).toEqual([s.w.id, w2.id].sort());
+    const { data: keys } = await db().from("access_keys").select("workspace_id, scopes, connection_id, kind").in("id", Object.values(made.keyIds));
+    expect(keys!.every((k) => k.connection_id === made.connectionId && k.kind === "assistant")).toBe(true);
+    expect(keys!.find((k) => k.workspace_id === w2.id)!.scopes).toEqual(["metrics:read", "values:submit"]);
+    for (const w of [s.w.id, w2.id]) {
+      const { data: ev } = await db().from("audit_events").select("kind").eq("workspace_id", w).eq("kind", "assistant.connected");
+      expect(ev).toHaveLength(1);
+    }
+  });
+  it("refuses a Workspace the person is not in, a default outside the ticked, too many, and a scope the role there cannot hold", async () => {
+    const { s, w2 } = await two("guest");
+    const stranger = await workspace(); cleanups.push(stranger.cleanup);
+    const base = { endsOn: inDays(30) };
+    await expect(approveConnection(s.actor, s.params, { ...base, workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }, { id: stranger.id, scopes: ["metrics:read"] }], defaultId: s.w.id })).rejects.toThrow(/your own/);
+    await expect(approveConnection(s.actor, s.params, { ...base, workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }], defaultId: w2.id })).rejects.toThrow(/default/);
+    const many = Array.from({ length: MAX_CONNECTION_WORKSPACES + 1 }, () => ({ id: crypto.randomUUID(), scopes: ["metrics:read"] }));
+    await expect(approveConnection(s.actor, s.params, { ...base, workspaces: many, defaultId: many[0].id })).rejects.toThrow();
+    // A guest there may not create; a member in the first may submit.
+    await expect(both(s, w2, ["metrics:read", "metrics:write"])).rejects.toThrow();
+    expect((await db().from("assistant_connections").select("id").eq("person_id", s.ben)).data).toHaveLength(0);
+  });
+  it("answers the default Workspace's scopes, acts only there until the choice per call exists, and ends whole on a reused code", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    const code = new URL(made.redirect).searchParams.get("code")!;
+    const t = await exchange(s, code);
+    expect(t.scope).toContain("metrics:read");
+    const actor = (await actorForAssistantToken(t.access_token))!;
+    expect(actor.workspaceId).toBe(s.w.id);
+    const r = await refresh(s, t);
+    expect((await actorForAssistantToken(r.access_token))!.workspaceId).toBe(s.w.id);
+    await refused(refresh(s, t), "invalid_grant");
+    expect(await actorForAssistantToken(r.access_token)).toBeNull();
+    const { data: keys } = await db().from("access_keys").select("revoked_at").eq("connection_id", made.connectionId);
+    expect(keys!.every((k) => k.revoked_at)).toBe(true);
+  });
+  it("leaves the other Workspaces working when one key is revoked, and empties the default", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    const t = await exchange(s, new URL(made.redirect).searchParams.get("code")!);
+    await setConnectionDefault(s.actor, made.connectionId, w2.id);
+    expect(t.access_token).toBeTruthy();
+    const ownerOfW2 = w2.actor(s.ben, "owner");
+    await revokeAccessKey(ownerOfW2, made.keyIds[w2.id]);
+    const { data: c } = await db().from("assistant_connections").select("default_workspace_id").eq("id", made.connectionId).single();
+    expect(c!.default_workspace_id).toBeNull();
+    // The other Workspace's key still works as a key.
+    expect((await db().from("access_keys").select("revoked_at").eq("id", made.keyIds[s.w.id]).single()).data!.revoked_at).toBeNull();
+  });
+  it("stops the default Workspace when the person leaves it", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    const t = await exchange(s, new URL(made.redirect).searchParams.get("code")!);
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.ben);
+    expect(await actorForAssistantToken(t.access_token)).toBeNull();
+  });
+  it("shows an Owner only that Workspace's key and never the connection id", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    const list = await listAccessKeys(w2.actor(s.ben, "owner"));
+    expect(list.map((k) => k.id)).toContain(made.keyIds[w2.id]);
+    expect(list.map((k) => k.id)).not.toContain(made.keyIds[s.w.id]);
+    expect(JSON.stringify(list)).not.toContain(made.connectionId);
+    expect(JSON.stringify(list)).not.toContain("connection_id");
+  });
+  it("adds a Workspace later, checks its scopes, audits only there, and refuses a key", async () => {
+    const { s, w2 } = await two("member");
+    const first = await approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }], defaultId: s.w.id, endsOn: inDays(30) });
+    await expect(addWorkspaceToConnection(s.actor, { connectionId: first.connectionId }, w2.id, ["metrics:read", "people:write"])).rejects.toThrow();
+    const id = await addWorkspaceToConnection(s.actor, { connectionId: first.connectionId }, w2.id, ["metrics:read"]);
+    expect(id).toBeGreaterThan(0);
+    expect((await db().from("audit_events").select("kind").eq("workspace_id", w2.id).eq("kind", "assistant.connected")).data).toHaveLength(1);
+    expect((await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).eq("kind", "assistant.connected")).data).toHaveLength(1);
+    await expect(addWorkspaceToConnection(s.actor, { connectionId: first.connectionId }, w2.id, ["metrics:read"])).rejects.toThrow(/already/);
+    const asKey = { ...s.actor, key: { id: "1", scopes: ["metrics:read"] } } as never;
+    await expect(addWorkspaceToConnection(asKey, { connectionId: first.connectionId }, w2.id, ["metrics:read"])).rejects.toThrow();
+    await expect(setConnectionWorkspaceScopes(asKey, id, ["metrics:read"])).rejects.toThrow();
+    await expect(setConnectionDefault(asKey, first.connectionId, w2.id)).rejects.toThrow();
+    await expect(disconnectEverywhere(asKey, first.connectionId)).rejects.toThrow();
+    await expect(upgradeLegacyConnection(asKey, id)).rejects.toThrow();
+  });
+  it("changes scopes and the default only for the person's own connection, and disconnects everywhere with a line in each Workspace", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    await setConnectionWorkspaceScopes(s.actor, made.keyIds[w2.id], ["metrics:read"]);
+    expect((await db().from("audit_events").select("kind").eq("workspace_id", w2.id).eq("kind", "assistant.scopes_changed")).data).toHaveLength(1);
+    await setConnectionDefault(s.actor, made.connectionId, w2.id);
+    expect((await db().from("assistant_connections").select("default_workspace_id").eq("id", made.connectionId).single()).data!.default_workspace_id).toBe(w2.id);
+    const other = await setup("member");
+    await expect(disconnectEverywhere(other.actor, made.connectionId)).rejects.toThrow();
+    await disconnectEverywhere(s.actor, made.connectionId);
+    for (const w of [s.w.id, w2.id]) expect((await db().from("audit_events").select("kind").eq("workspace_id", w).eq("kind", "assistant.disconnected")).data).toHaveLength(1);
+    expect((await db().from("access_keys").select("revoked_at").eq("connection_id", made.connectionId)).data!.every((k) => k.revoked_at)).toBe(true);
+  });
+  it("wraps a key made before connections in one, keeping its tokens working", async () => {
+    const s = await setup("owner");
+    const { code, keyId } = await consent(s, ["metrics:read"]);
+    const t = await exchange(s, code);
+    const conn = await upgradeLegacyConnection(s.actor, keyId);
+    expect(await upgradeLegacyConnection(s.actor, keyId)).toBe(conn);
+    const { data: tokens } = await db().from("assistant_tokens").select("access_key_id, connection_id");
+    expect(tokens!.filter((x) => x.connection_id === conn).length).toBeGreaterThan(0);
+    expect((await actorForAssistantToken(t.access_token))!.workspaceId).toBe(s.w.id);
+    const r = await refresh(s, t);
+    expect((await actorForAssistantToken(r.access_token))!.workspaceId).toBe(s.w.id);
+  });
+  it("still lets the embed of memberships with their workspaces through", async () => {
+    const { s } = await two("owner");
+    const { data, error } = await db().from("memberships").select("role, workspaces!inner(name)").eq("user_id", s.ben);
+    expect(error).toBeNull();
+    expect(data!.length).toBe(2);
   });
 });

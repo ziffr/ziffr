@@ -82,10 +82,12 @@ export async function revokeAccessKey(actor: Actor, id: number) {
   if (actor.key) throw new Forbidden("A key cannot revoke keys.");
   let q = db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId).is("revoked_at", null).is("feed_id", null);
   if (actor.role !== "owner") q = q.eq("created_by", actor.personId);
-  const { data } = await q.select("id, name, created_by, kind");
+  const { data } = await q.select("id, name, created_by, kind, connection_id");
   if (!data?.length) throw new Forbidden();
   const assistant = data[0].kind === "assistant";
   if (assistant) await db().from("assistant_tokens").delete().eq("access_key_id", data[0].id);
+  // One Workspace of a connection ends alone; if it was the default, the default empties (the connection does not guess).
+  if (data[0].connection_id) await db().from("assistant_connections").update({ default_workspace_id: null }).eq("id", data[0].connection_id).eq("default_workspace_id", actor.workspaceId);
   await audit(actor, { kind: assistant ? "assistant.disconnected" : "access_key.revoked", object: { type: "access_key", id: data[0].id, name: data[0].name }, details: { created_by: data[0].created_by } });
 }
 
@@ -132,7 +134,7 @@ export async function actorOfKey(k: { id: number; workspace_id: string; created_
   }
   const { data: membership } = await db().from("memberships").select("role").eq("workspace_id", k.workspace_id).eq("user_id", k.created_by).maybeSingle();
   if (!membership) return null;
-  // A Blocked User's keys and connected assistants do nothing until they are unblocked (spec 0066); nothing is revoked.
+  // Blocking a User also revokes their keys for good (user-block-ends.ts); this stops a key the moment they are blocked, before that has run.
   if (await personBlocked(k.created_by)) return null;
   await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id);
   return { personId: k.created_by, workspaceId: k.workspace_id, role: membership.role as WorkspaceRoleName, key: { id: String(k.id), scopes: k.scopes } };

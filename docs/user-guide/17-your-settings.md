@@ -357,14 +357,14 @@ In the assistant, add a connector with your Ziffr's address followed by `/mcp`, 
 | --- | --- |
 | **says it is "…"** | The name the assistant gave itself. Any program can give itself any name, so check that you started this from that assistant just now. |
 | **you go back to …** | Where Ziffr sends you after you answer. For an assistant on your own computer, a note says that any program there could claim its name. |
-| **Workspace** | The one Workspace the assistant works in. |
-| **It may** | What it may do: read metrics and their values, submit values, create metrics, change metrics (targets, Target Series, Projections, the Unusual Value check, how values come in and who sends them), read dashboards, build dashboards. Only reading is ticked to begin with. Guests cannot let it create anything. |
-| **Until (the end of this day, UTC)** | The last day it works, 90 days from now unless you pick another, at most a year. |
+| **Workspaces** | Each of your Workspaces with a tick: the assistant works in the ones you tick, and you set what it may do in each one on its own. Only the Workspace you were in is ticked to begin with. With several ticked, a **Default** button marks the Workspace it reads from when you do not name one. |
+| **It may** | What it may do, per Workspace: read metrics and their values, submit values, create metrics, change metrics (targets, Target Series, Projections, the Unusual Value check, how values come in and who sends them), read dashboards, build dashboards. Only reading is ticked to begin with. Guests cannot let it create anything, and a role that may not make an Access Key in a Workspace cannot connect an assistant there. |
+| **Until (the end of this day, UTC)** | The last day it works in all of them, 90 days from now unless you pick another, at most a year. Every change the assistant makes names the Workspace it is for. |
 | **Connect** / **Cancel** | Connect makes the connection and sends you back to the assistant; Cancel tells the assistant no. |
 
 Without a Workspace of your own, the page says so: start one, then press Connect in the assistant again.
 
-A connection acts as you, with your current Workspace Role, and sees no more than you do. What it does shows in the Access Log on the **Access Keys** page. A Trial Workspace can have one connected assistant at a time. The demo has none.
+A connection acts as you, with your current Workspace Role in each Workspace, and sees no more than you do. What it does shows in the Access Log on the **Access Keys** page. A Trial Workspace can have one connected assistant at a time, counted for each Workspace. For now an assistant works only in its Default Workspace. The demo has none.
 
 ### Working with an assistant
 

@@ -48,6 +48,7 @@ export const AUDIT_KINDS = {
   "calendar_link.names_changed": "changed whether the Calendar Link shows names, of",
   "assistant.connected": "connected the assistant",
   "assistant.disconnected": "disconnected the assistant",
+  "assistant.scopes_changed": "changed what the assistant may do, for",
   "feed.created": "created the Feed",
   "feed.renamed": "renamed the Feed",
   "feed.deleted": "deleted the Feed",

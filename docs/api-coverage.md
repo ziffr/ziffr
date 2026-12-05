@@ -278,6 +278,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `askMeNow` (ask-now.ts): asking for one's own open Questions now
 - `approveConnection` (assistant-connections.ts): one's own assistant connections
 - `disconnectMine` (assistant-connections.ts): one's own assistant connections
+- `addWorkspaceToConnection` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
+- `setConnectionWorkspaceScopes` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
+- `disconnectEverywhere` (assistant-connections.ts): one's own assistant connections
 - `makeCalendarLink` (calendar-links.ts): one's own Calendar Link
 - `setCalendarNoNames` (calendar-links.ts): one's own Calendar Link
 - `revokeCalendarLink` (calendar-links.ts): one's own Calendar Link
