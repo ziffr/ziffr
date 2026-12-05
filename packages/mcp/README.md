@@ -100,6 +100,10 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 
 Each Metric is also a read-only resource, `ziffr://metrics/{slug}`, that you can attach to a conversation so the assistant has its values in context. On a connection of several Workspaces, resources always come from its default Workspace (they take no `workspace` argument) and their answer names it as `in_workspace`; the ready-made prompts below are fixed text and come from no Workspace.
 
+## Several Workspaces
+
+Over the internet (Claude.ai, `https://<your ziffr>/mcp`), one connection can reach several of a person's Workspaces. Then, and only then, the server also has `list_workspaces` and `set_workspace`, and every tool takes a `workspace` argument: a read names a Workspace by name or id, or uses the default; a change must name it by id and is refused, with the list of Workspaces where it may change things, when it does not. `set_workspace` only confirms a name and stores nothing. Answers say which Workspace they come from. This local server, with its one Access Key, has one Workspace and none of this. Details: [docs/guides/mcp.md](https://github.com/ziffr/ziffr/blob/main/docs/guides/mcp.md#one-connection-several-workspaces).
+
 ## Starters
 
 The server also offers ready-made requests as MCP prompts, called Starters in Ziffr (a Ziffr Prompt asks a submitter for a value). A Starter is only text for the assistant: it works through the same tools and key, so it can do nothing the user could not ask for in their own words.
@@ -162,5 +166,7 @@ The **stance scenarios** (`evals/stance.ts`) are a second suite: gibberish, typo
 | `ZIFFR_EVAL_STRICT` | Fail the run when a check fails | off |
 
 The report is written after every run, so a run stopped by a limit, an error or Ctrl+C keeps what it paid for. One run may take five minutes, and three crashes in a row end the whole run. The report lists input, output, cache write and cache read tokens with an estimated cost, and for the stance scenarios the passes per rule by scenario and by language, followed by every answer. A failed ordinary run shows its whole conversation too. An ordinary scenario expects the Metric's link in the last answer or in the one right after the last change. For a first trial: `ZIFFR_EVAL_SCENARIOS=stance-en-vague-removal ZIFFR_EVAL_REPEAT=1 ZIFFR_EVAL_MAX_TOKENS=500000`.
+
+`evals/workspaces.ts` holds scenarios for a connection of several Workspaces (read one by name, record in another by id, an unnamed write after the person says to work elsewhere, a connection that shrank to one Workspace). The harness cannot play them yet; they are not part of either suite.
 
 The `MCP evals` workflow runs only when a person starts it, because every run costs money: the default suite, or the stance suite when picked there. The checks, the conversation and the report have free tests with a made-up model (`test/eval-*.test.ts`).
