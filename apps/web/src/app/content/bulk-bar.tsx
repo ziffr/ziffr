@@ -4,12 +4,13 @@
 // page's list and are found by name, as the Metrics list does; only ids are sent and the core decides which of them the
 // person may change. Owners and Admins only: the page shows no box to anyone else.
 import { useEffect, useState, useTransition } from "react";
-import { Link2Off, UserRoundPlus } from "lucide-react";
+import { Link2Off, Trash2, UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
 import type { ContentBulkResult } from "@ziffr/core/content-bulk";
 import { handOverTicked, revokeTickedLinks } from "./actions";
+import { DeleteContentDialog } from "./delete-content";
 import { HandOverDialog, type Taker } from "./hand-over";
 
 /** The core takes at most this many ids (CONTENT_BULK_MAX); the core module reads the database, so it is not imported here. */
@@ -26,7 +27,7 @@ function tickAll(on: boolean) {
 }
 
 /** One row's checkbox, 44 px to press: a View Link by its id, a Dashboard or Deck by its kind and id. */
-export function ContentTick({ id, name, kind }: { id: number; name: string; kind: "view_link" | "dashboard" | "deck" }) {
+export function ContentTick({ id, name, kind }: { id: number; name: string; kind: "view_link" | "dashboard" | "deck" | "deck_template" }) {
   return (
     <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
       <NativeCheckbox name={kind === "view_link" ? LINK : ITEM} value={kind === "view_link" ? id : `${kind}:${id}`} aria-label={`Select ${name}`} />
@@ -39,6 +40,7 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
   const [ids, setIds] = useState<number[]>([]);
   const [items, setItems] = useState<{ kind: string; id: number }[]>([]);
   const [handing, setHanding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [problems, setProblems] = useState<ContentBulkResult[]>([]);
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
@@ -55,6 +57,8 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
   const picked = ids.length + items.length;
   const mixed = ids.length > 0 && items.length > 0;
   const tooMany = picked > CONTENT_BULK_MAX;
+  // Only Dashboards and Decks can be handed over; the core says the rest in words, but the button waits for a clean pick.
+  const canHand = items.length > 0 && items.every((i) => i.kind === "dashboard" || i.kind === "deck");
 
   async function revoke() {
     const n = ids.length;
@@ -87,8 +91,11 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
           <Button type="button" variant="outline" className="min-h-11 max-md:order-3 sm:min-h-9" disabled={ids.length === 0 || mixed || tooMany || pending} onClick={revoke}>
             <Link2Off aria-hidden /> Revoke View Links…
           </Button>
-          <Button type="button" variant="outline" className="min-h-11 max-md:order-4 sm:min-h-9" disabled={items.length === 0 || mixed || tooMany || pending} onClick={() => setHanding(true)}>
+          <Button type="button" variant="outline" className="min-h-11 max-md:order-4 sm:min-h-9" disabled={!canHand || mixed || tooMany || pending} onClick={() => setHanding(true)}>
             <UserRoundPlus aria-hidden /> Hand over…
+          </Button>
+          <Button type="button" variant="outline" className="min-h-11 max-md:order-5 sm:min-h-9" disabled={items.length === 0 || mixed || tooMany || pending} onClick={() => setDeleting(true)}>
+            <Trash2 aria-hidden /> Delete…
           </Button>
         </span>
       </div>
@@ -99,6 +106,7 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
           {problems.length > 0 && <ul className="list-disc pl-5 text-muted-foreground">{problems.map((p, n) => <li key={n}>{p.message}</li>)}</ul>}
         </div>
       )}
+      {deleting && <DeleteContentDialog items={items} onClose={() => { setDeleting(false); tickAll(false); }} />}
       {handing && (
         <HandOverDialog
           subject={`${items.length} ${items.length === 1 ? "item" : "items"}`} takers={takers}

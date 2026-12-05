@@ -112,10 +112,13 @@ export async function renameDeck(actor: Actor, id: number, name: string) {
   await recordVersion("deck", id, actor.personId);
 }
 
-/** Deletes a deck; only its owner may. */
-export async function deleteDeck(actor: Actor, id: number) {
+/** Deletes a deck; only its owner may. `manager` is for the Content page, whose core function has already checked that an Owner
+ * or Admin may see this deck: it lifts the owner check and nothing else. */
+export async function deleteDeck(actor: Actor, id: number, opts: { manager?: boolean } = {}) {
+  // `manager` only counts for an Owner or Admin, whatever the caller passes.
+  if (opts.manager && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden();
   const { data } = await db().from("decks").select("owner_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (!data || data.owner_id !== actor.personId) throw new Forbidden();
+  if (!data || (data.owner_id !== actor.personId && !opts.manager)) throw new Forbidden();
   await refuseSeeded(actor, "decks", id);
   await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
 }

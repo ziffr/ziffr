@@ -318,8 +318,8 @@ export async function exportMetricRecord(actor: Actor, ids: readonly number[]): 
 
 /** Whether the actor downloaded this record lately: "yes", "changed" (they downloaded a record, but not one of this set
  * as it is now) or "no". Read from the Audit Log, which only the core writes. */
-export async function recordDownloaded(actor: Actor, digest: string, now = Date.now()): Promise<"yes" | "changed" | "no"> {
-  const { data, error } = await db().from("audit_events").select("id, details").eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", "export.metric_record")
+export async function recordDownloaded(actor: Actor, digest: string, now = Date.now(), kind: "export.metric_record" | "export.content_record" = "export.metric_record"): Promise<"yes" | "changed" | "no"> {
+  const { data, error } = await db().from("audit_events").select("id, details").eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", kind)
     .gte("at", new Date(now - RECORD_HOURS * 3_600_000).toISOString()).order("id", { ascending: false }).limit(100);
   if (error) throw new Error("Whether the record was downloaded could not be read, so nothing was deleted. Try again in a moment.");
   const events = (await openRows("audit_events", actor.workspaceId, (data ?? []) as Row[])) as { details?: { record?: unknown } }[];
