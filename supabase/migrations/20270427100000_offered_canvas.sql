@@ -11,7 +11,9 @@
 -- The database refuses (ZF497) a row without a LIVE Offer of exactly this Metric to exactly this Workspace, a target that
 -- does not accept Offers, a Metric that is archived or no longer the source's, a demo Workspace, or a person who is not a
 -- non-Guest member. `source_workspace_id` and `offer_id` are taken from the locked Offer row, never from the writer.
--- Service role only: RLS on, nothing granted. Leaving the Workspace removes a person's rows (composite key to memberships).
+-- Service role only: RLS on, nothing granted. Leaving the Workspace removes a person's rows
+-- by a trigger on memberships, NOT a composite foreign key: PostgREST reads a table with foreign keys to two tables as a junction
+-- between them, so a key to memberships made every embed memberships -> workspaces ambiguous ("The Roles could not be read").
 create table offered_canvas (
   user_id text not null references profiles(id) on delete cascade,
   workspace_id uuid not null references workspaces(id) on delete cascade,
@@ -22,7 +24,6 @@ create table offered_canvas (
   explains boolean not null default false,
   created_at timestamptz not null default now(),
   primary key (user_id, workspace_id, metric_id),
-  foreign key (workspace_id, user_id) references memberships (workspace_id, user_id) on delete cascade,
   check (source_workspace_id <> workspace_id)
 );
 create unique index offered_canvas_one_explains on offered_canvas (user_id, workspace_id) where explains;
@@ -73,3 +74,14 @@ end $$;
 revoke execute on function offered_canvas_guard() from public, anon, authenticated;
 create trigger offered_canvas_guard before insert or update on offered_canvas
   for each row execute function offered_canvas_guard();
+
+-- A person who leaves the Workspace (or is removed from it) takes their canvas rows on Offered Metrics with them.
+create function offered_canvas_leaves() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from offered_canvas where workspace_id = old.workspace_id and user_id = old.user_id;
+  return old;
+end $$;
+revoke execute on function offered_canvas_leaves() from public, anon, authenticated;
+create trigger offered_canvas_leaves after delete on memberships
+  for each row execute function offered_canvas_leaves();

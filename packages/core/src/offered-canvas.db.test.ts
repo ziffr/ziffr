@@ -276,3 +276,29 @@ describe("saved Analysis widgets on an Offered Metric", () => {
     await expect(saveToPool(s.mine, spec, "Ended")).rejects.toBeInstanceOf(Forbidden);
   });
 });
+
+// PostgREST reads a table with foreign keys to two tables as a junction between them, so a key that made an existing embed
+// ambiguous (once: memberships -> workspaces, "The Roles could not be read") breaks unrelated screens. Every embed between the
+// tables this one points at must still resolve, from either side. (metrics <-> workspaces and metrics <-> profiles are ambiguous
+// already, through other keys, and are always embedded with a hint: not listed.)
+describe("the foreign keys of offered_canvas leave every other embed unambiguous", () => {
+  const embeds: [string, string][] = [
+    ["memberships", "workspaces!inner(practice_for)"],
+    ["memberships", "profiles(id)"],
+    ["workspaces", "memberships(user_id)"],
+    ["profiles", "memberships(workspace_id)"],
+    ["offers", "metrics(id)"],
+    ["metrics", "offers(id)"],
+  ];
+  it.each(embeds)("%s -> %s", async (table, embed) => {
+    const r = await db().from(table).select(`id:${table === "memberships" ? "user_id" : "id"}, ${embed}`).limit(1);
+    expect(r.error?.message).toBeUndefined();
+  });
+  it("a person who leaves the Workspace takes their canvas rows with them", async () => {
+    const s = await live();
+    await canvasAdd(s.mine, [s.metric.id]);
+    expect(await s.rows("offered_canvas", s.target, s.member)).toHaveLength(1);
+    await must(db().from("memberships").delete().eq("workspace_id", s.target).eq("user_id", s.member));
+    expect(await s.rows("offered_canvas", s.target, s.member)).toHaveLength(0);
+  });
+});
