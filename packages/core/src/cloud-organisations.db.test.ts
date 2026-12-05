@@ -97,7 +97,7 @@ describe("Feature Access by Organisation", () => {
     const owner = await w.person("owner");
     await setCloudFeatureOrganisation(caller, await orgOf(w.id), { size: null, overrides: [] });
     delete process.env.ZIFFR_CLOUD_KEY;
-    expect(await featureAccess(w.actor(owner), "release_lists")).toMatchObject({ value: true, source: "installation" });
+    expect(await featureAccess(w.actor(owner), "release_lists")).toMatchObject({ value: true, source: "default" });
   });
 
   it("lets an ended override count for nothing", async () => {

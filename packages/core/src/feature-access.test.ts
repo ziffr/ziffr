@@ -11,8 +11,8 @@ const now = new Date("2027-03-01T12:00:00Z");
 
 describe("resolveFeature", () => {
   it("is off without a Size or an override", () => {
-    expect(resolveFeature("release_lists", { size: null, override: null }, now)).toMatchObject({ value: false, source: "none", lapsed: false });
-    expect(resolveFeature("release_list_recipients", { size: null, override: null }, now)).toMatchObject({ value: 0, source: "none" });
+    expect(resolveFeature("release_lists", { size: null, override: null }, now)).toMatchObject({ value: false, source: "default", lapsed: false });
+    expect(resolveFeature("release_list_recipients", { size: null, override: null }, now)).toMatchObject({ value: 0, source: "default" });
   });
   it("takes the Size's value, and a live override replaces it", () => {
     expect(resolveFeature("release_list_recipients", { size: 10, override: null }, now)).toMatchObject({ value: 10, source: "size" });
@@ -21,14 +21,14 @@ describe("resolveFeature", () => {
   });
   it("lets an ended override count for nothing and tells the lapse", () => {
     const ended = { value: true, endsAt: "2027-02-01T00:00:00Z" };
-    expect(resolveFeature("release_lists", { size: null, override: ended }, now)).toMatchObject({ value: false, source: "none", lapsed: true });
+    expect(resolveFeature("release_lists", { size: null, override: ended }, now)).toMatchObject({ value: false, source: "default", lapsed: true });
     expect(resolveFeature("release_lists", { size: true, override: ended }, now)).toMatchObject({ value: true, source: "size", lapsed: false });
   });
 });
 
 describe("the registry", () => {
-  it("defines the first two keys, and reading another is an error", () => {
-    expect(Object.keys(FEATURES).sort()).toEqual(["release_list_recipients", "release_lists"]);
+  it("defines the keys, and reading another is an error", () => {
+    expect(Object.keys(FEATURES).sort()).toEqual(["metric_pool", "people", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(() => featureDefinition("nope")).toThrow(UnknownFeatureKey);
     expect(() => featureDefinition("constructor")).toThrow(UnknownFeatureKey);
     expect(() => resolveFeature("__proto__", { size: null, override: null })).toThrow(UnknownFeatureKey);
@@ -63,8 +63,8 @@ describe("without Ziffr Cloud", () => {
   it("has everything on, even for a Workspace that has no Owner (no database is read)", async () => {
     vi.stubEnv("ZIFFR_CLOUD_KEY", "");
     const actor = { workspaceId: "w-none" } as unknown as Actor;
-    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "installation" });
-    expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: null, source: "installation" });
+    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "default" });
+    expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: null, source: "default" });
     vi.unstubAllEnvs();
   });
 });
