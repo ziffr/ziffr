@@ -16,8 +16,9 @@ const link = "inline-flex min-h-11 items-center underline sm:min-h-8";
 const ALREADY_SHOWN = 3;
 
 /** One Pack's Metrics as a list to tick, with the button that makes them and what was made. */
-export function PackPicker({ pack, max }: { pack: PickPack; max: number }) {
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+export function PackPicker({ pack, max, start = [] }: { pack: PickPack; max: number; start?: string[] }) {
+  // `start` is a Metric chosen in the suggestions of New metric: ticked, not made, until the person presses the button.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(start));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<PickResult | null>(null);

@@ -24,7 +24,6 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/installation(/((users|workspaces)(/[^/?#]+)?|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|deletions|security/(administrators|second-factor|keys|practice)))?", "the Installation settings", "They are long, with addresses and keys to copy in."),
   screen("/paste-values", "Paste values", "Pasting values copies cells from a spreadsheet, which is done on a computer."),
   screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),
-  screen("/metrics/new", "New metric", "A new Metric has many fields to fill in."),
   screen(`/welcome/import(/${UUID})?`, "the import of a Workspace Export", "The file you downloaded from another Ziffr is usually on a computer."),
 ];
 
