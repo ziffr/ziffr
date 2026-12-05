@@ -44,6 +44,7 @@ import { ensureWorkspaceKey } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
 import { personBlocked } from "./user-block";
 import { workspaceToday } from "./workspace-clock";
+import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -502,7 +503,10 @@ async function plainWorkspace(personId: string, title: string): Promise<{ id: st
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
   // by create_trial_workspace, which keeps a trial's own limit of three.
   await assertMayOwnDefault(personId);
-  const { data: ws, error } = await db().from("workspaces").insert({ name: title }).select("id").single();
+  // The Workspace Allowance (spec 0087 D9): checked before, and again by the database guard at the insert.
+  const org = await organisationOfNewWorkspace();
+  const insert = () => db().from("workspaces").insert({ name: title }).select("id").single();
+  const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
   if (error || !ws) throw new Error("The workspace could not be created.");
   await db().from("memberships").insert({ workspace_id: ws.id, user_id: personId, role: "owner" });
   return { id: ws.id as string };

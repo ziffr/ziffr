@@ -135,7 +135,7 @@ export function resolveFeature(key: string, inputs: FeatureInputs, now = new Dat
 
 /** An Installation without Ziffr Cloud. While LICENSING_ENFORCED is false (until spec 0087 ticket 8) every flag is on and every
  * number has no limit, as before; the source is reported as the default. Afterwards it resolves from the free defaults. */
-function withoutCloud(key: string, now: Date): FeatureAccess {
+export function withoutCloud(key: string, now: Date): FeatureAccess {
   const def = featureDefinition(key);
   if (!LICENSING_ENFORCED) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "default", endsAt: null, lapsed: false };
   return resolveFeature(key, { size: null, override: null }, now);
@@ -277,6 +277,8 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   const { error } = await db().rpc("feature_access_set_size_catalogue", { p_size: size, p_values: input.values, p_catalogue: catalogue });
   if (error) throw new Error("The Size could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.size_set", size);
+  // The Workspace Allowance each Organisation on this Size holds is stored for the database guard (spec 0087 D9). Loaded here: it reads this module.
+  await (await import("./workspace-allowance")).refreshWorkspaceAllowanceForSize(size);
 }
 
 /** What Ziffr Cloud sets for one account: its Size (or none) and its overrides, each with a reason and an end. */
@@ -358,6 +360,7 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   });
   if (error) throw new Error("The Organisation could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.organisation_set", id);
+  await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   return getCloudFeatureOrganisation(caller, id);
 }
 

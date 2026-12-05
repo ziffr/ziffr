@@ -135,7 +135,14 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
   if (trialThen(await settingsInEffectStrict()) === "keep") {
     const { data: ended } = await db().from("workspaces").select("id").lte("trial_ends_at", at).is("trial_closed_at", null).is("closed_because", null);
     let kept = 0;
-    for (const w of ended ?? []) if (await keepTrial(w.id as string)) kept++;
+    for (const w of ended ?? []) {
+      try {
+        if (await keepTrial(w.id as string)) kept++;
+      } catch (e) {
+        // No room under the Workspace Allowance: this one stays as it is, the rest go on.
+        if ((e as Error).name !== "WorkspaceAllowanceReached") throw e;
+      }
+    }
     return kept;
   }
   // The grace days in effect now are kept with the closing: what the Owner was told is what holds, whatever is set later.
