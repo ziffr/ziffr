@@ -64,15 +64,33 @@ const wordsFor = (name: string, runAt: string, reminder: boolean) =>
   `${reminder ? `Tomorrow, ${day(runAt)},` : `On ${day(runAt)}`} the Workspace "${name}" will be deleted with all its Metrics, values, dashboards and decks, and its key destroyed, so nothing of it can be read again. ` +
   "To keep a copy, open Workspace settings and take the Workspace Export before that day. If this is a mistake, any Owner can open Workspace settings and choose Cancel deletion; nothing is deleted then.";
 
-/** Emails every Owner of the Workspace. A failure for one never keeps the others from being told. */
-async function tellOwners(workspaceId: string, name: string, runAt: string, reminder: boolean): Promise<void> {
+/** Emails every Owner of the Workspace. A failure for one never keeps the others from being told. Returns how many were told. */
+async function emailOwners(workspaceId: string, subject: string, text: string): Promise<number> {
   const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
+  let told = 0;
   for (const o of owners ?? []) {
     try {
-      await deliverEmailNotice(workspaceId, { recipientId: o.user_id as string, subject: reminder ? "Your Ziffr Workspace will be deleted tomorrow" : "Your Ziffr Workspace will be deleted", text: wordsFor(name, runAt, reminder), link: "/settings/workspace" });
+      if ((await deliverEmailNotice(workspaceId, { recipientId: o.user_id as string, subject, text, link: "/settings/workspace" })) !== null) told++;
     } catch {
       console.error("Workspace deletion: an Owner could not be told");
     }
+  }
+  return told;
+}
+
+async function tellOwners(workspaceId: string, name: string, runAt: string, reminder: boolean): Promise<void> {
+  await emailOwners(workspaceId, reminder ? "Your Ziffr Workspace will be deleted tomorrow" : "Your Ziffr Workspace will be deleted", wordsFor(name, runAt, reminder));
+}
+
+/** Tells every Owner an Installation Admin cancelled the request to delete the Workspace: it stays and nothing was deleted.
+ * Names only the Workspace, to its own Owners, and not the admin. True when at least one Owner was told; never throws. */
+export async function tellOwnersCancelledByAdmin(workspaceId: string, name: string): Promise<boolean> {
+  try {
+    return (await emailOwners(workspaceId, "Your Ziffr Workspace will not be deleted",
+      `An Installation Admin cancelled the request to delete the Workspace "${name}". The Workspace stays and nothing was deleted. If you still want it deleted, an Owner can ask again in Workspace settings.`)) > 0;
+  } catch {
+    console.error("Workspace deletion: the cancellation email was not sent");
+    return false;
   }
 }
 
