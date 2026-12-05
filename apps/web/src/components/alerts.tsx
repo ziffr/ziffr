@@ -120,13 +120,14 @@ export function AlertRows({ alerts, showMetric, choices, offerTeams, webhooks = 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div className="min-w-0 flex-1">
               <p className="font-medium break-words">{showMetric ? <>{a.metric.name}: {conditionWords(a.condition).toLowerCase()}</> : conditionWords(a.condition)}</p>
-              <p className="text-xs text-muted-foreground">By {DELIVERY_WORDS[a.delivery]}{a.includeUnapproved ? ", values not approved yet included" : ""}. {standing(a)}.{a.webhookIds.length > 0 && ` Also sent to ${a.webhookIds.map((id) => webhooks.find((w) => w.id === id)?.name ?? "a Webhook").join(", ")}.`}</p>
+              <p className="text-xs text-muted-foreground">By {DELIVERY_WORDS[a.delivery]}{a.includeUnapproved ? ", values not approved yet included" : ""}. {standing(a)}.{a.offered && " Watching an offered Metric."}{a.webhookIds.length > 0 && ` Also sent to ${a.webhookIds.map((id) => webhooks.find((w) => w.id === id)?.name ?? "a Webhook").join(", ")}.`}</p>
             </div>
             <div className="flex gap-1">
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")}>
+              {/* An Alert whose Offer ended stays stopped (nothing resumes it); an offered Alert has no condition to edit here. */}
+              {a.paused !== "offer_ended" && <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label={a.pausedByPerson ? "Resume the Alert" : "Pause the Alert"} onClick={() => run(() => updateAlert(a.id, { paused: !a.pausedByPerson }), a.pausedByPerson ? "Alert resumed" : "Alert paused")}>
                 {a.pausedByPerson ? <Play aria-hidden /> : <Pause aria-hidden />}
-              </Button>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)}><Pencil aria-hidden /></Button>
+              </Button>}
+              {!a.offered && <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Edit the Alert" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)}><Pencil aria-hidden /></Button>}
               <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")}><Trash2 aria-hidden /></Button>
             </div>
           </div>

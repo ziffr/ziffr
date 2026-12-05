@@ -14,7 +14,7 @@ import { teamsPreview } from "@ziffr/core/teams-api";
 
 export default async function AlertsPage() {
   const actor = await currentActor();
-  const [alerts, webhooks, telling, perPerson, perDay] = await Promise.all([listMyAlerts(actor), alertWebhookChoices(actor), listTellSubscriptions(actor), effectiveLimit("alertsPerPerson", actor.workspaceId), effectiveLimit("alertMessagesPerPerson", actor.workspaceId, actor.personId)]);
+  const [alerts, webhooks, telling, perPerson, perDay] = await Promise.all([listMyAlerts(actor, undefined, { offered: true }), alertWebhookChoices(actor), listTellSubscriptions(actor), effectiveLimit("alertsPerPerson", actor.workspaceId), effectiveLimit("alertMessagesPerPerson", actor.workspaceId, actor.personId)]);
   return (
     <>
       <PageHeader title="Your Alerts" sub="Metrics you asked to be told about, and where each Alert stands." />
