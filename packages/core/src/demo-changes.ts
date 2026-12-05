@@ -135,6 +135,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:closeWorkspace",
   "installation-actions:reopenWorkspace",
   "installation-actions:deleteUserAccount",
+  "installation-actions:cancelWaitingDeletion",
   "installation-actions:changeWorkspaceKey",
   "installation-actions:checkTelegram",
   "installation-actions:claimInstallation",
