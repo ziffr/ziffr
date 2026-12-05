@@ -52,6 +52,7 @@ import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
+import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
 export const MAX_RUNNING_IMPORTS = 2;
@@ -372,11 +373,15 @@ export async function createPlace(personId: string, header: HeaderRecord, practi
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
   const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(practiceFor ? { practice_for: practiceFor } : {}) }).select("id").single();
   const org = practiceFor ? null : await organisationOfNewWorkspace();
+  // The People Allowance (spec 0087 D9): the importing Owner is counted only if new to the Organisation.
+  if (org) await assertPeopleRoom(org, { personId });
   const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
   if (error || !ws) throw new Error("The Workspace could not be created.");
   const id = ws.id as string;
   try {
     const { error: e1 } = await db().from("memberships").insert({ workspace_id: id, user_id: personId, role: "owner" });
+    // Refused by the database at the last moment: the catch below removes the empty Workspace, then the plain words.
+    if (e1?.code === PEOPLE_ALLOWANCE_CODE && org) await assertPeopleRoom(org, { personId });
     if (e1) throw new Error("The Workspace could not be created.");
     // Its own key, never one carried by the file: everything written from here on is sealed under it.
     await ensureWorkspaceKey(id);
