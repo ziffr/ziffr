@@ -234,6 +234,21 @@ Owner decision, 2026-12-05: the code stays open, a determined developer can patc
 
 The owner decided Offers is free. A registry key exists for something that is limited, or could become paid. Offers is neither, so **no key**; `ZIFFR_OFFERS` stays what it is today, a plain Installation Setting build gate and master switch (`packages/core/src/accepts-offers.ts`, `offersAreOn`), removed from the switch-on steps of spec 0088 when Offers go live. Recommendation: do nothing in code for Offers in this spec; the master-switch rung of D1 exists only to name that precedence.
 
+### D11 The perpetual License (owner, 2026-12-05)
+
+The owner offers a one-time, up-front payment (option b). A License cannot be recalled, so "perpetual" is worded and built as **"never expires, but covers Ziffr releases dated on or before a stated day"**. Newer releases fall back to the free defaults until the License is upgraded.
+
+- **Terms sold:** 1 month, 1 year, 2 years, 3 years, each ending at the paid period plus the 35-day tail (D5), and **perpetual**, which has no tail. The owner is the only person who may ask the signer for a License by hand (an operator License or a re-bind); every other License comes from Cloud's issuance job from verified Stripe state (D5, D6).
+- **Claim (public format, planned, version 1 stays):** one new optional claim `rel`, an ISO date `YYYY-MM-DD` (UTC): the last release date this License covers. It is allowed only with `sub.kind: "installation"`. Older verifiers ignore it (unknown claims are ignored, D4), which is safe: a build that predates the claim is older than any `rel` ever issued.
+- **`exp` for a perpetual License** is the fixed value `4102444800` (1 January 2100, UTC), which the verifier already accepts (`exp` after `iat`, nothing else). It is not a real end: the grace rule (D2) never starts. `rel` is usually the purchase date plus a stated update period (open question 15) and is chosen by Cloud, never by the buyer.
+- **Parse rules added:** `rel` not a valid date, `rel` before the date of `iat`, or `rel` on an `operator` License refuses the whole file (`bad_claims`).
+- **"This build is newer than `rel`".** The app has one constant, `ZIFFR_RELEASE_DATE`, in a generated file written by the release script from the release date of the tag, and by the build for any other build from the date of its commit; CI checks that it matches the tag and the top of `CHANGELOG.md`. The resolver (D1, rung 4) gets the date as an argument, so it stays a pure rule: if the build date is later than `rel`, **the License's grants are not applied** and the free defaults hold. The License stays installed and verified; this is not a refusal and nothing that exists is removed (the lowering rules of D2 apply). The License page says in plain words: "This License covers Ziffr up to <date>. This version is newer. Upgrade the License, or install an older version."
+- **Why the date cannot simply be edited, said honestly.** It can: it is a constant in open code, so editing it is a patch like any other and falls under the ceiling accepted in D9 and D8. What exists is the cost and the trail: the checks of "Making a bypass not trivial", the date is sent with the Ziffr version on every online renewal (door-open c) so Cloud sees a build that claims to be older than it is, and the license terms. An unstamped development build counts as covered; a self-hoster who builds from source is already inside the ceiling.
+- **Hosted never gets a perpetual License.** Hosted Organisations are filled by Cloud's pushes (D3) and the operator License is long-lived but not perpetual (D4); Cloud stops pushing when a subscription ends, which is the recall a perpetual file does not have.
+- **Revocation: key rotation only.** There is no revocation list for a file (D8). If the signing key is leaked, a release names its `kid` in `revokedKids`, and **a perpetual License signed with it stops working** (refused `revoked_key`, free defaults; the License page says "signed with a key Ziffr withdrew; ask for a new file, it costs nothing"). Cloud re-issues from the Ledger purchase record with the same `rel`, a higher serial and the new key. Because a perpetual License never expires, **the rotation overlap of D4 cannot end by expiry**: Cloud re-signs every perpetual License under the new key (online Installations get it with the next daily check, offline ones through the portal and an email), and the old key leaves the public list only when the owner decides, in a release.
+- **Upgrade:** a later `rel` is a new License with a higher serial, issued after a payment. A perpetual License is never replaced by a shorter one automatically.
+- **A perpetual License is a sale, not a subscription.** Cloud keeps the Ledger row that proves the purchase; a refund or dispute is the owner's decision made by hand and, as for every License (D8), cannot recall the file.
+
 ## A catalogue change reaches everyone
 
 The owner's hard requirement: when something is added or changed in the Catalogue, it reaches **all** subjects. Concretely, and each point testable:
@@ -323,6 +338,9 @@ Each ticket is one pull request; sizes in builder time (S under an hour, M a few
 8. **Switch on the free defaults and the operator gate** (S, blocked by 3, 5 and a release that announces it; every hosted Installation must hold its operator License first): Workspace Allowance 3, paid keys off without a license, the release note and guide text. The only ticket where an existing Installation sees a difference; Installations already above 3 Workspaces keep every Workspace (D2). Metric and people limits stay unlimited; any later number is a Catalogue change, not a release.
 9. **Cloud: the guaranteed outcome** (L, private repo; blocked by 4; **Opus review**). Recompute grants for every subject on a Catalogue change, the hosted push with read-back and a per-Organisation record of the applied version, retry with backoff and alarms, the nightly full reconcile, the drift alarm, Cloud's view of the share of subjects at the current version, the offline "update available" flag and email, and the end-to-end test of "A catalogue change reaches everyone". Without it no Catalogue change may be called delivered.
 
+10. **Perpetual License: format and verifier** (S, public repo, blocked by 3). The optional `rel` claim and its parse rules, `exp` far-future, the `ZIFFR_RELEASE_DATE` constant, its generation in the release script and the CI check that it matches the tag, the resolver argument and the License page line (D11); `docs/reference/license-format.md` moves `rel` from planned to verified; tests: covered, newer build, `rel` malformed, `rel` on an operator License. **Opus review** (it decides what a License grants).
+11. **Perpetual License and the new terms: the signer side** (S, private repo `ziffr/cloud`, blocked by 5 and 10). The term list 1 month, 1 year, 2, 3 years and perpetual in the issuance library (replacing the 366-day cap), `rel` and the far-future `exp`, the owner-only hand request, re-signing of perpetual Licenses at a key rotation, the Ledger purchase row.
+
 Also on the way: the glossary edits of ticket 1, a user guide chapter for the License page in ticket 3 (`docs/user-guide`), and the reference page for the License format in `docs/reference/` (ticket 3).
 
 ## Open owner questions (each with a recommendation)
@@ -341,6 +359,7 @@ Also on the way: the glossary edits of ticket 1, a user guide chapter for the Li
 12. **The name People Allowance.** Recommended: People Allowance. Alternative: Member Allowance (but Guests are not Members, which is the open point of 10).
 13. **How long may an Organisation lag before the alarm** (point 3 of "A catalogue change reaches everyone")? Recommended: one hour.
 14. **A lawyer for the compliance and audit clause.** Recommended: ask a lawyer to word it before the first license is issued; it is the one door-open item that cannot be added later ("Detection later (not now)", 3e).
+15. **How long is the update period of a perpetual License?** Decided (owner, 2026-12-05): three years from the purchase date (`rel`), stated at checkout in plain words ("covers every Ziffr release up to <date>"), the price set by the owner; after that the License is upgraded at a price the owner sets.
 
 ## Decided on 2026-12-05
 
@@ -348,6 +367,7 @@ Also on the way: the glossary edits of ticket 1, a user guide chapter for the Li
 - **Grandfather source** (owner delegated; was open question 9): keys in use at switch-on stay on until 90 days after switch-on (D1, 4b). Reason: nobody is known to be affected, nothing paid vanishes mid-quarter.
 - **Cancelled hosted Workspaces do not count** toward the Workspace Allowance (owner delegated; D2). Reason: they are closing, and counting them would block a paying customer.
 
+- **Perpetual License** (owner, option b): never expires, covers releases up to a stated date `rel`; terms 1 month, 1 year, 2, 3 years and perpetual; owner-only by hand; hosted never perpetual (D11).
 
 ## Security and review
 

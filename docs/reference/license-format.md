@@ -22,6 +22,10 @@ The payload is JSON of at most 6 KB with these claims; fields not named here are
 | `grants` | At most 50 of `{ "key", "value", "entry" }`. `value` is `true` or `false`, or a whole number from 0 to 1,000,000,000, or `-1` for no limit. `-1` is the only way to say no limit; `null` is refused. A key Ziffr does not know yet is kept and shown as "from a newer Ziffr". |
 | `packs` | At most 50 of `{ "pack", "seller" }`. |
 
+### Planned, not yet verified
+
+`rel` (optional, only with `sub.kind` `installation`): an ISO date `YYYY-MM-DD`, the last Ziffr release date a perpetual License covers. A perpetual License has `exp` `4102444800` (1 January 2100). Spec 0087 D11 describes it; the verifier does not read it yet, and until it does the claim is dropped like any unknown field.
+
 Every key, entry, pack and seller code matches `[a-z0-9_@.:-]{1,60}`. A grant key may appear once.
 
 ## What is checked
