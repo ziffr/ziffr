@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { actorForSecret } from "@ziffr/core/access-keys";
 import { actorForAssistantToken } from "@ziffr/core/assistant-connections";
-import { calledFromMcp } from "@/lib/mcp-context";
+import { calledFromMcp, mcpChoice } from "@/lib/mcp-context";
 import { LimitReached } from "@ziffr/core/workspace-limits";
 import { TrialRefused } from "@ziffr/core/trials";
 import { admitCall, recordCall } from "@ziffr/core/access-log";
@@ -97,7 +97,7 @@ function guarded<C>(inner: (actor: KeyActor | FeedActor, req: Request, ctx: C) =
   return async (req: Request, ctx: C): Promise<Response> => {
     const secret = bearer(req);
     // An assistant's access token counts only on the calls the remote MCP Server makes in this process (spec 0023).
-    const actor = !secret ? null : secret.startsWith("zat_") ? (calledFromMcp() ? await actorForAssistantToken(secret) : null) : await actorForSecret(secret);
+    const actor = !secret ? null : secret.startsWith("zat_") ? (calledFromMcp() ? await actorForAssistantToken(secret, mcpChoice()) : null) : await actorForSecret(secret);
     if (!actor) return apiError("unauthorized", "Send a valid Access Key as \"Authorization: Bearer <key>\".", { "www-authenticate": "Bearer" });
     // Usage (spec 0031): one more call in the Installation's figures; a number per Workspace and day, nothing else kept.
     countCall(actor.workspaceId, callKind("feed" in actor, calledFromMcp()));

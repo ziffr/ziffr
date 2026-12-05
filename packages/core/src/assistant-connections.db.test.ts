@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { actorForSecret, listAccessKeys, revokeAccessKey } from "./access-keys";
 import {
-  actorForAssistantToken, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyConnections, mcpResource, OAuthError, registerClient,
+  actorForAssistantToken, assistantDoor, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyConnections, mcpResource, OAuthError, registerClient,
   REGISTRATIONS_PER_NETWORK, revokeToken, tokenRequest, type TokenAnswer,
 } from "./assistant-connections";
 import { removeMember } from "./handover";
@@ -435,5 +435,92 @@ describe("one connection for several Workspaces", () => {
     const { data, error } = await db().from("memberships").select("role, workspaces!inner(name)").eq("user_id", s.ben);
     expect(error).toBeNull();
     expect(data!.length).toBe(2);
+  });
+});
+
+// The door and the Actor of a call in a connection of several Workspaces (spec 0089, ticket 2).
+describe("a connection's calls, per Workspace", () => {
+  async function three(role: "owner" | "member" = "owner") {
+    const s = await setup("member");
+    const w2 = await workspace(); cleanups.push(w2.cleanup);
+    const w3 = await workspace(); cleanups.push(w3.cleanup);
+    for (const w of [w2, w3]) await db().from("memberships").insert({ workspace_id: w.id, user_id: s.ben, role });
+    const made = await approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }, { id: w2.id, scopes: ["metrics:read", "values:submit"] }, { id: w3.id, scopes: ["metrics:read"] }], defaultId: s.w.id, endsOn: inDays(30) });
+    const t = await exchange(s, new URL(made.redirect).searchParams.get("code")!);
+    return { s, w2, w3, made, t, choice: (workspaceId: string) => ({ connectionId: made.connectionId, workspaceId }) };
+  }
+
+  it("acts as the person in the Workspace a call names, checked now, and loses only the Workspace whose role is lost", async () => {
+    const { s, w2, w3, t, choice } = await three("member");
+    expect((await actorForAssistantToken(t.access_token, choice(w2.id)))!.workspaceId).toBe(w2.id);
+    const gone = await db().from("memberships").delete().eq("workspace_id", w2.id).eq("user_id", s.ben);
+    expect(gone.error).toBeNull();
+    expect(await actorForAssistantToken(t.access_token, choice(w2.id))).toBeNull();
+    expect((await actorForAssistantToken(t.access_token, choice(s.w.id)))!.workspaceId).toBe(s.w.id);
+    expect((await actorForAssistantToken(t.access_token, choice(w3.id)))!.workspaceId).toBe(w3.id);
+  });
+  it("grants nothing for a Workspace the connection does not have or another connection's id", async () => {
+    const { s, t, made, choice } = await three();
+    const other = await workspace(); cleanups.push(other.cleanup);
+    expect(await actorForAssistantToken(t.access_token, choice(other.id))).toBeNull();
+    expect(await actorForAssistantToken(t.access_token, { connectionId: crypto.randomUUID(), workspaceId: s.w.id })).toBeNull();
+    expect(made.connectionId).toBeTruthy();
+  });
+  it("passes the door while one key works, names the shape, and falls back from an ended default", async () => {
+    const { s, w2, w3, made, t } = await three();
+    await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", made.keyIds[s.w.id]);
+    const door = (await assistantDoor(t.access_token))!;
+    expect(door.view.multi).toBe(true);
+    expect(door.actor.workspaceId).not.toBe(s.w.id);
+    expect(door.view.workspaces.find((w) => w.id === s.w.id)!.working).toBe(false);
+    // The default's refusal lists the Workspaces that work and is not a sign-in loop.
+    const r = resolveConnectionWorkspace(door.view, undefined, false);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.message).toContain(w2.id);
+    // Every key ended: the connection is over.
+    for (const id of [made.keyIds[w2.id], made.keyIds[w3.id]]) await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id);
+    expect(await assistantDoor(t.access_token)).toBeNull();
+  });
+  it("keeps the shape when only one key still works, and is not multi for one Workspace", async () => {
+    const { s, w2, w3, made, t } = await three();
+    for (const id of [made.keyIds[w2.id], made.keyIds[w3.id]]) await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id);
+    expect((await assistantDoor(t.access_token))!.view.multi).toBe(true);
+    const one = await setup("member");
+    const t1 = await exchange(one, (await consent(one)).code);
+    const door = (await assistantDoor(t1.access_token))!;
+    expect(door.view.multi).toBe(false);
+    expect(door.view.workspaces).toEqual([]);
+    expect(s.w.id).toBeTruthy();
+  });
+  it("refuses an unnamed or by-name write with the writable Workspaces, even when only one is writable", async () => {
+    const { s, w2, t } = await three();
+    const view = (await assistantDoor(t.access_token))!.view;
+    expect(writableWorkspaces(view).map((w) => w.id)).toEqual([w2.id]);
+    const unnamed = resolveConnectionWorkspace(view, undefined, true);
+    expect(unnamed.ok).toBe(false);
+    expect(!unnamed.ok && unnamed.message).toContain(w2.id);
+    const byName = resolveConnectionWorkspace(view, view.workspaces.find((w) => w.id === w2.id)!.name, true);
+    expect(byName.ok).toBe(false);
+    expect(resolveConnectionWorkspace(view, w2.id, true)).toEqual({ ok: true, workspace: { id: w2.id, name: view.workspaces.find((w) => w.id === w2.id)!.name } });
+    expect(s.w.id).toBeTruthy();
+  });
+  it("reads by name or id, uses the default for a read that names none, and refuses an unknown or ambiguous one", async () => {
+    const { s, w2, t } = await three();
+    const view = (await assistantDoor(t.access_token))!.view;
+    expect(resolveConnectionWorkspace(view, undefined, false)).toMatchObject({ ok: true, workspace: { id: s.w.id } });
+    expect(resolveConnectionWorkspace(view, w2.id.toUpperCase(), false)).toMatchObject({ ok: true, workspace: { id: w2.id } });
+    expect(resolveConnectionWorkspace(view, crypto.randomUUID(), false).ok).toBe(false);
+    expect(resolveConnectionWorkspace(view, "No such place", false).ok).toBe(false);
+    expect(resolveConnectionWorkspace(view, 42, false).ok).toBe(false);
+    const dup = { ...view, workspaces: view.workspaces.map((w) => ({ ...w, name: "Same" })) };
+    const r = resolveConnectionWorkspace(dup, "same", false);
+    expect(!r.ok && r.message).toContain("by id");
+  });
+  it("lets the connection's keys together make only twice one key's calls in a minute", async () => {
+    const { s, w2, w3, made, t, choice } = await three();
+    const rows = [made.keyIds[s.w.id], made.keyIds[w2.id], made.keyIds[w3.id]].flatMap((key_id) => Array.from({ length: 45 }, () => ({ key_id, method: "GET", route: "/x", status: 200 })));
+    await db().from("access_log").insert(rows);
+    const actor = (await actorForAssistantToken(t.access_token, choice(s.w.id)))!;
+    expect((await admitCall(actor)).ok).toBe(false);
   });
 });

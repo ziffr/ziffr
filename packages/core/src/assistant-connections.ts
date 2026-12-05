@@ -428,19 +428,124 @@ export async function disconnectMine(actor: Actor, keyId: number): Promise<void>
   await revokeAccessKey({ personId: actor.personId, workspaceId: key.workspace_id, role: m.role as Actor["role"] }, Number(keyId));
 }
 
-/** The Actor an assistant's access token acts as, or null when it is unknown, expired, or its connection no longer
- * works by the rules of every Access Key (revoked, ended, the person left, the demo, a trial that ended). */
-export async function actorForAssistantToken(token: string): Promise<KeyActor | null> {
+/** The connection (or single legacy key) an access token belongs to, loaded now, or null when the token is unknown or
+ * expired. Nothing about whether its keys work is decided here. */
+async function loadedForToken(token: string): Promise<Loaded | null> {
   if (!/^zat_[A-Za-z0-9_-]{43}$/.test(String(token ?? ""))) return null;
   const { data: row } = await db().from("assistant_tokens").select("access_key_id, connection_id, expires_at").eq("token_hash", hash(token)).eq("kind", "access").maybeSingle();
   if (!row || new Date(row.expires_at).getTime() < Date.now()) return null;
-  const loaded = await loadOwner(ownerOf(row));
-  // The default Workspace's key alone, until the per-call choice of Workspace (spec 0089, ticket 2).
-  const live = loaded ? await liveKey(loaded, true) : null;
-  if (!live) return null;
-  const actor = live.actor;
-  // Whatever the key row holds, an assistant never acts with the scopes only a program's key may hold (#427, #434).
-  return { ...actor, key: { ...actor.key, scopes: actor.key.scopes.filter((s) => !KEY_ONLY_SCOPES.includes(s as Scope)) } };
+  return loadOwner(ownerOf(row));
+}
+
+/** Whatever the key row holds, an assistant never acts with the scopes only a program's key may hold (#427, #434). */
+const withoutKeyOnly = (actor: KeyActor): KeyActor => ({ ...actor, key: { ...actor.key, scopes: actor.key.scopes.filter((s) => !KEY_ONLY_SCOPES.includes(s as Scope)) } });
+
+/** The Workspace of a connection a call is made in: the connection it belongs to and the Workspace's id. */
+export type ConnectionChoiceOfCall = { connectionId: string; workspaceId: string };
+
+/** The Actor an assistant's access token acts as, or null when it is unknown, expired, or its connection no longer
+ * works by the rules of every Access Key (revoked, ended, the person left, the demo, a trial that ended). With a
+ * `choice` (the Workspace one tool call named, spec 0089) it is the person in THAT Workspace, through that Workspace's
+ * own key of the very connection the token belongs to, checked now; without one it is the default Workspace's key
+ * alone. A choice that does not fit the token's connection grants nothing. */
+export async function actorForAssistantToken(token: string, choice?: ConnectionChoiceOfCall): Promise<KeyActor | null> {
+  const loaded = await loadedForToken(token);
+  if (!loaded) return null;
+  if (choice) {
+    if (!("connectionId" in loaded.owner) || loaded.owner.connectionId !== choice.connectionId) return null;
+    const key = loaded.keys.find((k) => k.workspace_id === choice.workspaceId);
+    const actor = key ? await actorOfKey(key) : null;
+    return actor && !("feed" in actor) ? withoutKeyOnly(actor) : null;
+  }
+  // The default Workspace's key alone: a call that names no Workspace never acts somewhere the person did not make the default.
+  const live = await liveKey(loaded, true);
+  return live ? withoutKeyOnly(live.actor) : null;
+}
+
+/** One Workspace of a connection as the assistant may be told about it. */
+export type ConnectionWorkspace = {
+  id: string; name: string; role: Actor["role"] | null; scopes: string[]; working: boolean; reason: string | null; isDefault: boolean;
+};
+/** What a connection looks like now: `multi` is its SHAPE (two or more ticked Workspaces, working or not), which alone
+ * decides what tools an assistant is shown, never how many keys still work. */
+export type ConnectionView = { connectionId: string | null; multi: boolean; defaultWorkspaceId: string | null; workspaces: ConnectionWorkspace[] };
+/** The door of /mcp for an access token: an Actor for the request and the connection's shape. */
+export type AssistantDoor = { actor: KeyActor; view: ConnectionView };
+
+/** Why a key does not work, in a plain class (never more: it tells nothing of other Workspaces). */
+async function whyNot(k: KeyRow): Promise<string> {
+  if (k.revoked_at) return "removed from this assistant";
+  if (k.expires_on < new Date().toISOString().slice(0, 10)) return "ended";
+  const { data: m } = await db().from("memberships").select("role").eq("workspace_id", k.workspace_id).eq("user_id", k.created_by).maybeSingle();
+  return m ? "not available now" : "no longer a member";
+}
+
+/** The door of /mcp for an assistant's access token: it lets the request in when at least ONE key of the connection
+ * works, with the default's Actor if that works, else another live key's. Null when the token is unknown or expired, or
+ * no key works (the connection is over: the assistant signs in again). The Actor of a tool call is chosen later, per
+ * call (`actorForAssistantToken` with a choice); this one only stands for the request. */
+export async function assistantDoor(token: string): Promise<AssistantDoor | null> {
+  const loaded = await loadedForToken(token);
+  if (!loaded) return null;
+  const connectionId = "connectionId" in loaded.owner ? loaded.owner.connectionId : null;
+  const wsIds = [...new Set(loaded.keys.map((k) => k.workspace_id))];
+  if (!connectionId || wsIds.length < 2) {
+    const live = await liveKey(loaded, false);
+    if (!live) return null;
+    return { actor: withoutKeyOnly(live.actor), view: { connectionId, multi: false, defaultWorkspaceId: loaded.defaultWorkspaceId, workspaces: [] } };
+  }
+  const { data: names } = await db().from("workspaces").select("id, name").in("id", wsIds);
+  const nameOf = new Map((names ?? []).map((w) => [w.id as string, w.name as string]));
+  const workspaces: ConnectionWorkspace[] = [];
+  let door: KeyActor | null = null;
+  // Looking is not using: no key is marked as used by this check, only by the call that follows.
+  for (const k of loaded.keys) {
+    const a = await actorOfKey(k, { touch: false });
+    const live = a && !("feed" in a) ? withoutKeyOnly(a) : null;
+    const reason = live ? null : await whyNot(k);
+    if (live && (!door || k.workspace_id === loaded.defaultWorkspaceId)) door = live;
+    workspaces.push({
+      id: k.workspace_id, name: reason === "no longer a member" ? "(a workspace you left)" : nameOf.get(k.workspace_id) ?? "", role: live?.role ?? null,
+      scopes: live ? live.key.scopes : k.scopes.filter((s) => !KEY_ONLY_SCOPES.includes(s as Scope)), working: Boolean(live), reason, isDefault: k.workspace_id === loaded.defaultWorkspaceId && !k.revoked_at,
+    });
+  }
+  if (!door) return null;
+  return { actor: door, view: { connectionId, multi: true, defaultWorkspaceId: loaded.defaultWorkspaceId, workspaces } };
+}
+
+/** A scope that only reads. Anything else changes something. */
+const reads = (s: string) => s.endsWith(":read");
+/** The Workspaces a call may change something in: working, with at least one scope that is not a reading one. */
+export const writableWorkspaces = (v: ConnectionView) => v.workspaces.filter((w) => w.working && w.scopes.some((s) => !reads(s)));
+
+const CANNOT = "This connection cannot use that Workspace.";
+const listing = (ws: ConnectionWorkspace[]) => ws.map((w) => `- ${JSON.stringify(w.name)} (${w.id})`).join("\n");
+
+/** What a tool call's `workspace` argument means (spec 0089). A read may name a Workspace by id, or by its exact name
+ * (any letter case) when exactly one of the connection's Workspaces has it, and without one uses the default; a write
+ * names its Workspace by ID, always, even when only one is writable, and never falls back to the default. A Workspace
+ * the connection does not have, or has no working key for, is refused with one answer for every cause, and is never
+ * replaced by the default. Only the connection's own Workspaces are ever looked at: nothing is learnt about any other. */
+export function resolveConnectionWorkspace(view: ConnectionView, given: unknown, write: boolean): { ok: true; workspace: { id: string; name: string } } | { ok: false; message: string } {
+  const refuse = (message: string) => ({ ok: false as const, message });
+  const working = view.workspaces.filter((w) => w.working);
+  const choose = (w: ConnectionWorkspace | undefined) => (w && w.working ? { ok: true as const, workspace: { id: w.id, name: w.name } } : refuse(CANNOT));
+  if (given === undefined || given === null) {
+    if (write) {
+      const can = writableWorkspaces(view);
+      return refuse(`Nothing was changed. A change must name its Workspace by id (the argument "workspace"); it is never made in the default. ${can.length ? `Ask the user which one, then send its id. Workspaces this connection may change:\n${listing(can)}` : "This connection may not change anything in any of its Workspaces."}`);
+    }
+    const d = view.workspaces.find((w) => w.id === view.defaultWorkspaceId);
+    if (d && d.working) return choose(d);
+    return refuse(`No Workspace was named and this connection has no default now. Ask the user which one, then send its id as "workspace". Workspaces:\n${working.length ? listing(working) : "none works now"}`);
+  }
+  if (typeof given !== "string" || !given.trim() || given.length > 200) return refuse(CANNOT);
+  const word = given.trim();
+  if (UUID.test(word.toLowerCase())) return choose(view.workspaces.find((w) => w.id === word.toLowerCase()));
+  if (write) return refuse(`Nothing was changed. A change names its Workspace by id, not by name: names are set by other people and can change. Use the id from list_workspaces.${writableWorkspaces(view).length ? `\nWorkspaces this connection may change:\n${listing(writableWorkspaces(view))}` : ""}`);
+  const same = view.workspaces.filter((w) => w.name.toLowerCase() === word.toLowerCase());
+  if (same.length > 1) return refuse(`More than one of this connection's Workspaces is called that. Name one by id:\n${listing(same)}`);
+  return choose(same[0]);
 }
 
 // What follows changes a connection after it was made (spec 0089). Each is the signed-in person's own act, and

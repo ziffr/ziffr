@@ -29,10 +29,27 @@ export async function limitedKeyIds(actor: KeyActor | FeedActor): Promise<number
 export async function admitCall(actor: KeyActor | FeedActor): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
   const since = new Date(Date.now() - 60_000).toISOString();
   const { data, count } = await db().from("access_log").select("at", { count: "exact" }).in("key_id", await limitedKeyIds(actor)).gt("at", since).neq("status", 429).order("at", { ascending: true }).limit(1);
-  if ((count ?? 0) < (await sendingLimit("callsPerKey"))) return { ok: true };
-  const oldest = data?.[0] ? new Date(data[0].at).getTime() : Date.now();
-  return { ok: false, retryAfter: Math.max(1, Math.ceil((oldest + 60_000 - Date.now()) / 1000)) };
+  const limit = await sendingLimit("callsPerKey");
+  if ((count ?? 0) >= limit) return refused(data?.[0]?.at);
+  // An assistant's connection has one key per Workspace: each gets the limit, and together they get a ceiling, so ten
+  // Workspaces are not ten times the load (spec 0089).
+  if (!("feed" in actor)) {
+    const { data: k } = await db().from("access_keys").select("connection_id").eq("id", Number(actor.key.id)).maybeSingle();
+    if (k?.connection_id) {
+      const { data: siblings } = await db().from("access_keys").select("id").eq("connection_id", k.connection_id);
+      const { data: all, count: total } = await db().from("access_log").select("at", { count: "exact" }).in("key_id", (siblings ?? []).map((s) => Number(s.id))).gt("at", since).neq("status", 429).order("at", { ascending: true }).limit(1);
+      if ((total ?? 0) >= limit * CONNECTION_CALL_FACTOR) return refused(all?.[0]?.at);
+    }
+  }
+  return { ok: true };
 }
+
+/** How many times a key's limit all the keys of one assistant connection may make together in a minute. */
+export const CONNECTION_CALL_FACTOR = 2;
+const refused = (oldestAt: string | undefined): { ok: false; retryAfter: number } => {
+  const oldest = oldestAt ? new Date(oldestAt).getTime() : Date.now();
+  return { ok: false, retryAfter: Math.max(1, Math.ceil((oldest + 60_000 - Date.now()) / 1000)) };
+};
 
 /** The route a path was for: no query string, and a Metric's slug as {slug}. The log is read by Owners and Admins, who
  * need not see every Metric the key's creator sees, so it names no Metric. */

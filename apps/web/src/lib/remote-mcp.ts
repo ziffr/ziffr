@@ -6,11 +6,12 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { trackMcpCalls } from "@ziffr/core/analytics";
 import { actorForKey } from "@ziffr/core/access-keys";
-import { actorForAssistantToken } from "@ziffr/core/assistant-connections";
-import { createServer } from "@ziffr/mcp";
+import { assistantDoor, resolveConnectionWorkspace, type ConnectionView } from "@ziffr/core/assistant-connections";
+import { createServer, type WorkspaceHooks } from "@ziffr/mcp";
 import { Ziffr } from "@ziffr/sdk";
 import { inProcessFetch } from "@/lib/api-in-process";
 import { readLimited } from "@/lib/limited-body";
+import { withMcpChoice } from "@/lib/mcp-context";
 import { SITE_URL } from "@/lib/sign-in";
 
 /** Whether this Installation serves /mcp: `ZIFFR_REMOTE_MCP=1` or `0` decides; unset, it is on where Ziffr is
@@ -64,9 +65,30 @@ function challenge(): Record<string, string> {
   return { "www-authenticate": `Bearer resource_metadata="${resourceMetadataUrl()}"` };
 }
 
-/** The person (or Access Key) a bearer credential stands for now, or none: an assistant's access token, or an Access Key. */
-async function credentialActor(secret: string) {
-  return secret.startsWith("zat_") ? await actorForAssistantToken(secret) : await actorForKey(secret);
+/** The person (or Access Key) a bearer credential stands for now, or none: an assistant's access token (it passes when
+ * at least one key of its connection works, spec 0089), or an Access Key. `view` is the connection's shape. */
+async function credentialActor(secret: string): Promise<{ actor: Awaited<ReturnType<typeof actorForKey>>; view: ConnectionView | null }> {
+  if (!secret.startsWith("zat_")) return { actor: await actorForKey(secret), view: null };
+  const door = await assistantDoor(secret);
+  return { actor: door?.actor ?? null, view: door?.view ?? null };
+}
+
+/** The tools/call messages of a request body, at most 10 as counted. */
+const toolCalls = (body: unknown) => (Array.isArray(body) ? body : [body]).slice(0, 10).filter((m): m is { id?: unknown; params?: { name?: unknown; arguments?: unknown } } => (m as { method?: unknown } | null)?.method === "tools/call");
+const argumentOf = (m: { params?: { arguments?: unknown } }, key: string): unknown => (m.params?.arguments && typeof m.params.arguments === "object" ? (m.params.arguments as Record<string, unknown>)[key] : undefined);
+
+/** The refusal of a call that names a Workspace to a connection that has only one: the SDK would drop the argument
+ * unseen, and an assistant would believe it had read or changed the Workspace it named. */
+const NO_WORKSPACES = "This connection reaches one Workspace only, so a Workspace cannot be named. Nothing was done. Tell the user, who can connect it again with more Workspaces ticked.";
+
+/** What the server needs to route a tool call in a connection of several Workspaces (spec 0089). */
+function hooksOf(view: ConnectionView, connectionId: string): WorkspaceHooks {
+  return {
+    workspaces: view.workspaces,
+    resolve: (given, write) => resolveConnectionWorkspace(view, given, write),
+    // In this process only: the API reads it from here, so no header can name a Workspace.
+    run: (workspaceId, call) => withMcpChoice({ connectionId, workspaceId }, call),
+  };
 }
 
 /** Answers one request to /mcp. */
@@ -75,7 +97,7 @@ export async function handleMcp(req: Request): Promise<Response> {
   if (!originAllowed(req)) return plain(403, "Not from this site.");
   const secret = bearer(req);
   // The same check the API makes on every call; the API makes it again for each tool's call.
-  const actor = secret ? await credentialActor(secret) : null;
+  const { actor, view } = secret ? await credentialActor(secret) : { actor: null, view: null };
   if (!secret || !actor) return plain(401, "Sign in to Ziffr: connect this assistant, or send an Access Key as \"Authorization: Bearer <key>\".", challenge());
   // Stateless: no stream to keep open between requests, and no session to end.
   if (req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
@@ -85,9 +107,22 @@ export async function handleMcp(req: Request): Promise<Response> {
   let body: unknown;
   try { body = JSON.parse(text); } catch { return plain(400, "The body is not valid JSON."); }
 
-  trackMcpCalls(actor, body);
+  const multi = view?.multi === true;
+  if (!multi) {
+    const named = toolCalls(body).filter((m) => argumentOf(m, "workspace") !== undefined);
+    if (named.length && Array.isArray(body)) return plain(400, NO_WORKSPACES);
+    if (named.length) return Response.json({ jsonrpc: "2.0", id: (named[0] as { id?: unknown }).id ?? null, result: { isError: true, content: [{ type: "text", text: NO_WORKSPACES }] } }, { headers: HEADERS });
+    trackMcpCalls(actor, body);
+  } else {
+    // Counted in the Workspace each call is for (a Workspace not named, or not the connection's, counts nowhere new).
+    for (const m of toolCalls(body)) {
+      const r = resolveConnectionWorkspace(view, argumentOf(m, "workspace"), false);
+      trackMcpCalls({ personId: actor.personId, workspaceId: r.ok ? r.workspace.id : actor.workspaceId }, m);
+    }
+  }
   const ziffr = new Ziffr({ url: SITE_URL, accessKey: secret, fetch: inProcessFetch, maxRetries: 0 });
-  const server = createServer(ziffr);
+  const hooks: WorkspaceHooks | undefined = multi && view.connectionId ? hooksOf(view, view.connectionId) : undefined;
+  const server = createServer(ziffr, { workspaces: hooks });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   try {
     await server.connect(transport);

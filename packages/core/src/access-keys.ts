@@ -125,7 +125,7 @@ export const KEY_ROW = "id, workspace_id, created_by, secret_hash, scopes, expir
 
 /** The Actor a found key acts as, or null: the rules every key follows, whatever credential presented it (a secret,
  * or an assistant's token, spec 0023). Records that it was used. */
-export async function actorOfKey(k: { id: number; workspace_id: string; created_by: string; scopes: string[]; expires_on: string; revoked_at: string | null; feed_id: string | null }): Promise<KeyActor | FeedActor | null> {
+export async function actorOfKey(k: { id: number; workspace_id: string; created_by: string; scopes: string[]; expires_on: string; revoked_at: string | null; feed_id: string | null }, opts: { touch?: boolean } = {}): Promise<KeyActor | FeedActor | null> {
   if (k.revoked_at || k.expires_on < today()) return null;
   // The demo has no Access Keys (its made-up people are anyone's); one that got there anyway does nothing.
   if (k.workspace_id === DEMO_WORKSPACE_ID) return null;
@@ -142,7 +142,8 @@ export async function actorOfKey(k: { id: number; workspace_id: string; created_
   if (!membership) return null;
   // Blocking a User also revokes their keys for good (user-block-ends.ts); this stops a key the moment they are blocked, before that has run.
   if (await personBlocked(k.created_by)) return null;
-  await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id);
+  // A look that only asks whether the key works (the Workspace list of an assistant) is not a use.
+  if (opts.touch !== false) await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id);
   return { personId: k.created_by, workspaceId: k.workspace_id, role: membership.role as WorkspaceRoleName, key: { id: String(k.id), scopes: k.scopes } };
 }
 
