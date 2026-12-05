@@ -328,31 +328,32 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       {tab === "settings" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <PageCard title="Details" action={canEdit && <EditDetails metric={shown} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-              <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
-              <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
-              {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
-              <div className="col-span-2">
-                <dt className="text-muted-foreground">{CALCULATION_NOTE_LABEL}</dt>
-                <dd className="mt-1">
+            <div className="space-y-5 text-sm">
+              <SettingsGroup title="About" first>
+                <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
+                <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
+                {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
+                <Row k={CALCULATION_NOTE_LABEL}>
                   {metric.calculation_note || derived
                     ? <CalculationWords note={metric.calculation_note} derived={derived} formula={formula} />
                     : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
-                </dd>
-              </div>
-              <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
-              <Row k="Format">{metric.format}{metric.unit && metric.format === "number" ? ` (${metric.unit})` : ""}, {metric.decimals} decimals</Row>
-              <Row k="Which way is good">{POLARITY_LABEL[metric.polarity]}</Row>
-              <Row k="Target">{now.words}{now.fromSeries ? ` for ${periodLabel(now.period, metric.period, yearStart)}` : ""}</Row>
-              <Row k="Attainment">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : ", as the workspace"}</Row>
+                </Row>
+              </SettingsGroup>
+              <SettingsGroup title="Numbers">
+                <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
+                <Row k="Format">{metric.format}{metric.unit && metric.format === "number" ? ` (${metric.unit})` : ""}, {metric.decimals} decimals</Row>
+                <Row k="Better when">{BETTER_WHEN[metric.polarity] ?? POLARITY_LABEL[metric.polarity]}</Row>
+                <Row k="Target">{now.words}{now.fromSeries ? ` for ${periodLabel(now.period, metric.period, yearStart)}` : ""}</Row>
+                <Row k="How progress to the target is measured">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : " (Workspace default)"}</Row>
+              </SettingsGroup>
               {!metric.formula && (
-                <>
-                  <Row k="Values arrive by">{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teamsPreview()} /> : metric.sources.filter((s) => s !== "teams" || teamsPreview()).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}<p className="mt-1 text-xs text-muted-foreground">The ways an answer is accepted. A request for a value goes only by a way ticked here; which of them is each person’s choice under <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink>.</p></Row>
+                <SettingsGroup title="Where values come from">
+                  <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teamsPreview()} /> : metric.sources.filter((s) => s !== "teams" || teamsPreview()).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
                   <Row k="A second value">{RULE_LABEL[metric.submission_rule]}</Row>
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
-                </>
+                </SettingsGroup>
               )}
-            </dl>
+            </div>
           </PageCard>
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
@@ -365,14 +366,32 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   );
 }
 
-function Row({ k, children }: { k: string; children: React.ReactNode }) {
+/** The plain words for which way is good, on the Settings card; the rest of the screens keep the Polarity labels. */
+const BETTER_WHEN: Record<string, string> = { higher: "Higher", lower: "Lower", target: "Closer to target" };
+
+/** A titled block of the Settings card: a small header, and a rule above every block but the first. */
+function SettingsGroup({ title, first = false, children }: { title: string; first?: boolean; children: React.ReactNode }) {
   return (
-    <>
-      <dt className="text-muted-foreground">{k}</dt>
-      <dd>{children}</dd>
-    </>
+    <section className={first ? "" : "border-t border-border pt-4"}>
+      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <dl className="space-y-3">{children}</dl>
+    </section>
   );
 }
+
+/** One label and its value: stacked on a phone, a label column of 12rem from sm up; help sits under the value. */
+function Row({ k, help, children }: { k: string; help?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-4">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="min-w-0">
+        {children}
+        {help && <p className="mt-1.5 max-w-prose text-xs text-muted-foreground">{help}</p>}
+      </dd>
+    </div>
+  );
+}
+
 
 /** The basis choice of a page's Correlation and the parameter that keeps it in a link. */
 function basisOf(byValue: boolean): ["values" | "auto", Record<string, string>] {

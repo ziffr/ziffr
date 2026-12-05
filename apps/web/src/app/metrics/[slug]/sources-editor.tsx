@@ -25,9 +25,9 @@ export function SourcesEditor({ metricId, sources, offerTeams }: { metricId: num
   const router = useRouter();
   const changed = chosen.length !== sources.length - kept.length || chosen.some((s) => !sources.includes(s));
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
       {choices.map((s) => (
-        <label key={s} className="flex items-center gap-1.5">
+        <label key={s} className="flex min-h-11 items-center gap-2 sm:min-h-8">
           <Checkbox checked={chosen.includes(s)} onCheckedChange={(v) => setChosen((c) => (v ? [...c, s] : c.filter((x) => x !== s)))} />
           {LABEL[s] ?? SOURCE_LABEL[s]}
         </label>
