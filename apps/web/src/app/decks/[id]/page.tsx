@@ -68,7 +68,7 @@ export default async function DeckPage({ params, searchParams }: { params: Promi
     savedWidgets(actor),
     getRawShares(),
     getGroups(),
-    readKeptNumbers(actor, asked),
+    readKeptNumbers(actor, asked, { asPerson: true }),
   ]);
   return (
     <>

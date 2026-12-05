@@ -17,6 +17,7 @@ const read = (themes: Theme[], hidden = false): ReadDeck => ({
   deck: { id: 1, name: "Review", role: "owner", themeId: null, footer: null, description: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [slide("cover"), slide("about", hidden)] } },
   data: { ...DECK.data, themes },
   leftOut: 0,
+  offeredGone: 0,
 });
 
 describe("a deck Ziffr made, drawn for the screen", () => {

@@ -31,7 +31,7 @@ const READ_FAILED = "Offered Metrics could not be read. Try again in a moment.";
 
 /** The ids (whole numbers) that are no Metric of this Workspace, as stored (hidden own Metrics count as own: they never take
  * the offered path). A malformed id is not among them, so the strict check refuses it. */
-async function notOwn(ws: string, ids: number[]): Promise<number[]> {
+export async function notOwn(ws: string, ids: number[]): Promise<number[]> {
   const candidates = [...new Set(ids.filter(isId))];
   if (!candidates.length) return [];
   const { data, error } = await db().from("metrics").select("id").eq("workspace_id", ws).in("id", candidates);

@@ -10,6 +10,8 @@ const ALLOWED = new Set([
   "packages/core/src/offered-metrics.ts",
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
+  "packages/core/src/offered-copies.ts", // copies (spec 0088 ticket 6): who keeps offered numbers in a Snapshot, how a Deck reads them live
+  "packages/core/src/snapshots.ts", // type of a kept tile only; the readers of a person alone put offered numbers back (offeredKeptFor)
   "packages/core/src/types.ts", // the type of the block only
   "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
   "apps/web/src/views/offered-tile.tsx", // draws a tile, type only
@@ -37,5 +39,12 @@ describe("who may read Offered Metrics", () => {
       .filter((f) => /offered-dashboards|offered-metrics|readOfferedMetrics|offeredTiles|\bDashboardView\b/.test(readFileSync(f, "utf8")))
       .map((f) => relative(root, f)).filter((f) => !EXEMPT.has(f));
     expect(users.filter((f) => !ALLOWED.has(f))).toEqual([]);
+  });
+
+  it("only Snapshots, Decks (read and make) import the copy rules, and no link or share builder does", () => {
+    const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
+      .filter((f) => /offered-copies/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(root, f));
+    expect(users.filter((f) => !["packages/core/src/snapshots.ts", "packages/core/src/deck-read.ts", "packages/core/src/deck-write.ts", "packages/core/src/offered-copies.ts"].includes(f))).toEqual([]);
   });
 });

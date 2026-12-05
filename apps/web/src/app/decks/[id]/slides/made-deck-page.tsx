@@ -31,7 +31,7 @@ import { DeleteDeckDialog } from "../delete-deck";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; sharing?: Sharing | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; sharing?: Sharing | null };
 
 /** What the owner's Share panel needs; nobody else is sent it. */
 type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "shares" | "groups" | "reveals" | "canInvite">;
@@ -41,7 +41,7 @@ const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--
 const SELECT = "mt-1 w-full";
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, sharing = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, sharing = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
@@ -127,7 +127,8 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
         <Link href={`/decks/${id}/present`} onClick={leave("present")} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
       </div>
 
-      {leftOut > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut === 1 ? "1 slide is left out" : `${leftOut} slides are left out`}: it shows a Metric you cannot see.</p>}
+      {offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{offeredGone === 1 ? "1 slide shows" : `${offeredGone} slides show`} a Metric that is no longer available.</p>}
+      {leftOut - offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone === 1 ? "1 slide is left out" : `${leftOut - offeredGone} slides are left out`}: it shows a Metric you cannot see.</p>}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">

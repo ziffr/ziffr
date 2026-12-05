@@ -5,7 +5,8 @@ import { track } from "./analytics";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
 import { touchWorkspace } from "./unused-workspaces";
-import { insertSealed, openNames, openRows, sealDetails } from "./sealed-columns";
+import { insertSealed, openNames, openRows, reserveIds, sealDetails, sealRow } from "./sealed-columns";
+import { workspaceCipher } from "./workspace-keys";
 import { Forbidden, type Actor } from "./actor";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
@@ -42,6 +43,36 @@ export type AuditEvent = {
   objectType: AuditObjectType | null; objectId: string | null; objectName: string | null; hidden: boolean; details: AuditDetails;
 };
 
+/** The row an event is stored as, before sealing: who did it (a Contact's sealed name opened, so the log never keeps its
+ * ciphertext), the key's name when a program acted, the cleaned details. Shared by recordAudit and sealedAuditRow. */
+async function auditRowOf(workspaceId: string, by: string | null, event: AuditInput, system = "Ziffr"): Promise<Record<string, unknown>> {
+  const [{ data: person }, { data: key }] = await Promise.all([
+    by ? db().from("profiles").select("id, name").eq("id", by).maybeSingle().then(async (r) => ({ data: r.data ? (await openNames(workspaceId, [r.data]))[0] : null })) : Promise.resolve({ data: null }),
+    event.accessKeyId ? db().from("access_keys").select("name").eq("id", event.accessKeyId).eq("workspace_id", workspaceId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  return {
+    actor_id: by ? String(by).slice(0, 64) : null,
+    actor_name: String(person?.name ?? (by ? "A former member" : system)).trim().slice(0, 120) || "Someone",
+    access_key_id: event.accessKeyId ?? null,
+    kind: event.kind,
+    object_type: event.object?.type ?? null,
+    object_id: event.object ? String(event.object.id).slice(0, 64) : null,
+    object_name: event.object?.name ? String(event.object.name).slice(0, 120) : null,
+    details: cleanDetails({ ...event.details, ...(key ? { key_name: key.name as string } : {}) }),
+  };
+}
+
+/** An event ready to be written by a database function in the same transaction as the change it records (a role change
+ * from or to Guest): the row exactly as recordAudit would store it, its id taken and its name and details sealed, so no
+ * sealing moves into SQL. Throws when it cannot be prepared; nothing is written here. */
+export async function sealedAuditRow(actor: Actor, event: AuditInput): Promise<Record<string, unknown>> {
+  const workspaceId = actor.workspaceId;
+  const row = await auditRowOf(workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });
+  const [id] = await reserveIds("audit_events", 1);
+  const cipher = await workspaceCipher(workspaceId);
+  return sealRow("audit_events", workspaceId, sealDetails(cipher, { ...row, id, workspace_id: workspaceId }));
+}
+
 /** Records an event in a workspace, as the person `by` (null for Ziffr itself, or for the service `system` names, such
  * as Ziffr Cloud). Best effort by design: the action it
  * describes has already happened, so a failure here is logged with its kind and never undoes or fails the action
@@ -49,24 +80,9 @@ export type AuditEvent = {
 export async function recordAudit(workspaceId: string, by: string | null, event: AuditInput, system = "Ziffr"): Promise<boolean> {
   if (workspaceId === DEMO_WORKSPACE_ID) return true;
   try {
-    const [{ data: person }, { data: key }] = await Promise.all([
-      // A Contact approving through a Connector has a sealed name: opened, so the log never keeps its ciphertext.
-      by ? db().from("profiles").select("id, name").eq("id", by).maybeSingle().then(async (r) => ({ data: r.data ? (await openNames(workspaceId, [r.data]))[0] : null })) : Promise.resolve({ data: null }),
-      event.accessKeyId ? db().from("access_keys").select("name").eq("id", event.accessKeyId).eq("workspace_id", workspaceId).maybeSingle() : Promise.resolve({ data: null }),
-    ]);
-    const details = cleanDetails({ ...event.details, ...(key ? { key_name: key.name as string } : {}) });
     // The object's name and the details are sealed with the Workspace Key (spec 0028); the kind, the object's type
     // and id and who did it stay readable, so the log can be filtered. The details are kept as {"sealed": "w1..."}.
-    await insertSealed("audit_events", workspaceId, [{
-      actor_id: by ? String(by).slice(0, 64) : null,
-      actor_name: String(person?.name ?? (by ? "A former member" : system)).trim().slice(0, 120) || "Someone",
-      access_key_id: event.accessKeyId ?? null,
-      kind: event.kind,
-      object_type: event.object?.type ?? null,
-      object_id: event.object ? String(event.object.id).slice(0, 64) : null,
-      object_name: event.object?.name ? String(event.object.name).slice(0, 120) : null,
-      details,
-    }], "id", sealDetails);
+    await insertSealed("audit_events", workspaceId, [await auditRowOf(workspaceId, by, event, system)], "id", sealDetails);
   } catch (e) {
     // Only the kind and the error's code: the details may name people.
     console.error(`Audit Log: could not record ${event.kind} (${(e as { code?: string }).code ?? "error"})`);

@@ -15,7 +15,7 @@ export default async function SnapshotPage({ params }: { params: Promise<{ id: s
   if (!Number.isInteger(dashboardId) || !Number.isInteger(snapshotId)) notFound();
   let snapshot: OpenSnapshot;
   try {
-    snapshot = await openSnapshot(await currentActor(), snapshotId);
+    snapshot = await openSnapshot(await currentActor(), snapshotId, { asPerson: true });
   } catch (err) {
     // One the person may not open looks like one that does not exist.
     if (err instanceof Forbidden) notFound();

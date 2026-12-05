@@ -25,7 +25,8 @@ import { mapBreakdownLabels, openFrozenData, openObject, opening, sealFrozenData
 import { openRows, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { widgetWithoutOutside } from "./deck-content";
-import { assertSeesMetrics } from "./sharing";
+import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
+import type { OfferedTile } from "./offered-dashboards";
 import { dataAsOf, firstValueEnd, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
@@ -63,7 +64,7 @@ export type SnapshotWords = { intro?: string; widgets?: Record<string, WidgetWor
  * only, no names), so who may open a draft can be asked without opening it. Snapshots frozen before have neither a
  * sealed `data` nor `metricIds`: their Metrics are read from `data.metrics`. `fontSet` is the dashboard's own Font Set,
  * by name, only where it had one; the Themes in `data` keep their own fonts. */
-type Frozen = { name: string; themeId: number | null; fontSet?: string; widgets: Widget[]; data: CanvasData; metricIds?: number[] };
+type Frozen = { name: string; themeId: number | null; fontSet?: string; widgets: Widget[]; data: CanvasData; metricIds?: number[]; includesOffered?: boolean; offered?: Record<number, OfferedTile> };
 
 /** The Metric ids a Snapshot kept, from what SQL reads of its frozen part (`ids`, and the older `legacy` data.metrics).
  * Null when it says neither: a Snapshot that does not say what it kept is not opened by anyone who has not seen it, never
@@ -141,7 +142,7 @@ export async function mayTakeSnapshot(actor: Actor, dashboardId: number): Promis
   const dash = await roleOn(actor, dashboardId);
   if (!dash || (dash.role !== "owner" && dash.role !== "editor")) return false;
   try {
-    await assertSeesMetrics(actor, (await snapshotWidgets(actor, dashboardId)).metricIds);
+    await assertSeesForCopy(actor, (await snapshotWidgets(actor, dashboardId)).metricIds);
     return true;
   } catch (err) {
     if (err instanceof Forbidden) return false;
@@ -161,7 +162,7 @@ export async function snapshotChoices(actor: Actor, dashboardId: number, opts: {
   const dash = await roleOn(actor, dashboardId);
   if (!dash || (dash.role !== "owner" && dash.role !== "editor")) throw new Forbidden();
   const { metricIds } = await snapshotWidgets(actor, dashboardId);
-  await assertSeesMetrics(actor, metricIds);
+  await assertSeesForCopy(actor, metricIds);
   const ws = actor.workspaceId;
   let first: string | null | undefined;
   if (metricIds.length) {
@@ -217,14 +218,16 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const most = await sendingLimit("snapshotsPerDashboard");
   if ((count ?? 0) >= most) throw new Refused(`A dashboard keeps ${most} Snapshots at most. Delete old ones first.`);
   const { widgets, metricIds } = await snapshotWidgets(actor, dashboardId);
-  // Whoever takes it vouches for what it shows: every Metric on it must be one they see.
-  await assertSeesMetrics(actor, metricIds);
+  // Whoever takes it vouches for what it shows: every Metric on it must be one they see, or a live Offered Metric they read as a
+  // non-Guest member (spec 0088 D5); never through an Access Key. The offered numbers are kept sealed in the data, marked.
+  await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
+  const offered = await offeredToKeep(actor, metricIds, p.end);
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
   const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
   const rests = await restsNow(ws, cut);
-  const data: KeptData = rests ? { ...cut, rests } : cut;
+  const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
   // Each widget keeps what drawing needs, nothing else.
   const kept = widgets.map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
   // The words are kept apart (and sealed, spec 0028) and every reader puts them back on the widgets: the frozen part
@@ -237,7 +240,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const [snapshotId] = await reserveIds("dashboard_snapshots", 1);
   // The Breakdown labels it froze are words too: sealed for this Snapshot, at their place in its data.
   const cipher = await workspaceCipher(ws);
-  const labelled: Frozen = { ...frozen, metricIds: data.metrics.map((m) => m.id), data: mapBreakdownLabels(frozen.data, sealing(cipher, "dashboard_snapshots", snapshotId), "frozen.data.") };
+  const labelled: Frozen = { ...frozen, ...(offered ? { includesOffered: true } : {}), metricIds: data.metrics.map((m) => m.id), data: mapBreakdownLabels(frozen.data, sealing(cipher, "dashboard_snapshots", snapshotId), "frozen.data.") };
   // Then the whole data, with its values, names and Targets, as one sealed text.
   const sealedFrozen = sealFrozenData(cipher, "dashboard_snapshots", snapshotId, labelled);
   if (JSON.stringify(sealedFrozen).length > MAX_FROZEN) throw new Refused("This dashboard holds too much to keep as a Snapshot. Take one of a smaller dashboard.");
@@ -249,7 +252,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   }).select("id").single();
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
-  await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, automatic: Boolean(opts.automatic), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
+  await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
   return made.id as number;
 }
@@ -305,6 +308,9 @@ async function readable(actor: Actor, snapshotId: number, columns: string) {
   if (!row.shown_at) {
     if (!writer) throw new Forbidden();
     await assertSeesKept(actor, snapshotId);
+    // A draft that kept offered numbers is for those who are given them (spec 0088 D5).
+    const kept = row.frozen?.offered;
+    if (kept && Object.keys(kept).length !== Object.keys((await offeredKeptFor(actor, kept, row.taken_at)) ?? {}).length) throw new Forbidden();
   }
   return { row, role: dash.role, writer };
 }
@@ -339,7 +345,11 @@ function keptDay(data: CanvasData, row: Pick<Row, "period_end">): CanvasData {
 async function openedFrozen(ws: string, snapshotId: number, frozen: Frozen): Promise<Frozen | null> {
   const cipher = await workspaceCipher(ws);
   const opened = openFrozenData(cipher, "dashboard_snapshots", snapshotId, frozen);
-  return opened && { ...opened, data: mapBreakdownLabels(opened.data, opening(cipher, "dashboard_snapshots", snapshotId), "frozen.data.") };
+  if (!opened) return null;
+  // The offered numbers are set aside: only `offeredKeptFor` gives them back, to a person (spec 0088 D5). Every reader that does
+  // not ask (a link, a Guest's page, a key) therefore never holds them.
+  const { offered, ...rest } = opened.data as CanvasData & { offered?: Record<number, OfferedTile> };
+  return { ...opened, data: mapBreakdownLabels(rest as CanvasData, opening(cipher, "dashboard_snapshots", snapshotId), "frozen.data."), ...(frozen.includesOffered && offered ? { offered } : {}) };
 }
 
 /** What a Snapshot kept, in the fonts it is drawn in (spec 0078): the dashboard's own Font Set as it kept it, else the
@@ -371,12 +381,16 @@ function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
 }
 
 /** Opens a Snapshot to read: its widgets carry the words written about them, drawn from the data it kept. */
-export async function openSnapshot(actor: Actor, snapshotId: number): Promise<OpenSnapshot> {
+/** `opts.asPerson` is said only by a caller that reads for a signed-in person on their own screen: it alone is given the offered numbers a
+ * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. It must only be
+ * passed by code serving a signed-in person (web pages), never by key, link, job, email or export code. The Deck PDF/PPTX export is
+ * built in the browser from the page data, so a signed-in member's exported file holds the same numbers as their screen (the owner's open question; behaviour unchanged). */
+export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean } = {}): Promise<OpenSnapshot> {
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
   const data = await inKeptFonts(actor.workspaceId, keptDay(frozen.data, row), frozen.fontSet);
-  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId);
+  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   const ids = seen.data.metrics.map((m) => m.id);
   const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
   return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
@@ -387,10 +401,11 @@ export async function openSnapshot(actor: Actor, snapshotId: number): Promise<Op
  * title and settings can name it. `hidden` counts the widgets left out. A Guest is shown no one else of the people it
  * kept (the Workspace's, as its taker saw them). A Metric deleted since is given to who saw it when it was deleted,
  * its name marked, and named in `deleted`. */
-export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[]): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
+export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[], offered?: Record<number, OfferedTile>): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
   const [{ visible: seen, deleted }, yearStart, numberStyle] = await Promise.all([seenInSnapshots(actor.workspaceId, actor.personId), yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId)]);
   // A View Link also keeps to the Metrics agreed when it was made.
-  const visible = allowed ? new Set([...seen].filter((m) => allowed.includes(m))) : seen;
+  // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
+  const visible = new Set([...(allowed ? [...seen].filter((m) => allowed.includes(m)) : seen), ...Object.keys(offered ?? {}).map(Number)]);
   const shown = widgets.filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((m) => visible.has(m)));
   const ids = new Set(data.metrics.map((m) => m.id).filter((m) => visible.has(m)));
   // Quarters are drawn from the workspace's year start now: a Snapshot taken under another keeps its values, and
@@ -405,7 +420,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A Total's period the copy kept is given only if it is open now, or the reader sees every Metric counted in it then.
   const totals = await allowedNow(actor.workspaceId, (data as KeptData).rests, (m) => visible.has(m));
   const gone = data.metrics.filter((m) => deleted.has(m.id) && ids.has(m.id)).map((m) => m.name);
-  return { widgets: shown, data: shownData(kept, ids, themeId, totals), hidden: widgets.length - shown.length, deleted: gone };
+  return { widgets: shown, data: { ...shownData(kept, ids, themeId, totals), ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
 }
 
 /** What a View Link to a Snapshot shows (#178), read from the Snapshot each time it is opened: what it kept and the
@@ -439,7 +454,7 @@ export type ShownSnapshot = SnapshotSummary & {
  * dashboard, and of it the Metrics they may see now. "deleted" is told only to who may open the dashboard, and only
  * of one that was shown. Null for everything else, so that a draft, a Snapshot of a dashboard that is not shared, one
  * of another Workspace and an id nobody has answer alike. The id may come from a deck's document: untrusted. */
-export async function shownForReader(actor: Actor, snapshotId: number): Promise<ShownSnapshot | "deleted" | null> {
+export async function shownForReader(actor: Actor, snapshotId: number, opts: { asPerson?: boolean } = {}): Promise<ShownSnapshot | "deleted" | null> {
   if (!Number.isSafeInteger(snapshotId) || snapshotId <= 0) return null;
   const { data: found } = await db().from("dashboard_snapshots").select(`${SUMMARY}, frozen, words, deleted_at`).eq("id", snapshotId).eq("workspace_id", actor.workspaceId).maybeSingle();
   const row = found as unknown as (Row & { deleted_at: string | null }) | null;
@@ -448,7 +463,7 @@ export async function shownForReader(actor: Actor, snapshotId: number): Promise<
   const frozen = row.frozen ? await openedFrozen(actor.workspaceId, row.id, row.frozen) : null;
   if (!frozen) return null;
   const words = await readWords(actor.workspaceId, row);
-  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId);
+  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...seen.data, yearStart: frozen.data.yearStart ?? seen.data.yearStart };
   return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };

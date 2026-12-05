@@ -31,7 +31,7 @@ export default async function DeckPresentPage({ params, searchParams }: { params
   const data = await getCanvasData(viewer, templateSeed ? templateSeed.fills.flat() : deckMetricIds(deck.document, deck.made));
   // And of the Snapshots its slides keep numbers from, what this viewer may see (spec 0061).
   const asked = keptRequests(deck.document);
-  const kept = { asked, read: await readKeptNumbers(actor, asked) };
+  const kept = { asked, read: await readKeptNumbers(actor, asked, { asPerson: true }) };
   // Someone who may only present has no deck page to go back to (it sends them here again): they go to the list.
   const back = view.role === "viewer" ? "/decks" : `/decks/${id}`;
   const keep = view.role === "owner" || view.role === "editor";
