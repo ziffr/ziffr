@@ -14,9 +14,10 @@ alter table admin_sessions enable row level security;
 revoke all on table admin_sessions from public, anon, authenticated;
 create index if not exists admin_sessions_user_idx on admin_sessions (auth_user_id);
 
--- Erasing a person (spec 0071) deletes their rows.
+-- Erasing a person (spec 0071) removes their sign-in, and these rows go with it (on delete cascade above). The column holds
+-- the sign-in id, not the profile id, so the generic row loop of erase_person_rows (it compares the profile id) cannot reach it.
 insert into person_references (table_name, column_name, treatment, erasing) values
-  ('admin_sessions', 'auth_user_id', 'erased', 'row');
+  ('admin_sessions', 'auth_user_id', 'erased', 'statement');
 
 -- Registers a session made at the Admin Address. Sessions of one account that ended long ago are swept.
 create or replace function admin_session_begin(p_session uuid, p_user uuid) returns void language plpgsql security definer set search_path = public as $$
