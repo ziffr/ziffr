@@ -13,6 +13,7 @@ import { sendingLimit } from "./sending-limit";
 import { alertHolds, alertStep, isPerPeriod, latestAndPrevious, valueCounts, validCondition, waitsForFinal, type AlertCondition, type AlertKind } from "./alert-rules";
 import type { AlertDelivery } from "./alerts";
 import { readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import { offersAreOn } from "./accepts-offers";
 import { stopOfferedAlert } from "./offered-alert-stop";
 import { offerServedTo } from "./offered-served";
 import { attainment, attainmentText, targetFor } from "./compare";
@@ -352,6 +353,7 @@ type OfferedRow = Row & { workspace_id: string };
  * Metrics. Cheap when there are none. Never throws: a failing check must not fail the value that caused it. */
 async function checkOfferedAlerts(source: string, metricId: number, opts: { imported: boolean; only?: number[] }): Promise<void> {
   try {
+    if (!(await offersAreOn())) return;
     let q = db().from("alerts").select(`${COLUMNS}, workspace_id`).eq("source_workspace_id", source).eq("paused_by_person", false).is("paused", null).neq("kind", "missing_after_due");
     if (opts.only) q = q.in("id", opts.only);
     const { data } = await q;
