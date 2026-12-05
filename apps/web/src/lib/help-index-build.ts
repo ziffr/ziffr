@@ -12,7 +12,7 @@ type HelpChapter = { slug: string; title: string; part: string | null; sections:
 export type HelpIndex = { chapters: HelpChapter[] };
 
 /** Longest text kept per section; enough to search and to read the point, short enough to keep the file small. */
-const SECTION_TEXT_LIMIT = 600;
+const SECTION_TEXT_LIMIT = 590;
 
 /** Plain text from a Markdown block: no code, tables, comments, images or markup characters. */
 export function plainText(markdown: string): string {
