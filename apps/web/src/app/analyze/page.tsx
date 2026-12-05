@@ -31,6 +31,10 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   // The series of what is on the canvas, of Metrics the person sees; analyses of other Metrics fetch theirs.
   const data = await getCanvasData(viewer, canvas);
   const onCanvas = canvas.filter((id) => data.metrics.some((m) => m.id === id));
+  // The offered Metrics the person has on the canvas and may read now (the core decides; empty while Offers are off, in the demo and
+  // for anyone but a person for themselves): they reach the picker, which reads them live as the member, never copied into `data`.
+  const offered = demo ? null : await offeredCanvasView(actor);
+  const offeredIds = offered ? offered.onCanvas.filter((m) => m.state === "available").map((m) => m.id) : [];
   return (
     <>
       <PageHeader title="Analyze" sub="Ask a question of your numbers: add a Metric, pick a question, read the answer." />
@@ -41,8 +45,8 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       </Suspense>
       <DesktopOnly path="/analyze" />
       {/* Empty while Offers are off and for anyone but a person for themselves (the core decides); nothing is drawn then. */}
-      {!demo && <OfferedStrip view={await offeredCanvasView(actor)} />}
-      <AnalyzeScreen data={data} demo={demo} onCanvas={onCanvas} writes={actor.role === "owner" || actor.role === "admin"} explained={demo ? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null} open={named !== null} />
+      {offered && <OfferedStrip view={offered} />}
+      <AnalyzeScreen data={data} demo={demo} onCanvas={onCanvas} offeredIds={offeredIds} writes={actor.role === "owner" || actor.role === "admin"} explained={demo ? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null} open={named !== null} />
     </>
   );
 }

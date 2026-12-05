@@ -8,7 +8,7 @@
 -- offered read function with audience `member`. It names the specific Offer (`offer_id`): when that Offer is withdrawn or
 -- replaced the row no longer counts, and a new Offer never revives it (the person adds the Metric again).
 --
--- The database refuses (ZF495) a row without a LIVE Offer of exactly this Metric to exactly this Workspace, a target that
+-- The database refuses (ZF497) a row without a LIVE Offer of exactly this Metric to exactly this Workspace, a target that
 -- does not accept Offers, a Metric that is archived or no longer the source's, a demo Workspace, or a person who is not a
 -- non-Guest member. `source_workspace_id` and `offer_id` are taken from the locked Offer row, never from the writer.
 -- Service role only: RLS on, nothing granted. Leaving the Workspace removes a person's rows (composite key to memberships).
@@ -47,12 +47,12 @@ begin
     if new.user_id is distinct from old.user_id or new.workspace_id is distinct from old.workspace_id
        or new.source_workspace_id is distinct from old.source_workspace_id or new.metric_id is distinct from old.metric_id
        or new.offer_id is distinct from old.offer_id then
-      raise exception 'A canvas row on an Offered Metric is never moved' using errcode = 'ZF495';
+      raise exception 'A canvas row on an Offered Metric is never moved' using errcode = 'ZF497';
     end if;
     return new;
   end if;
   if new.workspace_id = 'd3e00000-0000-4000-8000-000000000001'::uuid then
-    raise exception 'The demo takes no part in an Offer' using errcode = 'ZF495';
+    raise exception 'The demo takes no part in an Offer' using errcode = 'ZF497';
   end if;
   select ofr.id, ofr.source_workspace_id into o
     from offers ofr
@@ -61,10 +61,10 @@ begin
     where ofr.metric_id = new.metric_id and ofr.target_workspace_id = new.workspace_id and ofr.withdrawn_at is null
     for share of ofr;
   if not found then
-    raise exception 'No live Offer of this Metric to this Workspace' using errcode = 'ZF495';
+    raise exception 'No live Offer of this Metric to this Workspace' using errcode = 'ZF497';
   end if;
   if not exists (select 1 from memberships where workspace_id = new.workspace_id and user_id = new.user_id and role <> 'guest') then
-    raise exception 'Only a member of the Workspace keeps an Offered Metric on a canvas' using errcode = 'ZF495';
+    raise exception 'Only a member of the Workspace keeps an Offered Metric on a canvas' using errcode = 'ZF497';
   end if;
   new.source_workspace_id := o.source_workspace_id;
   new.offer_id := o.id;

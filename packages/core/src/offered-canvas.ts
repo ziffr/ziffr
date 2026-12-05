@@ -3,11 +3,13 @@
 //
 //   - ITS OWN ROW STORE. `analysis_canvas` rows land in the Metric's Workspace (a trigger), so a canvas of the TARGET holding a
 //     SOURCE Metric lives in `offered_canvas` instead, in the target, and the database refuses a row without a live Offer
-//     (20270426100000_offered_canvas.sql). A row holds no number: values are read live, as audience `member`, through the one
+//     (20270427100000_offered_canvas.sql). A row holds no number: values are read live, as audience `member`, through the one
 //     offered read function, so nothing of the source is ever copied into the target as plain data.
-//   - THE ROW FOLLOWS ITS OFFER. A row names the Offer it was made under. When that Offer ends (withdrawn, the maker lost the right,
-//     the target stopped accepting, the Metric archived or deleted) the read gives nothing and the canvas says "No longer
-//     available"; a new Offer of the same Metric does not revive the row: the person adds the Metric again (the dead row is replaced).
+//   - THE ROW FOLLOWS ITS OFFER. A row names the Offer it was made under. While that Offer is not live the read gives nothing and the
+//     canvas says "No longer available". Withdrawal of the Offer and the target stopping Offers are FINAL: a new Offer of the same
+//     Metric does not revive the row, the person adds the Metric again (the dead row is replaced). Archiving the Metric and the
+//     maker's lost sight of it only SKIP the row (ticket 8's "skip" class): if the cause passes before the sweep withdraws the Offer,
+//     the same Offer serves the row again.
 //   - ONLY A PERSON FOR THEMSELVES. A non-Guest member of the target who sees the offered number. A Guest, an Access Key, a Feed or
 //     a call made on someone's behalf is refused with `Forbidden` (naming nothing). "No longer available" is said only for a row
 //     that is the person's own; anyone else gets the same words as for a Metric that never existed.

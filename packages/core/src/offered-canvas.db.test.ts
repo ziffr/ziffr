@@ -120,19 +120,19 @@ describe("the database guard", () => {
     const s = await setup();
     const code = async (row: Record<string, unknown>) => (await db().from("offered_canvas").insert(row)).error?.code;
     const base = { user_id: s.member, workspace_id: s.target, source_workspace_id: s.src.id, metric_id: s.metric.id, offer_id: randomUUID() };
-    expect(await code(base)).toBe("ZF495"); // no Offer at all
+    expect(await code(base)).toBe("ZF497"); // no Offer at all
     const offerId = await s.offer();
     const guest = await s.person("guest");
-    expect(await code({ ...base, user_id: guest })).toBe("ZF495"); // not a member who may
+    expect(await code({ ...base, user_id: guest })).toBe("ZF497"); // not a member who may
     const strayId = (await s.ownMetric()).id;
-    expect(await code({ ...base, metric_id: strayId })).toBe("ZF495"); // an own Metric of the target has no Offer
+    expect(await code({ ...base, metric_id: strayId })).toBe("ZF497"); // an own Metric of the target has no Offer
     expect(await code({ ...base, workspace_id: s.src.id, user_id: s.sourceOnly })).toBeDefined(); // the source is no target (check: source <> workspace)
     expect(await code({ ...base, source_workspace_id: s.target })).toBeUndefined(); // the Offer decides the source, not the writer ...
     const stored = (await s.rows("offered_canvas", s.target, s.member))[0];
     expect(stored.source_workspace_id).toBe(s.src.id);
     expect(stored.offer_id).toBe(offerId); // ... and the Offer id too
     // The identity of a row is never moved.
-    expect((await db().from("offered_canvas").update({ offer_id: randomUUID() }).eq("user_id", s.member).eq("metric_id", s.metric.id)).error?.code).toBe("ZF495");
+    expect((await db().from("offered_canvas").update({ offer_id: randomUUID() }).eq("user_id", s.member).eq("metric_id", s.metric.id)).error?.code).toBe("ZF497");
     expect((await db().from("offered_canvas").update({ position: 3 }).eq("user_id", s.member).eq("metric_id", s.metric.id)).error).toBeNull();
   });
 
@@ -149,13 +149,15 @@ describe("the database guard", () => {
 });
 
 describe("the live read, and when it stops", () => {
-  const ends: [string, (s: S) => Promise<unknown>][] = [
-    ["the Offer is withdrawn", (s) => withdraw(s)],
-    ["the maker loses the right (leaves the source)", async (s) => { await must(db().from("memberships").delete().eq("workspace_id", s.src.id).eq("user_id", s.owner)); }],
-    ["the target stops accepting Offers", (s) => must(db().from("workspaces").update({ accepts_offers: false }).eq("id", s.target))],
-    ["the Metric is archived", (s) => must(db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", s.metric.id))],
+  // FINAL causes (withdrawal, the target stopping Offers) end the row for good: a NEW Offer does not revive it. SKIP causes (archive,
+  // the maker's lost sight) only skip it: when the cause passes under the same Offer the row works again (ticket 8's "skip" class).
+  const ends: [string, (s: S) => Promise<unknown>, boolean][] = [
+    ["the Offer is withdrawn", (s) => withdraw(s), true],
+    ["the target stops accepting Offers", (s) => must(db().from("workspaces").update({ accepts_offers: false }).eq("id", s.target)), true],
+    ["the maker loses the right (leaves the source)", async (s) => { await must(db().from("memberships").delete().eq("workspace_id", s.src.id).eq("user_id", s.owner)); }, false],
+    ["the Metric is archived", (s) => must(db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", s.metric.id)), false],
   ];
-  it.each(ends)("stops when %s: nothing is read, the canvas says no longer available, a new Offer does not revive it", async (_name, end) => {
+  it.each(ends)("stops when %s: nothing is read and the canvas says no longer available; afterwards the row behaves as its cause demands", async (_name, end, final) => {
     const s = await live();
     await canvasAdd(s.mine, [s.metric.id]);
     const before = await listPicker(s.mine, [s.metric.id]);
@@ -163,7 +165,7 @@ describe("the live read, and when it stops", () => {
     const entry = before.groups.flatMap((g) => g.entries).find((e) => Object.values(e.defaults).flat().includes(s.metric.id))!;
     expect(entry).toBeDefined();
     const run = await runPicker(s.mine, { entry: entry.id, slots: entry.defaults });
-    if (!run.ok) expect([NOT_AVAILABLE, NO_LONGER_AVAILABLE]).not.toContain(run.message);
+    expect(run.ok).toBe(true); // the live read really works before the end
     await end(s);
     expect(await onList(s)).toEqual([]);
     const after = await runPicker(s.mine, { entry: entry.id, slots: entry.defaults });
@@ -174,10 +176,19 @@ describe("the live read, and when it stops", () => {
     // A stranger to the row is told the one plain thing.
     const other = await s.person("member");
     expect(await runPicker(s.actor(other), { entry: entry.id, slots: entry.defaults })).toEqual({ ok: false, message: NOT_AVAILABLE });
-    // A new Offer, or the right back, does not revive the row; adding it again does.
+    // The cause passes: the target accepts again, the Metric is back, the maker has the right back.
     await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", s.target));
     await must(db().from("metrics").update({ archived_at: null }).eq("id", s.metric.id));
     if (_name.includes("maker")) await must(db().from("memberships").insert({ workspace_id: s.src.id, user_id: s.owner, role: "owner" }));
+    if (!final) {
+      // A skip cause: the same Offer is still live, so the row works again without being added anew.
+      expect(await onList(s)).toEqual([s.metric.id]);
+      expect((await offeredCanvasView(s.mine)).onCanvas[0].state).not.toBe("ended");
+      const again = await runPicker(s.mine, { entry: entry.id, slots: entry.defaults });
+      expect(again.ok).toBe(true);
+      return;
+    }
+    // A final cause: the sweep withdraws the Offer, and a NEW Offer does not revive the row; adding it again does.
     await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.metric.id).is("withdrawn_at", null));
     await s.offer();
     expect(await onList(s)).toEqual([]); // the old row names the old Offer

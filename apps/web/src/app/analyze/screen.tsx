@@ -19,7 +19,7 @@ import { Results, addResult, type ResultItem } from "./results";
 import { useExample } from "./use-example";
 import type { Example } from "./example";
 
-type AnalyzeProps = { data: CanvasData; onCanvas: number[]; explained?: number | null; /** Open the Method picker from the start (sent from a Metric page). */ open?: boolean; demo?: boolean; /** An Owner or Admin: the list ends with the way to write a Method of one's own. */ writes?: boolean };
+type AnalyzeProps = { data: CanvasData; onCanvas: number[]; /** Offered Metrics on the canvas whose Offer still serves them (spec 0088 ticket 9): the picker asks about them as well; they are drawn in the strip, not on the board. */ offeredIds?: number[]; explained?: number | null; /** Open the Method picker from the start (sent from a Metric page). */ open?: boolean; demo?: boolean; /** An Owner or Admin: the list ends with the way to write a Method of one's own. */ writes?: boolean };
 
 /** The Analysis Canvas. The page sends the series of what is on it; an analysis of another Metric fetches its own
  * (ticket #125). */
@@ -48,7 +48,7 @@ function useCanvasState({ onCanvas, explained = null, demo = false }: AnalyzePro
 }
 
 function AnalyzeCanvas(props: AnalyzeProps) {
-  const { data, open = false, writes = false } = props;
+  const { data, open = false, writes = false, offeredIds = [] } = props;
   const { ids, mark, pending, change, explain } = useCanvasState(props);
   // From this width the panel stands beside the canvas, as a dashboard's Add widget panel does; below it, it is the Slide-over.
   const docked = useMedia("(min-width: 1024px)", true);
@@ -98,7 +98,7 @@ function AnalyzeCanvas(props: AnalyzeProps) {
         <CanvasBoard ms={inOrder} explainedId={explainedId} pending={pending} panel={panel} docked={docked} onPanel={(kind) => (panel === kind ? close() : setPanel(kind))} onExample={example ? () => void tryExample(example) : undefined} onDrop={drop} onClear={clear} onExplain={explain} onRemove={take} />
         <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} />
       </div>
-      {panel && <CanvasSidePanel docked={docked} kind={panel} data={data} ids={ids} explains={explainedId} openEntry={openEntry} writes={writes} onAdd={drop} onQuestions={() => setPanel("methods")} onResult={onResult} onClose={close} />}
+      {panel && <CanvasSidePanel docked={docked} kind={panel} data={data} ids={[...ids, ...offeredIds.filter((i) => !ids.includes(i))]} explains={explainedId} openEntry={openEntry} writes={writes} onAdd={drop} onQuestions={() => setPanel("methods")} onResult={onResult} onClose={close} />}
     </div>
   );
 }

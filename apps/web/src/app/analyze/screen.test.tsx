@@ -39,9 +39,9 @@ import { SlideOverProvider } from "@/components/slide-over-host";
 const data = sampleCanvasData("sara", "1,234.5");
 const first = data.metrics[0];
 let host: HTMLElement; let root: Root;
-async function mount(demo: boolean, onCanvas: number[] = [], explained: number | null = null) {
+async function mount(demo: boolean, onCanvas: number[] = [], explained: number | null = null, offeredIds: number[] = []) {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<SlideOverProvider><AnalyzeScreen data={data} onCanvas={onCanvas} explained={explained} demo={demo} /></SlideOverProvider>); });
+  await act(async () => { root.render(<SlideOverProvider><AnalyzeScreen data={data} onCanvas={onCanvas} explained={explained} demo={demo} offeredIds={offeredIds} /></SlideOverProvider>); });
 }
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const opener = (kind: "metrics" | "methods") => host.querySelector<HTMLButtonElement>(`[data-canvas] button[data-opens="${kind}"]`)!;
@@ -108,6 +108,13 @@ describe("the Metric to explain", () => {
     expect(pressed()).toEqual([b.name]);
     expect(await askedWith()).toBe(b.id);
     expect(host.textContent).toContain("Compared with");
+  });
+
+  it("asks the picker about an offered Metric on the canvas too, once, and never draws it on the board", async () => {
+    await mount(false, [a.id], null, [987654, a.id]);
+    await act(async () => { [...host.querySelectorAll("button")].find((x) => x.textContent?.includes("Pick a question"))!.click(); });
+    expect(listed.mock.calls.at(-1)![0]).toEqual([a.id, 987654]);
+    expect(onCanvas()).toEqual([a.name]);
   });
 
   it("is asked of the server when another is chosen, and in the demo is kept on the page with nothing deleted", async () => {
