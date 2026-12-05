@@ -56,15 +56,15 @@ export function TagsEditor({ metricId, tags, suggestions, guest }: { metricId: n
           ))}
         </ul>
       )}
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <label className="sr-only" htmlFor={`tag-input-${metricId}`}>Add a Tag</label>
         <Input
           id={`tag-input-${metricId}`} value={text} onChange={(e) => setText(e.target.value)} list={`tag-offers-${metricId}`} maxLength={200} disabled={full}
           placeholder={full ? `At most ${TAGS_PER_METRIC} Tags` : guest ? "Pick one of the Tags you can see" : "Type a word, then Enter"}
-          className="h-8 w-32 sm:w-56"
+          className="h-11 min-w-0 flex-1 text-base sm:h-8 sm:max-w-xs sm:text-sm"
         />
         <datalist id={`tag-offers-${metricId}`}>{offered.map((s) => <option key={s} value={s} />)}</datalist>
-        <Button type="submit" size="sm" variant="outline" disabled={pending || !text.trim() || full}>Add</Button>
+        <Button type="submit" size="sm" variant="outline" className="h-11 shrink-0 px-4 sm:h-8" disabled={pending || !text.trim() || full}>Add</Button>
       </form>
     </div>
   );
