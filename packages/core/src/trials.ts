@@ -3,6 +3,8 @@
 // workspace made on it is one, so nothing here asks a person whether they want a trial. One trial holds up to three
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
+import { organisationOfWorkspaceId } from "./organisations";
+import { withWorkspaceRoom } from "./workspace-allowance";
 import { db } from "./db";
 import { track } from "./analytics";
 import { Forbidden } from "./actor";
@@ -142,7 +144,8 @@ export function trialThen(env: Record<string, string | undefined>): "delete" | "
  * record, its keys and View Links get back the end dates they were made with, and the Workspace Limit settles
  * (spec 0029, spec 0040). True for the call that did it. */
 export async function keepTrial(workspaceId: string, opts: { subscribed?: boolean } = {}): Promise<boolean> {
-  const { data, error } = await db().rpc("keep_trial", { p_workspace: workspaceId });
+  // A Trial Workspace becoming ordinary is a counted Workspace coming into being: the Workspace Allowance applies (spec 0087 D9).
+  const { data, error } = await withWorkspaceRoom((await organisationOfWorkspaceId(workspaceId)).id, () => db().rpc("keep_trial", { p_workspace: workspaceId }));
   if (error) throw new Error("The trial could not be kept.");
   // Counted as converted only where its Owner subscribed; an ended trial merely kept (ZIFFR_TRIAL_THEN=keep) sends nothing.
   if (data === true && opts.subscribed === true) track({ personId: null, workspaceId }, "trial_ended", { outcome: "converted" });
@@ -163,8 +166,13 @@ async function trialEndsAtRead(workspaceId: string, strict: boolean): Promise<Da
   const ends = data?.trial_ends_at ? new Date(data.trial_ends_at as string) : null;
   // Where an old trial is kept (never on hosted Ziffr), it becomes ordinary the first time anything asks after its end.
   if (ends && ends.getTime() <= Date.now() && trialThen(await settingsInEffect()) === "keep") {
-    await keepTrial(workspaceId);
-    return null;
+    try {
+      await keepTrial(workspaceId);
+      return null;
+    } catch (e) {
+      // No room for one more Workspace: it stays an ended trial, as it was.
+      if ((e as Error).name !== "WorkspaceAllowanceReached") throw e;
+    }
   }
   return ends;
 }
