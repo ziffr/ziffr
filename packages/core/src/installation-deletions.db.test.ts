@@ -31,7 +31,7 @@ describe("waiting deletions", () => {
     const w = await workspace("Person Ltd"); cleanups.push(w.cleanup);
     const pid = await w.person("member");
     const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
-    await db().from("account_deletions").insert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "x", code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: new Date().toISOString() }).throwOnError();
+    await db().from("account_deletions").insert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: new Date().toISOString() }).throwOnError();
     cleanups.push(async () => { await db().from("account_deletions").delete().eq("person_id", pid); });
     expect((await waitingDeletions(admin.actor)).find((r) => r.id === pid)).toMatchObject({ kind: "person", askedBy: "themselves", status: "running" });
     await expect(cancelWaitingDeletion(admin.actor, "person", pid)).rejects.toThrow(/already started/);
@@ -43,7 +43,7 @@ describe("waiting deletions", () => {
 
   const waiting = async (pid: string) => {
     const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
-    await db().from("account_deletions").upsert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "x", code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: null }).throwOnError();
+    await db().from("account_deletions").upsert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: null }).throwOnError();
   };
 
   it("mails the person when their request is cancelled, and a failing mail does not undo it", async () => {
