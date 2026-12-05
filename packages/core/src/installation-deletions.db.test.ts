@@ -1,5 +1,6 @@
 // The Deletions page's core (spec 0084 B16), against the real database: only an Installation Admin lists or cancels, a request
 // is cleared with an audit line, and a request the job has started cannot be cancelled.
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { cancelWaitingDeletion, waitingDeletions } from "./installation-deletions";
@@ -29,7 +30,7 @@ describe("waiting deletions", () => {
   it("cancels a person's request and refuses a started run", async () => {
     const admin = await installationAdmin(); cleanups.push(admin.cleanup);
     const w = await workspace("Person Ltd"); cleanups.push(w.cleanup);
-    const pid = await w.person("member");
+    const pid = await w.person("member", { id: randomUUID() });
     const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
     await db().from("account_deletions").insert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: new Date().toISOString() }).throwOnError();
     cleanups.push(async () => { await db().from("account_deletions").delete().eq("person_id", pid); });
@@ -49,7 +50,7 @@ describe("waiting deletions", () => {
   it("mails the person when their request is cancelled, and a failing mail does not undo it", async () => {
     const admin = await installationAdmin(); cleanups.push(admin.cleanup);
     const w = await workspace("Mail Ltd"); cleanups.push(w.cleanup);
-    const pid = await w.person("member");
+    const pid = await w.person("member", { id: randomUUID() });
     cleanups.push(async () => { await db().from("account_deletions").delete().eq("person_id", pid); });
     await waiting(pid);
     const sent: { to: string; text: string }[] = [];
