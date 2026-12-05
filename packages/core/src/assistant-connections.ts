@@ -417,14 +417,61 @@ export async function listMyConnections(actor: Actor): Promise<MyConnection[]> {
   return (data ?? []).map((k) => ({ id: k.id, name: k.name, workspaceId: k.workspace_id, workspaceName: names.get(k.workspace_id) ?? "", scopes: k.scopes, createdAt: k.created_at, lastUsedAt: k.last_used_at, expiresOn: k.expires_on }));
 }
 
+/** One Workspace of an assistant as its person sees it: the key there, what it may do, and when it does not work, why. */
+export type AssistantRow = { keyId: number; workspaceId: string; workspaceName: string; scopes: string[]; lastUsedAt: string | null; isDefault: boolean; ended: string | null };
+/** An assistant as the person manages it: `connectionId` is null for one made before connections had several Workspaces
+ * (a single key, which "Add a Workspace" wraps in a connection). Only the person's own keys, never another Workspace's. */
+export type AssistantCard = { connectionId: string | null; name: string; createdAt: string; lastUsedAt: string | null; expiresOn: string; rows: AssistantRow[] };
+
+/** The person's assistants, one card each with one row per Workspace they still belong to (never the demo), live keys
+ * only. A row that cannot work says why in words. Only their own: nothing here comes from another person's keys. */
+export async function listMyAssistantCards(actor: Actor): Promise<AssistantCard[]> {
+  if (actor.key) throw new Forbidden();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: memberships } = await db().from("memberships").select("workspace_id, workspaces(name, closed_by_admin_at, importing_at)").eq("user_id", actor.personId).neq("workspace_id", DEMO_WORKSPACE_ID);
+  const mine = new Map((memberships ?? []).map((m) => [m.workspace_id as string, (m.workspaces as unknown as { name: string; closed_by_admin_at: string | null; importing_at: string | null } | null) ?? { name: "", closed_by_admin_at: null, importing_at: null }]));
+  if (!mine.size) return [];
+  const { data: keys } = await db().from("access_keys").select("id, name, workspace_id, scopes, created_at, last_used_at, expires_on, connection_id")
+    .eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).in("workspace_id", [...mine.keys()]).order("id", { ascending: true });
+  const connectionIds = [...new Set((keys ?? []).map((k) => k.connection_id as string | null).filter((c): c is string => Boolean(c)))];
+  const { data: parents } = connectionIds.length ? await db().from("assistant_connections").select("id, default_workspace_id").in("id", connectionIds).eq("person_id", actor.personId).is("revoked_at", null) : { data: [] };
+  const defaults = new Map((parents ?? []).map((c) => [c.id as string, c.default_workspace_id as string | null]));
+  const cards = new Map<string, AssistantCard>();
+  for (const k of keys ?? []) {
+    // A key whose parent is gone or not the person's is not shown as theirs.
+    if (k.connection_id && !defaults.has(k.connection_id)) continue;
+    const w = mine.get(k.workspace_id)!;
+    const id = k.connection_id ?? `key:${k.id}`;
+    const card: AssistantCard = cards.get(id) ?? { connectionId: k.connection_id ?? null, name: k.name, createdAt: k.created_at, lastUsedAt: null, expiresOn: k.expires_on, rows: [] };
+    const ended = k.expires_on < today ? "Ended: its end date has passed." : w.closed_by_admin_at || w.importing_at ? "This workspace is closed for now." : null;
+    card.rows.push({ keyId: k.id, workspaceId: k.workspace_id, workspaceName: w.name, scopes: k.scopes, lastUsedAt: k.last_used_at, isDefault: defaults.get(k.connection_id ?? "") === k.workspace_id, ended });
+    if (k.last_used_at && (!card.lastUsedAt || k.last_used_at > card.lastUsedAt)) card.lastUsedAt = k.last_used_at;
+    cards.set(id, card);
+  }
+  // Newest connection first; inside it the default first, then by name.
+  return [...cards.values()].reverse().map((c) => ({ ...c, rows: c.rows.sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.workspaceName.localeCompare(b.workspaceName)) }));
+}
+
 /** Disconnects one of the person's own assistants, in whichever of their Workspaces it is: revoked as its key, its
- * tokens forgotten, audited there. Anything else (another person's, a program's key, unknown) is refused alike. */
+ * tokens forgotten, audited there. Removing the default Workspace passes the default to the one other, or is refused
+ * when there are several. Anything else (another person's, a program's key, unknown) is refused alike. */
 export async function disconnectMine(actor: Actor, keyId: number): Promise<void> {
   if (actor.key) throw new Forbidden();
-  const { data: key } = await db().from("access_keys").select("workspace_id").eq("id", Number(keyId)).eq("created_by", actor.personId).eq("kind", "assistant").maybeSingle();
+  const { data: key } = await db().from("access_keys").select("workspace_id, connection_id").eq("id", Number(keyId)).eq("created_by", actor.personId).eq("kind", "assistant").maybeSingle();
   if (!key) throw new Forbidden();
   const { data: m } = await db().from("memberships").select("role").eq("workspace_id", key.workspace_id).eq("user_id", actor.personId).maybeSingle();
   if (!m) throw new Forbidden();
+  // Taking the default Workspace away must not leave the connection without one: with one key left that one becomes
+  // the default, with several the person chooses (the assistant never guesses where to act).
+  if (key.connection_id) {
+    const { data: conn } = await db().from("assistant_connections").select("default_workspace_id").eq("id", key.connection_id).maybeSingle();
+    if (conn?.default_workspace_id === key.workspace_id) {
+      const { data: others } = await db().from("access_keys").select("workspace_id").eq("connection_id", key.connection_id).is("revoked_at", null).neq("id", Number(keyId));
+      if ((others?.length ?? 0) > 1) throw new Error("Choose another default Workspace first.");
+      // Before the revoke, which would empty the default; if that key cannot act, the default stays empty as before.
+      if (others?.length === 1) await db().rpc("set_connection_default", { p_connection: key.connection_id, p_person: actor.personId, p_workspace: others[0].workspace_id });
+    }
+  }
   await revokeAccessKey({ personId: actor.personId, workspaceId: key.workspace_id, role: m.role as Actor["role"] }, Number(keyId));
 }
 
