@@ -250,7 +250,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       metric: ref("the Metric offered (made only)"),
       name: { ...appText(L.name), minLength: 1, description: "The Metric's name." },
       workspace: { ...appText(L.name), minLength: 1, description: "The name of the other Workspace." },
-      state: { enum: ["live", "paused", "ended"], description: "live: served now; paused: the Metric is archived; ended: never served again." },
+      state: { enum: ["live", "paused", "ended"], description: "live: served now; paused: not served now (the Metric is archived, the person who made it may no longer offer it, or the other Workspace no longer takes it); ended: never served again." },
       madeAt: INSTANT,
       endedAt: INSTANT,
       beyondMembers: { type: "boolean", description: "Whether the Offer's switch for Beyond members is on (made only)." },

@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { exportWorkspace } from "./workspace-export";
+import { targetLabel } from "./workspace-export-offers";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
@@ -96,5 +97,44 @@ describe("Workspace Export and Offers", () => {
       expect(records.some((r) => r.kind === "offer")).toBe(false);
       expect((records.find((r) => r.kind === "header") as { format: string }).format).not.toContain("/3");
     }
+  });
+  const madeOf = async (actor: Actor) => (await download(actor)).records.filter((r) => r.kind === "offer" && r.direction === "made");
+
+  it("names the target only while it is in the source's Organisation, otherwise 'another Workspace'", async () => {
+    const s = await setup();
+    expect(await madeOf(s.srcActor)).toContainEqual(expect.objectContaining({ workspace: "Company HQ" })); // positive control
+    // The database refuses to move a Workspace today, so the stale pair is tried and, if refused, shown by the pure rule alone.
+    const org = (await must(db().from("organisations").insert({ name: "Another" }).select("id").single())) as { id: string };
+    cleanups.push(async () => { await db().from("organisations").delete().eq("id", org.id); });
+    const moved = await db().from("workspaces").update({ organisation_id: org.id }).eq("id", s.tgt.id);
+    expect(targetLabel({ organisation_id: "o1" }, { organisation_id: "o1", name: "Company HQ" })).toBe("Company HQ");
+    expect(targetLabel({ organisation_id: "o1" }, { organisation_id: "o2", name: "Company HQ" })).toBe("another Workspace");
+    expect(targetLabel({ organisation_id: null }, { organisation_id: null, name: "Company HQ" })).toBe("another Workspace");
+    expect(targetLabel({ organisation_id: "o1" }, undefined)).toBe("another Workspace");
+    if (moved.error) return;
+    const made = await madeOf(s.srcActor);
+    expect(made).toContainEqual(expect.objectContaining({ name: "Pipeline", workspace: "another Workspace", state: "paused" }));
+    expect(JSON.stringify(made)).not.toContain("Company HQ");
+  });
+
+  it("does not write 'live' for a made Offer whose maker lost the right to offer it", async () => {
+    const s = await setup();
+    expect(await madeOf(s.srcActor)).toContainEqual(expect.objectContaining({ state: "live" })); // positive control
+    const other = await s.src.person("owner", { email: `o2-${randomUUID().slice(0, 6)}@example.com` });
+    await account(other);
+    // The maker is an Owner who owns the Metric; they stop being either, so the right to offer it is gone (the sweep has not run).
+    await must(db().from("metrics").update({ owner_id: other }).eq("id", s.metric.id));
+    await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.src.id).eq("user_id", s.srcActor.personId));
+    const made = await madeOf(s.src.actor(other, "owner"));
+    expect(made).toContainEqual(expect.objectContaining({ name: "Pipeline", state: "paused" }));
+    expect(made.some((r) => (r as { state?: string }).state === "live")).toBe(false);
+  });
+
+  it("does not write 'live' for a made Offer whose target stopped accepting Offers", async () => {
+    const s = await setup();
+    expect(await madeOf(s.srcActor)).toContainEqual(expect.objectContaining({ state: "live" })); // positive control
+    await must(db().from("workspaces").update({ accepts_offers: false }).eq("id", s.tgt.id));
+    const made = await madeOf(s.srcActor);
+    expect(made).toContainEqual(expect.objectContaining({ name: "Pipeline", state: "paused" }));
   });
 });
