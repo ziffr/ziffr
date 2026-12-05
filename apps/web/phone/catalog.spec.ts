@@ -10,15 +10,15 @@ const CARDS = 4;
 test("tapping a Metric Catalog card opens its form", async ({ page, context, baseURL }) => {
   await context.addCookies(Object.entries({ "ziffr-demo": "1", "ziffr-viewer": "sara" }).map(([name, value]) => ({ name, value, url: baseURL! })));
   await page.goto("/metrics/new");
-  const cards = page.locator('#main a[href*="/metrics/new?catalog="]');
   for (let nth = 0; nth < CARDS; nth++) {
-    const card = cards.nth(nth);
-    const name = (await card.locator("div").first().innerText()).trim();
-    // The page is quiet before the tap, as when someone has looked for a card.
+    // The catalog is the Examples panel of the form (spec 0080); its cards are links in the open panel.
     await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+    await page.getByRole("button", { name: "Examples" }).tap();
+    const card = page.getByRole("dialog").locator('a[href*="/metrics/new?catalog="]').nth(nth);
+    const name = (await card.locator("div").first().innerText()).trim();
     await card.tap();
-    await expect(page.getByRole("heading", { level: 1, name: `New metric from “${name}”` })).toBeVisible();
-    await page.locator("#main").getByRole("link", { name: "Catalog" }).tap();
-    await expect(page.getByRole("heading", { level: 1, name: "New metric", exact: true })).toBeVisible();
+    // The form starts afresh from the chosen example: its Name is the example's.
+    await expect(page.getByRole("combobox")).toHaveValue(name);
+    await expect(page.getByRole("dialog")).toBeHidden();
   }
 });

@@ -55,7 +55,7 @@ export function best<T>(query: string, candidates: readonly Candidate<T>[], limi
 }
 
 /** At most this many suggestions in all, in at most three groups. */
-export const SUGGESTION_TOTAL = 5;
+const SUGGESTION_TOTAL = 5;
 
 /** The three groups for the typed text: up to two of the person's own, up to two from Packs they added, and the
  * catalog filling up to five in all. Each group is shown in its own place, so a Metric they have comes first. */
