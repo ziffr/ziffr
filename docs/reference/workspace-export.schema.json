@@ -576,7 +576,7 @@
             "paused",
             "ended"
           ],
-          "description": "live: served now; paused: the Metric is archived; ended: never served again."
+          "description": "live: served now; paused: not served now (the Metric is archived, the person who made it may no longer offer it, or the other Workspace no longer takes it); ended: never served again."
         },
         "madeAt": {
           "type": "string",
