@@ -9,7 +9,7 @@ Ziffr's MCP Server lets an AI assistant read the Metrics a person may see, submi
 
 1. Your Ziffr must be reached over https, with `ZIFFR_REMOTE_MCP` not set to `0`. The Connectors page then shows the address, such as `https://ziffr.example.com/mcp`.
 2. In Claude.ai: **Settings → Connectors → Add custom connector**. Give it a name (`Ziffr`) and the address. Leave the advanced OAuth fields (client id and secret) empty: Claude registers itself.
-3. Press **Connect**. A window with Ziffr opens. Sign in if asked, then on **Connect an assistant to Ziffr?** check that it returns you to `claude.ai`, pick the Workspace, what Claude may do and until when, and press **Connect**.
+3. Press **Connect**. A window with Ziffr opens. Sign in if asked, then on **Connect an assistant to Ziffr?** check that it returns you to `claude.ai`, tick the Workspaces Claude may use (one is enough), choose what it may do in each and until when, mark the default if you ticked several, and press **Connect**.
 4. Claude shows Ziffr as connected. In a chat, turn the connector on and ask, for example, "What were orders last month in Ziffr?".
 5. In Ziffr, **Settings → Connected assistants** lists it; **Disconnect** ends it. Removing the connector in Claude stops Claude from using it; disconnect it in Ziffr as well to end the connection there.
 
@@ -35,7 +35,7 @@ Both servers list the same tools and Starters and one resource template (`ziffr:
 **10 Starters:** `what_can_i_do`, `my_week`, `weekly_review`, `record_values`, `build_dashboard`, `explain_metric`, `start_tracking`, `set_targets`, `alert_me`, `share_numbers`.
 <!-- /generated:mcp-tools -->
 
-`list_workspaces` and `set_workspace` are shown only to an assistant connected to several Workspaces at once (remote server, one connection with two or more Workspaces ticked). Then every tool also takes a `workspace` argument: a read may name a Workspace by name or id, or leave it out for the default; every change must name its Workspace by id, and a call without one is refused with the list of Workspaces it may change. A Workspace the connection does not reach is refused, never ignored. `set_workspace` only confirms a name and stores nothing. A connection to one Workspace and an Access Key see the tools above without these two and without the argument.
+`list_workspaces` and `set_workspace` are the two tools beyond that list: [several Workspaces](#one-connection-several-workspaces) below.
 
 The one table of every tool and Starter with the scope it needs is in [`packages/mcp/README.md`](../../packages/mcp/README.md#what-the-assistant-gets); keep it in step with `createServer` when a tool changes. In short: `get_starter` needs no scope, as it answers Ziffr's own fixed text and calls nothing; reading, also `find` and `my_schedule`, needs `metrics:read` (and `dashboards:read` for dashboards and templates), recording `values:submit`, creating Metrics, and reading what deleting one would do, `metrics:write`, changing targets, Projections, the Unusual Value check, Sources and Submitters `metrics:edit`, building dashboards and taking Snapshots `dashboards:write` (reading Snapshots `dashboards:read`), making, changing and removing the creator's own Alerts `alerts:write` (listing them needs `metrics:read`), making, reading, changing and deleting the creator's own Workflows and their steps `workflows:write` (choosing who approves or who a Tell step tells needs `workflows:people`, programs' keys only), and listing the creator's Questions and Tasks `actions:read`, answering, closing and marking them done `actions:write` and confirming or correcting their own value in a Self-check `values:submit`. There is no tool to approve a value, send it back or make a View Link, and an assistant cannot be given those scopes: Approval is a person's check and a View Link publishes data outside the workspace (`values:approve` and `view-links:write` are for programs' Access Keys only; with such a key `list_view_links` and `revoke_view_link` list and revoke the creator's own links). To compare a running server with the table:
 
@@ -102,6 +102,28 @@ Both servers offer the same Starters (GLOSSARY: Starter), ready-made requests as
 - The read-only tool `get_starter` hands the same steps to an assistant (ticket #1466). Prompt and tool read one table, `STARTERS` in `server.ts`, so they cannot drift apart; the tool's description lists when each fits. Its answer is Ziffr's own text, which the assistant is meant to follow, so it must stay fixed: one argument, a name from `STARTER_NAMES`, and nothing from a Workspace, a Pack, an Extension or the caller in what comes back. `packages/mcp/test/starters.test.ts` checks every name.
 - Arguments come from the client, so treat them like workspace text: each is limited in length (refused with `InvalidParams` when longer), flattened to one line and quoted with `JSON.stringify` inside the text, followed by what to take from it. Quoting makes injected instructions harder to follow, not impossible: the credential's scopes are the limit, so a Starter that changes something always asks the user to confirm first. Keep it that way when you add one, and end its text with the shared safety lines.
 
+## One connection, several Workspaces
+
+A person with several Workspaces connects an assistant once (spec 0089). On the connect page they tick the Workspaces it may use, choose what it may do in each one, and mark one as the **default**. Only the Workspace they were in is ticked at first, with reading only; writing is never pre-ticked. Ziffr makes one Access Key of the kind `assistant` for each ticked Workspace under one connection, so each Workspace has its own scopes, Access Log and end of access, checked on every call against the person's role there.
+
+**What to say.** Name the Workspace in your own words: "how many orders in Sales?", "record 5 orders in Finance". Without a name, a question uses the default.
+
+**The tools.** Only a connection with two or more Workspaces ticked has these; a connection with one Workspace and every Access Key see the tools of the table above, unchanged, with no `workspace` argument.
+
+| What | What it does |
+| --- | --- |
+| `list_workspaces` | Each Workspace of the connection: id, name, the person's role there, whether it works now, whether the connection may change things there, and which is the default. Nothing else, and nothing of Workspaces that were not ticked. |
+| `set_workspace` | Confirms which Workspace a name or id means and answers its id and name. **It stores nothing**: the server keeps no state between calls (many chats share one connection), so it only helps the assistant check a name before it uses the id. |
+| the `workspace` argument, on every tool | A **read** may give a Workspace's name (exact, any case) or id, or leave it out for the default. A name two Workspaces share is refused with both ids. A **change** must give the id: names are set by other people and can change. A change that names none is refused with `Nothing was changed` and the list of Workspaces where the connection may change things, even when only one qualifies. A Workspace the connection does not reach, or whose key has ended, is refused with one answer for every cause; it is never ignored and never run in the default. |
+
+Every answer says which Workspace it comes from: structured answers begin with `in_workspace` (id and name), and other answers with a line `In Workspace "<name>" (<id>):`. A connection with one Workspace has neither. A call never reads or changes two Workspaces, and the `ziffr://metrics/{slug}` resources are read in the default Workspace. If the default's key ends, there is no default until the person picks one in **Connected assistants**; reads that name nothing are then refused with the list of Workspaces.
+
+**Who changes what.** Only the person, signed in to Ziffr, widens what a connection may do or adds a Workspace, under **Connected assistants** (Ziffr refuses an assistant's own call to do either). Ending is per Workspace ("Remove from this assistant", or an Owner revoking that key on the Workspace's **Access Keys** page, where they see only their own Workspace's key) or everywhere (**Disconnect everywhere**, revocation at `/oauth/revoke`, the end date, a replayed code or refresh token). A person Blocked as a User does nothing in any Workspace until unblocked, then the connection works again; removed from one Workspace, only that key ends. Each Workspace's Access Log shows only what was done in that Workspace.
+
+**Claude Code.** With an Access Key (`claude mcp add ... --header "Authorization: Bearer zk_..."`, or `@ziffr/mcp` with `ZIFFR_ACCESS_KEY`) the assistant has one Workspace, the key's, and nothing changes. With the remote address and a sign-in (`/mcp` in Claude Code) it is a connection like Claude.ai's and may have several. A program that needs several Workspaces uses one key for each.
+
+**Why text in one Workspace cannot steer another.** Every change names its Workspace by id, and the id comes from `list_workspaces`, never from words in a result; scopes are per Workspace and capped by the person's role there; no tool reaches two Workspaces; every answer names its Workspace; and the assistant cannot widen its own grant. The Workspace of a call travels inside the server process, never in a header a browser or program could send. See the [threat model](../security/threat-model.md).
+
 ## The remote server
 
 `/mcp` speaks MCP's Streamable HTTP transport, stateless: each `POST` carries MCP messages and gets JSON back; `GET` and `DELETE` answer 405. Every request needs `Authorization: Bearer <credential>`:
@@ -139,4 +161,4 @@ What holds, so an assistant knows what to expect:
 - `resource`, when sent, must be `https://<your ziffr>/mcp`.
 - Registrations are limited per network address and for the Installation; ones never used are forgotten after a day. Client ID Metadata Documents are not offered yet, so clients fall back to registration.
 
-A connection is an Access Key of the kind `assistant`: it ends on its end date, when the person disconnects it or leaves the Workspace, or when an Owner revokes it, and everything it does is in the Access Log.
+A connection holds one Access Key of the kind `assistant` for each Workspace it may use, and each ends on the connection's end date, when the person disconnects it or leaves the Workspace, or when an Owner revokes it, and everything it does is in the Access Log.

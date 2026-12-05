@@ -360,7 +360,19 @@ In the assistant, add a connector with your Ziffr's address followed by `/mcp`, 
 
 Without a Workspace of your own, the page says so: start one, then press Connect in the assistant again.
 
-A connection acts as you, with your current Workspace Role in each Workspace, and sees no more than you do. What it does shows in the Access Log on the **Access Keys** page. A Trial Workspace can have one connected assistant at a time, counted for each Workspace. For now an assistant works only in its Default Workspace. The demo has none.
+A connection acts as you, with your current Workspace Role in each Workspace, and sees no more than you do. What it does shows in the Access Log on the **Access Keys** page. A Trial Workspace can have one connected assistant at a time, counted for each Workspace. With several Workspaces ticked, see [Several Workspaces in one assistant](#several-workspaces-in-one-assistant). The demo has none.
+
+### Several Workspaces in one assistant
+
+Connect once: on **Connect an assistant to Ziffr?** tick every Workspace the assistant may use, tick what it may do in each (reading to begin with), and choose the **Default**. You do not add the connector again for each Workspace.
+
+Then say which Workspace you mean, in your own words:
+
+- "How many orders in Sales?" reads from Sales. Without a name, a question uses the Default.
+- "Record 5 orders in Finance." The assistant must name the Workspace for anything it changes. If it has not, Ziffr refuses and nothing is recorded; the assistant should then ask you or try again with the Workspace. An assistant can only change things in a Workspace where you ticked more than reading.
+- Every answer says which Workspace it comes from. Check the name when you record something.
+
+The assistant cannot add a Workspace or give itself more rights; you do that under [Connected assistants](#connected-assistants). Remove one Workspace from the assistant there, or **Disconnect everywhere**. A tool the assistant already loaded may not show a Workspace you just added until you start a new chat. With an Access Key on your own computer, an assistant has the one Workspace of the key.
 
 ### Working with an assistant
 
