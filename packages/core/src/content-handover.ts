@@ -9,6 +9,7 @@
 // or Audit Log line carries the name of an item, so a private item is never named.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
+import { ServerFault } from "./server-fault";
 import { refuseInDemo } from "./demo";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
@@ -36,7 +37,9 @@ const TABLE = { dashboard: "dashboards", deck: "decks" } as const;
 /** Which of these people are Owners of the Workspace: one lookup for all of them. */
 async function ownersAmong(ws: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner").in("user_id", ids);
+  const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner").in("user_id", ids);
+  // A failed lookup refuses the hand-over; it must never read as "none of them is an Owner".
+  if (error) throw new ServerFault("Ziffr could not check who may hand this over. Try again.");
   return new Set((data ?? []).map((r) => r.user_id as string));
 }
 
