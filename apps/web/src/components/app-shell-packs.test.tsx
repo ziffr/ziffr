@@ -52,7 +52,7 @@ describe("Packs in the sidebar", () => {
     await act(async () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!.click());
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(rows(dialog)).not.toContain("Packs");
-    await act(async () => [...dialog.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Workspace")!.click());
+    await act(async () => [...dialog.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Workspace settings")!.click());
     const more = rows(dialog);
     expect(more.indexOf("Packs")).toBe(more.indexOf("Connectors") + 1);
   });

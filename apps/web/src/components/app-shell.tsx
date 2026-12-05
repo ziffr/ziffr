@@ -5,8 +5,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, Blocks, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
-import { INSTALLATION, MAIN, PhoneAccount, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
+import { Activity, BarChart3, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
+import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
 import { SettingsNav } from "@/components/settings-nav";
@@ -47,6 +47,13 @@ const ICONS: Record<string, React.ReactNode> = {
   "/changes": <Activity aria-hidden />,
   "/settings/usage": <BarChart3 aria-hidden />,
   "/audit": <ScrollText aria-hidden />,
+  "/settings/profile": <UserRound aria-hidden />,
+  "/settings/deliveries": <Mail aria-hidden />,
+  "/settings/alerts": <BellRing aria-hidden />,
+  "/settings/appearance": <Palette aria-hidden />,
+  "/settings/assistants": <Bot aria-hidden />,
+  "/settings/your-webhooks": <Webhook aria-hidden />,
+  "/installation": <ShieldCheck aria-hidden />,
 };
 
 /** The user menu's pages (#529): the person's own pages without My schedule, which has a row of its own, plus Connected assistants. */
@@ -350,8 +357,9 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
   );
 }
 
-/** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Search), Schedule first: the pinned dashboards (#509), Decks,
- * Analyze, the Workspace as one row (Packs is one of its pages) that opens its pages, Help, your own pages, switching, signing out. */
+/** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Search). Pinned dashboards (#509); "Work" (Schedule, Decks,
+ * Analyze); "This Workspace" (the current Workspace, which opens switching, its settings pages with Packs among them, Setup Guide, Help); "You"
+ * (your own pages, Installation settings for admins, Sign out last). Every row has an icon. */
 function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
   const openHelp = useOpenHelp(guide);
@@ -375,25 +383,32 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
           <ul className="mb-2">{pinned.map((p) => link({ href: `/dashboards/${p.id}`, label: p.name }, ICONS["/dashboards"]))}</ul>
         </>
       )}
+      {shownPages.length > 0 && (
+        <>
+          <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">Work</h2>
+          <ul className="mb-2">{shownPages.map((l) => link(l, ICONS[l.href]))}</ul>
+        </>
+      )}
+      <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">This Workspace</h2>
       <ul>
-        {shownPages.map((l) => link(l, ICONS[l.href]))}
+        {account && <PhoneWorkspaceSwitch account={account} />}
         {shownWorkspace.length > 0 && (
           <li>
-            <MenuRow icon={<Building2 aria-hidden />} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>
-              Workspace<ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", pages && "rotate-90")} />
+            <MenuRow icon={<Settings2 aria-hidden />} aria-expanded={pages} aria-controls="more-workspace" onClick={() => setPages(!pages)}>
+              Workspace settings<ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", pages && "rotate-90")} />
             </MenuRow>
-            {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{shownWorkspace.map((l) => link(l))}</ul>}
+            {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{shownWorkspace.map((l) => link(l, ICONS[l.href] ?? <Blocks aria-hidden />))}</ul>}
           </li>
         )}
+        {setup.applies && <li><MenuRow icon={<ListChecks aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openSetup(true); }}>Setup Guide</MenuRow></li>}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
         <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
-        {setup.applies && <li><MenuRow icon={<ListChecks aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openSetup(true); }}>Setup Guide</MenuRow></li>}
       </ul>
       {demoPages && (
         <>
           <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">Your settings</h2>
           <ul>
-            {shownDemo.map((l) => link(l))}
+            {shownDemo.map((l) => link(l, ICONS[l.href]))}
             {/* The guided tour is Home's card now; Leave the demo lives here so nothing floats over the page. */}
             {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
             <li><MenuRow render={<a href="/demo/leave" />} icon={<LogOut aria-hidden />}>Leave the demo</MenuRow></li>
@@ -402,9 +417,11 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
       )}
       {account && (
         <>
-          {yours.length > 0 && <><h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">{account.name}</h2>
-          <ul>{yours.map((l) => link(l))}</ul></>}
-          <PhoneAccount account={account} />
+          <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">You</h2>
+          <ul>
+            {yours.map((l) => link(l, ICONS[l.href]))}
+            <PhoneSignOut />
+          </ul>
         </>
       )}
     </>
