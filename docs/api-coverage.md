@@ -380,6 +380,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
 - `removeInstallationAdmin` (installation-admins.ts): Installation administration
+- `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
+- `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
+- `featureAccess` (feature-access.ts): the gate reads the License, which makes the Installation ID on first read; it changes nothing a person set
+- `assertFeature` (feature-access.ts): a guard over `featureAccess`; it changes nothing itself
 - `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
 - `practiceWorkspaceState` (practice-workspace.ts): what the Installation Settings page shows of an Installation Admin's own Practice Workspace
 - `makePracticeWorkspace` (practice-workspace.ts): Installation administration at the screen; a key never makes a Workspace

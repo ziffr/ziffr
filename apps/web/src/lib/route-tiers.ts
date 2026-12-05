@@ -75,6 +75,7 @@ export const ROUTE_TIERS = {
   "/installation/workspaces/[id]": "desktop-first",
   "/installation/health": "desktop-first",
   "/installation/feature-access": "desktop-first",
+  "/installation/license": "phone-ok",
   "/installation/announcements": "desktop-first",
   "/installation/audit": "desktop-first",
   "/installation/connections": "desktop-first",

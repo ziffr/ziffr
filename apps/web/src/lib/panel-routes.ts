@@ -5,7 +5,7 @@
 import { installationHref } from "@ziffr/core/admin-address";
 
 /** The pages of the panel. */
-export type PanelPageId = "overview" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
+export type PanelPageId = "overview" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "license" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
 
 /** A page: its address under the panel, its words in the navigation and the group it sits in. */
 export type PanelPage = { id: PanelPageId; path: string; label: string; group: string | null };
@@ -22,6 +22,7 @@ export const PANEL_PAGES: readonly PanelPage[] = [
   { id: "messaging-limits", path: "/installation/messaging-limits", label: "Messaging limits", group: "Configure" },
   { id: "announcements", path: "/installation/announcements", label: "Announcements", group: "Configure" },
   { id: "feature-access", path: "/installation/feature-access", label: "Feature access", group: "Configure" },
+  { id: "license", path: "/installation/license", label: "License", group: "Configure" },
   { id: "administrators", path: "/installation/security/administrators", label: "Administrators", group: "Security" },
   { id: "second-factor", path: "/installation/security/second-factor", label: "Second factor", group: "Security" },
   { id: "keys", path: "/installation/security/keys", label: "Encryption and keys", group: "Security" },

@@ -14,6 +14,7 @@ import { billingOwnerOf } from "./billing-owner";
 import { organisationOfWorkspaceId, type OrganisationSummary } from "./organisations";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { LICENSING_ENFORCED } from "./licensing";
+import { pushesCount } from "./license";
 
 /** How a key is read: on or off, or a number (such as the Recipients an Owner may tell). */
 export type FeatureKind = "flag" | "number";
@@ -175,7 +176,8 @@ const asRaw = (v: unknown): Raw | null => (typeof v === "boolean" || typeof v ==
 /** One account's access to a key, as Ziffr Cloud pushed it. Without Ziffr Cloud every feature is on. */
 export async function accountFeatureAccess(accountId: string, key: string, now = new Date()): Promise<FeatureAccess> {
   featureDefinition(key);
-  if (!cloudEnabled()) return withoutCloud(key, now);
+  // Pushed values count only while the operator gate allows it (license.ts: pushesCount); otherwise the free defaults decide.
+  if (!cloudEnabled() || !(await pushesCount(now))) return withoutCloud(key, now);
   const payer = await payerOf(accountId);
   const [acct, over] = await Promise.all([
     db().from("feature_access_accounts").select("size").eq("person_id", payer).maybeSingle(),
@@ -212,6 +214,7 @@ async function organisationMayHoldPlan(organisationId: string): Promise<boolean>
  * for it. Reads no Workspace data. */
 export async function organisationFeatureAccess(organisationId: string, key: string, now = new Date()): Promise<FeatureAccess | null> {
   featureDefinition(key);
+  if (!(await pushesCount(now))) return null;
   // The implicit Organisation (and any holding the demo) never holds a plan, even if a row somehow exists.
   if (!(await organisationMayHoldPlan(organisationId))) return null;
   const [org, over] = await Promise.all([
@@ -228,7 +231,7 @@ export async function organisationFeatureAccess(organisationId: string, key: str
 export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
   featureDefinition(key);
   // Without Ziffr Cloud every feature is on (while LICENSING_ENFORCED is false), whether or not the Workspace has an Owner.
-  if (!cloudEnabled()) return withoutCloud(key, now);
+  if (!cloudEnabled() || !(await pushesCount(now))) return withoutCloud(key, now);
   // Every Workspace of an Organisation gets the Organisation's Feature Access once Ziffr Cloud pushed one for it (spec 0086 step 2);
   // until then the Billing Owner's account below still decides, so nothing changes before Ziffr Cloud pushes by Organisation.
   // Not for the demo or a Practice Workspace (spec 0063): they keep the Billing Owner rule, whatever plan their Organisation has.
