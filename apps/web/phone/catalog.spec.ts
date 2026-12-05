@@ -18,7 +18,7 @@ test("tapping a Metric Catalog card opens its form", async ({ page, context, bas
     const name = (await card.locator("div").first().innerText()).trim();
     await card.tap();
     // The form starts afresh from the chosen example: its Name is the example's.
-    await expect(page.getByRole("combobox")).toHaveValue(name);
+    await expect(page.locator('input[name="name"]')).toHaveValue(name);
     await expect(page.getByRole("dialog")).toBeHidden();
   }
 });
