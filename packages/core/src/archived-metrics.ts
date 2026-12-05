@@ -13,6 +13,7 @@ import { recordVersion } from "./versions";
 import { visibleMetricIds } from "./access";
 import { allRows, getMetrics } from "./workspace-data";
 import { limitReachedFrom, syncDefaultLimit } from "./workspace-limits";
+import { refreshMetricLimitsOfWorkspace } from "./metric-limit-grants";
 import { refuseSeededOne } from "./demo-visitor-metrics";
 
 /** What a Source answers for a value sent to an Archived Metric, in the same words everywhere. */
@@ -111,6 +112,8 @@ export async function restoreMetric(actor: Actor, metricId: number, origin: { ac
   if (!m.archived_at) return { restored: false };
   // Bringing it back counts again: the trigger checks the Workspace Limit against the default in effect.
   await syncDefaultLimit();
+  // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).
+  await refreshMetricLimitsOfWorkspace(actor.workspaceId);
   const { data, error } = await db().from("metrics").update({ archived_at: null, archived_by: null })
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).not("archived_at", "is", null).select("id");
   const reached = await limitReachedFrom(error, actor.workspaceId);

@@ -6,8 +6,8 @@ import { FEATURES } from "@ziffr/core/feature-access";
 const plain = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\u0000-\u001f\u007f<>]+$/, "Plain text only.");
 const keys = Object.keys(FEATURES) as [keyof typeof FEATURES, ...(keyof typeof FEATURES)[]];
 const Key = z.enum(keys);
-const Value = z.union([z.boolean(), z.number().int().min(0).max(1_000_000_000)]);
-// A key's value must be of the key's kind: a flag takes true or false, a number a whole number.
+const Value = z.union([z.boolean(), z.number().int().min(-1).max(1_000_000_000)]);
+// A key's value must be of the key's kind: a flag takes true or false, a number a whole number from 0 (none allowed) up, or -1 (no limit).
 // The Catalogue version a push was computed from (spec 0087): optional, so an older caller keeps working.
 const Catalogue = z.number().int().min(1).max(1_000_000_000).nullable().optional();
 const fits = (key: keyof typeof FEATURES, value: boolean | number) => (FEATURES[key].kind === "flag" ? typeof value === "boolean" : typeof value === "number");

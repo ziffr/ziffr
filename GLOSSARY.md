@@ -606,7 +606,7 @@ A value with a range that is set one level at a time, each level only going down
 _Avoid_: Quota, preference, cap
 
 **Workspace Limit**:
-The most Metrics a Workspace may hold, Archived Metrics not counted, set for it by an Installation Admin or by Ziffr Cloud, or else the Installation's default; without any there is no limit, as on most self-hosted Installations. A Workspace over it keeps everything working and keeps collecting values; only new Metrics wait, after 14 days with room for 10 % more; those 14 days come at most once in 90 days.
+The most Metrics a Workspace may hold, Archived Metrics not counted, set for it by an Installation Admin or by Ziffr Cloud (with a Size or a Feature Access value, where -1 means no limit), or else the Installation's default; without any there is no limit, as on most self-hosted Installations. A limit Ziffr Cloud grants replaces one it set on the Workspace before; one an Installation Admin sets can only lower it. A Workspace over it keeps everything working and keeps collecting values; only new Metrics wait, after 14 days with room for 10 % more; those 14 days come at most once in 90 days.
 _Avoid_: Quota, cap, plan (for the number of Workspaces or people say Workspace Allowance or People Allowance)
 
 **Size**:
