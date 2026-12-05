@@ -226,6 +226,12 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
+- `writeOfferedCanvas` (offered-canvas.ts): puts an Offered Metric on a person's own Analysis Canvas; a canvas is for a person, a key and a Guest are refused (spec 0088 ticket 9)
+- `removeOfferedFromCanvas` (offered-canvas.ts): takes an Offered Metric off a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)
+- `clearOfferedCanvas` (offered-canvas.ts): clears the offered rows of a person's own canvas when they set it; a canvas is for a person only (spec 0088 ticket 9)
+- `markOfferedExplained` (offered-canvas.ts): the mark of the one to explain on a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)
+- `offeredCanvasView` (offered-canvas.ts): what the Analyze page draws of Offered Metrics for a signed-in member; programs name no Offered Metric (spec 0088 ticket 9)
+- `offeredForPicker` (offered-canvas.ts): the Offered Metrics the picker may read for a signed-in member, as `member`; a key reads none (spec 0088 ticket 9)
 - `saveSlideLayout` (templates.ts): saving and managing templates and slide layouts
 - `saveDeckTemplate` (templates.ts): saving and managing templates and slide layouts
 - `saveWorkflowTemplate` (templates.ts): saving and managing templates and slide layouts
