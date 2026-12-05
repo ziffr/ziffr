@@ -3,7 +3,7 @@
 // key. A secret value is sealed before it is stored and never comes back: the page learns that it is set and at
 // most its last four characters. A value set on the server wins and cannot be changed here. Every change is in the
 // Installation's audit by the setting's name, never its value.
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
 import { slideEditorLicenseKey } from "./slide-editor-license";
 import { db } from "./db";
@@ -319,7 +319,7 @@ export async function installationSettingsView(actor: InstallationActor): Promis
  * other sections, settings the server sets, values that fail their check, and a secret without ZIFFR_SECRETS_KEY.
  * Nothing is stored unless every value passes. Installation Admins only. */
 export async function saveInstallationSettings(actor: InstallationActor, section: string, input: Record<string, string | null>): Promise<SaveOutcome> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const sec = SETTINGS_SECTIONS.find((s) => s.id === section);
   if ((sec?.id === "trials" || sec?.id === "trial_limits") && !hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
   if (!sec?.ready || (sec.id === "teams" && !teamsPreview())) throw new Error("This section cannot be set up here yet.");

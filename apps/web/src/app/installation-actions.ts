@@ -48,6 +48,8 @@ async function run(f: (actor: admins.InstallationActor) => Promise<string | void
     if (said && typeof said === "object") return { ok: true, ...(said.notice ? { message: said.notice } : {}), ...(said.warning ? { warning: said.warning } : {}) };
     return said ? { ok: true, message: said } : { ok: true };
   } catch (e) {
+    // A code older than 10 minutes (an Installation Admin already): say what to do, not "Not found" (spec 0084 B5).
+    if (e instanceof admins.StaleSecondFactor) return { error: e.message };
     // Not an Installation Admin: the same answer as for a page that is not there.
     if (e instanceof Forbidden) return { error: "Not found." };
     return { error: forPeople(e) ?? unforeseen(e) };

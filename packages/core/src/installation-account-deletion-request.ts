@@ -27,7 +27,7 @@ export const ACCOUNT_DELETION_REQUESTS_PER_HOUR = 10;
  * yourself, for a person who owns a Workspace (they hand it over or delete it first), and when the person cannot be told by
  * email. Audited by id. */
 export async function requestUserAccountDeletion(actor: InstallationActor, userId: unknown, typedAddress: unknown, transport?: MailTransport): Promise<{ runAt: string }> {
-  await actingAdmin(actor);
+  await actingAdmin(actor, { fresh: true });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Refused("There is no such User any more.");
   const { data: person, error } = await db().from("profiles").select("id, email, contact_workspace, made_up_in").eq("auth_user_id", userId).maybeSingle();
   if (error) throw new Error(FAILED);

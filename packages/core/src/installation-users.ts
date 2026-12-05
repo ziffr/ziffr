@@ -129,7 +129,7 @@ const REFUSED: Record<string, string> = {
 };
 
 async function userAction(actor: InstallationActor, userId: string, action: "block" | "unblock" | "sign_out"): Promise<void> {
-  const me = await actingAdmin(actor);
+  const me = await actingAdmin(actor, { fresh: action === "block" });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Error(REFUSED.gone);
   // Decided and done in one database step under a lock, with its line in the Installation's audit: the database checks
   // again that the actor is still an Installation Admin and that the User is none.

@@ -8,7 +8,7 @@ import { db } from "./db";
 import { isAddress } from "./mail";
 import { installationHref } from "./admin-address";
 import { wellFormed } from "./announcement-rules";
-import { adminMfaSetting, secondFactorState, type Assurance } from "./admin-second-factor-rules";
+import { adminMfaSetting, codeIsFresh, secondFactorState, type Assurance } from "./admin-second-factor-rules";
 import { auditAddress } from "./installation-address";
 
 /** A signed-in person acting on the Installation, outside any Workspace. Every function here checks who they are. */
@@ -75,6 +75,19 @@ export async function assertInstallationAdmin(actor: InstallationActor): Promise
   if (error || (data && new Date(data as string).getTime() > Date.now())) throw new Forbidden("The Installation pages are locked for a while.");
 }
 
+/** Refused because the last code is older than 10 minutes: the page asks for a new code, the action is then repeated. */
+export class StaleSecondFactor extends Forbidden {}
+/** The words a person sees when a code is too old (the Second factor page takes a new one; nothing typed is lost there). */
+export const STALE_CODE_WORDS = "For this, give a new code first: open Security, Second factor, give a code, then do it again.";
+
+/** For destructive actions (delete, close, reopen, block, trial and limit changes, Announcements, settings, admins): as
+ * `assertInstallationAdmin`, and where the Second Factor is required also a code verified in the last 10 minutes. The time comes
+ * from the signed session, never from a browser (spec 0084 B5). Where it is off, nothing more is asked. */
+export async function assertFreshInstallationAdmin(actor: InstallationActor): Promise<void> {
+  await assertInstallationAdmin(actor);
+  if (!codeIsFresh(actor.assurance, adminMfaSetting())) throw new StaleSecondFactor(STALE_CODE_WORDS);
+}
+
 /** Whether the Installation has an Installation Admin: someone added on the page, or addresses named on the server.
  * While it has none, a setup code waits in the server log. */
 export async function installationClaimed(): Promise<boolean> {
@@ -131,8 +144,9 @@ export async function claimInstallation(actor: InstallationActor, code: string):
 
 /** What a database operation of an Installation Admin needs of the one acting: their name, and whether they are one
  * because the server names their address. Refuses anyone who is not an Installation Admin. */
-export async function actingAdmin(actor: InstallationActor): Promise<{ name: string; onServer: boolean }> {
-  await assertInstallationAdmin(actor);
+export async function actingAdmin(actor: InstallationActor, opts: { fresh?: boolean } = {}): Promise<{ name: string; onServer: boolean }> {
+  if (opts.fresh) await assertFreshInstallationAdmin(actor);
+  else await assertInstallationAdmin(actor);
   const me = await personOf(actor.personId);
   return { name: me?.name ?? "Someone", onServer: Boolean(me?.auth_user_id && me.email && serverAdminAddresses().includes(me.email.toLowerCase())) };
 }
@@ -157,7 +171,7 @@ export async function installationAdmins(actor: InstallationActor): Promise<Inst
 
 /** Adds an Installation Admin by the address of a person who has signed in to this Installation before. */
 export async function addInstallationAdmin(actor: InstallationActor, email: string): Promise<void> {
-  const me = await actingAdmin(actor);
+  const me = await actingAdmin(actor, { fresh: true });
   const address = String(email ?? "").trim().toLowerCase();
   if (!isAddress(address)) throw new Error("Enter one email address.");
   const { data: person } = await db().from("profiles").select("id, name").eq("email", address).not("auth_user_id", "is", null).maybeSingle();
@@ -175,7 +189,7 @@ export async function addInstallationAdmin(actor: InstallationActor, email: stri
 /** Removes an Installation Admin added on the page, yourself included, but never the last one. Those the server
  * names stay until the server's settings change. */
 export async function removeInstallationAdmin(actor: InstallationActor, personId: string): Promise<void> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const id = String(personId ?? "").slice(0, 64);
   const person = await personOf(id);
   const named = serverAdminAddresses();

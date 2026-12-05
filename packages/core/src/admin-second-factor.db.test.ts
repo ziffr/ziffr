@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { assertInstallationAdmin, recordInstallationEvent, installationEvents } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, installationEvents, StaleSecondFactor } from "./installation-admins";
 import { beginSecondFactorAttempt, clearOldAuditAddresses, secondFactorStatus } from "./admin-second-factor";
 
 let before: { person_id: string; added_by: string | null; added_at: string }[] = [];
@@ -38,6 +38,23 @@ async function admin() {
   expect((await db().from("installation_admins").insert({ person_id: id })).error).toBeNull();
   return id;
 }
+
+describe("assertFreshInstallationAdmin (spec 0084 B5)", () => {
+  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date(Date.now() - 11 * 60_000).toISOString() };
+  it("refuses a code older than 10 minutes and one never given, and takes a new one", async () => {
+    const a = await admin();
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: old })).rejects.toBeInstanceOf(StaleSecondFactor);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: { ...old, lastVerifiedAt: null } })).rejects.toBeInstanceOf(StaleSecondFactor);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: aal1 })).rejects.toBeInstanceOf(Forbidden);
+    await expect(assertFreshInstallationAdmin({ personId: `t-${randomUUID()}`, assurance: aal2 })).rejects.toBeInstanceOf(Forbidden);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: aal2 })).resolves.toBeUndefined();
+  });
+  it("asks for nothing more where the second factor is off", async () => {
+    const a = await admin();
+    process.env.ZIFFR_ADMIN_MFA = "off";
+    await expect(assertFreshInstallationAdmin({ personId: a })).resolves.toBeUndefined();
+  });
+});
 
 describe("assertInstallationAdmin with a second factor required", () => {
   it("gives nothing to a non-admin, a session without a factor, or one at aal1", async () => {

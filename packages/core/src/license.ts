@@ -6,7 +6,7 @@
 // Fail safe: a refusal or any read error means "no License here", so the next source decides; it never means "everything on".
 import { db } from "./db";
 import { cloudEnabled } from "./cloud-api";
-import { assertInstallationAdmin, recordInstallationEvent, recordServiceEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, recordServiceEvent, type InstallationActor } from "./installation-admins";
 import {
   GRACE_SECONDS, LICENSE_REFUSALS, graceEndsAt, grantInput, licenseHash, licensePhase, verifyLicense, verifyLicenseStatic,
   type LicenseClaims, type LicenseRefusal, type StaticContext,
@@ -114,7 +114,7 @@ const day = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 /** Installs a License file an Installation Admin uploaded. Refuses (and changes nothing) any file the verifier refuses, and says
  * why; the same file again is a no-op. Every outcome but "unchanged" is a line in the Installation's audit (never the file's text). */
 export async function installLicense(actor: InstallationActor, text: string): Promise<InstallResult> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const ctx = await context();
   const row = await readRow();
   const verdict = verifyLicense(text, {

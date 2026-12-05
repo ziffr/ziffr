@@ -28,6 +28,7 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
         {!factorId && setting === "off" && (
           <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) setError(r.error); else setEnrolment(r); })}>Set up an authenticator app</Button>
         )}
+        {factorId && setting === "required" && <NewCode factorId={factorId} />}
         {error && <p role="alert" className="text-destructive">{error}</p>}
       </section>
     );
@@ -74,5 +75,34 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
       )}
       {error && <p id="sf-error" role="alert" className="text-sm text-destructive">{error}</p>}
     </section>
+  );
+}
+
+/** A new code on request: destructive actions need one given in the last 10 minutes (spec 0084 B5). The server records the time. */
+function NewCode({ factorId }: { factorId: string }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await giveSecondFactorCode(factorId, code, false);
+          if ("error" in r) { setError(r.error); setCode(""); return; }
+          setError(null); setCode("");
+          toast.success("Code accepted. It counts for 10 minutes.");
+          router.refresh();
+        });
+      }}
+    >
+      <label className="min-w-0 flex-1 text-xs text-muted-foreground">New code for deleting, closing and other changes
+        <Input value={code} onChange={(e) => { setCode(e.target.value); setError(null); }} inputMode="numeric" autoComplete="one-time-code" maxLength={10} spellCheck={false} placeholder="123456" className="mt-1 font-mono text-base" />
+      </label>
+      <Button type="submit" variant="outline" disabled={pending || code.replace(/\D/g, "").length < 6}>Give code</Button>
+      {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+    </form>
   );
 }
