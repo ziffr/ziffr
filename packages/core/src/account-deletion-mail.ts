@@ -33,21 +33,24 @@ async function send(to: string, subject: string, paragraphs: string[], button?: 
   await sendMail({ to, subject, text, html: ziffrEmailHtml({ text, ...(button ? { action: button } : {}), preheader: paragraphs[0].slice(0, 120), sentBy }), ...(button ? { action: button } : {}) }, null, transport);
 }
 
-/** Tells the person their account will be deleted on `runAt`, how to keep it and what to save first. Never throws. */
-export async function mailDeletionConfirmed(personId: string, runAt: string, path: "now" | "later", transport?: MailTransport): Promise<void> {
+/** Tells the person their account will be deleted on `runAt`, how to keep it and what to save first. True when it went; never throws. */
+export async function mailDeletionConfirmed(personId: string, runAt: string, path: "now" | "later", transport?: MailTransport, byAdmin = false): Promise<boolean> {
   try {
     const to = await addressOf(personId);
-    if (!to || !(await mailOn())) return;
+    if (!to || !(await mailOn())) return false;
     const url = `${await site()}/settings/profile`;
     const when = path === "later" ? `on ${day(runAt)}` : "within the next few minutes";
     await send(to, "Your Ziffr account will be deleted", [
-      `You asked to delete your Ziffr account. It will be deleted ${when}.`,
+      // An operator's request is told as that, without naming the Installation Admin.
+      byAdmin ? `An Installation Admin of this Ziffr asked to delete your account. It will be deleted ${when}.` : `You asked to delete your Ziffr account. It will be deleted ${when}.`,
       "Until then everything works as before. If you change your mind, open the link below and choose Keep my account; nothing is deleted then.",
       "To keep a copy of numbers you entered, ask the Owner of your Workspace for a Workspace Export before that day. After it, your sign-in and your details are gone and cannot be brought back.",
-      "If you did not ask for this, choose Keep my account at once.",
+      byAdmin ? "If you do not want this, choose Keep my account at once." : "If you did not ask for this, choose Keep my account at once.",
     ], { label: "Keep my account", url }, transport);
+    return true;
   } catch {
     console.error("Account deletion: the confirmation email was not sent"); // never the error text: it may hold the address
+    return false;
   }
 }
 
@@ -79,7 +82,7 @@ export async function sendDeletionReminders(transport?: MailTransport): Promise<
 }
 
 /** Tells the person the job did not delete their account, and what to do. Never throws. */
-export async function mailDeletionRefused(personId: string, why: "owns_workspace" | "only_admin", transport?: MailTransport, done?: { signedOut: boolean; removedFrom: number }): Promise<void> {
+export async function mailDeletionRefused(personId: string, why: "owns_workspace" | "only_admin", transport?: MailTransport, done?: { signedOut: boolean; removedFrom: number }, byAdmin = false): Promise<void> {
   try {
     const to = await addressOf(personId);
     if (!to || !(await mailOn())) return;
@@ -87,7 +90,7 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
       ? "You own a Workspace. Hand it over to another Owner, or delete it, and then ask again."
       : "You are the only Installation Admin and other people use this Installation. Add another Installation Admin, and then ask again.";
     await send(to, "Your Ziffr account was not deleted", [
-      "You asked to delete your Ziffr account, but it has not been deleted.",
+      byAdmin ? "An Installation Admin asked to delete your Ziffr account, but it has not been deleted." : "You asked to delete your Ziffr account, but it has not been deleted.",
       what,
       // Worded from what happened: a run that stopped part-way has already signed the person out or removed them somewhere.
       done && (done.removedFrom > 0 || done.signedOut)

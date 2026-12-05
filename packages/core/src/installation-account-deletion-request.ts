@@ -1,0 +1,85 @@
+// An Installation Admin asks to delete a person's account (spec 0084 ticket B11; spec 0071; GLOSSARY: Deleted person,
+// Installation Admin). It is the person's own request on the same rules and the same job (account-deletion.ts): seven days
+// that nothing shortens, the person emailed at once and the day before, Keep my account cancels it, and the job decides
+// again on the day. There is no second deletion path here: this only writes the request row the person's own confirmation
+// writes, with a flag that an Installation Admin made it. Account facts only; no Workspace's content is read.
+// Security: only an Installation Admin (the page's list or the server's); refused for any Installation Admin and for
+// yourself; the address typed must be the person's own; fails closed when the person cannot be told or the audit line cannot
+// be written (the request is then taken back).
+import { createHash, randomBytes } from "node:crypto";
+import { DELETION_WAIT_DAYS, planFor } from "./account-deletion";
+import { mailDeletionConfirmed } from "./account-deletion-mail";
+import { Refused } from "./actor";
+import { db } from "./db";
+import { actingAdmin, recordInstallationEvent, recordInstallationEventStrict, serverAdminAddresses, type InstallationActor } from "./installation-admins";
+import { mailOn, type MailTransport } from "./mail";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FAILED = "That did not work. Try again.";
+
+/** Requests one Installation Admin may make in an hour: the typed address stops a slip, this stops a flood. */
+export const ACCOUNT_DELETION_REQUESTS_PER_HOUR = 10;
+
+/** Asks to delete a User's account (by their sign-in id), after the admin typed the User's address. The day is always seven
+ * days away, never sooner; the person is emailed and may choose Keep my account. Refused for any Installation Admin, for
+ * yourself, for a person who owns a Workspace (they hand it over or delete it first), and when the person cannot be told by
+ * email. Audited by id. */
+export async function requestUserAccountDeletion(actor: InstallationActor, userId: unknown, typedAddress: unknown, transport?: MailTransport): Promise<{ runAt: string }> {
+  await actingAdmin(actor);
+  if (typeof userId !== "string" || !UUID.test(userId)) throw new Refused("There is no such User any more.");
+  const { data: person, error } = await db().from("profiles").select("id, email, contact_workspace, made_up_in").eq("auth_user_id", userId).maybeSingle();
+  if (error) throw new Error(FAILED);
+  if (!person || person.contact_workspace || person.made_up_in) throw new Refused("There is no such User any more.");
+  const personId = String(person.id);
+  if (personId === actor.personId) throw new Refused("Delete your own account from your account page.");
+  const address = String(person.email ?? "");
+  if (!address) throw new Refused("This person has no email address, so they cannot be told. Nothing was requested.");
+  if (serverAdminAddresses().includes(address.toLowerCase())) throw new Refused("The server names this person an Installation Admin. Change the server's settings first.");
+  const { data: isAdmin, error: adminUnread } = await db().from("installation_admins").select("person_id").eq("person_id", personId).maybeSingle();
+  if (adminUnread) throw new Error(FAILED);
+  if (isAdmin) throw new Refused("This person is an Installation Admin. Remove them as Installation Admin first.");
+  if (typeof typedAddress !== "string" || typedAddress.length > 320 || typedAddress.trim().toLowerCase() !== address.toLowerCase()) throw new Refused("Type the User's email address exactly to confirm.");
+  const plan = await planFor(personId);
+  if (plan.owned.length) throw new Refused(`This person owns ${plan.owned.map((w) => `"${w.name}"`).join(", ")}. They hand it over to another Owner or delete it first; until then no deletion can be requested.`);
+  if (plan.blocked) throw new Refused("This person cannot be deleted now.");
+  if (!(await mailOn())) throw new Refused("Email is not set up here, so the person cannot be told. Nothing was requested.");
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  const { count, error: counted } = await db().from("installation_audit_events").select("id", { count: "exact", head: true }).eq("actor_id", actor.personId.slice(0, 64)).eq("kind", "user.deletion_requested").gte("at", since);
+  if (counted) throw new Error(FAILED);
+  if ((count ?? 0) >= ACCOUNT_DELETION_REQUESTS_PER_HOUR) throw new Refused(`At most ${ACCOUNT_DELETION_REQUESTS_PER_HOUR} requests an hour. Try again later.`);
+
+  const now = new Date();
+  const runAt = new Date(now.getTime() + DELETION_WAIT_DAYS * 86_400_000).toISOString();
+  // No code is ever emailed for this request: the row holds the hash of random bytes nobody knows, and a code that has ended.
+  const request = { path: "later", confirmed_at: now.toISOString(), run_at: runAt, run_started_at: null, refused: null, reminder_sent_at: null, requested_by_admin: true };
+  const noCode = { code_hash: createHash("sha256").update(randomBytes(32)).digest("hex"), code_expires_at: new Date(now.getTime() - 1000).toISOString(), tries: 0 };
+  const waiting = () => new Refused("This person's account is already waiting to be deleted.");
+  const { data: existing, error: read } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
+  if (read) throw new Error(FAILED);
+  if (existing?.confirmed_at) throw waiting();
+  if (!existing) {
+    // Two requests at once hit the primary key: the second is refused as waiting.
+    const { error: ins } = await db().from("account_deletions").insert({ person_id: personId, asked_at: now.toISOString(), codes_sent: 0, codes_since: now.toISOString(), ...noCode, ...request });
+    if (ins) throw ins.code === "23505" ? waiting() : new Error(FAILED);
+  } else {
+    // Only a row still not confirmed: a confirmation of their own that lands in between wins, and this is refused.
+    const { data: taken, error: upd } = await db().from("account_deletions").update({ ...noCode, ...request }).eq("person_id", personId).is("confirmed_at", null).select("person_id");
+    if (upd) throw new Error(FAILED);
+    if (!taken?.length) throw waiting();
+  }
+  // Taking the request back: only the one made here (the same confirmation time, still an Installation Admin's), never a
+  // person's own confirmation or a run that has started.
+  const takeBack = async () => { await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, requested_by_admin: false }).eq("person_id", personId).eq("confirmed_at", now.toISOString()).eq("requested_by_admin", true).is("run_started_at", null); };
+  try {
+    await recordInstallationEventStrict(actor.personId, "user.deletion_requested", personId);
+  } catch {
+    await takeBack();
+    throw new Refused("Ziffr could not record the request, so nothing was requested.");
+  }
+  if (!(await mailDeletionConfirmed(personId, runAt, "later", transport, true))) {
+    await takeBack();
+    await recordInstallationEvent(actor.personId, "user.deletion_request_withdrawn", personId);
+    throw new Refused("The person could not be told by email, so nothing was requested.");
+  }
+  return { runAt };
+}
