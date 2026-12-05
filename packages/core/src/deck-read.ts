@@ -96,7 +96,8 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   const seen = new Set(full.metrics.map((m) => m.id));
   // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
   // (or never reached this person) the slide is left out whole, as for a Metric they do not see.
-  const off = await offeredForDeck(actor, listed);
+  // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
+  const off = await offeredForDeck(actor, listed, actor.role === "guest" ? "beyond" : "member");
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
   const slides = sent.filter((s) => s.metrics.every((m) => seen.has(m) || offeredNow.has(m)));
   const kept = { ...description, slides };

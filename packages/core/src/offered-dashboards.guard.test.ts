@@ -10,6 +10,7 @@ const ALLOWED = new Set([
   "packages/core/src/offered-metrics.ts",
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
+  "packages/core/src/offered-beyond.ts", // beyond members (spec 0088 ticket 7): links and Deck shares read as `beyond` only, through the switch
   "packages/core/src/offered-copies.ts", // copies (spec 0088 ticket 6): who keeps offered numbers in a Snapshot, how a Deck reads them live
   "packages/core/src/snapshots.ts", // type of a kept tile only; the readers of a person alone put offered numbers back (offeredKeptFor)
   "packages/core/src/types.ts", // the type of the block only
@@ -21,7 +22,7 @@ const ALLOWED = new Set([
 const EXEMPT = new Set([
   "packages/core/src/offers.ts",
   "packages/core/src/accepts-offers.ts",
-  "apps/web/src/app/metrics/[slug]/offer-actions.ts",
+  "apps/web/src/app/offer-actions.ts",
 ]);
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -41,10 +42,19 @@ describe("who may read Offered Metrics", () => {
     expect(users.filter((f) => !ALLOWED.has(f))).toEqual([]);
   });
 
-  it("only Snapshots, Decks (read and make) import the copy rules, and no link or share builder does", () => {
+  it("only Snapshots, Decks (read and make) and the beyond-members readers import the copy rules; no other link or share builder does", () => {
     const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
       .filter((f) => /offered-copies/.test(readFileSync(f, "utf8")))
       .map((f) => relative(root, f));
-    expect(users.filter((f) => !["packages/core/src/snapshots.ts", "packages/core/src/deck-read.ts", "packages/core/src/deck-write.ts", "packages/core/src/offered-copies.ts"].includes(f))).toEqual([]);
+    expect(users.filter((f) => !["packages/core/src/snapshots.ts", "packages/core/src/deck-read.ts", "packages/core/src/deck-write.ts", "packages/core/src/offered-copies.ts",
+      // Spec 0088 ticket 7: a link reads copies and Decks only as `beyond` (switch on at copy time and now), through these two.
+      "packages/core/src/offered-beyond.ts", "packages/core/src/view-links.ts"].includes(f))).toEqual([]);
+  });
+
+  it("only the link and share builders import the beyond-members readers", () => {
+    const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
+      .filter((f) => /offered-beyond/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(root, f));
+    expect(users.filter((f) => !["packages/core/src/offered-beyond.ts", "packages/core/src/view-links.ts"].includes(f))).toEqual([]);
   });
 });

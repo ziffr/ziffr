@@ -22,7 +22,8 @@ import { assertSeesMetrics } from "./sharing";
 
 /** One tile of an Offered Metric as a Dashboard draws it. Words on screen: "Not available", "No longer available". */
 export type OfferedTile =
-  | { state: "available"; metric: OfferedMetric }
+  // `beyond` is set only on a tile a COPY kept (spec 0088 D5): the Offer's switch was on when the copy was made. Never on a live tile.
+  | { state: "available"; metric: OfferedMetric; beyond?: true }
   | { state: "not_available" }
   | { state: "no_longer_available" };
 

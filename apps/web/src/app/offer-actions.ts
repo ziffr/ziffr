@@ -6,7 +6,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { refuseInDemo } from "@ziffr/core/demo";
-import { makeOffer as coreMakeOffer, withdrawOffer as coreWithdrawOffer } from "@ziffr/core/offers";
+import { makeOffer as coreMakeOffer, setOfferBeyondMembers, withdrawOffer as coreWithdrawOffer } from "@ziffr/core/offers";
 
 /** Offers a Metric to another Workspace of the Organisation that accepts Offers. */
 export async function makeOffer(metricId: number, targetWorkspaceId: string) {
@@ -27,6 +27,19 @@ export async function withdrawOffer(offerId: string) {
     const actor = await currentActor();
     refuseInDemo(actor, "offer-actions:withdrawOffer");
     const done = await coreWithdrawOffer(actor, offerId);
+    revalidatePath("/metrics", "layout");
+    return done;
+  });
+}
+
+/** Switches whether people outside the target Workspace's members may see an Offer's number (View Links, Guests, Decks shared by
+ * link, API and keys). The core checks who may and the ids, and records it in both Audit Logs in one step. */
+export async function setOfferBeyond(offerId: string, on: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "offer-actions:setOfferBeyond");
+    if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
+    const done = await setOfferBeyondMembers(actor, offerId, on);
     revalidatePath("/metrics", "layout");
     return done;
   });
