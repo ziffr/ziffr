@@ -59,17 +59,40 @@ describe("/api/cloud/v2/organisations", () => {
     }
   });
 
+  it("stores the Catalogue version of a push and the four limit keys, reads them back, and still takes an old caller (spec 0087)", async () => {
+    const w = await workspace("Hosted catalogue"); cleanups.push(w.cleanup);
+    const org = await organisationIdOf(w.id);
+    process.env.ZIFFR_CLOUD_KEY = KEY;
+    const path = `/api/cloud/v2/organisations/${org}/feature-access`;
+    const limits = ["workspaces", "workspace_metrics", "metric_pool", "people"].map((key) => ({ key, value: 7, reason: "Catalogue", endsAt: null }));
+    const put = await putAccess(signed("PUT", path, JSON.stringify({ size: null, catalogue: 12, overrides: limits })), ctx(org));
+    expect(put.status).toBe(200);
+    const read = await (await readAccess(signed("GET", path), ctx(org))).json();
+    expect(read).toMatchObject({ set: true, catalogue: 12 });
+    expect(read.overrides.map((o: { key: string }) => o.key).sort()).toEqual(["metric_pool", "people", "workspace_metrics", "workspaces"]);
+    const all = await (await reconcile(signed("GET", "/api/cloud/v2/feature-access?limit=100"), noParams)).json();
+    expect(all.items.find((i: { organisation: string }) => i.organisation === org)).toMatchObject({ catalogue: 12 });
+    // A caller that sends no version still works; the version is then not given. A bad version and an unknown key are 400 and change nothing.
+    expect((await putAccess(signed("PUT", path, JSON.stringify({ size: null, overrides: [] })), ctx(org))).status).toBe(200);
+    expect(await (await readAccess(signed("GET", `${path}?again=1`), ctx(org))).json()).toMatchObject({ catalogue: null, overrides: [] });
+    for (const bad of [{ catalogue: 0 }, { catalogue: 1.5 }, { catalogue: "3" }, { catalogue: 2_000_000_000 }]) {
+      expect((await putAccess(signed("PUT", path, JSON.stringify({ size: null, overrides: [], ...bad })), ctx(org))).status).toBe(400);
+    }
+    expect((await putAccess(signed("PUT", path, JSON.stringify({ size: null, catalogue: 3, overrides: [{ key: "seats", value: 1, reason: "x", endsAt: null }] })), ctx(org))).status).toBe(400);
+    expect(await (await readAccess(signed("GET", `${path}?again=2`), ctx(org))).json()).toMatchObject({ catalogue: null });
+  });
+
   it("sets, reads and reconciles an Organisation's Feature Access, and writes nothing for an unknown one", async () => {
     const w = await workspace("Hosted customer"); cleanups.push(w.cleanup);
     const org = await organisationIdOf(w.id);
     process.env.ZIFFR_CLOUD_KEY = KEY;
     const path = `/api/cloud/v2/organisations/${org}/feature-access`;
-    expect(await (await readAccess(signed("GET", path), ctx(org))).json()).toEqual({ organisation: org, set: false, size: null, overrides: [] });
+    expect(await (await readAccess(signed("GET", path), ctx(org))).json()).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null });
     const body = JSON.stringify({ size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
     const put = await putAccess(signed("PUT", path, body), ctx(org));
     expect(put.status).toBe(200);
     expect(await put.json()).toMatchObject({ organisation: org, set: true, overrides: [{ key: "release_lists", value: true }] });
-    const all = await reconcile(signed("GET", "/api/cloud/v2/feature-access?limit=100"), noParams);
+    const all = await reconcile(signed("GET", "/api/cloud/v2/feature-access?limit=99"), noParams);
     expect((await all.json()).items.find((i: { organisation: string }) => i.organisation === org)).toBeTruthy();
     // Unknown Organisation: 404 and nothing written. Bad body, unknown fields, markup and a bad key: 400.
     const none = randomUUID();

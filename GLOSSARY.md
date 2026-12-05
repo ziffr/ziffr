@@ -607,7 +607,7 @@ _Avoid_: Quota, preference, cap
 
 **Workspace Limit**:
 The most Metrics a Workspace may hold, Archived Metrics not counted, set for it by an Installation Admin or by Ziffr Cloud, or else the Installation's default; without any there is no limit, as on most self-hosted Installations. A Workspace over it keeps everything working and keeps collecting values; only new Metrics wait, after 14 days with room for 10 % more; those 14 days come at most once in 90 days.
-_Avoid_: Quota, cap, allowance, plan
+_Avoid_: Quota, cap, plan (for the number of Workspaces or people say Workspace Allowance or People Allowance)
 
 **Size**:
 What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: whoever wants Ziffr for free runs it themselves. Every Size has any number of members and every feature, except those Feature Access names. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
@@ -619,7 +619,35 @@ _Avoid_: Payer, billing contact
 
 **Feature Access**:
 What an account may use of a feature that is not in every Size, kept as keys that are either on or off, or a number (such as the Recipients it may tell). Ziffr Cloud sets it for each Size and, with a reason and an end date, for one account, and pushes it to every Installation; where an account has an override, the override replaces the Size's value. It is checked for the account that owns the Workspace, so every Workspace of that account shares it. When access is missing or has lapsed, what already exists keeps working and only what adds reach or updates something waits. Not a Workspace Limit, which counts Metrics, nor a Trial Limit, nor a Role, which says what a person may do inside a Workspace.
-_Avoid_: Entitlement, plan, tier, licence, permission
+_Avoid_: Entitlement, plan, tier, permission ("licence" is the same word as License, spelled the other way, not a second term)
+
+**Catalogue**:
+Everything Ziffr sells or gives, as Catalogue Entries, with one version number that rises with every change. The free part is in the open code (the free defaults of Feature Access); the paid part is kept by Ziffr Cloud. Spelled with "ue", like the Calculation Catalogue, never "catalog" (that is the Metric Catalog).
+_Avoid_: Price list, product list, plan list
+
+**Catalogue Entry**:
+One thing in the Catalogue: a code, a name, who it is for (a hosted Organisation, an Installation, or both), the Feature Access values it gives, optional Packs, and who sells it. A Size is a Catalogue Entry that also sets the Workspace Limit.
+_Avoid_: Plan, package, edition, bundle
+
+**License**:
+A signed file that tells one Installation which Catalogue Entries it has and until when. Spelled "license", US. It carries Feature Access values and an end date, never a price or a person.
+_Avoid_: Subscription, key, serial
+
+**Installation ID**:
+A random identifier an Installation makes once, so a License can name it. It names no person, company or address.
+_Avoid_: Customer ID, license key
+
+**Workspace Allowance**:
+The most Workspaces an Organisation (on a self-hosted Installation: the Installation) may hold. Not a Workspace Limit, which counts Metrics. Lowering it never removes a Workspace; only adding one waits.
+_Avoid_: Workspace quota, Workspace cap
+
+**People Allowance**:
+The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits.
+_Avoid_: Seats, users, licences
+
+**Metric Pool**:
+The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Practice Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.
+_Avoid_: Metric Allowance, quota
 
 **Release List**:
 A list of Metrics, in a fixed order, that an Owner tells named Recipients about. One Metric may be in several. It is separate from a dashboard, so a layout change never changes who is told. A new list has no Recipients, and adding a Metric to a list that has some shows who would gain access and asks first. Needs Feature Access. A list whose Owner was erased is **ended**: it keeps its Releases, publishes and tells nobody more, and Recipients see "This list has ended"; another Owner of the Workspace may still read it and withdraw a Release.

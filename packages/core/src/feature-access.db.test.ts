@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CloudNotFound } from "./cloud-api";
 import { db } from "./db";
-import { accountFeatureAccess, assertFeature, cloudFeatureAccess, FeatureUnavailable, featureAccess, featureAccessOverview, payerOf, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
+import { accountFeatureAccess, assertFeature, cloudFeatureAccess, FeatureUnavailable, featureAccess, featureAccessOverview, featureAccessStatus, FREE_CATALOGUE_VERSION, InvalidFeatureInput, UnknownFeatureKey, payerOf, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { Forbidden } from "./actor";
 import { AAL2, workspace } from "./test/db-fixtures";
 
@@ -29,14 +29,14 @@ describe("feature access", () => {
   it("has every feature on without Ziffr Cloud", async () => {
     delete process.env.ZIFFR_CLOUD_KEY;
     const { actor } = await owned();
-    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "installation" });
-    expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: null, source: "installation" });
+    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "default" });
+    expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: null, source: "default" });
     await expect(assertFeature(actor, "release_lists")).resolves.toBeTruthy();
   });
 
   it("is off with Ziffr Cloud until a Size or an override gives it", async () => {
     const { owner, actor } = await owned();
-    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "none" });
+    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "default" });
     await expect(assertFeature(actor, "release_lists")).rejects.toBeInstanceOf(FeatureUnavailable);
     await expect(assertFeature(actor, "release_lists")).rejects.toBeInstanceOf(Forbidden);
     await setCloudFeatureSize(caller, { size, values: { release_lists: true, release_list_recipients: 10 } });
@@ -61,7 +61,7 @@ describe("feature access", () => {
     await setCloudFeatureAccount(caller, { account: owner, size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
     await assertFeature(actor, "release_lists");
     const later = new Date("3000-01-01T00:00:00Z");
-    expect(await accountFeatureAccess(owner, "release_lists", later)).toMatchObject({ value: false, source: "none", lapsed: true });
+    expect(await accountFeatureAccess(owner, "release_lists", later)).toMatchObject({ value: false, source: "default", lapsed: true });
     await db().from("feature_access_overrides").update({ ends_at: "2000-01-01T00:00:00Z" }).eq("person_id", owner);
     await expect(assertFeature(actor, "release_lists")).rejects.toBeInstanceOf(FeatureUnavailable);
   });
@@ -92,7 +92,33 @@ describe("feature access", () => {
     expect(page.sizes[size]).toEqual({ release_lists: true });
     // Only keys, values, reasons and ids leave: no name, no email.
     const item = page.items.find((i) => i.account === owner);
-    expect(item).toEqual({ account: owner, size, overrides: [{ key: "release_lists", value: false, reason: "Paused", endsAt: null }] });
+    expect(item).toEqual({ account: owner, size, overrides: [{ key: "release_lists", value: false, reason: "Paused", endsAt: null }], catalogue: null });
+  });
+
+  it("stores the Catalogue version with each pushed value, lists the grants for an Installation Admin, and refuses a bad version", async () => {
+    const { owner, actor } = await owned();
+    const admin = `t-${crypto.randomUUID()}`;
+    await db().from("profiles").insert({ id: admin, name: "Admin", role: "", color: "#000", email: null, slack_handle: null });
+    await db().from("installation_admins").insert({ person_id: admin });
+    cleanups.push(async () => { await db().from("profiles").delete().eq("id", admin); });
+    await expect(featureAccessStatus(actor)).rejects.toBeInstanceOf(Forbidden);
+    // The four limit keys are pushable; an unknown key and a bad version are refused and nothing is saved.
+    await setCloudFeatureSize(caller, { size, catalogue: 41, values: { workspaces: 3, workspace_metrics: 50, metric_pool: 500, people: 25 } });
+    await setCloudFeatureAccount(caller, { account: owner, size, catalogue: 41, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
+    await expect(setCloudFeatureSize(caller, { size, catalogue: 0, values: {} })).rejects.toBeInstanceOf(InvalidFeatureInput);
+    await expect(setCloudFeatureSize(caller, { size, catalogue: 1.5, values: {} })).rejects.toBeInstanceOf(InvalidFeatureInput);
+    await expect(setCloudFeatureSize(caller, { size, catalogue: 2, values: { seats: 1 } })).rejects.toBeInstanceOf(UnknownFeatureKey);
+    const status = await featureAccessStatus({ personId: admin, assurance: AAL2 });
+    expect(status.freeCatalogueVersion).toBe(FREE_CATALOGUE_VERSION);
+    expect(status.appliedCatalogueVersion).toBeGreaterThanOrEqual(41);
+    expect(status.grants).toContainEqual({ key: "workspaces", value: 3, until: null, source: "cloud", catalogue: 41 });
+    expect(status.grants.some((g) => g.key === "release_lists" && g.value === true && g.catalogue === 41 && g.source === "cloud" && g.until !== null)).toBe(true);
+    // An older caller that sends no version replaces the values and leaves the version not given.
+    await setCloudFeatureSize(caller, { size, values: { workspaces: 3 } });
+    const page = await cloudFeatureAccess(caller, { limit: 100 });
+    expect(page.sizes[size]).toEqual({ workspaces: 3 });
+    const after = await featureAccessStatus({ personId: admin, assurance: AAL2 });
+    expect(after.grants).toContainEqual({ key: "workspaces", value: 3, until: null, source: "cloud", catalogue: null });
   });
 
   it("shows each key's source to an Installation Admin only", async () => {
@@ -106,7 +132,7 @@ describe("feature access", () => {
     // Hosted, an Installation Admin at aal1 is refused: the second factor is required wherever ZIFFR_CLOUD_KEY is set.
     await expect(featureAccessOverview({ personId: admin, assurance: { level: "aal1", hasFactor: true, lastVerifiedAt: null } })).rejects.toThrow(/second factor/);
     const rows = await featureAccessOverview({ personId: admin, assurance: AAL2 });
-    expect(rows.map((r) => r.key).sort()).toEqual(["release_list_recipients", "release_lists"]);
+    expect(rows.map((r) => r.key).sort()).toEqual(["metric_pool", "people", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(rows.find((r) => r.key === "release_lists")).toMatchObject({ source: "cloud", overrides: [{ value: true, reason: "Pilot", ended: false }] });
     delete process.env.ZIFFR_CLOUD_KEY;
     expect((await featureAccessOverview({ personId: admin, assurance: AAL2 })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);

@@ -3,7 +3,7 @@
 // every endpoint answers a bare 404. No session, no cookies, no CORS headers, never cached; bodies at most 4 KB.
 import { z } from "zod";
 import { checkCloudCall, CLOUD_BODY_MAX, CLOUD_SIGNATURE_HEADER, cloudEnabled, CloudConflict, CloudNotFound, type CloudCaller } from "@ziffr/core/cloud-api";
-import { InvalidFeatureInput } from "@ziffr/core/feature-access";
+import { InvalidFeatureInput, UnknownFeatureKey } from "@ziffr/core/feature-access";
 import { readLimited } from "@/lib/limited-body";
 
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
@@ -33,7 +33,7 @@ export function cloudRoute<C>(handler: (caller: CloudCaller, body: string, req: 
     } catch (e) {
       if (e instanceof CloudConflict) return error(409, "conflict", e.message || "The Workspace is not in a state this call applies to.");
       if (e instanceof CloudNotFound) return error(404, "not_found", e.message || "No such Workspace.");
-      if (e instanceof InvalidFeatureInput) return error(400, "invalid_request", e.message);
+      if (e instanceof InvalidFeatureInput || e instanceof UnknownFeatureKey) return error(400, "invalid_request", e.message);
       if (e instanceof z.ZodError) return error(400, "invalid_request", e.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
       console.error("Ziffr Cloud API error", e);
       return error(500, "internal", "Something went wrong.");

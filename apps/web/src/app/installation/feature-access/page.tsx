@@ -1,7 +1,7 @@
 // Feature access (spec 0081; GLOSSARY: Feature Access, Size, Installation Admin): which features that are not in every Size
 // this Installation has, and where each key's value comes from: every feature on (no Ziffr Cloud), or what Ziffr Cloud
 // pushed for each Size and for single accounts. Installation Admins only; names of accounts are the ones the Users page shows.
-import { featureAccessOverview } from "@ziffr/core/feature-access";
+import { featureAccessOverview, featureAccessStatus } from "@ziffr/core/feature-access";
 import { panelPageActor } from "@/lib/installation";
 import { PanelShell } from "../panel-nav";
 import { SettingsBody } from "../settings-body";
@@ -10,15 +10,25 @@ const show = (v: boolean | number) => (typeof v === "boolean" ? (v ? "On" : "Off
 
 export default async function FeatureAccessPage() {
   const actor = await panelPageActor("/installation/feature-access");
-  const rows = await featureAccessOverview(actor);
+  const [rows, status] = await Promise.all([featureAccessOverview(actor), featureAccessStatus(actor)]);
   return (
     <PanelShell current="feature-access" title="Feature access" sub="Which features that are not in every Size this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page.">
+      <p className="mb-4 max-w-2xl text-sm">
+        {status.appliedCatalogueVersion === null
+          ? `No Catalogue version has been applied here. The free defaults are version ${status.freeCatalogueVersion}.`
+          : `Applied Catalogue version: ${status.appliedCatalogueVersion}. The free defaults are version ${status.freeCatalogueVersion}.`}
+      </p>
       <ul className="max-w-2xl space-y-4 text-sm">
         {rows.map((r) => (
           <li key={r.key} className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
             <p className="break-words font-medium"><code>{r.key}</code></p>
             <p className="text-muted-foreground">{r.description}</p>
             <p>{r.source === "installation" ? "Source: this Installation. It has no Ziffr Cloud, so the feature is on for every account." : "Source: Ziffr Cloud."}</p>
+            {status.grants.some((g) => g.key === r.key) && (
+              <p className="text-muted-foreground">
+                {status.grants.filter((g) => g.key === r.key).length} value(s) from Ziffr Cloud, Catalogue version {[...new Set(status.grants.filter((g) => g.key === r.key).map((g) => g.catalogue ?? "not given"))].join(", ")}.
+              </p>
+            )}
             {r.source === "cloud" && (
               <>
                 <p>{r.sizes.length ? <>By Size: {r.sizes.map((s) => `${s.size} ${show(s.value)}`).join(", ")}.</> : "No Size has it: it is off unless an account has an override."}</p>

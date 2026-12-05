@@ -24,7 +24,7 @@ export const PUT = cloudRoute(async (caller, body) => {
     await setCloudFeatureAccount(caller, a);
   } else {
     const s = Size.parse(parsed);
-    await setCloudFeatureSize(caller, { size: s.size, values: s.values as Record<string, boolean | number> });
+    await setCloudFeatureSize(caller, { size: s.size, values: s.values as Record<string, boolean | number>, catalogue: s.catalogue ?? null });
   }
   return cloudJson({ ok: true });
 });
