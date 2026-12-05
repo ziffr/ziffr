@@ -88,6 +88,7 @@ export const ROUTE_TIERS = {
   "/installation/deletions": "desktop-first",
   "/installation/usage": "desktop-first",
   "/team": "phone-ok",
+  "/content": "phone-ok",
   "/audit": "phone-ok",
   "/changes": "phone-ok",
   "/connectors/outbox": "phone-ok",

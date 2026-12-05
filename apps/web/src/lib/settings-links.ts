@@ -44,6 +44,8 @@ export function workspaceTree(role: WorkspaceRoleName, packs = false): TreeLink[
   if (role === "guest") return [];
   return [
     { href: "/team", label: "Members and Groups" },
+    // Content (spec 0084 part C): everything people made, for Owners and Admins; a Member's row is their own, "My content".
+    { href: "/content", label: role === "member" ? "My content" : "Content" },
     { href: "/workflows", label: "Workflows" },
     // Sources, the Outbox and Who gets what are tabs of Connectors (#532).
     { href: "/connectors", label: "Connectors" },
