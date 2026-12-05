@@ -2,7 +2,7 @@
 // The toolbar of a Metric's page (GLOSSARY: Metric, Submitter, Alert, Archived Metric): Record a value is the one main
 // button for someone who submits it, Edit (for who may change it) and Share sit beside it, and everything else is in
 // the ⋯ menu, so the page does not show eight equal buttons (ticket #521). On a phone Edit is in the menu too. The dialogs and slide-overs the menu opens live here, so they outlive it.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,7 @@ import { ObjectToolbar, type ObjectToolbarProps, type MenuEntry } from "@/compon
 import { askNow } from "./ask-now";
 import { AssistantPrompt } from "./assistant-prompt";
 import { ArchiveMetric, useBringBack, type CountingTotal } from "./archive-metric";
+import { OPEN_METRIC_DIALOG } from "./settings-danger";
 import { FillPast } from "./fill-past";
 import { RecordValue } from "./record-value";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
@@ -59,6 +60,12 @@ export function MetricToolbar(p: MetricToolbarProps) {
   // Analyze and Duplicate lead to Desktop-first pages, which a phone is not offered (#1937).
   const { hides } = usePhoneMenu();
   // Opened from a menu item: wait until the menu has closed and returned focus.
+  // The "Archive and delete" group of the Settings card asks for the same dialogs.
+  useEffect(() => {
+    const on = (e: Event) => { const which = (e as CustomEvent<string>).detail; if (which === "archive" || which === "delete") setOpen(which); };
+    window.addEventListener(OPEN_METRIC_DIALOG, on);
+    return () => window.removeEventListener(OPEN_METRIC_DIALOG, on);
+  }, []);
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
   const menu: MenuEntry[] = [
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
