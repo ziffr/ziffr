@@ -15,7 +15,7 @@ import { linkTo } from "./deliveries";
 import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
 import { sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
-import { audit, auditOrRefuse, recordAudit } from "./audit-log";
+import { audit, recordAudit, sealedAuditRow } from "./audit-log";
 import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
 import { trialInvitedWords } from "./trial-words";
 import { signInvitationStopToken } from "./invitation-stop";
@@ -336,48 +336,33 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     if (count) throw new Error(`They own ${count} Metric${count === 1 ? "" : "s"}. Hand ${count === 1 ? "it" : "them"} over first, or remove them and pick who takes over.`);
   }
   // The Audit Log's role history decides who was a Guest when an Offer ended (the kept offered numbers of a copy), so a change from or to
-  // Guest must never stand without its event, and the log is add-only, so an event for a change that did not happen cannot be undone.
-  // Hence: the update is made first (and refused, with nothing written to the log, when it lost a race); then the event is written, and
-  // when that fails the role is put back. Both directions fail closed. Other changes stay best-effort.
+  // Guest must never stand without its event, and the log is add-only. Hence such a change goes through one database function that
+  // updates the role and inserts the event in the same transaction (sealing stays here: the event row arrives sealed). Other changes
+  // stay a plain update with a best-effort event.
   const roleEvent = { kind: "member.role_changed" as const, object: { type: "person" as const, id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } };
   const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
-  // Written only over the role that was checked above: a change made meanwhile (a transfer of ownership) stands.
-  const { data: changed, error } = await db().from("memberships").update({ role }).eq("workspace_id", actor.workspaceId).eq("user_id", personId).eq("role", current.role).select("user_id");
   // The database refuses to leave a workspace without an Owner, also when two changes race.
-  if (error) throw new Error(/at least one Owner/.test(error.message) ? "A workspace keeps at least one Owner. Make someone else Owner first." : /cannot own a Metric/.test(error.message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
-  if (!changed?.length) throw new Error("The role changed meanwhile; try again.");
+  const refused = (message: string) => new Error(/at least one Owner/.test(message) ? "A workspace keeps at least one Owner. Make someone else Owner first." : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
   if (involvesGuest) {
+    let row: Record<string, unknown>;
     try {
-      await auditOrRefuse(actor, roleEvent);
+      row = await sealedAuditRow(actor, roleEvent);
     } catch {
-      await putRoleBack(actor.workspaceId, personId, role, current.role as string);
       throw new Error("The role could not be changed because it could not be recorded in the Audit Log. Try again in a moment.");
     }
+    // Written only over the role that was checked above, with its event or not at all: a change made meanwhile (a transfer of ownership) stands.
+    const { data: done, error } = await db().rpc("set_member_role", { p_workspace: actor.workspaceId, p_person: personId, p_from: current.role, p_to: role, p_event: row });
+    if (error) throw refused(error.message);
+    if (done !== true) throw new Error("The role changed meanwhile; try again.");
+  } else {
+    // Written only over the role that was checked above: a change made meanwhile (a transfer of ownership) stands.
+    const { data: changed, error } = await db().from("memberships").update({ role }).eq("workspace_id", actor.workspaceId).eq("user_id", personId).eq("role", current.role).select("user_id");
+    if (error) throw refused(error.message);
+    if (!changed?.length) throw new Error("The role changed meanwhile; try again.");
   }
   // A Guest has no Personal Webhooks: they ended with the change (the database removed them); the Audit Log says so.
   if (role === "guest" && current.role !== "guest") await recordPersonalWebhookEnds({ workspaceId: actor.workspaceId, personId, by: actor.personId });
   if (current.role !== role && !involvesGuest) await audit(actor, roleEvent);
-}
-
-/** Undoes a role change whose Audit Log event could not be written, only over the new role (a change made meanwhile stands). If that fails
- * too, the person is left a Guest when either role was Guest: never the higher role without an event. Logs only the fact. */
-async function putRoleBack(workspaceId: string, personId: string, now: string, was: string): Promise<void> {
-  const set = async (to: string) => {
-    const { data, error } = await db().from("memberships").update({ role: to }).eq("workspace_id", workspaceId).eq("user_id", personId).eq("role", now).select("user_id");
-    return !error && Boolean(data?.length);
-  };
-  try {
-    if (await set(was)) return;
-  } catch {
-    // falls through to the fail-closed step
-  }
-  console.error("Role change: the role could not be put back after the Audit Log refused.");
-  if (now === "guest") return;
-  try {
-    await set("guest");
-  } catch {
-    console.error("Role change: the person could not be set to Guest.");
-  }
 }
 
 const ONLY_OWNER_TRANSFERS = "Only an Owner can transfer ownership.";

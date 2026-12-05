@@ -63,7 +63,7 @@ export async function offeredToKeep(actor: Actor, ids: number[], end: string): P
 /** The role a person had in a Workspace at a moment, from the Audit Log's `member.role_changed` events (plain time, sealed details):
  * the last change before it names the role then; else the first change after it names the role before; else the role now, unless the
  * moment is older than the Audit Log is kept (an event may have been removed, so a doubt denies: a Guest). A change from or to Guest
- * is refused when it cannot be recorded (`setRole`), so no such event is missing inside the kept time. An unreadable log is a Guest. */
+ * is written with its event in one transaction (`setRole`, `set_member_role`), so no such event is missing inside the kept time. An unreadable log is a Guest. */
 async function roleAt(ws: string, personId: string, at: number, now: string): Promise<string> {
   const found = await db().from("audit_events").select("id, at, details").eq("workspace_id", ws).eq("kind", "member.role_changed").eq("object_type", "person").eq("object_id", personId).order("at");
   if (found.error) return "guest";

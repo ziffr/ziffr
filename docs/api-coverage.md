@@ -497,6 +497,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportWorkspace` (workspace-export.ts): the Workspace Export download, for the Owner at the screen after a fresh sign-in; a key never exports a Workspace
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `auditOrRefuse` (audit-log.ts): records an event or refuses the action; used by the Workspace Export, which counts its starts from the log
+- `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page
 - `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
 - `frontPage` (front-page.ts): what the Front page of a dashboard draws for the person at the screen (spec 0074); switched off, and the API for it is not built

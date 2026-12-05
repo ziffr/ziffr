@@ -1,13 +1,14 @@
-// A role change from or to Guest is refused when the Audit Log cannot record it (GLOSSARY: Guest, Audit Log; spec 0088 ticket 6, D5).
+// A role change from or to Guest and its Audit Log event are one transaction (set_member_role) (GLOSSARY: Guest, Audit Log; spec 0088 ticket 6, D5).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { setRole } from "./invitations";
+import { sealedAuditRow } from "./audit-log";
 import { workspace } from "./test/db-fixtures";
 
 const failing = vi.hoisted(() => ({ on: false }));
 vi.mock("./audit-log", async (orig) => {
   const real = await orig<typeof import("./audit-log")>();
-  return { ...real, auditOrRefuse: (...a: Parameters<typeof real.auditOrRefuse>) => (failing.on ? Promise.reject(new Error("not recorded")) : real.auditOrRefuse(...a)) };
+  return { ...real, sealedAuditRow: (...a: Parameters<typeof real.sealedAuditRow>) => (failing.on ? Promise.reject(new Error("not recorded")) : real.sealedAuditRow(...a)) };
 });
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -15,6 +16,25 @@ afterEach(async () => { failing.on = false; for (const c of cleanups.splice(0).r
 const roleOf = async (w: { id: string }, p: string) => (await db().from("memberships").select("role").eq("workspace_id", w.id).eq("user_id", p).single()).data!.role;
 
 describe("setRole and the Audit Log", () => {
+  it("writes a Guest change and its event together, and nothing when the event insert fails inside the function", async () => {
+    const w = await workspace("Atomic"); cleanups.push(w.cleanup);
+    const owner = await w.person("owner"); const m = await w.person("member");
+    const actor = w.actor(owner, "owner");
+    await setRole(actor, m, "guest");
+    expect(await roleOf(w, m)).toBe("guest");
+    const events = (await db().from("audit_events").select("id, kind, object_id").eq("workspace_id", w.id).eq("kind", "member.role_changed")).data!;
+    expect(events.map((e) => e.object_id)).toEqual([m]);
+    // The event insert fails inside the function (its id is taken): the role update made before it is rolled back with it.
+    const row = await sealedAuditRow(actor, { kind: "member.role_changed", object: { type: "person", id: m, name: "X" }, details: { from: "guest", to: "member" } });
+    const { error } = await db().rpc("set_member_role", { p_workspace: w.id, p_person: m, p_from: "guest", p_to: "member", p_event: { ...row, id: events[0].id } });
+    expect(error).not.toBeNull();
+    expect(await roleOf(w, m)).toBe("guest");
+    // A stale role writes nothing at all, not even the event.
+    const stale = await db().rpc("set_member_role", { p_workspace: w.id, p_person: m, p_from: "admin", p_to: "member", p_event: row });
+    expect(stale.data).toBe(false);
+    expect((await db().from("audit_events").select("id").eq("id", row.id as number)).data).toEqual([]);
+  });
+
   it("changes nothing from or to Guest when the event cannot be recorded, and still changes other roles", async () => {
     const w = await workspace("Roles"); cleanups.push(w.cleanup);
     const owner = await w.person("owner"); const g = await w.person("guest"); const m = await w.person("member");
