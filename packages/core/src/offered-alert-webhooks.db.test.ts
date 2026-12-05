@@ -127,6 +127,49 @@ describe.skipIf(!hasOpenssl)("making an offered Alert that also goes to a Webhoo
   });
 });
 
+describe.skipIf(!hasOpenssl)("who may name a Webhook, and taking some off", () => {
+  it("a member demoted to Guest cannot attach their own Webhook to an Alert they made; a member can", async () => {
+    const s = await setup(true);
+    const id = await make(s);
+    await updateAlert(s.A, id, { webhookIds: [s.hook.id] });
+    expect((await s.alertRow(id)).webhook_ids).toEqual([s.hook.id]);
+    await updateAlert(s.A, id, { webhookIds: [] });
+    // Demoting a person removes their Webhooks, so the row is put back as it was (a Webhook a Guest still owns, by some other way).
+    const kept = await must(db().from("webhooks").select("*").eq("id", s.hook.id).single()) as Record<string, unknown>;
+    await must(db().from("memberships").update({ role: "guest" }).eq("workspace_id", s.target.id).eq("user_id", s.member));
+    await must(db().from("webhooks").insert(kept).select("id"));
+    const e = await words(updateAlert(s.A, id, { webhookIds: [s.hook.id] }));
+    expect(e).toBeInstanceOf(AlertRefused);
+    expect((await s.alertRow(id)).webhook_ids).toEqual([]);
+  });
+
+  it("with the switch off, taking some Webhooks off works, naming a new one does not (core and database)", async () => {
+    const s = await setup(true);
+    const second = await createPersonalWebhook(s.A, { name: "Second", url: `https://localhost:${rx?.port ?? 1}/second`, events: ["alert.fired"] });
+    const id = await make(s, [s.hook.id, second.id]);
+    await s.setSwitch(false);
+    await updateAlert(s.A, id, { webhookIds: [s.hook.id] });
+    expect((await s.alertRow(id)).webhook_ids).toEqual([s.hook.id]);
+    expect(await words(updateAlert(s.A, id, { webhookIds: [second.id] }))).toBeInstanceOf(AlertRefused);
+    expect((await db().from("alerts").update({ webhook_ids: [second.id] }).eq("id", id)).error?.message).toContain("outside the Workspace members");
+    expect((await s.alertRow(id)).webhook_ids).toEqual([s.hook.id]);
+    await updateAlert(s.A, id, { webhookIds: [] });
+    expect((await s.alertRow(id)).webhook_ids).toEqual([]);
+    expect(await words(updateAlert(s.A, id, { webhookIds: [s.hook.id] }))).toBeInstanceOf(AlertRefused);
+    expect((await db().from("alerts").update({ webhook_ids: [s.hook.id] }).eq("id", id)).error?.message).toContain("outside the Workspace members");
+    expect((await s.alertRow(id)).webhook_ids).toEqual([]);
+  });
+
+  it("a switch turned off and committed before the attach is seen by the guard (a true interleaving of two sessions is not tested here)", async () => {
+    const s = await setup(true);
+    const id = await make(s);
+    await s.setSwitch(false);
+    expect((await db().from("alerts").update({ webhook_ids: [s.hook.id] }).eq("id", id)).error?.message).toContain("outside the Workspace members");
+    await s.setSwitch(true);
+    expect((await db().from("alerts").update({ webhook_ids: [s.hook.id] }).eq("id", id)).error).toBeNull();
+  });
+});
+
 describe.skipIf(!hasOpenssl)("what a Webhook hears of an offered Alert", () => {
   it("with the switch on: name, value and period of the tile, and nothing of the source", async () => {
     const s = await setup(true);
@@ -200,5 +243,28 @@ describe.skipIf(!hasOpenssl)("what a Webhook hears of an offered Alert", () => {
     await must(db().from("memberships").update({ role: "guest" }).eq("workspace_id", s.target.id).eq("user_id", s.member));
     await sendWaitingWebhooks(50, s.target.id);
     expect(rx.seen).toHaveLength(0);
+  });
+
+  /** Queues one send (the crossing fired, the Webhook waits), proves it is queued, then lets `change` happen before the sender runs. */
+  const queuedThen = async (change: (s: S) => Promise<void>) => {
+    const s = await setup(true);
+    await make(s, [s.hook.id]);
+    await checkAlerts(s.metric.id);
+    expect((await s.sends()).map((r) => r.state)).toEqual(["queued"]);
+    await change(s);
+    await sendWaitingWebhooks(50, s.target.id);
+    expect(rx.seen).toHaveLength(0);
+    expect((await s.sends()).map((r) => r.state)).not.toContain("delivered");
+  };
+
+  it("the gate turned off while a send is queued: nothing leaves", async () => { await queuedThen(async () => { await gate(false); }); });
+  it("the target stopped accepting Offers while a send is queued: nothing leaves", async () => {
+    await queuedThen(async (s) => { await must(db().from("workspaces").update({ accepts_offers: false }).eq("id", s.target.id)); });
+  });
+  it("the Metric was archived while a send is queued: nothing leaves", async () => {
+    await queuedThen(async (s) => { await must(db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", s.metric.id)); });
+  });
+  it("the maker lost the right while a send is queued: nothing leaves", async () => {
+    await queuedThen(async (s) => { const heir = await s.src.person("owner"); await must(db().from("metrics").update({ owner_id: heir }).eq("id", s.metric.id)); await must(db().from("memberships").update({ role: "guest" }).eq("workspace_id", s.src.id).eq("user_id", s.owner)); });
   });
 });

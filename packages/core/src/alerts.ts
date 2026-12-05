@@ -22,7 +22,7 @@ import { checkAlerts } from "./alert-firing";
 import { offersAreOn } from "./accepts-offers";
 import { readOfferedMetrics } from "./offered-metrics";
 import { stopOfferedAlert } from "./offered-alert-stop";
-import { offerServedTo } from "./offered-served";
+import { offerServedTo, readServedOffer } from "./offered-served";
 import { listOwnPersonalWebhooks } from "./personal-webhooks";
 import type { Metric } from "./types";
 import { teamsPreview } from "./teams-api";
@@ -145,6 +145,17 @@ async function checkedWebhooks(actor: Actor, raw: unknown): Promise<string[]> {
   const { data } = await db().from("webhooks").select("id").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).in("id", ids);
   if ((data?.length ?? 0) !== ids.length) throw new Forbidden(NO_WEBHOOK);
   return ids;
+}
+
+/** Whether the person may now name a Webhook on an Alert on this offered Metric: the gate is on, they are a member (not a
+ * Guest) now, the Offer is served to them as a member, and it is served beyond the members (the switch). Every answer is read
+ * again here; any doubt is a no. A Webhook is the outside audience, so the last read is `beyond`, but never the only check. */
+async function mayNameWebhooks(actor: Actor, metricId: number): Promise<boolean> {
+  if (!(await offersAreOn())) return false;
+  const { data: seat } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
+  if (!seat || !["owner", "admin", "member"].includes(String(seat.role))) return false;
+  if ((await readServedOffer(actor.workspaceId, actor.personId, metricId)).state !== "served") return false;
+  return Boolean((await readOfferedMetrics({ ...actor, role: seat.role as Actor["role"] }, [metricId], "beyond"))[metricId]);
 }
 
 /** The person's own Personal Webhooks an Alert may name, with whether each hears `alert.fired`: nothing while the
@@ -289,7 +300,9 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
     // Webhooks: taking them off is always allowed; naming them needs the person's own and the Offer's switch on (the database asks again).
     if (change.webhookIds !== undefined) {
       const hooks = await checkedWebhooks(actor, change.webhookIds);
-      if (hooks.length && !((await offersAreOn()) && (await readOfferedMetrics(actor, [Number(data.metric_id)], "beyond"))[Number(data.metric_id)])) throw new AlertRefused(OFFER_NOT_OUTSIDE);
+      // Taking some off (the new list holds only Webhooks the Alert already had) is never refused; naming a new one asks.
+      const had = ((data.webhook_ids as string[] | null) ?? []).map((w) => w.toLowerCase());
+      if (hooks.some((h) => !had.includes(h)) && !(await mayNameWebhooks(actor, Number(data.metric_id)))) throw new AlertRefused(OFFER_NOT_OUTSIDE);
       own.webhook_ids = hooks;
     }
     const { error: e } = await db().from("alerts").update(own).eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
@@ -401,7 +414,7 @@ export async function createOfferedAlert(actor: Actor, input: { metricId: number
   const { kind, level } = split(input.condition);
   if (!OFFERED_KINDS.includes(kind)) throw new AlertRefused("An Alert on an offered Metric can wait for a level or a change, not for a share of target or a missing value.");
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
-  if (webhookIds.length && !(await readOfferedMetrics(actor, [input.metricId], "beyond"))[input.metricId]) throw new AlertRefused(OFFER_NOT_OUTSIDE);
+  if (webhookIds.length && !(await mayNameWebhooks(actor, input.metricId))) throw new AlertRefused(OFFER_NOT_OUTSIDE);
   const [id] = await reserveIds("alerts", 1);
   const row = await sealRow("alerts", actor.workspaceId, { id, level });
   const [perWorkspace, perPerson] = await Promise.all([sendingLimit("alertsPerWorkspace"), effectiveLimit("alertsPerPerson", actor.workspaceId)]);

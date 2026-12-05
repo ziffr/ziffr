@@ -5,7 +5,7 @@
 -- decides, in the guard and in the creation function, from the locked Offer row; the application cannot get one past it. Turning the
 -- switch off later does not delete the Alert or its Webhook list: the send (webhook-send.ts) asks again and sends nothing.
 -- Ticket 8's blanket refusal goes; the guard below replaces it.
-alter table alerts drop constraint alerts_offered_no_webhook;
+alter table alerts drop constraint if exists alerts_offered_no_webhook;
 
 -- Whether every Webhook named is a Personal Webhook of this person in this Workspace (an empty list is fine).
 create function alert_webhooks_are_own(p_ws uuid, p_person text, p_ids uuid[]) returns boolean
@@ -16,6 +16,8 @@ revoke execute on function alert_webhooks_are_own(uuid, text, uuid[]) from publi
 
 create or replace function alerts_offered_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  v_beyond boolean;
 begin
   if tg_op = 'UPDATE' then
     -- What an offered Alert names never changes, and an ended one is final: a new Offer never revives it.
@@ -28,14 +30,18 @@ begin
     if old.source_workspace_id is not null and old.paused = 'offer_ended' and new.paused is distinct from 'offer_ended' then
       raise exception 'An Alert whose Offer ended stays stopped' using errcode = 'ZF494';
     end if;
-    -- A new Webhook list needs the switch on and the person's own Webhooks. Taking Webhooks off is always allowed, and any other
-    -- change (a fire, a pause) leaves the list alone and so never asks.
-    if new.source_workspace_id is not null and new.webhook_ids is distinct from old.webhook_ids and cardinality(new.webhook_ids) > 0 then
+    -- A new Webhook list needs the switch on and the person's own Webhooks. Taking Webhooks off (a new list that only holds some
+    -- of the old ones) is always allowed, and any other change (a fire, a pause) leaves the list alone and so never asks.
+    if new.source_workspace_id is not null and new.webhook_ids is distinct from old.webhook_ids and cardinality(new.webhook_ids) > 0
+       and not (new.webhook_ids <@ old.webhook_ids) then
       if not alert_webhooks_are_own(new.workspace_id, new.person_id, new.webhook_ids) then
         raise exception 'A Personal Webhook of an Alert is its person''s own' using errcode = 'ZF495';
       end if;
-      if not exists (select 1 from offers o where o.metric_id = new.metric_id and o.source_workspace_id = new.source_workspace_id
-                       and o.target_workspace_id = new.workspace_id and o.withdrawn_at is null and o.beyond_members) then
+      -- Locked, so a switch turned off at the same moment waits for this change (or is seen by it): never a Webhook with the switch off.
+      v_beyond := null;
+      select o.beyond_members into v_beyond from offers o where o.metric_id = new.metric_id and o.source_workspace_id = new.source_workspace_id
+        and o.target_workspace_id = new.workspace_id and o.withdrawn_at is null for share of o;
+      if v_beyond is not true then
         raise exception 'This Offer does not allow sending the Metric outside the Workspace members' using errcode = 'ZF496';
       end if;
     end if;
@@ -56,8 +62,10 @@ begin
     if not alert_webhooks_are_own(new.workspace_id, new.person_id, new.webhook_ids) then
       raise exception 'A Personal Webhook of an Alert is its person''s own' using errcode = 'ZF495';
     end if;
-    if not exists (select 1 from offers o where o.metric_id = new.metric_id and o.source_workspace_id = new.source_workspace_id
-                     and o.target_workspace_id = new.workspace_id and o.withdrawn_at is null and o.beyond_members) then
+    v_beyond := null;
+    select o.beyond_members into v_beyond from offers o where o.metric_id = new.metric_id and o.source_workspace_id = new.source_workspace_id
+      and o.target_workspace_id = new.workspace_id and o.withdrawn_at is null for share of o;
+    if v_beyond is not true then
       raise exception 'This Offer does not allow sending the Metric outside the Workspace members' using errcode = 'ZF496';
     end if;
   end if;
@@ -67,7 +75,7 @@ end $$;
 -- create_offered_alert with the person's Personal Webhooks: 'ok', or the first refusal as before, plus 'no_beyond' (Webhooks named
 -- while the Offer's switch is off) and 'no_webhook' (one is not the person's own Webhook here). The switch is read from the
 -- locked Offer row, never from the caller. Replaces the ticket 8 function (the core is its only caller).
-drop function create_offered_alert(bigint, uuid, text, bigint, text, text, text, boolean, int, int, int);
+drop function if exists create_offered_alert(bigint, uuid, text, bigint, text, text, text, boolean, int, int, int);
 create function create_offered_alert(p_id bigint, p_ws uuid, p_person text, p_metric bigint, p_kind text, p_level text, p_delivery text, p_include boolean, p_per_person int, p_per_metric int, p_per_workspace int, p_webhooks uuid[] default '{}') returns text
 language plpgsql security definer set search_path = public as $$
 declare
