@@ -417,6 +417,7 @@ const CASES: Record<string, Case> = {
   "tag-actions:mergeTags": { open: () => ["00000000-0000-4000-8000-000000000000", "00000000-0000-4000-8000-000000000001"] },
   "tag-actions:deleteTag": { open: () => ["00000000-0000-4000-8000-000000000000"] },
   "usage-actions:archiveUnused": { blocked: (i) => [[i.ownMetric]] },
+  "content/actions:revokeTickedLinks": { blocked: () => [[1]] },
   "size-actions:archiveForRoom": { blocked: (i) => [[i.ownMetric]] },
   // The demo takes no value this way and keeps no message or choice, so there is nothing to refuse.
   "send/actions:sendQuickValue": { nothing: "Quick add is off in the demo", blocked: () => ["Revenue 42"] },
