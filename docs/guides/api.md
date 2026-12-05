@@ -299,6 +299,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF495` | A Personal Webhook of an Alert is its person's own |
 | `ZF496` | This Offer does not allow sending the Metric outside the Workspace members |
 | `ZF497` | A canvas row on an Offered Metric is never moved; No live Offer of this Metric to this Workspace; Only a member of the Workspace keeps an Offered Metric on a canvas; The demo takes no part in an Offer |
+| `ZF498` | A pair with an Offered Metric has one Metric of its own Workspace; A pair with an Offered Metric is never moved; No live Offer of this Metric to this Workspace |
 | `ZF4A1` | installation_announcements_cap |
 | `ZF4A2` | workspace_announcements_cap |
 | `ZF4A3` | workspace_announcements_move |

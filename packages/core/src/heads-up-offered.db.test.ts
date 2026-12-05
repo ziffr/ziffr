@@ -175,15 +175,15 @@ describe("when the Offer ends", () => {
     expect((await s.told(s.mine, "member")).length).toBeGreaterThan(0);
   });
 
-  it("hides at read time a pair whose Offer ended in a way the database did not see", async () => {
-    // The Offer's maker is no longer in the source: the Offer stands as a row but is not served, so its pair is not told and the next scan removes it.
+  it("hides at read time a pair whose Offer is not served now (the maker is gone), and a scan keeps it", async () => {
+    // The Offer's maker was erased (created_by null): the Offer stands as a row but is not served, so its pair is not told. That can pass (a hide, not an end), so a scan keeps the pair.
     const s = await setup(); await s.offer(); await s.scan();
     expect((await s.told(s.mine, "member")).length).toBeGreaterThan(0);
-    await s.src.person("owner"); // a workspace keeps one Owner
-    await must(db().from("memberships").update({ role: "guest" }).eq("workspace_id", s.src.id).eq("user_id", s.owner));
+    await must(db().from("offers").update({ created_by: null }).eq("metric_id", s.visits.id).eq("target_workspace_id", s.target));
     expect(await s.told(s.mine, "member")).toEqual([]);
-    expect(await s.offeredRows()).toHaveLength(1); // hidden by the read, not yet removed
+    expect(await s.offeredRows()).toHaveLength(1); // hidden by the read, not removed
     await s.scan();
-    expect(await s.offeredRows()).toEqual([]); // the scan, which refreshes only what is served, drops it for good
+    expect(await s.offeredRows()).toHaveLength(1); // a hide is not an end: kept
+    expect(await s.told(s.mine, "member")).toEqual([]); // still hidden after the scan
   });
 });

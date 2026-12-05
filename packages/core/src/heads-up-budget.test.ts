@@ -1,6 +1,7 @@
 // The budget of a person's Heads-up scans (GLOSSARY: Heads-up): what is kept, for how long, for which Metrics, and how many scans an
 // hour; every edge one step either side.
 import { describe, expect, it } from "vitest";
+import { HEADS_UP, capMetrics, scanPairsCounted } from "./methods/pair-scan";
 import { AT_ONCE, COUNT_AT_MOST, KEEP_AT_MOST, KEEP_MS, SCANS_PER_HOUR, COUNT_PER_WORKSPACE, KEEP_PER_WORKSPACE, PER_PERSON, STALE_MS, WAITING_AT_MOST, ScanBudget, limiter, signature } from "./heads-up-budget";
 
 describe("the kept result", () => {
@@ -248,5 +249,29 @@ describe("the limiter", () => {
     const b = run(async () => "after");
     await expect(a).rejects.toThrow("late");
     expect(await b).toBe("after");
+  });
+});
+
+describe("an Offered Metric in the target's scan (spec 0088 ticket 10)", () => {
+  const month = (k: number) => new Date(Date.UTC(2024, k, 1)).toISOString().slice(0, 10);
+  const line = (id: number) => Array.from({ length: 30 }, (_, k) => ({ period: month(k), value: 100 + ((k * (id + 3)) % 7) }));
+  it("counts against the same 200 Metrics: with an offered one the least recently updated of the own Metrics is left out", () => {
+    const own = Array.from({ length: HEADS_UP.maxMetrics }, (_, i) => ({ id: i + 1, latest: `2026-01-${String((i % 28) + 1).padStart(2, "0")}` }));
+    const looked = capMetrics([...own, { id: 9001, latest: "2026-06-30" }]);
+    expect(looked).toHaveLength(HEADS_UP.maxMetrics);
+    expect(looked.some((m) => m.id === 9001)).toBe(true);
+    expect(looked.filter((m) => own.some((o) => o.id === m.id))).toHaveLength(HEADS_UP.maxMetrics - 1);
+  });
+  it("counts its pairs against the work allowance: with none left, the pair with the offered one is not scanned and is counted as such", () => {
+    const metrics = [{ id: 1, period: "month" as const }, { id: 9001, period: "month" as const }];
+    const levels = (id: number) => line(id);
+    const enough = scanPairsCounted(metrics, levels, () => false, "2026-07-15", 1);
+    expect(enough.skipped).toEqual([]);
+    const none = scanPairsCounted(metrics, levels, () => false, "2026-07-15", 1, 0);
+    expect(none.rows).toEqual([]);
+    expect(none.skipped).toEqual([[1, 9001]]);
+  });
+  it("is part of what a kept result is keyed by", () => {
+    expect(signature([1, 2, 9001], "a")).not.toBe(signature([1, 2], "a"));
   });
 });
