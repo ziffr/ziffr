@@ -4,7 +4,7 @@
 // is the Cloud API's side (set, read) and the words of the refusal. It reads and gives no Workspace content: numbers only.
 import type { CloudCaller } from "./cloud-api";
 import { db } from "./db";
-import { knownOrganisation, refuseImplicitOrganisation } from "./feature-access";
+import { knownOrganisation, NO_LIMIT, refuseImplicitOrganisation } from "./feature-access";
 import { recordServiceEvent } from "./installation-admins";
 import { POOL_MAX } from "./workspace-limits";
 
@@ -12,13 +12,15 @@ import { POOL_MAX } from "./workspace-limits";
 export type CloudOrganisationPool = { organisation: string; set: boolean; metrics: number | null; used: number | null };
 
 /** Ziffr Cloud sets or replaces an Organisation's pool. The implicit Organisation is a conflict (409), one this Installation does not
- * hold is CloudNotFound; a number that is not a whole number from 0 to POOL_MAX is refused, nothing saved. Lowering it below what is
+ * hold is CloudNotFound; -1 takes the pool away; a number that is not a whole number from 0 to POOL_MAX is refused, nothing saved. Lowering it below what is
  * used keeps every Metric and refuses new ones. */
 export async function setCloudOrganisationPool(caller: CloudCaller, organisationId: string, metrics: number): Promise<CloudOrganisationPool> {
-  if (!Number.isInteger(metrics) || metrics < 0 || metrics > POOL_MAX) throw new Error(`metrics is a whole number from 0 to ${POOL_MAX.toLocaleString("en-US")}.`);
+  // -1 is no limit (spec 0087): the pool is taken away and the Workspaces follow their own limits again.
+  if (!Number.isInteger(metrics) || metrics < NO_LIMIT || metrics > POOL_MAX) throw new Error(`metrics is a whole number from 0 to ${POOL_MAX.toLocaleString("en-US")}, or -1 for no limit.`);
   await refuseImplicitOrganisation(organisationId, "This Organisation cannot hold a pool.");
   const id = await knownOrganisation(organisationId);
-  const { error } = await db().rpc("organisation_pool_set", { p_organisation: id, p_metrics: metrics });
+  // Set by the route, not by the resolver: a later grant replaces it, and a grant going away leaves it (migration metric_limit_grants).
+  const { error } = await db().rpc("organisation_pool_apply", { p_organisation: id, p_metrics: metrics === NO_LIMIT ? null : metrics, p_granted: false });
   if (error) throw new Error("The pool could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "organisation_pool.set", id);
   return getCloudOrganisationPool(caller, id);

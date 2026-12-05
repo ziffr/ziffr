@@ -48,6 +48,8 @@ describe("/api/cloud/v2/organisations/{id}/pool", () => {
     expect(JSON.parse(text)).toEqual({ organisation: org, set: true, metrics: 10, used: 1 });
     expect(text).not.toContain("Secret Metric Name");
     expect(await (await PUT(signed("PUT", path(org), '{"metrics":0}'), ctx(org))).json()).toEqual({ organisation: org, set: true, metrics: 0, used: 1 });
+    // -1 is no limit (spec 0087): the pool is taken away.
+    expect(await (await PUT(signed("PUT", path(org), '{"metrics":-1}'), ctx(org))).json()).toEqual({ organisation: org, set: false, metrics: null, used: null });
   });
 
   it("answers 404 for an Organisation not held, 409 for the implicit one, and 400 for a bad body, writing nothing", async () => {
@@ -62,7 +64,7 @@ describe("/api/cloud/v2/organisations/{id}/pool", () => {
     const refused = await PUT(signed("PUT", path(implicit), '{"metrics":5}'), ctx(implicit));
     expect(refused.status).toBe(409);
     expect((await refused.json()).error.message).toBe("This Organisation cannot hold a pool.");
-    for (const body of ['{"metrics":-1}', '{"metrics":1.5}', '{"metrics":"5"}', '{"metrics":1000001}', '{"metrics":5,"extra":1}', "{}", "[]", "nope"]) {
+    for (const body of ['{"metrics":-2}', '{"metrics":1.5}', '{"metrics":1e10}', '{"metrics":"5"}', '{"metrics":1000001}', '{"metrics":5,"extra":1}', "{}", "[]", "nope"]) {
       expect((await PUT(signed("PUT", path(org), body), ctx(org))).status).toBe(400);
     }
     expect((await PUT(signed("PUT", path(org), `{"metrics":5,"pad":"${"x".repeat(5000)}"}`), ctx(org))).status).toBe(413);
