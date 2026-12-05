@@ -11,6 +11,7 @@ const ALLOWED = new Set([
   "packages/core/src/alerts.ts", // Alerts on an Offered Metric (spec 0088 ticket 8): the list name and the creation read
   "packages/core/src/alert-firing.ts", // their fan-out reads the value
   "packages/core/src/offered-served.ts", // the fire-time and send-time check
+  "packages/core/src/webhook-offered-alert.ts", // what a Personal Webhook hears of an offered Alert (spec 0088 ticket 11): read as `beyond`, after the member check
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
   "packages/core/src/offered-beyond.ts", // beyond members (spec 0088 ticket 7): links and Deck shares read as `beyond` only, through the switch

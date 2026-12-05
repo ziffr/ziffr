@@ -229,6 +229,8 @@ async function logOf(workspaceId: string, webhookId: string, limit: number, with
     const seen = await visibleMetricIds(workspaceId, person, metrics);
     const readable = new Set((await readableActions(workspaceId, person)).map((a) => a.id));
     rowsOf = rowsOf.flatMap((r) => {
+      // Not sent because the Offer does not allow sending outside the members: the person's own Alert, shown with its reason, the Metric unnamed.
+      if (r.failure === "offer_outside") return [{ ...r, metric_id: null }];
       const ok = r.action_id !== null ? readable.has(Number(r.action_id)) : r.metric_id !== null ? seen.has(Number(r.metric_id)) : true;
       if (ok) return [r];
       // A send that failed for lack of a key never carried anything: for what the person may not see it is a drop, like the rest.

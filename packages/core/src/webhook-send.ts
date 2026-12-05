@@ -22,6 +22,7 @@ import { personalWebhookMayRun, tellPersonSwitchedOff } from "./personal-webhook
 import { mayPeekWaitingValue, personalWebhookMayHear } from "./personal-webhook-hearing";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { alertConditionOf, alertContext, viewAt } from "./alert-firing";
+import { offeredAlertHearing } from "./webhook-offered-alert";
 import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
@@ -174,13 +175,18 @@ async function personalAlertFired(send: Send, env: Omit<MessageEnvelope, "replyT
 }
 
 /** The message for one send as the Webhook may hear it now, or null when it may hear nothing (or the thing is gone). */
-async function buildMessage(send: Send, webhookName: string, personal?: Personal): Promise<{ full: WebhookMessage; redacted: WebhookMessage | null } | null> {
+async function buildMessage(send: Send, webhookName: string, personal?: Personal): Promise<{ full: WebhookMessage; redacted: WebhookMessage | null } | { held: string } | null> {
   const eventId = `evt_${send.id.replace(/-/g, "")}`;
   const createdAt = new Date(send.created_at).toISOString();
   if (send.type === "ping") { const m = buildPingMessage(webhookName, { eventId, createdAt }); return { full: m, redacted: null }; }
   const ws = send.workspace_id;
   const source = send.source_type === "webhook" && send.source_webhook_id ? { type: "webhook" as const, webhookId: send.source_webhook_id } : { type: send.source_type as Exclude<MessageEnvelope["source"]["type"], "webhook"> };
   const env: Omit<MessageEnvelope, "replyText"> = { eventId, createdAt, workspaceId: ws, source, reason: send.reason, externalIds: [] };
+  // An Alert on an Offered Metric (spec 0088 ticket 11): its Metric is the source's, so it is judged by the Offer, not by this Workspace's Metrics.
+  if (personal && send.type === "alert.fired" && send.action_id === null) {
+    const offered = await offeredAlertHearing(send, env, personal.personId);
+    if (offered !== undefined) return offered;
+  }
   let metricId = send.metric_id;
   let action: Record<string, unknown> | null = null;
   if (send.action_id !== null) {
@@ -280,6 +286,8 @@ async function sendOne(send: Send, signal?: AbortSignal): Promise<Outcome> {
   const built = await buildMessage(send, String(hook.name), ownerId ? { personId: ownerId, metricIds: ((data.metric_ids as number[] | null) ?? []).map(Number) } : undefined);
   // What a Personal Webhook's person may not hear leaves no row, so the log cannot hint that it existed (spec 0037).
   if (!built) return ownerId ? { state: "dropped", forget: true } : { state: "dropped" };
+  // The Offer of an offered Metric does not allow sending it outside the members: not sent, and the log says why.
+  if ("held" in built) return { state: "dropped", failure: built.held };
   let body = JSON.stringify(built.full);
   if (Buffer.byteLength(body) > WEBHOOK_MESSAGE_MAX_BYTES && built.redacted) body = JSON.stringify(built.redacted);
   if (Buffer.byteLength(body) > WEBHOOK_MESSAGE_MAX_BYTES) return { state: "failed", failure: "too_big" };
@@ -400,7 +408,7 @@ async function settle(send: Send, o: Outcome): Promise<void> {
   const now = new Date();
   const base = { attempts: send.attempts + (o.state === "dropped" || o.state === "deferred" ? 0 : 1), status_code: o.code ?? null, failure: o.failure ?? null, last_attempt_at: now.toISOString() };
   if (o.state === "dropped" && o.forget) await db().from("webhook_sends").delete().eq("id", send.id);
-  else if (o.state === "dropped") await db().from("webhook_sends").update({ state: "dropped", claimed_at: null }).eq("id", send.id);
+  else if (o.state === "dropped") await db().from("webhook_sends").update({ state: "dropped", claimed_at: null, ...(o.failure ? { failure: o.failure, last_attempt_at: now.toISOString() } : {}) }).eq("id", send.id);
   else if (o.state === "deferred") await db().from("webhook_sends").update({ state: "queued", claimed_at: null, next_attempt_at: new Date(dayStart().getTime() + 86_400_000).toISOString() }).eq("id", send.id);
   else if (o.state === "delivered") await db().from("webhook_sends").update({ ...base, state: "delivered", delivered_at: now.toISOString(), claimed_at: null }).eq("id", send.id);
   else if (o.state === "retrying") {
