@@ -44,6 +44,7 @@ import { assertMayLeave } from "./practice";
 import { track } from "./analytics";
 import { frozenOffered, offeredDeckForLink, offeredForLink } from "./offered-beyond";
 import { keptBeyond } from "./offered-copies";
+import { forOutsiders, insideOnly } from "./outsider-cut";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
 export const MAX_DAYS = 90;
@@ -80,7 +81,6 @@ const table = (type: "dashboard" | "deck") => (type === "deck" ? "decks" : "dash
 
 /** A Metric as it may leave the Workspace: without the words that are for people inside it (its description and, spec
  * 0060, its Calculation Note). Both are left empty, which a {calculation note} Placeholder fills in as nothing. */
-const insideOnly = <M extends { description: string; calculation_note?: string | null }>(m: M): M => ({ ...m, description: "", calculation_note: "" });
 
 /** The people a shown view refers to, as the page may draw them: only the owners of the shown Metrics (the one place a
  * view names a person), by id, name and colour. No role, no contact details, and no one else of the Workspace, Guests
@@ -223,13 +223,13 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // The offered Metrics the slides draw like any Metric (their own slug, so none mixes with the Workspace's), no description for outsiders.
   const used = (off?.metrics ?? []).filter((m) => ids.has(m.id));
   const withOffered = used.length && off ? {
-    ...drawn, metrics: [...drawn.metrics, ...used.map((m) => ({ ...m, description: "", calculation_note: "" }))],
+    ...drawn, metrics: [...drawn.metrics, ...used.map((m) => insideOnly(m))],
     series: { ...drawn.series, ...Object.fromEntries(used.map((m) => [m.slug, off.series[m.slug] ?? []])) },
     breakdowns: { ...drawn.breakdowns, ...Object.fromEntries(used.map((m) => [m.id, off.breakdowns[m.id] ?? {}])) },
   } : drawn;
   const data = inFontSet(withOffered, obj.font_set, full.teamFontSet);
   // The tiles go along (as for a dashboard) so a frozen copy can judge each again when it is opened.
-  const tiles = Object.fromEntries(Object.entries(off?.tiles ?? {}).filter(([id, t]) => t.state === "available" && ids.has(Number(id))));
+  const tiles = Object.fromEntries(Object.entries(off?.tiles ?? {}).filter(([id, t]) => t.state === "available" && ids.has(Number(id))).map(([id, t]) => [id, forOutsiders(t)]));
   return { type: "deck", id: obj.id, name: obj.name, themeId: obj.theme_id ?? null, data: Object.keys(tiles).length ? { ...data, offered: tiles } : data, document: { ...description, slides }, footer: obj.footer, asOf: new Date().toISOString() };
 }
 
@@ -374,8 +374,19 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
       const d = document as DeckDescription;
       document = { ...d, slides: d.slides.filter((sl) => !sl.metrics.some((m) => dark.has(m))) };
     }
-    const darkSlugs = new Set(frozen.data.metrics.filter((m) => dark.has(m.id)).map((m) => m.slug));
-    copy.series = Object.fromEntries(Object.entries(copy.series).filter(([slug]) => !darkSlugs.has(slug)));
+    // An allowlist, not a denylist: every per-Metric map is rebuilt from the Metrics still shown, so nothing of a dark Metric (value,
+    // breakdown, target, projection, condensed value, running total, lock) stays by any key.
+    const stillShown = frozen.data.metrics.filter((m) => !dark.has(m.id));
+    const keepIds = new Set(stillShown.map((m) => m.id));
+    const keepSlugs = new Set(stillShown.map((m) => m.slug));
+    copy.series = Object.fromEntries(Object.entries(copy.series).filter(([slug]) => keepSlugs.has(slug)));
+    copy.targets = pick(copy.targets ?? {}, keepIds);
+    copy.pending = pick(copy.pending ?? {}, keepIds);
+    copy.projections = pick(copy.projections ?? {}, keepIds);
+    copy.breakdowns = pick(copy.breakdowns ?? {}, keepIds);
+    copy.locked = pick(copy.locked ?? {}, keepIds);
+    if (copy.condensed) copy.condensed = pick(copy.condensed, keepIds);
+    if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
     copy.offered = offered;
     if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
@@ -384,7 +395,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     const ws = String(link.workspace_id);
     const [yearStart, numberStyle] = await Promise.all([yearStartOf(ws), numberStyleOf(ws)]);
     // A link made before descriptions were left out of what goes out still holds them: they are not sent (rule 3).
-    const metrics = frozen.data.metrics.filter((m) => !dark.has(m.id)).map((m) => insideOnly(normalizeMetric(keptUnit(m))));
+    const metrics = stillShown.map((m) => insideOnly(normalizeMetric(keptUnit(m))));
     // What rests on a Total is judged again by how the Totals stand now, and what it rested on never goes out.
     const shown = new Set(metrics.map((m) => m.id));
     const gated = gateTotals({ metrics, series: copy.series, targets: copy.targets, pending: copy.pending }, await allowedNow(ws, rests, (m) => shown.has(m)));
@@ -515,7 +526,10 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const view = opts.view ?? await buildView(type, id);
   if (!view) throw new Forbidden();
   // Only what its owner may see goes out.
-  await assertSeesMetrics(actor, view.data.metrics.map((m) => m.id));
+  // A made Deck's view also lists the offered Metrics its slides draw (already read as `beyond` for this owner, spec 0088 ticket 7):
+  // those are judged by the Offer, not by `assertSeesMetrics`, which knows only the Workspace's own.
+  const viaOffer = new Set(Object.keys(view.data.offered ?? {}).map(Number));
+  await assertSeesMetrics(actor, view.data.metrics.map((m) => m.id).filter((m) => !viaOffer.has(m)));
   const token = randomBytes(24).toString("base64url");
   // A frozen link keeps the words it shows, sealed for it with the Workspace Key (spec 0028), so its id is taken first.
   const [linkId] = await reserveIds("view_links", 1);

@@ -476,6 +476,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setAcceptsOffers` (accepts-offers.ts): Workspace settings, Owner only, not switched on yet (spec 0088)
 - `makeOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
+- `setOfferBeyondMembers` (offers.ts): Offered Metrics, the beyond-members switch of an Offer, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 7)
+- `offeredForLink`, `offeredDeckForLink`, `frozenOffered` (offered-beyond.ts), `keptBeyond` (offered-copies.ts): Offered Metrics read as `beyond` for View Links, Snapshot links and Deck shares; no endpoint of their own, not switched on yet (spec 0088 ticket 7)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)

@@ -9,6 +9,7 @@
 import type { Actor } from "./actor";
 import { offeredForDeck } from "./offered-copies";
 import { offeredTiles, type OfferedTile } from "./offered-dashboards";
+import { forOutsiders } from "./outsider-cut";
 import { readOfferedMetrics } from "./offered-metrics";
 
 const asOwner = (workspaceId: string, ownerId: string): Actor => ({ personId: ownerId, workspaceId, role: "member" });
@@ -18,7 +19,7 @@ const asOwner = (workspaceId: string, ownerId: string): Actor => ({ personId: ow
 export async function offeredForLink(workspaceId: string, ownerId: string, ids: number[], allowed?: readonly number[]): Promise<Record<number, OfferedTile> | undefined> {
   const wanted = allowed ? ids.filter((i) => allowed.includes(i)) : ids;
   const tiles = await offeredTiles(asOwner(workspaceId, ownerId), wanted, "beyond");
-  const out = Object.fromEntries(Object.entries(tiles ?? {}).filter(([, t]) => t.state === "available"));
+  const out = Object.fromEntries(Object.entries(tiles ?? {}).filter(([, t]) => t.state === "available").map(([id, t]) => [id, forOutsiders(t)]));
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -37,7 +38,7 @@ export async function frozenOffered(workspaceId: string, makerId: string, stored
   const out: Record<number, OfferedTile> = {};
   for (const id of Object.keys(stored).map(Number)) {
     const tile = stored[id];
-    out[id] = tile.state === "available" && live[id] ? { state: "available", metric: tile.metric } : { state: "not_available" };
+    out[id] = tile.state === "available" && live[id] ? forOutsiders({ state: "available", metric: tile.metric }) : { state: "not_available" };
   }
   return out;
 }

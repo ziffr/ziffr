@@ -18,6 +18,7 @@ import { offersAreOn } from "./accepts-offers";
 import { auditKeepDays } from "./audit-retention";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
+import { forOutsiders } from "./outsider-cut";
 import { assertSeesMetricsOrOffered, notOwn, offeredTiles, type OfferedTile } from "./offered-dashboards";
 import { readOfferedMetrics, type OfferAudience, type OfferedMetric } from "./offered-metrics";
 import { dataAsOf } from "./snapshot-periods";
@@ -57,7 +58,9 @@ export async function offeredToKeep(actor: Actor, ids: number[], end: string): P
     // As for the Workspace's own data (`dataAsOf`): only the periods complete by the Snapshot's end, never a later value.
     const m = asMetric(tile.metric);
     const cut = dataAsOf({ metrics: [m], series: { [m.slug]: tile.metric.series }, breakdowns: { [m.id]: tile.metric.breakdowns } } as unknown as CanvasData, end);
-    kept[Number(id)] = { state: "available", ...(onNow[Number(id)] ? { beyond: true as const } : {}), metric: { ...tile.metric, owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
+    // A copy that may go beyond members (switch on) stores nothing meant for people inside only (finding 3): no description.
+    const beyondNow = Boolean(onNow[Number(id)]);
+    kept[Number(id)] = { state: "available", ...(beyondNow ? { beyond: true as const } : {}), metric: { ...(beyondNow ? { ...tile.metric, description: "" } : tile.metric), owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
   }
   return Object.keys(kept).length ? kept : undefined;
 }
@@ -158,6 +161,6 @@ export async function keptBeyond(workspaceId: string, personId: string, offered:
   if (!ids.length) return undefined;
   const live = await readOfferedMetrics({ personId, workspaceId, role: "member" }, ids, "beyond");
   const out: Record<number, OfferedTile> = {};
-  for (const id of ids) if (live[id]) out[id] = offered[id];
+  for (const id of ids) if (live[id]) out[id] = forOutsiders(offered[id]);
   return Object.keys(out).length ? out : undefined;
 }
