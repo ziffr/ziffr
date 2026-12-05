@@ -1146,6 +1146,12 @@ function registerWorkspaceTools(server: McpServer, hooks: WorkspaceHooks): void 
   }));
 }
 
+/** Resources read the default Workspace only, so their answers say which one (spec 0089); nothing for a one-Workspace connection. */
+const inDefaultWorkspace = (hook?: { workspaces: { id: string; name: string; isDefault?: boolean }[] }) => {
+  const home = hook?.workspaces.find((w) => w.isDefault);
+  return home ? { in_workspace: { id: home.id, name: home.name } } : {};
+};
+
 /** The MCP server for one Ziffr client (one Ziffr and one Access Key). With `workspaces` (a connection of several
  * Workspaces, remote only) every tool takes a `workspace` argument. */
 export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHooks } = {}): McpServer {
@@ -1540,10 +1546,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
   }), { title: "Metric", description: "A Metric's description and values.", mimeType: "application/json" }, async (uri, { slug }) => {
     const s = String(slug);
     const [metric, values] = await Promise.all([ziffr.metrics.get(s), collect(ziffr.observations.all(s), MAX_VALUES)]);
-    // A connection of several Workspaces reads resources in its default Workspace (no argument can name another): say so.
-    const home = options.workspaces?.workspaces.find((w) => w.isDefault);
-    const from = home ? { in_workspace: { id: home.id, name: home.name } } : {};
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ ...from, metric, values }, null, 2) }] };
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ ...inDefaultWorkspace(options.workspaces), metric, values }, null, 2) }] };
   });
 
   registerStarters(server);
