@@ -377,6 +377,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "team-actions:setWorkspaceClock",
     "team-actions:transferOwnership",
     "content/actions:revokeTickedLinks",
+    "content/actions:handOverTicked",
+    "content/actions:handOverEverything",
     "usage-actions:archiveUnused",
     "theme-actions:setDefaultTheme",
     "theme-actions:setDefaultFontSet",

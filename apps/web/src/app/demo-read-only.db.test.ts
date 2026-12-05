@@ -418,6 +418,8 @@ const CASES: Record<string, Case> = {
   "tag-actions:deleteTag": { open: () => ["00000000-0000-4000-8000-000000000000"] },
   "usage-actions:archiveUnused": { blocked: (i) => [[i.ownMetric]] },
   "content/actions:revokeTickedLinks": { blocked: () => [[1]] },
+  "content/actions:handOverTicked": { blocked: () => [[[{ kind: "dashboard", id: 1 }], "someone", true]] },
+  "content/actions:handOverEverything": { blocked: () => [["someone", "someone-else", true]] },
   "size-actions:archiveForRoom": { blocked: (i) => [[i.ownMetric]] },
   // The demo takes no value this way and keeps no message or choice, so there is nothing to refuse.
   "send/actions:sendQuickValue": { nothing: "Quick add is off in the demo", blocked: () => ["Revenue 42"] },

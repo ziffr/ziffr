@@ -3,7 +3,8 @@
 // may not ("Private items of Ben: 3": a number, never a name); a Member's page is "My content", their own things; a Guest has
 // none. Only `listContent` reads: it sends what this viewer may see and nothing more, so nothing is filtered again here. Flat
 // rows on a thin line, a whole row is the link (44 px), one control row, the filters in a sheet. Owners and Admins
-// tick View Links to revoke them together (ticket C3); archive, hand over and delete come with C4 and C5.
+// tick View Links to revoke them together (ticket C3) and Dashboards and Decks to hand them over, or hand over everything of
+// one person from the count row (ticket C4); archive and delete come with C5.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -17,6 +18,7 @@ import { getProfiles } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { ContentBulkBar, ContentTick } from "./bulk-bar";
 import { ContentControls, type Chip } from "./controls";
+import { PrivateRow } from "./private-row";
 import { DAYS_CHOICES, KIND_LABELS, KIND_ONE, href, readParams } from "./params";
 
 type Raw = Record<string, string | string[] | undefined>;
@@ -53,6 +55,8 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   ]);
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? "a former member";
   const ownerName = (id: string) => (id === actor.personId ? "You" : name(id));
+  // Members who can take things over (never a Guest or a Contact): names and ids only, for the hand-over question.
+  const takers = wide ? people.filter((p) => !p.contact && p.role !== "guest").map((p) => ({ id: p.id, name: p.name })) : [];
   const owners = wide ? people.filter((p) => !p.contact).map((p) => ({ id: p.id, label: p.name })) : [];
   const chips: Chip[] = [
     ...(kinds.length ? [{ key: "kinds", label: kinds.map((k) => KIND_LABELS[k]).join(", "), removeHref: href(sp, { kinds: "" }) }] : []),
@@ -81,7 +85,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         {wide && list.privateCounts.length > 0 && (
           <section aria-label="Private items">
             <ul className="space-y-0.5 text-sm text-muted-foreground">
-              {list.privateCounts.map((c) => <li key={c.ownerId}>Private items of {ownerName(c.ownerId)}: {c.count}</li>)}
+              {list.privateCounts.map((c) => <PrivateRow key={c.ownerId} ownerId={c.ownerId} name={ownerName(c.ownerId)} count={c.count} takers={takers} />)}
             </ul>
           </section>
         )}
@@ -100,8 +104,8 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
               {list.items.map((i) => (
                 <li key={`${i.kind}:${i.id}`} className="flex items-center border-b border-[var(--border)]">
                   {/* Owners and Admins tick View Links to revoke them together; the core checks every id again. */}
-                  {wide && i.kind === "view_link" && !i.link?.revoked && <ContentTick id={i.id} name={i.name || KIND_ONE[i.kind]} />}
-                  {wide && !(i.kind === "view_link" && !i.link?.revoked) && <span aria-hidden className="size-11 shrink-0" />}
+                  {wide && (i.kind === "dashboard" || i.kind === "deck" || (i.kind === "view_link" && !i.link?.revoked)) && <ContentTick id={i.id} kind={i.kind} name={i.name || KIND_ONE[i.kind]} />}
+                  {wide && !(i.kind === "dashboard" || i.kind === "deck" || (i.kind === "view_link" && !i.link?.revoked)) && <span aria-hidden className="size-11 shrink-0" />}
                   <Link href={pathOf(i)} className="relative flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2.5 hover:bg-[var(--muted)]">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium [overflow-wrap:anywhere]">{i.name || KIND_ONE[i.kind]}</span>
@@ -115,7 +119,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                 </li>
               ))}
             </ul>
-            {wide && <ContentBulkBar list={`${page}:${list.items.length}`} />}
+            {wide && <ContentBulkBar list={`${page}:${list.items.length}`} takers={takers} />}
           </>
         )}
 
