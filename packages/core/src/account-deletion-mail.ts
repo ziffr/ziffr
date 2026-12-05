@@ -88,7 +88,9 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
     if (!to || !(await mailOn())) return;
     const what = why === "owns_workspace"
       ? "You own a Workspace. Hand it over to another Owner, or delete it, and then ask again."
-      : "You are the only Installation Admin and other people use this Installation. Add another Installation Admin, and then ask again.";
+      : byAdmin
+        ? "You are an Installation Admin of this Ziffr, so your account cannot be deleted at another Installation Admin's request."
+        : "You are the only Installation Admin and other people use this Installation. Add another Installation Admin, and then ask again.";
     await send(to, "Your Ziffr account was not deleted", [
       byAdmin ? "An Installation Admin asked to delete your Ziffr account, but it has not been deleted." : "You asked to delete your Ziffr account, but it has not been deleted.",
       what,

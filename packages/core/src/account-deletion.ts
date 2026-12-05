@@ -281,6 +281,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     const plan = await planFor(personId);
     if (plan.owned.length) return await stop("owns_workspace", true);
     if (plan.blocked) return await stop("only_admin", true);
+    // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.
+    if (claimed[0].requested_by_admin && (await isInstallationAdmin({ personId }))) return await stop("only_admin", true);
     // Decided again at run time (spec 0071): confirmed as "now", but a shared Workspace came since, so the wait applies. The
     // day moves out, the person is told, and nothing is removed.
     if (claimed[0].path === "now" && plan.path === "later") {

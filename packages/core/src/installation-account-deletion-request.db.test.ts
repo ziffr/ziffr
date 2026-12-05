@@ -150,4 +150,37 @@ describe("an Installation Admin's request", () => {
     await expect(requestUserAccountDeletion(a, u.userId, u.email)).rejects.toThrow(/At most/);
     expect(await rowOf(last)).toBeNull();
   });
+
+  it("is refused for a blocked person, who could not press Keep my account", async () => {
+    const a = await admin(); const w = await ws(); await w.person("owner"); const me = await w.person("member");
+    const u = await signsIn(me);
+    await db().auth.admin.updateUserById(u.userId, { ban_duration: "24h" });
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, transport as never)).rejects.toThrow(/blocked/);
+    expect(await rowOf(me)).toBeNull();
+  });
+
+  it("says the request may still stand when it cannot be taken back, and audits that", async () => {
+    const a = await admin(); const w = await ws(); await w.person("owner"); const me = await w.person("member");
+    const u = await signsIn(me);
+    // The mail fails, and a run takes hold of the row at the same moment, so the roll-back finds nothing to roll back.
+    const failing = async (): Promise<{ messageId: string }> => {
+      await db().from("account_deletions").update({ run_started_at: new Date().toISOString() }).eq("person_id", me).throwOnError();
+      throw new Error("down");
+    };
+    await expect(requestUserAccountDeletion(a, u.userId, u.email, failing)).rejects.toThrow(/may still stand/);
+    expect(await rowOf(me)).toMatchObject({ requested_by_admin: true });
+    expect(await auditOf("user.deletion_take_back_failed", me)).toHaveLength(1);
+  });
+
+  it("on the day does not erase a person who became an Installation Admin since", async () => {
+    const a = await admin(); const w = await ws(); await w.person("owner"); const me = await w.person("member");
+    const u = await signsIn(me);
+    await requestUserAccountDeletion(a, u.userId, u.email, transport as never);
+    await db().from("installation_admins").insert({ person_id: me }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", me); });
+    await db().from("account_deletions").update({ run_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", me).throwOnError();
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect(await rowOf(me)).toMatchObject({ confirmed_at: null, refused: "only_admin" });
+    expect((await db().from("profiles").select("id").eq("id", me).maybeSingle()).data).not.toBeNull();
+  });
 });

@@ -10,6 +10,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { DELETION_WAIT_DAYS, planFor } from "./account-deletion";
 import { mailDeletionConfirmed } from "./account-deletion-mail";
 import { Refused } from "./actor";
+import { ServerFault } from "./server-fault";
+import { personBlocked } from "./user-block";
 import { db } from "./db";
 import { actingAdmin, recordInstallationEvent, recordInstallationEventStrict, serverAdminAddresses, type InstallationActor } from "./installation-admins";
 import { mailOn, type MailTransport } from "./mail";
@@ -39,6 +41,8 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   if (adminUnread) throw new Error(FAILED);
   if (isAdmin) throw new Refused("This person is an Installation Admin. Remove them as Installation Admin first.");
   if (typeof typedAddress !== "string" || typedAddress.length > 320 || typedAddress.trim().toLowerCase() !== address.toLowerCase()) throw new Refused("Type the User's email address exactly to confirm.");
+  // A blocked person cannot sign in to press Keep my account, so nothing is requested for them (unblock first).
+  if (await personBlocked(personId)) throw new Refused("This person is blocked and cannot sign in to keep their account. Unblock them first. Nothing was requested.");
   const plan = await planFor(personId);
   if (plan.owned.length) throw new Refused(`This person owns ${plan.owned.map((w) => `"${w.name}"`).join(", ")}. They hand it over to another Owner or delete it first; until then no deletion can be requested.`);
   if (plan.blocked) throw new Refused("This person cannot be deleted now.");
@@ -69,7 +73,14 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   }
   // Taking the request back: only the one made here (the same confirmation time, still an Installation Admin's), never a
   // person's own confirmation or a run that has started.
-  const takeBack = async () => { await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, requested_by_admin: false }).eq("person_id", personId).eq("confirmed_at", now.toISOString()).eq("requested_by_admin", true).is("run_started_at", null); };
+  // A roll-back that fails, or finds nothing to roll back, leaves the request possibly standing: that is audited and thrown.
+  const takeBack = async () => {
+    const { data, error: rolled } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, requested_by_admin: false }).eq("person_id", personId).eq("confirmed_at", now.toISOString()).eq("requested_by_admin", true).is("run_started_at", null).select("person_id");
+    if (rolled || !data?.length) {
+      await recordInstallationEvent(actor.personId, "user.deletion_take_back_failed", personId);
+      throw new ServerFault("Ziffr could not take the deletion request back; it may still stand. Check this person's account.");
+    }
+  };
   try {
     await recordInstallationEventStrict(actor.personId, "user.deletion_requested", personId);
   } catch {
