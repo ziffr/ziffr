@@ -7,6 +7,7 @@ import { secondFactorPageActor } from "@/lib/installation";
 import { PageHeader } from "@/components/page-header";
 import { PanelShell } from "../../panel-nav";
 import { SecondFactorForm } from "./form";
+import { SignOutEverywhere } from "./sign-out-everywhere";
 
 export default async function Page() {
   const actor = await secondFactorPageActor();
@@ -16,6 +17,6 @@ export default async function Page() {
   const factorId = data?.totp.find((f) => f.status === "verified")?.id ?? null;
   const body = <SecondFactorForm state={status.state} setting={status.setting} factorId={factorId} lockedUntil={status.lockedUntil} lastVerifiedAt={status.lastVerifiedAt} />;
   // Without a verified code nothing but this page is shown: no navigation to the rest of the panel.
-  if (status.state !== "ok") return (<><PageHeader title="Second factor" keepOnPhone sub="Installation Admins sign in with a code from an authenticator app as well." />{body}</>);
-  return <PanelShell current="second-factor" title="Second factor" keepOnPhone sub="A code from an authenticator app, asked for before any page of this panel opens.">{body}</PanelShell>;
+  if (status.state !== "ok") return (<><PageHeader title="Second factor" keepOnPhone sub="Installation Admins sign in with a code from an authenticator app as well." />{body}<SignOutEverywhere /></>);
+  return <PanelShell current="second-factor" title="Second factor" keepOnPhone sub="A code from an authenticator app, asked for before any page of this panel opens.">{body}<SignOutEverywhere /></PanelShell>;
 }

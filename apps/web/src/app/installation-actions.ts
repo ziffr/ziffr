@@ -15,6 +15,7 @@ import * as keyChange from "@ziffr/core/workspace-key-change";
 import * as usage from "@ziffr/core/installation-usage";
 import * as announcements from "@ziffr/core/installation-announcements";
 import * as users from "@ziffr/core/installation-users";
+import { signOutEverywhere as endAllOwnSessions } from "@ziffr/core/admin-session";
 import * as workspaces from "@ziffr/core/installation-workspaces";
 import * as accountDeletion from "@ziffr/core/installation-account-deletion";
 import * as closing from "@ziffr/core/installation-workspace-closing";
@@ -256,6 +257,19 @@ export async function unblockUser(userId: string): Promise<Result> {
 /** Ends every session of a User. */
 export async function signOutUser(userId: string): Promise<Result> {
   return run(async (a) => { await users.signOutUser(a, String(userId ?? "")); return "Signed out everywhere."; });
+}
+
+/** Ends every session of the signed-in Installation Admin on both addresses (spec 0084 B2b), then sends them to sign in. */
+export async function signOutEverywhere(): Promise<Result> {
+  const actor = await installationActor();
+  if (!actor) return { error: "Sign in first." };
+  try {
+    await endAllOwnSessions(actor);
+  } catch (e) {
+    if (e instanceof Forbidden) return { error: "Not found." };
+    return { error: forPeople(e) ?? unforeseen(e) };
+  }
+  redirect("/login");
 }
 
 /** Closes a Workspace: nobody signs in to it, nothing acts for it; its data stays. `contact` is whom members are told to ask. */
