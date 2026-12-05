@@ -84,6 +84,7 @@ export const ROUTE_TIERS = {
   "/installation/security/second-factor": "desktop-first",
   "/installation/security/practice": "desktop-first",
   "/installation/trials": "desktop-first",
+  "/installation/deletions": "desktop-first",
   "/installation/usage": "desktop-first",
   "/team": "phone-ok",
   "/audit": "phone-ok",

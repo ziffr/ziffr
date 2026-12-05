@@ -271,6 +271,7 @@ const CASES: Record<string, Case> = {
   "installation-actions:closeWorkspace": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:reopenWorkspace": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:deleteUserAccount": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:cancelWaitingDeletion": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:endAccessAgain": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:signOutUser": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:signOutEverywhere": { outside: "the Installation, not the demo Workspace" },

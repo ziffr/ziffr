@@ -469,6 +469,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `deleteUserAccount` (installation-account-deletion.ts): Installation administration at the screen, the address typed to confirm; a key never deletes an account (spec 0071)
 - `requestUserAccountDeletion` (installation-account-deletion-request.ts): Installation administration, the address typed to confirm; a key never asks for an account's deletion (spec 0084)
+- `cancelWaitingDeletion` (installation-deletions.ts): Installation administration at the screen; a key never cancels a deletion (spec 0084)
 - `blockUser` (installation-users.ts): Installation administration at the screen; a key never blocks a person (spec 0066)
 - `unblockUser` (installation-users.ts): Installation administration at the screen; a key never unblocks a person (spec 0066)
 - `endBlockedAccessAgain` (installation-users.ts): Installation administration at the screen; a key never ends what a blocked person made (spec 0066)
