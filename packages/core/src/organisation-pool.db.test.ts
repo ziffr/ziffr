@@ -177,9 +177,9 @@ describe("the Metric pool", () => {
     expect((await db().rpc("organisation_pool_set", { p_organisation: await implicitOrganisationId(), p_metrics: 5 })).error?.code).toBe("ZF448");
   });
 
-  it("rejects a pool that is no whole number from 0 to 1,000,000, writing nothing", async () => {
+  it("rejects a pool that is no whole number from 0 to 1,000,000 (or -1), writing nothing", async () => {
     const { org } = await twoWorkspaces();
-    for (const bad of [-1, 1.5, 1_000_001, Number.NaN]) await expect(setCloudOrganisationPool(caller, org, bad)).rejects.toThrow(/whole number/);
+    for (const bad of [-2, 1.5, 1_000_001, Number.NaN]) await expect(setCloudOrganisationPool(caller, org, bad)).rejects.toThrow(/whole number/);
     expect(await getCloudOrganisationPool(caller, org)).toEqual({ organisation: org, set: false, metrics: null, used: null });
     expect(await setCloudOrganisationPool(caller, org, 0)).toMatchObject({ set: true, metrics: 0, used: 0 });
   });
