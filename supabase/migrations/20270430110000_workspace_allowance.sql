@@ -8,7 +8,8 @@ alter table organisations add column workspace_allowance integer check (workspac
 
 -- Backfill from what Ziffr Cloud already pushed for the Organisation (a live override, else its Size). Organisations nothing was
 -- pushed for stay null: no limit. A value pushed for an account (not an Organisation) is picked up by the first refresh.
-update organisations o set workspace_allowance = v.n
+-- A pushed value that is not a whole number from 1 to 1,000,000,000 becomes null (no limit) instead of aborting the migration.
+update organisations o set workspace_allowance = case when v.n_text ~ '^[0-9]{1,10}$' and v.n_text::bigint between 1 and 1000000000 then v.n_text::integer end
 from (
   select o2.id,
     (case when jsonb_typeof(coalesce(
@@ -17,10 +18,10 @@ from (
       then coalesce(
         (select ov.value from feature_access_organisation_overrides ov where ov.organisation_id = o2.id and ov.key = 'workspaces' and (ov.ends_at is null or ov.ends_at > now())),
         (select s.value from feature_access_organisations fo join feature_access_sizes s on s.size = fo.size and s.key = 'workspaces' where fo.organisation_id = o2.id))
-      #>> '{}' end)::integer as n
+      #>> '{}' end) as n_text
   from organisations o2
 ) v
-where o.id = v.id and v.n is not null and not o.implicit;
+where o.id = v.id and v.n_text is not null and not o.implicit;
 
 -- How many Workspaces of an Organisation count towards the allowance: not the demo, a Practice Workspace, a Trial Workspace, or one
 -- closed because its Size was cancelled (they are closing; counting them would block a paying customer).
@@ -45,7 +46,12 @@ begin
   end if;
   -- Already counted, or a cancelled Workspace being reopened (it counts afterwards, never refused: spec 0087 D9).
   if tg_op = 'UPDATE' and ((old.trial_ends_at is null and old.practice_for is null) or old.closed_because is not null) then return null; end if;
-  select workspace_allowance into v_allowance from organisations where id = new.organisation_id for update;
+  -- Read without a lock first: every insert into workspaces already holds a shared lock on the Organisation row (foreign key), so
+  -- `for update` here would deadlock two concurrent creates even when nothing is limited. Only a limited Organisation is locked,
+  -- with `for no key update` (it does not conflict with the foreign key's share lock, but two creates still queue).
+  select workspace_allowance into v_allowance from organisations where id = new.organisation_id;
+  if v_allowance is null then return null; end if;
+  select workspace_allowance into v_allowance from organisations where id = new.organisation_id for no key update;
   if v_allowance is null then return null; end if;
   v_count := organisation_workspace_count(new.organisation_id);
   if v_count > v_allowance then

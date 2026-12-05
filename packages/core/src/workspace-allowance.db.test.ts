@@ -6,7 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { setCloudFeatureOrganisation } from "./cloud-organisations";
+import { setCloudLimit } from "./cloud-api";
+import { setCloudFeatureOrganisation } from "./feature-access";
 import { createWorkspace } from "./page-data";
 import { keepTrial } from "./trials";
 import { createPlace } from "./workspace-import";
@@ -45,6 +46,21 @@ describe("the Workspace Allowance guard", () => {
     const o = await organisation(null, 4);
     expect((await o.add()).error).toBeNull();
     await assertWorkspaceRoom(o.org);
+  });
+
+  it("lets two Workspaces be made at once in an Organisation with no limit (no deadlock)", async () => {
+    const o = await organisation(null, 1);
+    const rs = await Promise.all([o.add(), o.add(), o.add()]);
+    expect(rs.map((r) => r.error)).toEqual([null, null, null]);
+  });
+
+  it("a Cloud call that ends a trial in a full Organisation is refused and writes no limit and no audit row", async () => {
+    const o = await organisation(1, 1);
+    const t = await o.add({ trial_ends_at: new Date(Date.now() + 864e5).toISOString() });
+    process.env.ZIFFR_CLOUD_KEY = KEY;
+    await expect(setCloudLimit({ cloud: true }, t.id, { metrics: 50, endTrial: true })).rejects.toBeInstanceOf(WorkspaceAllowanceReached);
+    expect((await db().from("workspace_limits").select("workspace_id").eq("workspace_id", t.id)).data).toEqual([]);
+    expect((await db().from("audit_events").select("id").eq("workspace_id", t.id).eq("kind", "workspace.limit_changed")).data).toEqual([]);
   });
 
   it("refuses a counted Workspace in a full Organisation, with the code, and names only numbers", async () => {
